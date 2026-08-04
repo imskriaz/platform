@@ -1,0 +1,1090 @@
+Project "Nexus Professional Networking Platform" {
+  database_type: 'PostgreSQL'
+  Note: 'Shared-schema multi-tenant architecture with table-specific BIGINT integer sequences (no UUIDs). Events, jobs, products, courses and directories are configuration, while security, transactions, submissions, page blocks, workflow states and rank projections remain explicit.'
+}
+
+Table network {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  name varchar(160) [not null, note: 'Tenant name.']
+  slug varchar(100) [not null, unique, note: 'Global unique tenant key.']
+  status varchar(30) [not null, default: 'active', note: 'pending, active, suspended, archived.']
+  default_locale varchar(20) [not null, default: 'en', note: 'BCP-47 locale.']
+  default_timezone varchar(64) [not null, default: 'UTC', note: 'IANA timezone.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Top-level tenant, security boundary, and platform subscription holder.'
+}
+
+Table site {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  name varchar(160) [not null, note: 'Site name.']
+  slug varchar(100) [not null, note: 'Unique key within tenant.']
+  status varchar(30) [not null, default: 'active', note: 'active, maintenance, archived.']
+  default_locale varchar(20) [not null, default: 'en', note: 'Default site locale.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Branded portal inside a tenant. Theme and extra settings use typed dynamic fields on this entity.'
+}
+
+Table site_domain {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  site_id bigint [not null, note: 'Target site.']
+  hostname varchar(253) [not null, unique, note: 'Lowercase IDNA-normalized hostname.']
+  status varchar(30) [not null, default: 'pending', note: 'pending, verified, active, failed, detached.']
+  is_primary boolean [not null, default: false, note: 'Canonical site hostname.']
+  verified_at timestamptz [note: 'Domain-control verification time.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Hostname-to-site routing and verification only. Registrar purchase, DNS and renewal management are deliberately outside the application and are handled manually through forms and administration.'
+}
+
+
+Table type_def {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  target_kind varchar(40) [not null, note: 'Entity kind configured by this type, such as post, space, link, credential, offer or record.']
+  type_key varchar(100) [not null, note: 'Stable key within target kind.']
+  name varchar(160) [not null, note: 'Admin-facing name.']
+  schema_def_id bigint [note: 'Dynamic field schema.']
+  workflow_def_id bigint [note: 'Optional default workflow.']
+  is_searchable boolean [not null, default: true, note: 'Include in search projection.']
+  is_commerce_enabled boolean [not null, default: false, note: 'Offers may be attached.']
+  status varchar(30) [not null, default: 'active', note: 'active, disabled, archived.']
+
+  Note: 'Tenant-defined subtype registry. Events, jobs, products, courses, page blocks, quizzes, form definitions, submissions and AI-agent profiles are data rows, not dedicated tables.'
+}
+
+Table relation_type {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [note: 'Null for protected system relations.']
+  relation_key varchar(100) [not null, note: 'Stable key.']
+  name varchar(160) [not null, note: 'Admin name.']
+  source_kind varchar(40) [note: 'Allowed source entity kind. Empty value means any authorized kind.']
+  target_kind varchar(40) [note: 'Allowed target entity kind. Empty value means any authorized kind.']
+  cardinality varchar(30) [not null, default: 'many_many', note: 'many_many, one_many, one_one, custom_dedupe.']
+  is_symmetric boolean [not null, default: false, note: 'True for peer relations such as connection.']
+  metadata_schema_id bigint [note: 'Optional typed metadata schema on the link entity.']
+  is_system boolean [not null, default: false, note: 'Protected relation flag.']
+
+  Note: 'Definition for all dynamic relationships: follow, application, attendee, enrollment, progress, answer, tag, asset attachment, collection item, reaction, referral and more.'
+}
+
+Table entity_link {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  source_entity_id bigint [not null, note: 'Relation source.']
+  target_entity_id bigint [not null, note: 'Relation target.']
+  relation_type_id bigint [not null, note: 'Validated relation definition.']
+  status varchar(30) [not null, default: 'active', note: 'pending, active, accepted, rejected, completed, revoked.']
+  dedupe_key varchar(300) [not null, note: 'Server-generated cardinality/idempotency key.']
+  sort_order integer [not null, default: 0, note: 'Optional ordering for collections, curricula, galleries, and candidates.']
+  created_by_user_id bigint [note: 'Actor.']
+  valid_from timestamptz [note: 'Optional validity start.']
+  valid_until timestamptz [note: 'Optional validity end.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Universal relationship instance. It replaces application, attendee, enrollment, progress, post-term, entity-asset, answer and similar join tables. Frequently queried metadata uses entity_field_value on this link entity.'
+}
+
+Table app_user {
+  id bigint [pk, not null, note: 'Table-specific sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Tenant FK, RLS-enforced.']
+  email varchar(255) [unique, note: 'Primary email address.']
+  phone varchar(50) [unique, note: 'Contact phone number.']
+  display_name varchar(160) [not null, note: 'Display name.']
+  status varchar(30) [not null, default: 'active', note: 'active, invited, suspended, deleted.']
+  last_login_at timestamptz [note: 'Last login timestamp.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last update time in UTC.']
+
+  Note: 'User profile scoped to a tenant network. Each table has its own independent integer PK sequence.'
+}
+
+Table user_identity {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  user_id bigint [not null, note: 'Owning user.']
+  identity_type varchar(20) [not null, note: 'email, phone, whatsapp.']
+  normalized_value varchar(320) [not null, note: 'Normalized value; encrypt/tokenize where required.']
+  is_primary boolean [not null, default: false, note: 'Primary identity of this type.']
+  is_verified boolean [not null, default: false, note: 'Ownership verified.']
+  verified_at timestamptz [note: 'Verification time.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Verified email, phone, or WhatsApp login/contact identity.'
+}
+
+Table auth_challenge {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [note: 'Optional tenant context.']
+  user_identity_id bigint [note: 'Known identity when available.']
+  purpose varchar(30) [not null, note: 'login, signup, verify_contact, step_up, recover.']
+  channel varchar(20) [not null, note: 'email, sms, whatsapp, link.']
+  destination_hash varchar(128) [not null, note: 'Hash used for abuse controls.']
+  secret_hash varchar(255) [not null, note: 'Hash of OTP/token.']
+  attempt_count smallint [not null, default: 0, note: 'Failed attempts.']
+  expires_at timestamptz [not null, note: 'Expiry.']
+  consumed_at timestamptz [note: 'Successful consumption time.']
+  request_ip varchar(45) [note: 'Origin IP for risk controls.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Unified OTP, magic-link, contact verification, and step-up challenge. Secrets are hashes only.'
+}
+
+Table auth_session {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  user_id bigint [not null, note: 'Authenticated user.']
+  network_id bigint [note: 'Optional active tenant.']
+  device_key varchar(255) [note: 'Privacy-preserving device key.']
+  status varchar(30) [not null, default: 'active', note: 'active, revoked, expired, compromised.']
+  auth_level smallint [not null, default: 1, note: 'Authentication assurance level.']
+  expires_at timestamptz [not null, note: 'Absolute expiry.']
+  last_seen_at timestamptz [note: 'Last use.']
+  revoked_at timestamptz [note: 'Revocation time.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Logical browser/mobile login session.'
+}
+
+Table refresh_token {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  session_id bigint [not null, note: 'Owning session.']
+  token_hash varchar(255) [not null, unique, note: 'Refresh token hash.']
+  family_id bigint [not null, note: 'Rotation family.']
+  rotated_from_id bigint [note: 'Previous token.']
+  expires_at timestamptz [not null, note: 'Expiry.']
+  used_at timestamptz [note: 'First successful rotation.']
+  revoked_at timestamptz [note: 'Revocation.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Hashed rotating refresh token with family reuse detection.'
+}
+
+Table space {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  type_def_id bigint [not null, note: 'Space subtype.']
+  parent_space_id bigint [note: 'Optional parent organization/chapter.']
+  site_id bigint [note: 'Primary site.']
+  slug varchar(160) [not null, note: 'Unique tenant path key.']
+  name varchar(180) [not null, note: 'Display name.']
+  visibility varchar(20) [not null, default: 'public', note: 'public, private, hidden.']
+  join_policy varchar(20) [not null, default: 'request', note: 'open, request, invite, paid, closed.']
+  status varchar(30) [not null, default: 'active', note: 'pending, active, suspended, archived.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'First-class organization, community, team, group, chapter, or cohort. Extra fields use its type schema.'
+}
+
+Table membership {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  scope_entity_id bigint [not null, note: 'Network or space joined.']
+  user_id bigint [not null, note: 'Member.']
+  plan_post_id bigint [note: 'Optional dynamic membership-plan post.']
+  subscription_id bigint [note: 'Optional recurring billing contract.']
+  member_number varchar(100) [not null, note: 'Human-readable member number.']
+  status varchar(30) [not null, note: 'invited, pending, active, suspended, left, expired, cancelled.']
+  starts_at timestamptz [note: 'Membership start.']
+  ends_at timestamptz [note: 'Membership expiry.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'One generic membership table for tenant, organization, community, team, cohort, and paid membership plans.'
+}
+
+Table role {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  scope_entity_id bigint [not null, note: 'Network/space scope; tenant entity for network-wide role.']
+  role_key varchar(100) [not null, note: 'Stable role key.']
+  name varchar(160) [not null, note: 'Display name.']
+  is_system boolean [not null, default: false, note: 'Protected role.']
+
+  Note: 'Role at network or space scope.'
+}
+
+Table role_permission {
+  role_id bigint [pk, not null, note: 'Role.']
+  permission_key varchar(160) [pk, not null, note: 'Stable server-defined permission key such as post.publish, billing.manage, domain.attach or ai.action.approve.']
+  effect varchar(10) [not null, default: 'allow', note: 'allow or deny.']
+
+  Note: 'Permission grants/denies by stable key. This removes a separate permission catalogue table while keeping authorization explicit and queryable.'
+}
+
+Table role_assignment {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  user_id bigint [not null, note: 'Assigned user.']
+  role_id bigint [not null, note: 'Assigned role.']
+  valid_from timestamptz [not null, default: `now()`, note: 'Grant start.']
+  valid_until timestamptz [note: 'Grant expiry.']
+  granted_by_user_id bigint [note: 'Administrator.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Time-limited role assignment. Scope comes from the role and is checked against active membership.'
+}
+
+Table schema_def {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [note: 'Null only for protected platform schemas.']
+  schema_key varchar(120) [not null, note: 'Stable key.']
+  name varchar(180) [not null, note: 'Admin name.']
+  context varchar(40) [not null, note: 'profile, post, space, link, block, form, contact, custom.']
+  version_no integer [not null, default: 1, note: 'Immutable version number. Publish a new schema_def row with the same schema_key and a higher version instead of editing a published version.']
+  published_at timestamptz [note: 'Publication time for active schema versions.']
+  created_by_user_id bigint [note: 'Schema author.']
+  status varchar(20) [not null, default: 'draft', note: 'draft, active, archived.']
+  is_system boolean [not null, default: false, note: 'Protected schema.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last update time in UTC.']
+
+  Note: 'Versioned dynamic schema. Each published version is a separate immutable row, reducing schema/version joins while preserving historical validation.'
+}
+
+Table field_def {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  schema_def_id bigint [not null, note: 'Exact schema_def version containing this field.']
+  group_key varchar(100) [note: 'Optional presentation group key. A separate field_group table is unnecessary.']
+  field_key varchar(120) [not null, note: 'Stable key in the version.']
+  label varchar(180) [not null, note: 'Default label.']
+  field_type varchar(30) [not null, note: 'text, long_text, integer, decimal, money, boolean, date, datetime, select, multi_select, location, asset, entity_ref.']
+  is_required boolean [not null, default: false, note: 'Server-enforced requirement.']
+  is_repeatable boolean [not null, default: false, note: 'Multiple ordered values.']
+  is_translatable boolean [not null, default: false, note: 'Locale-specific values.']
+  is_searchable boolean [not null, default: false, note: 'Project into full-text search.']
+  is_filterable boolean [not null, default: false, note: 'Allow indexed filtering.']
+  is_sensitive boolean [not null, default: false, note: 'Restricted read/log policy.']
+  min_length integer [note: 'Minimum text length.']
+  max_length integer [note: 'Maximum text length.']
+  min_number decimal(38,12) [note: 'Minimum numeric value.']
+  max_number decimal(38,12) [note: 'Maximum numeric value.']
+  pattern_text text [note: 'Validated regular expression for text.']
+  reference_kind varchar(40) [note: 'Allowed entity kind for entity-reference fields.']
+  option_type_def_id bigint [note: 'Optional type_def whose term/post rows provide selectable options. This reuses the content/type engine instead of a field_option table.']
+  sort_order integer [not null, default: 0, note: 'Render order.']
+
+  Note: 'Typed field definition used by Go validation and the web/mobile renderer registries. Basic validation is stored in normal columns; complex decisions use workflows.'
+}
+
+Table entity_field_value {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  entity_id bigint [not null, note: 'Entity receiving value.']
+  field_def_id bigint [not null, note: 'Field definition.']
+  schema_version_no integer [not null, note: 'Schema version number applied when the value was written.']
+  locale varchar(20) [not null, default: '', note: 'Locale or empty string.']
+  ordinal integer [not null, default: 0, note: 'Repeatable order; zero for scalar.']
+  value_text text [note: 'Text or selected option key.']
+  value_integer bigint [note: 'Integer value.']
+  value_decimal decimal(38,12) [note: 'Decimal or money amount.']
+  value_boolean boolean [note: 'Boolean value.']
+  value_date date [note: 'Date value.']
+  value_timestamp timestamptz [note: 'Instant value.']
+  value_entity_id bigint [note: 'Referenced entity.']
+  value_location_id bigint [note: 'Referenced normalized location.']
+  value_asset_id bigint [note: 'Referenced asset.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Single typed EAV store for profiles, posts, link metadata, form answers, AI-agent settings, offer options and reusable records. Values used in queries never live in JSON.'
+}
+
+Table post {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  type_def_id bigint [not null, note: 'Post subtype.']
+  site_id bigint [note: 'Primary site.']
+  owner_entity_id bigint [not null, note: 'User, space, merchant, or network owner.']
+  author_user_id bigint [note: 'Primary author.']
+  parent_post_id bigint [note: 'Optional hierarchy: course/module/lesson, comment/reply, series/item.']
+  slug varchar(240) [not null, note: 'Current tenant/site slug.']
+  locale varchar(20) [not null, default: 'en', note: 'BCP-47 content locale.']
+  title varchar(500) [not null, note: 'Content title used for cards, feeds and search.']
+  summary text [note: 'Optional short summary.']
+  body_markdown text [note: 'Canonical sanitized markdown or plain text body.']
+  body_html text [note: 'Sanitized rendered HTML cache; never accepts arbitrary scripts.']
+  seo_title varchar(500) [note: 'Optional SEO title.']
+  seo_description text [note: 'Optional SEO description.']
+  status varchar(30) [not null, default: 'draft', note: 'draft, review, scheduled, published, archived, rejected.']
+  visibility varchar(20) [not null, default: 'public', note: 'public, network, members, space, private, unlisted.']
+  published_at timestamptz [note: 'Publication time.']
+  expires_at timestamptz [note: 'Optional expiry for stories/offers/notices.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Universal content/record table. Article, event, job, product, course, lesson, block, form, assessment, question, submission, AI agent and prompt are post types configured by type_def.'
+}
+
+Table term {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  type_def_id bigint [not null, note: 'Type definition representing the taxonomy/option set.']
+  parent_term_id bigint [note: 'Optional parent.']
+  slug varchar(180) [not null, note: 'Unique slug in taxonomy.']
+  name varchar(180) [not null, note: 'Default name.']
+  description text [note: 'Description.']
+  status varchar(20) [not null, default: 'active', note: 'active, hidden, archived.']
+
+  Note: 'Hierarchical reusable option/topic/skill/industry/tag row. Post and entity tagging uses entity_link rather than a dedicated post_term table.'
+}
+
+Table page_block {
+  id bigint [pk, not null, unique, note: 'Universal identity and primary key; dynamic block properties attach through entity_field_value.']
+  network_id bigint [not null, note: 'Security tenant.']
+  page_post_id bigint [not null, note: 'Owning page or content post.']
+  parent_block_id bigint [note: 'Optional parent block for nested layouts.']
+  block_type_def_id bigint [not null, note: 'Type definition mapped to controlled web and mobile component registries.']
+  slot_key varchar(100) [note: 'Optional stable layout slot such as header, main, sidebar or footer.']
+  sort_order integer [not null, default: 0, note: 'Sibling rendering order.']
+  status varchar(20) [not null, default: 'active', note: 'draft, active, hidden or archived.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last update time in UTC.']
+
+  Note: 'Generic page-builder tree. One row represents one reusable block instance; content and design values remain typed entity_field_value rows. This avoids treating every block as a full publishable post.'
+}
+
+Table form_submission {
+  id bigint [pk, not null, unique, note: 'Universal identity and primary key; answers attach through entity_field_value.']
+  network_id bigint [not null, note: 'Security tenant.']
+  site_id bigint [note: 'Optional site where the form was submitted.']
+  form_post_id bigint [not null, note: 'Form-definition post used for rendering, instructions and ownership.']
+  schema_def_id bigint [not null, note: 'Exact immutable schema version used to validate and preserve the answers.']
+  subject_entity_id bigint [note: 'Optional job, event, course, organization, order, support case or other object the submission concerns.']
+  submitted_by_user_id bigint [note: 'Submitting user; nullable only when the form explicitly permits anonymous submission.']
+  source varchar(20) [not null, default: 'web', note: 'web, mobile, api, admin or import.']
+  status varchar(30) [not null, default: 'draft', note: 'draft, submitted, processing, accepted, rejected, withdrawn or archived.']
+  submitted_at timestamptz [note: 'Final submission time.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last update time in UTC.']
+
+  Note: 'Generic non-publishable submission container for applications, registrations, surveys, onboarding, support intake and organization requests. Answers are typed entity_field_value rows; review uses workflow_instance.'
+}
+
+Table schedule {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  entity_id bigint [not null, note: 'Scheduled entity.']
+  timezone varchar(64) [not null, note: 'IANA timezone used for recurrence.']
+  start_at timestamptz [not null, note: 'First/start time.']
+  end_at timestamptz [not null, note: 'End time.']
+  all_day boolean [not null, default: false, note: 'All-day flag.']
+  rrule text [note: 'Optional RFC 5545 recurrence rule.']
+  status varchar(20) [not null, default: 'scheduled', note: 'scheduled, active, cancelled, completed.']
+  capacity integer [note: 'Optional seats/units.']
+  location_id bigint [note: 'Physical location.']
+  meeting_url text [note: 'Validated online meeting URL.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Reusable schedule for events, lessons, interviews, appointments, live rooms and publishing windows. Booking/registration itself is an entity_link plus workflow, not a separate booking table.'
+}
+
+Table workflow_def {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  workflow_key varchar(120) [not null, note: 'Stable key.']
+  name varchar(180) [not null, note: 'Admin name.']
+  trigger_event_key varchar(160) [note: 'Optional outbox event that starts this workflow, for example post.published, order.paid or profile.updated.']
+  execution_mode varchar(20) [not null, default: 'deterministic', note: 'deterministic, human, ai or hybrid.']
+  default_model_key varchar(120) [note: 'Optional configured AI model alias; provider details remain outside domain logic.']
+  prompt_post_id bigint [note: 'Optional versioned prompt/agent post.']
+  requires_approval boolean [not null, default: false, note: 'Default human-approval requirement before state-changing actions.']
+  subject_kind varchar(40) [note: 'Optional entity kind handled by the workflow.']
+  version_no integer [not null, default: 1, note: 'Published version number.']
+  status varchar(20) [not null, default: 'draft', note: 'draft, active, archived.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'One engine for content approval, applications, registrations, activity policies, scheduled automations and AI-driven actions. This avoids separate automation, activity-policy and AI-agent tables.'
+}
+
+Table workflow_state {
+  id bigint [pk, not null, unique, note: 'UUIDv7 primary key.']
+  network_id bigint [not null, note: 'Security tenant.']
+  workflow_id bigint [not null, note: 'Owning versioned workflow definition.']
+  state_key varchar(100) [not null, note: 'Stable state key within the workflow.']
+  name varchar(160) [not null, note: 'Administrator and user-facing state name.']
+  sort_order integer [not null, default: 0, note: 'Designer and queue order.']
+  is_initial boolean [not null, default: false, note: 'Marks the single initial state.']
+  is_terminal boolean [not null, default: false, note: 'Marks completed/rejected/cancelled terminal states.']
+  assigned_role_id bigint [note: 'Optional default role responsible for work in this state.']
+  sla_seconds integer [note: 'Optional service-level time before escalation or reminder.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Explicit workflow state metadata. It keeps workflow design, labels, terminal behavior, assignment and SLA queryable without hardcoded state strings.'
+}
+
+Table workflow_transition {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  workflow_id bigint [not null, note: 'Workflow.']
+  transition_group varchar(100) [not null, note: 'Groups compound transition rows.']
+  transition_key varchar(100) [not null, note: 'Stable action key.']
+  name varchar(160) [not null, note: 'Display name.']
+  from_state_id bigint [note: 'Optional source workflow state. Null means an initial/start transition.']
+  to_state_id bigint [not null, note: 'Destination workflow state.']
+  required_permission_key varchar(160) [note: 'Optional server permission.']
+  condition_field_id bigint [note: 'Optional typed field condition.']
+  condition_operator varchar(30) [note: 'eq, neq, gt, gte, lt, lte, empty, not_empty.']
+  compare_text text [note: 'Text comparison.']
+  compare_number decimal(38,12) [note: 'Numeric comparison.']
+  action_key varchar(120) [note: 'Outbox action such as notify, grant_entitlement, issue_credential, publish.']
+  executor_type varchar(30) [not null, default: 'internal', note: 'none, internal, webhook, notification, activity, ai or human.']
+  model_key varchar(120) [note: 'Optional model override for this transition.']
+  prompt_post_id bigint [note: 'Optional transition-specific prompt post.']
+  requires_approval boolean [not null, default: false, note: 'Whether the generated action must be approved before committing protected state changes.']
+  sort_order integer [not null, default: 0, note: 'Evaluation order.']
+
+  Note: 'Allowed transition between explicit workflow states, with typed guards and one action executor. Transitions power editorial review, applications, registrations, activity policy, scheduled automation and AI actions.'
+}
+
+Table workflow_instance {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  workflow_id bigint [not null, note: 'Workflow version.']
+  subject_entity_id bigint [not null, note: 'Entity being processed.']
+  source_event_id bigint [note: 'Outbox event that started the instance, when event-driven.']
+  initiated_by varchar(20) [not null, default: 'user', note: 'user, event, schedule, system or ai.']
+  current_state_id bigint [not null, note: 'Current explicit workflow state.']
+  status varchar(20) [not null, default: 'active', note: 'active, completed, cancelled, failed.']
+  started_by_user_id bigint [note: 'Initiator.']
+  started_at timestamptz [not null, default: `now()`, note: 'Start time.']
+  completed_at timestamptz [note: 'Completion time.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Runtime workflow for one subject entity. Used for form review, applications, registrations, moderation, deterministic automation and AI-assisted actions.'
+}
+
+Table location {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  label varchar(100) [note: 'Optional normalized place label.']
+  address_line1 text [note: 'Primary address line.']
+  address_line2 text [note: 'Secondary address line.']
+  locality varchar(160) [note: 'City/locality.']
+  admin_area varchar(160) [note: 'State/province/division.']
+  postal_code varchar(30) [not null, note: 'Postal/ZIP code.']
+  country_code char(2) [not null, note: 'ISO country code.']
+  latitude decimal(10,8) [note: 'Latitude.']
+  longitude decimal(11,8) [note: 'Longitude.']
+  timezone varchar(64) [note: 'IANA timezone.']
+  normalized_hash varchar(128) [not null, note: 'Deduplication hash.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Normalized central address/location. Use PostGIS geography for proximity and country+postal indexes for shipping.'
+}
+
+Table entity_location {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  entity_id bigint [not null, note: 'Addressed entity.']
+  location_id bigint [not null, note: 'Normalized location.']
+  purpose varchar(40) [not null, note: 'home, work, headquarters, warehouse, venue, shipping, billing.']
+  label varchar(80) [not null, note: 'User-facing label.']
+  is_primary boolean [not null, default: false, note: 'One current primary per entity/purpose via partial SQL index.']
+  valid_from timestamptz [not null, default: `now()`, note: 'Validity start.']
+  valid_until timestamptz [note: 'Validity end.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Reusable labeled address attachment: Home, Work, HQ, Warehouse, Venue, Shipping, Billing.'
+}
+
+Table asset {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  owner_entity_id bigint [not null, note: 'Asset owner.']
+  bucket varchar(100) [not null, note: 'Logical bucket.']
+  object_key text [not null, note: 'Opaque object key.']
+  original_name varchar(500) [not null, note: 'Original display filename.']
+  mime_type varchar(160) [not null, note: 'Verified MIME type.']
+  size_bytes bigint [not null, note: 'Verified size.']
+  checksum_sha256 char(64) [not null, note: 'Content checksum.']
+  width integer [note: 'Image/video width.']
+  height integer [note: 'Image/video height.']
+  duration_ms bigint [note: 'Audio/video duration.']
+  status varchar(20) [not null, default: 'pending', note: 'pending, uploaded, scanning, processing, ready, rejected, deleted.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  ready_at timestamptz [note: 'Ready time.']
+
+  Note: 'Object-store asset metadata. Attachments, avatars, covers, evidence and AI input/output references use entity_link with typed link fields, removing entity_asset.'
+}
+
+Table search_document {
+  id bigint [pk, not null, note: 'Indexed entity.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  kind_id bigint [not null, note: 'Entity kind.']
+  type_def_id bigint [note: 'Optional subtype.']
+  locale varchar(20) [not null, note: 'Search locale.']
+  title text [not null, note: 'Weighted title text.']
+  body text [not null, note: 'Searchable body text.']
+  visibility varchar(20) [not null, note: 'Precomputed broad visibility; final authorization still runs.']
+  search_vector text [not null, note: 'PostgreSQL weighted search vector.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Rebuildable search/RAG projection for posts, people, spaces and offers. PostgreSQL FTS is the default; optional pgvector columns can be added later without introducing an AI document table.'
+}
+
+Table activity {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  actor_entity_id bigint [note: 'Actor.']
+  verb varchar(100) [not null, note: 'post.published, link.accepted, credential.issued, order.paid, etc.']
+  object_entity_id bigint [not null, note: 'Primary object.']
+  target_entity_id bigint [note: 'Optional context such as a space or thread.']
+  source_event_id bigint [not null, unique, note: 'Unique outbox event that produced the activity; prevents retry duplicates.']
+  aggregation_key varchar(300) [note: 'Optional key used to combine high-volume reactions, follows or similar events.']
+  aggregation_count integer [not null, default: 1, note: 'Number of domain events represented by this activity.']
+  visibility varchar(20) [not null, note: 'public, network, members, private.']
+  status varchar(20) [not null, default: 'active', note: 'active, hidden, expired or deleted.']
+  occurred_at timestamptz [not null, note: 'Domain event time.']
+  published_at timestamptz [not null, default: `now()`, note: 'Feed publication time.']
+  expires_at timestamptz [note: 'Optional expiry for stories or temporary activity.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Selected user-facing activity created from outbox events through workflow policy. Not every row change becomes activity; drafts, indexing, cache, payment internals and retries remain invisible.'
+}
+
+Table thread {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  thread_type varchar(20) [not null, note: 'direct, group, channel, support, system.']
+  title varchar(240) [note: 'Optional title.']
+  created_by_user_id bigint [note: 'Creator.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Conversation container for direct, group, channel, support, or system chat.'
+}
+
+Table thread_member {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  thread_id bigint [not null, note: 'Thread.']
+  user_id bigint [not null, note: 'Member.']
+  role varchar(20) [not null, default: 'member', note: 'member, moderator, owner.']
+  status varchar(20) [not null, default: 'active', note: 'active, left, removed, blocked.']
+  last_read_message_id bigint [note: 'Read cursor.']
+  muted_until timestamptz [note: 'Temporary mute.']
+  joined_at timestamptz [not null, default: `now()`, note: 'Join time.']
+
+  Note: 'Thread membership and read cursor.'
+}
+
+Table message {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  thread_id bigint [not null, note: 'Conversation.']
+  sender_user_id bigint [note: 'Sender.']
+  client_message_id varchar(160) [not null, note: 'Client retry/idempotency key.']
+  reply_to_message_id bigint [note: 'Replied message.']
+  message_type varchar(20) [not null, default: 'text', note: 'text, media, file, system, call, poll.']
+  body_text text [note: 'Plain/sanitized Markdown body.']
+  status varchar(20) [not null, default: 'sent', note: 'sent, edited, deleted, moderated.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  edited_at timestamptz [note: 'Last edit.']
+  deleted_at timestamptz [note: 'Soft deletion.']
+
+  Note: 'Persisted message. Centrifugo publishes only after commit through the outbox.'
+}
+
+Table notification {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  user_id bigint [not null, note: 'Recipient.']
+  event_key varchar(120) [not null, note: 'Notification topic.']
+  actor_entity_id bigint [note: 'Actor shown to recipient.']
+  subject_entity_id bigint [note: 'Notification object.']
+  title varchar(300) [not null, note: 'Rendered title.']
+  body text [note: 'Rendered body.']
+  action_url text [note: 'Validated internal/deep link.']
+  status varchar(20) [not null, default: 'unread', note: 'unread, read, archived, suppressed.']
+  dedupe_key varchar(300) [not null, note: 'Recipient-specific dedupe key.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  read_at timestamptz [note: 'Read time.']
+
+  Note: 'One recipient-specific notification; no separate fan-out table is needed.'
+}
+
+Table device_token {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  user_id bigint [not null, note: 'Owner.']
+  platform varchar(20) [not null, note: 'ios, android, web.']
+  device_key varchar(255) [not null, note: 'Device identifier.']
+  token_ciphertext text [not null, note: 'Encrypted provider token; never logged.']
+  status varchar(20) [not null, default: 'active', note: 'active, invalid, revoked.']
+  last_used_at timestamptz [note: 'Last successful use.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Encrypted push token for Gorush/provider delivery.'
+}
+
+Table offer {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  post_id bigint [not null, note: 'Content/listing sold.']
+  seller_entity_id bigint [not null, note: 'User or organization seller.']
+  parent_offer_id bigint [note: 'Parent simple/configurable offer; child rows are variants.']
+  offer_type varchar(30) [not null, note: 'one_time, recurring, ticket, membership, service, donation, digital or promotion.']
+  sku varchar(140) [not null, note: 'Seller SKU.']
+  currency char(3) [not null, note: 'ISO 4217 currency.']
+  unit_price decimal(20,6) [not null, note: 'Current price for new purchases.']
+  compare_at_price decimal(20,6) [note: 'Optional reference price.']
+  code_hash varchar(255) [note: 'Optional hashed coupon/referral code for promotional offers.']
+  discount_type varchar(30) [note: 'Optional percent, fixed, free_shipping or bonus_entitlement rule.']
+  discount_value decimal(20,6) [note: 'Discount percentage or fixed value.']
+  minimum_order_amount decimal(20,6) [note: 'Optional order threshold.']
+  maximum_discount_amount decimal(20,6) [note: 'Optional discount cap.']
+  usage_limit integer [note: 'Optional total usage limit.']
+  per_user_limit integer [note: 'Optional usage limit per user.']
+  stack_policy varchar(20) [default: 'best_only', note: 'exclusive, stackable or best_only.']
+  bonus_entitlement_key varchar(140) [note: 'Optional entitlement granted by the promotional offer.']
+  billing_period varchar(20) [note: 'day, week, month, year for recurring offer.']
+  fulfillment_type varchar(30) [not null, note: 'physical, digital, entitlement, booking, credential or none.']
+  status varchar(20) [not null, default: 'draft', note: 'draft, active, paused, sold_out, ended.']
+  starts_at timestamptz [note: 'Availability start.']
+  ends_at timestamptz [note: 'Availability end.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Purchasable or promotional offer for products, event tickets, memberships, courses, services, subscriptions and special discounts. Variants and bundles use parent_offer_id and entity_link.'
+}
+
+Table inventory_balance {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  offer_id bigint [not null, note: 'Offer or variant.']
+  location_id bigint [not null, note: 'Warehouse, venue, or virtual location.']
+  tracking_mode varchar(20) [not null, default: 'finite', note: 'finite, capacity, made_to_order, unlimited.']
+  on_hand decimal(20,6) [not null, default: 0, note: 'Available base quantity.']
+  reserved decimal(20,6) [not null, default: 0, note: 'Temporarily/committed reserved quantity.']
+  allow_backorder boolean [not null, default: false, note: 'Allow overselling.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Inventory/capacity balance per offer and location.'
+}
+
+Table cart {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  user_id bigint [not null, note: 'Cart owner.']
+  currency char(3) [not null, note: 'Cart currency.']
+  status varchar(20) [not null, default: 'active', note: 'active, converted, abandoned, expired.']
+  expires_at timestamptz [note: 'Reservation/cart expiry.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Active user cart.'
+}
+
+Table cart_item {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  cart_id bigint [not null, note: 'Cart.']
+  offer_id bigint [not null, note: 'Selected offer/variant.']
+  quantity decimal(20,6) [not null, note: 'Requested quantity.']
+  unit_price_snapshot decimal(20,6) [not null, note: 'Price at add time.']
+  currency char(3) [not null, note: 'Snapshot currency.']
+  title_snapshot varchar(500) [not null, note: 'Display title snapshot.']
+  variant_text text [note: 'Human-readable selected option snapshot; not used for filtering.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Cart line with price/title/selection snapshot at add time.'
+}
+
+Table commerce_order {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  order_number varchar(80) [not null, note: 'Tenant order number.']
+  buyer_entity_id bigint [not null, note: 'User or organization buyer.']
+  seller_entity_id bigint [not null, note: 'Primary seller for compact single-seller checkout.']
+  currency char(3) [not null, note: 'Order currency.']
+  status varchar(20) [not null, note: 'pending, placed, paid, processing, completed, cancelled, refunded.']
+  subtotal decimal(20,6) [not null, note: 'Items subtotal.']
+  discount_total decimal(20,6) [not null, default: 0, note: 'Discount total.']
+  tax_total decimal(20,6) [not null, default: 0, note: 'Tax total.']
+  shipping_total decimal(20,6) [not null, default: 0, note: 'Shipping total.']
+  grand_total decimal(20,6) [not null, note: 'Final total.']
+  discount_offer_id bigint [note: 'Promotional offer applied to this order.']
+  placed_at timestamptz [note: 'Placement time.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Immutable order header. Buyer may be a user or an organization billing account represented by entity.'
+}
+
+Table commerce_order_item {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  order_id bigint [not null, note: 'Order.']
+  offer_id bigint [note: 'Original offer reference.']
+  quantity decimal(20,6) [not null, note: 'Purchased quantity.']
+  unit_price decimal(20,6) [not null, note: 'Immutable unit price.']
+  discount_total decimal(20,6) [not null, default: 0, note: 'Line discount.']
+  tax_total decimal(20,6) [not null, default: 0, note: 'Line tax.']
+  total decimal(20,6) [not null, note: 'Final line total.']
+  title_snapshot varchar(500) [not null, note: 'Purchased title.']
+  sku_snapshot varchar(140) [not null, note: 'Purchased SKU.']
+  variant_text text [note: 'Human-readable purchased selections; immutable and not filtered.']
+  fulfillment_type varchar(30) [not null, note: 'physical, digital, entitlement, booking, credential, domain, none.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Immutable purchased line snapshot; never recompute historical orders from current dynamic fields.'
+}
+
+Table order_address_snapshot {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  order_id bigint [not null, note: 'Order.']
+  address_type varchar(20) [not null, note: 'shipping or billing.']
+  recipient_name varchar(180) [not null, note: 'Recipient snapshot.']
+  phone varchar(80) [note: 'Protected phone snapshot.']
+  address_line1 text [not null, note: 'Address snapshot.']
+  address_line2 text [note: 'Address snapshot.']
+  locality varchar(160) [note: 'Locality.']
+  admin_area varchar(160) [note: 'Region.']
+  postal_code varchar(30) [not null, note: 'Postal code.']
+  country_code char(2) [not null, note: 'Country.']
+
+  Note: 'Immutable billing/shipping address snapshot. Intentional duplication preserves history.'
+}
+
+Table payment {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  order_id bigint [not null, note: 'Order.']
+  provider varchar(80) [not null, note: 'Provider adapter key.']
+  provider_reference varchar(255) [not null, note: 'Provider transaction/intent ID.']
+  payment_type varchar(20) [not null, note: 'authorize, charge, capture, refund, chargeback.']
+  amount decimal(20,6) [not null, note: 'Amount.']
+  currency char(3) [not null, note: 'Currency.']
+  status varchar(20) [not null, note: 'pending, requires_action, succeeded, failed, reversed.']
+  idempotency_key varchar(255) [not null, note: 'Command idempotency key.']
+  processed_at timestamptz [note: 'Provider processing time.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Payment, capture, refund, or chargeback record. Provider webhook payload stays in provider_webhook_event.'
+}
+
+Table subscription {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  payer_entity_id bigint [not null, note: 'User or organization paying.']
+  holder_entity_id bigint [not null, note: 'Network, space, user, or organization receiving access.']
+  offer_id bigint [not null, note: 'Recurring offer.']
+  status varchar(20) [not null, note: 'trialing, active, past_due, paused, cancelled, expired.']
+  current_period_start timestamptz [not null, note: 'Period start.']
+  current_period_end timestamptz [not null, note: 'Period end.']
+  trial_end_at timestamptz [note: 'Trial end.']
+  cancel_at timestamptz [note: 'Scheduled cancellation.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Recurring billing contract for platform plans, organization plans, memberships, courses or services. Access is granted through entitlement_grant and/or membership.'
+}
+
+Table entitlement_grant {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  holder_entity_id bigint [not null, note: 'Beneficiary.']
+  source_entity_id bigint [not null, note: 'Subscription, order item, membership, promotion, or credential source.']
+  entitlement_key varchar(140) [not null, note: 'Stable benefit key such as premium_content, custom_domains, course_access.']
+  grant_type varchar(20) [not null, note: 'boolean, quantity, amount, role, access.']
+  limit_value decimal(24,6) [note: 'Optional limit.']
+  used_value decimal(24,6) [not null, default: 0, note: 'Current consumed amount.']
+  status varchar(20) [not null, note: 'active, suspended, consumed, expired, revoked.']
+  starts_at timestamptz [not null, note: 'Start.']
+  ends_at timestamptz [note: 'End.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last authoritative update time in UTC.']
+
+  Note: 'Access/limit benefit granted by subscription, order item, promotion, membership, or administrator.'
+}
+
+Table credential {
+  id bigint [pk, not null, note: 'Universal BIGINT entity identity and primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  credential_type varchar(30) [not null, note: 'membership_card, event_ticket, access_pass, course_certificate, permit, badge_card.']
+  template_post_id bigint [not null, note: 'Dynamic template/design post.']
+  holder_entity_id bigint [not null, note: 'Credential holder.']
+  issuer_entity_id bigint [not null, note: 'Issuing network/space/course/event.']
+  source_entity_id bigint [not null, note: 'Membership, order item, registration link, or enrollment.']
+  serial_number varchar(140) [not null, note: 'Issuer-scoped serial.']
+  qr_token_hash varchar(255) [not null, unique, note: 'Hash of revocable scan token.']
+  status varchar(20) [not null, note: 'pending, active, suspended, expired, revoked, replaced.']
+  issued_at timestamptz [not null, note: 'Issue time.']
+  valid_from timestamptz [not null, note: 'Validity start.']
+  valid_until timestamptz [note: 'Validity end.']
+  asset_id bigint [note: 'Generated PDF/image/pass.']
+
+  Note: 'Reusable membership card, event ticket, access pass, course certificate or permit. Course enrollments/progress/attempts are entity_link rows with typed values, so dedicated learning tables are unnecessary.'
+}
+
+Table point_ledger {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [not null, note: 'Security tenant resolved from a trusted host and protected by PostgreSQL RLS.']
+  user_id bigint [not null, note: 'Point owner.']
+  rule_key varchar(120) [not null, note: 'Workflow/action rule key that awarded or deducted points.']
+  source_entity_id bigint [note: 'Source entity.']
+  source_event_id bigint [note: 'Optional outbox event that produced the ledger entry.']
+  points integer [not null, note: 'Signed movement.']
+  dedupe_key varchar(300) [not null, note: 'Idempotency key.']
+  occurred_at timestamptz [not null, note: 'Award time.']
+
+  Note: 'Append-only point movement. Award rules reuse workflow_def; rank and total-point projections use entity_field_value, search_document and metric_daily.'
+}
+
+Table user_rank {
+  id bigint [pk, not null, unique, note: 'UUIDv7 primary key.']
+  network_id bigint [not null, note: 'Network reporting and ranking scope.']
+  user_id bigint [not null, note: 'Ranked user.']
+  rank_term_id bigint [note: 'Optional term representing the current tier or rank.']
+  total_points bigint [not null, default: 0, note: 'Rebuildable sum of point_ledger.']
+  profile_completeness decimal(7,4) [not null, default: 0, note: 'Profile completeness percentage from 0 to 100.']
+  streak_count integer [not null, default: 0, note: 'Optional current engagement or learning streak projection.']
+  calculated_at timestamptz [not null, default: `now()`, note: 'Last successful projection calculation.']
+
+  Note: 'Fast, rebuildable profile/rank projection. The authoritative points history remains point_ledger; this table supports profile cards, directories and leaderboards without scanning the ledger or EAV.'
+}
+
+Table metric_daily {
+  id bigint [pk, not null, unique, note: 'UUIDv7 primary key.']
+  network_id bigint [not null, note: 'Network reporting dimension.']
+  site_id bigint [note: 'Optional site reporting dimension.']
+  scope_entity_id bigint [note: 'Optional organization, merchant, post, course, event or other reporting dimension.']
+  metric_date date [not null, note: 'UTC or tenant-defined reporting date.']
+  metric_key varchar(140) [not null, note: 'Stable metric such as revenue, orders, active_users, activities or course_completions.']
+  count_value bigint [note: 'Count metric value.']
+  amount_value decimal(24,6) [note: 'Money metric value.']
+  decimal_value decimal(24,8) [note: 'Ratio, duration or other decimal metric.']
+  currency char(3) [note: 'ISO currency for amount_value.']
+  updated_at timestamptz [not null, default: `now()`, note: 'Last idempotent aggregation/reconciliation time.']
+
+  Note: 'Typed daily aggregate for fast network, site and platform reports. Workers update it from outbox events and nightly reconciliation; dashboards do not scan huge operational tables.'
+}
+
+Table action_run {
+  id bigint [pk, not null, unique, note: 'UUIDv7 primary key.']
+  network_id bigint [not null, note: 'Security tenant.']
+  workflow_instance_id bigint [not null, note: 'Owning workflow runtime.']
+  transition_id bigint [not null, note: 'Transition/action definition.']
+  source_event_id bigint [note: 'Optional event that caused this action.']
+  action_key varchar(120) [not null, note: 'Stable action/tool key.']
+  execution_mode varchar(20) [not null, note: 'internal, webhook, ai or human.']
+  model_key varchar(120) [note: 'AI model alias actually used.']
+  prompt_post_id bigint [note: 'Prompt/agent post used by the run.']
+  prompt_version integer [note: 'Prompt post revision/version captured for reproducibility.']
+  prompt_hash char(64) [note: 'Hash of the rendered prompt and policy.']
+  actor_user_id bigint [note: 'User who started or owns the action.']
+  requires_approval boolean [not null, default: false, note: 'Protected action approval requirement.']
+  approval_status varchar(20) [not null, default: 'not_required', note: 'not_required, pending, approved, rejected or expired.']
+  approved_by_user_id bigint [note: 'Human approver.']
+  input_asset_id bigint [note: 'Optional protected input bundle or trace asset.']
+  output_asset_id bigint [note: 'Optional generated document/file/trace asset.']
+  output_entity_id bigint [note: 'Draft or committed entity produced by the action.']
+  status varchar(30) [not null, note: 'queued, running, awaiting_approval, succeeded, failed, cancelled.']
+  input_tokens bigint [default: 0, note: 'Provider-reported input tokens.']
+  output_tokens bigint [default: 0, note: 'Provider-reported output tokens.']
+  cost_amount decimal(20,8) [note: 'Estimated or actual AI/provider cost.']
+  currency char(3) [note: 'ISO 4217 cost currency.']
+  error_code varchar(120) [note: 'Normalized error code.']
+  idempotency_key varchar(300) [not null, note: 'Unique action execution key.']
+  started_at timestamptz [note: 'Execution start.']
+  completed_at timestamptz [note: 'Execution completion.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time.']
+
+  Note: 'Single execution/audit table for deterministic tools, webhooks, human tasks and AI actions. Agent definitions and prompts are posts; triggers and policies are workflows; inputs/outputs are assets/entities. AI never receives a separate feature-specific table family.'
+}
+
+Table audit_log {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [note: 'Optional tenant scope.']
+  actor_user_id bigint [note: 'Acting user.']
+  action varchar(160) [not null, note: 'Audited action key.']
+  subject_entity_id bigint [note: 'Affected entity.']
+  request_id bigint [note: 'API request correlation.']
+  before_payload jsonb [note: 'Opaque redacted before snapshot; never queried by JSON path.']
+  after_payload jsonb [note: 'Opaque redacted after snapshot; never queried by JSON path.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Append-only privileged/business audit. JSONB is allowed only as an opaque snapshot and is never filtered, joined, sorted, or reported by internal fields.'
+}
+
+Table outbox_event {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [note: 'Optional tenant.']
+  aggregate_entity_id bigint [note: 'Related aggregate.']
+  event_type varchar(160) [not null, note: 'Versioned domain event key.']
+  event_version smallint [not null, default: 1, note: 'Payload version.']
+  delivery_mode varchar(20) [not null, default: 'normal', note: 'normal, silent, aggregate or backfill. Prevents imports and historical repairs from flooding feeds and notifications.']
+  correlation_id bigint [note: 'Groups related events across one request/workflow.']
+  causation_id bigint [note: 'Previous event/action that caused this event; helps detect loops and explain automation.']
+  dedupe_key varchar(300) [not null, note: 'Producer idempotency key.']
+  payload jsonb [not null, note: 'Opaque compact transport payload; never used in WHERE/ORDER/JOIN.']
+  status varchar(20) [not null, default: 'pending', note: 'pending, dispatching, dispatched, failed.']
+  occurred_at timestamptz [not null, note: 'Domain event time.']
+  available_at timestamptz [not null, note: 'Earliest dispatch time.']
+  attempt_count integer [not null, default: 0, note: 'Attempts.']
+  dispatched_at timestamptz [note: 'Successful dispatch.']
+
+  Note: 'Transactional domain-event outbox. Every meaningful object action emits one event; workflows decide whether it creates activity, notification, AI work, reports or external delivery.'
+}
+
+Table idempotency_record {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  network_id bigint [note: 'Optional tenant.']
+  actor_entity_id bigint [note: 'Actor/client.']
+  scope_key varchar(40) [not null, default: 'http', note: 'http, worker, report, webhook or ai.']
+  idempotency_key varchar(255) [not null, note: 'Client key.']
+  request_hash varchar(128) [not null, note: 'Prevents key reuse with different input.']
+  status varchar(20) [not null, default: 'processing', note: 'processing, succeeded, failed or expired.']
+  response_body text [note: 'Serialized small response body; not queried internally.']
+  result_entity_id bigint [note: 'Optional entity created or resolved by the idempotent operation.']
+  expires_at timestamptz [not null, note: 'Expiry.']
+  created_at timestamptz [not null, default: `now()`, note: 'Creation time in UTC.']
+
+  Note: 'Generic deduplication/result record for retriable HTTP commands, Asynq jobs, report aggregation, webhook processing and AI action execution.'
+}
+
+Table provider_webhook_event {
+  id bigint [pk, not null, note: 'Sequential BIGINT primary key.']
+  provider varchar(80) [not null, note: 'Provider key.']
+  event_id varchar(255) [not null, note: 'Provider event ID.']
+  event_type varchar(160) [not null, note: 'Provider event type.']
+  payload jsonb [not null, note: 'Opaque verified/redacted provider payload; never queried by JSON path.']
+  status varchar(20) [not null, default: 'received', note: 'received, processing, processed, ignored, failed.']
+  received_at timestamptz [not null, default: `now()`, note: 'Receipt time.']
+  processed_at timestamptz [note: 'Completion.']
+
+  Note: 'Authenticated provider webhook inbox. JSONB is an opaque evidence payload; processing queries use provider/event/status columns only.'
+}
+
+Ref: site.network_id > network.id
+Ref: site_domain.site_id > site.id
+Ref: type_def.network_id > network.id
+Ref: type_def.schema_def_id > schema_def.id
+Ref: type_def.workflow_def_id > workflow_def.id
+Ref: relation_type.network_id > network.id
+Ref: relation_type.metadata_schema_id > schema_def.id
+Ref: entity_link.network_id > network.id
+Ref: entity_link.relation_type_id > relation_type.id
+Ref: entity_link.created_by_user_id > app_user.id
+Ref: user_identity.user_id > app_user.id
+Ref: auth_challenge.network_id > network.id
+Ref: auth_challenge.user_identity_id > user_identity.id
+Ref: auth_session.user_id > app_user.id
+Ref: auth_session.network_id > network.id
+Ref: refresh_token.session_id > auth_session.id
+Ref: refresh_token.rotated_from_id > refresh_token.id
+Ref: space.network_id > network.id
+Ref: space.type_def_id > type_def.id
+Ref: space.parent_space_id > space.id
+Ref: space.site_id > site.id
+Ref: membership.network_id > network.id
+Ref: membership.user_id > app_user.id
+Ref: membership.plan_post_id > post.id
+Ref: membership.subscription_id > subscription.id
+Ref: role.network_id > network.id
+Ref: role_permission.role_id > role.id
+Ref: role_assignment.network_id > network.id
+Ref: role_assignment.user_id > app_user.id
+Ref: role_assignment.role_id > role.id
+Ref: role_assignment.granted_by_user_id > app_user.id
+Ref: schema_def.network_id > network.id
+Ref: entity_field_value.network_id > network.id
+Ref: entity_field_value.field_def_id > field_def.id
+Ref: entity_field_value.value_location_id > location.id
+Ref: entity_field_value.value_asset_id > asset.id
+Ref: post.network_id > network.id
+Ref: post.type_def_id > type_def.id
+Ref: post.site_id > site.id
+Ref: post.author_user_id > app_user.id
+Ref: post.parent_post_id > post.id
+Ref: term.network_id > network.id
+Ref: term.parent_term_id > term.id
+Ref: schedule.network_id > network.id
+Ref: schedule.location_id > location.id
+Ref: workflow_def.network_id > network.id
+Ref: workflow_transition.workflow_id > workflow_def.id
+Ref: workflow_transition.condition_field_id > field_def.id
+Ref: workflow_instance.network_id > network.id
+Ref: workflow_instance.workflow_id > workflow_def.id
+Ref: workflow_instance.started_by_user_id > app_user.id
+Ref: entity_location.network_id > network.id
+Ref: entity_location.location_id > location.id
+Ref: asset.network_id > network.id
+Ref: search_document.network_id > network.id
+Ref: search_document.type_def_id > type_def.id
+Ref: activity.network_id > network.id
+Ref: thread.network_id > network.id
+Ref: thread.created_by_user_id > app_user.id
+Ref: thread_member.thread_id > thread.id
+Ref: thread_member.user_id > app_user.id
+Ref: thread_member.last_read_message_id > message.id
+Ref: message.network_id > network.id
+Ref: message.thread_id > thread.id
+Ref: message.sender_user_id > app_user.id
+Ref: message.reply_to_message_id > message.id
+Ref: notification.network_id > network.id
+Ref: notification.user_id > app_user.id
+Ref: device_token.user_id > app_user.id
+Ref: offer.network_id > network.id
+Ref: offer.post_id > post.id
+Ref: offer.parent_offer_id > offer.id
+Ref: inventory_balance.offer_id > offer.id
+Ref: inventory_balance.location_id > location.id
+Ref: cart.network_id > network.id
+Ref: cart.user_id > app_user.id
+Ref: cart_item.network_id > network.id
+Ref: cart_item.cart_id > cart.id
+Ref: cart_item.offer_id > offer.id
+Ref: commerce_order.network_id > network.id
+Ref: commerce_order_item.network_id > network.id
+Ref: commerce_order_item.order_id > commerce_order.id
+Ref: commerce_order_item.offer_id > offer.id
+Ref: order_address_snapshot.order_id > commerce_order.id
+Ref: payment.network_id > network.id
+Ref: payment.order_id > commerce_order.id
+Ref: subscription.network_id > network.id
+Ref: subscription.offer_id > offer.id
+Ref: entitlement_grant.network_id > network.id
+Ref: credential.network_id > network.id
+Ref: credential.template_post_id > post.id
+Ref: credential.asset_id > asset.id
+Ref: point_ledger.network_id > network.id
+Ref: point_ledger.user_id > app_user.id
+Ref: audit_log.network_id > network.id
+Ref: audit_log.actor_user_id > app_user.id
+Ref: outbox_event.network_id > network.id
+Ref: idempotency_record.network_id > network.id
+Ref: schema_def.created_by_user_id > app_user.id
+Ref: field_def.schema_def_id > schema_def.id
+Ref: field_def.option_type_def_id > type_def.id
+Ref: term.type_def_id > type_def.id
+Ref: workflow_def.prompt_post_id > post.id
+Ref: workflow_transition.prompt_post_id > post.id
+Ref: workflow_instance.source_event_id > outbox_event.id
+Ref: activity.source_event_id > outbox_event.id
+Ref: commerce_order.discount_offer_id > offer.id
+Ref: point_ledger.source_event_id > outbox_event.id
+Ref: action_run.workflow_instance_id > workflow_instance.id
+Ref: action_run.transition_id > workflow_transition.id
+Ref: action_run.source_event_id > outbox_event.id
+Ref: action_run.prompt_post_id > post.id
+Ref: action_run.actor_user_id > app_user.id
+Ref: action_run.approved_by_user_id > app_user.id
+Ref: action_run.input_asset_id > asset.id
+Ref: action_run.output_asset_id > asset.id
+Ref: form_submission.form_post_id > post.id
+Ref: form_submission.schema_def_id > schema_def.id
+Ref: form_submission.submitted_by_user_id > app_user.id
+Ref: page_block.page_post_id > post.id
+Ref: page_block.parent_block_id > page_block.id
+Ref: page_block.block_type_def_id > type_def.id
+Ref: workflow_state.workflow_id > workflow_def.id
+Ref: workflow_state.assigned_role_id > role.id
+Ref: workflow_transition.from_state_id > workflow_state.id
+Ref: workflow_transition.to_state_id > workflow_state.id
+Ref: workflow_instance.current_state_id > workflow_state.id
+Ref: user_rank.user_id > app_user.id
+Ref: user_rank.rank_term_id > term.id

@@ -1,0 +1,21 @@
+{
+  "name": "platform-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "check-types": "turbo check-types",
+    "proto:dev": "pnpm --filter figma-make-app dev",
+    "proto:build": "pnpm --filter figma-make-app build"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.15.0"
+  }
+}
