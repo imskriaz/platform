@@ -439,7 +439,7 @@ export default function DesignSystem({ screenState = 'normal', setScreenState }:
         <div className="bg-white border border-[#e2e8f0] rounded-xl p-6 shadow-xs space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <p className="text-xs text-slate-500 max-w-lg leading-relaxed">
-              Every remote screen in Nexus Platform must implement loading, empty, error, forbidden, offline, and retry states. Select a state below to test the UI response:
+              Every remote screen in AlumniCommons Platform must implement loading, empty, error, forbidden, offline, and retry states. Select a state below to test the UI response:
             </p>
             <div className="flex flex-wrap gap-1.5">
               {(['loading', 'empty', 'error', 'forbidden', 'offline', 'normal'] as const).map((s) => (

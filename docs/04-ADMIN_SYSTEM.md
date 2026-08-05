@@ -1,8 +1,16 @@
+---
+type: Product Specification
+title: AlumniCommons Admin System
+description: Defines platform, network, and site administration with WordPress Admin-class workflow parity.
+tags: [admin, wordpress-parity, permissions, cms]
+status: draft
+---
+
 # Admin System
 
 ## Overview
 
-The Nexus admin is **WordPress-like**: menu-based navigation, settings pages, customizers, and full CRUD for all entities. Everything is configurable without code changes.
+The AlumniCommons admin targets **WordPress Admin-class workflow parity**: menu-based navigation, content and media management, block editing, appearance, users and roles, tools, settings, site health, extensibility, and multisite administration. Everything is configurable without code changes. See the canonical [product parity and flow specification](06-PRODUCT_PARITY_AND_FLOWS.md).
 
 ## Three Admin Levels
 
@@ -71,7 +79,7 @@ The Nexus admin is **WordPress-like**: menu-based navigation, settings pages, cu
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  [Logo]  Nexus Admin                    [Search] [User] [▼] │
+│  [Logo]  AlumniCommons Admin                    [Search] [User] [▼] │
 ├────────────┬────────────────────────────────────────────────┤
 │            │                                                │
 │ Dashboard  │  Page Title                          [Actions] │

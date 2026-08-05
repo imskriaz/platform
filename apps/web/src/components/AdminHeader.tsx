@@ -4,8 +4,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ShieldAlert, Users, FileText, Activity, Lock, ArrowLeft, Database } from 'lucide-react';
-import { Badge } from '@platform/ui';
-import { useApiInfo } from '@platform/api-client';
+import { Badge } from '@alumnicommons/ui';
+import { useApiInfo } from '@alumnicommons/api-client';
 import { TenantSwitcher } from './TenantSwitcher';
 
 export function AdminHeader() {
@@ -27,7 +27,7 @@ export function AdminHeader() {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-600 text-white shadow-xs">
               <Lock className="h-5 w-5" />
             </div>
-            <span>Nexus<span className="text-red-500 font-normal">Admin</span></span>
+            <span>AlumniCommons<span className="text-red-500 font-normal">Admin</span></span>
           </Link>
           
           <nav className="hidden md:flex items-center space-x-1">

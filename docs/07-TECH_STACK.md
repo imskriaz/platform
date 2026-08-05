@@ -1,3 +1,11 @@
+---
+type: Technology Reference
+title: AlumniCommons Technology Stack
+description: Defines approved architecture, backend, database, web, mobile, security, testing, and delivery technologies.
+tags: [technology, standards, web, mobile, backend]
+status: draft
+---
+
 # Technology Stack
 
 ## Architecture Style

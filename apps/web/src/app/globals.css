@@ -1,9 +1,9 @@
 @import 'tailwindcss';
-@import '@platform/design-tokens/tokens.css';
+@import '@alumnicommons/design-tokens/tokens.css';
 
 @theme {
-  --font-sans: var(--font-sans, 'DM Sans', system-ui, sans-serif);
-  --font-mono: var(--font-mono, 'DM Mono', monospace);
+  --font-sans: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono, 'DM Mono'), monospace;
 }
 
 /* Smooth scrolling and font smoothing */

@@ -15,7 +15,7 @@ import {
   Input,
   Badge,
   RemoteDataContainer,
-} from '@platform/ui';
+} from '@alumnicommons/ui';
 import {
   usePosts,
   useCreatePost,
@@ -23,7 +23,7 @@ import {
   CreatePostSchema,
   CreatePostFormValues,
   Post,
-} from '@platform/api-client';
+} from '@alumnicommons/api-client';
 
 export default function ContentPage() {
   const [showPostModal, setShowPostModal] = React.useState(false);

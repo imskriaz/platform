@@ -1,3 +1,11 @@
+---
+type: Operational Playbook
+title: AlumniCommons Deployment and Operations
+description: Target production topology, release process, backups, observability, security operations, recovery, and scaling triggers.
+tags: [operations, deployment, observability, backup, disaster-recovery]
+status: draft
+---
+
 # Deployment & Operations
 
 ## Production Topology

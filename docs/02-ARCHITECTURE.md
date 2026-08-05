@@ -1,8 +1,16 @@
+---
+type: Architecture Reference
+title: AlumniCommons Technical Architecture
+description: Target modular-monolith architecture, tenant request flow, event model, caching, realtime, storage, search, and security.
+tags: [architecture, backend, tenancy, security, events]
+status: draft
+---
+
 # Technical Architecture
 
 ## System Overview
 
-Nexus is a **modular monolith** with independently deployable processes from one repository.
+AlumniCommons is a **modular monolith** with independently deployable processes from one repository.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐

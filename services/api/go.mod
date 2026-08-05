@@ -1,4 +1,4 @@
-module github.com/nexus-platform/platform/services/api
+module github.com/alumnicommons/platform/services/api
 
 go 1.22
 

@@ -2,7 +2,11 @@ package tenancy
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"os"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
@@ -10,85 +14,142 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const LocalKey = "tenant"
+
+var (
+	ErrDatabaseUnavailable = errors.New("tenant registry is unavailable")
+	ErrUnknownDomain       = errors.New("no active site is mapped to this hostname")
+)
+
+// TenantContext is resolved by the server from the verified site hostname.
+// AccountID is populated by authentication middleware; callers cannot select it.
 type TenantContext struct {
 	NetworkID  string `json:"network_id"`
 	TenantName string `json:"tenant_name"`
 	SiteID     string `json:"site_id"`
-	UserID     string `json:"user_id"`
+	SiteName   string `json:"site_name"`
+	AccountID  string `json:"account_id,omitempty"`
 	Domain     string `json:"domain"`
+	Scope      string `json:"scope"`
 }
 
-// Middleware resolves network and site context directly from trusted hostname/auth headers,
-// never from raw untrusted request payload bodies (AGENTS.md Rule #12).
-// Works identically across Web App portals and mobile apps via X-Tenant-Domain / X-Network-ID headers.
+// GetNetworkID intentionally has no root fallback. Missing tenant state must fail
+// closed instead of silently granting access to another Network.
+func (t TenantContext) GetNetworkID() string { return t.NetworkID }
+
+func (t TenantContext) Valid() bool {
+	return t.NetworkID != "" && t.SiteID != "" && t.Domain != ""
+}
+
+// NormalizeHost lowercases hostnames, removes ports and trailing dots, and never
+// accepts a path or scheme.
+func NormalizeHost(raw string) string {
+	host := strings.ToLower(strings.TrimSpace(raw))
+	if parsed, _, err := net.SplitHostPort(host); err == nil {
+		host = parsed
+	} else if strings.Count(host, ":") == 1 {
+		host = strings.SplitN(host, ":", 2)[0]
+	}
+	return strings.TrimSuffix(host, ".")
+}
+
+// Middleware resolves hostname -> Site -> Network. X-Tenant-Domain is accepted
+// only when an explicitly trusted local proxy mode is enabled.
 func Middleware(pool *pgxpool.Pool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
-		hostname := c.Hostname()
-		tenantDomain := c.Get("X-Tenant-Domain", hostname)
-
-		var networkID, tenantName, siteID, userID string
-
-		// Resolve multi-tenant setups with integer IDs (1, 2, 3 for networks, 11, 12, 13 for sites)
-		switch {
-		case strings.Contains(tenantDomain, "alpha.localhost") || strings.Contains(hostname, "alpha.localhost") || c.Get("X-Network-ID") == "2":
-			networkID = "2"
-			tenantName = "Alpha AI Innovations"
-			siteID = "2"
-			userID = "4"
-		case strings.Contains(tenantDomain, "beta.localhost") || strings.Contains(hostname, "beta.localhost") || c.Get("X-Network-ID") == "3":
-			networkID = "3"
-			tenantName = "Beta Systems Enterprise"
-			siteID = "3"
-			userID = "5"
-		default:
-			networkID = "1"
-			tenantName = "Nexus Global Professional Network"
-			siteID = "1"
-			userID = "1"
+		host := c.Hostname()
+		if os.Getenv("ALUMNICOMMONS_TRUST_TENANT_HEADER") == "true" {
+			if forwarded := c.Get("X-Tenant-Domain"); forwarded != "" {
+				host = forwarded
+			}
 		}
 
-		tenantCtx := TenantContext{
-			NetworkID:  networkID,
-			TenantName: tenantName,
-			SiteID:     siteID,
-			UserID:     userID,
-			Domain:     tenantDomain,
+		tenant, err := ResolveByDomain(c.UserContext(), pool, host)
+		if err != nil {
+			status := http.StatusMisdirectedRequest
+			code := "unknown_site_domain"
+			if errors.Is(err, ErrDatabaseUnavailable) {
+				status = http.StatusServiceUnavailable
+				code = "tenant_registry_unavailable"
+			}
+			return c.Status(status).JSON(fiber.Map{
+				"error": fiber.Map{"code": code, "message": err.Error()},
+			})
 		}
 
-		c.Locals("tenant", tenantCtx)
-		c.Locals("hostname", hostname)
-
+		c.Locals(LocalKey, tenant)
 		return c.Next()
 	}
 }
 
-// NetworkID returns the tenant network integer ID string (e.g. "1", "2", "3").
-func (t TenantContext) GetNetworkID() string {
-	if t.NetworkID == "" {
-		return "1"
+func ResolveByDomain(ctx context.Context, pool *pgxpool.Pool, rawHost string) (TenantContext, error) {
+	if pool == nil {
+		return TenantContext{}, ErrDatabaseUnavailable
 	}
-	return t.NetworkID
+	host := NormalizeHost(rawHost)
+	if host == "" || strings.ContainsAny(host, "/\\") {
+		return TenantContext{}, ErrUnknownDomain
+	}
+
+	const query = `SELECT s.network_id::text, sd.site_id::text, n.name, s.name
+		FROM site_domain sd
+		JOIN site s ON s.entity_id = sd.site_id
+		JOIN network n ON n.entity_id = s.network_id
+		WHERE LOWER(sd.hostname) = $1
+		  AND sd.status = 'active'
+		  AND s.status = 'active'
+		  AND n.status = 'active'`
+
+	var tenant TenantContext
+	if err := pool.QueryRow(ctx, query, host).Scan(
+		&tenant.NetworkID,
+		&tenant.SiteID,
+		&tenant.TenantName,
+		&tenant.SiteName,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return TenantContext{}, ErrUnknownDomain
+		}
+		return TenantContext{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
+	}
+	tenant.Domain = host
+	tenant.Scope = "site"
+	return tenant, nil
 }
 
-// ExecInTenantTx executes a database operation inside a PostgreSQL transaction scoped by SET LOCAL RLS parameters.
-func ExecInTenantTx(ctx context.Context, pool *pgxpool.Pool, tCtx TenantContext, fn func(tx pgx.Tx) error) error {
+// ExecInTenantTx is the only supported entry point for tenant-owned queries.
+// set_config uses parameters rather than interpolated SQL and the values remain
+// local to this transaction.
+func ExecInTenantTx(ctx context.Context, pool *pgxpool.Pool, tenant TenantContext, fn func(pgx.Tx) error) error {
 	if pool == nil {
-		return fmt.Errorf("database pool is nil")
+		return ErrDatabaseUnavailable
 	}
+	if !tenant.Valid() {
+		return errors.New("valid tenant context is required")
+	}
+
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("begin tx failed: %w", err)
+		return fmt.Errorf("begin tenant transaction: %w", err)
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 
-	// Enforce runtime transaction isolation using SET LOCAL and RLS (AGENTS.md Rule #13)
-	_, err = tx.Exec(ctx, fmt.Sprintf("SET LOCAL app.network_id = '%s'", tCtx.GetNetworkID()))
-	if err != nil {
-		return fmt.Errorf("set local rls parameter failed: %w", err)
+	settings := []struct{ key, value string }{
+		{"app.network_id", tenant.NetworkID},
+		{"app.site_id", tenant.SiteID},
+		{"app.account_id", tenant.AccountID},
+	}
+	for _, setting := range settings {
+		if _, err := tx.Exec(ctx, `SELECT set_config($1, $2, true)`, setting.key, setting.value); err != nil {
+			return fmt.Errorf("set tenant transaction context %s: %w", setting.key, err)
+		}
 	}
 
 	if err := fn(tx); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit tenant transaction: %w", err)
+	}
+	return nil
 }

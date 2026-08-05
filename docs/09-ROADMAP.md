@@ -1,4 +1,14 @@
+---
+type: Roadmap
+title: AlumniCommons Implementation Roadmap
+description: Original phased delivery outline retained for traceability and linked to the canonical completion plan.
+tags: [roadmap, delivery, phases, release-gates]
+status: draft
+---
+
 # Implementation Roadmap
+
+> This document preserves the original phase outline. The current, measurable source of truth is the [project completion plan](13-PROJECT_COMPLETION_PLAN.md), informed by the [full code audit](12-FULL_CODE_AUDIT.md) and [product parity flows](06-PRODUCT_PARITY_AND_FLOWS.md).
 
 ## Phase 0 — Foundation
 

@@ -1,0 +1,22 @@
+# AlumniCommons local-dev reverse proxy (brand=alumnicommons).
+# dnsmasq resolves *.localhost -> 127.0.0.1; Caddy listens on :80 and routes by path.
+# Tenant identity rides in the X-Tenant-Domain header (api-client sets it to
+# window.location.hostname), so the upstream API resolves tenancy correctly
+# regardless of how Caddy forwards Host.
+{
+	admin off
+}
+
+:80 {
+	# API calls go straight to the host API process (same-origin from the
+	# browser's perspective => no CORS preflight).
+	@api path /api/*
+	reverse_proxy @api host.docker.internal:8080 {
+		header_up Host {host}
+	}
+
+	# Everything else -> Next.js dev server.
+	reverse_proxy host.docker.internal:3000 {
+		header_up Host {host}
+	}
+}

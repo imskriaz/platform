@@ -1,3 +1,12 @@
+---
+type: Repository Reference
+title: AlumniCommons Repository Structure
+description: Defines monorepo organization, dependency direction, generated artifacts, scripts, and current implementation state.
+resource: ../
+tags: [repository, monorepo, conventions, generated-code]
+status: draft
+---
+
 # Repository Structure
 
 ## Monorepo Layout

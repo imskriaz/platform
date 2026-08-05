@@ -54,14 +54,14 @@ const textarea = "w-full px-3 py-2 text-sm rounded-lg border border-slate-200 bg
 // ─── Data ──────────────────────────────────────────────────────────────────────
 type Network = { id: number; name: string; plan: string; users: number; status: string; storage: string; created: string; domain: string; color: string }
 const INIT_NETWORKS: Network[] = [
-  { id: 1, name: 'Nexus Global Professional Network', plan: 'Enterprise (10-Yr Stack)', users: 12400, status: 'Active', storage: '124 GB', created: '2026-01-15', domain: 'main.localhost', color: '#0d9488' },
+  { id: 1, name: 'AlumniCommons Global Professional Network', plan: 'Enterprise (10-Yr Stack)', users: 12400, status: 'Active', storage: '124 GB', created: '2026-01-15', domain: 'main.localhost', color: '#0d9488' },
   { id: 2, name: 'Alpha AI Innovations', plan: 'Pro (RLS Partition 2)', users: 4800, status: 'Active', storage: '48 GB', created: '2026-03-22', domain: 'alpha.localhost', color: '#8b5cf6' },
   { id: 3, name: 'Beta Systems Enterprise', plan: 'Pro (RLS Partition 3)', users: 3200, status: 'Active', storage: '31 GB', created: '2026-06-01', domain: 'beta.localhost', color: '#ec4899' },
 ]
 
 type Member = { id: number; name: string; email: string; role: string; joined: string; status: string }
 const INIT_MEMBERS: Member[] = [
-  { id: 1, name: 'Alex Mercer', email: 'alex.mercer@nexus.io', role: 'Principal Architect', joined: 'Jan 15, 2026', status: 'Active' },
+  { id: 1, name: 'Alex Mercer', email: 'alex.mercer@alumnicommons.io', role: 'Principal Architect', joined: 'Jan 15, 2026', status: 'Active' },
   { id: 2, name: 'Sarah Jenkins', email: 'sarah.jenkins@techcorp.com', role: 'VP of Engineering', joined: 'Feb 3, 2026', status: 'Active' },
   { id: 3, name: 'David Chen', email: 'david.chen@aistudio.org', role: 'AI Research Lead', joined: 'Mar 20, 2026', status: 'Active' },
   { id: 4, name: 'Elena Rostova', email: 'lead.ai@alpha.localhost', role: 'Chief AI Architect', joined: 'Apr 8, 2026', status: 'Active' },
@@ -146,7 +146,7 @@ function NetworkFormModal({ initial, onClose, onSave }: {
     >
       <div className="space-y-4">
         <Field label="Network name" required>
-          <input className={input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Nexus Global Professional Network" autoFocus />
+          <input className={input} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. AlumniCommons Global Professional Network" autoFocus />
         </Field>
         <Field label="Custom domain">
           <input className={input} value={domain} onChange={e => setDomain(e.target.value)} placeholder="community.yourdomain.io" />
@@ -294,7 +294,7 @@ function PageFormModal({ initial, onClose, onSave }: {
         </Field>
         <Field label="URL slug">
           <div className="flex items-center gap-0">
-            <span className="h-9 px-3 flex items-center text-sm text-slate-400 bg-slate-50 border border-r-0 border-slate-200 rounded-l-lg font-mono">nexus.io/luma</span>
+            <span className="h-9 px-3 flex items-center text-sm text-slate-400 bg-slate-50 border border-r-0 border-slate-200 rounded-l-lg font-mono">alumnicommons.io/luma</span>
             <input className="h-9 flex-1 px-3 text-sm font-mono rounded-r-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 transition-colors" value={slug} onChange={e => setSlug(e.target.value)} placeholder="/about" />
           </div>
         </Field>
@@ -349,7 +349,7 @@ function PostFormModal({ initial, onClose, onSave }: {
     >
       <div className="space-y-4">
         <Field label="Post title" required>
-          <input className={input} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Getting Started with Nexus" autoFocus />
+          <input className={input} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Getting Started with AlumniCommons" autoFocus />
         </Field>
         <Field label="Excerpt">
           <textarea className={textarea + ' min-h-[72px]'} value={excerpt} onChange={e => setExcerpt(e.target.value)} placeholder="A short summary shown in previews and search results…" />
@@ -438,7 +438,7 @@ function AdminShell({ active, setActive, children }: {
               <span className="text-white font-bold text-xs">N</span>
             </div>
             <div>
-              <p className="text-white text-xs font-semibold leading-tight">Nexus Admin</p>
+              <p className="text-white text-xs font-semibold leading-tight">AlumniCommons Admin</p>
               <p className="text-white/35 text-[10px]">v2.4.1</p>
             </div>
           </div>
@@ -661,12 +661,12 @@ function PlatformNetworks() {
 // ─── Platform: Users ──────────────────────────────────────────────────────────
 type PlatformUser = { id: number; name: string; email: string; networks: string[]; role: string; joined: string; status: string }
 
-const ALL_NETWORKS = ['Nexus Global Professional Network', 'Alpha AI Innovations', 'Beta Systems Enterprise']
+const ALL_NETWORKS = ['AlumniCommons Global Professional Network', 'Alpha AI Innovations', 'Beta Systems Enterprise']
 
 const INIT_USERS: PlatformUser[] = [
-  { id: 1, name: 'Alex Mercer', email: 'alex.mercer@nexus.io', networks: ['Nexus Global Professional Network', 'Alpha AI Innovations', 'Beta Systems Enterprise'], role: 'Super Admin', joined: 'Jan 2026', status: 'Active' },
-  { id: 2, name: 'Sarah Jenkins', email: 'sarah.jenkins@techcorp.com', networks: ['Nexus Global Professional Network'], role: 'Admin', joined: 'Jan 2026', status: 'Active' },
-  { id: 3, name: 'David Chen', email: 'david.chen@aistudio.org', networks: ['Nexus Global Professional Network'], role: 'Member', joined: 'Mar 2026', status: 'Active' },
+  { id: 1, name: 'Alex Mercer', email: 'alex.mercer@alumnicommons.io', networks: ['AlumniCommons Global Professional Network', 'Alpha AI Innovations', 'Beta Systems Enterprise'], role: 'Super Admin', joined: 'Jan 2026', status: 'Active' },
+  { id: 2, name: 'Sarah Jenkins', email: 'sarah.jenkins@techcorp.com', networks: ['AlumniCommons Global Professional Network'], role: 'Admin', joined: 'Jan 2026', status: 'Active' },
+  { id: 3, name: 'David Chen', email: 'david.chen@aistudio.org', networks: ['AlumniCommons Global Professional Network'], role: 'Member', joined: 'Mar 2026', status: 'Active' },
   { id: 4, name: 'Elena Rostova', email: 'lead.ai@alpha.localhost', networks: ['Alpha AI Innovations'], role: 'Tenant Admin (2)', joined: 'Apr 2026', status: 'Active' },
   { id: 5, name: 'Arthur Pendelton', email: 'ciso@beta.localhost', networks: ['Beta Systems Enterprise'], role: 'Tenant Admin (3)', joined: 'May 2026', status: 'Active' },
 ]
@@ -676,7 +676,7 @@ function UserFormModal({ initial, onClose, onSave }: {
 }) {
   const [name, setName] = useState(initial?.name ?? '')
   const [email, setEmail] = useState(initial?.email ?? '')
-  const [networks, setNetworks] = useState<string[]>(initial?.networks ?? ['Nexus Global Professional Network'])
+  const [networks, setNetworks] = useState<string[]>(initial?.networks ?? ['AlumniCommons Global Professional Network'])
   const [role, setRole] = useState(initial?.role ?? 'Member')
   const [status, setStatus] = useState(initial?.status ?? 'Active')
   const isEdit = !!initial?.id
@@ -887,7 +887,7 @@ function PlatformUsers() {
 
 // ─── Network: Settings ────────────────────────────────────────────────────────
 function NetworkSettings() {
-  const [name, setName] = useState('Nexus Global Professional Network')
+  const [name, setName] = useState('AlumniCommons Global Professional Network')
   const [domain, setDomain] = useState('community.luma.io')
   const [color, setColor] = useState('#0d9488')
   const [saved, setSaved] = useState(false)
@@ -898,7 +898,7 @@ function NetworkSettings() {
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
         <div>
           <h1 className="text-base font-bold text-slate-900">Settings & Branding</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Nexus Global Professional Network · Enterprise</p>
+          <p className="text-xs text-slate-400 mt-0.5">AlumniCommons Global Professional Network · Enterprise</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setSaved(true)} className="flex items-center gap-1.5 h-7 px-3 rounded-full bg-teal-600 text-xs font-semibold text-white hover:bg-teal-700 transition-colors">
@@ -993,7 +993,7 @@ function NetworkMembers() {
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
         <div>
           <h1 className="text-base font-bold text-slate-900">Members</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Nexus Global Professional Network · {members.length} members</p>
+          <p className="text-xs text-slate-400 mt-0.5">AlumniCommons Global Professional Network · {members.length} members</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -1076,7 +1076,7 @@ function NetworkModules() {
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
         <div>
           <h1 className="text-base font-bold text-slate-900">Modules</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Nexus Global Professional Network · {enabledCount} of {modules.length} enabled</p>
+          <p className="text-xs text-slate-400 mt-0.5">AlumniCommons Global Professional Network · {enabledCount} of {modules.length} enabled</p>
         </div>
       </div>
 
@@ -1412,7 +1412,7 @@ function PageEditor({ page, onSave, onClose }: {
             />
             <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
               <Globe size={11} />
-              <span className="font-mono">nexus.io/luma{slug || makeSlug(title) || '/untitled'}</span>
+              <span className="font-mono">alumnicommons.io/luma{slug || makeSlug(title) || '/untitled'}</span>
               <Badge label={status} color={status === 'Published' ? 'green' : 'amber'} />
               <span className="ml-auto">{wordCount} words</span>
             </div>
@@ -1536,7 +1536,7 @@ function PageEditor({ page, onSave, onClose }: {
 
 // ─── Post Editor ──────────────────────────────────────────────────────────────
 const POST_BODY_SAMPLES: Record<string, string> = {
-  'Welcome to Nexus Global Professional Network — Getting Started Guide': `## Welcome to Nexus Global Professional Network\n\nWe're thrilled to have you here. This guide will walk you through everything you need to get started.\n\n### Setting up your profile\n\nBegin by completing your member profile. Add a photo, a short bio, and link your social profiles so other members can find you.\n\n### Joining groups\n\nNexus Global has dozens of interest groups you can join. Head to the **Groups** tab to explore communities within the community.\n\n### Asking for help\n\nIf you ever get stuck, post in the **#help** channel. Our moderators and members are quick to respond.\n\n---\n\nHappy connecting!`,
+  'Welcome to AlumniCommons Global Professional Network — Getting Started Guide': `## Welcome to AlumniCommons Global Professional Network\n\nWe're thrilled to have you here. This guide will walk you through everything you need to get started.\n\n### Setting up your profile\n\nBegin by completing your member profile. Add a photo, a short bio, and link your social profiles so other members can find you.\n\n### Joining groups\n\nAlumniCommons Global has dozens of interest groups you can join. Head to the **Groups** tab to explore communities within the community.\n\n### Asking for help\n\nIf you ever get stuck, post in the **#help** channel. Our moderators and members are quick to respond.\n\n---\n\nHappy connecting!`,
 }
 
 function PostEditor({ post, onSave, onClose }: {
@@ -1769,7 +1769,7 @@ function SitePages() {
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
         <div>
           <h1 className="text-base font-bold text-slate-900">Pages</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Nexus Global Professional Network · nexus.io/luma</p>
+          <p className="text-xs text-slate-400 mt-0.5">AlumniCommons Global Professional Network · alumnicommons.io/luma</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -1873,7 +1873,7 @@ function SitePosts() {
       <div className="flex items-center justify-between px-6 pt-6 pb-4">
         <div>
           <h1 className="text-base font-bold text-slate-900">Posts</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Nexus Global Professional Network · Content library</p>
+          <p className="text-xs text-slate-400 mt-0.5">AlumniCommons Global Professional Network · Content library</p>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -1951,7 +1951,7 @@ function SitePosts() {
 type SiteEntry = { id: number; name: string; domain: string; network: string; pages: number; status: string; updated: string; color: string }
 
 const INIT_SITES: SiteEntry[] = [
-  { id: 1, name: 'Nexus Central Hub', domain: 'main.localhost', network: 'Nexus Global Professional Network', pages: 12, status: 'Live', updated: 'Aug 4, 2026', color: '#0d9488' },
+  { id: 1, name: 'AlumniCommons Central Hub', domain: 'main.localhost', network: 'AlumniCommons Global Professional Network', pages: 12, status: 'Live', updated: 'Aug 4, 2026', color: '#0d9488' },
   { id: 2, name: 'Alpha Research Portal', domain: 'alpha.localhost', network: 'Alpha AI Innovations', pages: 7, status: 'Live', updated: 'Aug 4, 2026', color: '#8b5cf6' },
   { id: 3, name: 'Beta Security Gateway', domain: 'beta.localhost', network: 'Beta Systems Enterprise', pages: 9, status: 'Live', updated: 'Aug 4, 2026', color: '#ec4899' },
 ]
@@ -1978,7 +1978,7 @@ function SiteManagerView({ networkFilter }: { networkFilter?: string }) {
   function saveSite() {
     if (!editName.trim()) return
     if (modal === 'new') {
-      setSites(p => [...p, { id: Date.now(), name: editName, domain: editDomain, network: networkFilter ?? 'Nexus Global Professional Network', pages: 0, status: editStatus, updated: 'Just now', color: '#0d9488' }])
+      setSites(p => [...p, { id: Date.now(), name: editName, domain: editDomain, network: networkFilter ?? 'AlumniCommons Global Professional Network', pages: 0, status: editStatus, updated: 'Just now', color: '#0d9488' }])
     } else if (modal && typeof modal === 'object') {
       setSites(p => p.map(s => s.id === modal.site.id ? { ...s, name: editName, domain: editDomain, status: editStatus, updated: 'Just now' } : s))
     }
@@ -2116,7 +2116,7 @@ export default function AdminPanel({ initialView = 'platform-networks' }: { init
     'network-members': <NetworkMembers />,
     'network-modules': <NetworkModules />,
     'network-fields': <NetworkFields />,
-    'network-sites': <SiteManagerView networkFilter="Nexus Global Professional Network" />,
+    'network-sites': <SiteManagerView networkFilter="AlumniCommons Global Professional Network" />,
     'site-pages': <SitePages />,
     'site-posts': <SitePosts />,
     'database-browser': <DatabaseBrowser initialTab="rows" />,

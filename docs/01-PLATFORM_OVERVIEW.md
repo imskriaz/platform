@@ -1,13 +1,21 @@
-# Nexus Platform Overview
+---
+type: Product Concept
+title: AlumniCommons Platform Overview
+description: Defines the platform hierarchy, tenancy model, member-area role, access model, and product principles.
+tags: [alumnicommons, product, platform, tenancy]
+status: draft
+---
 
-## What is Nexus?
+# AlumniCommons Platform Overview
 
-Nexus is a **multi-network platform** where each network operates multiple sites. Users are global to the platform but gain access to specific sites based on membership and permissions.
+## What is AlumniCommons?
+
+AlumniCommons is a **multi-network platform** where each network operates multiple sites. Users are global to the platform but gain access to specific sites based on membership and permissions.
 
 ## Hierarchy
 
 ```
-Platform (Nexus)
+Platform (AlumniCommons)
 ├── Network A (e.g., "Tech Professionals")
 │   ├── Member Area (root site - LinkedIn clone)
 │   ├── Jobs Site
@@ -23,7 +31,7 @@ Platform (Nexus)
 ## Core Concepts
 
 ### Platform
-- The entire Nexus installation
+- The entire AlumniCommons installation
 - Manages all networks
 - Global user accounts
 - Platform-level admin

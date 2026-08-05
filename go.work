@@ -1,5 +1,3 @@
 go 1.22
 
-use (
-	./services/api
-)
+use ./services/api

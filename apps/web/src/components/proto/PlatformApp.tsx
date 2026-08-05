@@ -36,12 +36,12 @@ import {
 import { Avatar, Btn } from "./DesignSystem"
 
 const people = [
-  { name: "Alex Mercer", role: "Principal Architect at Nexus Global", mutual: "18 mutual network links" },
-  { name: "Sarah Jenkins", role: "VP of Engineering at Nexus Global", mutual: "7 mutual network links" },
-  { name: "David Chen", role: "AI Research Lead at Nexus Global", mutual: "12 mutual network links" },
+  { name: "Alex Mercer", role: "Principal Architect at AlumniCommons Global", mutual: "18 mutual network links" },
+  { name: "Sarah Jenkins", role: "VP of Engineering at AlumniCommons Global", mutual: "7 mutual network links" },
+  { name: "David Chen", role: "AI Research Lead at AlumniCommons Global", mutual: "12 mutual network links" },
 ]
 const jobs = [
-  { title: "Staff Backend Systems Engineer (Go & PostgreSQL)", company: "Nexus Central Hub", place: "Remote · Partition 1", age: "2d ago", applicants: "87 applicants", easy: true },
+  { title: "Staff Backend Systems Engineer (Go & PostgreSQL)", company: "AlumniCommons Central Hub", place: "Remote · Partition 1", age: "2d ago", applicants: "87 applicants", easy: true },
   { title: "Chief AI Architect (Multi-Tenant RLS)", company: "Alpha Research Portal", place: "Remote · Partition 2", age: "1d ago", applicants: "42 applicants", easy: false },
   { title: "VP of Cyber Security & Compliance", company: "Beta Security Gateway", place: "Remote · Partition 3", age: "3d ago", applicants: "61 applicants", easy: false },
 ]
@@ -63,7 +63,7 @@ function MiniProfile({ onSaved }: { onSaved: () => void }) {
           <Avatar name="Alex Mercer" size="lg" />
         </div>
         <p className="text-sm font-bold text-slate-900 leading-tight">Alex Mercer</p>
-        <p className="text-xs text-slate-500 mt-0.5 leading-4">Principal Architect at Nexus Global</p>
+        <p className="text-xs text-slate-500 mt-0.5 leading-4">Principal Architect at AlumniCommons Global</p>
         <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
           <div className="flex justify-between items-center text-xs">
             <span className="text-slate-500">Profile viewers</span>
@@ -91,7 +91,7 @@ function Post({ second = false }: { second?: boolean }) {
   const [comment, setComment] = useState("")
   const [comments, setComments] = useState<string[]>([])
   const author = second ? "David Chen" : "Sarah Jenkins"
-  const role = second ? "Engineering leader · Alpha AI" : "Principal Architect at Nexus Global"
+  const role = second ? "Engineering leader · Alpha AI" : "Principal Architect at AlumniCommons Global"
   const time = second ? "5h" : "2h"
   const body = second
     ? "A team is not a collection of roles. It is a collection of promises people make to one another. Here are the practices that helped us scale with clarity."
@@ -257,7 +257,7 @@ function Feed({ onCompose, onSaved }: { onCompose: () => void; onSaved: () => vo
         <Card className="p-4 bg-gradient-to-br from-teal-50 to-white">
           <div className="flex items-center gap-2 mb-2">
             <Sparkles size={14} className="text-teal-600" />
-            <h2 className="text-xs font-bold text-slate-800">Nexus Premium</h2>
+            <h2 className="text-xs font-bold text-slate-800">AlumniCommons Premium</h2>
           </div>
           <p className="text-xs text-slate-500 leading-4 mb-3">See who viewed your profile, get AI-powered insights, and stand out to recruiters.</p>
           <button className="w-full rounded-full bg-teal-600 py-2 text-xs font-bold text-white hover:bg-teal-700 transition-colors">
@@ -268,7 +268,7 @@ function Feed({ onCompose, onSaved }: { onCompose: () => void; onSaved: () => vo
         <p className="px-2 text-xs text-slate-400 leading-5">
           About · Help · Privacy · Terms
           <br />
-          Nexus © 2026
+          AlumniCommons © 2026
         </p>
       </aside>
     </div>
@@ -579,11 +579,11 @@ function Network() {
 }
 
 const allJobs = [
-  { title: "Staff Backend Systems Engineer (Go & PostgreSQL)", company: "Nexus Central Hub", place: "Remote · Partition 1", age: "2d ago", applicants: "87 applicants", easy: true, salary: "$160k–$210k", type: "Full-time" },
+  { title: "Staff Backend Systems Engineer (Go & PostgreSQL)", company: "AlumniCommons Central Hub", place: "Remote · Partition 1", age: "2d ago", applicants: "87 applicants", easy: true, salary: "$160k–$210k", type: "Full-time" },
   { title: "Chief AI Architect (Multi-Tenant RLS)", company: "Alpha Research Portal", place: "Remote · Partition 2", age: "1d ago", applicants: "42 applicants", easy: false, salary: "$180k–$235k", type: "Full-time" },
   { title: "VP of Cyber Security & Compliance", company: "Beta Security Gateway", place: "Remote · Partition 3", age: "3d ago", applicants: "61 applicants", easy: false, salary: "$175k–$220k", type: "Full-time" },
   { title: "Go Platform Infrastructure Lead", company: "Go Platform Guild", place: "Remote · Worldwide", age: "4h ago", applicants: "28 applicants", easy: true, salary: "$150k–$190k", type: "Full-time" },
-  { title: "Distributed Systems Reliability Engineer", company: "Nexus Global", place: "Remote · Partition 1", age: "1d ago", applicants: "54 applicants", easy: true, salary: "$170k–$220k", type: "Full-time" },
+  { title: "Distributed Systems Reliability Engineer", company: "AlumniCommons Global", place: "Remote · Partition 1", age: "1d ago", applicants: "54 applicants", easy: true, salary: "$170k–$220k", type: "Full-time" },
 ]
 
 function Jobs() {
@@ -895,7 +895,7 @@ function ProfilePage({ onCompose }: { onCompose: () => void }) {
   const [addExperience, setAddExperience] = useState(false)
   const skills = ["Product Design", "Design Systems", "Figma", "UX Strategy", "Prototyping", "Token Architecture", "B2B SaaS", "Component Libraries"]
   const [experience, setExperience] = useState([
-    { org: "Nexus Global Inc.", role: "Senior Product Designer", period: "Jan 2023 – Present · 1 yr 7 mos", location: "San Francisco, CA · Hybrid", desc: "Leading design of the core platform and design system. Own the component library (140+ components), token architecture, and cross-functional design reviews.", color: "bg-violet-100 text-violet-700" },
+    { org: "AlumniCommons Global Inc.", role: "Senior Product Designer", period: "Jan 2023 – Present · 1 yr 7 mos", location: "San Francisco, CA · Hybrid", desc: "Leading design of the core platform and design system. Own the component library (140+ components), token architecture, and cross-functional design reviews.", color: "bg-violet-100 text-violet-700" },
     { org: "Figma", role: "Product Designer", period: "Mar 2021 – Dec 2022 · 1 yr 10 mos", location: "Remote", desc: "Worked on the editor canvas and collaboration features. Contributed to the auto layout redesign shipped to 4M+ users.", color: "bg-blue-100 text-blue-700" },
     { org: "IDEO", role: "UX Designer", period: "Jun 2019 – Feb 2021 · 1 yr 9 mos", location: "San Francisco, CA", desc: "Human-centered design consulting across healthcare, fintech, and enterprise software clients.", color: "bg-orange-100 text-orange-700" },
   ])
@@ -963,7 +963,7 @@ function ProfilePage({ onCompose }: { onCompose: () => void }) {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h1 className="text-xl font-bold text-slate-900 leading-tight">Alex Mercer</h1>
-                  <p className="mt-1 text-sm text-slate-600">Principal Architect at Nexus Global Inc.</p>
+                  <p className="mt-1 text-sm text-slate-600">Principal Architect at AlumniCommons Global Inc.</p>
                   <p className="text-xs text-slate-400 mt-0.5">Design systems · Platform UX · Token architecture</p>
                 </div>
               </div>
@@ -1028,7 +1028,7 @@ function ProfilePage({ onCompose }: { onCompose: () => void }) {
             Product designer with 7+ years of experience shaping complex B2B tools. I specialize in building adaptable design systems — where product surfaces, forms, and information architecture evolve with the teams using them.
           </p>
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            I care deeply about the relationship between design tokens, component APIs, and the humans who use them. Currently leading platform UX and the full design system at Nexus Global Inc.
+            I care deeply about the relationship between design tokens, component APIs, and the humans who use them. Currently leading platform UX and the full design system at AlumniCommons Global Inc.
           </p>
           <div className="mt-4 flex flex-wrap gap-1.5">
             {skills.slice(0, 5).map(s => (
@@ -1131,7 +1131,7 @@ function ProfilePage({ onCompose }: { onCompose: () => void }) {
 
         <Card className="p-4">
           <h3 className="text-xs font-bold text-slate-800 mb-3">Public profile & URL</h3>
-          <p className="text-xs text-teal-700 font-mono break-all">nexus.io/in/alexmorgan</p>
+          <p className="text-xs text-teal-700 font-mono break-all">alumnicommons.io/in/alexmorgan</p>
           <button className="mt-2 text-xs font-semibold text-teal-700 hover:underline">Edit custom URL</button>
         </Card>
 
@@ -1169,7 +1169,7 @@ const notifItems = [
   { id: "n3", type: "profile", avatar: null, text: "Your profile appeared in 27 searches this week.", sub: "You're ranking well for 'Product Designer' in San Francisco.", time: "4h ago", cta: "View analytics" },
   { id: "n4", type: "follow", avatar: "Jordan Lee", text: "Jordan Lee started following you.", sub: "Staff Engineer at Vercel · 7 mutual connections", time: "6h ago", cta: "Follow back" },
   { id: "n5", type: "reaction", avatar: "Ada Okafor", text: "Ada Okafor and 12 others reacted to your post.", sub: "\"We just shipped our new design system…\"", time: "8h ago", cta: "View post" },
-  { id: "n6", type: "job", avatar: null, text: "New job alert: 3 new Senior Product Designer roles.", sub: "Alpha AI, Linear, Nexus Global — matching your preferences.", time: "1d ago", cta: "View jobs" },
+  { id: "n6", type: "job", avatar: null, text: "New job alert: 3 new Senior Product Designer roles.", sub: "Alpha AI, Linear, AlumniCommons Global — matching your preferences.", time: "1d ago", cta: "View jobs" },
   { id: "n7", type: "mention", avatar: "Elena Rostova", text: "Elena Rostova mentioned you in a comment.", sub: "\"Agree with @Alex Mercer — token-first architecture is the way.\"", time: "2d ago", cta: "View comment" },
 ]
 
@@ -1568,7 +1568,7 @@ function Membership({ onBack }: { onBack: () => void }) {
   const [premium, setPremium] = useState(false)
   return <AccountLayout title="My Membership" description="Manage your plan and professional tools." onBack={onBack}>
     <Card className="p-5">
-      <div className="flex items-start gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-teal-700"><ShieldCheck size={20} /></div><div className="flex-1"><p className="text-sm font-bold text-slate-900">{premium ? "Nexus Premium" : "Nexus Basic"}</p><p className="mt-1 text-xs leading-5 text-slate-500">{premium ? "Advanced insights, InMail, and priority applicant tools are active." : "Your essential networking features are active."}</p></div></div>
+      <div className="flex items-start gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-teal-50 text-teal-700"><ShieldCheck size={20} /></div><div className="flex-1"><p className="text-sm font-bold text-slate-900">{premium ? "AlumniCommons Premium" : "AlumniCommons Basic"}</p><p className="mt-1 text-xs leading-5 text-slate-500">{premium ? "Advanced insights, InMail, and priority applicant tools are active." : "Your essential networking features are active."}</p></div></div>
       <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-xs font-medium text-slate-600">{premium ? "$29.99 / month" : "Free"}</span><button onClick={() => setPremium(value => !value)} className="rounded-full bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700">{premium ? "Manage plan" : "Try Premium"}</button></div>
     </Card>
     <Card className="divide-y divide-slate-100">{["Who viewed your profile", "Advanced job insights", "Message people outside your network"].map((feature, index) => <div key={feature} className="flex items-center gap-3 px-5 py-4"><CheckCircle2 size={16} className={premium || index === 0 ? "text-teal-600" : "text-slate-300"} /><span className="text-sm text-slate-700">{feature}</span></div>)}</Card>
@@ -1578,21 +1578,21 @@ function Membership({ onBack }: { onBack: () => void }) {
 function SettingsPage({ onBack }: { onBack: () => void }) {
   const [privacy, setPrivacy] = useState(true); const [readReceipts, setReadReceipts] = useState(true)
   const Toggle = ({ value, onChange }: { value: boolean; onChange: () => void }) => <button onClick={onChange} aria-pressed={value} className={`relative h-5 w-9 rounded-full transition-colors ${value ? "bg-teal-600" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${value ? "translate-x-4" : "translate-x-0.5"}`} /></button>
-  return <AccountLayout title="Settings & Privacy" description="Control how your profile and activity appear on Nexus." onBack={onBack}>
+  return <AccountLayout title="Settings & Privacy" description="Control how your profile and activity appear on AlumniCommons." onBack={onBack}>
     <Card className="divide-y divide-slate-100">{[["Profile visibility", "Let your profile appear in search results", privacy, () => setPrivacy(v => !v)], ["Read receipts", "Show when you have read messages", readReceipts, () => setReadReceipts(v => !v)]].map(([name, detail, value, toggle]) => <div key={name as string} className="flex items-center gap-4 p-5"><div className="flex-1"><p className="text-sm font-semibold text-slate-800">{name as string}</p><p className="mt-1 text-xs text-slate-500">{detail as string}</p></div><Toggle value={value as boolean} onChange={toggle as () => void} /></div>)}</Card>
   </AccountLayout>
 }
 
 function HelpPage({ onBack }: { onBack: () => void }) {
  const [open, setOpen] = useState<number | null>(null); const faqs = ["How do I update my profile?", "How do connection requests work?", "Where can I manage job alerts?"]
- return <AccountLayout title="Help Center" description="Find quick answers and support for your Nexus account." onBack={onBack}><Card className="divide-y divide-slate-100">{faqs.map((question, index) => <button key={question} onClick={() => setOpen(open === index ? null : index)} className="w-full px-5 py-4 text-left"><p className="text-sm font-semibold text-slate-800">{question}</p>{open === index && <p className="mt-2 text-xs leading-5 text-slate-500">Use the profile menu to access this setting. Changes apply immediately within your current network.</p>}</button>)}</Card></AccountLayout>
+ return <AccountLayout title="Help Center" description="Find quick answers and support for your AlumniCommons account." onBack={onBack}><Card className="divide-y divide-slate-100">{faqs.map((question, index) => <button key={question} onClick={() => setOpen(open === index ? null : index)} className="w-full px-5 py-4 text-left"><p className="text-sm font-semibold text-slate-800">{question}</p>{open === index && <p className="mt-2 text-xs leading-5 text-slate-500">Use the profile menu to access this setting. Changes apply immediately within your current network.</p>}</button>)}</Card></AccountLayout>
 }
 
-function LanguagePage({ onBack }: { onBack: () => void }) { const [language, setLanguage] = useState("English (US)"); return <AccountLayout title="Language" description="Choose the language used throughout Nexus." onBack={onBack}><Card className="p-5"><label className="text-xs font-semibold text-slate-700">Display language</label><select value={language} onChange={event => setLanguage(event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"><option>English (US)</option><option>English (UK)</option><option>Español</option><option>Français</option></select><p className="mt-3 text-xs text-slate-500">Your preference is saved locally for this session.</p></Card></AccountLayout> }
+function LanguagePage({ onBack }: { onBack: () => void }) { const [language, setLanguage] = useState("English (US)"); return <AccountLayout title="Language" description="Choose the language used throughout AlumniCommons." onBack={onBack}><Card className="p-5"><label className="text-xs font-semibold text-slate-700">Display language</label><select value={language} onChange={event => setLanguage(event.target.value)} className="mt-2 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"><option>English (US)</option><option>English (UK)</option><option>Español</option><option>Français</option></select><p className="mt-3 text-xs text-slate-500">Your preference is saved locally for this session.</p></Card></AccountLayout> }
 
-function ActivityPage({ onBack }: { onBack: () => void }) { const [tab, setTab] = useState("Posts"); return <AccountLayout title="Posts & Activity" description="A record of your conversations and contributions." onBack={onBack}><Card><div className="flex border-b border-slate-100">{["Posts", "Comments", "Reactions"].map(item => <button key={item} onClick={() => setTab(item)} className={`px-4 py-3 text-xs font-semibold ${tab === item ? "border-b-2 border-teal-600 text-teal-700" : "text-slate-500"}`}>{item}</button>)}</div><div className="p-5 text-sm text-slate-600">Your recent {tab.toLowerCase()} will appear here as you use Nexus.</div></Card></AccountLayout> }
+function ActivityPage({ onBack }: { onBack: () => void }) { const [tab, setTab] = useState("Posts"); return <AccountLayout title="Posts & Activity" description="A record of your conversations and contributions." onBack={onBack}><Card><div className="flex border-b border-slate-100">{["Posts", "Comments", "Reactions"].map(item => <button key={item} onClick={() => setTab(item)} className={`px-4 py-3 text-xs font-semibold ${tab === item ? "border-b-2 border-teal-600 text-teal-700" : "text-slate-500"}`}>{item}</button>)}</div><div className="p-5 text-sm text-slate-600">Your recent {tab.toLowerCase()} will appear here as you use AlumniCommons.</div></Card></AccountLayout> }
 
-function JobPreferences({ onBack }: { onBack: () => void }) { const [remote, setRemote] = useState(true); const [alerts, setAlerts] = useState(true); return <AccountLayout title="Job Preferences" description="Set the criteria Nexus uses to surface relevant roles." onBack={onBack}><Card className="space-y-5 p-5"><div><label className="text-xs font-semibold text-slate-700">Open to work</label><select className="mt-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"><option>Product design roles</option><option>Design leadership roles</option></select></div>{[["Remote opportunities", remote, setRemote], ["Job alert emails", alerts, setAlerts]].map(([label, value, setter]) => <label key={label as string} className="flex items-center justify-between text-sm text-slate-700"><span>{label as string}</span><input type="checkbox" checked={value as boolean} onChange={() => (setter as React.Dispatch<React.SetStateAction<boolean>>)(v => !v)} className="h-4 w-4 accent-teal-600" /></label>)}</Card></AccountLayout> }
+function JobPreferences({ onBack }: { onBack: () => void }) { const [remote, setRemote] = useState(true); const [alerts, setAlerts] = useState(true); return <AccountLayout title="Job Preferences" description="Set the criteria AlumniCommons uses to surface relevant roles." onBack={onBack}><Card className="space-y-5 p-5"><div><label className="text-xs font-semibold text-slate-700">Open to work</label><select className="mt-2 h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"><option>Product design roles</option><option>Design leadership roles</option></select></div>{[["Remote opportunities", remote, setRemote], ["Job alert emails", alerts, setAlerts]].map(([label, value, setter]) => <label key={label as string} className="flex items-center justify-between text-sm text-slate-700"><span>{label as string}</span><input type="checkbox" checked={value as boolean} onChange={() => (setter as React.Dispatch<React.SetStateAction<boolean>>)(v => !v)} className="h-4 w-4 accent-teal-600" /></label>)}</Card></AccountLayout> }
 
 function MeMenu({ active, setActive }: { active: string; setActive: (v: string) => void }) {
   const [open, setOpen] = useState(false)
@@ -1698,7 +1698,7 @@ export default function LinkedInApp() {
             >
               <div className="grid h-7 w-7 place-items-center rounded-lg bg-teal-600 text-white font-bold text-sm shadow-sm shrink-0">N</div>
               <div className="text-left leading-tight">
-                <p className="text-xs font-bold text-slate-900">Nexus Pro</p>
+                <p className="text-xs font-bold text-slate-900">AlumniCommons Pro</p>
                 <p className="text-[10px] text-slate-400">Community</p>
               </div>
               <ChevronDown size={12} className={`text-slate-400 transition-transform shrink-0 ${networkOpen ? 'rotate-180' : ''}`} />
@@ -1713,13 +1713,13 @@ export default function LinkedInApp() {
                   >
                     <ExternalLink size={12} className="text-teal-600" />
                     View site
-                    <span className="ml-auto text-[10px] font-normal text-slate-400">nexus.io/pro</span>
+                    <span className="ml-auto text-[10px] font-normal text-slate-400">alumnicommons.io/pro</span>
                   </button>
                 </div>
                 {/* Network list */}
                 <div className="p-1.5">
                   <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Your Networks</p>
-                  {[{ name: "Nexus Professional", color: "bg-teal-600", initial: "N" }, { name: "Nexus Global Design Guild", color: "bg-slate-600", initial: "L" }].map((net, i) => (
+                  {[{ name: "AlumniCommons Professional", color: "bg-teal-600", initial: "N" }, { name: "AlumniCommons Global Design Guild", color: "bg-slate-600", initial: "L" }].map((net, i) => (
                     <button key={net.name} onClick={() => setNetworkOpen(false)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-slate-50 transition-colors">
                       <span className={`grid h-5 w-5 shrink-0 place-items-center rounded text-[10px] font-bold text-white ${net.color}`}>{net.initial}</span>
                       <span className="flex-1 text-slate-700 font-medium">{net.name}</span>

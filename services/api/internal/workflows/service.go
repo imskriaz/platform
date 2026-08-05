@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/nexus-platform/platform/services/api/internal/tenancy"
+	"github.com/alumnicommons/platform/services/api/internal/tenancy"
 )
 
 type WorkflowInstanceDTO struct {

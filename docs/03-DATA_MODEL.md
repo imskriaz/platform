@@ -1,8 +1,19 @@
+---
+type: Data Model Reference
+title: AlumniCommons Data Model
+description: Target relational domains, entity relationships, dynamic-content model, indexing strategy, and projections.
+resource: ./db.dbml
+tags: [database, postgresql, dbml, rls, schema]
+status: draft
+---
+
 # Data Model
+
+> Target schema: [`docs/db.dbml`](db.dbml). The DBML and runnable migrations currently use incompatible identity and column models. Resolve ADR-001 in the [completion plan](13-PROJECT_COMPLETION_PLAN.md) before adding migrations; migrations remain the runtime truth until reconciliation is complete.
 
 ## Overview
 
-Nexus uses a **dynamic data model** where features like events, jobs, and courses are configured types rather than separate tables. This keeps the schema stable while allowing admin-configured features.
+AlumniCommons uses a **dynamic data model** where features like events, jobs, and courses are configured types rather than separate tables. This keeps the schema stable while allowing admin-configured features.
 
 ## Table Groups
 

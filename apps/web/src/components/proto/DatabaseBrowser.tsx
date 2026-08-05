@@ -16,7 +16,7 @@ import {
   TableMetadata,
   TableColumn,
   TableRecord
-} from '@platform/api-client';
+} from '@alumnicommons/api-client';
 
 type TabType = 'rows' | 'structure' | 'sql' | 'audit';
 

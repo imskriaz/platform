@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alumnicommons/platform/services/api/internal/tenancy"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/nexus-platform/platform/services/api/internal/tenancy"
 )
 
 type TableColumn struct {

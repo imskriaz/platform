@@ -5,34 +5,38 @@ import (
 	"log"
 	"os"
 
+	"github.com/alumnicommons/platform/services/api/internal/content"
+	"github.com/alumnicommons/platform/services/api/internal/domains"
+	"github.com/alumnicommons/platform/services/api/internal/identity"
+	"github.com/alumnicommons/platform/services/api/internal/tenancy"
+	"github.com/alumnicommons/platform/services/api/internal/workflows"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/nexus-platform/platform/services/api/internal/content"
-	"github.com/nexus-platform/platform/services/api/internal/dbadmin"
-	"github.com/nexus-platform/platform/services/api/internal/identity"
-	"github.com/nexus-platform/platform/services/api/internal/tenancy"
-	"github.com/nexus-platform/platform/services/api/internal/workflows"
 )
 
 func main() {
-	dbURL := os.Getenv("NEXUS_DATABASE_URL")
+	dbURL := os.Getenv("ALUMNICOMMONS_DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://postgres@localhost:5432/nexus_platform?sslmode=disable"
+		// Temporary one-release compatibility alias.
+		dbURL = os.Getenv("NEXUS_DATABASE_URL")
+	}
+	if dbURL == "" {
+		dbURL = "postgres://alumnicommons:alumnicommons_password@localhost:5432/alumnicommons_platform?sslmode=disable"
 	}
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, dbURL)
 	if err != nil {
 		log.Printf("Warning: Unable to connect to database at %s: %v. Falling back to default seeding mode.", dbURL, err)
 	} else {
-		log.Printf("Successfully established PostgreSQL connection pool to nexus_platform")
+		log.Printf("Successfully established PostgreSQL connection pool to alumnicommons_platform")
 	}
 
 	app := fiber.New(fiber.Config{
-		AppName:      "Nexus Platform Modular Monolith API (10-Year Target)",
-		ServerHeader: "Nexus-Platform-RLS",
+		AppName:      "AlumniCommons Platform Modular Monolith API (10-Year Target)",
+		ServerHeader: "AlumniCommons-Platform-RLS",
 	})
 
 	app.Use(recover.New())
@@ -42,18 +46,15 @@ func main() {
 			return true
 		},
 		AllowOrigins:     "http://localhost:3000, http://127.0.0.1:3000, http://localhost:3001, http://127.0.0.1:3001, http://alpha.localhost:3000, http://beta.localhost:3000, http://localhost:5173",
-		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Tenant-Domain, X-Network-ID",
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Request-ID",
 		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
 		AllowCredentials: true,
 	}))
 
-	// Tenancy resolution middleware with database pool
-	app.Use(tenancy.Middleware(pool))
-
 	identitySvc := identity.NewService()
 	contentSvc := content.NewService()
 	workflowSvc := workflows.NewService()
-	dbAdminSvc := dbadmin.NewService(pool)
+	domainsSvc := domains.NewService(pool)
 
 	// Health endpoint
 	app.Get("/health", func(c *fiber.Ctx) error {
@@ -63,6 +64,10 @@ func main() {
 			"version": "2026.1-enterprise-db",
 		})
 	})
+
+	// Product APIs fail closed unless the hostname resolves to an active Site
+	// and its parent Network.
+	app.Use(tenancy.Middleware(pool))
 
 	// API Info endpoint
 	app.Get("/api/v1/info", func(c *fiber.Ctx) error {
@@ -184,69 +189,59 @@ func main() {
 		return c.Status(201).JSON(sub)
 	})
 
-	// Database Administration endpoints (Superuser & Tenant RLS Aware)
-	app.Get("/api/v1/database/tables", func(c *fiber.Ctx) error {
-		return c.JSON(dbAdminSvc.ListTables())
-	})
-
-	app.Get("/api/v1/database/tables/:tableName/records", func(c *fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		tableName := c.Params("tableName")
-		return c.JSON(dbAdminSvc.GetRecords(tCtx, tableName))
-	})
-
-	app.Post("/api/v1/database/tables/:tableName/records", func(c *fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		tableName := c.Params("tableName")
-		var record dbadmin.TableRecord
-		if err := c.BodyParser(&record); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid JSON record payload"})
-		}
-		created, err := dbAdminSvc.CreateRecord(tCtx, tableName, record)
+	// Domain Administration endpoints (platform-level site_domain routing).
+	// site_domain has no RLS, so these are direct pool queries (superuser scope).
+	app.Get("/api/v1/domains", func(c *fiber.Ctx) error {
+		doms, err := domainsSvc.List(c.UserContext())
 		if err != nil {
 			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 		}
-		return c.Status(201).JSON(created)
+		return c.JSON(doms)
 	})
 
-	app.Put("/api/v1/database/tables/:tableName/records/:id", func(c *fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		tableName := c.Params("tableName")
-		id := c.Params("id")
-		var updates dbadmin.TableRecord
-		if err := c.BodyParser(&updates); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid JSON updates payload"})
+	// Site list for the Domains create/edit dropdowns (admin scope, all tenants).
+	app.Get("/api/v1/domains/sites", func(c *fiber.Ctx) error {
+		sites, err := domainsSvc.ListSites(c.UserContext())
+		if err != nil {
+			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 		}
-		updated, err := dbAdminSvc.UpdateRecord(tCtx, tableName, id, updates)
+		return c.JSON(sites)
+	})
+
+	app.Post("/api/v1/domains", func(c *fiber.Ctx) error {
+		var req domains.DomainInput
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+		}
+		if req.Hostname == "" || req.SiteID == "" {
+			return c.Status(400).JSON(fiber.Map{"error": "hostname and site_id are required"})
+		}
+		d, err := domainsSvc.Create(c.UserContext(), req)
+		if err != nil {
+			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		}
+		return c.Status(201).JSON(d)
+	})
+
+	app.Put("/api/v1/domains/:id", func(c *fiber.Ctx) error {
+		id := c.Params("id")
+		var req domains.DomainUpdate
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+		}
+		d, err := domainsSvc.Update(c.UserContext(), id, req)
 		if err != nil {
 			return c.Status(404).JSON(fiber.Map{"error": err.Error()})
 		}
-		return c.JSON(updated)
+		return c.JSON(d)
 	})
 
-	app.Delete("/api/v1/database/tables/:tableName/records/:id", func(c *fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		tableName := c.Params("tableName")
+	app.Delete("/api/v1/domains/:id", func(c *fiber.Ctx) error {
 		id := c.Params("id")
-		if err := dbAdminSvc.DeleteRecord(tCtx, tableName, id); err != nil {
+		if err := domainsSvc.Delete(c.UserContext(), id); err != nil {
 			return c.Status(404).JSON(fiber.Map{"error": err.Error()})
 		}
 		return c.SendStatus(204)
-	})
-
-	app.Post("/api/v1/database/query", func(c *fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		var req struct {
-			Query string `json:"query"`
-		}
-		if err := c.BodyParser(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid query payload"})
-		}
-		res, err := dbAdminSvc.ExecuteSqlQuery(tCtx, req.Query)
-		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
-		}
-		return c.JSON(res)
 	})
 
 	port := os.Getenv("PORT")
@@ -254,7 +249,7 @@ func main() {
 		port = "8080"
 	}
 
-	log.Printf("Starting Nexus Platform API on port %s...", port)
+	log.Printf("Starting AlumniCommons Platform API on port %s...", port)
 	if err := app.Listen(":" + port); err != nil {
 		log.Fatalf("Server stopped with error: %v", err)
 	}

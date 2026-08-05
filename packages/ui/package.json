@@ -1,5 +1,5 @@
 {
-  "name": "@platform/ui",
+  "name": "@alumnicommons/ui",
   "version": "1.0.0",
   "private": true,
   "main": "./src/index.ts",
@@ -11,7 +11,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@platform/design-tokens": "workspace:*",
+    "@alumnicommons/design-tokens": "workspace:*",
     "@radix-ui/react-dialog": "^1.1.2",
     "@radix-ui/react-slot": "^1.1.0",
     "class-variance-authority": "^0.7.1",

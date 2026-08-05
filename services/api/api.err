@@ -1,0 +1,3 @@
+2026/08/05 00:32:54 Successfully established PostgreSQL connection pool to nexus_platform
+2026/08/05 00:32:54.292028 cors.go:108: [Warn] [CORS] Both 'AllowOrigins' and 'AllowOriginsFunc' have been defined.
+2026/08/05 00:32:54 Starting Nexus Platform API on port 8080...

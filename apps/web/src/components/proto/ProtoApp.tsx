@@ -7,7 +7,7 @@ import CMSBuilder from "./CMSBuilder"
 import AdminPanel from "./AdminPanel"
 import { RemoteStateWrapper, ScreenState } from "./RemoteScreenState"
 import { TenantSwitcher } from "../TenantSwitcher"
-import { useApiInfo } from "@platform/api-client"
+import { useApiInfo } from "@alumnicommons/api-client"
 
 type Phase = "design-system" | "app" | "builder" | "admin"
 
@@ -214,7 +214,7 @@ function PhaseNav({
               <span className="text-white font-bold text-sm">N</span>
             </div>
             <div>
-              <p className="text-white font-semibold text-sm tracking-tight">Nexus Platform</p>
+              <p className="text-white font-semibold text-sm tracking-tight">AlumniCommons Platform</p>
               <p className="text-white/40 text-[10px]">Design Reference</p>
             </div>
           </div>

@@ -52,3 +52,28 @@ services:
     volumes:
       - ../centrifugo/config.json:/centrifugo/config.json
     command: centrifugo -c /centrifugo/config.json
+
+  # AlumniCommons local-dev: wildcard DNS + reverse proxy (brand=alumnicommons).
+  # dnsmasq resolves *.localhost -> 127.0.0.1; Caddy on :80 routes by path.
+  dns:
+    image: andyshinn/dnsmasq:latest
+    container_name: nexus-dns
+    restart: always
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+    volumes:
+      - ../dns/dnsmasq.conf:/etc/dnsmasq.conf
+    entrypoint: ["dnsmasq"]
+    command: ["--no-daemon", "--conf-file=/etc/dnsmasq.conf"]
+
+  proxy:
+    image: caddy:2-alpine
+    container_name: nexus-proxy
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ../proxy/Caddyfile:/etc/caddy/Caddyfile
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -20,7 +20,7 @@ import {
   Input,
   Badge,
   RemoteDataContainer,
-} from '@platform/ui';
+} from '@alumnicommons/ui';
 import {
   useUsers,
   useSpaces,
@@ -30,7 +30,7 @@ import {
   CreateSpaceSchema,
   CreateUserFormValues,
   CreateSpaceFormValues,
-} from '@platform/api-client';
+} from '@alumnicommons/api-client';
 
 export default function DirectoryPage() {
   const [activeTab, setActiveTab] = React.useState<'users' | 'spaces'>('users');
@@ -254,7 +254,7 @@ export default function DirectoryPage() {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Electronic Mail Address</label>
                   <Input
                     {...userForm.register('email')}
-                    placeholder="alex.miller@nexusplatform.dev"
+                    placeholder="alex.miller@alumnicommons.dev"
                     disabled={createUserMutation.isPending}
                   />
                   {userForm.formState.errors.email && (

@@ -1,7 +1,8 @@
 {
-  "name": "platform-monorepo",
+  "name": "alumnicommons-monorepo",
   "private": true,
   "version": "1.0.0",
+  "packageManager": "pnpm@10.15.1",
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",

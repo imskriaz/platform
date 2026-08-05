@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  transpilePackages: ['@platform/ui', '@platform/api-client', '@platform/design-tokens'],
+  transpilePackages: ['@alumnicommons/ui', '@alumnicommons/api-client', '@alumnicommons/design-tokens'],
   async rewrites() {
     return [
       {

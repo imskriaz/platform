@@ -62,17 +62,17 @@ type CanvasBlock = {
 const INITIAL_CANVAS: CanvasBlock[] = [
   {
     id: 'b1', type: 'h1', label: 'Heading',
-    content: 'Join the Nexus Community',
+    content: 'Join the AlumniCommons Community',
   },
   {
     id: 'b2', type: 'text', label: 'Text',
-    content: 'Connect with 50,000+ professionals, discover opportunities, and grow your career on Nexus — the platform built for modern work.',
+    content: 'Connect with 50,000+ professionals, discover opportunities, and grow your career on AlumniCommons — the platform built for modern work.',
   },
   {
     id: 'b3', type: 'columns', label: 'Columns',
     children: [
       { id: 'b3a', type: 'image', label: 'Image', content: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=400&h=260&fit=crop&auto=format' },
-      { id: 'b3b', type: 'text', label: 'Text', content: 'Our platform adapts to your workflow. Whether you are a freelancer, startup, or enterprise team, Nexus scales with you.' },
+      { id: 'b3b', type: 'text', label: 'Text', content: 'Our platform adapts to your workflow. Whether you are a freelancer, startup, or enterprise team, AlumniCommons scales with you.' },
     ],
   },
   {
@@ -484,7 +484,7 @@ export default function CMSBuilder() {
                 ))}
                 <div className="flex-1 mx-3 h-5 rounded-full bg-[#e2e8f0] flex items-center justify-center gap-1.5">
                   <div className="w-2 h-2 rounded-full bg-[#94a3b8]" />
-                  <span className="text-xs text-[#94a3b8] font-mono">nexus.io/landing</span>
+                  <span className="text-xs text-[#94a3b8] font-mono">alumnicommons.io/landing</span>
                 </div>
               </div>
             )}

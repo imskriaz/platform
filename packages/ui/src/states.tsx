@@ -55,7 +55,7 @@ export function ErrorState({
   onRetry,
   className,
 }: ErrorStateProps) {
-  const errorMessage = typeof error === 'string' ? error : error?.message || 'Failed to communicate with Nexus Platform services.';
+  const errorMessage = typeof error === 'string' ? error : error?.message || 'Failed to communicate with AlumniCommons Platform services.';
   return (
     <div className={cn('flex flex-col items-center justify-center p-8 text-center border border-red-200 rounded-xl bg-red-50/50 text-red-900 my-4 min-h-[220px]', className)}>
       <div className="h-10 w-10 rounded-full bg-red-100 flex items-center justify-center mb-3 text-red-600">

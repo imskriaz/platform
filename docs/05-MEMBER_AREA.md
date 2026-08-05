@@ -1,8 +1,16 @@
+---
+type: Product Specification
+title: AlumniCommons Member Area
+description: Defines the LinkedIn-class professional-networking experience available as each network's root site.
+tags: [member, linkedin-parity, social, jobs, messaging]
+status: draft
+---
+
 # Member Area (LinkedIn Clone)
 
 ## Overview
 
-The Member Area is the **root site** of every network - a professional networking experience similar to LinkedIn. All features, fields, and sections are configurable via the admin panel.
+The Member Area is the **root site** of every network and targets LinkedIn-class capability and workflow parity with original AlumniCommons branding and implementation. All features, fields, and sections are configurable via the admin panel. See the canonical [product parity and flow specification](06-PRODUCT_PARITY_AND_FLOWS.md).
 
 ## Core Features
 

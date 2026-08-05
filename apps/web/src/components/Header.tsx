@@ -4,8 +4,8 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Layers, Users, FileText, Search, ShieldCheck } from 'lucide-react';
-import { Badge } from '@platform/ui';
-import { useApiInfo } from '@platform/api-client';
+import { Badge } from '@alumnicommons/ui';
+import { useApiInfo } from '@alumnicommons/api-client';
 import { TenantSwitcher } from './TenantSwitcher';
 
 export function Header() {
@@ -30,7 +30,7 @@ export function Header() {
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-tr from-teal-600 to-teal-400 text-white shadow-sm">
               <span className="font-mono font-black text-xl">N</span>
             </div>
-            <span>Nexus<span className="text-teal-600 font-normal">Platform</span></span>
+            <span>AlumniCommons<span className="text-teal-600 font-normal">Platform</span></span>
           </Link>
           
           <nav className="hidden md:flex items-center space-x-1">

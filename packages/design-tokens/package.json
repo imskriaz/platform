@@ -1,5 +1,5 @@
 {
-  "name": "@platform/design-tokens",
+  "name": "@alumnicommons/design-tokens",
   "version": "1.0.0",
   "private": true,
   "main": "./dist/index.js",

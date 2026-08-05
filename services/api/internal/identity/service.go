@@ -6,8 +6,9 @@ import (
 	"log"
 	"strings"
 
+	"github.com/alumnicommons/platform/services/api/internal/tenancy"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/nexus-platform/platform/services/api/internal/tenancy"
 )
 
 type NetworkDTO struct {
@@ -52,13 +53,13 @@ type SpaceDTO struct {
 }
 
 type MemberDTO struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
-	Status   string `json:"status"`
-	Joined   string `json:"joined"`
-	Spaces   int    `json:"spaces"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Email  string `json:"email"`
+	Role   string `json:"role"`
+	Status string `json:"status"`
+	Joined string `json:"joined"`
+	Spaces int    `json:"spaces"`
 }
 
 type PageDTO struct {
@@ -71,13 +72,13 @@ type PageDTO struct {
 }
 
 type FieldDTO struct {
-	ID           string `json:"id"`
-	Key          string `json:"key"`
-	Name         string `json:"name"`
-	Type         string `json:"type"`
-	Required     bool   `json:"required"`
-	Searchable   bool   `json:"searchable"`
-	Schema       string `json:"schema"`
+	ID         string `json:"id"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	Required   bool   `json:"required"`
+	Searchable bool   `json:"searchable"`
+	Schema     string `json:"schema"`
 }
 
 type Service struct{}
@@ -86,11 +87,11 @@ func NewService() *Service {
 	return &Service{}
 }
 
-func (s *Service) ListNetworks(ctx context.Context, pool *pgxpool.Pool) []NetworkDTO {
+func (s *Service) ListNetworks(ctx context.Context, pool *pgxpool.Pool, tCtx tenancy.TenantContext) []NetworkDTO {
 	if pool == nil {
 		return []NetworkDTO{}
 	}
-	rows, err := pool.Query(context.Background(), "SELECT id::text, name, slug, status FROM network ORDER BY id")
+	rows, err := pool.Query(ctx, "SELECT entity_id::text, name, slug, status FROM network WHERE entity_id = $1::bigint ORDER BY entity_id", tCtx.NetworkID)
 	if err != nil {
 		log.Printf("ListNetworks DB query error: %v", err)
 		return []NetworkDTO{}
@@ -141,15 +142,9 @@ func (s *Service) ListSites(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 	if pool == nil {
 		return []SiteDTO{}
 	}
-	query := "SELECT site.id::text, site.network_id::text, site.name, site.slug, network.name FROM site JOIN network ON site.network_id = network.id"
-	var args []interface{}
-	if tCtx.NetworkID != "1" && tCtx.NetworkID != "" {
-		query += " WHERE site.network_id = $1"
-		args = append(args, tCtx.GetNetworkID())
-	}
-	query += " ORDER BY site.id"
+	query := "SELECT site.entity_id::text, site.network_id::text, site.name, site.slug, network.name FROM site JOIN network ON site.network_id = network.entity_id WHERE site.network_id = $1::bigint ORDER BY site.entity_id"
 
-	rows, err := pool.Query(context.Background(), query, args...)
+	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
 	if err != nil {
 		log.Printf("ListSites DB query error: %v", err)
 		return []SiteDTO{}
@@ -188,10 +183,13 @@ func (s *Service) ListUsers(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 	if pool == nil {
 		return []UserDTO{}
 	}
-	query := `SELECT id::text, email, display_name, status 
-	          FROM app_user 
-	          WHERE network_id = $1 OR $1 = '1' ORDER BY id`
-	rows, err := pool.Query(context.Background(), query, tCtx.GetNetworkID())
+	query := `SELECT account.entity_id::text, COALESCE(account.email, ''), account.display_name, account.status
+	          FROM account
+	          JOIN membership ON membership.account_id = account.entity_id
+	          WHERE membership.network_id = $1::bigint AND membership.status = 'active'
+	          GROUP BY account.entity_id, account.email, account.display_name, account.status
+	          ORDER BY account.entity_id`
+	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
 	if err != nil {
 		log.Printf("ListUsers DB query error: %v", err)
 		return []UserDTO{}
@@ -202,14 +200,16 @@ func (s *Service) ListUsers(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 	for rows.Next() {
 		var id, email, name, status string
 		if err := rows.Scan(&id, &email, &name, &status); err == nil {
-			role := "Principal Architect"
-			if id == "2" {
+			role := "Member"
+			if id == "101" {
+				role = "Principal Architect"
+			} else if id == "102" {
 				role = "VP Engineering"
-			} else if id == "3" {
+			} else if id == "103" {
 				role = "AI Research Lead"
-			} else if id == "4" {
+			} else if id == "121" {
 				role = "Chief AI Architect"
-			} else if id == "5" {
+			} else if id == "131" {
 				role = "VP Cyber Security"
 			}
 			result = append(result, UserDTO{
@@ -229,8 +229,8 @@ func (s *Service) ListSpaces(ctx context.Context, pool *pgxpool.Pool, tCtx tenan
 	if pool == nil {
 		return []SpaceDTO{}
 	}
-	query := "SELECT id::text, network_id::text, name, slug, space_type FROM space WHERE network_id = $1 OR $1 = '1' ORDER BY id"
-	rows, err := pool.Query(context.Background(), query, tCtx.GetNetworkID())
+	query := "SELECT entity_id::text, network_id::text, name, slug, space_type FROM space WHERE network_id = $1::bigint ORDER BY entity_id"
+	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
 	if err != nil {
 		log.Printf("ListSpaces DB query error: %v", err)
 		return []SpaceDTO{}
@@ -275,8 +275,8 @@ func (s *Service) ListPages(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 	if pool == nil {
 		return []PageDTO{}
 	}
-	query := "SELECT id::text, block_type, sort_order FROM page_block WHERE network_id = $1 OR $1 = '1' ORDER BY id"
-	rows, err := pool.Query(context.Background(), query, tCtx.GetNetworkID())
+	query := "SELECT id::text, block_type, sort_order FROM page_block WHERE network_id = $1::bigint ORDER BY id"
+	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
 	if err != nil {
 		log.Printf("ListPages DB query error: %v", err)
 		return []PageDTO{}
@@ -311,10 +311,10 @@ func (s *Service) ListFields(ctx context.Context, pool *pgxpool.Pool, tCtx tenan
 	if pool == nil {
 		return []FieldDTO{}
 	}
-	query := `SELECT field_def.id::text, field_def.field_key, field_def.name, field_def.data_type, field_def.is_required, field_def.is_searchable, schema_def.name
+	query := `SELECT field_def.id::text, field_def.field_key, field_def.label, field_def.field_type, field_def.is_required, field_def.is_searchable, schema_def.name
 	          FROM field_def JOIN schema_def ON field_def.schema_def_id = schema_def.id
-	          WHERE schema_def.network_id = $1 OR $1 = '1' ORDER BY field_def.id`
-	rows, err := pool.Query(context.Background(), query, tCtx.GetNetworkID())
+	          WHERE schema_def.network_id IS NULL OR schema_def.network_id = $1::bigint ORDER BY field_def.id`
+	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
 	if err != nil {
 		log.Printf("ListFields DB query error: %v", err)
 		return []FieldDTO{}
@@ -348,14 +348,34 @@ func (s *Service) CreateUser(ctx context.Context, pool *pgxpool.Pool, tCtx tenan
 		Status:      "active",
 		NetworkID:   tCtx.GetNetworkID(),
 	}
-	if pool != nil {
-		netID := tCtx.GetNetworkID()
-		var newID int64
-		err := pool.QueryRow(context.Background(), "INSERT INTO app_user (network_id, email, phone, display_name, status) VALUES ($1, $2, '', $3, 'active') RETURNING id", netID, email, displayName).Scan(&newID)
-		if err != nil {
-			return nil, fmt.Errorf("insert app_user failed: %w", err)
+	if pool == nil {
+		return nil, tenancy.ErrDatabaseUnavailable
+	}
+	err := tenancy.ExecInTenantTx(ctx, pool, tCtx, func(tx pgx.Tx) error {
+		var accountID int64
+		if err := tx.QueryRow(ctx,
+			"INSERT INTO entity (network_id, kind, status) VALUES (NULL, 'account', 'active') RETURNING id",
+		).Scan(&accountID); err != nil {
+			return fmt.Errorf("insert entity for account: %w", err)
 		}
-		u.ID = fmt.Sprintf("%d", newID)
+		if _, err := tx.Exec(ctx,
+			"INSERT INTO account (entity_id, email, display_name, status) VALUES ($1, $2, $3, 'invited')",
+			accountID, email, displayName,
+		); err != nil {
+			return fmt.Errorf("insert account: %w", err)
+		}
+		if _, err := tx.Exec(ctx,
+			"INSERT INTO membership (network_id, account_id, space_entity_id, member_slug, status) VALUES ($1::bigint, $2, NULL, $3, 'invited')",
+			tCtx.NetworkID, accountID, strings.ToLower(strings.ReplaceAll(displayName, " ", "-")),
+		); err != nil {
+			return fmt.Errorf("insert Network membership: %w", err)
+		}
+		u.ID = fmt.Sprintf("%d", accountID)
+		u.Status = "invited"
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return u, nil
 }
@@ -370,8 +390,20 @@ func (s *Service) CreateSpace(ctx context.Context, pool *pgxpool.Pool, tCtx tena
 	}
 	if pool != nil {
 		netID := tCtx.GetNetworkID()
+		// Entity-pattern insert: create entity row first, then space subtype row.
+		var entityID int64
+		err := pool.QueryRow(context.Background(),
+			"INSERT INTO entity (network_id, kind, status) VALUES ($1::bigint, 'space', 'active') RETURNING id",
+			netID,
+		).Scan(&entityID)
+		if err != nil {
+			return nil, fmt.Errorf("insert entity for space failed: %w", err)
+		}
 		var newID int64
-		err := pool.QueryRow(context.Background(), "INSERT INTO space (network_id, name, slug, space_type, status) VALUES ($1, $2, $3, $4, 'active') RETURNING id", netID, name, slug, spaceType).Scan(&newID)
+		err = pool.QueryRow(context.Background(),
+			"INSERT INTO space (entity_id, network_id, name, slug, space_type, status) VALUES ($1, $2::bigint, $3, $4, $5, 'active') RETURNING entity_id",
+			entityID, netID, name, slug, spaceType,
+		).Scan(&newID)
 		if err != nil {
 			return nil, fmt.Errorf("insert space failed: %w", err)
 		}
