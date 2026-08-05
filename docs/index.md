@@ -15,7 +15,7 @@ Open Knowledge Format v0.2 bundle for the AlumniCommons product, architecture, i
 
 # Architecture & Engineering
 
-* [Repository Guide](README.md) - Platform introduction, documentation map, local startup workflow, repository layout, and core principles.
+* [Repository Guide](../README.md) - Platform introduction, documentation map, local startup workflow, repository layout, and core principles.
 * [Technical Architecture](02-ARCHITECTURE.md) - Modular-monolith architecture, tenant flow, events, caching, realtime, storage, search, and security.
 * [Data Model](03-DATA_MODEL.md) - Relational domains, dynamic-content model, indexing strategy, and projections.
 * [Technology Stack](07-TECH_STACK.md) - Approved backend, database, web, mobile, security, testing, and delivery technologies.

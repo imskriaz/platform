@@ -103,7 +103,6 @@ services/api/      # Go Fiber API + durable PostgreSQL outbox worker
 packages/          # Shared UI, design tokens, API client
 infrastructure/    # Docker Compose, Centrifugo config
 docs/              # All project documentation
-proto/             # Figma Make prototype (reference)
 ```
 
 ## Key Principles
