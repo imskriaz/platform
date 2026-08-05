@@ -5,6 +5,8 @@ These rules apply to every file and implementation in this repository.
 ## Clean implementation
 
 - Keep code explicit, readable, cohesive, formatted, and maintainable. Do not compress logic into clever one-liners or dense abstractions that make review harder.
+- Every fact, contract, configuration value, rule, and capability must have exactly one declared source of truth. Do not create or retain duplicate authorities.
+- If two candidate sources of truth conflict, stop before applying any change. Report the conflicting sources, values, and likely impact, then ask the user to clarify which source is authoritative. Do not guess, merge the values, use last-write-wins, or update both.
 - Deliver complete production paths. Do not leave placeholders, fake success states, disconnected controls, dead code, commented-out code, speculative abstractions, or TODO-only implementations.
 - Keep responsibilities separated and names precise. Comments explain intent or risk; they do not restate the code.
 - Remove unused imports, variables, dependencies, routes, components, configuration, and generated artifacts before considering work complete.
@@ -30,11 +32,14 @@ These rules apply to every file and implementation in this repository.
 - Use typed relational columns for every value used in filtering, joins, sorting, authorization, uniqueness, aggregation, reporting, retention, or indexing.
 - Use JSON only for opaque payloads that are stored and retrieved as a whole. Do not place queryable business data in JSON.
 - Design from real access patterns. Add the smallest useful constraints and indexes, verify important queries with `EXPLAIN (ANALYZE, BUFFERS)`, and remove unused or duplicate indexes.
+- For every production query, use the fastest reliable access path that preserves exact results, forced RLS, constraints, and transaction semantics. Select only required columns, use deterministic bounded pagination, eliminate N+1 access, and prefer indexed joins or lookups proven against representative data.
+- Treat an unexplained sequential scan, repeated lookup, excessive row estimate error, sort spill, lock wait, or avoidable network round trip on a critical path as unfinished work. Record the verified query plan and latency evidence for release-critical queries.
 - Keep the schema free of abandoned tables, columns, indexes, policies, triggers, duplicated facts, and placeholder data structures.
 - Database performance is a release requirement alongside correctness, tenant isolation, and data integrity; do not trade away any of these requirements.
 
 ## Completion gate
 
 - Format, lint, type-check, test, build, and smoke-test every affected surface in proportion to risk.
+- Confirm that every affected concept has one named authority and that no unresolved authority conflict remains.
 - Treat warnings, migration drift, generated-contract drift, stale data-model documentation, and unexplained peer-dependency failures as unfinished work.
 - Mark documentation as `target`, `implemented`, or `verified` based on evidence; never describe target behavior as complete.

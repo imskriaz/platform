@@ -29,3 +29,7 @@ WHERE id = $1 AND is_revoked = FALSE AND expires_at > NOW();
 UPDATE auth_session
 SET is_revoked = TRUE
 WHERE id = $1;
+-- name: ListPermissionKeys :many
+SELECT permission_key::TEXT
+FROM permission_catalog
+ORDER BY permission_key;

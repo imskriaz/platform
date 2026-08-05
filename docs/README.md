@@ -1,3 +1,12 @@
+---
+type: Repository Guide
+title: AlumniCommons Repository Guide
+description: Introduces the AlumniCommons platform, architecture, technology stack, documentation, local startup workflow, repository layout, and core principles.
+resource: ../
+tags: [alumnicommons, repository, getting-started, documentation]
+status: draft
+---
+
 # AlumniCommons Platform
 
 A multi-network platform where each network operates multiple sites. Users are global to the platform but gain access to specific sites based on membership and permissions. The product targets LinkedIn-class member capabilities plus WordPress-class administration and website publishing, implemented with original AlumniCommons branding and code.
@@ -32,26 +41,26 @@ Platform (AlumniCommons)
 
 ## Documentation
 
-All canonical documentation is an [Open Knowledge Format v0.2 bundle](docs/index.md) in `docs/`. Each concept has typed YAML frontmatter; `index.md` supports progressive discovery and `log.md` records bundle history.
+All canonical documentation is an [Open Knowledge Format v0.2 bundle](index.md) in this directory. Each concept has typed YAML frontmatter; `index.md` supports progressive discovery and `log.md` records bundle history.
 
 | # | Document | Purpose |
 |---|----------|---------|
-| 01 | [Platform Overview](docs/01-PLATFORM_OVERVIEW.md) | What AlumniCommons is, hierarchy, user access model |
-| 02 | [Architecture](docs/02-ARCHITECTURE.md) | Technical architecture, multi-tenancy, event flow |
-| 03 | [Data Model](docs/03-DATA_MODEL.md) | Tables, relationships, dynamic content model |
-| 04 | [Admin System](docs/04-ADMIN_SYSTEM.md) | 3-level WordPress-like admin (Platform/Network/Site) |
-| 05 | [Member Area](docs/05-MEMBER_AREA.md) | LinkedIn clone root site specification |
-| 06 | [Product Parity & Flows](docs/06-PRODUCT_PARITY_AND_FLOWS.md) | Capability baseline and critical end-to-end flows |
-| 07 | [Tech Stack](docs/07-TECH_STACK.md) | Complete technology choices |
-| 08 | [Repository](docs/08-REPOSITORY.md) | Monorepo structure and conventions |
-| 09 | [Roadmap](docs/09-ROADMAP.md) | Implementation phases and exit gates |
-| 10 | [Operations](docs/10-OPERATIONS.md) | Deployment, scaling, backups |
-| 11 | [UI/UX Audit](docs/11-UI_UX_AUDIT.md) | Current frontend gaps and design review |
-| 12 | [Full Code Audit](docs/12-FULL_CODE_AUDIT.md) | Backend, database, security, frontend, and delivery gaps |
-| 13 | [Completion Plan](docs/13-PROJECT_COMPLETION_PLAN.md) | Outcome-driven delivery plan and release gates |
-| 14 | [Phase 1 Implementation & Parity](docs/14-PHASE1_IMPLEMENTATION_AND_PARITY.md) | Implemented, target, and verified Phase 1 evidence |
-| 15 | [UI Experience Ruleset](docs/15-UI_EXPERIENCE_RULESET.md) | Compact, task-first, progressive-disclosure interface rules |
-| 16 | [Clean Implementation Ruleset](docs/16-ENGINEERING_RULESET.md) | No compatibility paths, no junk, and evidence-backed clean implementation |
+| 01 | [Platform Overview](01-PLATFORM_OVERVIEW.md) | What AlumniCommons is, hierarchy, user access model |
+| 02 | [Architecture](02-ARCHITECTURE.md) | Technical architecture, multi-tenancy, event flow |
+| 03 | [Data Model](03-DATA_MODEL.md) | Tables, relationships, dynamic content model |
+| 04 | [Admin System](04-ADMIN_SYSTEM.md) | 3-level WordPress-like admin (Platform/Network/Site) |
+| 05 | [Member Area](05-MEMBER_AREA.md) | LinkedIn clone root site specification |
+| 06 | [Product Parity & Flows](06-PRODUCT_PARITY_AND_FLOWS.md) | Capability baseline and critical end-to-end flows |
+| 07 | [Tech Stack](07-TECH_STACK.md) | Complete technology choices |
+| 08 | [Repository](08-REPOSITORY.md) | Monorepo structure and conventions |
+| 09 | [Roadmap](09-ROADMAP.md) | Implementation phases and exit gates |
+| 10 | [Operations](10-OPERATIONS.md) | Deployment, scaling, backups |
+| 11 | [UI/UX Audit](11-UI_UX_AUDIT.md) | Current frontend gaps and design review |
+| 12 | [Full Code Audit](12-FULL_CODE_AUDIT.md) | Backend, database, security, frontend, and delivery gaps |
+| 13 | [Completion Plan](13-PROJECT_COMPLETION_PLAN.md) | Outcome-driven delivery plan and release gates |
+| 14 | [Phase 1 Implementation & Parity](14-PHASE1_IMPLEMENTATION_AND_PARITY.md) | Implemented, target, and verified Phase 1 evidence |
+| 15 | [UI Experience Ruleset](15-UI_EXPERIENCE_RULESET.md) | Compact, task-first, progressive-disclosure interface rules |
+| 16 | [Clean Implementation Ruleset](16-ENGINEERING_RULESET.md) | No compatibility paths, no junk, and evidence-backed clean implementation |
 
 ## Quick Start
 

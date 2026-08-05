@@ -15,6 +15,7 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/domains"
 	"github.com/alumnicommons/platform/services/api/internal/identity"
 	"github.com/alumnicommons/platform/services/api/internal/observability"
+	"github.com/alumnicommons/platform/services/api/internal/platformdb"
 	"github.com/alumnicommons/platform/services/api/internal/profiles"
 	"github.com/alumnicommons/platform/services/api/internal/tenancy"
 	"github.com/alumnicommons/platform/services/api/internal/workflows"
@@ -81,6 +82,8 @@ func main() {
 	domainsSvc := domains.NewService(pool)
 	profileSvc := profiles.NewService(pool)
 	adminSvc := admin.NewService(pool)
+	adminContextSvc := authz.NewContextService(pool)
+	platformDatabaseSvc := platformdb.NewService(pool)
 
 	// Health endpoint
 	app.Get("/health", func(c fiber.Ctx) error {
@@ -108,7 +111,7 @@ func main() {
 	// and its parent Network.
 	app.Use(tenancy.Middleware(pool))
 	app.Use(authz.OptionalBearer(authz.NewDatabaseAuthenticator(pool)))
-	registerAdminRoutes(app, adminSvc)
+	registerAdminRoutes(app, adminSvc, platformDatabaseSvc, adminContextSvc)
 	registerProfileAdminRoutes(app, profileSvc)
 
 	// API Info endpoint

@@ -182,7 +182,8 @@ VALUES
 ('cms.content.update', 'Update CMS content', 'Change content state and restore revisions.', true, true, true),
 ('admin.modules.read', 'View modules', 'View the approved module catalogue and installations.', true, true, true),
 ('admin.modules.manage', 'Manage module installations', 'Install, enable, and disable approved modules.', true, true, true),
-('admin.audit.read', 'View admin audit', 'View scope-safe administrative audit evidence.', true, true, true)
+('admin.audit.read', 'View admin audit', 'View scope-safe administrative audit evidence.', true, true, true),
+('admin.database.read', 'View database status', 'View read-only PostgreSQL capacity, migration, object, and RLS status.', true, false, false)
 ON CONFLICT (permission_key) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,

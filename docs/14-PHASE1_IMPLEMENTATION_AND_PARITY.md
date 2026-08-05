@@ -81,13 +81,15 @@ sources:
 
 ## Browser Evidence — 2026-08-05
 
-The production Next.js build completed and the following local routes were exercised in the in-app browser:
+This is historical evidence from before the domain-resolved admin cutover. The production Next.js build completed and the following former routes were exercised in the in-app browser:
 
 - `/admin/platform`: Platform navigation, health, protected profile base, field policies, preview, and publish review.
 - `/admin/network/1`: Network extension, inherited and custom sections, add-field interaction, unsaved state, and Network visibility.
 - `/admin/site/11`: content list plus disabled, read-only resolved profile controls.
 - `/members/alex-morgan`: LinkedIn-style identity, headline, network context, experience, education, skills, and privacy summary.
 - `/settings/profile`: global facts, Network-specific values, managed private field, and visibility tab.
+
+These former scope and ID routes are no longer authoritative. Current administration resolves scope from the verified hostname and authenticated role at `/admin`; task pages use stable slugs such as `/admin/database`, `/admin/pages`, and `/admin/posts`.
 
 The browser run corrected the add-field accessible name. No console-level rendering failure or route error was observed after the development server was restarted cleanly.
 

@@ -32,6 +32,7 @@ const (
 	PermissionModulesRead   = "admin.modules.read"
 	PermissionModulesManage = "admin.modules.manage"
 	PermissionAuditRead     = "admin.audit.read"
+	PermissionDatabaseRead  = "admin.database.read"
 )
 
 type DashboardSummaryDTO struct {

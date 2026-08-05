@@ -1,3 +1,12 @@
+---
+type: Project Log
+title: AlumniCommons Local Development Project Log
+description: Records local environment bootstrap work, implementation decisions, verified development flows, known issues, and historical work items.
+resource: ../
+tags: [alumnicommons, project-log, local-development, operations]
+status: draft
+---
+
 # AlumniCommons Platform — Project Log (Knowledge Base)
 
 > Structured, append-only log of all work on the local dev environment.

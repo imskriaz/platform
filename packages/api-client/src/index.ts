@@ -15,6 +15,7 @@ import {
   CreatePostFormValues,
   ResolvedProfileSchema,
 } from './types';
+import type { components } from './generated/openapi';
 
 export * from './types';
 export type {
@@ -23,6 +24,9 @@ export type {
   operations as OpenAPIOperations,
 } from './generated/openapi';
 
+export type PlatformDatabaseReport = components['schemas']['PlatformDatabaseReport'];
+export type AdminContext = components['schemas']['AdminContext'];
+
 const API_BASE = typeof window !== 'undefined'
   ? (process.env.NEXT_PUBLIC_API_URL || '')
   : 'http://localhost:8080';
@@ -30,6 +34,7 @@ const API_BASE = typeof window !== 'undefined'
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(options?.headers || {}),
@@ -39,7 +44,9 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
     let errMsg = `HTTP Error ${res.status}: ${res.statusText}`;
     try {
       const body = await res.json();
-      if (body && body.error) {
+      if (body?.error?.message && typeof body.error.message === 'string') {
+        errMsg = body.error.message;
+      } else if (typeof body?.error === 'string') {
         errMsg = body.error;
       }
     } catch {
@@ -63,7 +70,27 @@ export const queryKeys = {
   fields: ['api', 'fields'] as const,
   posts: ['api', 'posts'] as const,
   resolvedProfileSchema: ['api', 'profile-schema', 'resolved'] as const,
+  platformDatabase: ['api', 'admin', 'platform', 'database'] as const,
+  adminContext: ['api', 'admin', 'context'] as const,
 };
+
+export function useAdminContext(options?: Omit<UseQueryOptions<AdminContext, Error>, 'queryKey' | 'queryFn'>) {
+  return useQuery<AdminContext, Error>({
+    queryKey: queryKeys.adminContext,
+    queryFn: () => fetchJson<AdminContext>('/api/v1/admin/context'),
+    staleTime: 30_000,
+    ...options,
+  });
+}
+
+export function usePlatformDatabaseReport(options?: Omit<UseQueryOptions<PlatformDatabaseReport, Error>, 'queryKey' | 'queryFn'>) {
+  return useQuery<PlatformDatabaseReport, Error>({
+    queryKey: queryKeys.platformDatabase,
+    queryFn: () => fetchJson<PlatformDatabaseReport>('/api/v1/admin/platform/database'),
+    staleTime: 15_000,
+    ...options,
+  });
+}
 
 export function useResolvedProfileSchema(options?: Omit<UseQueryOptions<ResolvedProfileSchema, Error>, 'queryKey' | 'queryFn'>) {
   return useQuery<ResolvedProfileSchema, Error>({

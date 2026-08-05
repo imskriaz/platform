@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/platform/dashboard": {
         parameters: {
             query?: never;
@@ -76,6 +92,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getPlatformDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/platform/database": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformDatabase"];
         put?: never;
         post?: never;
         delete?: never;
@@ -390,6 +422,76 @@ export interface components {
             /** @enum {string} */
             scope: "platform" | "network" | "site";
         };
+        AdminContext: {
+            account_id: string;
+            capabilities: string[];
+            scopes: components["schemas"]["AdminScope"][];
+        };
+        AdminScope: {
+            /** @enum {string} */
+            type: "platform" | "network" | "site";
+            id?: string;
+            label: string;
+            href: string;
+        };
+        PlatformDatabaseReport: {
+            postgres_version: string;
+            database_name: string;
+            /** Format: int64 */
+            database_size_bytes: number;
+            /** Format: date-time */
+            collected_at: string;
+            connections: components["schemas"]["DatabaseConnections"];
+            objects: components["schemas"]["DatabaseObjects"];
+            migrations: components["schemas"]["DatabaseMigrations"];
+            rls: components["schemas"]["DatabaseRLS"];
+        };
+        DatabaseConnections: {
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            max: number;
+        };
+        DatabaseObjects: {
+            /** Format: int64 */
+            table_count: number;
+            /** Format: int64 */
+            index_count: number;
+        };
+        DatabaseMigrations: {
+            /** Format: int64 */
+            current_version: number;
+            /** Format: int64 */
+            applied_count: number;
+            items: components["schemas"]["AppliedMigration"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        AppliedMigration: {
+            /** Format: int64 */
+            version: number;
+            /** Format: date-time */
+            applied_at: string;
+        };
+        DatabaseRLS: {
+            /** Format: int64 */
+            tenant_table_count: number;
+            /** Format: int64 */
+            forced_table_count: number;
+            complete: boolean;
+            items: components["schemas"]["DatabaseTableSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        DatabaseTableSummary: {
+            table_name: string;
+            rls_enabled: boolean;
+            rls_forced: boolean;
+            /** Format: int64 */
+            policy_count: number;
+            /** Format: int64 */
+            estimated_rows: number;
+            /** Format: int64 */
+            estimated_bytes: number;
+        };
         PageInfo: {
             limit: number;
             offset: number;
@@ -628,7 +730,7 @@ export interface components {
         /** @description Authentication required or invalid. */
         Unauthorized: {
             headers: {
-                "WWW-Authenticate"?: string;
+                "Www-Authenticate"?: string;
                 [name: string]: unknown;
             };
             content: {
@@ -690,6 +792,10 @@ export interface components {
         RevisionId: string;
         Limit: number;
         Offset: number;
+        MigrationLimit: number;
+        MigrationOffset: number;
+        TableLimit: number;
+        TableOffset: number;
     };
     requestBodies: never;
     headers: never;
@@ -781,6 +887,28 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    getAdminContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-derived administrative capabilities and current tenant hierarchy scopes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminContext"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getPlatformDashboard: {
         parameters: {
             query?: never;
@@ -801,6 +929,34 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    getPlatformDatabase: {
+        parameters: {
+            query?: {
+                migration_limit?: components["parameters"]["MigrationLimit"];
+                migration_offset?: components["parameters"]["MigrationOffset"];
+                table_limit?: components["parameters"]["TableLimit"];
+                table_offset?: components["parameters"]["TableOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only PostgreSQL capacity, migration, object, and forced-RLS status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformDatabaseReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     listPlatformModules: {

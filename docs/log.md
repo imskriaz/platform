@@ -1,5 +1,18 @@
 # AlumniCommons Knowledge Bundle Log
 
+## 2026-08-06 — Domain-Resolved Administration
+
+* **Single admin authority**: Removed the duplicate prototype admin and obsolete scope/ID browser routes. Verified domains now enter administration through `/admin`.
+* **Role resolution**: The API derives available Platform, Network, and Site scopes from the authenticated account and the Network/Site resolved from the hostname; browser URLs do not carry tenant identifiers.
+* **Task routes**: Admin work surfaces use stable slugs such as `/admin/pages`, `/admin/posts`, and `/admin/database`.
+* **Database management**: Added a Platform-only, capability-gated, read-only PostgreSQL operational view with bounded catalog queries and forced-RLS evidence. Raw SQL and credentials remain prohibited.
+
+## 2026-08-06 — Repository Documentation Migration
+
+* **Migration**: Moved the repository guide and local development project log into the `docs/` knowledge bundle.
+* **Knowledge model**: Added typed Open Knowledge metadata to both documents and registered them in the bundle index.
+* **References**: Updated documentation links and the documented repository tree for the clean cutover.
+
 ## 2026-08-05 — Stack, Database, and Contract Convergence
 
 * **Runtime**: Upgraded to Go 1.26.5, Fiber 3.4, pgx 5.10, PostgreSQL 18.4, Node 24.18 LTS, Next.js 16.3.0, React 19.2.8, TypeScript 7.0.2, ESLint 10.8, pnpm 11.20, and Turbo 2.10.8.
@@ -16,6 +29,8 @@
 * **Creation**: Added the [Clean Implementation Ruleset](16-ENGINEERING_RULESET.md) and repository-wide `AGENTS.md` instructions.
 * **Database decision**: One authoritative location per fact; typed columns for queryable data; JSON only for opaque payloads; rebuildable projections; performance and index evidence required; no abandoned database structures.
 * **Schema authority**: PostgreSQL migrations and generated sqlc contracts are the single executable truth; the duplicate DBML was removed to prevent drift and invented schema claims.
+* **Query performance rule**: Production queries must use the fastest reliable path proven with representative plans and latency evidence while preserving exact results, forced RLS, integrity, and transaction behavior.
+* **Source-of-truth conflict gate**: Every concept has one authority. When candidate authorities conflict, implementation stops before writes and the user must designate the governing source; guessing, merging, last-write-wins, and updating both are prohibited.
 
 ## 2026-08-05 — Admin Security and Runtime Configuration
 

@@ -3,7 +3,7 @@ type: Audit Report
 title: AlumniCommons UI and UX Audit
 description: Evidence-based assessment of the current web interface against product, accessibility, responsive, and design-system requirements.
 tags: [audit, frontend, accessibility, ux, design-system]
-status: draft
+status: superseded
 stale_after: 2026-09-05
 generated: { by: codex/gpt-5, at: '2026-08-05T20:57:22+06:00' }
 sources:
@@ -12,6 +12,8 @@ sources:
 ---
 
 # AlumniCommons Platform — Full UI/UX Audit & Gap List
+
+> Historical snapshot. The duplicate prototype admin and ID-based Platform/Network/Site browser routes were removed on 2026-08-06. The current authority is the domain-resolved `/admin` application documented in `04-ADMIN_SYSTEM.md`.
 
 > Audit of the current `apps/web` + `packages/*` UI surface against the intended design in `docs/`.
 

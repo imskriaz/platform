@@ -84,6 +84,8 @@ status: draft
 │   └── scripts/                      # Deploy/backup scripts (future)
 │
 ├── docs/                             # All project documentation
+│   ├── README.md                     # Repository guide and documentation map
+│   ├── PROJECT_LOG.md                # Local development project history
 │   ├── 01-PLATFORM_OVERVIEW.md
 │   ├── 02-ARCHITECTURE.md
 │   ├── 03-DATA_MODEL.md
@@ -101,8 +103,7 @@ status: draft
 ├── go.work.sum                        # Go workspace checksum
 ├── package.json                       # Root package.json
 ├── pnpm-workspace.yaml                # pnpm workspace config
-├── turbo.json                         # Turborepo config
-└── README.md                          # Project README
+└── turbo.json                         # Turborepo config
 ```
 
 ## Dependency Direction

@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Database,
   Globe,
   LayoutDashboard,
   Menu,
@@ -25,7 +26,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@alumnicommons/ui';
-import type { AdminNavItem, AdminScope } from './types';
+import { useAdminContext } from '@alumnicommons/api-client';
+import type { AdminNavItem, AdminNavLeaf, AdminScope } from './types';
 
 const scopeMeta: Record<AdminScope, { eyebrow: string; name: string; initials: string }> = {
   platform: { eyebrow: 'Platform administration', name: 'AlumniCommons', initials: 'AC' },
@@ -33,58 +35,66 @@ const scopeMeta: Record<AdminScope, { eyebrow: string; name: string; initials: s
   site: { eyebrow: 'Site administration', name: 'Alumni Hub', initials: 'AH' },
 };
 
-function navFor(scope: AdminScope, scopeId?: string): AdminNavItem[] {
-  const base = scope === 'platform'
-    ? '/admin/platform'
-    : scope === 'network'
-      ? `/admin/network/${scopeId ?? 'global-alumni'}`
-      : `/admin/site/${scopeId ?? 'alumni-hub'}`;
+function navFor(scope: AdminScope, capabilities: string[]): AdminNavItem[] {
+  const base = '/admin';
 
   if (scope === 'platform') {
-    return [
+    const items: AdminNavItem[] = [
       { label: 'Overview', href: base, icon: LayoutDashboard },
-      { label: 'Networks', href: `${base}#networks`, icon: Network, badge: '24' },
-      { label: 'Global users', href: `${base}#users`, icon: Users },
-      { label: 'Profile base', href: `${base}#profile-schema`, icon: BookOpen },
-      { label: 'Approved modules', href: `${base}#modules`, icon: Plug },
-      { label: 'Audit & health', href: `${base}#health`, icon: Activity },
-      { label: 'Platform settings', href: `${base}#settings`, icon: Settings },
+      { label: 'Networks', href: `${base}/networks`, icon: Network, badge: '24' },
+      { label: 'Global users', href: `${base}/users`, icon: Users },
+      { label: 'Profile base', href: `${base}/profile`, icon: BookOpen },
+      { label: 'Approved modules', href: `${base}/modules`, icon: Plug },
+      {
+        label: 'Operations',
+        icon: Activity,
+        children: [
+          { label: 'Database', href: `${base}/database`, icon: Database },
+          { label: 'Audit & health', href: `${base}/health`, icon: Activity },
+        ],
+      },
+      { label: 'Platform settings', href: `${base}/settings`, icon: Settings },
     ];
+    if (!capabilities.includes('admin.database.read')) {
+      const operations = items.find((item) => item.label === 'Operations');
+      if (operations && 'children' in operations) {
+        operations.children = operations.children.filter((item) => item.label !== 'Database');
+      }
+    }
+    return items;
   }
 
   if (scope === 'network') {
     return [
       { label: 'Overview', href: base, icon: LayoutDashboard },
-      { label: 'Sites', href: `${base}#sites`, icon: Globe, badge: '3' },
-      { label: 'Members', href: `${base}#members`, icon: Users },
-      { label: 'Profile builder', href: `${base}#profile-builder`, icon: BookOpen },
-      { label: 'Content types', href: `${base}#content`, icon: FileText },
-      { label: 'Roles & access', href: `${base}#roles`, icon: ShieldCheck },
-      { label: 'Modules', href: `${base}#modules`, icon: Plug },
-      { label: 'Network settings', href: `${base}#settings`, icon: Settings },
+      { label: 'Sites', href: `${base}/sites`, icon: Globe, badge: '3' },
+      { label: 'Members', href: `${base}/members`, icon: Users },
+      { label: 'Profile builder', href: `${base}/profile`, icon: BookOpen },
+      { label: 'Content types', href: `${base}/content-types`, icon: FileText },
+      { label: 'Roles & access', href: `${base}/roles`, icon: ShieldCheck },
+      { label: 'Modules', href: `${base}/modules`, icon: Plug },
+      { label: 'Network settings', href: `${base}/settings`, icon: Settings },
     ];
   }
 
   return [
     { label: 'Overview', href: base, icon: LayoutDashboard },
-    { label: 'Posts', href: `${base}#posts`, icon: FileText },
-    { label: 'Pages', href: `${base}#pages`, icon: BookOpen },
-    { label: 'Media', href: `${base}#media`, icon: Globe },
-    { label: 'Comments', href: `${base}#comments`, icon: MessageSquare, badge: '8' },
-    { label: 'Members', href: `${base}#members`, icon: Users },
-    { label: 'Appearance', href: `${base}#appearance`, icon: Paintbrush },
-    { label: 'Profile policy', href: `${base}#profile-policy`, icon: ShieldCheck },
-    { label: 'Site settings', href: `${base}#settings`, icon: Settings },
+    { label: 'Posts', href: `${base}/posts`, icon: FileText },
+    { label: 'Pages', href: `${base}/pages`, icon: BookOpen },
+    { label: 'Media', href: `${base}/media`, icon: Globe },
+    { label: 'Comments', href: `${base}/comments`, icon: MessageSquare, badge: '8' },
+    { label: 'Members', href: `${base}/members`, icon: Users },
+    { label: 'Appearance', href: `${base}/appearance`, icon: Paintbrush },
+    { label: 'Profile policy', href: `${base}/profile`, icon: ShieldCheck },
+    { label: 'Site settings', href: `${base}/settings`, icon: Settings },
   ];
 }
 
 export function AdminShell({
   scope,
-  scopeId,
   children,
 }: {
   scope: AdminScope;
-  scopeId?: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -92,19 +102,16 @@ export function AdminShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const nav = navFor(scope, scopeId);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(['Operations']);
+  const access = useAdminContext();
+  const nav = navFor(scope, access.data?.capabilities ?? []);
+  const destinations: AdminNavLeaf[] = nav.flatMap((item) => ('children' in item ? item.children : [item]));
   const meta = scopeMeta[scope];
-
-  function changeScope(value: string) {
-    if (value === 'platform') router.push('/admin/platform');
-    if (value === 'network') router.push('/admin/network/global-alumni');
-    if (value === 'site') router.push('/admin/site/alumni-hub');
-  }
 
   const sidebar = (
     <>
       <div className="flex h-16 items-center border-b border-slate-800 px-4">
-        <Link href="/admin/platform" className="flex min-w-0 items-center gap-3 text-white">
+        <Link href="/admin" className="flex min-w-0 items-center gap-3 text-white">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-500 text-xs font-bold shadow-lg shadow-teal-950/30">AC</span>
           {!collapsed && (
             <span className="min-w-0">
@@ -138,8 +145,61 @@ export function AdminShell({
 
       <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3" aria-label={`${scope} administration`}>
         {nav.map((item) => {
-          const active = item.href === pathname;
           const Icon = item.icon;
+          if ('children' in item) {
+            const active = item.children.some((child) => child.href === pathname);
+            const expanded = expandedGroups.includes(item.label);
+            return (
+              <div key={item.label}>
+                <button
+                  type="button"
+                  title={collapsed ? item.label : undefined}
+                  aria-expanded={expanded}
+                  onClick={() => {
+                    if (collapsed) {
+                      router.push(item.children[0].href);
+                      return;
+                    }
+                    setExpandedGroups((groups) => groups.includes(item.label)
+                      ? groups.filter((group) => group !== item.label)
+                      : [...groups, item.label]);
+                  }}
+                  className={cn(
+                    'group flex h-10 w-full items-center rounded-lg px-3 text-sm font-medium transition-colors',
+                    active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
+                    collapsed && 'justify-center px-0',
+                  )}
+                >
+                  <Icon size={17} className="shrink-0" />
+                  {!collapsed && <span className="ml-3 truncate">{item.label}</span>}
+                  {!collapsed && <ChevronDown size={14} className={cn('ml-auto transition-transform', expanded && 'rotate-180')} />}
+                </button>
+                {!collapsed && expanded && (
+                  <div className="ml-5 mt-1 space-y-1 border-l border-slate-800 pl-3">
+                    {item.children.map((child) => {
+                      const ChildIcon = child.icon;
+                      const childActive = child.href === pathname;
+                      return (
+                        <Link
+                          key={child.label}
+                          href={child.href}
+                          onClick={() => setMobileOpen(false)}
+                          className={cn(
+                            'flex h-9 items-center rounded-lg px-3 text-xs font-medium transition-colors',
+                            childActive ? 'bg-teal-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white',
+                          )}
+                        >
+                          <ChildIcon size={15} className="shrink-0" />
+                          <span className="ml-2.5 truncate">{child.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          const active = item.href === pathname;
           return (
             <Link
               key={item.label}
@@ -192,18 +252,8 @@ export function AdminShell({
           <button type="button" onClick={() => setMobileOpen(true)} className="mr-3 grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 lg:hidden" aria-label="Open navigation">
             <Menu size={18} />
           </button>
-          <div className="relative hidden sm:block">
-            <select
-              aria-label="Change administration scope"
-              value={scope}
-              onChange={(event) => changeScope(event.target.value)}
-              className="h-9 appearance-none rounded-lg border border-slate-200 bg-slate-50 py-0 pl-3 pr-9 text-xs font-semibold text-slate-700 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
-            >
-              <option value="platform">Platform · AlumniCommons</option>
-              <option value="network">Network · Global Alumni</option>
-              <option value="site">Site · Alumni Hub</option>
-            </select>
-            <ChevronDown size={14} className="pointer-events-none absolute right-3 top-3 text-slate-400" />
+          <div className="hidden h-9 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold capitalize text-slate-700 sm:flex">
+            {scope} administration
           </div>
           <button
             type="button"
@@ -233,7 +283,7 @@ export function AdminShell({
             </div>
             <div className="p-3">
               <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">Quick destinations</p>
-              {nav.slice(0, 4).map((item) => (
+              {destinations.slice(0, 5).map((item) => (
                 <Link key={item.label} href={item.href} onClick={() => setCommandOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100">
                   <item.icon size={16} className="text-teal-600" /> {item.label}
                 </Link>

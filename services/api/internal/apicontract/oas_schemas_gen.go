@@ -9,6 +9,167 @@ import (
 	"github.com/go-faster/jx"
 )
 
+// Ref: #/components/schemas/AdminContext
+type AdminContext struct {
+	AccountID    string       `json:"account_id"`
+	Capabilities []string     `json:"capabilities"`
+	Scopes       []AdminScope `json:"scopes"`
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *AdminContext) GetAccountID() string {
+	return s.AccountID
+}
+
+// GetCapabilities returns the value of Capabilities.
+func (s *AdminContext) GetCapabilities() []string {
+	return s.Capabilities
+}
+
+// GetScopes returns the value of Scopes.
+func (s *AdminContext) GetScopes() []AdminScope {
+	return s.Scopes
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *AdminContext) SetAccountID(val string) {
+	s.AccountID = val
+}
+
+// SetCapabilities sets the value of Capabilities.
+func (s *AdminContext) SetCapabilities(val []string) {
+	s.Capabilities = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *AdminContext) SetScopes(val []AdminScope) {
+	s.Scopes = val
+}
+
+func (*AdminContext) getAdminContextRes() {}
+
+// Ref: #/components/schemas/AdminScope
+type AdminScope struct {
+	Type  AdminScopeType `json:"type"`
+	ID    OptString      `json:"id"`
+	Label string         `json:"label"`
+	Href  string         `json:"href"`
+}
+
+// GetType returns the value of Type.
+func (s *AdminScope) GetType() AdminScopeType {
+	return s.Type
+}
+
+// GetID returns the value of ID.
+func (s *AdminScope) GetID() OptString {
+	return s.ID
+}
+
+// GetLabel returns the value of Label.
+func (s *AdminScope) GetLabel() string {
+	return s.Label
+}
+
+// GetHref returns the value of Href.
+func (s *AdminScope) GetHref() string {
+	return s.Href
+}
+
+// SetType sets the value of Type.
+func (s *AdminScope) SetType(val AdminScopeType) {
+	s.Type = val
+}
+
+// SetID sets the value of ID.
+func (s *AdminScope) SetID(val OptString) {
+	s.ID = val
+}
+
+// SetLabel sets the value of Label.
+func (s *AdminScope) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetHref sets the value of Href.
+func (s *AdminScope) SetHref(val string) {
+	s.Href = val
+}
+
+type AdminScopeType string
+
+const (
+	AdminScopeTypePlatform AdminScopeType = "platform"
+	AdminScopeTypeNetwork  AdminScopeType = "network"
+	AdminScopeTypeSite     AdminScopeType = "site"
+)
+
+// AllValues returns all AdminScopeType values.
+func (AdminScopeType) AllValues() []AdminScopeType {
+	return []AdminScopeType{
+		AdminScopeTypePlatform,
+		AdminScopeTypeNetwork,
+		AdminScopeTypeSite,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AdminScopeType) MarshalText() ([]byte, error) {
+	switch s {
+	case AdminScopeTypePlatform:
+		return []byte(s), nil
+	case AdminScopeTypeNetwork:
+		return []byte(s), nil
+	case AdminScopeTypeSite:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AdminScopeType) UnmarshalText(data []byte) error {
+	switch AdminScopeType(data) {
+	case AdminScopeTypePlatform:
+		*s = AdminScopeTypePlatform
+		return nil
+	case AdminScopeTypeNetwork:
+		*s = AdminScopeTypeNetwork
+		return nil
+	case AdminScopeTypeSite:
+		*s = AdminScopeTypeSite
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AppliedMigration
+type AppliedMigration struct {
+	Version   int64     `json:"version"`
+	AppliedAt time.Time `json:"applied_at"`
+}
+
+// GetVersion returns the value of Version.
+func (s *AppliedMigration) GetVersion() int64 {
+	return s.Version
+}
+
+// GetAppliedAt returns the value of AppliedAt.
+func (s *AppliedMigration) GetAppliedAt() time.Time {
+	return s.AppliedAt
+}
+
+// SetVersion sets the value of Version.
+func (s *AppliedMigration) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetAppliedAt sets the value of AppliedAt.
+func (s *AppliedMigration) SetAppliedAt(val time.Time) {
+	s.AppliedAt = val
+}
+
 // Ref: #/components/schemas/Audit
 type Audit struct {
 	ID             string         `json:"id"`
@@ -695,6 +856,235 @@ func (s *DashboardSummaryScope) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/DatabaseConnections
+type DatabaseConnections struct {
+	Used int64 `json:"used"`
+	Max  int64 `json:"max"`
+}
+
+// GetUsed returns the value of Used.
+func (s *DatabaseConnections) GetUsed() int64 {
+	return s.Used
+}
+
+// GetMax returns the value of Max.
+func (s *DatabaseConnections) GetMax() int64 {
+	return s.Max
+}
+
+// SetUsed sets the value of Used.
+func (s *DatabaseConnections) SetUsed(val int64) {
+	s.Used = val
+}
+
+// SetMax sets the value of Max.
+func (s *DatabaseConnections) SetMax(val int64) {
+	s.Max = val
+}
+
+// Ref: #/components/schemas/DatabaseMigrations
+type DatabaseMigrations struct {
+	CurrentVersion int64              `json:"current_version"`
+	AppliedCount   int64              `json:"applied_count"`
+	Items          []AppliedMigration `json:"items"`
+	Page           PageInfo           `json:"page"`
+}
+
+// GetCurrentVersion returns the value of CurrentVersion.
+func (s *DatabaseMigrations) GetCurrentVersion() int64 {
+	return s.CurrentVersion
+}
+
+// GetAppliedCount returns the value of AppliedCount.
+func (s *DatabaseMigrations) GetAppliedCount() int64 {
+	return s.AppliedCount
+}
+
+// GetItems returns the value of Items.
+func (s *DatabaseMigrations) GetItems() []AppliedMigration {
+	return s.Items
+}
+
+// GetPage returns the value of Page.
+func (s *DatabaseMigrations) GetPage() PageInfo {
+	return s.Page
+}
+
+// SetCurrentVersion sets the value of CurrentVersion.
+func (s *DatabaseMigrations) SetCurrentVersion(val int64) {
+	s.CurrentVersion = val
+}
+
+// SetAppliedCount sets the value of AppliedCount.
+func (s *DatabaseMigrations) SetAppliedCount(val int64) {
+	s.AppliedCount = val
+}
+
+// SetItems sets the value of Items.
+func (s *DatabaseMigrations) SetItems(val []AppliedMigration) {
+	s.Items = val
+}
+
+// SetPage sets the value of Page.
+func (s *DatabaseMigrations) SetPage(val PageInfo) {
+	s.Page = val
+}
+
+// Ref: #/components/schemas/DatabaseObjects
+type DatabaseObjects struct {
+	TableCount int64 `json:"table_count"`
+	IndexCount int64 `json:"index_count"`
+}
+
+// GetTableCount returns the value of TableCount.
+func (s *DatabaseObjects) GetTableCount() int64 {
+	return s.TableCount
+}
+
+// GetIndexCount returns the value of IndexCount.
+func (s *DatabaseObjects) GetIndexCount() int64 {
+	return s.IndexCount
+}
+
+// SetTableCount sets the value of TableCount.
+func (s *DatabaseObjects) SetTableCount(val int64) {
+	s.TableCount = val
+}
+
+// SetIndexCount sets the value of IndexCount.
+func (s *DatabaseObjects) SetIndexCount(val int64) {
+	s.IndexCount = val
+}
+
+// Ref: #/components/schemas/DatabaseRLS
+type DatabaseRLS struct {
+	TenantTableCount int64                  `json:"tenant_table_count"`
+	ForcedTableCount int64                  `json:"forced_table_count"`
+	Complete         bool                   `json:"complete"`
+	Items            []DatabaseTableSummary `json:"items"`
+	Page             PageInfo               `json:"page"`
+}
+
+// GetTenantTableCount returns the value of TenantTableCount.
+func (s *DatabaseRLS) GetTenantTableCount() int64 {
+	return s.TenantTableCount
+}
+
+// GetForcedTableCount returns the value of ForcedTableCount.
+func (s *DatabaseRLS) GetForcedTableCount() int64 {
+	return s.ForcedTableCount
+}
+
+// GetComplete returns the value of Complete.
+func (s *DatabaseRLS) GetComplete() bool {
+	return s.Complete
+}
+
+// GetItems returns the value of Items.
+func (s *DatabaseRLS) GetItems() []DatabaseTableSummary {
+	return s.Items
+}
+
+// GetPage returns the value of Page.
+func (s *DatabaseRLS) GetPage() PageInfo {
+	return s.Page
+}
+
+// SetTenantTableCount sets the value of TenantTableCount.
+func (s *DatabaseRLS) SetTenantTableCount(val int64) {
+	s.TenantTableCount = val
+}
+
+// SetForcedTableCount sets the value of ForcedTableCount.
+func (s *DatabaseRLS) SetForcedTableCount(val int64) {
+	s.ForcedTableCount = val
+}
+
+// SetComplete sets the value of Complete.
+func (s *DatabaseRLS) SetComplete(val bool) {
+	s.Complete = val
+}
+
+// SetItems sets the value of Items.
+func (s *DatabaseRLS) SetItems(val []DatabaseTableSummary) {
+	s.Items = val
+}
+
+// SetPage sets the value of Page.
+func (s *DatabaseRLS) SetPage(val PageInfo) {
+	s.Page = val
+}
+
+// Ref: #/components/schemas/DatabaseTableSummary
+type DatabaseTableSummary struct {
+	TableName      string `json:"table_name"`
+	RlsEnabled     bool   `json:"rls_enabled"`
+	RlsForced      bool   `json:"rls_forced"`
+	PolicyCount    int64  `json:"policy_count"`
+	EstimatedRows  int64  `json:"estimated_rows"`
+	EstimatedBytes int64  `json:"estimated_bytes"`
+}
+
+// GetTableName returns the value of TableName.
+func (s *DatabaseTableSummary) GetTableName() string {
+	return s.TableName
+}
+
+// GetRlsEnabled returns the value of RlsEnabled.
+func (s *DatabaseTableSummary) GetRlsEnabled() bool {
+	return s.RlsEnabled
+}
+
+// GetRlsForced returns the value of RlsForced.
+func (s *DatabaseTableSummary) GetRlsForced() bool {
+	return s.RlsForced
+}
+
+// GetPolicyCount returns the value of PolicyCount.
+func (s *DatabaseTableSummary) GetPolicyCount() int64 {
+	return s.PolicyCount
+}
+
+// GetEstimatedRows returns the value of EstimatedRows.
+func (s *DatabaseTableSummary) GetEstimatedRows() int64 {
+	return s.EstimatedRows
+}
+
+// GetEstimatedBytes returns the value of EstimatedBytes.
+func (s *DatabaseTableSummary) GetEstimatedBytes() int64 {
+	return s.EstimatedBytes
+}
+
+// SetTableName sets the value of TableName.
+func (s *DatabaseTableSummary) SetTableName(val string) {
+	s.TableName = val
+}
+
+// SetRlsEnabled sets the value of RlsEnabled.
+func (s *DatabaseTableSummary) SetRlsEnabled(val bool) {
+	s.RlsEnabled = val
+}
+
+// SetRlsForced sets the value of RlsForced.
+func (s *DatabaseTableSummary) SetRlsForced(val bool) {
+	s.RlsForced = val
+}
+
+// SetPolicyCount sets the value of PolicyCount.
+func (s *DatabaseTableSummary) SetPolicyCount(val int64) {
+	s.PolicyCount = val
+}
+
+// SetEstimatedRows sets the value of EstimatedRows.
+func (s *DatabaseTableSummary) SetEstimatedRows(val int64) {
+	s.EstimatedRows = val
+}
+
+// SetEstimatedBytes sets the value of EstimatedBytes.
+func (s *DatabaseTableSummary) SetEstimatedBytes(val int64) {
+	s.EstimatedBytes = val
+}
+
 // Ref: #/components/schemas/ErrorResponse
 type ErrorResponse struct {
 	Error ErrorResponseError `json:"error"`
@@ -710,6 +1100,7 @@ func (s *ErrorResponse) SetError(val ErrorResponseError) {
 	s.Error = val
 }
 
+func (*ErrorResponse) getAdminContextRes()     {}
 func (*ErrorResponse) getContextRes()          {}
 func (*ErrorResponse) getReadinessRes()        {}
 func (*ErrorResponse) listNetworkAuditRes()    {}
@@ -768,6 +1159,14 @@ func (*GetPlatformDashboardForbidden) getPlatformDashboardRes() {}
 type GetPlatformDashboardNotImplemented ErrorResponse
 
 func (*GetPlatformDashboardNotImplemented) getPlatformDashboardRes() {}
+
+type GetPlatformDatabaseForbidden ErrorResponse
+
+func (*GetPlatformDatabaseForbidden) getPlatformDatabaseRes() {}
+
+type GetPlatformDatabaseServiceUnavailable ErrorResponse
+
+func (*GetPlatformDatabaseServiceUnavailable) getPlatformDatabaseRes() {}
 
 type GetResolvedProfileSchemaMisdirectedRequest ErrorResponse
 
@@ -1729,6 +2128,100 @@ func (s *PageInfo) SetOffset(val int) {
 func (s *PageInfo) SetTotal(val int64) {
 	s.Total = val
 }
+
+// Ref: #/components/schemas/PlatformDatabaseReport
+type PlatformDatabaseReport struct {
+	PostgresVersion   string              `json:"postgres_version"`
+	DatabaseName      string              `json:"database_name"`
+	DatabaseSizeBytes int64               `json:"database_size_bytes"`
+	CollectedAt       time.Time           `json:"collected_at"`
+	Connections       DatabaseConnections `json:"connections"`
+	Objects           DatabaseObjects     `json:"objects"`
+	Migrations        DatabaseMigrations  `json:"migrations"`
+	Rls               DatabaseRLS         `json:"rls"`
+}
+
+// GetPostgresVersion returns the value of PostgresVersion.
+func (s *PlatformDatabaseReport) GetPostgresVersion() string {
+	return s.PostgresVersion
+}
+
+// GetDatabaseName returns the value of DatabaseName.
+func (s *PlatformDatabaseReport) GetDatabaseName() string {
+	return s.DatabaseName
+}
+
+// GetDatabaseSizeBytes returns the value of DatabaseSizeBytes.
+func (s *PlatformDatabaseReport) GetDatabaseSizeBytes() int64 {
+	return s.DatabaseSizeBytes
+}
+
+// GetCollectedAt returns the value of CollectedAt.
+func (s *PlatformDatabaseReport) GetCollectedAt() time.Time {
+	return s.CollectedAt
+}
+
+// GetConnections returns the value of Connections.
+func (s *PlatformDatabaseReport) GetConnections() DatabaseConnections {
+	return s.Connections
+}
+
+// GetObjects returns the value of Objects.
+func (s *PlatformDatabaseReport) GetObjects() DatabaseObjects {
+	return s.Objects
+}
+
+// GetMigrations returns the value of Migrations.
+func (s *PlatformDatabaseReport) GetMigrations() DatabaseMigrations {
+	return s.Migrations
+}
+
+// GetRls returns the value of Rls.
+func (s *PlatformDatabaseReport) GetRls() DatabaseRLS {
+	return s.Rls
+}
+
+// SetPostgresVersion sets the value of PostgresVersion.
+func (s *PlatformDatabaseReport) SetPostgresVersion(val string) {
+	s.PostgresVersion = val
+}
+
+// SetDatabaseName sets the value of DatabaseName.
+func (s *PlatformDatabaseReport) SetDatabaseName(val string) {
+	s.DatabaseName = val
+}
+
+// SetDatabaseSizeBytes sets the value of DatabaseSizeBytes.
+func (s *PlatformDatabaseReport) SetDatabaseSizeBytes(val int64) {
+	s.DatabaseSizeBytes = val
+}
+
+// SetCollectedAt sets the value of CollectedAt.
+func (s *PlatformDatabaseReport) SetCollectedAt(val time.Time) {
+	s.CollectedAt = val
+}
+
+// SetConnections sets the value of Connections.
+func (s *PlatformDatabaseReport) SetConnections(val DatabaseConnections) {
+	s.Connections = val
+}
+
+// SetObjects sets the value of Objects.
+func (s *PlatformDatabaseReport) SetObjects(val DatabaseObjects) {
+	s.Objects = val
+}
+
+// SetMigrations sets the value of Migrations.
+func (s *PlatformDatabaseReport) SetMigrations(val DatabaseMigrations) {
+	s.Migrations = val
+}
+
+// SetRls sets the value of Rls.
+func (s *PlatformDatabaseReport) SetRls(val DatabaseRLS) {
+	s.Rls = val
+}
+
+func (*PlatformDatabaseReport) getPlatformDatabaseRes() {}
 
 type PreviewNetworkProfileDraftForbidden ErrorResponse
 
@@ -2953,9 +3446,11 @@ func (s *UnauthorizedHeaders) SetResponse(val ErrorResponse) {
 
 func (*UnauthorizedHeaders) createNetworkProfileDraftRes()  {}
 func (*UnauthorizedHeaders) createSiteContentRes()          {}
+func (*UnauthorizedHeaders) getAdminContextRes()            {}
 func (*UnauthorizedHeaders) getNetworkDashboardRes()        {}
 func (*UnauthorizedHeaders) getNetworkProfileDraftRes()     {}
 func (*UnauthorizedHeaders) getPlatformDashboardRes()       {}
+func (*UnauthorizedHeaders) getPlatformDatabaseRes()        {}
 func (*UnauthorizedHeaders) getSiteDashboardRes()           {}
 func (*UnauthorizedHeaders) installNetworkModuleRes()       {}
 func (*UnauthorizedHeaders) installSiteModuleRes()          {}

@@ -2,11 +2,17 @@ import type { LucideIcon } from 'lucide-react';
 
 export type AdminScope = 'platform' | 'network' | 'site';
 
-export type AdminNavItem = {
+export type AdminNavLeaf = {
   label: string;
   href: string;
   icon: LucideIcon;
   badge?: string;
+};
+
+export type AdminNavItem = AdminNavLeaf | {
+  label: string;
+  icon: LucideIcon;
+  children: AdminNavLeaf[];
 };
 
 export type ProfileField = {
@@ -30,4 +36,3 @@ export type ProfileSection = {
   locked?: boolean;
   fields: ProfileField[];
 };
-

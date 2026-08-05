@@ -4,12 +4,11 @@ import { Settings2, Activity, Check, RefreshCw } from "lucide-react"
 import DesignSystem from "./DesignSystem"
 import LinkedInApp from "./PlatformApp"
 import CMSBuilder from "./CMSBuilder"
-import AdminPanel from "./AdminPanel"
 import { RemoteStateWrapper, ScreenState } from "./RemoteScreenState"
 import { TenantSwitcher } from "../TenantSwitcher"
 import { useApiInfo } from "@alumnicommons/api-client"
 
-type Phase = "design-system" | "app" | "builder" | "admin"
+type Phase = "design-system" | "app" | "builder"
 
 const PHASES: { id: Phase; label: string; sub: string; badge: string }[] = [
   {
@@ -30,12 +29,6 @@ const PHASES: { id: Phase; label: string; sub: string; badge: string }[] = [
     sub: "Website Builder",
     badge: "CMS · Block Canvas · Dynamic Forms",
   },
-  {
-    id: "admin",
-    label: "Phase 4",
-    sub: "Backend Admin",
-    badge: "Global · Network · Field Builder · CMS",
-  },
 ]
 
 const SCREEN_STATES: { id: ScreenState; label: string; badge: string }[] = [
@@ -47,11 +40,9 @@ const SCREEN_STATES: { id: ScreenState; label: string; badge: string }[] = [
   { id: "offline", label: "Offline Mode", badge: "Network lost banner" },
 ]
 
-export default function App({ initialPhase = "app", initialAdminView }: { initialPhase?: Phase; initialAdminView?: any } = {}) {
+export default function App({ initialPhase = "app" }: { initialPhase?: Phase } = {}) {
   const [phase, setPhase] = useState<Phase>(initialPhase)
   const [screenState, setScreenState] = useState<ScreenState>("normal")
-
-  const currentTitle = PHASES.find(p => p.id === phase)?.sub || "Remote Screen"
 
   if (phase === "app")
     return (
@@ -72,18 +63,6 @@ export default function App({ initialPhase = "app", initialAdminView }: { initia
         <div className="flex-1 overflow-hidden">
           <RemoteStateWrapper state={screenState} onReset={() => setScreenState("normal")} onRetry={() => setScreenState("normal")} screenName="Website Builder">
             <CMSBuilder />
-          </RemoteStateWrapper>
-        </div>
-      </div>
-    )
-
-  if (phase === "admin")
-    return (
-      <div className="flex flex-col h-screen">
-        <PhaseNav phase={phase} setPhase={setPhase} screenState={screenState} setScreenState={setScreenState} minimal />
-        <div className="flex-1 overflow-hidden">
-          <RemoteStateWrapper state={screenState} onReset={() => setScreenState("normal")} onRetry={() => setScreenState("normal")} screenName="Backend Admin Panel">
-            <AdminPanel initialView={initialAdminView} />
           </RemoteStateWrapper>
         </div>
       </div>

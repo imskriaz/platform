@@ -9,6 +9,10 @@ type CreateSiteContentRes interface {
 	createSiteContentRes()
 }
 
+type GetAdminContextRes interface {
+	getAdminContextRes()
+}
+
 type GetContextRes interface {
 	getContextRes()
 }
@@ -23,6 +27,10 @@ type GetNetworkProfileDraftRes interface {
 
 type GetPlatformDashboardRes interface {
 	getPlatformDashboardRes()
+}
+
+type GetPlatformDatabaseRes interface {
+	getPlatformDatabaseRes()
 }
 
 type GetReadinessRes interface {

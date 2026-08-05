@@ -1,8 +1,5 @@
-'use client';
-
-import * as React from 'react';
-import ProtoApp from '../../components/proto/ProtoApp';
+import { AdminEntry } from '@/components/admin-v2/AdminEntry';
 
 export default function AdminDashboardPage() {
-  return <ProtoApp initialPhase="admin" />;
+  return <AdminEntry />;
 }

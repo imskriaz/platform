@@ -22,6 +22,14 @@ type GetNetworkProfileDraftParams struct {
 	NetworkId string
 }
 
+// GetPlatformDatabaseParams is parameters of getPlatformDatabase operation.
+type GetPlatformDatabaseParams struct {
+	MigrationLimit  OptInt `json:",omitempty,omitzero"`
+	MigrationOffset OptInt `json:",omitempty,omitzero"`
+	TableLimit      OptInt `json:",omitempty,omitzero"`
+	TableOffset     OptInt `json:",omitempty,omitzero"`
+}
+
 // GetSiteDashboardParams is parameters of getSiteDashboard operation.
 type GetSiteDashboardParams struct {
 	SiteId string

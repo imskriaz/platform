@@ -7,11 +7,28 @@ import (
 
 	"github.com/alumnicommons/platform/services/api/internal/admin"
 	"github.com/alumnicommons/platform/services/api/internal/authz"
+	"github.com/alumnicommons/platform/services/api/internal/platformdb"
 	"github.com/alumnicommons/platform/services/api/internal/tenancy"
 	"github.com/gofiber/fiber/v3"
 )
 
-func registerAdminRoutes(app *fiber.App, service *admin.Service) {
+func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService *platformdb.Service, contextService *authz.ContextService) {
+	app.Get("/api/v1/admin/context", authz.RequireAuthenticated(), func(c fiber.Ctx) error {
+		principal, ok := authz.PrincipalFromContext(c)
+		if !ok {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": fiber.Map{
+				"code": "authentication_required", "message": "Authentication is required.",
+			}})
+		}
+		result, err := contextService.Get(c.Context(), adminTenant(c), principal)
+		if err != nil {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{
+				"code": "admin_context_unavailable", "message": "Administrative access context is temporarily unavailable.",
+			}})
+		}
+		return c.JSON(&result)
+	})
+
 	platform := app.Group("/api/v1/admin/platform", authz.WithAdminScope(authz.ScopePlatform))
 	platform.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
 		return c.Status(fiber.StatusNotImplemented).JSON(fiber.Map{"error": fiber.Map{
@@ -22,6 +39,26 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service) {
 	platform.Get("/modules", authz.RequireCapability(admin.PermissionModulesRead), func(c fiber.Ctx) error {
 		items, err := service.ListModuleCatalogue(c.Context(), adminTenant(c))
 		return adminResult(c, items, err)
+	})
+	platform.Get("/database", authz.RequireCapability(admin.PermissionDatabaseRead), func(c fiber.Ctx) error {
+		result, err := databaseService.GetReport(c.Context(), adminTenant(c), platformdb.Input{
+			MigrationLimit:  queryInt(c, "migration_limit"),
+			MigrationOffset: queryInt(c, "migration_offset"),
+			TableLimit:      queryInt(c, "table_limit"),
+			TableOffset:     queryInt(c, "table_offset"),
+		})
+		if err != nil {
+			status := fiber.StatusServiceUnavailable
+			code := "platform_database_unavailable"
+			message := "Database status is temporarily unavailable."
+			if errors.Is(err, platformdb.ErrInvalidScope) {
+				status = fiber.StatusForbidden
+				code = "invalid_admin_scope"
+				message = "This operation is available only in Platform scope."
+			}
+			return c.Status(status).JSON(fiber.Map{"error": fiber.Map{"code": code, "message": message}})
+		}
+		return c.JSON(&result)
 	})
 
 	network := app.Group("/api/v1/admin/network/:networkId",
@@ -161,6 +198,11 @@ func listInput(c fiber.Ctx) admin.ListInput {
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	offset, _ := strconv.Atoi(c.Query("offset"))
 	return admin.ListInput{Limit: limit, Offset: offset}
+}
+
+func queryInt(c fiber.Ctx, key string) int {
+	value, _ := strconv.Atoi(c.Query(key))
+	return value
 }
 
 func auditFilter(c fiber.Ctx) admin.AuditFilter {

@@ -12,12 +12,16 @@ status: draft
 
 The AlumniCommons admin targets **WordPress Admin-class workflow parity**: menu-based navigation, content and media management, block editing, appearance, users and roles, tools, settings, site health, extensibility, and multisite administration. Everything is configurable without code changes. See the canonical [product parity and flow specification](06-PRODUCT_PARITY_AND_FLOWS.md).
 
-## Three Admin Levels
+## Domain-Resolved Admin Levels
+
+The browser has one admin authority: `https://{verified-domain}/admin`. The server resolves the active Site and parent Network from the verified hostname, authenticates the account, and selects the highest authorized scope in this order: Platform, Network, Site. Browser URLs never contain tenant identifiers or tenant slugs.
+
+Task destinations use stable slugs beneath the resolved admin entry, for example `/admin/pages`, `/admin/posts`, and `/admin/database`. Navigation is capability-filtered; hidden options also remain protected by server authorization.
 
 ### 1. Platform Admin
 
 **Scope**: All networks
-**URL**: `/admin/platform`
+**URL**: `/admin` on the active verified domain; Platform-only destinations include `/admin/database`
 
 | Section | Features |
 |---------|----------|
@@ -32,11 +36,12 @@ The AlumniCommons admin targets **WordPress Admin-class workflow parity**: menu-
 | Reports | Platform-wide analytics, network comparison |
 | Audit Log | Platform-level security events |
 | System | Health checks, queue status, cache management |
+| Database | Read-only PostgreSQL capacity, migrations, table estimates, and forced-RLS evidence |
 
 ### 2. Network Admin
 
 **Scope**: One network
-**URL**: `/admin/network`
+**URL**: `/admin` on a domain whose resolved Network is available to the authenticated role
 
 | Section | Features |
 |---------|----------|
@@ -58,7 +63,7 @@ The AlumniCommons admin targets **WordPress Admin-class workflow parity**: menu-
 ### 3. Site Admin
 
 **Scope**: One site
-**URL**: `/admin/site/{site-id}`
+**URL**: `/admin` on the Site domain; task pages use slugs such as `/admin/pages` and `/admin/posts`
 
 | Section | Features |
 |---------|----------|

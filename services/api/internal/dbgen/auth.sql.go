@@ -139,6 +139,32 @@ func (q *Queries) GetAuthChallenge(ctx context.Context, id int64) (AuthChallenge
 	return i, err
 }
 
+const listPermissionKeys = `-- name: ListPermissionKeys :many
+SELECT permission_key::TEXT
+FROM permission_catalog
+ORDER BY permission_key
+`
+
+func (q *Queries) ListPermissionKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listPermissionKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var permission_key string
+		if err := rows.Scan(&permission_key); err != nil {
+			return nil, err
+		}
+		items = append(items, permission_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markChallengeVerified = `-- name: MarkChallengeVerified :exec
 UPDATE auth_challenge
 SET verified_at = NOW()
