@@ -36,7 +36,7 @@ Supporting foundations: `packages/ui` (Button/Card/Input/Badge/Table/Skeleton + 
 
 ### A. Scope — intended vs. implemented features
 
-1. **Member Area (LinkedIn clone) is mock-only.** `PlatformApp.tsx` renders Feed/Profile/Messaging/Jobs/Notifications/Search/Saved/Settings entirely from in-file arrays (`people`, `jobs`, `SECTIONS`, `SUGGESTIONS`). None of it calls `@platform/api-client`. Docs (`05-MEMBER_AREA.md`) + Roadmap Phase 4 expect this to be real.
+1. **Member Area (LinkedIn clone) is mock-only.** `PlatformApp.tsx` renders Feed/Profile/Messaging/Jobs/Notifications/Search/Saved/Settings entirely from in-file arrays (`people`, `jobs`, `SECTIONS`, `SUGGESTIONS`). None of it calls `@alumnicommons/api-client`. Docs (`05-MEMBER_AREA.md`) + Roadmap Phase 4 expect this to be real.
 2. **Only 1 of 9 site types is prototyped.** `06-SITE_TYPES.md` lists Member Area, Jobs, Events, Courses, Directory, Community, Content, Marketplace, Landing. Only the Member Area + a partial Directory exist. No Events/Courses/Community/Marketplace/Landing/Jobs-site UI.
 3. **No 3-level admin split.** `04-ADMIN_SYSTEM.md` specifies Platform/Network/Site admins at `/admin/platform`, `/admin/network`, `/admin/site/{id}`. The single `AdminPanel` flattens all 12 views into one shell with no role-scoped layouts.
 4. **Admin views missing vs. doc.** `AdminPanel` implements: networks, users, sites, settings, members, modules, fields, pages, posts, database. Doc also requires: Organizations, Content Types, Forms builder, Workflows builder, Theme customizer, Navigation builder, Roles & Permissions, Reports, Audit Log, System health, Site Templates, Type Library, Workflow Templates, Global Settings.
@@ -82,7 +82,7 @@ Supporting foundations: `packages/ui` (Button/Card/Input/Badge/Table/Skeleton + 
 
 ### F. Design system & tokens
 
-32. ⏸️ **Deferred (high-churn, not "safe").** `packages/ui` (Shadcn-style, cva, `cn`) coexists with `components/proto/DesignSystem.tsx` (a separate `Btn`/`Avatar`/`Badge` with hardcoded hex). The flagship screens use the proto one, ignoring `@platform/ui`. Retiring `DesignSystem.tsx` requires first adding an `Avatar` primitive to `@platform/ui` (currently missing) plus prop-API remapping at every call site (`Btn variant='primary'`→`Button variant='default'`; `Badge label+color`→`children+variant`; `Avatar src/name/size/online`→new primitive). `PlatformApp` imports `Avatar, Btn`; `AdminPanel` imports `Btn, Badge`. Deferred until the missing primitives land.
+32. ⏸️ **Deferred (high-churn, not "safe").** `packages/ui` (Shadcn-style, cva, `cn`) coexists with `components/proto/DesignSystem.tsx` (a separate `Btn`/`Avatar`/`Badge` with hardcoded hex). The flagship screens use the proto one, ignoring `@alumnicommons/ui`. Retiring `DesignSystem.tsx` requires first adding an `Avatar` primitive to `@alumnicommons/ui` (currently missing) plus prop-API remapping at every call site (`Btn variant='primary'`→`Button variant='default'`; `Badge label+color`→`children+variant`; `Avatar src/name/size/online`→new primitive). `PlatformApp` imports `Avatar, Btn`; `AdminPanel` imports `Btn, Badge`. Deferred until the missing primitives land.
 33. ⏸️ **Deferred (needs per-component visual QA).** `PlatformApp`/`CMSBuilder`/`AdminPanel` use literal `teal-600`/`#0d9488`/`#e2e8f0` instead of semantic tokens (`--accent`, `--border`). `SKILL.md` says to use semantic tokens — not followed. Swapping Tailwind classes for semantic CSS vars is **not** a guaranteed visual no-op: e.g. `text-slate-500` = `#64748b` has no exact token (`--text-secondary` is `#475569`), so a naive migration shifts shades. Safe adoption needs visual QA across the 1773/2132-line flagship screens. Tiny safe slice done in `layout.tsx` (`bg-[#f8fafc]`→`bg-[var(--background)]`).
 34. **No dark mode.** Zero `dark:` utilities or `prefers-color-scheme`. AdminHeader/DatabaseBrowser are permanently dark, the rest permanently light.
 35. ✅ **RESOLVED (next/font).** `tokens.css` declared `DM Sans`/`DM Mono` and `globals.css` referenced them, but there was no `next/font` import or `@font-face` — they silently fell back to system-ui. Fixed in `layout.tsx` (loads `DM_Sans`/`DM_Mono` via `next/font/google`, exposing `--font-dm-sans`/`--font-dm-mono`, `display: 'swap'`), `tokens.css` + `globals.css` `@theme` now consume those vars (also fixed a latent self-referential `var(--font-sans, …)` cycle in `@theme`). Validated: `tsc --noEmit` = 0; `fonts.googleapis.com` = HTTP 200. Graceful `system-ui` fallback preserved if a fetch ever fails.
@@ -158,7 +158,7 @@ Supporting foundations: `packages/ui` (Button/Card/Input/Badge/Table/Skeleton + 
 
 ### R. Polish / micro-UX
 
-72. **Inconsistent button component.** Three different buttons: `@platform/ui` `Button` (cva), proto `Btn` (object map), raw `<button className=...>`.
+72. **Inconsistent button component.** Three different buttons: `@alumnicommons/ui` `Button` (cva), proto `Btn` (object map), raw `<button className=...>`.
 73. **Ad-hoc colors** like `slate-750`/`slate-950` not in the token palette leak.
 74. **No loading skeletons on flagship screens.** `Skeleton` + a nice skeleton in `RemoteScreenState` exist, but `PlatformApp`/`AdminPanel` render instantly from mock data.
 75. **BOM characters** at the top of `PlatformApp.tsx`, `CMSBuilder.tsx`, `DesignSystem.tsx`, `RemoteScreenState.tsx`.
@@ -166,10 +166,10 @@ Supporting foundations: `packages/ui` (Button/Card/Input/Badge/Table/Skeleton + 
 ## Priority recommendations (top 12)
 
 1. Add `loading.tsx`/`error.tsx`/`not-found.tsx`/`global-error.tsx` + a React `ErrorBoundary` + a global toast (sonner). *(C14–17 — partially done: root route boundaries added)*
-2. Wire `PlatformApp` feeds/messaging/jobs to `@platform/api-client` + `RemoteDataContainer`; replace mock arrays. *(B10–13)*
+2. Wire `PlatformApp` feeds/messaging/jobs to `@alumnicommons/api-client` + `RemoteDataContainer`; replace mock arrays. *(B10–13)*
 3. Replace `ProtoApp`'s floating phase/state simulator with a real app shell; pick one IA (use `Header`/`AdminHeader` everywhere; URL-persist admin view). *(G38–41)*
 4. Add auth UI (OTP/magic-link, sessions, route guards) — Phase 1 blocker. *(A5, J48)*
-5. Consolidate to `@platform/ui` primitives; delete/merge `DesignSystem.tsx`; adopt semantic tokens; add `next/font`. *(F32–36 — partially done: F35 next/font landed & validated; F32/F33 deferred as high-churn/visual-QA)*
+5. Consolidate to `@alumnicommons/ui` primitives; delete/merge `DesignSystem.tsx`; adopt semantic tokens; add `next/font`. *(F32–36 — partially done: F35 next/font landed & validated; F32/F33 deferred as high-churn/visual-QA)*
 6. Add Radix Dialog/DropdownMenu/Select/Tooltip to `packages/ui`; use them for modals/menus; add focus traps + `aria-label`. *(D20–22, F36)*
 7. Add mobile bottom nav for Member Area + admin drawer. *(E27–28)*
 8. Implement the 3-level admin (Platform/Network/Site) with missing sections. *(A3–4)*
@@ -182,7 +182,7 @@ Supporting foundations: `packages/ui` (Button/Card/Input/Badge/Table/Skeleton + 
 
 ## What was fixed in this pass
 
-- Created `apps/web/src/app/loading.tsx` — route-level loading boundary using `@platform/ui` `LoadingState`, with `role="status"`/`aria-live`. *(C14)*
+- Created `apps/web/src/app/loading.tsx` — route-level loading boundary using `@alumnicommons/ui` `LoadingState`, with `role="status"`/`aria-live`. *(C14)*
 - Created `apps/web/src/app/error.tsx` — client route error boundary using `ErrorState` + `reset()`, logs to console. *(C14/C15)*
 - Created `apps/web/src/app/not-found.tsx` — global 404 with a focusable, accessible return link. *(C18)*
 - Created `apps/web/src/app/global-error.tsx` — dependency-free root-layout error boundary rendering its own `<html>/<body>`. *(C14/C15)*

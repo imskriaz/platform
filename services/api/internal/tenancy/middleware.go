@@ -9,7 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/alumnicommons/platform/services/api/internal/dbgen"
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -56,24 +57,29 @@ func NormalizeHost(raw string) string {
 // Middleware resolves hostname -> Site -> Network. X-Tenant-Domain is accepted
 // only when an explicitly trusted local proxy mode is enabled.
 func Middleware(pool *pgxpool.Pool) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
+		if resolved, ok := c.Locals(LocalKey).(TenantContext); ok && resolved.Valid() {
+			return c.Next()
+		}
 		host := c.Hostname()
-		if os.Getenv("ALUMNICOMMONS_TRUST_TENANT_HEADER") == "true" {
+		if os.Getenv("TRUST_TENANT_HEADER") == "true" {
 			if forwarded := c.Get("X-Tenant-Domain"); forwarded != "" {
 				host = forwarded
 			}
 		}
 
-		tenant, err := ResolveByDomain(c.UserContext(), pool, host)
+		tenant, err := ResolveByDomain(c.Context(), pool, host)
 		if err != nil {
 			status := http.StatusMisdirectedRequest
 			code := "unknown_site_domain"
+			message := "This domain is invalid or inactive."
 			if errors.Is(err, ErrDatabaseUnavailable) {
 				status = http.StatusServiceUnavailable
 				code = "tenant_registry_unavailable"
+				message = "Domain verification is temporarily unavailable."
 			}
 			return c.Status(status).JSON(fiber.Map{
-				"error": fiber.Map{"code": code, "message": err.Error()},
+				"error": fiber.Map{"code": code, "message": message},
 			})
 		}
 
@@ -91,26 +97,18 @@ func ResolveByDomain(ctx context.Context, pool *pgxpool.Pool, rawHost string) (T
 		return TenantContext{}, ErrUnknownDomain
 	}
 
-	const query = `SELECT s.network_id::text, sd.site_id::text, n.name, s.name
-		FROM site_domain sd
-		JOIN site s ON s.entity_id = sd.site_id
-		JOIN network n ON n.entity_id = s.network_id
-		WHERE LOWER(sd.hostname) = $1
-		  AND sd.status = 'active'
-		  AND s.status = 'active'
-		  AND n.status = 'active'`
-
-	var tenant TenantContext
-	if err := pool.QueryRow(ctx, query, host).Scan(
-		&tenant.NetworkID,
-		&tenant.SiteID,
-		&tenant.TenantName,
-		&tenant.SiteName,
-	); err != nil {
+	row, err := dbgen.New(pool).ResolveActiveSiteByHostname(ctx, host)
+	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return TenantContext{}, ErrUnknownDomain
 		}
 		return TenantContext{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
+	}
+	tenant := TenantContext{
+		NetworkID:  row.NetworkID,
+		SiteID:     row.SiteID,
+		TenantName: row.NetworkName,
+		SiteName:   row.SiteName,
 	}
 	tenant.Domain = host
 	tenant.Scope = "site"
@@ -138,6 +136,7 @@ func ExecInTenantTx(ctx context.Context, pool *pgxpool.Pool, tenant TenantContex
 		{"app.network_id", tenant.NetworkID},
 		{"app.site_id", tenant.SiteID},
 		{"app.account_id", tenant.AccountID},
+		{"app.is_platform_admin", fmt.Sprintf("%t", tenant.Scope == "platform")},
 	}
 	for _, setting := range settings {
 		if _, err := tx.Exec(ctx, `SELECT set_config($1, $2, true)`, setting.key, setting.value); err != nil {

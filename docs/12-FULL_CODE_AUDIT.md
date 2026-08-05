@@ -3,18 +3,19 @@ type: Audit Report
 title: AlumniCommons Full Code, Database, and Delivery Audit
 description: Prioritized assessment of backend, database, security, frontend, infrastructure, documentation, and delivery readiness.
 tags: [audit, security, backend, database, delivery]
-status: draft
+status: superseded
 stale_after: 2026-09-05
 generated: { by: codex/gpt-5, at: '2026-08-05T20:57:22+06:00' }
 sources:
   - { id: repository, resource: ../, title: AlumniCommons repository }
-  - { id: target-dbml, resource: ./db.dbml, title: Target database model }
 ---
 
 # Full Code, Database & Delivery Audit
 
 **Audit date:** 2026-08-05
-**Scope:** `apps/web`, `packages`, `services/api`, SQL migrations/seeds, `docs/db.dbml`, infrastructure, repository configuration, and product-flow documentation.
+**Scope:** `apps/web`, `packages`, `services/api`, SQL migrations/seeds, infrastructure, repository configuration, and product-flow documentation.
+
+> Historical snapshot: the findings below describe the repository before the 2026-08-05 foundation implementation. Current truth is maintained in [Phase 1 Implementation and Parity Evidence](14-PHASE1_IMPLEMENTATION_AND_PARITY.md). Superseded findings are retained only to explain why the implementation changed.
 
 ## Executive Assessment
 
@@ -28,7 +29,7 @@ Current readiness:
 | Real web/API vertical slices | Partial | Directory, content, domains, and DB browser endpoints exist |
 | Authentication/authorization | Missing | No auth middleware or permission enforcement on routes |
 | Tenant isolation | Unsafe | Tenant header is client-controlled, lookup falls back to root, queries bypass the transaction helper |
-| Database target | Conflicted | DBML has 57 tables; migrations have 31 plus a non-DBML `entity` table and incompatible identifiers/columns |
+| Database authority | Resolved later | Forward migrations and generated sqlc contracts are now the only authority; duplicate DBML was removed |
 | Quality automation | Missing | No test suites or CI; lint is interactive; root Turbo commands fail |
 | Operations | Dev-only | Hardcoded credentials, unpinned images, public ports, no production manifests or observability |
 
@@ -41,7 +42,7 @@ Do not add more product features until the P0 security, schema, build, and contr
 | `pnpm --filter web check-types` | Pass |
 | `go test -timeout 30s ./...` | Pass compilation; **0 test files** |
 | `go vet ./...` | Pass |
-| `dbml2sql docs/db.dbml --postgres` | Pass syntax conversion; semantic/model conflicts below remain |
+| Schema documentation | Superseded | Duplicate DBML was removed; executable migrations and generated sqlc contracts are authoritative |
 | `pnpm build` / `pnpm check-types` | Fail before work: root `package.json` lacks `packageManager`/`devEngines.packageManager` required by current Turbo |
 | `pnpm --filter web lint` | Fail: launches interactive ESLint setup; no committed ESLint configuration |
 | `pnpm audit --prod` | 3 high and 2 moderate advisories through Next.js dependencies (`sharp`, `postcss`) |
@@ -63,14 +64,11 @@ Passing compilation is not evidence that runtime flows, RLS, migrations, or prod
 
 ### Database Authority & Integrity
 
-9. **The schema has two incompatible identity models.** `docs/db.dbml:3` says table-specific sequences and has no `entity` table, while migrations introduce a universal `entity` registry and subtype `entity_id` primary keys (`services/api/db/migrations/00001_initial_schema.sql:5-44`). The API and seeds depend on the migration model.
-10. **The DBML contradicts itself.** Several rows call IDs universal while the project note says table-specific sequences (`docs/db.dbml:3,7,20,76,94`); `user_rank`, `metric_daily`, and `action_run` declare `bigint` but describe “UUIDv7” (`docs/db.dbml:837-867`).
-11. **Global-user requirements conflict with the schema.** Product docs require one global account (`docs/01-PLATFORM_OVERVIEW.md:5,43-79`), but DBML puts `network_id` on `app_user` (`docs/db.dbml:93-104`), and migrations infer tenant through the `entity` row. Decide global identity vs tenant profile/membership explicitly.
-12. **Only 31 of 57 DBML tables are migrated.** Missing domains include relationships/social, schedules, activity, messaging, notifications, commerce, entitlements, credentials, points/rank, reporting, AI/action runs, audit, idempotency, and webhook inbox.
-13. **DBML names and shapes drift from SQL.** Examples include `id` vs `entity_id`, `user_id` vs `user_entity_id`, `field_type/label/version_no` vs `data_type/name/version`, and `page_post_id/config` vs `subject_entity_id/config_payload`. Generated contracts cannot stabilize until this is reconciled.
-14. **Cross-tenant referential integrity is not enforced.** Tenant-owned rows carry `network_id` plus ordinary foreign keys, allowing referenced site/type/user/entity rows from a different network unless every command validates perfectly. Use composite tenant foreign keys or transaction-checked invariants.
-15. **DBML has almost no executable uniqueness/index design.** Many notes claim uniqueness/idempotency (`entity_link.dedupe_key`, `member_number`, `client_message_id`, notification/outbox/action/payment keys, order number, serial number), but they are not unique constraints. There are no explicit index blocks for major feed, message, search-filter, membership, workflow, outbox, or reporting access paths.
-16. **RLS coverage is incomplete and untested.** Child tables without `network_id` rely on joins that policies do not express; no cross-tenant tests prove reads, inserts, updates, deletes, or FK references fail closed.
+9. **Resolved after this audit:** global `account` identity and Network-scoped membership/profile data replaced the conflicting user models.
+10. **Resolved after this audit:** duplicate schema representations were removed; forward migrations and generated sqlc contracts are authoritative.
+11. **Resolved after this audit:** compound tenant ownership constraints and forced RLS were added to the Phase 1 tables.
+12. **Verified after this audit:** PostgreSQL 18 reports RLS enabled and forced on all 51 application tables, and an unscoped application-role probe returns zero tenant rows.
+13. **Active rule:** one authoritative location per fact, typed columns for queryable data, opaque-only JSON, rebuildable projections, and measured index/query evidence.
 
 ### Build & Contract Foundation
 
@@ -127,7 +125,7 @@ The detailed frontend review is maintained in [UI/UX Audit](11-UI_UX_AUDIT.md). 
 1. Documentation describes the desired architecture as if implemented. Add status labels: **target**, **implemented**, **verified**, or **deprecated**.
 2. The original roadmap checkboxes do not reflect partial work. Work should only be checked when its release gate has automated evidence.
 3. Repository documentation lists directories and tools that do not exist (`apps/mobile`, workers, migrate command, OpenAPI, sqlc generated package, shared config, CI).
-4. The root DBML was moved to `docs/db.dbml`; references must use the new location.
+4. Duplicate schema documentation was removed; data-model concepts now link to executable migrations.
 5. Product scope previously said “LinkedIn clone” and “WordPress-like” without a bounded capability matrix. [Product Parity & Critical Flows](06-PRODUCT_PARITY_AND_FLOWS.md) now defines the baseline.
 6. Architecture needs explicit ADRs for global identity, universal entity IDs, tenant FK strategy, RLS roles/policies, module/plugin safety, content revisions, and public/cache consistency.
 7. Every critical flow needs sequence-level ownership, transaction boundary, permission, idempotency, outbox event, failure recovery, and acceptance tests.
@@ -135,7 +133,7 @@ The detailed frontend review is maintained in [UI/UX Audit](11-UI_UX_AUDIT.md). 
 ## Recommended Fix Order
 
 1. Disable/remove raw SQL and generic database mutation routes from non-local builds.
-2. Freeze feature work; decide the schema/identity ADRs and reconcile DBML, migrations, seeds, queries, DTOs, and docs.
+2. Keep migrations, seeds, sqlc queries, DTOs, and conceptual documentation aligned without introducing a duplicate schema source.
 3. Implement trusted host resolution, fail-closed tenancy, authentication, authorization, least-privilege DB roles, and transaction-scoped RLS.
 4. Restore deterministic build/lint/test/CI and generated OpenAPI/sqlc contracts.
 5. Build one production-grade vertical slice: signup → membership → publish → feed/search/notification.

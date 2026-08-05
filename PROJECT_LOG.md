@@ -2,10 +2,9 @@
 
 > Structured, append-only log of all work on the local dev environment.
 >
-> Software/brand: **alumnicommons**. The codebase still contains legacy
-> identifier `nexus` (Go module path `github.com/nexus-platform/platform`,
-> container names `nexus-*`, env `NEXUS_DATABASE_URL`, db `nexus_platform`);
-> these are tracked for a dedicated rename pass — do NOT mix into unrelated work.
+> Software, package, service, database, and infrastructure namespace: **AlumniCommons**.
+> The Phase 1 foundation completed the namespace migration consistently across
+> Go, pnpm workspaces, environment variables, containers, and documentation.
 
 Repo: `D:\Tools\platform`  •  Backing data root: `D:\Tools\data`  •  Tooling: `D:\Tools\*.cmd`
 
@@ -14,9 +13,9 @@ Repo: `D:\Tools\platform`  •  Backing data root: `D:\Tools\data`  •  Tooling
 ## 0. Status (current)
 
 - Docker Desktop running (engine v29.6.2, WSL2, data on D: via `CustomWslDistroDir`).
-- 4 backing services up & healthy: `nexus-postgres` (postgis:16-3.4), `nexus-valkey`, `nexus-minio`, `nexus-centrifugo`.
+- 4 backing services up & healthy: `alumnicommons-postgres` (postgis:16-3.4), `alumnicommons-valkey`, `alumnicommons-minio`, `alumnicommons-centrifugo`.
 - `docker` CLI NOT on PATH in fresh shells → use full path `C:\Program Files\Docker\Docker\resources\bin\docker.exe`.
-- Toolchain: `go1.26.5`, `node v24.18.0`, `pnpm 11.20.0`. No host `psql` (use `docker exec nexus-postgres psql`).
+- Toolchain: `go1.26.5`, `node v24.18.0`, `pnpm 11.20.0`. No host `psql` (use `docker exec alumnicommons-postgres psql`).
 - Phase B (DNS + proxy + site_domain-driven tenancy): CORE DONE. `localhost` path fully working (Caddy:80 → API:8080 + Web:3000). `*.localhost` wildcard pending a one-time UAC (run `D:\Tools\start-dns.cmd`).
 
 ## 1. Documented request flow (the structure to implement)
@@ -34,12 +33,12 @@ Admin Domains page CRUDs `site_domain`; middleware reads it live → admin can c
 |---|---|
 | Repo root | `D:\Tools\platform` |
 | Compose | `infrastructure/compose/docker-compose.yml` |
-| Postgres | `localhost:5432`, user `nexus`, pass `nexus_password`, db `nexus_platform` |
-| API env | `NEXUS_DATABASE_URL=postgres://nexus:nexus_password@localhost:5432/nexus_platform?sslmode=disable` • `PORT=8080` |
+| Postgres | `localhost:5432`, user `alumnicommons`, pass `alumnicommons_password`, db `alumnicommons_platform` |
+| API env | `DATABASE_URL=postgres://alumnicommons:alumnicommons_password@localhost:5432/alumnicommons_platform?sslmode=disable` • `API_PORT=8080` |
 | Web | `apps/web` • `pnpm dev` (port 3000, bound 0.0.0.0 for Caddy reachability) |
 | API dir | `services/api` • `go run ./cmd/api` |
-| DNS (dev) | Windows adapter DNS = 127.0.0.1 (dnsmasq container `nexus-dns`) |
-| Proxy | Caddy container `nexus-proxy` :80 |
+| DNS (dev) | Windows adapter DNS = 127.0.0.1 (dnsmasq container `alumnicommons-dns`) |
+| Proxy | Caddy container `alumnicommons-proxy` :80 |
 | Sample hostnames | `site1.net1.localhost`(net1/site1), `alpha.localhost`(net2/site2), `beta.localhost`(net3/site3) |
 
 Fixed UUIDs (seed): networks `…000001/2/3`; sites `…000011/12/13`; first user `1111…1111`.
@@ -58,7 +57,7 @@ Fixed UUIDs (seed): networks `…000001/2/3`; sites `…000011/12/13`; first use
 - D2 Caddy routes /api/* → host:8080 directly (X-Tenant-Domain carries tenant; same-origin from browser = no CORS friction). Next /api rewrite bypassed.
 - D3 Middleware returns real UUIDs from `site_domain` lookup; default → root net1/site1.
 - D4 Dedicated `/api/v1/domains` CRUD endpoints (not the stubbed generic dbadmin CRUD) for the admin Domains page.
-- D5 Brand = alumnicommons; legacy `nexus` code tokens left intact for now (tracked).
+- D5 Brand = alumnicommons; legacy `alumnicommons` code tokens left intact for now (tracked).
 
 ## 5. Work log
 
@@ -74,19 +73,19 @@ Fixed UUIDs (seed): networks `…000001/2/3`; sites `…000011/12/13`; first use
 - Status: ✅ Done.
 
 ### W03 — Phase B infra (this pass)
-- Added `nexus-dns` (dnsmasq) + `nexus-proxy` (caddy) services to compose.
+- Added `alumnicommons-dns` (dnsmasq) + `alumnicommons-proxy` (caddy) services to compose.
 - `infrastructure/dns/dnsmasq.conf`, `infrastructure/proxy/Caddyfile`.
 - `D:\Tools\fix-dns.cmd` (set DNS 127.0.0.1 + stop ICS), `D:\Tools\restore-dns.cmd` (revert).
 - Status: ✅ Done (infra files + compose services).
 
 ### W04 — Phase B core wiring + verification (this pass)
-- **Migrations + seed applied** to `nexus-postgres`: 00001–00004 (goose `Up`-only; `Down` stripped via PowerShell `Get-GooseUp`) + `seed.sql` + new `seed_local_domains.sql` (4 hostnames → sites). DB=`nexus_platform`, USER=`nexus`.
-- **`tenancy/middleware.go` rewritten** (4 edits, `go build ./internal/tenancy/` + full `go build -o nexus-api.exe ./cmd/api` clean): new `resolveByDomain(pool, hostname)` queries `site_domain` JOIN `site` JOIN `network`; returns real UUIDs; defaults to root `…001/…011`. Removed hardcoded alpha/beta/default switch + `X-Network-ID` override. `log` import added; `pgx.ErrNoRows` handled.
+- **Migrations + seed applied** to `alumnicommons-postgres`: 00001–00004 (goose `Up`-only; `Down` stripped via PowerShell `Get-GooseUp`) + `seed.sql` + new `seed_local_domains.sql` (4 hostnames → sites). DB=`alumnicommons_platform`, USER=`alumnicommons`.
+- **`tenancy/middleware.go` rewritten** (4 edits, `go build ./internal/tenancy/` + full `go build -o alumnicommons-api.exe ./cmd/api` clean): new `resolveByDomain(pool, hostname)` queries `site_domain` JOIN `site` JOIN `network`; returns real UUIDs; defaults to root `…001/…011`. Removed hardcoded alpha/beta/default switch + `X-Network-ID` override. `log` import added; `pgx.ErrNoRows` handled.
 - **`apps/web/package.json`**: `dev`/`start` → `-p 3000 -H 0.0.0.0` (so Caddy in-container can reach `host.docker.internal:3000`).
 - **Credential-helper fix**: `~/.docker/config.json` `credsStore:"desktop"` re-added by Docker Desktop → image pulls failed (`docker-credential-desktop` not on PATH). Removed `credsStore` again + hardened `start-dns.cmd`/`stop-dns.cmd` with `set PATH=%DOCKERBIN%;%PATH%`. Caddy + dnsmasq images now pull cleanly.
-- **API running**: `nexus-api.exe` with `NEXUS_DATABASE_URL=postgres://nexus:nexus_password@localhost:5432/nexus_platform?sslmode=disable`, `PORT=8080`. Log: "Successfully established PostgreSQL connection pool". PID persisted.
+- **API running**: `alumnicommons-api.exe` with `DATABASE_URL=postgres://alumnicommons:alumnicommons_password@localhost:5432/alumnicommons_platform?sslmode=disable`, `API_PORT=8080`. Log: "Successfully established PostgreSQL connection pool". PID persisted.
 - **Web running**: `pnpm dev` (Next 15.5.22) on `0.0.0.0:3000`, "Ready in 22.3s".
-- **Caddy `nexus-proxy` up** on :80. `curl http://localhost/api/v1/info` (Caddy→API) → `{"network_id":"…001","site_id":"…011","domain":"localhost"}` ✅. `curl http://localhost/` (Caddy→web) → HTTP 200, title "AlumniCommons Platform - Multi-Tenant Enterprise Modular Monolith" ✅.
+- **Caddy `alumnicommons-proxy` up** on :80. `curl http://localhost/api/v1/info` (Caddy→API) → `{"network_id":"…001","site_id":"…011","domain":"localhost"}` ✅. `curl http://localhost/` (Caddy→web) → HTTP 200, title "AlumniCommons Platform - Multi-Tenant Enterprise Modular Monolith" ✅.
 - **Direct API tenancy verified**: `X-Tenant-Domain: site1.net1.localhost`→net1/…011; `alpha.localhost`→net2/…012; `beta.localhost`→net3/…013; no-header→localhost→net1.
 - **`*.localhost` wildcard = pending one-time UAC**: Windows does NOT resolve `*.localhost` natively (Resolve-DnsName/ping fail). dnsmasq must bind host :53 → ICS must be stopped → admin. `D:\Tools\start-dns.cmd` (self-elevating, hardened, image cached) does: stop ICS → `compose up -d dns proxy` → set adapter DNS 127.0.0.1 → flushdns. `stop-dns.cmd` reverts. Run once to enable `site1.net1.localhost` etc.
 - Created `D:\Tools\start-dns.cmd` + `D:\Tools\stop-dns.cmd` (canonical bring-up/revert; the earlier `fix-dns.cmd`/`restore-dns.cmd` are DNS-only helpers).

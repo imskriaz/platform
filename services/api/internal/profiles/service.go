@@ -431,7 +431,11 @@ func loadSchemaByBinding(ctx context.Context, tx pgx.Tx, bindingID string) (Sche
 func loadRules(ctx context.Context, tx pgx.Tx, bindingID string) ([]FieldPolicyDTO, []CompletionRuleDTO, error) {
 	rows, err := tx.Query(ctx, `SELECT p.field_def_id::text, f.field_key, p.label_override, p.help_text_override,
 		p.sort_order_override, p.is_hidden, p.is_required_override, p.is_member_editable_override,
-		p.allowed_visibility, p.default_visibility, p.is_locked
+		COALESCE((
+			SELECT array_agg(option.visibility ORDER BY option.sort_order)
+			FROM profile_field_visibility_option AS option
+			WHERE option.policy_id = p.id
+		), ARRAY[]::varchar[]), p.default_visibility, p.is_locked
 		FROM profile_field_policy p JOIN field_def f ON f.id=p.field_def_id WHERE p.binding_id=$1::bigint`, bindingID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load profile policies: %w", err)
@@ -439,15 +443,16 @@ func loadRules(ctx context.Context, tx pgx.Tx, bindingID string) ([]FieldPolicyD
 	var policies []FieldPolicyDTO
 	for rows.Next() {
 		var policy FieldPolicyDTO
-		var allowed []byte
+		var allowed []string
 		if err := rows.Scan(&policy.FieldID, &policy.FieldKey, &policy.LabelOverride, &policy.HelpTextOverride,
 			&policy.SortOrderOverride, &policy.Hidden, &policy.RequiredOverride, &policy.MemberEditableOverride,
 			&allowed, &policy.DefaultVisibility, &policy.Locked); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
-		if err := decodeJSON(allowed, &policy.AllowedVisibility); err != nil {
-			return nil, nil, err
+		policy.AllowedVisibility = make([]Visibility, len(allowed))
+		for index, visibility := range allowed {
+			policy.AllowedVisibility[index] = Visibility(visibility)
 		}
 		policies = append(policies, policy)
 	}
@@ -532,14 +537,21 @@ func writeDraftContent(ctx context.Context, tx pgx.Tx, networkID, schemaID, bind
 		if len(allowedVisibility) == 0 {
 			allowedVisibility = []Visibility{VisibilityPublic, VisibilityNetwork, VisibilityPrivate}
 		}
-		allowed, _ := json.Marshal(allowedVisibility)
-		if _, err := tx.Exec(ctx, `INSERT INTO profile_field_policy
+		var policyID string
+		if err := tx.QueryRow(ctx, `INSERT INTO profile_field_policy
 			(network_id,binding_id,field_def_id,label_override,help_text_override,sort_order_override,is_hidden,is_required_override,
-			is_member_editable_override,allowed_visibility,default_visibility,is_locked)
-			VALUES ($1::bigint,$2::bigint,$3::bigint,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12)`, networkID, bindingID, fieldID,
+			is_member_editable_override,default_visibility,is_locked)
+			VALUES ($1::bigint,$2::bigint,$3::bigint,$4,$5,$6,$7,$8,$9,$10,$11)
+			RETURNING id::text`, networkID, bindingID, fieldID,
 			policy.LabelOverride, policy.HelpTextOverride, policy.SortOrderOverride, policy.Hidden, policy.RequiredOverride,
-			policy.MemberEditableOverride, string(allowed), policy.DefaultVisibility, policy.Locked); err != nil {
+			policy.MemberEditableOverride, policy.DefaultVisibility, policy.Locked).Scan(&policyID); err != nil {
 			return fmt.Errorf("insert Network profile policy for %q: %w", policy.FieldKey, err)
+		}
+		for index, visibility := range allowedVisibility {
+			if _, err := tx.Exec(ctx, `INSERT INTO profile_field_visibility_option (policy_id,network_id,visibility,sort_order)
+				VALUES ($1::bigint,$2::bigint,$3,$4)`, policyID, networkID, visibility, index); err != nil {
+				return fmt.Errorf("insert Network profile visibility %q for %q: %w", visibility, policy.FieldKey, err)
+			}
 		}
 	}
 	for _, rule := range input.CompletionRules {

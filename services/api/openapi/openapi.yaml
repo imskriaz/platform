@@ -1,0 +1,738 @@
+openapi: 3.1.0
+info:
+  title: AlumniCommons API
+  version: 1.0.0
+  description: >-
+    Authoritative contract for the Phase 1 tenant, administration, CMS, module,
+    and inherited-profile surfaces. Scope is resolved by the server from an
+    active Site hostname and an authenticated capability context.
+servers:
+  - url: /
+security: []
+tags:
+  - name: system
+  - name: context
+  - name: profiles
+  - name: admin
+  - name: cms
+  - name: modules
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      responses:
+        '200':
+          description: Process is alive.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+  /ready:
+    get:
+      tags: [system]
+      operationId: getReadiness
+      responses:
+        '200':
+          description: Required dependencies are ready.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Readiness'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /api/v1/info:
+    get:
+      tags: [context]
+      operationId: getContext
+      responses:
+        '200':
+          description: Server-resolved tenant context.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TenantContext'}
+        '421': {$ref: '#/components/responses/InvalidDomain'}
+  /api/v1/profile-schema/resolved:
+    get:
+      tags: [profiles]
+      operationId: getResolvedProfileSchema
+      responses:
+        '200':
+          description: Platform base resolved with the parent Network extension.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResolvedProfileSchema'}
+        '421': {$ref: '#/components/responses/InvalidDomain'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /api/v1/admin/platform/dashboard:
+    get:
+      tags: [admin]
+      operationId: getPlatformDashboard
+      security: [{bearerAuth: []}]
+      responses:
+        '501':
+          description: Global Platform aggregation is not implemented yet.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/platform/modules:
+    get:
+      tags: [modules]
+      operationId: listPlatformModules
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Approved Platform module catalogue.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Module'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/network/{networkId}/dashboard:
+    get:
+      tags: [admin]
+      operationId: getNetworkDashboard
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      responses:
+        '200':
+          description: Network-scoped summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/network/{networkId}/sites:
+    get:
+      tags: [admin]
+      operationId: listNetworkSites
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/NetworkId'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Sites belonging to the active Network.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitePage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/network/{networkId}/profile-schema/draft:
+    get:
+      tags: [profiles]
+      operationId: getNetworkProfileDraft
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      responses:
+        '200':
+          description: Current Network draft.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkProfileDraft'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [profiles]
+      operationId: createNetworkProfileDraft
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NetworkProfileDraftInput'}
+      responses:
+        '201':
+          description: Draft created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkProfileDraft'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/network/{networkId}/profile-schema/draft/{bindingId}:
+    put:
+      tags: [profiles]
+      operationId: updateNetworkProfileDraft
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/NetworkId'}
+        - {$ref: '#/components/parameters/BindingId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NetworkProfileDraftInput'}
+      responses:
+        '200':
+          description: Draft updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkProfileDraft'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/network/{networkId}/profile-schema/preview:
+    get:
+      tags: [profiles]
+      operationId: previewNetworkProfileDraft
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      responses:
+        '200':
+          description: Resolved unpublished preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResolvedProfileSchema'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/network/{networkId}/profile-schema/draft/{bindingId}/publish:
+    post:
+      tags: [profiles]
+      operationId: publishNetworkProfileDraft
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/NetworkId'}
+        - {$ref: '#/components/parameters/BindingId'}
+      responses:
+        '200':
+          description: Immutable Network version published.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResolvedProfileSchema'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/network/{networkId}/modules:
+    get:
+      tags: [modules]
+      operationId: listNetworkModules
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      responses:
+        '200':
+          description: Approved modules and Network installations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Module'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/network/{networkId}/modules/{moduleId}/install:
+    post:
+      tags: [modules]
+      operationId: installNetworkModule
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/NetworkId'}
+        - {$ref: '#/components/parameters/ModuleId'}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModuleMutation'}
+      responses:
+        '201':
+          description: Approved module installed disabled.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Module'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/network/{networkId}/audit:
+    get:
+      tags: [admin]
+      operationId: listNetworkAudit
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/NetworkId'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Network-scoped immutable audit records.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/site/{siteId}/dashboard:
+    get:
+      tags: [admin]
+      operationId: getSiteDashboard
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/SiteId'}]
+      responses:
+        '200':
+          description: Site-scoped summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DashboardSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/admin/site/{siteId}/content:
+    get:
+      tags: [cms]
+      operationId: listSiteContent
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/SiteId'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {name: status, in: query, schema: {type: string}}
+        - {name: type, in: query, schema: {type: string}}
+        - {name: search, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Site content list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContentPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [cms]
+      operationId: createSiteContent
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/SiteId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateContent'}
+      responses:
+        '201':
+          description: Draft and initial revision created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Content'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/site/{siteId}/content/{postId}/status:
+    patch:
+      tags: [cms]
+      operationId: updateSiteContentStatus
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/SiteId'}
+        - {$ref: '#/components/parameters/PostId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateContentStatus'}
+      responses:
+        '200':
+          description: Content status changed with an immutable snapshot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Content'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/site/{siteId}/content/{postId}/revisions/{revisionId}/restore:
+    post:
+      tags: [cms]
+      operationId: restoreSiteContentRevision
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/SiteId'}
+        - {$ref: '#/components/parameters/PostId'}
+        - {$ref: '#/components/parameters/RevisionId'}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RestoreRevision'}
+      responses:
+        '200':
+          description: Historical revision restored as a new draft revision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Content'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/site/{siteId}/modules:
+    get:
+      tags: [modules]
+      operationId: listSiteModules
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/SiteId'}]
+      responses:
+        '200':
+          description: Approved modules delegated to this Site.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Module'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/site/{siteId}/modules/{moduleId}/install:
+    post:
+      tags: [modules]
+      operationId: installSiteModule
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/SiteId'}
+        - {$ref: '#/components/parameters/ModuleId'}
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModuleMutation'}
+      responses:
+        '201':
+          description: Approved delegated module installed disabled.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Module'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/site/{siteId}/audit:
+    get:
+      tags: [admin]
+      operationId: listSiteAudit
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/SiteId'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Site-scoped immutable audit records.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    NetworkId: {name: networkId, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+    SiteId: {name: siteId, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+    BindingId: {name: bindingId, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+    ModuleId: {name: moduleId, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+    PostId: {name: postId, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+    RevisionId: {name: revisionId, in: path, required: true, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 25}}
+    Offset: {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+  responses:
+    BadRequest:
+      description: Invalid request.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    Unauthorized:
+      description: Authentication required or invalid.
+      headers: {Www-Authenticate: {schema: {type: string}}}
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    Forbidden:
+      description: Capability or scope denied.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    NotFound:
+      description: Resource is unavailable in the active scope.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    Conflict:
+      description: Optimistic concurrency or state transition conflict.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    InvalidDomain:
+      description: Site hostname is invalid or inactive.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+    ServiceUnavailable:
+      description: Required infrastructure is unavailable.
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorResponse'}}}
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+          additionalProperties: false
+      additionalProperties: false
+    Health:
+      type: object
+      required: [status, service, version]
+      properties:
+        status: {type: string, const: ok}
+        service: {type: string}
+        version: {type: string}
+      additionalProperties: false
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status: {type: string, enum: [ready, not_ready]}
+        checks:
+          type: object
+          properties: {database: {type: string, enum: [ok, unavailable]}}
+          required: [database]
+          additionalProperties: false
+      additionalProperties: false
+    TenantContext:
+      type: object
+      required: [network_id, tenant_name, site_id, site_name, domain, scope]
+      properties:
+        network_id: {type: string}
+        tenant_name: {type: string}
+        site_id: {type: string}
+        site_name: {type: string}
+        account_id: {type: string}
+        domain: {type: string}
+        scope: {type: string, enum: [platform, network, site]}
+      additionalProperties: false
+    PageInfo:
+      type: object
+      required: [limit, offset, total]
+      properties:
+        limit: {type: integer}
+        offset: {type: integer}
+        total: {type: integer, format: int64}
+      additionalProperties: false
+    DashboardSummary:
+      type: object
+      required: [network_id, site_id, scope, site_count, active_member_count, content_count, published_count, pending_comment_count, enabled_module_count]
+      properties:
+        network_id: {type: string}
+        site_id: {type: string}
+        scope: {type: string, enum: [network, site]}
+        site_count: {type: integer, format: int64}
+        active_member_count: {type: integer, format: int64}
+        content_count: {type: integer, format: int64}
+        published_count: {type: integer, format: int64}
+        pending_comment_count: {type: integer, format: int64}
+        enabled_module_count: {type: integer, format: int64}
+        last_audit_at: {type: string, format: date-time}
+      additionalProperties: false
+    Site:
+      type: object
+      required: [id, network_id, name, slug, status, default_locale, created_at, updated_at]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        status: {type: string}
+        default_locale: {type: string}
+        primary_hostname: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+      additionalProperties: false
+    SitePage:
+      type: object
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Site'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    Content:
+      type: object
+      required: [id, network_id, site_id, type_def_id, type_key, title, slug, body_markdown, status, revision_count, created_at, updated_at]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        site_id: {type: string}
+        type_def_id: {type: string}
+        type_key: {type: string}
+        title: {type: string}
+        slug: {type: string}
+        body_markdown: {type: string}
+        status: {type: string, enum: [draft, pending_review, scheduled, published, archived, trash]}
+        published_at: {type: string, format: date-time}
+        revision_count: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+      additionalProperties: false
+    ContentPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Content'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    CreateContent:
+      type: object
+      required: [type_def_id, title, slug]
+      properties:
+        type_def_id: {type: string}
+        title: {type: string, minLength: 1, maxLength: 300}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 200}
+        body_markdown: {type: string, default: ''}
+        correlation_id: {type: string}
+      additionalProperties: false
+    UpdateContentStatus:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [draft, pending_review, scheduled, published, archived, trash]}
+        publish_at: {type: string, format: date-time}
+        expected_updated_at: {type: string, format: date-time}
+        correlation_id: {type: string}
+      additionalProperties: false
+    RestoreRevision:
+      type: object
+      properties:
+        expected_updated_at: {type: string, format: date-time}
+        correlation_id: {type: string}
+      additionalProperties: false
+    Module:
+      type: object
+      required: [id, key, name, version, manifest, catalog_status]
+      properties:
+        id: {type: string}
+        key: {type: string}
+        name: {type: string}
+        version: {type: string}
+        manifest: {type: object, additionalProperties: true}
+        catalog_status: {type: string}
+        installation_id: {type: string}
+        install_status: {type: string}
+        installed_at: {type: string, format: date-time}
+      additionalProperties: false
+    ModuleMutation:
+      type: object
+      properties:
+        config: {type: object, additionalProperties: true}
+        correlation_id: {type: string}
+      additionalProperties: false
+    Audit:
+      type: object
+      required: [id, network_id, action_key, subject_type, correlation_id, created_at]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        site_id: {type: string}
+        actor_account_id: {type: string}
+        action_key: {type: string}
+        subject_type: {type: string}
+        subject_id: {type: string}
+        correlation_id: {type: string}
+        before: {type: object, additionalProperties: true}
+        after: {type: object, additionalProperties: true}
+        created_at: {type: string, format: date-time}
+      additionalProperties: false
+    AuditPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Audit'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    ProfilePresentation:
+      type: object
+      properties:
+        layout: {type: string}
+        section_overrides:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              label: {type: string}
+              description: {type: string}
+              hidden: {type: boolean}
+              sort_order: {type: integer}
+            additionalProperties: false
+      additionalProperties: false
+    ProfileSection:
+      type: object
+      required: [key, label, sort_order, is_system, allow_network_hide, allow_network_relabel, allow_network_reorder, origin, hidden]
+      properties:
+        id: {type: string}
+        key: {type: string}
+        label: {type: string}
+        description: {type: string}
+        icon_key: {type: string}
+        sort_order: {type: integer}
+        is_system: {type: boolean}
+        allow_network_hide: {type: boolean}
+        allow_network_relabel: {type: boolean}
+        allow_network_reorder: {type: boolean}
+        origin: {type: string, enum: [platform, network]}
+        hidden: {type: boolean}
+      additionalProperties: false
+    ProfileField:
+      type: object
+      required: [key, label, type, sort_order, is_required, is_unique, is_searchable, is_repeatable, is_filterable, is_sensitive, is_member_editable, default_visibility, origin, protected, hidden, completion_required]
+      properties:
+        id: {type: string}
+        key: {type: string}
+        label: {type: string}
+        type: {type: string}
+        group_key: {type: string}
+        help_text: {type: string}
+        sort_order: {type: integer}
+        is_required: {type: boolean}
+        is_unique: {type: boolean}
+        is_searchable: {type: boolean}
+        is_repeatable: {type: boolean}
+        is_filterable: {type: boolean}
+        is_sensitive: {type: boolean}
+        is_member_editable: {type: boolean}
+        default_visibility: {type: string, enum: [public, network, private]}
+        allowed_visibility: {type: array, items: {type: string, enum: [public, network, private]}}
+        origin: {type: string, enum: [platform, network]}
+        protected: {type: boolean}
+        hidden: {type: boolean}
+        completion_weight: {type: integer}
+        completion_required: {type: boolean}
+      additionalProperties: true
+    ResolvedProfileSchema:
+      type: object
+      required: [platform_binding_id, network_id, version, presentation, sections, fields]
+      properties:
+        platform_binding_id: {type: string}
+        network_binding_id: {type: string}
+        network_id: {type: string}
+        site_id: {type: string}
+        version: {type: string}
+        presentation: {$ref: '#/components/schemas/ProfilePresentation'}
+        sections: {type: array, items: {$ref: '#/components/schemas/ProfileSection'}}
+        fields: {type: array, items: {$ref: '#/components/schemas/ProfileField'}}
+      additionalProperties: false
+    NetworkProfileDraftInput:
+      type: object
+      required: [schema_key, name, presentation, sections, fields, policies, completion_rules]
+      properties:
+        schema_key: {type: string}
+        name: {type: string}
+        description: {type: string}
+        presentation: {$ref: '#/components/schemas/ProfilePresentation'}
+        sections: {type: array, items: {type: object, additionalProperties: true}}
+        fields: {type: array, items: {type: object, additionalProperties: true}}
+        policies: {type: array, items: {type: object, additionalProperties: true}}
+        completion_rules: {type: array, items: {type: object, additionalProperties: true}}
+        expected_updated_at: {type: string, format: date-time}
+      additionalProperties: false
+    NetworkProfileDraft:
+      type: object
+      required: [schema, policies, completion_rules]
+      properties:
+        schema: {type: object, additionalProperties: true}
+        policies: {type: array, items: {type: object, additionalProperties: true}}
+        completion_rules: {type: array, items: {type: object, additionalProperties: true}}
+      additionalProperties: false

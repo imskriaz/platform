@@ -42,13 +42,22 @@ INSERT INTO network (entity_id, name, slug, status) VALUES
 (1, 'AlumniCommons Global Professional Network', 'alumnicommons-global', 'active'),
 (2, 'Alpha AI Innovations', 'alpha-ai', 'active'),
 (3, 'Beta Systems Enterprise', 'beta-systems', 'active')
-ON CONFLICT (entity_id) DO NOTHING;
+ON CONFLICT (entity_id) DO UPDATE SET
+    name = EXCLUDED.name,
+    slug = EXCLUDED.slug,
+    status = EXCLUDED.status,
+    updated_at = NOW();
 
 INSERT INTO site (entity_id, network_id, name, slug, status) VALUES
 (11, 1, 'AlumniCommons Central Hub', 'main', 'active'),
 (12, 2, 'Alpha Research Portal', 'alpha-portal', 'active'),
 (13, 3, 'Beta Security Gateway', 'beta-gateway', 'active')
-ON CONFLICT (entity_id) DO NOTHING;
+ON CONFLICT (entity_id) DO UPDATE SET
+    network_id = EXCLUDED.network_id,
+    name = EXCLUDED.name,
+    slug = EXCLUDED.slug,
+    status = EXCLUDED.status,
+    updated_at = NOW();
 
 -- 3. Type Definitions
 INSERT INTO type_def (id, network_id, target_kind, type_key, name) VALUES
@@ -68,7 +77,13 @@ INSERT INTO account (entity_id, email, phone, display_name, username, status) VA
 (122, 'dev@alpha.localhost', '+14155550155', 'Marcus Vance', 'marcus-vance', 'active'),
 (131, 'ciso@beta.localhost', '+14155550144', 'Arthur Pendelton', 'arthur-pendelton', 'active'),
 (132, 'infra@beta.localhost', '+14155550133', 'Diana Prince', 'diana-prince', 'active')
-ON CONFLICT (entity_id) DO NOTHING;
+ON CONFLICT (entity_id) DO UPDATE SET
+    email = EXCLUDED.email,
+    phone = EXCLUDED.phone,
+    display_name = EXCLUDED.display_name,
+    username = EXCLUDED.username,
+    status = EXCLUDED.status,
+    updated_at = NOW();
 
 -- 5. Spaces across multi-tenant partitions
 INSERT INTO space (entity_id, network_id, name, slug, space_type, status) VALUES
@@ -96,12 +111,15 @@ ON CONFLICT (subject_entity_id) DO NOTHING;
 
 -- 8. Memberships across multi-tenant networks
 INSERT INTO membership (id, network_id, account_id, space_entity_id, member_slug, status) VALUES
-(1, 1, 101, 201, 'alex-mercer', 'active'),
-(2, 1, 102, 202, 'sarah-jenkins', 'active'),
+(1, 1, 101, 201, NULL, 'active'),
+(2, 1, 102, 202, NULL, 'active'),
 (3, 1, 103, NULL, 'david-chen', 'active'),
-(4, 2, 121, 203, 'elena-rostova', 'active'),
-(5, 3, 131, 204, 'arthur-pendelton', 'active')
-ON CONFLICT (id) DO NOTHING;
+(4, 2, 121, 203, NULL, 'active'),
+(5, 3, 131, 204, NULL, 'active'),
+(6, 1, 101, NULL, 'alex-mercer', 'active')
+ON CONFLICT (id) DO UPDATE SET
+    member_slug = EXCLUDED.member_slug,
+    status = EXCLUDED.status;
 
 -- 9. Dynamic Schema Definitions and Fields
 INSERT INTO schema_def (id, network_id, schema_key, version_no, name, description, context, status, is_system) VALUES
@@ -140,7 +158,80 @@ VALUES
 (2, 'network', 1, 11, 1, 'active', NOW())
 ON CONFLICT (id) DO NOTHING;
 
--- 10. Page Builder Blocks (subject_entity_id -> site entity ids 11/12/13)
+-- 10. Capability catalogue and admin roles. No access token is seeded: local
+-- sessions must be created by the authentication service, which stores only a
+-- SHA-256 hash in auth_session.access_token_hash.
+INSERT INTO permission_catalog
+    (permission_key, name, description, platform_allowed, network_allowed, site_allowed)
+VALUES
+('platform.manage', 'Manage platform', 'Platform configuration and tenant lifecycle.', true, false, false),
+('network.manage', 'Manage Networks', 'Network configuration and delegated administration.', true, true, false),
+('site.manage', 'Manage Sites', 'Site configuration, domains, appearance, and publishing.', true, true, true),
+('profile.platform.manage', 'Manage protected profiles', 'Publish protected Platform profile schemas.', true, false, false),
+('profile.network.manage', 'Manage Network profiles', 'Extend and publish a Network profile schema.', true, true, false),
+('cms.manage', 'Manage CMS', 'Create, revise, moderate, and publish Site content.', true, true, true),
+('modules.approve', 'Approve modules', 'Approve signed modules for tenant use.', true, false, false),
+('modules.manage', 'Manage modules', 'Enable and configure approved modules.', true, true, true),
+('audit.read', 'Read audit log', 'View append-only administrative audit records.', true, true, true),
+('members.manage', 'Manage members', 'Invite, moderate, and administer Network members.', true, true, true),
+('roles.manage', 'Manage roles', 'Create and assign delegated tenant roles.', true, true, true),
+('admin.dashboard.read', 'View admin dashboard', 'View scope-safe administrative summaries.', true, true, true),
+('admin.sites.read', 'View Sites', 'List Sites within the authorized scope.', true, true, true),
+('cms.content.read', 'View CMS content', 'List Site content and publishing state.', true, true, true),
+('cms.content.create', 'Create CMS content', 'Create Site content and its initial revision.', true, true, true),
+('cms.content.update', 'Update CMS content', 'Change content state and restore revisions.', true, true, true),
+('admin.modules.read', 'View modules', 'View the approved module catalogue and installations.', true, true, true),
+('admin.modules.manage', 'Manage module installations', 'Install, enable, and disable approved modules.', true, true, true),
+('admin.audit.read', 'View admin audit', 'View scope-safe administrative audit evidence.', true, true, true)
+ON CONFLICT (permission_key) DO UPDATE SET
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    platform_allowed = EXCLUDED.platform_allowed,
+    network_allowed = EXCLUDED.network_allowed,
+    site_allowed = EXCLUDED.site_allowed;
+
+INSERT INTO platform_role (id, role_key, name, description, is_system) VALUES
+(1, 'platform_administrator', 'Platform Administrator', 'Full AlumniCommons Platform administration.', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO platform_role_permission (role_id, permission_key, is_grant)
+SELECT 1, permission_key, true
+FROM permission_catalog WHERE platform_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+
+INSERT INTO platform_role_assignment
+    (id, account_id, role_id, granted_by_account_id)
+VALUES (1, 101, 1, 101)
+ON CONFLICT (account_id, role_id) DO NOTHING;
+
+INSERT INTO role
+    (id, network_id, site_id, space_entity_id, scope_type, role_key, name, is_system)
+VALUES
+(10, 1, NULL, NULL, 'network', 'network_administrator', 'Network Administrator', true),
+(11, 1, 11, NULL, 'site', 'site_administrator', 'Site Administrator', true)
+ON CONFLICT (id) DO UPDATE SET
+    network_id = EXCLUDED.network_id,
+    site_id = EXCLUDED.site_id,
+    space_entity_id = EXCLUDED.space_entity_id,
+    scope_type = EXCLUDED.scope_type,
+    role_key = EXCLUDED.role_key,
+    name = EXCLUDED.name,
+    is_system = EXCLUDED.is_system;
+
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 10, permission_key, true FROM permission_catalog WHERE network_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 11, permission_key, true FROM permission_catalog WHERE site_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+
+INSERT INTO role_assignment (id, network_id, membership_id, role_id)
+VALUES
+(10, 1, 6, 10),
+(11, 1, 6, 11)
+ON CONFLICT (membership_id, role_id) DO NOTHING;
+
+-- 11. Page Builder Blocks (subject_entity_id -> site entity ids 11/12/13)
 INSERT INTO page_block (id, network_id, subject_entity_id, block_type, sort_order) VALUES
 (1, 1, 11, 'HeroBanner', 1),
 (2, 1, 11, 'ArticleGrid', 2),
@@ -155,4 +246,10 @@ SELECT setval(pg_get_serial_sequence('type_def','id'), (SELECT MAX(id) FROM type
 SELECT setval(pg_get_serial_sequence('schema_def','id'), (SELECT MAX(id) FROM schema_def));
 SELECT setval(pg_get_serial_sequence('field_def','id'), (SELECT MAX(id) FROM field_def));
 SELECT setval(pg_get_serial_sequence('membership','id'), (SELECT MAX(id) FROM membership));
+SELECT setval(pg_get_serial_sequence('role','id'), (SELECT MAX(id) FROM role));
+SELECT setval(pg_get_serial_sequence('role_permission','id'), (SELECT MAX(id) FROM role_permission));
+SELECT setval(pg_get_serial_sequence('role_assignment','id'), (SELECT MAX(id) FROM role_assignment));
+SELECT setval(pg_get_serial_sequence('platform_role','id'), (SELECT MAX(id) FROM platform_role));
+SELECT setval(pg_get_serial_sequence('platform_role_permission','id'), (SELECT MAX(id) FROM platform_role_permission));
+SELECT setval(pg_get_serial_sequence('platform_role_assignment','id'), (SELECT MAX(id) FROM platform_role_assignment));
 SELECT setval(pg_get_serial_sequence('page_block','id'), (SELECT MAX(id) FROM page_block));

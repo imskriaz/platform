@@ -4,3 +4,4 @@ packages:
   - 'proto'
 allowBuilds:
   sharp: true
+  unrs-resolver: true

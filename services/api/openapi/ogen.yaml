@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ogen-go/ogen/v1.20.3/schemas/ogen.jsonschema.json
+
+generator:
+  convenient_errors: off
+  features:
+    disable_all: true

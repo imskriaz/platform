@@ -39,7 +39,7 @@ status: draft
 │   └── api/                           # Go Fiber API + workers
 │       ├── cmd/
 │       │   ├── api/                   # HTTP process entrypoint
-│       │   ├── worker/                # Asynq workers entrypoint
+│       │   ├── worker/                # Durable PostgreSQL outbox worker
 │       │   ├── scheduler/             # Recurring task enqueuer
 │       │   └── migrate/               # Migration entrypoint
 │       ├── internal/
@@ -97,8 +97,6 @@ status: draft
 │
 ├── proto/                             # Figma Make prototype (reference)
 │
-├── db.dbml                            # Database schema (DBML format)
-├── manifest.json                      # Machine-readable package summary
 ├── go.work                            # Go workspace
 ├── go.work.sum                        # Go workspace checksum
 ├── package.json                       # Root package.json
@@ -127,10 +125,8 @@ CI verifies regeneration produces no diff.
 
 | Artifact | Tool | Location |
 |----------|------|----------|
-| sqlc query code | sqlc | `services/api/db/generated/` |
-| Go API types | oapi-codegen | `services/api/internal/...` |
-| TypeScript API client | openapi-typescript | `packages/api-client/` |
-| TanStack Query hooks | openapi-typescript | `packages/api-client/` |
+| sqlc query code | sqlc 1.31.1 | `services/api/internal/dbgen/` |
+| TypeScript OpenAPI contract | openapi-typescript 7.13.0 | `packages/api-client/src/generated/` |
 
 **Rule**: Never manually edit generated files.
 
@@ -148,7 +144,9 @@ packages:
 ### go.work
 
 ```text
-go 1.23
+go 1.26.0
+
+toolchain go1.26.5
 
 use (
     ./services/api
@@ -168,18 +166,17 @@ Tasks run in dependency order across packages:
 
 ### Implemented
 - ✅ Next.js web app skeleton with App Router
-- ✅ Design tokens package (`@platform/design-tokens`)
-- ✅ Platform UI primitives (`@platform/ui`)
-- ✅ API client package (`@platform/api-client`)
-- ✅ Go API service skeleton
-- ✅ Docker Compose for Centrifugo
+- ✅ Design tokens package (`@alumnicommons/design-tokens`)
+- ✅ Platform UI primitives (`@alumnicommons/ui`)
+- ✅ API client package (`@alumnicommons/api-client`)
+- ✅ Fiber 3 Go API, durable outbox worker, sqlc generation, and OpenTelemetry tracing
+- ✅ PostgreSQL 18, Valkey, MinIO, Centrifugo, DNS, and proxy Compose services
 - ✅ Figma Make prototype (LinkedIn clone UI)
-- ✅ Database schema (DBML)
+- ✅ Forward PostgreSQL migrations with forced RLS and generated sqlc contracts
+- ✅ OpenAPI 3.1 contract and generated TypeScript types
 
 ### Planned
 - ⬜ Expo mobile app
-- ⬜ Full Go API implementation
-- ⬜ Database migrations
-- ⬜ OpenAPI contract
-- ⬜ Admin panel implementation
-- ⬜ Member area implementation
+- ⬜ Complete Phase 1 Go API surface and integration coverage
+- ⬜ Complete WordPress-class admin workflow parity
+- ⬜ Complete LinkedIn-class member workflow parity

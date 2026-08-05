@@ -144,37 +144,35 @@ func (s *Service) ListSites(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 	}
 	query := "SELECT site.entity_id::text, site.network_id::text, site.name, site.slug, network.name FROM site JOIN network ON site.network_id = network.entity_id WHERE site.network_id = $1::bigint ORDER BY site.entity_id"
 
-	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
+	var result []SiteDTO
+	err := queryTenant(ctx, pool, tCtx, query, []any{tCtx.GetNetworkID()}, func(rows pgx.Rows) error {
+		var id, netID, name, slug, netName string
+		if err := rows.Scan(&id, &netID, &name, &slug, &netName); err != nil {
+			return err
+		}
+		domain := "localhost"
+		color := "#0d9488"
+		if netID == "2" {
+			domain = "alpha.localhost"
+			color = "#8b5cf6"
+		} else if netID == "3" {
+			domain = "beta.localhost"
+			color = "#3b82f6"
+		}
+		result = append(result, SiteDTO{
+			ID:      id,
+			Name:    name,
+			Domain:  domain,
+			Network: netName,
+			Pages:   4,
+			Status:  "Live",
+			Updated: "Just now",
+			Color:   color,
+		})
+		return nil
+	})
 	if err != nil {
 		log.Printf("ListSites DB query error: %v", err)
-		return []SiteDTO{}
-	}
-	defer rows.Close()
-
-	var result []SiteDTO
-	for rows.Next() {
-		var id, netID, name, slug, netName string
-		if err := rows.Scan(&id, &netID, &name, &slug, &netName); err == nil {
-			domain := "localhost"
-			color := "#0d9488"
-			if netID == "2" {
-				domain = "alpha.localhost"
-				color = "#8b5cf6"
-			} else if netID == "3" {
-				domain = "beta.localhost"
-				color = "#3b82f6"
-			}
-			result = append(result, SiteDTO{
-				ID:      id,
-				Name:    name,
-				Domain:  domain,
-				Network: netName,
-				Pages:   4,
-				Status:  "Live",
-				Updated: "Just now",
-				Color:   color,
-			})
-		}
 	}
 	return result
 }
@@ -189,38 +187,36 @@ func (s *Service) ListUsers(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 	          WHERE membership.network_id = $1::bigint AND membership.status = 'active'
 	          GROUP BY account.entity_id, account.email, account.display_name, account.status
 	          ORDER BY account.entity_id`
-	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
+	var result []UserDTO
+	err := queryTenant(ctx, pool, tCtx, query, []any{tCtx.GetNetworkID()}, func(rows pgx.Rows) error {
+		var id, email, name, status string
+		if err := rows.Scan(&id, &email, &name, &status); err != nil {
+			return err
+		}
+		role := "Member"
+		if id == "101" {
+			role = "Principal Architect"
+		} else if id == "102" {
+			role = "VP Engineering"
+		} else if id == "103" {
+			role = "AI Research Lead"
+		} else if id == "121" {
+			role = "Chief AI Architect"
+		} else if id == "131" {
+			role = "VP Cyber Security"
+		}
+		result = append(result, UserDTO{
+			ID:          id,
+			Email:       email,
+			DisplayName: name,
+			Role:        role,
+			Status:      "active",
+			NetworkID:   tCtx.GetNetworkID(),
+		})
+		return nil
+	})
 	if err != nil {
 		log.Printf("ListUsers DB query error: %v", err)
-		return []UserDTO{}
-	}
-	defer rows.Close()
-
-	var result []UserDTO
-	for rows.Next() {
-		var id, email, name, status string
-		if err := rows.Scan(&id, &email, &name, &status); err == nil {
-			role := "Member"
-			if id == "101" {
-				role = "Principal Architect"
-			} else if id == "102" {
-				role = "VP Engineering"
-			} else if id == "103" {
-				role = "AI Research Lead"
-			} else if id == "121" {
-				role = "Chief AI Architect"
-			} else if id == "131" {
-				role = "VP Cyber Security"
-			}
-			result = append(result, UserDTO{
-				ID:          id,
-				Email:       email,
-				DisplayName: name,
-				Role:        role,
-				Status:      "active",
-				NetworkID:   tCtx.GetNetworkID(),
-			})
-		}
 	}
 	return result
 }
@@ -230,26 +226,24 @@ func (s *Service) ListSpaces(ctx context.Context, pool *pgxpool.Pool, tCtx tenan
 		return []SpaceDTO{}
 	}
 	query := "SELECT entity_id::text, network_id::text, name, slug, space_type FROM space WHERE network_id = $1::bigint ORDER BY entity_id"
-	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
+	var result []SpaceDTO
+	err := queryTenant(ctx, pool, tCtx, query, []any{tCtx.GetNetworkID()}, func(rows pgx.Rows) error {
+		var id, netID, name, slug, spType string
+		if err := rows.Scan(&id, &netID, &name, &slug, &spType); err != nil {
+			return err
+		}
+		result = append(result, SpaceDTO{
+			ID:        id,
+			NetworkID: netID,
+			Name:      name,
+			Slug:      slug,
+			SpaceType: spType,
+			Members:   142,
+		})
+		return nil
+	})
 	if err != nil {
 		log.Printf("ListSpaces DB query error: %v", err)
-		return []SpaceDTO{}
-	}
-	defer rows.Close()
-
-	var result []SpaceDTO
-	for rows.Next() {
-		var id, netID, name, slug, spType string
-		if err := rows.Scan(&id, &netID, &name, &slug, &spType); err == nil {
-			result = append(result, SpaceDTO{
-				ID:        id,
-				NetworkID: netID,
-				Name:      name,
-				Slug:      slug,
-				SpaceType: spType,
-				Members:   142,
-			})
-		}
 	}
 	return result
 }
@@ -276,33 +270,31 @@ func (s *Service) ListPages(ctx context.Context, pool *pgxpool.Pool, tCtx tenanc
 		return []PageDTO{}
 	}
 	query := "SELECT id::text, block_type, sort_order FROM page_block WHERE network_id = $1::bigint ORDER BY id"
-	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
-	if err != nil {
-		log.Printf("ListPages DB query error: %v", err)
-		return []PageDTO{}
-	}
-	defer rows.Close()
-
 	var result []PageDTO
-	for rows.Next() {
+	err := queryTenant(ctx, pool, tCtx, query, []any{tCtx.GetNetworkID()}, func(rows pgx.Rows) error {
 		var id, bType string
 		var order int
-		if err := rows.Scan(&id, &bType, &order); err == nil {
-			title := "Home Page — " + bType
-			slug := "/" + strings.ToLower(bType)
-			if order == 1 {
-				title = "Platform Portal Index (" + bType + ")"
-				slug = "/"
-			}
-			result = append(result, PageDTO{
-				ID:        id,
-				Title:     title,
-				Slug:      slug,
-				Status:    "Published",
-				BlockType: bType,
-				Updated:   "2h ago",
-			})
+		if err := rows.Scan(&id, &bType, &order); err != nil {
+			return err
 		}
+		title := "Home Page — " + bType
+		slug := "/" + strings.ToLower(bType)
+		if order == 1 {
+			title = "Platform Portal Index (" + bType + ")"
+			slug = "/"
+		}
+		result = append(result, PageDTO{
+			ID:        id,
+			Title:     title,
+			Slug:      slug,
+			Status:    "Published",
+			BlockType: bType,
+			Updated:   "2h ago",
+		})
+		return nil
+	})
+	if err != nil {
+		log.Printf("ListPages DB query error: %v", err)
 	}
 	return result
 }
@@ -314,30 +306,44 @@ func (s *Service) ListFields(ctx context.Context, pool *pgxpool.Pool, tCtx tenan
 	query := `SELECT field_def.id::text, field_def.field_key, field_def.label, field_def.field_type, field_def.is_required, field_def.is_searchable, schema_def.name
 	          FROM field_def JOIN schema_def ON field_def.schema_def_id = schema_def.id
 	          WHERE schema_def.network_id IS NULL OR schema_def.network_id = $1::bigint ORDER BY field_def.id`
-	rows, err := pool.Query(ctx, query, tCtx.GetNetworkID())
-	if err != nil {
-		log.Printf("ListFields DB query error: %v", err)
-		return []FieldDTO{}
-	}
-	defer rows.Close()
-
 	var result []FieldDTO
-	for rows.Next() {
+	err := queryTenant(ctx, pool, tCtx, query, []any{tCtx.GetNetworkID()}, func(rows pgx.Rows) error {
 		var id, key, name, dtype, sName string
 		var req, search bool
-		if err := rows.Scan(&id, &key, &name, &dtype, &req, &search, &sName); err == nil {
-			result = append(result, FieldDTO{
-				ID:         id,
-				Key:        key,
-				Name:       name,
-				Type:       dtype,
-				Required:   req,
-				Searchable: search,
-				Schema:     sName,
-			})
+		if err := rows.Scan(&id, &key, &name, &dtype, &req, &search, &sName); err != nil {
+			return err
 		}
+		result = append(result, FieldDTO{
+			ID:         id,
+			Key:        key,
+			Name:       name,
+			Type:       dtype,
+			Required:   req,
+			Searchable: search,
+			Schema:     sName,
+		})
+		return nil
+	})
+	if err != nil {
+		log.Printf("ListFields DB query error: %v", err)
 	}
 	return result
+}
+
+func queryTenant(ctx context.Context, pool *pgxpool.Pool, tenant tenancy.TenantContext, query string, args []any, scan func(pgx.Rows) error) error {
+	return tenancy.ExecInTenantTx(ctx, pool, tenant, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			if err := scan(rows); err != nil {
+				return err
+			}
+		}
+		return rows.Err()
+	})
 }
 
 func (s *Service) CreateUser(ctx context.Context, pool *pgxpool.Pool, tCtx tenancy.TenantContext, email, displayName string) (*UserDTO, error) {
@@ -388,26 +394,29 @@ func (s *Service) CreateSpace(ctx context.Context, pool *pgxpool.Pool, tCtx tena
 		SpaceType: spaceType,
 		Members:   1,
 	}
-	if pool != nil {
-		netID := tCtx.GetNetworkID()
-		// Entity-pattern insert: create entity row first, then space subtype row.
+	if pool == nil {
+		return nil, tenancy.ErrDatabaseUnavailable
+	}
+	err := tenancy.ExecInTenantTx(ctx, pool, tCtx, func(tx pgx.Tx) error {
 		var entityID int64
-		err := pool.QueryRow(context.Background(),
+		if err := tx.QueryRow(ctx,
 			"INSERT INTO entity (network_id, kind, status) VALUES ($1::bigint, 'space', 'active') RETURNING id",
-			netID,
-		).Scan(&entityID)
-		if err != nil {
-			return nil, fmt.Errorf("insert entity for space failed: %w", err)
+			tCtx.NetworkID,
+		).Scan(&entityID); err != nil {
+			return fmt.Errorf("insert entity for space: %w", err)
 		}
 		var newID int64
-		err = pool.QueryRow(context.Background(),
+		if err := tx.QueryRow(ctx,
 			"INSERT INTO space (entity_id, network_id, name, slug, space_type, status) VALUES ($1, $2::bigint, $3, $4, $5, 'active') RETURNING entity_id",
-			entityID, netID, name, slug, spaceType,
-		).Scan(&newID)
-		if err != nil {
-			return nil, fmt.Errorf("insert space failed: %w", err)
+			entityID, tCtx.NetworkID, name, slug, spaceType,
+		).Scan(&newID); err != nil {
+			return fmt.Errorf("insert space: %w", err)
 		}
 		sp.ID = fmt.Sprintf("%d", newID)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return sp, nil
 }

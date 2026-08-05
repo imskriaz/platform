@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Globe, Check, ChevronsUpDown, Sparkles, Building2 } from 'lucide-react';
+import { Check, ChevronsUpDown, Sparkles, Building2 } from 'lucide-react';
 
 export interface TenantOption {
   hostname: string;
@@ -65,6 +65,8 @@ export function TenantSwitcher({ isDark = false }: { isDark?: boolean }) {
     const protocol = window.location.protocol;
     const port = window.location.port ? `:${window.location.port}` : '';
     const path = window.location.pathname + window.location.search;
+    // A tenant switch changes the hostname, so it requires a full document navigation.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = `${protocol}//${targetHost}${port}${path}`;
   };
 

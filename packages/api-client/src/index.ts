@@ -13,24 +13,25 @@ import {
   CreateUserFormValues,
   CreateSpaceFormValues,
   CreatePostFormValues,
-  TableMetadata,
-  TableRecord,
-  SqlQueryResponse,
+  ResolvedProfileSchema,
 } from './types';
 
 export * from './types';
+export type {
+  paths as OpenAPIPaths,
+  components as OpenAPIComponents,
+  operations as OpenAPIOperations,
+} from './generated/openapi';
 
 const API_BASE = typeof window !== 'undefined'
   ? (process.env.NEXT_PUBLIC_API_URL || '')
   : 'http://localhost:8080';
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const tenantHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
   const res = await fetch(`${API_BASE}${url}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      'X-Tenant-Domain': tenantHost,
       ...(options?.headers || {}),
     },
   });
@@ -61,10 +62,16 @@ export const queryKeys = {
   pages: ['api', 'pages'] as const,
   fields: ['api', 'fields'] as const,
   posts: ['api', 'posts'] as const,
-  dbTables: ['api', 'database', 'tables'] as const,
-  dbRecords: (tableName: string) => ['api', 'database', 'records', tableName] as const,
+  resolvedProfileSchema: ['api', 'profile-schema', 'resolved'] as const,
 };
 
+export function useResolvedProfileSchema(options?: Omit<UseQueryOptions<ResolvedProfileSchema, Error>, 'queryKey' | 'queryFn'>) {
+  return useQuery<ResolvedProfileSchema, Error>({
+    queryKey: queryKeys.resolvedProfileSchema,
+    queryFn: () => fetchJson<ResolvedProfileSchema>('/api/v1/profile-schema/resolved'),
+    ...options,
+  });
+}
 export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, Error>, 'queryKey' | 'queryFn'>) {
   return useQuery<ApiInfo, Error>({
     queryKey: queryKeys.info,
@@ -195,81 +202,3 @@ export function useSubmitForm(options?: UseMutationOptions<FormSubmission, Error
     ...options,
   });
 }
-
-// --- pgweb-style Database Administration Query & Mutation Hooks ---
-
-export function useDatabaseTables(options?: Omit<UseQueryOptions<TableMetadata[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<TableMetadata[], Error>({
-    queryKey: queryKeys.dbTables,
-    queryFn: () => fetchJson<TableMetadata[]>('/api/v1/database/tables'),
-    ...options,
-  });
-}
-
-export function useDatabaseTableRecords(tableName: string, options?: Omit<UseQueryOptions<TableRecord[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<TableRecord[], Error>({
-    queryKey: queryKeys.dbRecords(tableName),
-    queryFn: () => fetchJson<TableRecord[]>(`/api/v1/database/tables/${tableName}/records`),
-    enabled: Boolean(tableName),
-    ...options,
-  });
-}
-
-export function useCreateDatabaseRecord(tableName: string, options?: UseMutationOptions<TableRecord, Error, TableRecord>) {
-  const queryClient = useQueryClient();
-  return useMutation<TableRecord, Error, TableRecord>({
-    mutationFn: (newRecord) =>
-      fetchJson<TableRecord>(`/api/v1/database/tables/${tableName}/records`, {
-        method: 'POST',
-        body: JSON.stringify(newRecord),
-      }),
-    onSuccess: (...args) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.dbRecords(tableName) });
-      options?.onSuccess?.(...args);
-    },
-    ...options,
-  });
-}
-
-export function useUpdateDatabaseRecord(tableName: string, options?: UseMutationOptions<TableRecord, Error, { id: string; updates: TableRecord }>) {
-  const queryClient = useQueryClient();
-  return useMutation<TableRecord, Error, { id: string; updates: TableRecord }>({
-    mutationFn: ({ id, updates }) =>
-      fetchJson<TableRecord>(`/api/v1/database/tables/${tableName}/records/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(updates),
-      }),
-    onSuccess: (...args) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.dbRecords(tableName) });
-      options?.onSuccess?.(...args);
-    },
-    ...options,
-  });
-}
-
-export function useDeleteDatabaseRecord(tableName: string, options?: UseMutationOptions<void, Error, string>) {
-  const queryClient = useQueryClient();
-  return useMutation<void, Error, string>({
-    mutationFn: (id) =>
-      fetchJson<void>(`/api/v1/database/tables/${tableName}/records/${id}`, {
-        method: 'DELETE',
-      }),
-    onSuccess: (...args) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.dbRecords(tableName) });
-      options?.onSuccess?.(...args);
-    },
-    ...options,
-  });
-}
-
-export function useExecuteSqlQuery(options?: UseMutationOptions<SqlQueryResponse, Error, string>) {
-  return useMutation<SqlQueryResponse, Error, string>({
-    mutationFn: (query) =>
-      fetchJson<SqlQueryResponse>('/api/v1/database/query', {
-        method: 'POST',
-        body: JSON.stringify({ query }),
-      }),
-    ...options,
-  });
-}
-

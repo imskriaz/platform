@@ -1,19 +1,28 @@
 ---
 type: Data Model Reference
 title: AlumniCommons Data Model
-description: Target relational domains, entity relationships, dynamic-content model, indexing strategy, and projections.
-resource: ./db.dbml
-tags: [database, postgresql, dbml, rls, schema]
-status: draft
+description: Conceptual relational domains, entity relationships, dynamic-content model, indexing strategy, and projections.
+resource: ../services/api/db/migrations/
+tags: [database, postgresql, migrations, sqlc, rls, schema]
+status: active
 ---
 
 # Data Model
 
-> Target schema: [`docs/db.dbml`](db.dbml). The DBML and runnable migrations currently use incompatible identity and column models. Resolve ADR-001 in the [completion plan](13-PROJECT_COMPLETION_PLAN.md) before adding migrations; migrations remain the runtime truth until reconciliation is complete.
+> Forward PostgreSQL migrations in [`services/api/db/migrations`](../services/api/db/migrations/) and generated sqlc contracts are the only schema authority. This document explains concepts without duplicating an executable schema. The current verified runtime shape after migration 00010 is 52 tables with forced RLS on all 52.
 
 ## Overview
 
 AlumniCommons uses a **dynamic data model** where features like events, jobs, and courses are configured types rather than separate tables. This keeps the schema stable while allowing admin-configured features.
+
+## Mandatory Storage Rules
+
+- Each mutable business fact has one authoritative table and column.
+- Denormalized search, analytics, feed, rank, and reporting records are rebuildable projections with a documented source.
+- Any value used for filtering, joining, sorting, permissions, uniqueness, aggregation, reporting, retention, or indexing uses a typed column.
+- JSONB is limited to opaque whole-payload storage such as an immutable event body or a versioned block configuration that is not queried by internal keys.
+- Important queries require representative `EXPLAIN (ANALYZE, BUFFERS)` evidence and purpose-built indexes; unused or overlapping indexes are removed.
+- Schema changes remove replaced tables, columns, indexes, policies, and triggers after verification. The database does not retain compatibility structures.
 
 ## Table Groups
 

@@ -2,21 +2,26 @@
   "name": "alumnicommons-monorepo",
   "private": true,
   "version": "1.0.0",
-  "packageManager": "pnpm@10.15.1",
+  "packageManager": "pnpm@11.20.0",
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",
-    "check-types": "turbo check-types",
-    "proto:dev": "pnpm --filter figma-make-app dev",
-    "proto:build": "pnpm --filter figma-make-app build"
+    "check-types": "turbo check-types"
   },
   "devDependencies": {
-    "turbo": "^2.0.0",
-    "typescript": "^5.7.0"
+    "@eslint/js": "10.0.1",
+    "@next/eslint-plugin-next": "16.3.0",
+    "eslint": "10.8.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.3.0",
+    "turbo": "2.10.8",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-7": "npm:typescript@7.0.2",
+    "typescript-eslint": "8.66.0"
   },
   "engines": {
-    "node": ">=22.0.0",
-    "pnpm": ">=9.15.0"
+    "node": "24.x",
+    "pnpm": "11.x"
   }
 }

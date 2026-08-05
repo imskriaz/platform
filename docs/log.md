@@ -1,8 +1,44 @@
 # AlumniCommons Knowledge Bundle Log
 
+## 2026-08-05 — Stack, Database, and Contract Convergence
+
+* **Runtime**: Upgraded to Go 1.26.5, Fiber 3.4, pgx 5.10, PostgreSQL 18.4, Node 24.18 LTS, Next.js 16.3.0, React 19.2.8, TypeScript 7.0.2, ESLint 10.8, pnpm 11.20, and Turbo 2.10.8.
+* **Contracts**: Added sqlc 1.31.1 generated queries, OpenAPI TypeScript generation, pinned ogen OpenAPI 3.1 Go contracts, and drift verification.
+* **Database quality**: Normalized queryable profile visibility and typed profile values, retained JSON only for opaque whole values, and added EXPLAIN-verified current-path indexes.
+* **Security**: Separated bootstrap and non-superuser runtime roles; verified unscoped runtime reads return zero and forced RLS covers 52/52 tables.
+* **Operations**: Added OpenTelemetry OTLP tracing, durable PostgreSQL outbox claiming/retry, bounded pre-tenant routing views, and clean runtime restarts on ports 80 and 8080.
+* **Branding**: Migrated remaining persisted seed-era namespace values to AlumniCommons without a compatibility path.
+
+## 2026-08-05 — Clean Implementation Rules
+
+* **Decision**: Adopted clean cutovers with no legacy compatibility aliases, shims, fallback variables, deprecated routes, or dual implementation paths unless explicitly required.
+* **Quality**: Required readable code, complete production paths, removal of repository junk and replaced code, reproducible generation, and evidence-backed verification.
+* **Creation**: Added the [Clean Implementation Ruleset](16-ENGINEERING_RULESET.md) and repository-wide `AGENTS.md` instructions.
+* **Database decision**: One authoritative location per fact; typed columns for queryable data; JSON only for opaque payloads; rebuildable projections; performance and index evidence required; no abandoned database structures.
+* **Schema authority**: PostgreSQL migrations and generated sqlc contracts are the single executable truth; the duplicate DBML was removed to prevent drift and invented schema claims.
+
+## 2026-08-05 — Admin Security and Runtime Configuration
+
+* **Implementation**: Added opaque token sessions, scoped capabilities, deny precedence, Network/Site admin services, CMS revision/status operations, approved module lifecycle operations, and capability-gated admin/profile routes.
+* **Security**: Browser origins now derive from active database `site_domain` records; unknown or inactive domains fail as invalid. Static origin environment lists were removed.
+* **Configuration**: Standardized runtime variables to generic names. `WEB_PORT=80` is the website and administration entrypoint; `API_PORT=8080` remains internal.
+* **Historical verification**: PostgreSQL 16 migration/rollback/seed, Go tests, Compose expansion, and Caddy validation passed before the PostgreSQL 18 upgrade.
+
+## 2026-08-05 — UI Experience Rules
+
+* **Creation**: Added the [Compact and Calm UI Experience Ruleset](15-UI_EXPERIENCE_RULESET.md).
+* **Decision**: AlumniCommons interfaces must remain compact but readable, task-first, role-aware, progressively disclosed, and layered from common work to advanced evidence/recovery.
+
+## 2026-08-05 — Phase 1 Implementation
+
+* **Implementation**: Added the global account and Network-membership boundary, Platform-to-Network profile inheritance, CMS contracts, approved modules, audit immutability, and forced RLS.
+* **Verification**: Validated PostgreSQL migration/seed/down-up behavior, tenant denial rules, Go profile resolution, pnpm production build, and browser flows.
+* **Creation**: Added [Phase 1 Implementation and Parity Evidence](14-PHASE1_IMPLEMENTATION_AND_PARITY.md) with explicit Verified, Implemented, Partial, and Target status.
+* **Correction**: Completed the AlumniCommons technical namespace migration and removed the raw database editor product surface.
+
 ## 2026-08-05
 
 * **Migration**: Converted all documentation concepts to Open Knowledge Format v0.2 with typed YAML frontmatter.
 * **Creation**: Added the bundle [index](index.md) for progressive disclosure and this update log.
 * **Creation**: Added [Product Parity and Critical Flows](06-PRODUCT_PARITY_AND_FLOWS.md), [Full Code Audit](12-FULL_CODE_AUDIT.md), and [Project Completion Plan](13-PROJECT_COMPLETION_PLAN.md).
-* **Update**: Standardized user-facing product branding as AlumniCommons and moved the target model to [docs/db.dbml](db.dbml).
+* **Update**: Standardized user-facing product branding as AlumniCommons and reconciled the executable migration model.

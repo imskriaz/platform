@@ -16,9 +16,9 @@ WHERE id = $1;
 
 -- name: CreateAuthSession :one
 INSERT INTO auth_session (
-    user_entity_id, network_id, ip_address, user_agent, expires_at
+    account_id, network_id, scope_type, ip_address, user_agent, expires_at
 ) VALUES (
-    $1, $2, $3, $4, $5
+    $1, $2, 'network', $3, $4, $5
 ) RETURNING *;
 
 -- name: GetActiveAuthSession :one

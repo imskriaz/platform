@@ -1,0 +1,151 @@
+---
+type: Design Ruleset
+title: AlumniCommons Compact and Calm UI Experience Ruleset
+description: Mandatory interaction, density, navigation, disclosure, and accessibility rules for every AlumniCommons interface.
+tags: [ui, ux, design-system, navigation, progressive-disclosure, accessibility]
+status: active
+generated: { by: codex/gpt-5, at: '2026-08-05T22:15:00+06:00' }
+sources:
+  - { id: admin-system, resource: ./04-ADMIN_SYSTEM.md, title: Admin system }
+  - { id: member-area, resource: ./05-MEMBER_AREA.md, title: Member area }
+  - { id: ui-audit, resource: ./11-UI_UX_AUDIT.md, title: UI and UX audit }
+---
+
+# AlumniCommons Compact and Calm UI Experience Ruleset
+
+## Experience Promise
+
+AlumniCommons may contain many capabilities, but the interface must feel calm, familiar, and low-effort. Features are layered by task, role, and frequency so users see what they need now and can discover advanced power when they ask for it.
+
+## Mandatory Principles
+
+1. **Compact, never cramped.** Prefer information-dense layouts with readable type, clear grouping, and sufficient target sizes.
+2. **Task before feature.** Screens and menus use the user’s goal as the label, not an internal subsystem name.
+3. **Progressive disclosure.** Show common fields and actions first; place advanced, destructive, diagnostic, and rare controls behind an explicit secondary layer.
+4. **One obvious next action.** Each view has at most one visually dominant primary action. Secondary actions remain available without competing for attention.
+5. **Sensible defaults.** Preselect safe defaults, inherit policy, remember authorized preferences, and avoid asking users for information the system already knows.
+6. **Role-aware simplicity.** Menus and actions reflect the active Platform, Network, Site, or member scope. Do not show controls the role can never use.
+7. **Context stays visible.** Always show active scope, object status, unsaved state, and the consequence of publish, delete, privacy, or permission changes.
+8. **Short paths for frequent work.** Common tasks complete inline, in a focused drawer/modal, or within one detail view without unnecessary route changes.
+9. **Power remains available.** Search, screen options, bulk actions, advanced filters, revisions, audit, and configuration exist in secondary layers rather than crowding the default view.
+10. **Plain language.** Prefer short human labels and explain consequences near the decision. Avoid database, tenant, schema, workflow-engine, and implementation jargon in ordinary UI.
+11. **Minimum necessary interface.** Show only information and controls required to understand the current task, make a decision, or recover from a problem.
+12. **Do not ask twice.** Reuse trusted account, profile, Network, Site, locale, timezone, permission, and prior-step context instead of asking the user to re-enter or re-verify it.
+13. **Verify only at a real trust boundary.** Add confirmation or re-verification only for irreversible deletion, security/privacy changes, identity/contact ownership, payments, legal consent, publication with material impact, or genuinely ambiguous actions.
+14. **Routine success stays quiet.** Autosave and reversible updates should confirm state unobtrusively. Do not interrupt users with success modals or repeated toasts when no decision is required.
+15. **To the point by default.** Lead with the outcome, current state, and next action. Remove introductions, repeated explanations, and decorative copy that do not change a decision.
+16. **Transparency in layers.** Keep the default view concise while making reasons, consequences, policies, history, and evidence available one layer deeper.
+17. **Never bury material facts.** Cost, billing, privacy audience, permission change, data sharing, deadline, publication reach, destructive impact, and legal consent stay visible before commitment.
+
+## Information and Transparency Layers
+
+Use the smallest layer that gives the user an honest, complete decision:
+
+1. **Immediate:** outcome/current state, essential value, and one next action.
+2. **Explanation:** why this happened, material consequence, and what will change.
+3. **Detail:** relevant fields, policy choices, revisions, dependencies, and affected records.
+4. **Evidence:** audit history, timestamps, actors, raw validation results, exports, and diagnostics.
+
+Rules:
+
+- Put the direct answer or status in the first sentence; do not make users read background before the result.
+- Use `Learn why`, `View details`, `Compare changes`, `History`, or `Audit` only when the deeper layer contains useful information.
+- Keep expanded detail in context through drawers, accordions, side panels, or linked evidence views.
+- Summaries must remain accurate when details are collapsed; progressive disclosure must never become misleading disclosure.
+- Explain blocked or failed work with a concise cause and recovery action, then offer technical detail separately.
+- Unknown or inactive Site origins use the concise user-facing state `This domain is invalid or inactive.`; registry and routing diagnostics remain in the evidence layer.
+- Show before/after comparison for material configuration, permission, schema, publishing, billing, and privacy changes.
+- Do not repeat the same explanation in banners, cards, helper text, and confirmation dialogs.
+- Prefer one clear sentence, specific labels, and scannable values over paragraphs of generic guidance.
+
+## Minimum Necessary Interface Test
+
+Before showing any field, message, metric, status, option, or confirmation, answer:
+
+1. Does the user need this to complete the current task correctly?
+2. Does the user need this to understand a consequence or risk?
+3. Does the user need this to fix an exception or recover work?
+
+If all three answers are no, do not show it in the default interface. Place genuinely useful but infrequent information in contextual help, an advanced layer, audit, or diagnostics.
+
+The system must:
+
+- Prefill known values from trusted context and let users change them only when change is meaningful.
+- Derive safe values such as scope, owner, author, locale, timezone, status, and inherited policy whenever possible.
+- Omit fields that do not apply to the selected type, role, state, or prior answer.
+- Avoid showing implementation IDs, database names, provider details, policy keys, and system health unless the task requires them.
+- Avoid asking users to confirm defaults that are safe, reversible, and already explained.
+- Escalate only exceptions; healthy background work should not compete for attention.
+
+## Density and Readability
+
+- Default admin body text is 14–15px with at least 1.4 line height; long-form/member content is 16px or larger.
+- Compact list rows target 40–44px; interactive controls remain at least 36px high, with 44px touch targets on mobile.
+- Use whitespace to separate task groups, not to inflate every component.
+- Use a maximum readable content width for forms and prose; data tables may use the available workspace.
+- Prefer two-column label/control layouts only when scanning improves; collapse to one column before labels or values become crowded.
+- Use color as reinforcement, never as the only carrier of status, permission, validation, or selection.
+
+## Menu and Navigation Rules
+
+- Show no more than seven primary destinations at once for a role/scope; group the rest under clear expandable sections.
+- Order destinations by work frequency: Overview, primary records, people/content, appearance/configuration, reports, then settings/tools.
+- Platform, Network, and Site menus must not mix scope-specific actions.
+- Keep the current destination, active scope, and parent location visible.
+- Provide command search for experienced users without making it necessary for basic navigation.
+- Badges appear only for actionable counts such as pending review, failed jobs, or unread items—not decorative metrics.
+- Hide unavailable modules when policy says they do not exist; use a permission-bounded explanation when the user knows the capability exists but lacks access.
+
+## Screen Composition
+
+- Start with a concise title, one-sentence purpose, current status, and primary action.
+- Default dashboards show exceptions, pending work, and recent meaningful activity before vanity metrics.
+- Lists start with search and the two or three most useful filters; advanced filters open in a secondary panel.
+- Detail screens summarize first and group editing into named sections.
+- Forms show required common fields first, reveal conditional fields only when relevant, and keep advanced settings collapsed by default.
+- Forms request only values the system cannot safely derive; prefilled derived fields stay hidden unless changing them is a supported task.
+- Use autosave for reversible drafts; clearly distinguish `Saved`, `Unsaved`, `Saving`, `Conflict`, and `Failed` states.
+- Use modals or drawers for focused edits with limited fields. Use a full page for long, multi-section, or interruption-sensitive work.
+- Destructive actions live in a separated danger area and require consequence-specific confirmation.
+- Reversible actions do not receive destructive-style confirmation. Provide undo, revision restore, or trash recovery instead.
+
+## Layer Model
+
+Every substantial capability uses four layers:
+
+1. **Overview:** status, exceptions, and the next best action.
+2. **Work surface:** the common create, review, edit, publish, or moderate flow.
+3. **Advanced controls:** bulk operations, policies, revisions, automation, and configuration.
+4. **Evidence and recovery:** audit, diagnostics, exports, health, rollback, and support context.
+
+Users enter at the shallowest layer that completes their task. Deep layers must preserve a clear path back to the work surface.
+
+Feature depth is allowed; default-screen complexity is not. Adding a feature requires deciding its correct layer, trigger, default, and permission boundary before adding navigation or controls.
+
+## Required View States
+
+Every data-backed view must intentionally render:
+
+- Loading or optimistic progress
+- Active/interactive data
+- Useful empty state with one next action
+- Permission-bounded state
+- Stale/conflict state
+- Recoverable error state
+- Offline/degraded state where applicable
+
+## Acceptance Checklist
+
+A UI change cannot be marked verified unless:
+
+- A first-time user can identify the screen purpose and primary action without documentation.
+- The default view omits advanced controls that are not needed for the common task.
+- No displayed field, metric, message, or confirmation fails the Minimum Necessary Interface Test.
+- Defaults and trusted context remove redundant data entry and verification steps.
+- The immediate layer is to the point, while material consequences and deeper evidence remain transparently accessible.
+- No material cost, privacy, permission, deadline, destructive effect, or legal term is hidden in an advanced layer.
+- Keyboard order, focus visibility, labels, errors, and modal focus management pass accessibility checks.
+- The layout remains readable at phone, tablet, laptop, and wide desktop widths.
+- Loading, empty, permission, conflict, and error states have been exercised.
+- The active Platform/Network/Site context and the effect of the action are unambiguous.
+- Browser evidence confirms the shortest common flow and no redundant navigation step.

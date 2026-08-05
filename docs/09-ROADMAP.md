@@ -75,7 +75,7 @@ status: draft
 - [ ] Page block tree (page_block)
 - [ ] dnd-kit page builder editor
 - [ ] Shared page renderer (admin + public)
-- [ ] Outbox event system + Asynq workers
+- [ ] Complete durable outbox handlers and operational retry/dead-letter dashboards (claim/retry worker foundation implemented)
 
 **Exit Gate**: Job application goes through approval workflow; admin can build a landing page.
 

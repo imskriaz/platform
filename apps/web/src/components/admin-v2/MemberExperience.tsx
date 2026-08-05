@@ -18,12 +18,9 @@ import {
   MapPin,
   MessageSquare,
   MoreHorizontal,
-  Plus,
   Save,
   Search,
-  Settings,
   ShieldCheck,
-  Sparkles,
   Upload,
   UserPlus,
   Users,
@@ -124,4 +121,3 @@ function ProfileSection({ title, children }: { title: string; children: React.Re
 function TimelineItem({ icon: Icon, title, org, meta, text, last }: { icon: typeof Briefcase; title: string; org: string; meta: string; text: string; last?: boolean }) { return <div className={cn('flex gap-4 py-4 first:pt-0', !last && 'border-b border-slate-100')}><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={19} /></span><div><p className="text-sm font-bold text-slate-900">{title}</p><p className="mt-0.5 text-xs font-semibold text-teal-700">{org}</p><p className="mt-1 text-[11px] text-slate-400">{meta}</p><p className="mt-2 text-xs leading-5 text-slate-600">{text}</p></div></div>; }
 function PrivacyLine({ icon: Icon, label, value }: { icon: typeof Globe; label: string; value: string }) { return <div className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-100 text-slate-500"><Icon size={14} /></span><span className="min-w-0 flex-1 text-xs font-medium text-slate-600">{label}</span><span className="text-[10px] text-slate-400">{value}</span></div>; }
 function NetworkLine({ initials, name, members, tone }: { initials: string; name: string; members: string; tone: string }) { return <div className="flex items-center gap-3"><span className={cn('grid h-9 w-9 place-items-center rounded-xl text-[10px] font-bold', tone)}>{initials}</span><div><p className="text-xs font-semibold text-slate-700">{name}</p><p className="text-[10px] text-slate-400">{members}</p></div></div>; }
-

@@ -14,7 +14,6 @@ import {
   Clock, Tag, Globe2, Trash,
 } from 'lucide-react'
 import { Btn, Badge } from './DesignSystem'
-import { DatabaseBrowser } from './DatabaseBrowser'
 
 // ─── Shared ────────────────────────────────────────────────────────────────────
 function Modal({ title, onClose, children, footer }: {
@@ -382,17 +381,8 @@ type AdminView =
   | 'platform-networks' | 'platform-users' | 'platform-sites'
   | 'network-settings' | 'network-members' | 'network-modules' | 'network-fields' | 'network-sites'
   | 'site-pages' | 'site-posts'
-  | 'database-browser' | 'database-sql' | 'database-rls'
 
 const NAV_GROUPS = [
-  {
-    id: 'database', label: 'Database (Supabase Studio)', icon: Database,
-    items: [
-      { id: 'database-browser', label: 'Table Browser & Editor' },
-      { id: 'database-sql', label: 'SQL Query Scratchpad' },
-      { id: 'database-rls', label: 'RLS & Schema Inspector' },
-    ],
-  },
   {
     id: 'platform', label: 'Platform', icon: LayoutDashboard,
     items: [
@@ -2119,9 +2109,6 @@ export default function AdminPanel({ initialView = 'platform-networks' }: { init
     'network-sites': <SiteManagerView networkFilter="AlumniCommons Global Professional Network" />,
     'site-pages': <SitePages />,
     'site-posts': <SitePosts />,
-    'database-browser': <DatabaseBrowser initialTab="rows" />,
-    'database-sql': <DatabaseBrowser initialTab="sql" />,
-    'database-rls': <DatabaseBrowser initialTab="audit" />,
   }
 
   return (

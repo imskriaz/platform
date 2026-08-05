@@ -18,7 +18,6 @@ import {
   Plus,
   RotateCcw,
   Save,
-  Search,
   Settings2,
   ShieldCheck,
   Smartphone,
@@ -220,7 +219,7 @@ export function ProfileBuilder({ mode }: { mode: BuilderMode }) {
               <p className="text-xs font-semibold text-slate-900">Profile structure</p>
               <p className="text-[11px] text-slate-400">{sections.length} sections · {sections.reduce((total, section) => total + section.fields.length, 0)} fields</p>
             </div>
-            {mode === 'network' && <Button size="sm" onClick={addField}><Plus size={13} className="mr-1" />Field</Button>}
+            {mode === 'network' && <Button size="sm" onClick={addField}><Plus size={13} className="mr-1" />Add field</Button>}
           </div>
           <div className="max-h-[535px] overflow-y-auto p-3">
             {sections.map((section, sectionIndex) => {
@@ -391,7 +390,7 @@ export function ProfileBuilder({ mode }: { mode: BuilderMode }) {
           <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 p-5"><div><p className="text-[10px] font-bold uppercase tracking-widest text-teal-700">Pre-publish review</p><h3 id="publish-title" className="mt-1 text-lg font-bold text-slate-950">Publish profile schema v3.3</h3></div><button type="button" onClick={() => setPublishOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button></div>
             <div className="space-y-3 p-5">
-              <ReviewRow icon={Check} tone="green" title="No invalid legacy values" detail="2,841 member profiles passed validation." />
+              <ReviewRow icon={Check} tone="green" title="All existing values are valid" detail="2,841 member profiles passed validation." />
               <ReviewRow icon={Users} tone="teal" title="2,841 affected profiles" detail="The resolved schema updates across 3 Sites." />
               <ReviewRow icon={AlertTriangle} tone="amber" title="18 incomplete profiles" detail="Members will be prompted for Graduation year." />
               <div className="rounded-xl bg-slate-50 p-4 text-xs leading-5 text-slate-600">Publishing creates an immutable version. All Sites inherit it immediately; you can roll back to v3.2 without deleting member values.</div>

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Layers, Users, FileText, Search, ShieldCheck } from 'lucide-react';
+import { Layers, Users, FileText, ShieldCheck } from 'lucide-react';
 import { Badge } from '@alumnicommons/ui';
 import { useApiInfo } from '@alumnicommons/api-client';
 import { TenantSwitcher } from './TenantSwitcher';

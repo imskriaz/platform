@@ -1,0 +1,203 @@
+package main
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/alumnicommons/platform/services/api/internal/admin"
+	"github.com/alumnicommons/platform/services/api/internal/authz"
+	"github.com/alumnicommons/platform/services/api/internal/tenancy"
+	"github.com/gofiber/fiber/v3"
+)
+
+func registerAdminRoutes(app *fiber.App, service *admin.Service) {
+	platform := app.Group("/api/v1/admin/platform", authz.WithAdminScope(authz.ScopePlatform))
+	platform.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
+		return c.Status(fiber.StatusNotImplemented).JSON(fiber.Map{"error": fiber.Map{
+			"code":    "platform_aggregation_pending",
+			"message": "Global Platform aggregation is not available yet; Network and Site dashboards are available.",
+		}})
+	})
+	platform.Get("/modules", authz.RequireCapability(admin.PermissionModulesRead), func(c fiber.Ctx) error {
+		items, err := service.ListModuleCatalogue(c.Context(), adminTenant(c))
+		return adminResult(c, items, err)
+	})
+
+	network := app.Group("/api/v1/admin/network/:networkId",
+		authz.WithAdminScope(authz.ScopeNetwork), requireAdminRouteScope(false))
+	network.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
+		result, err := service.DashboardSummary(c.Context(), adminTenant(c))
+		return adminResult(c, result, err)
+	})
+	network.Get("/sites", authz.RequireCapability(admin.PermissionSitesRead), func(c fiber.Ctx) error {
+		result, err := service.ListSites(c.Context(), adminTenant(c), listInput(c))
+		return adminResult(c, result, err)
+	})
+	registerModuleRoutes(network, service)
+	network.Get("/audit", authz.RequireCapability(admin.PermissionAuditRead), func(c fiber.Ctx) error {
+		result, err := service.ListAudit(c.Context(), adminTenant(c), auditFilter(c))
+		return adminResult(c, result, err)
+	})
+
+	site := app.Group("/api/v1/admin/site/:siteId",
+		authz.WithAdminScope(authz.ScopeSite), requireAdminRouteScope(true))
+	site.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
+		result, err := service.DashboardSummary(c.Context(), adminTenant(c))
+		return adminResult(c, result, err)
+	})
+	site.Get("/content", authz.RequireCapability(admin.PermissionContentRead), func(c fiber.Ctx) error {
+		result, err := service.ListContent(c.Context(), adminTenant(c), admin.ContentFilter{
+			ListInput: listInput(c), Status: c.Query("status"), TypeKey: c.Query("type"), Search: c.Query("search"),
+		})
+		return adminResult(c, result, err)
+	})
+	site.Post("/content", authz.RequireCapability(admin.PermissionContentCreate), func(c fiber.Ctx) error {
+		var input admin.CreateContentInput
+		if err := c.Bind().Body(&input); err != nil {
+			return adminBadRequest(c, "Request body must be valid JSON.")
+		}
+		setCorrelationID(c, &input.CorrelationID)
+		result, err := service.CreateContent(c.Context(), adminTenant(c), input)
+		if err != nil {
+			return adminResult(c, result, err)
+		}
+		return c.Status(fiber.StatusCreated).JSON(result)
+	})
+	site.Patch("/content/:postId/status", authz.RequireCapability(admin.PermissionContentUpdate), func(c fiber.Ctx) error {
+		if !isPositiveID(c.Params("postId")) {
+			return adminBadRequest(c, "postId must be a positive integer.")
+		}
+		var input admin.UpdateContentStatusInput
+		if err := c.Bind().Body(&input); err != nil {
+			return adminBadRequest(c, "Request body must be valid JSON.")
+		}
+		setCorrelationID(c, &input.CorrelationID)
+		result, err := service.UpdateContentStatus(c.Context(), adminTenant(c), c.Params("postId"), input)
+		return adminResult(c, result, err)
+	})
+	site.Post("/content/:postId/revisions/:revisionId/restore", authz.RequireCapability(admin.PermissionContentUpdate), func(c fiber.Ctx) error {
+		if !isPositiveID(c.Params("postId")) || !isPositiveID(c.Params("revisionId")) {
+			return adminBadRequest(c, "postId and revisionId must be positive integers.")
+		}
+		var input admin.RestoreRevisionInput
+		if err := c.Bind().Body(&input); err != nil {
+			return adminBadRequest(c, "Request body must be valid JSON.")
+		}
+		setCorrelationID(c, &input.CorrelationID)
+		result, err := service.RestoreRevision(c.Context(), adminTenant(c), c.Params("postId"), c.Params("revisionId"), input)
+		return adminResult(c, result, err)
+	})
+	registerModuleRoutes(site, service)
+	site.Get("/audit", authz.RequireCapability(admin.PermissionAuditRead), func(c fiber.Ctx) error {
+		result, err := service.ListAudit(c.Context(), adminTenant(c), auditFilter(c))
+		return adminResult(c, result, err)
+	})
+}
+
+func registerModuleRoutes(group fiber.Router, service *admin.Service) {
+	group.Get("/modules", authz.RequireCapability(admin.PermissionModulesRead), func(c fiber.Ctx) error {
+		items, err := service.ListModuleCatalogue(c.Context(), adminTenant(c))
+		return adminResult(c, items, err)
+	})
+	group.Post("/modules/:moduleId/install", authz.RequireCapability(admin.PermissionModulesManage), func(c fiber.Ctx) error {
+		if !isPositiveID(c.Params("moduleId")) {
+			return adminBadRequest(c, "moduleId must be a positive integer.")
+		}
+		var input admin.ModuleMutationInput
+		if err := c.Bind().Body(&input); err != nil {
+			return adminBadRequest(c, "Request body must be valid JSON.")
+		}
+		setCorrelationID(c, &input.CorrelationID)
+		result, err := service.InstallModule(c.Context(), adminTenant(c), c.Params("moduleId"), input)
+		if err != nil {
+			return adminResult(c, result, err)
+		}
+		return c.Status(fiber.StatusCreated).JSON(result)
+	})
+	group.Post("/module-installations/:installationId/enable", authz.RequireCapability(admin.PermissionModulesManage), moduleStateHandler(service, true))
+	group.Post("/module-installations/:installationId/disable", authz.RequireCapability(admin.PermissionModulesManage), moduleStateHandler(service, false))
+}
+
+func moduleStateHandler(service *admin.Service, enable bool) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		if !isPositiveID(c.Params("installationId")) {
+			return adminBadRequest(c, "installationId must be a positive integer.")
+		}
+		var input admin.ModuleMutationInput
+		if err := c.Bind().Body(&input); err != nil {
+			return adminBadRequest(c, "Request body must be valid JSON.")
+		}
+		setCorrelationID(c, &input.CorrelationID)
+		var result admin.ModuleDTO
+		var err error
+		if enable {
+			result, err = service.EnableModule(c.Context(), adminTenant(c), c.Params("installationId"), input)
+		} else {
+			result, err = service.DisableModule(c.Context(), adminTenant(c), c.Params("installationId"), input)
+		}
+		return adminResult(c, result, err)
+	}
+}
+
+func requireAdminRouteScope(site bool) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		tenant := adminTenant(c)
+		if (!site && c.Params("networkId") != tenant.NetworkID) || (site && c.Params("siteId") != tenant.SiteID) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": fiber.Map{
+				"code": "admin_scope_not_found", "message": "The requested admin scope is not available.",
+			}})
+		}
+		return c.Next()
+	}
+}
+
+func adminTenant(c fiber.Ctx) tenancy.TenantContext {
+	tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+	return tenant
+}
+
+func listInput(c fiber.Ctx) admin.ListInput {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	return admin.ListInput{Limit: limit, Offset: offset}
+}
+
+func auditFilter(c fiber.Ctx) admin.AuditFilter {
+	return admin.AuditFilter{ListInput: listInput(c), ActionKey: c.Query("action"), SubjectType: c.Query("subject_type")}
+}
+
+func setCorrelationID(c fiber.Ctx, value *string) {
+	if strings.TrimSpace(*value) == "" {
+		*value = c.GetRespHeader("X-Request-ID")
+	}
+}
+
+func isPositiveID(value string) bool {
+	id, err := strconv.ParseInt(value, 10, 64)
+	return err == nil && id > 0
+}
+
+func adminBadRequest(c fiber.Ctx, message string) error {
+	return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_request", "message": message}})
+}
+
+func adminResult(c fiber.Ctx, result any, err error) error {
+	if err == nil {
+		return c.JSON(result)
+	}
+	status := fiber.StatusInternalServerError
+	code := "admin_operation_failed"
+	message := "The administrative operation could not be completed."
+	switch {
+	case errors.Is(err, admin.ErrInvalidInput):
+		status, code, message = fiber.StatusBadRequest, "invalid_admin_input", err.Error()
+	case errors.Is(err, admin.ErrContentNotFound), errors.Is(err, admin.ErrRevisionNotFound), errors.Is(err, admin.ErrModuleNotFound), errors.Is(err, admin.ErrModuleNotInstalled):
+		status, code, message = fiber.StatusNotFound, "admin_resource_not_found", "The requested resource is not available in this scope."
+	case errors.Is(err, admin.ErrInvalidScope), errors.Is(err, admin.ErrSiteOutsideNetwork):
+		status, code, message = fiber.StatusForbidden, "invalid_admin_scope", "This operation is not available in the active scope."
+	case errors.Is(err, admin.ErrModuleInstalled), errors.Is(err, admin.ErrInvalidTransition), errors.Is(err, admin.ErrNoStateChange), errors.Is(err, admin.ErrConcurrentUpdate):
+		status, code, message = fiber.StatusConflict, "admin_state_conflict", err.Error()
+	}
+	return c.Status(status).JSON(fiber.Map{"error": fiber.Map{"code": code, "message": message}})
+}

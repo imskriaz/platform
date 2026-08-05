@@ -19,13 +19,16 @@ Open Knowledge Format v0.2 bundle for the AlumniCommons product, architecture, i
 * [Data Model](03-DATA_MODEL.md) - Relational domains, dynamic-content model, indexing strategy, and projections.
 * [Technology Stack](07-TECH_STACK.md) - Approved backend, database, web, mobile, security, testing, and delivery technologies.
 * [Repository Structure](08-REPOSITORY.md) - Monorepo layout, dependency direction, generated artifacts, scripts, and current state.
-* [Target DBML](db.dbml) - Machine-readable target relational model referenced by the data-model concept.
+* [Executable PostgreSQL Migrations](../services/api/db/migrations/) - Sole schema history and runtime authority, consumed by sqlc generation.
 
 # Delivery & Operations
 
 * [Implementation Roadmap](09-ROADMAP.md) - Original phased delivery outline retained for traceability.
 * [Deployment and Operations](10-OPERATIONS.md) - Production topology, releases, backups, observability, recovery, and scaling.
 * [Project Completion Plan](13-PROJECT_COMPLETION_PLAN.md) - Canonical objectives, key results, dependencies, release gates, and definition of done.
+* [Phase 1 Implementation and Parity Evidence](14-PHASE1_IMPLEMENTATION_AND_PARITY.md) - Verified implementation state and remaining WordPress/LinkedIn parity gates.
+* [Compact and Calm UI Experience Ruleset](15-UI_EXPERIENCE_RULESET.md) - Mandatory density, navigation, progressive-disclosure, and low-effort interaction rules.
+* [Clean Implementation Ruleset](16-ENGINEERING_RULESET.md) - Mandatory clean-cutover, maintainability, repository hygiene, and verification rules.
 
 # Audits
 

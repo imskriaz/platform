@@ -8,9 +8,9 @@ A multi-network platform where each network operates multiple sites. Users are g
 Platform (AlumniCommons)
 ├── Network A
 │   ├── Member Area (root site - LinkedIn clone)
-│   ├── Jobs Site
-│   ├── Events Site
-│   └── Courses Site
+│   ├── One Site (Features basis modules activation)
+│   ├── Anohter Site
+│   └── Another Site
 ├── Network B
 │   ├── Member Area (root site)
 │   └── Community Site
@@ -24,8 +24,8 @@ Platform (AlumniCommons)
 
 ## Tech Stack
 
-- **Backend**: Go, Fiber, PostgreSQL, sqlc, Asynq, Valkey
-- **Frontend**: Next.js, Shadcn UI, Tailwind CSS, TanStack Query
+- **Backend**: Go 1.26.5, Fiber 3.4, pgx 5.10, sqlc 1.31, PostgreSQL 18.4 with forced RLS, durable outbox, OpenTelemetry
+- **Frontend**: Node 24.18 LTS, Next.js 16.3.0, React 19.2.8, TypeScript 7.0.2, ESLint 10.8, pnpm 11.20, Turbo 2.10
 - **Realtime**: Centrifugo, Coturn
 - **Storage**: MinIO (S3-compatible)
 - **Mobile**: Expo, Gluestack UI, NativeWind (planned)
@@ -49,31 +49,52 @@ All canonical documentation is an [Open Knowledge Format v0.2 bundle](docs/index
 | 11 | [UI/UX Audit](docs/11-UI_UX_AUDIT.md) | Current frontend gaps and design review |
 | 12 | [Full Code Audit](docs/12-FULL_CODE_AUDIT.md) | Backend, database, security, frontend, and delivery gaps |
 | 13 | [Completion Plan](docs/13-PROJECT_COMPLETION_PLAN.md) | Outcome-driven delivery plan and release gates |
-| DB | [Canonical DBML](docs/db.dbml) | Target relational model; reconcile through an ADR before migration work |
+| 14 | [Phase 1 Implementation & Parity](docs/14-PHASE1_IMPLEMENTATION_AND_PARITY.md) | Implemented, target, and verified Phase 1 evidence |
+| 15 | [UI Experience Ruleset](docs/15-UI_EXPERIENCE_RULESET.md) | Compact, task-first, progressive-disclosure interface rules |
+| 16 | [Clean Implementation Ruleset](docs/16-ENGINEERING_RULESET.md) | No compatibility paths, no junk, and evidence-backed clean implementation |
 
 ## Quick Start
 
 ```bash
+# Configure local ports, database, and secrets
+cp .env.example .env
+
 # Install dependencies
 pnpm install
 
-# Start web dev server
+# Start PostgreSQL 18 and the supporting local services
+docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d
+
+# Apply forward migrations using the separate bootstrap URL
+go -C services/api run ./cmd/migrate up
+
+# Start the website and all admin routes (default http://localhost:80)
 pnpm dev
 
-# Start API (from services/api)
-cd services/api && go run cmd/api/main.go
+# Start the internal API listener (default :8080)
+go -C services/api run ./cmd/api
+
+# In a second process, run the durable PostgreSQL outbox worker
+go -C services/api run ./cmd/worker
+
+# Optional: test the Caddy proxy on PROXY_PORT (default :8088)
+docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d proxy
 ```
+
+`WEB_PORT=80` is the user-facing website and administration
+entrypoint. Next.js rewrites `/api/v1/*` to the internal API listener. Browser
+origins are accepted only when their hostname is an active database-backed Site
+domain; there is no separate static origin allowlist.
 
 ## Project Structure
 
 ```
 apps/web/          # Next.js App Router (public + member + admin)
-services/api/      # Go Fiber API + Asynq workers
+services/api/      # Go Fiber API + durable PostgreSQL outbox worker
 packages/          # Shared UI, design tokens, API client
 infrastructure/    # Docker Compose, Centrifugo config
 docs/              # All project documentation
 proto/             # Figma Make prototype (reference)
-docs/db.dbml       # Target database schema
 ```
 
 ## Key Principles

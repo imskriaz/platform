@@ -8,6 +8,31 @@ status: draft
 
 # Deployment & Operations
 
+## Runtime ports and entrypoint
+
+AlumniCommons exposes one normal public HTTP entrypoint. Platform admin, Network
+admin, Site admin, member, and public website routes all share the Next.js
+listener and its API rewrites.
+
+| Environment key | Default | Responsibility |
+|---|---:|---|
+| `WEB_PORT` | `80` | Website plus Platform, Network, and Site admin entrypoint |
+| `API_PORT` | `8080` | Internal Go API listener |
+| `DB_ADMIN_USER` | `alumnicommons_bootstrap` | Schema owner used only for initialization and migrations |
+| `DB_USER` | `alumnicommons` | Non-superuser API/worker login; member of `app_runtime` |
+| `DATABASE_URL` | required | Runtime connection URL; never contains bootstrap credentials |
+| `MIGRATION_DATABASE_URL` | required for migration jobs | Separate bootstrap connection URL |
+| `WEB_UPSTREAM` | `host.docker.internal:80` | Optional Caddy web target |
+| `API_UPSTREAM` | `host.docker.internal:8080` | Caddy API target |
+| `PROXY_PORT` | `8088` | Optional separate Caddy test entrypoint |
+
+Copy `.env.example` to `.env`, replace every placeholder secret, then start the
+internal services. Browser clients should use the port-80 web origin so cookies,
+capability context, previews, and API calls remain same-origin. The API accepts a
+cross-origin request only when its origin hostname is an active `site_domain`;
+there is no environment-managed origin allowlist. The optional Caddy proxy runs
+on its own host port and must not compete with the web listener.
+
 ## Production Topology
 
 ```
@@ -21,7 +46,7 @@ Go API / Workers
   → PostgreSQL
   → Valkey
   → MinIO
-  → Asynq (via Valkey)
+  → durable PostgreSQL outbox worker
   → Gorush
   → External providers (email, SMS, payment, AI)
 
@@ -74,9 +99,17 @@ One well-sized Ubuntu server:
 1. **CI runs**: lint, type checks, unit, integration, RLS, migration tests
 2. **Build**: Go binaries, Next.js standalone, mobile artifacts
 3. **Pre-deploy**: Backup + verify migration readiness
-4. **Deploy code**: Schema-compatible application code in place
-5. **Migrate**: Run forward migration
-6. **Restart**: Roll services with health checks
+4. **Drain writes**: Enter the bounded maintenance state for a clean contract cutover
+5. **Migrate**: Run forward migrations with `MIGRATION_DATABASE_URL`
+6. **Deploy and restart**: Start the matching API, worker, and web contracts and pass health checks
+
+## Database Role Boundary
+
+- The bootstrap login owns the database, schema objects, migrations, definer-owned routing views, and default privileges. API and worker processes never receive this credential.
+- The runtime login is a non-superuser member of the generic `app_runtime` role with no `BYPASSRLS`, database ownership, schema ownership, role creation, or database creation.
+- All 52 tenant/application tables use enabled and forced RLS. A runtime connection with no trusted context must read zero tenant rows.
+- Hostname resolution reads only the definer-owned `active_site_domain_resolution` view. The outbox worker can discover only active Network ids through `active_network_dispatch_scope`; tenant data is read later inside a Network-scoped transaction.
+- Local development may keep the bootstrap password disabled and run migrations through the PostgreSQL container socket. Production must use a separate secret and a short-lived migration job.
 7. **Smoke test**: Verify critical paths
 8. **Monitor**: Error rate, latency, queue depth, database health
 9. **Rollback**: Use corrective forward migration (never unsafe auto-rollback after data changes)
@@ -110,7 +143,7 @@ One well-sized Ubuntu server:
 | API | Latency, status codes, error rate |
 | PostgreSQL | Connections, locks, replication lag, slow queries |
 | Valkey | Memory, evictions, hit rate |
-| Asynq | Queue depth, retries, dead letters |
+| PostgreSQL outbox | Pending/failed age, retries, stale locks, exhausted handlers |
 | Centrifugo | Connections, publications |
 | MinIO | Capacity, failures |
 | Push/Email | Provider failure rates |
@@ -122,7 +155,7 @@ One well-sized Ubuntu server:
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /health` | Basic liveness |
-| `GET /ready` | Readiness (DB, Valkey connected) |
+| `GET /ready` | Readiness (database now; Valkey check when workers are enabled) |
 | `GET /metrics` | Prometheus metrics |
 
 ## Security Operations

@@ -21,7 +21,7 @@ Inputs:
 - [Product parity & critical flows](06-PRODUCT_PARITY_AND_FLOWS.md)
 - [Full code audit](12-FULL_CODE_AUDIT.md)
 - [UI/UX audit](11-UI_UX_AUDIT.md)
-- [Target DBML](db.dbml)
+- [Executable PostgreSQL migrations](../services/api/db/migrations/)
 - Existing architecture, data model, admin, member, stack, and operations specifications
 
 ## Definition of Project Completion
@@ -66,7 +66,7 @@ Visual prototypes, schemas without migrations, endpoints without authorization, 
 3. Pin container versions/digests; use portable named volumes and development profiles.
 4. Add request IDs, structured logs, graceful shutdown, timeouts, body limits, rate limiting, metrics, and traces.
 5. Add Testcontainers-based PostgreSQL/Valkey/MinIO/Centrifugo test harness.
-6. Confirm the permanent repository/package namespace, then migrate legacy `nexus` module, environment, database, container, and secret-key identifiers with compatibility aliases and a data/runbook migration.
+6. Use the permanent `alumnicommons` repository/package namespace and migrate every prior namespace, environment, database, container, and secret-key identifier through a documented clean cutover with no compatibility aliases.
 
 ### Exit Gate G0
 
@@ -78,16 +78,16 @@ Fresh clone to green CI and local stack using documented commands; security smok
 
 ### Architecture Decisions Required
 
-- **ADR-001 — Entity identity:** choose universal `entity` registry or table-specific sequences. Recommended: keep a universal BIGINT/UUIDv7 entity registry for polymorphic relations and make the DBML match it.
+- **ADR-001 — Entity identity:** universal BIGINT `entity` registry for polymorphic relations; recorded as the implemented Phase 1 decision.
 - **ADR-002 — Global person model:** recommended split: global `account/person` identity; network-scoped profile/membership/roles. Do not store the same person as unrelated tenant users.
 - **ADR-003 — Tenant integrity:** define composite tenant foreign keys/invariants, platform-scope rows, and system-template ownership.
 - **ADR-004 — RLS execution:** least-privilege roles, `FORCE ROW LEVEL SECURITY`, transaction-local network/site/user/request context, and privileged maintenance path.
-- **ADR-005 — Schema authority:** DBML is the target design; forward-only migrations are runtime truth; CI proves generated schema documentation has no unexplained drift.
+- **ADR-005 — Schema authority:** forward PostgreSQL migrations and generated sqlc contracts are the only schema authority; conceptual docs must not duplicate the executable schema.
 - **ADR-006 — Module model:** define trusted first-party modules vs sandboxed/remote extensions and their schema/migration permissions.
 
 ### Key Results
 
-- KR1.1: DBML, migrations, seeds, sqlc queries, OpenAPI types, and docs use one identity/column model.
+- KR1.1: Migrations, seeds, sqlc queries, OpenAPI types, and conceptual docs use one identity/column model.
 - KR1.2: Every tenant-owned table has an explicit ownership path and indexed RLS predicate.
 - KR1.3: Cross-tenant read/write/delete/reference tests cover every tenant-owned table and fail closed.
 - KR1.4: Unknown/inactive domains return an explicit error and never resolve to a default tenant.
@@ -96,7 +96,7 @@ Fresh clone to green CI and local stack using documented commands; security smok
 
 ### Work Packages
 
-1. Reconcile all 57 target DBML tables and the `entity` registry decision.
+1. Keep one manageable executable schema and add tables only for accepted Phase capabilities and measured access patterns.
 2. Add missing constraints, compound tenant keys, partial unique constraints, check constraints, timestamps, retention fields, and indexes.
 3. Build forward-only migrations and a migrate command; never edit applied migrations after baseline is declared.
 4. Generate sqlc repositories and prohibit ad hoc SQL outside reviewed query packages/read models.
@@ -257,7 +257,7 @@ Do not attach calendar dates until team capacity, target load, supported locales
 - Requirement and critical-flow link.
 - Permission matrix and tenant ownership rule.
 - OpenAPI contract and generated client.
-- Migration/sqlc query with rollback/compatibility plan.
+- Migration/sqlc query with rollback and clean-cutover plan.
 - Transaction, idempotency, audit, and outbox behavior documented.
 - Loading, active, empty, forbidden, stale/offline, validation, error, and success UI states.
 - Unit, integration, RLS, contract, browser, accessibility, and risk-appropriate performance tests.
@@ -271,7 +271,7 @@ Execute these in order:
 
 1. Remove production access to database browser/raw SQL and add an explicit local-only guard.
 2. Add root package-manager pin, deterministic lint/test/build scripts, and CI.
-3. Write ADR-001 through ADR-006; reconcile `docs/db.dbml` with the chosen model.
+3. Write ADR-001 through ADR-006 and keep migrations/sqlc as the sole schema contract.
 4. Add migration runner, least-privilege DB roles, forced RLS, and the cross-tenant test matrix.
 5. Introduce OpenAPI 3.1, error envelope, generated TypeScript client, and sqlc repositories.
 6. Implement trusted-host fail-closed tenancy and transaction context.

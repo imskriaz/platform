@@ -1,9 +1,6 @@
 {
   "v3_use_string_user_id": true,
-  "token_hmac_secret_key": "nexus_realtime_secret_key_change_in_production",
   "admin": true,
-  "admin_password": "nexus_admin_password",
-  "admin_secret": "nexus_admin_secret",
   "allowed_origins": [
     "http://localhost:3000",
     "http://localhost:5173"

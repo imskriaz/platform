@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 func TestNormalizeHost(t *testing.T) {
@@ -24,7 +24,7 @@ func TestNormalizeHost(t *testing.T) {
 func TestMiddlewareFailsClosedWithoutDatabase(t *testing.T) {
 	app := fiber.New()
 	app.Use(Middleware(nil))
-	app.Get("/", func(c *fiber.Ctx) error { return c.SendStatus(204) })
+	app.Get("/", func(c fiber.Ctx) error { return c.SendStatus(204) })
 
 	request := httptest.NewRequest("GET", "http://portal.example.com/", nil)
 	response, err := app.Test(request)

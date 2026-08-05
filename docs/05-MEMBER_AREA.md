@@ -169,8 +169,10 @@ Company and community pages.
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │ Header                                                       │
-│ [Logo] [Search]        [Home] [Network] [Jobs] [Messages]   │
-│                        [Notifications] [Me ▼]               │
+│ [Logo] [Search]        [Home] [Network] [Messages]           │
+│                        [Notifications] [Me ▼]                │
+├─────────────────────────────────────────────────────────────┤
+│ Filter, subnav, tools, and context                           │
 ├─────────────────────────────────────────────────────────────┤
 │                                                              │
 │  ┌──────────┐  ┌────────────────────┐  ┌──────────────────┐ │

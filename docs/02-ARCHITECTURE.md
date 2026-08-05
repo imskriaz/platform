@@ -37,7 +37,7 @@ AlumniCommons is a **modular monolith** with independently deployable processes 
           │                │                     │
           ▼                ▼                     ▼
 ┌──────────────┐  ┌──────────────┐  ┌──────────────────────────┐
-│  PostgreSQL  │  │    Valkey    │  │       Asynq Workers      │
+│  PostgreSQL  │  │    Valkey    │  │ Durable Outbox Worker    │
 │  (RLS, FTS)  │  │   (cache)    │  │  (outbox, notifications) │
 └──────────────┘  └──────────────┘  └──────────────────────────┘
           │
@@ -83,7 +83,7 @@ User Action → Domain Command → PostgreSQL Transaction
                                     └── outbox_event
                                            │
                                            ▼ (after commit)
-                                    Asynq Worker
+                             PostgreSQL Outbox Worker
                                            │
                     ┌──────────────────────┼──────────────────────┐
                     ▼                      ▼                      ▼

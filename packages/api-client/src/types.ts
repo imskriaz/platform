@@ -101,6 +101,67 @@ export interface FormSubmission {
   created_at?: string;
 }
 
+export type ProfileScope = 'platform' | 'network' | 'site';
+export type ProfileVisibility = 'public' | 'network' | 'private';
+
+export interface ResolvedProfileSection {
+  id?: string;
+  key: string;
+  label: string;
+  description?: string;
+  icon_key?: string;
+  sort_order: number;
+  is_system: boolean;
+  allow_network_hide: boolean;
+  allow_network_relabel: boolean;
+  allow_network_reorder: boolean;
+  origin: ProfileScope;
+  hidden: boolean;
+}
+
+export interface ResolvedProfileField {
+  id?: string;
+  key: string;
+  label: string;
+  type: string;
+  group_key?: string;
+  help_text?: string;
+  sort_order: number;
+  is_required: boolean;
+  is_unique: boolean;
+  is_searchable: boolean;
+  is_repeatable: boolean;
+  is_filterable: boolean;
+  is_sensitive: boolean;
+  is_member_editable: boolean;
+  default_visibility: ProfileVisibility;
+  allowed_visibility?: ProfileVisibility[];
+  origin: ProfileScope;
+  protected: boolean;
+  hidden: boolean;
+  completion_weight?: number;
+  completion_required: boolean;
+}
+
+export interface ResolvedProfileSchema {
+  platform_binding_id: string;
+  network_binding_id?: string;
+  network_id: string;
+  site_id?: string;
+  version: string;
+  presentation: {
+    layout?: string;
+    section_overrides?: Record<string, {
+      label?: string;
+      description?: string;
+      hidden?: boolean;
+      sort_order?: number;
+    }>;
+  };
+  sections: ResolvedProfileSection[];
+  fields: ResolvedProfileField[];
+}
+
 // --- Zod Validation Schemas for Forms ---
 export const CreateUserSchema = z.object({
   email: z.string().email('Please enter a valid electronic mail address.'),
@@ -122,35 +183,4 @@ export const CreatePostSchema = z.object({
   body_markdown: z.string().min(5, 'Post body content must be at least 5 characters.'),
 });
 export type CreatePostFormValues = z.infer<typeof CreatePostSchema>;
-
-// --- Database Administration Types ---
-export interface TableColumn {
-  name: string;
-  data_type: string;
-  primary_key: boolean;
-  not_null: boolean;
-  description: string;
-}
-
-export interface TableMetadata {
-  table_name: string;
-  domain: string;
-  description: string;
-  rls_enabled: boolean;
-  columns: TableColumn[];
-  estimated_rows: number;
-}
-
-export type TableRecord = Record<string, any>;
-
-export interface SqlQueryResponse {
-  query: string;
-  execution_time_ms: string;
-  row_count: number;
-  columns: string[];
-  rows: Record<string, any>[];
-  explain_plan?: string[];
-  rls_status?: string;
-  error?: string;
-}
 

@@ -1,16 +1,16 @@
--- name: CreateAppUser :one
-INSERT INTO app_user (
+-- name: CreateAccount :one
+INSERT INTO account (
     entity_id, email, phone, display_name
 ) VALUES (
     $1, $2, $3, $4
 ) RETURNING *;
 
--- name: GetAppUserByID :one
-SELECT * FROM app_user
+-- name: GetAccountByID :one
+SELECT * FROM account
 WHERE entity_id = $1 AND status = 'active';
 
--- name: GetAppUserByEmail :one
-SELECT * FROM app_user
+-- name: GetAccountByEmail :one
+SELECT * FROM account
 WHERE email = $1 AND status = 'active';
 
 -- name: CreateSpace :one
@@ -27,7 +27,7 @@ ORDER BY created_at DESC;
 
 -- name: CreateMembership :one
 INSERT INTO membership (
-    network_id, user_entity_id, space_entity_id, status
+    network_id, account_id, space_entity_id, status
 ) VALUES (
     $1, $2, $3, $4
 ) RETURNING *;
