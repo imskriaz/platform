@@ -1,13 +1,16 @@
--- AlumniCommons local-dev site_domain routing (brand=alumnicommons).
--- Maps sample hostnames -> seeded sites (integer site ids; see seed.sql). Idempotent.
---   site1.net1.localhost -> site 11 (net1/site1) primary
---   localhost           -> site 11 (net1/site1)
---   alpha.localhost     -> site 12 (net2/site2) primary
---   beta.localhost      -> site 13 (net3/site3) primary
+-- AlumniCommons site_domain routing (brand=alumnicommons). Idempotent.
+-- Real tenant domains are served through Cloudflare (cloudflared tunnel) to the
+-- web listener; `localhost` is the local platform-landing fallback.
+--   myn.tecnaa.org  -> site 11 (TECNAA member area, network root) primary
+--   new.tecnaa.org  -> site 12 (TECNAA public) primary
+--   myn.atebd.com   -> site 21 (ATEB member area, network root) primary
+--   new.atebd.com   -> site 22 (ATEB public) primary
+--   localhost       -> site 31 (AlumniCommons platform landing) primary
 -- Tenancy middleware (internal/tenancy) resolves hostname -> site_domain -> site_id + network_id.
-INSERT INTO site_domain (site_id, hostname, status, is_primary, verified_at) VALUES
-  (11, 'site1.net1.localhost', 'active', true,  NOW()),
-  (11, 'localhost',            'active', false, NOW()),
-  (12, 'alpha.localhost',      'active', true,  NOW()),
-  (13, 'beta.localhost',       'active', true,  NOW())
+INSERT INTO site_domain (network_id, site_id, hostname, status, is_primary, verified_at) VALUES
+  (1, 11, 'myn.tecnaa.org', 'active', true, NOW()),
+  (1, 12, 'new.tecnaa.org', 'active', true, NOW()),
+  (2, 21, 'myn.atebd.com', 'active', true, NOW()),
+  (2, 22, 'new.atebd.com', 'active', true, NOW()),
+  (3, 31, 'localhost', 'active', true, NOW())
 ON CONFLICT (hostname) DO NOTHING;

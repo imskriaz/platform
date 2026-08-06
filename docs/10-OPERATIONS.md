@@ -33,6 +33,43 @@ cross-origin request only when its origin hostname is an active `site_domain`;
 there is no environment-managed origin allowlist. The optional Caddy proxy runs
 on its own host port and must not compete with the web listener.
 
+## Local development topologies
+
+Two equivalent local topologies exist. Docker Compose is the canonical,
+cross-platform path; the dockerless Windows host path is implemented and
+verified for machines without Docker.
+
+### Compose (canonical)
+
+```bash
+docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d
+```
+
+Provisions PostgreSQL (`postgis/postgis:18-3.6`), Valkey, MinIO, Centrifugo,
+and optionally dnsmasq + Caddy. Upstreams use `host.docker.internal`.
+
+### Dockerless Windows host (implemented)
+
+The same components run as native Windows processes. Substitutes are used only
+where the canonical component has no Windows build:
+
+| Compose component | Dockerless substitute | Verified version |
+|---|---|---|
+| `postgis/postgis:18-3.6` | Native PostgreSQL 18 (PostGIS optional; the app database needs only `pg_trgm`) | 18.4 |
+| `valkey/valkey:7.2` | Memurai Developer (Valkey has no Windows build; Redis protocol) | 4.1.2 |
+| `minio/minio` | MinIO server binary | RELEASE.2025-09-07 |
+| `centrifugo/centrifugo:v5` | Centrifugo binary | 5.4.9 |
+| `caddy:2-alpine` (optional) | Caddy binary binding `PROXY_PORT` on the host, `local_certs` CA | 2.11.4 |
+| `andyshinn/dnsmasq` | Hosts-file entries for the tenant `*.localhost` domains | n/a |
+
+- Upstreams are `localhost` (not `host.docker.internal`) in `.env`.
+- Loopback `trust` authentication is a dev-machine-only convenience; `.env`
+  still carries real passwords so connection strings match non-local
+  environments.
+- Goose only splits `$$`-quoted PL/pgSQL inside explicit
+  `-- +goose StatementBegin` / `-- +goose StatementEnd` markers; every migration
+  keeps those markers around function bodies.
+
 ## Production Topology
 
 ```

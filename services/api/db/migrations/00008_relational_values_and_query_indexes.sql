@@ -64,6 +64,7 @@ AS $$
     )
 $$;
 
+-- +goose StatementBegin
 CREATE FUNCTION enforce_profile_field_policy_visibility()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -75,7 +76,9 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+-- +goose StatementEnd
 
+-- +goose StatementBegin
 CREATE FUNCTION enforce_profile_field_visibility_option()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -93,6 +96,7 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+-- +goose StatementEnd
 
 CREATE CONSTRAINT TRIGGER profile_field_policy_visibility_check
 AFTER INSERT OR UPDATE OF default_visibility ON profile_field_policy
@@ -104,6 +108,7 @@ AFTER INSERT OR UPDATE OR DELETE ON profile_field_visibility_option
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION enforce_profile_field_visibility_option();
 
+-- +goose StatementBegin
 DO $$
 BEGIN
     IF EXISTS (
@@ -115,6 +120,7 @@ BEGIN
     END IF;
 END;
 $$;
+-- +goose StatementEnd
 
 ALTER TABLE entity_field_value RENAME COLUMN value_json TO value_opaque;
 ALTER TABLE entity_field_value

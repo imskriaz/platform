@@ -35,7 +35,7 @@ status: active
 | File Storage | MinIO (S3-compatible, presigned uploads, private buckets) |
 | Push | Gorush (FCM + APNs) |
 | Calls | WebRTC + Coturn (STUN/TURN) |
-| Search | PostgreSQL FTS + pg_trgm + PostGIS |
+| Search | PostgreSQL FTS + pg_trgm; PostGIS available from `template_postgis` for geo queries (approved, unused by current application code) |
 | AI | Provider adapters behind one Go interface |
 | Observability | OpenTelemetry Go 1.45.0 with OTLP HTTP export and Fiber server spans; metrics and log correlation remain targets |
 

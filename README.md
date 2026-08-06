@@ -95,6 +95,10 @@ entrypoint. Next.js rewrites `/api/v1/*` to the internal API listener. Browser
 origins are accepted only when their hostname is an active database-backed Site
 domain; there is no separate static origin allowlist.
 
+On Windows hosts without Docker, the same stack runs as native processes
+(PostgreSQL 18, Memurai as the Valkey substitute, MinIO, Centrifugo, Caddy) —
+see [Operations: Local development topologies](docs/10-OPERATIONS.md#local-development-topologies).
+
 ## Project Structure
 
 ```

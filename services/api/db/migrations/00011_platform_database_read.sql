@@ -24,6 +24,7 @@ ON CONFLICT (role_id, permission_key) DO UPDATE SET is_grant = TRUE;
 -- Goose creates its metadata table outside the application migrations, so the
 -- view is created dynamically to keep that external table out of sqlc's schema
 -- authority. The SQL is fixed and contains no runtime identifiers or input.
+-- +goose StatementBegin
 DO $$
 BEGIN
     EXECUTE 'CREATE VIEW platform_applied_migration
@@ -36,6 +37,7 @@ BEGIN
     EXECUTE 'GRANT SELECT ON platform_applied_migration TO app_runtime';
 END
 $$;
+-- +goose StatementEnd
 
 -- +goose Down
 -- Intentionally forward-only. Removing an authorization key or operational

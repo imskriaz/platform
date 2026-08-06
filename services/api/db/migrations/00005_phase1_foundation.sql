@@ -144,6 +144,7 @@ CREATE UNIQUE INDEX profile_schema_binding_active_network_unique
     ON profile_schema_binding (network_id)
     WHERE scope_type = 'network' AND status = 'active';
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION validate_profile_schema_binding()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -171,6 +172,7 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+-- +goose StatementEnd
 CREATE TRIGGER profile_schema_binding_validate
 BEFORE INSERT OR UPDATE ON profile_schema_binding
 FOR EACH ROW EXECUTE FUNCTION validate_profile_schema_binding();
@@ -254,6 +256,7 @@ CREATE TABLE network_profile_value (
     CONSTRAINT network_profile_value_unique UNIQUE (network_id, account_id, field_def_id, ordinal)
 );
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION validate_network_profile_membership()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -271,6 +274,7 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+-- +goose StatementEnd
 CREATE TRIGGER network_profile_membership_validate
 BEFORE INSERT OR UPDATE OF network_id, account_id ON network_profile_value
 FOR EACH ROW EXECUTE FUNCTION validate_network_profile_membership();
@@ -436,6 +440,7 @@ CREATE TABLE audit_log (
         REFERENCES site(network_id, entity_id)
 );
 CREATE INDEX audit_log_scope_time_idx ON audit_log (network_id, site_id, created_at DESC);
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION reject_audit_log_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -444,6 +449,7 @@ BEGIN
     RAISE EXCEPTION 'audit_log is append-only';
 END;
 $$;
+-- +goose StatementEnd
 CREATE TRIGGER audit_log_immutable
 BEFORE UPDATE OR DELETE ON audit_log
 FOR EACH ROW EXECUTE FUNCTION reject_audit_log_mutation();
@@ -582,6 +588,7 @@ CREATE POLICY location_tenant_policy ON location FOR ALL
     WITH CHECK (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)));
 
 -- Every table in this list carries a mandatory Network id.
+-- +goose StatementBegin
 DO $$
 DECLARE
     tenant_table TEXT;
@@ -599,6 +606,7 @@ BEGIN
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', tenant_table);
     END LOOP;
 END $$;
+-- +goose StatementEnd
 
 ALTER TABLE person_profile_value ENABLE ROW LEVEL SECURITY;
 CREATE POLICY person_profile_owner_policy ON person_profile_value FOR ALL
@@ -618,6 +626,7 @@ CREATE POLICY audit_log_insert_policy ON audit_log FOR INSERT
     WITH CHECK (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)));
 
 -- Existing tenant tables now fail closed, while trusted Platform operations are explicit.
+-- +goose StatementBegin
 DO $$
 DECLARE
     tenant_table TEXT;
@@ -643,6 +652,7 @@ BEGIN
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', tenant_table);
     END LOOP;
 END $$;
+-- +goose StatementEnd
 
 ALTER TABLE entity FORCE ROW LEVEL SECURITY;
 ALTER TABLE network FORCE ROW LEVEL SECURITY;
@@ -718,6 +728,7 @@ DROP POLICY IF EXISTS location_tenant_policy ON location;
 ALTER TABLE location NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE location DISABLE ROW LEVEL SECURITY;
 
+-- +goose StatementBegin
 DO $$
 DECLARE
     tenant_table TEXT;
@@ -743,6 +754,7 @@ BEGIN
         );
     END LOOP;
 END $$;
+-- +goose StatementEnd
 
 DROP TABLE IF EXISTS audit_log CASCADE;
 DROP FUNCTION IF EXISTS reject_audit_log_mutation();

@@ -2,6 +2,7 @@
 -- app_runtime is a generic NOLOGIN capability role. Deployment creates a
 -- separate LOGIN role and grants it membership; the application never uses the
 -- bootstrap/migration login.
+-- +goose StatementBegin
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_runtime') THEN
@@ -10,6 +11,7 @@ BEGIN
     END IF;
 END
 $$;
+-- +goose StatementEnd
 
 ALTER ROLE app_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE
     NOINHERIT NOREPLICATION NOBYPASSRLS;
@@ -28,6 +30,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT EXECUTE ON FUNCTIONS TO app_runtime;
 
 -- Goose metadata is owned and used only by the bootstrap migration process.
+-- +goose StatementBegin
 DO $$
 BEGIN
     IF to_regclass('public.goose_db_version') IS NOT NULL THEN
@@ -38,6 +41,7 @@ BEGIN
     END IF;
 END
 $$;
+-- +goose StatementEnd
 
 -- Hostname resolution runs before tenant context exists. This definer-owned,
 -- security-barrier view exposes only active public routing fields; all direct

@@ -127,6 +127,7 @@ ALTER TABLE role_assignment
         expires_at IS NULL OR expires_at > assigned_at
     );
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION validate_role_permission_scope()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -150,10 +151,12 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+-- +goose StatementEnd
 CREATE TRIGGER role_permission_scope_validate
 BEFORE INSERT OR UPDATE ON role_permission
 FOR EACH ROW EXECUTE FUNCTION validate_role_permission_scope();
 
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION validate_platform_role_permission_scope()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -169,6 +172,7 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+-- +goose StatementEnd
 CREATE TRIGGER platform_role_permission_scope_validate
 BEFORE INSERT OR UPDATE ON platform_role_permission
 FOR EACH ROW EXECUTE FUNCTION validate_platform_role_permission_scope();
@@ -267,6 +271,7 @@ ALTER TABLE platform_role_assignment FORCE ROW LEVEL SECURITY;
 
 -- One capability check for Platform, Network, and Site middleware. Explicit
 -- denies override grants. RLS ensures non-Platform callers can check only self.
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION account_has_capability(
     candidate_account_id BIGINT,
     candidate_permission_key VARCHAR,
@@ -331,6 +336,7 @@ BEGIN
     RETURN COALESCE(tenant_granted, FALSE) AND NOT COALESCE(tenant_denied, FALSE);
 END;
 $$;
+-- +goose StatementEnd
 
 -- +goose Down
 SELECT set_config('app.is_platform_admin', 'true', true);

@@ -7,6 +7,7 @@
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
 -- Universal updated_at trigger function
+-- +goose StatementBegin
 CREATE OR REPLACE FUNCTION update_timestamp()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -14,6 +15,7 @@ BEGIN
    RETURN NEW;
 END;
 $$ language 'plpgsql';
+-- +goose StatementEnd
 
 -- 1. entity (universal supertype; BIGINT identity)
 CREATE TABLE entity (

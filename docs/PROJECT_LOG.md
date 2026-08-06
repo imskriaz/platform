@@ -15,17 +15,22 @@ status: draft
 > The Phase 1 foundation completed the namespace migration consistently across
 > Go, pnpm workspaces, environment variables, containers, and documentation.
 
-Repo: `D:\Tools\platform`  •  Backing data root: `D:\Tools\data`  •  Tooling: `D:\Tools\*.cmd`
+Repo: `D:\platform`  •  Backing data root: `D:\tools\data`  •  Tooling: `D:\tools\alumnicommons\*.ps1`  (`D:\Tools\...` paths in older entries are historical Docker-era references)
 
 ---
 
 ## 0. Status (current)
 
-- Docker Desktop running (engine v29.6.2, WSL2, data on D: via `CustomWslDistroDir`).
-- 4 backing services up & healthy: `alumnicommons-postgres` (postgis:16-3.4), `alumnicommons-valkey`, `alumnicommons-minio`, `alumnicommons-centrifugo`.
-- `docker` CLI NOT on PATH in fresh shells → use full path `C:\Program Files\Docker\Docker\resources\bin\docker.exe`.
-- Toolchain: `go1.26.5`, `node v24.18.0`, `pnpm 11.20.0`. No host `psql` (use `docker exec alumnicommons-postgres psql`).
-- Phase B (DNS + proxy + site_domain-driven tenancy): CORE DONE. `localhost` path fully working (Caddy:80 → API:8080 + Web:3000). `*.localhost` wildcard pending a one-time UAC (run `D:\Tools\start-dns.cmd`).
+- **Dockerless Windows stack (implemented 2026-08-06)**: repo at `D:\platform`; no Docker required.
+- PostgreSQL **18.4** native (service `GAPPostgreSQL18`, data `D:\PostgreSQL\data`, loopback `trust` auth — dev machine only). Database `alumnicommons_platform`; migrations **00001–00011** applied; seeds applied (3 networks, 3 sites, 4 site_domain rows).
+- Roles per the compose contract: `alumnicommons_bootstrap` (superuser, migrations only), `alumnicommons` (runtime login, member of `app_runtime`).
+- Cache: **Memurai Developer 4.1.2** on :6379 (Valkey has no Windows build; legacy Redis 3.0.504 removed). Data dir `D:\tools\data\valkey`.
+- MinIO (:9000 API, :9001 console), Centrifugo **5.4.9** (:8000), Caddy **2.11.4** (:8088, `local_certs`, multi-tenant `*.localhost`) run as host processes.
+- Tenant DNS: hosts-file entries (`site1.net1.localhost`, `alpha.localhost`, `beta.localhost`) replace the dnsmasq container.
+- PostGIS: **skipped by decision** — no application code uses it; the app database needs only `pg_trgm`. The elevated phase installs it add-only when re-run without `-SkipPostGIS`.
+- Tooling: `D:\tools\alumnicommons\` (`start-infra.ps1`, `stop-infra.ps1`, `status-infra.ps1`, `elevate-infra.ps1`, `Caddyfile.local`, `README.md`).
+- Toolchain: `go1.26.5`, `node v24.18.0`, `pnpm 11.20.0`; host `psql` at `D:\PostgreSQL\18\bin\psql.exe`.
+- Historical: sections 1–5 up to W04 describe the earlier Docker-based bootstrap (`D:\Tools\platform`, UUID schema, Next 15); superseded by the dockerless stack, the BIGINT schema, and W05.
 
 ## 1. Documented request flow (the structure to implement)
 
@@ -40,17 +45,21 @@ Admin Domains page CRUDs `site_domain`; middleware reads it live → admin can c
 
 | Item | Value |
 |---|---|
-| Repo root | `D:\Tools\platform` |
-| Compose | `infrastructure/compose/docker-compose.yml` |
-| Postgres | `localhost:5432`, user `alumnicommons`, pass `alumnicommons_password`, db `alumnicommons_platform` |
-| API env | `DATABASE_URL=postgres://alumnicommons:alumnicommons_password@localhost:5432/alumnicommons_platform?sslmode=disable` • `API_PORT=8080` |
-| Web | `apps/web` • `pnpm dev` (port 3000, bound 0.0.0.0 for Caddy reachability) |
+| Repo root | `D:\platform` |
+| Compose (canonical, unused on this host) | `infrastructure/compose/docker-compose.yml` |
+| Postgres | `localhost:5432`, runtime user `alumnicommons`, db `alumnicommons_platform`; secrets in `.env` (bootstrap user `alumnicommons_bootstrap` owns migrations) |
+| API env | `DATABASE_URL` / `MIGRATION_DATABASE_URL` from `.env` • `API_PORT=8080` |
+| Web | `apps/web` • `pnpm dev` (`WEB_PORT=80`) |
 | API dir | `services/api` • `go run ./cmd/api` |
-| DNS (dev) | Windows adapter DNS = 127.0.0.1 (dnsmasq container `alumnicommons-dns`) |
-| Proxy | Caddy container `alumnicommons-proxy` :80 |
+| Cache | Memurai Developer on :6379 (Valkey substitute) |
+| Object storage | MinIO on :9000 (console :9001) |
+| Realtime | Centrifugo on :8000 (config `infrastructure/centrifugo/config.json` + env secrets) |
+| Proxy | host Caddy on :8088 using `D:\tools\alumnicommons\Caddyfile.local` |
+| DNS (dev) | hosts-file entries for tenant `*.localhost` domains |
 | Sample hostnames | `site1.net1.localhost`(net1/site1), `alpha.localhost`(net2/site2), `beta.localhost`(net3/site3) |
 
-Fixed UUIDs (seed): networks `…000001/2/3`; sites `…000011/12/13`; first user `1111…1111`.
+Identifiers are BIGINT (seed: networks 1/2/3, sites 11/12/13); the UUID values
+quoted in W04 belong to the historical Docker-era schema.
 
 ## 3. Known issues / TODO
 
@@ -99,3 +108,20 @@ Fixed UUIDs (seed): networks `…000001/2/3`; sites `…000011/12/13`; first use
 - **`*.localhost` wildcard = pending one-time UAC**: Windows does NOT resolve `*.localhost` natively (Resolve-DnsName/ping fail). dnsmasq must bind host :53 → ICS must be stopped → admin. `D:\Tools\start-dns.cmd` (self-elevating, hardened, image cached) does: stop ICS → `compose up -d dns proxy` → set adapter DNS 127.0.0.1 → flushdns. `stop-dns.cmd` reverts. Run once to enable `site1.net1.localhost` etc.
 - Created `D:\Tools\start-dns.cmd` + `D:\Tools\stop-dns.cmd` (canonical bring-up/revert; the earlier `fix-dns.cmd`/`restore-dns.cmd` are DNS-only helpers).
 - Status: ✅ Core done (localhost path end-to-end). 🚧 `*.localhost` wildcard = run `start-dns.cmd` (UAC).
+
+### W05 — Dockerless stack cutover + stack-doc revision (2026-08-06)
+
+- Repo imported to `D:\platform` (`main`, LF-normalized; repo-local `core.autocrlf=false`).
+- Goose v3.26.0 does not split `$$`-quoted PL/pgSQL without markers → added
+  `-- +goose StatementBegin/End` around 16 blocks across 6 migrations; all 11
+  migrations verified on a scratch database, then applied to `alumnicommons_platform`.
+- `seed_local_domains.sql` fixed to supply `network_id` (NOT NULL since 00005).
+- Provisioned roles/database/`pg_trgm`; seeds applied idempotently.
+- MinIO / Centrifugo / Caddy run as host processes; health-checked (200/308).
+- Legacy Redis 3.0.504 removed; **Memurai Developer 4.1.2** installed (service
+  `Memurai`, data `D:\tools\data\valkey`).
+- PostGIS bundle merge **skipped by decision** (`elevate-infra.ps1 -SkipPostGIS`);
+  tenant hosts entries applied (`site1.net1.localhost`, `alpha.localhost`, `beta.localhost`).
+- Docs revised: 07 Search row (PostGIS = approved, unused), 10 Local development
+  topologies, README dockerless pointer, this log.
+- Status: ✅ Done. Runbook: `D:\tools\alumnicommons\README.md`.

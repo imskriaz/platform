@@ -29,7 +29,7 @@ export type AdminContext = components['schemas']['AdminContext'];
 
 const API_BASE = typeof window !== 'undefined'
   ? (process.env.NEXT_PUBLIC_API_URL || '')
-  : 'http://localhost:8080';
+  : (process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`);
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`, {
