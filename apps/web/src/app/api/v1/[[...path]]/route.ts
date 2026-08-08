@@ -12,6 +12,9 @@ export const dynamic = 'force-dynamic';
 const apiInternalUrl =
   process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`;
 
+// A hung upstream must not pin the route handler forever.
+const UPSTREAM_TIMEOUT_MS = 15_000;
+
 const HOP_BY_HOP = new Set([
   'connection',
   'keep-alive',
@@ -37,17 +40,34 @@ async function proxy(
   });
   // The tenancy contract: tenant identity comes from the verified request Host.
   headers['host'] = request.headers.get('host') ?? 'localhost';
+  // The API rate-limits by client IP; forward the edge-supplied chain so the
+  // Next server does not become the single apparent client.
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  if (forwardedFor) headers['x-forwarded-for'] = forwardedFor;
+  headers['x-forwarded-proto'] = new URL(request.url).protocol.replace(':', '');
 
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const body = hasBody ? Buffer.from(await request.arrayBuffer()) : null;
   if (body) headers['content-length'] = String(body.length);
 
-  const upstream = await new Promise<IncomingMessage>((resolve, reject) => {
-    const req = httpRequest(target, { method: request.method, headers }, resolve);
-    req.on('error', reject);
-    if (body) req.write(body);
-    req.end();
-  });
+  let upstream: IncomingMessage;
+  try {
+    upstream = await new Promise<IncomingMessage>((resolve, reject) => {
+      const req = httpRequest(
+        target,
+        { method: request.method, headers, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) },
+        resolve,
+      );
+      req.on('error', reject);
+      if (body) req.write(body);
+      req.end();
+    });
+  } catch {
+    return NextResponse.json(
+      { error: { code: 'upstream_unavailable', message: 'The application service is temporarily unavailable.' } },
+      { status: 502 },
+    );
+  }
 
   const responseHeaders = new Headers();
   for (const [key, value] of Object.entries(upstream.headers)) {
@@ -60,6 +80,16 @@ async function proxy(
       continue;
     }
     responseHeaders.set(key, Array.isArray(value) ? value.join(', ') : value);
+  }
+
+  // 204/304 responses must not carry a body; drain the upstream and return none.
+  if (upstream.statusCode === 204 || upstream.statusCode === 304) {
+    upstream.resume();
+    return new NextResponse(null, {
+      status: upstream.statusCode,
+      statusText: upstream.statusMessage,
+      headers: responseHeaders,
+    });
   }
 
   const stream = new ReadableStream<Uint8Array>({

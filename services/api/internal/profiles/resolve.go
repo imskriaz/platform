@@ -46,6 +46,8 @@ func ResolveSchema(platform SchemaDTO, network *SchemaDTO, policies []FieldPolic
 			return ResolvedSchemaDTO{}, fmt.Errorf("%w: resolved Network schema must be active and scoped", ErrInvalidDraft)
 		}
 		resolved.NetworkBindingID = network.BindingID
+		resolved.NetworkSchemaKey = network.SchemaKey
+		resolved.NetworkSchemaName = network.Name
 		resolved.NetworkID = network.NetworkID
 		resolved.Version += fmt.Sprintf(";network:%d", network.Version)
 		resolved.Presentation = mergePresentation(resolved.Presentation, network.Presentation)

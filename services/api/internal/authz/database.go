@@ -93,13 +93,14 @@ func sessionFitsTenant(principal Principal, tenant tenancy.TenantContext) bool {
 }
 
 func loadPlatformPermissions(ctx context.Context, tx pgx.Tx, principal *Principal) error {
-	rows, err := tx.Query(ctx, `SELECT COALESCE(prp.permission_key, ''), COALESCE(prp.is_grant, false)
-		FROM platform_role_assignment pra
-		JOIN platform_role pr ON pr.id = pra.role_id
-		LEFT JOIN platform_role_permission prp ON prp.role_id = pr.id
-		WHERE pra.account_id = $1::bigint
-		  AND pra.assigned_at <= NOW()
-		  AND (pra.expires_at IS NULL OR pra.expires_at > NOW())`, principal.AccountID)
+	rows, err := tx.Query(ctx, `SELECT COALESCE(rp.permission_key, ''), COALESCE(rp.is_grant, false)
+		FROM role_assignment ra
+		JOIN role r ON r.id = ra.role_id AND r.scope_type = 'platform'
+		LEFT JOIN role_permission rp ON rp.role_id = r.id
+		WHERE ra.account_id = $1::bigint
+		  AND ra.membership_id IS NULL
+		  AND ra.assigned_at <= NOW()
+		  AND (ra.expires_at IS NULL OR ra.expires_at > NOW())`, principal.AccountID)
 	if err != nil {
 		return fmt.Errorf("%w: load Platform permissions: %v", ErrAuthUnavailable, err)
 	}
@@ -120,6 +121,13 @@ func loadPlatformPermissions(ctx context.Context, tx pgx.Tx, principal *Principa
 }
 
 func loadTenantPermissions(ctx context.Context, tx pgx.Tx, tenant tenancy.TenantContext, principal *Principal) error {
+	// The user access level derives from membership itself; roles only elevate.
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM membership
+		WHERE account_id = $1::bigint AND network_id = $2::bigint AND status = 'active'
+	)`, principal.AccountID, tenant.NetworkID).Scan(&principal.MemberAccess); err != nil {
+		return fmt.Errorf("%w: validate membership: %v", ErrAuthUnavailable, err)
+	}
 	rows, err := tx.Query(ctx, `SELECT r.scope_type, COALESCE(r.site_id::text, ''),
 		COALESCE(rp.permission_key, ''), COALESCE(rp.is_grant, false)
 		FROM role_assignment ra

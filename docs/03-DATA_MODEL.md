@@ -1,208 +1,104 @@
 ---
 type: Data Model Reference
 title: AlumniCommons Data Model
-description: Conceptual relational domains, entity relationships, dynamic-content model, indexing strategy, and projections.
+description: Conceptual relational domains, the meta extension model, access levels, indexing strategy, and projections.
 resource: ../services/api/db/migrations/
 tags: [database, postgresql, migrations, sqlc, rls, schema]
 status: active
+stale_after: 2026-11-08
 ---
 
 # Data Model
 
-> Forward PostgreSQL migrations in [`services/api/db/migrations`](../services/api/db/migrations/) and generated sqlc contracts are the only schema authority. This document explains concepts without duplicating an executable schema. The current verified runtime shape after migration 00010 is 52 tables with forced RLS on all 52.
+> The consolidated baseline migration [`00001_schema.sql`](../services/api/db/migrations/00001_schema.sql) and the generated sqlc contracts are the only schema authority. This document explains concepts without duplicating executable DDL. The current verified runtime shape is **44 application tables, all with row level security enabled and forced**.
 
 ## Overview
 
-AlumniCommons uses a **dynamic data model** where features like events, jobs, and courses are configured types rather than separate tables. This keeps the schema stable while allowing admin-configured features.
+AlumniCommons uses a **dynamic data model**: features like events, jobs, and courses are configured types, not new tables. The schema is designed for a ten-year horizon under two constraints — performance and reliability — so flexibility lives in exactly one principled extension point instead of scattered one-off tables.
 
 ## Mandatory Storage Rules
 
 - Each mutable business fact has one authoritative table and column.
 - Denormalized search, analytics, feed, rank, and reporting records are rebuildable projections with a documented source.
 - Any value used for filtering, joining, sorting, permissions, uniqueness, aggregation, reporting, retention, or indexing uses a typed column.
-- JSONB is limited to opaque whole-payload storage such as an immutable event body or a versioned block configuration that is not queried by internal keys.
+- JSONB is limited to opaque whole-payload storage such as a versioned block configuration that is not queried by internal keys.
 - Important queries require representative `EXPLAIN (ANALYZE, BUFFERS)` evidence and purpose-built indexes; unused or overlapping indexes are removed.
 - Schema changes remove replaced tables, columns, indexes, policies, and triggers after verification. The database does not retain compatibility structures.
 
-## Table Groups
+## The Meta Model (WordPress approach, performance-engineered)
 
-### 1. Platform & Tenancy
+WordPress-class extensibility comes from four cooperating concepts, with the two classic WordPress performance traps designed out (all-TEXT meta values and unindexed meta lookups):
 
-| Table | Purpose |
-|-------|---------|
-| `network` | Top-level tenant. Security boundary. Subscription holder. |
-| `site` | Branded portal within a network. Theme via dynamic fields. |
-| `site_domain` | Hostname routing. DNS handled externally. |
-| `entity` | Universal identity for all addressable objects. |
-| `type_def` | Tenant-defined subtypes (event, job, course, etc.). |
-| `relation_type` | Definitions for dynamic relationships. |
-| `entity_link` | Universal relationship instances. |
+| Concept | Table(s) | WordPress analog | Performance design |
+|---|---|---|---|
+| Universal identity | `entity` | `wp_posts` id space | Every addressable object shares one BIGINT id sequence; `kind` discriminates; `(network_id, kind, id)` index |
+| Configured types | `type_def` | registered post types | Network-defined kinds (`article`, `event`, `job`, `course`, …) linked to a schema |
+| Typed fields | `schema_def`, `field_def`, `profile_section_def` | field registry | Versioned schemas; fields carry type, validation, and presentation metadata |
+| Typed values | `entity_field_value` | `wp_postmeta` | **Typed columns** (`value_string/number/boolean/timestamp/opaque`) with a one-value CHECK — not all-TEXT; unique `(subject, field, ordinal)`; `(network_id, field_def_id, id)` index |
 
-### 2. Identity & Access
+A future feature (events, jobs, courses, skills) is `type_def` + `field_def` configuration plus `entity_field_value` rows — no new tables.
 
-| Table | Purpose |
-|-------|---------|
-| `app_user` | Global human account. |
-| `user_identity` | Verified email/phone/WhatsApp. |
-| `auth_challenge` | OTP, magic-link, verification challenges. |
-| `auth_session` | Browser/mobile login sessions. |
-| `refresh_token` | Rotating refresh tokens. |
-| `space` | Organizations, communities, teams, groups. |
-| `membership` | User membership in network/space. |
-| `role` | Roles at network or space scope. |
-| `role_permission` | Permission grants by stable key. |
-| `role_assignment` | Time-limited role assignments. |
+Additional WordPress-pattern stores, each with the same typed/indexed treatment:
 
-### 3. Dynamic Content
+| Table | WordPress analog | Notes |
+|---|---|---|
+| `setting` | `wp_options` / `wp_sitemeta` | One scoped settings store (`platform`/`network`/`site`); keys relational, values opaque config payloads; admin-edited via `/admin` |
+| `term` + `entity_term` | `wp_terms` / `wp_term_relationships` | One hierarchical taxonomy serves tags, categories, and skills |
+| `navigation`, `navigation_item` | nav menus | Per-Site menus with hierarchy |
+| `site_theme_config` | theme mods | Versioned token/template payloads per Site |
+| `site_redirect` | redirects | Per-Site path rules |
+| `asset` | media library | Object-storage metadata |
+| `post_revision` | revisions | Immutable content snapshots |
+| `content_comment` | comments | Moderation states with scope index |
 
-| Table | Purpose |
-|-------|---------|
-| `schema_def` | Versioned dynamic schemas. |
-| `field_def` | Typed field definitions. |
-| `entity_field_value` | Typed EAV store for dynamic values. |
-| `post` | Universal content (articles, events, jobs, etc.). |
-| `term` | Hierarchical options/topics/tags. |
-| `page_block` | Page-builder tree nodes. |
-| `form_submission` | Non-publishable submissions. |
-| `schedule` | Reusable schedules (events, lessons, etc.). |
+## Access Levels and the Unified Role Model
 
-### 4. Workflow
+Four access levels, one role model:
 
-| Table | Purpose |
-|-------|---------|
-| `workflow_def` | Workflow definitions (approvals, automation). |
-| `workflow_state` | Explicit states with metadata. |
-| `workflow_transition` | Allowed state transitions. |
-| `workflow_instance` | Runtime workflow for one subject. |
+| Level | Storage | Meaning |
+|---|---|---|
+| **guest** | — (no row) | Anonymous visitor; public reads only |
+| **user** | `membership` row | Active member of the resolved Network; member-level actions (form submissions, own profile) require membership, not a role |
+| **moderator** | `role_assignment` | Seeded per-Network `moderator` role (`cms.moderate`, `cms.content.read`, `admin.dashboard.read`) |
+| **admin** | `role_assignment` | `network_administrator` / `site_administrator` / `platform_administrator` system roles |
 
-### 5. Storage & Search
+One RBAC serves every scope — `role` (`scope_type` = platform/network/site/space), `role_permission`, `role_assignment`. Platform roles have `network_id NULL` and are invisible to tenant transactions; tenant assignments hang off the root membership so the Network boundary is structural. `permission_catalog` is the single capability registry, and `account_has_capability()` evaluates grants with deny precedence.
 
-| Table | Purpose |
-|-------|---------|
-| `location` | Normalized addresses (PostGIS). |
-| `entity_location` | Labeled address attachments. |
-| `asset` | Object-store file metadata. |
-| `search_document` | Rebuildable search projection. |
+## Table Groups (44 tables)
 
-### 6. Social & Messaging
+### 1. Core tenancy (4)
+`entity`, `network`, `site`, `site_domain` — compound `(network_id, entity_id)` ownership keys make cross-Network pairings impossible; one-primary-domain partial unique per Site.
 
-| Table | Purpose |
-|-------|---------|
-| `activity` | User-facing activity feed items. |
-| `thread` | Conversation containers. |
-| `thread_member` | Thread membership + read cursor. |
-| `message` | Persisted messages. |
-| `notification` | Recipient-specific notifications. |
-| `device_token` | Push notification tokens. |
+### 2. Identity & sessions (4)
+`account` (global; unique lower(username)), `user_identity`, `auth_challenge` (latest-active partial index), `auth_session` (opaque SHA-256 token hashes, one scope per session, scope CHECK constraint).
 
-### 7. Commerce
+### 3. RBAC & membership (6)
+`permission_catalog`, `role`, `role_permission`, `space`, `membership` (one root per Account per Network; unique lower(member_slug) per Network; active-probe index), `role_assignment` (platform assignments carry no membership; composite FKs block cross-Network grants; scope validation triggers).
 
-| Table | Purpose |
-|-------|---------|
-| `offer` | Purchasable/promotional offers. |
-| `inventory_balance` | Stock/capacity per offer. |
-| `cart` | Active user carts. |
-| `cart_item` | Cart line items. |
-| `commerce_order` | Immutable order headers. |
-| `commerce_order_item` | Immutable order lines. |
-| `order_address_snapshot` | Immutable address copies. |
-| `payment` | Payment/refund records. |
-| `subscription` | Recurring billing contracts. |
-| `entitlement_grant` | Access/limit benefits. |
-| `credential` | Cards, tickets, certificates. |
+### 4. Dynamic engine & meta store (5)
+`schema_def`, `profile_section_def`, `field_def`, `type_def`, `entity_field_value`.
 
-### 8. Operations
+### 5. Profile system (7)
+`profile_schema_binding` (Platform base → Network extension, trigger-validated), `profile_section_policy`, `profile_field_policy`, `profile_field_visibility_option` (relational visibility sets with deferred constraint triggers), `profile_completion_rule`, `person_profile_value` (owner-only facts), `network_profile_value` (per-Network visibility projection; membership-validated). **Privacy boundary:** the person store is owner-only; the Network projection is the only tenant/public source.
 
-| Table | Purpose |
-|-------|---------|
-| `point_ledger` | Append-only point movements. |
-| `user_rank` | Rebuildable rank projection. |
-| `metric_daily` | Daily aggregates for reports. |
-| `action_run` | Tool/AI execution audit. |
-| `audit_log` | Compliance audit trail. |
-| `outbox_event` | Transactional domain events. |
-| `idempotency_record` | Deduplication records. |
-| `provider_webhook_event` | External webhook inbox. |
+### 6. CMS (8)
+`post`, `post_revision`, `page_block`, `content_comment`, `navigation`, `navigation_item`, `site_theme_config`, `site_redirect`.
 
-## Key Relationships
+### 7. Taxonomy & media (3)
+`term`, `entity_term`, `asset`.
 
-```
-network (1) ──── (many) site
-network (1) ──── (many) app_user (via membership)
-network (1) ──── (many) post
-network (1) ──── (many) space
+### 8. Forms (1)
+`form_submission` — an entity subtype (`kind='form_submission'`); answers live in `entity_field_value` keyed by the submission entity and typed by the form's configured schema.
 
-site (1) ──── (many) site_domain
-site (1) ──── (many) post (where site context matters)
+### 9. Operations (6)
+`setting`, `module_catalog` (signature-pinned), `module_installation`, `audit_log` (append-only trigger rejects mutation), `outbox_event` (durable SKIP LOCKED dispatch with retry/backoff), `search_document` (rebuildable FTS projection, GIN-indexed).
 
-app_user (1) ──── (many) membership
-app_user (1) ──── (many) user_identity
+## Projections and Event Flow
 
-post (1) ──── (many) entity_field_value
-post (1) ──── (many) entity_link (as source or target)
+`search_document` is the only read model and is rebuildable from `post`. Mutations emit `outbox_event` rows **in the same transaction** as the state change; the worker claims per Network with `SKIP LOCKED`, dispatches to registered handlers (`post.upserted` → search projection), and retries with exponential backoff. A projection handler deletes the row when the source post vanishes, so the index never serves phantom content.
 
-entity (1) ──── (1) post | space | app_user | asset | ...
-```
+## Roles, Runtime Boundary, and Pre-Tenant Views
 
-## Dynamic Content Model
-
-### How Features Are Configured
-
-Instead of dedicated tables for events, jobs, courses:
-
-```
-1. Create type_def: "job_listing"
-2. Create schema_def: "Job Schema v1"
-3. Create field_def entries:
-   - title (text, required)
-   - company (text, required)
-   - salary_min (number)
-   - salary_max (number)
-   - location (location)
-   - remote (boolean)
-4. Create post with type = "job_listing"
-5. Store values in entity_field_value
-```
-
-### Example: Job Application
-
-```
-User applies to job:
-1. Create entity_link:
-   - source: user entity
-   - target: job post entity
-   - relation_type: "applied_to"
-2. Create form_submission:
-   - Resume, cover letter answers
-3. Create workflow_instance:
-   - States: submitted → reviewed → interview → offer/hired/rejected
-```
-
-## JSONB Policy
-
-**Use typed columns for:**
-- Values that are filtered, sorted, or joined
-- Values that are validated or authorized
-- Values used in reports
-
-**JSONB only for:**
-- Outbox event payloads (opaque)
-- Webhook evidence (opaque)
-- Audit before/after snapshots (opaque)
-
-## Indexing Strategy
-
-| Query Pattern | Index |
-|---------------|-------|
-| Network-scoped queries | `(network_id, ...)` |
-| Platform-wide time reports | `(created_at, network_id)` |
-| Site content | `(site_id, type_id, status)` |
-| User activity | `(network_id, user_id, created_at)` |
-| Search | GIN on `search_document` |
-
-## Projections (Rebuildable)
-
-These tables can be rebuilt from source data:
-- `search_document` - from posts, users, spaces
-- `user_rank` - from point_ledger
-- `metric_daily` - from outbox_events + reconciliation
+- Migrations run as the bootstrap owner; the application connects through a separate non-superuser LOGIN role holding only the `app_runtime` NOLOGIN capability role (no schema ownership, no RLS bypass).
+- Every application table has RLS **enabled and forced**; tenant transactions set `app.network_id`/`app.site_id`/`app.account_id` via `set_config` inside the transaction.
+- Hostname resolution and outbox dispatch run before tenant context exists through two definer-owned security-barrier views (`active_site_domain_resolution`, `active_network_dispatch_scope`) that expose only routing/dispatch fields.

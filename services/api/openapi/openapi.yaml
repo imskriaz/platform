@@ -832,12 +832,90 @@ components:
       properties:
         platform_binding_id: {type: string}
         network_binding_id: {type: string}
+        network_schema_key: {type: string}
+        network_schema_name: {type: string}
         network_id: {type: string}
         site_id: {type: string}
         version: {type: string}
         presentation: {$ref: '#/components/schemas/ProfilePresentation'}
         sections: {type: array, items: {$ref: '#/components/schemas/ProfileSection'}}
         fields: {type: array, items: {$ref: '#/components/schemas/ProfileField'}}
+      additionalProperties: false
+    ProfileSchema:
+      type: object
+      required: [scope, schema_key, name, version, status, is_system, presentation, sections, fields, updated_at]
+      properties:
+        binding_id: {type: string}
+        schema_id: {type: string}
+        scope: {type: string, enum: [platform, network, site]}
+        network_id: {type: string}
+        schema_key: {type: string}
+        name: {type: string}
+        description: {type: string}
+        version: {type: integer}
+        status: {type: string}
+        is_system: {type: boolean}
+        presentation: {$ref: '#/components/schemas/ProfilePresentation'}
+        sections: {type: array, items: {$ref: '#/components/schemas/ProfileSection'}}
+        fields: {type: array, items: {$ref: '#/components/schemas/ProfileField'}}
+        published_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+      additionalProperties: false
+    ProfileFieldPolicy:
+      type: object
+      required: [field_key, hidden, allowed_visibility, locked]
+      properties:
+        field_id: {type: string}
+        field_key: {type: string}
+        label_override: {type: string}
+        help_text_override: {type: string}
+        sort_order_override: {type: integer}
+        hidden: {type: boolean}
+        required_override: {type: boolean}
+        member_editable_override: {type: boolean}
+        allowed_visibility: {type: array, items: {type: string, enum: [public, network, private]}}
+        default_visibility: {type: string, enum: [public, network, private]}
+        locked: {type: boolean}
+      additionalProperties: false
+    ProfileCompletionRule:
+      type: object
+      required: [field_key, weight, required]
+      properties:
+        field_id: {type: string}
+        field_key: {type: string}
+        weight: {type: integer}
+        required: {type: boolean}
+      additionalProperties: false
+    ProfileSectionInput:
+      type: object
+      required: [key, label, sort_order]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        description: {type: string}
+        icon_key: {type: string}
+        sort_order: {type: integer}
+      additionalProperties: false
+    ProfileFieldInput:
+      type: object
+      required: [key, label, type, group_key, sort_order, is_required, is_unique, is_searchable, is_repeatable, is_filterable, is_sensitive, is_member_editable, default_visibility]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        type: {type: string}
+        group_key: {type: string}
+        help_text: {type: string}
+        sort_order: {type: integer}
+        is_required: {type: boolean}
+        is_unique: {type: boolean}
+        is_searchable: {type: boolean}
+        is_repeatable: {type: boolean}
+        is_filterable: {type: boolean}
+        is_sensitive: {type: boolean}
+        is_member_editable: {type: boolean}
+        default_visibility: {type: string, enum: [public, network, private]}
+        validation: {type: object, additionalProperties: true}
+        options: {type: array, items: {}}
       additionalProperties: false
     NetworkProfileDraftInput:
       type: object
@@ -847,17 +925,17 @@ components:
         name: {type: string}
         description: {type: string}
         presentation: {$ref: '#/components/schemas/ProfilePresentation'}
-        sections: {type: array, items: {type: object, additionalProperties: true}}
-        fields: {type: array, items: {type: object, additionalProperties: true}}
-        policies: {type: array, items: {type: object, additionalProperties: true}}
-        completion_rules: {type: array, items: {type: object, additionalProperties: true}}
+        sections: {type: array, items: {$ref: '#/components/schemas/ProfileSectionInput'}}
+        fields: {type: array, items: {$ref: '#/components/schemas/ProfileFieldInput'}}
+        policies: {type: array, items: {$ref: '#/components/schemas/ProfileFieldPolicy'}}
+        completion_rules: {type: array, items: {$ref: '#/components/schemas/ProfileCompletionRule'}}
         expected_updated_at: {type: string, format: date-time}
       additionalProperties: false
     NetworkProfileDraft:
       type: object
       required: [schema, policies, completion_rules]
       properties:
-        schema: {type: object, additionalProperties: true}
-        policies: {type: array, items: {type: object, additionalProperties: true}}
-        completion_rules: {type: array, items: {type: object, additionalProperties: true}}
+        schema: {$ref: '#/components/schemas/ProfileSchema'}
+        policies: {type: array, items: {$ref: '#/components/schemas/ProfileFieldPolicy'}}
+        completion_rules: {type: array, items: {$ref: '#/components/schemas/ProfileCompletionRule'}}
       additionalProperties: false

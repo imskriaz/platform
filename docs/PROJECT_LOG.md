@@ -22,7 +22,7 @@ Repo: `D:\platform`  •  Backing data root: `D:\tools\data`  •  Tooling: `D:\
 ## 0. Status (current)
 
 - **Dockerless Windows stack (implemented 2026-08-06)**: repo at `D:\platform`; no Docker required.
-- PostgreSQL **18.4** native (service `GAPPostgreSQL18`, data `D:\PostgreSQL\data`, loopback `trust` auth — dev machine only). Database `alumnicommons_platform`; migrations **00001–00011** applied; seeds applied (3 networks, 3 sites, 4 site_domain rows).
+- PostgreSQL **18.4** native (service `GAPPostgreSQL18`, data `D:\PostgreSQL\data`, loopback `trust` auth — dev machine only). Database `alumnicommons_platform`; consolidated baseline migration **00001_schema.sql** applied (replaces the 00001–00011 chain); seeds applied (3 networks, 5 sites, 6 site_domain rows).
 - Roles per the compose contract: `alumnicommons_bootstrap` (superuser, migrations only), `alumnicommons` (runtime login, member of `app_runtime`).
 - Cache: **Memurai Developer 4.1.2** on :6379 (Valkey has no Windows build; legacy Redis 3.0.504 removed). Data dir `D:\tools\data\valkey`.
 - MinIO (:9000 API, :9001 console), Centrifugo **5.4.9** (:8000), Caddy **2.11.4** (:8088, `local_certs`, multi-tenant `*.localhost`) run as host processes.
@@ -55,10 +55,10 @@ Admin Domains page CRUDs `site_domain`; middleware reads it live → admin can c
 | Object storage | MinIO on :9000 (console :9001) |
 | Realtime | Centrifugo on :8000 (config `infrastructure/centrifugo/config.json` + env secrets) |
 | Proxy | host Caddy on :8088 using `D:\tools\alumnicommons\Caddyfile.local` |
-| DNS (dev) | hosts-file entries for tenant `*.localhost` domains |
-| Sample hostnames | `site1.net1.localhost`(net1/site1), `alpha.localhost`(net2/site2), `beta.localhost`(net3/site3) |
+| DNS (dev) | hosts-file entries for local `*.localhost` testing; real tenant domains resolve publicly via Cloudflare |
+| Sample hostnames | `myn.tecnaa.org`(net1/site11 root), `new.tecnaa.org`(net1/site12), `myn.atebd.com`(net2/site21 root), `new.atebd.com`(net2/site22), `localhost`(net3/site31 platform landing) |
 
-Identifiers are BIGINT (seed: networks 1/2/3, sites 11/12/13); the UUID values
+Identifiers are BIGINT (seed: networks 1/2/3, sites 11/12/21/22/31); the UUID values
 quoted in W04 belong to the historical Docker-era schema.
 
 ## 3. Known issues / TODO
@@ -125,3 +125,101 @@ quoted in W04 belong to the historical Docker-era schema.
 - Docs revised: 07 Search row (PostGIS = approved, unused), 10 Local development
   topologies, README dockerless pointer, this log.
 - Status: ✅ Done. Runbook: `D:\tools\alumnicommons\README.md`.
+
+### W06 — Real tenant domains + reseed (TECNAA/ATEB) (2026-08-07)
+
+- **Domain plan (confirmed with user)**: TECNAA = TECN Alumni Association →
+  `myn.tecnaa.org` (member area, network root site) + `new.tecnaa.org` (public);
+  ATEB = Association of Textile Engineers, Bangladesh → `myn.atebd.com` (root) +
+  `new.atebd.com` (public). "n is for new" — legacy sites live elsewhere.
+  AlumniCommons gets its own platform domain (platform admin + landing only);
+  local fallback `localhost` → site 31.
+- **Session model constraint** (for the auth build): one platform-global
+  account/session; logging in on `myn.tecnaa.org` must carry to `new.tecnaa.org`
+  by scoping the session cookie to the network's registrable domain. No sync
+  jobs or cross-network replication — tenant resolution is one indexed
+  `site_domain` lookup per request and scales to hundreds of networks.
+- Fake demo networks/sites removed; `seed.sql` rewritten with the real structure
+  (networks 1 TECNAA / 2 ATEB / 3 AlumniCommons; sites 11/12, 21/22, 31);
+  `seed_local_domains.sql` maps the real hostnames. DB recreated, migrated
+  (v11), reseeded; verified via the `:80` proxy and the live Cloudflare chain
+  (`https://myn.atebd.com/api/v1/info` → ATEB Member Area).
+- Web fixes: `/api/v1/*` proxied by a Host-preserving route handler
+  (`apps/web/src/app/api/v1/[[...path]]/route.ts`; undici `fetch` overrides Host,
+  so `node:http` is used); `next.config` rewrite removed; `allowedDevOrigins`
+  covers the real domains (dev origin protection was 403-ing chunks + HMR
+  through the tunnel); `/members` → `/directory` and `/settings` →
+  `/settings/profile` index redirects; api-client server base URL from env.
+- Caddy: `auto_https disable_redirects` so `:80` belongs solely to the web
+  listener.
+- Tooling: detached-spawn launchers (`_lib.ps1`, `start-infra.ps1`,
+  `start-app.ps1`) so processes survive the invoking shell.
+- Status: ✅ Done.
+
+### W07 — Passwordless login (email OTP) + platform domain (2026-08-07)
+
+- Platform domain confirmed: `new.alumnicommons.com` → site 31 (landing + admin);
+  registered in `site_domain` (primary; `localhost` demoted to non-primary
+  fallback), `allowedDevOrigins`, and the seeds.
+- New `internal/authn` service: email OTP via `auth_challenge` (6-digit, 10-min
+  TTL, 5 attempts, single active challenge per identity, constant-time hash
+  compare) issuing opaque-token `auth_session` rows (SHA-256 hash at rest).
+  Scope rules: operator network (slug `alumnicommons`) + platform role →
+  platform session; otherwise a network session requires active membership.
+  Identity rows auto-provision from `account.email` and are marked verified on
+  first successful OTP.
+- Browser transport: `ac_session` HttpOnly cookie scoped to the network's
+  registrable domain (`.tecnaa.org` covers `myn.` + `new.`) — one sign-in per
+  network, no sync. `authz.OptionalBearer` accepts the cookie as a fallback for
+  the Authorization header. Endpoints: `POST /api/v1/auth/otp/request`,
+  `POST /api/v1/auth/otp/verify`, `POST /api/v1/auth/logout`,
+  `GET /api/v1/auth/session`.
+- Dev OTP delivery: `AUTH_OTP_DEV_ECHO=true` (`.env`, local only) returns the
+  code in the response until an email provider is configured.
+- Web: `/login` page (two-step email → code, tenant-aware, dev-code hint);
+  admin gate links to it; api-client hooks `useAuthSession` / `useRequestOtp` /
+  `useVerifyOtp` / `useLogout`; `ApiInfo` type corrected to the real contract.
+- Proxy route handler: 204/304 responses no longer stream a body (logout 500→204).
+- Verified end-to-end: TECNAA admin login on `myn.tecnaa.org` → session valid on
+  `new.tecnaa.org` (shared), invalid on `myn.atebd.com` (fail-closed); platform
+  admin login on `new.alumnicommons.com` → full platform capabilities; wrong
+  code 401, unknown email 404, logout revokes. `go test ./...` + `tsc` clean.
+- Status: ✅ Done.
+
+### W08 — Schema consolidation + production-path cutover (2026-08-08)
+- **Schema baseline**: migrations 00001–00011 replaced by one reviewed baseline
+  (`00001_schema.sql`, 44 application tables, all forced RLS). Dropped dead
+  structures (`refresh_token`, the unused 4-table workflow engine,
+  `location`/`entity_location` — absorbed by the meta model as `field_type
+  ='location'`); upgraded `entity_field_value` into the canonical typed meta
+  store (one-value CHECK, ordinal, unique subject+field+ordinal); added
+  `entity_term`, scoped `setting`, and `form_submission` as an entity subtype.
+- **Unified RBAC**: `platform_role*` merged into `role`/`role_permission`/
+  `role_assignment` (`scope_type='platform'`, membership-less assignments);
+  access levels guest (anonymous) → user (active membership) → moderator /
+  administrator (seeded roles incl. per-Network `moderator` + `cms.moderate`).
+  authn/authz rewired; platform admin login verified end-to-end.
+- **Backend cutover to real paths**: identity/content/workflows services now
+  execute only generated sqlc queries (dead generated queries deleted);
+  fabricated DTO data removed; `POST /forms/submissions` persists real rows
+  (member-level gate); `CreatePost` records the author and emits
+  `post.upserted` in-transaction; the outbox worker dispatches to the new
+  search projection (`search_document` upsert verified end-to-end).
+- **API hardening**: `/users` + `/members` require authentication; stable
+  error codes replace raw `err.Error()` leaks; `/pages` endpoint removed;
+  anonymous post lists return published content only.
+- **Member profile API**: `GET/PUT /api/v1/me/profile` (person facts +
+  Network projection with visibility enforcement) and
+  `GET /api/v1/members/{slug}`; `display_name`/`headline` stay on their
+  relational authorities; member edits write `audit_log` rows.
+- **Frontend cutover**: prototype home/CMS/simulator deleted (`components/
+  proto`, `imports/`, dead `Header`/`TenantSwitcher`); real home page;
+  admin dashboard bound to dashboard/audit/database APIs; profile builder
+  bound to draft/preview/publish; member profile + settings bound to the
+  member API. api-client: `ApiError` preserves status/code, 204 handled,
+  mutation invalidation can no longer be overridden by callers.
+- Verified: migrate+seed clean rebuild, `go test`/`vet`, sqlc/ogen/openapi-ts
+  regeneration diff-clean, web lint/tsc/production build, and live API smoke
+  (OTP login, capability-gated writes, outbox → projection, member profile
+  round-trip with privacy-rule rejection).
+- Status: ✅ Done.

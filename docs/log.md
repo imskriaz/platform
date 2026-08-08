@@ -1,10 +1,17 @@
 # AlumniCommons Knowledge Bundle Log
 
+## 2026-08-08 — Schema Consolidation and Production-Path Cutover
+
+* **Schema**: The 00001–00011 migration chain was consolidated into one reviewed baseline (44 application tables, all forced RLS). Dead structures were dropped (`refresh_token`, the unused workflow engine, `location`/`entity_location`); `entity_field_value` became the canonical typed meta store; `setting`, `entity_term`, and an entity-subtype `form_submission` were added.
+* **Access model**: One role model for all scopes (platform roles merged into `role` with `scope_type='platform'`). Access levels: guest (anonymous), user (active membership), moderator and administrator (seeded roles).
+* **Production paths**: Form submissions persist; post creation records authorship and emits an outbox event consumed by the search projection; fabricated DTO data was removed; member profile read/write APIs exist with privacy-rule enforcement; the admin overview, profile builder, member profile, and settings pages bind to live APIs; the prototype frontend surface was deleted.
+* **Data model doc**: [Data Model](03-DATA_MODEL.md) rewritten against the consolidated baseline.
+
 ## 2026-08-06 — Domain-Resolved Administration
 
 * **Single admin authority**: Removed the duplicate prototype admin and obsolete scope/ID browser routes. Verified domains now enter administration through `/admin`.
 * **Role resolution**: The API derives available Platform, Network, and Site scopes from the authenticated account and the Network/Site resolved from the hostname; browser URLs do not carry tenant identifiers.
-* **Task routes**: Admin work surfaces use stable slugs such as `/admin/pages`, `/admin/posts`, and `/admin/database`.
+* **Task routes**: Admin work surfaces live beneath `/admin`; currently implemented: the scoped overview and `/admin/database`.
 * **Database management**: Added a Platform-only, capability-gated, read-only PostgreSQL operational view with bounded catalog queries and forced-RLS evidence. Raw SQL and credentials remain prohibited.
 
 ## 2026-08-06 — Repository Documentation Migration

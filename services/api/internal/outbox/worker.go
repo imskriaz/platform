@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/dbgen"
+	"github.com/alumnicommons/platform/services/api/internal/tenancy"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -153,16 +154,7 @@ func (w *Worker) finish(ctx context.Context, event Event, dispatchErr error) err
 }
 
 func (w *Worker) withNetworkTx(ctx context.Context, networkID int64, fn func(*dbgen.Queries) error) error {
-	tx, err := w.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.network_id', $1, true)`, fmt.Sprint(networkID)); err != nil {
-		return err
-	}
-	if err := fn(dbgen.New(tx)); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return tenancy.ExecInNetworkTx(ctx, w.pool, networkID, func(tx pgx.Tx) error {
+		return fn(dbgen.New(tx))
+	})
 }

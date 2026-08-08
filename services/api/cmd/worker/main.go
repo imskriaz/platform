@@ -13,6 +13,7 @@ import (
 
 	"github.com/alumnicommons/platform/services/api/internal/observability"
 	"github.com/alumnicommons/platform/services/api/internal/outbox"
+	"github.com/alumnicommons/platform/services/api/internal/search"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -47,9 +48,13 @@ func main() {
 
 	hostname, _ := os.Hostname()
 	workerID := fmt.Sprintf("%s-%d", hostname, os.Getpid())
+	postProjection := search.NewPostProjection(pool)
+	router := outbox.Router{
+		outbox.EventPostUpserted: postProjection.Handle,
+	}
 	worker, err := outbox.NewWorker(
 		pool,
-		outbox.Router{},
+		router,
 		workerID,
 		envInt32("OUTBOX_BATCH_SIZE", 20),
 		envInt32("OUTBOX_MAX_RETRIES", 12),

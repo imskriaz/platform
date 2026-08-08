@@ -15,11 +15,15 @@ type Authenticator interface {
 
 // OptionalBearer keeps public routes anonymous when no Authorization header is
 // present, but never ignores malformed, invalid, revoked, or expired tokens.
+// Browser clients may carry the same opaque token in the ac_session cookie.
 func OptionalBearer(authenticator Authenticator) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		token, present, err := ParseBearerHeader(c.Get(fiber.HeaderAuthorization))
 		if err != nil {
 			return writeAuthError(c, err)
+		}
+		if !present {
+			token, present = TokenFromCookie(c)
 		}
 		if !present {
 			return c.Next()
@@ -47,6 +51,23 @@ func RequireAuthenticated() fiber.Handler {
 		principal, ok := PrincipalFromContext(c)
 		if !ok || !principal.Authenticated() {
 			return writeAuthError(c, ErrMissingCredentials)
+		}
+		return c.Next()
+	}
+}
+
+// RequireNetworkMember gates member-level actions (the user access level):
+// an authenticated account with an active membership in the resolved Network.
+// Moderator and administrator capabilities remain role-gated via
+// RequireCapability.
+func RequireNetworkMember() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		principal, ok := PrincipalFromContext(c)
+		if !ok || !principal.Authenticated() {
+			return writeAuthError(c, ErrMissingCredentials)
+		}
+		if !principal.MemberAccess && !principal.PlatformAccess {
+			return writeAuthError(c, ErrForbidden)
 		}
 		return c.Next()
 	}

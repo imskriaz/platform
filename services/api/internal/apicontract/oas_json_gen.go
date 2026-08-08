@@ -4471,9 +4471,9 @@ func (s *NetworkProfileDraft) Decode(d *jx.Decoder) error {
 		case "policies":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				s.Policies = make([]NetworkProfileDraftPoliciesItem, 0)
+				s.Policies = make([]ProfileFieldPolicy, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem NetworkProfileDraftPoliciesItem
+					var elem ProfileFieldPolicy
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
@@ -4489,9 +4489,9 @@ func (s *NetworkProfileDraft) Decode(d *jx.Decoder) error {
 		case "completion_rules":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				s.CompletionRules = make([]NetworkProfileDraftCompletionRulesItem, 0)
+				s.CompletionRules = make([]ProfileCompletionRule, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem NetworkProfileDraftCompletionRulesItem
+					var elem ProfileCompletionRule
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
@@ -4556,64 +4556,6 @@ func (s *NetworkProfileDraft) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NetworkProfileDraft) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftCompletionRulesItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftCompletionRulesItem) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftCompletionRulesItem from json.
-func (s *NetworkProfileDraftCompletionRulesItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftCompletionRulesItem to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftCompletionRulesItem")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftCompletionRulesItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftCompletionRulesItem) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -4753,9 +4695,9 @@ func (s *NetworkProfileDraftInput) Decode(d *jx.Decoder) error {
 		case "sections":
 			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
-				s.Sections = make([]NetworkProfileDraftInputSectionsItem, 0)
+				s.Sections = make([]ProfileSectionInput, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem NetworkProfileDraftInputSectionsItem
+					var elem ProfileSectionInput
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
@@ -4771,9 +4713,9 @@ func (s *NetworkProfileDraftInput) Decode(d *jx.Decoder) error {
 		case "fields":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				s.Fields = make([]NetworkProfileDraftInputFieldsItem, 0)
+				s.Fields = make([]ProfileFieldInput, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem NetworkProfileDraftInputFieldsItem
+					var elem ProfileFieldInput
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
@@ -4789,9 +4731,9 @@ func (s *NetworkProfileDraftInput) Decode(d *jx.Decoder) error {
 		case "policies":
 			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
-				s.Policies = make([]NetworkProfileDraftInputPoliciesItem, 0)
+				s.Policies = make([]ProfileFieldPolicy, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem NetworkProfileDraftInputPoliciesItem
+					var elem ProfileFieldPolicy
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
@@ -4807,9 +4749,9 @@ func (s *NetworkProfileDraftInput) Decode(d *jx.Decoder) error {
 		case "completion_rules":
 			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				s.CompletionRules = make([]NetworkProfileDraftInputCompletionRulesItem, 0)
+				s.CompletionRules = make([]ProfileCompletionRule, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem NetworkProfileDraftInputCompletionRulesItem
+					var elem ProfileCompletionRule
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
@@ -4885,354 +4827,6 @@ func (s *NetworkProfileDraftInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NetworkProfileDraftInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftInputCompletionRulesItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftInputCompletionRulesItem) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftInputCompletionRulesItem from json.
-func (s *NetworkProfileDraftInputCompletionRulesItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftInputCompletionRulesItem to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftInputCompletionRulesItem")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftInputCompletionRulesItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftInputCompletionRulesItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftInputFieldsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftInputFieldsItem) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftInputFieldsItem from json.
-func (s *NetworkProfileDraftInputFieldsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftInputFieldsItem to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftInputFieldsItem")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftInputFieldsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftInputFieldsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftInputPoliciesItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftInputPoliciesItem) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftInputPoliciesItem from json.
-func (s *NetworkProfileDraftInputPoliciesItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftInputPoliciesItem to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftInputPoliciesItem")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftInputPoliciesItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftInputPoliciesItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftInputSectionsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftInputSectionsItem) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftInputSectionsItem from json.
-func (s *NetworkProfileDraftInputSectionsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftInputSectionsItem to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftInputSectionsItem")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftInputSectionsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftInputSectionsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftPoliciesItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftPoliciesItem) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftPoliciesItem from json.
-func (s *NetworkProfileDraftPoliciesItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftPoliciesItem to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftPoliciesItem")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftPoliciesItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftPoliciesItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s NetworkProfileDraftSchema) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s NetworkProfileDraftSchema) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes NetworkProfileDraftSchema from json.
-func (s *NetworkProfileDraftSchema) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode NetworkProfileDraftSchema to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode NetworkProfileDraftSchema")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s NetworkProfileDraftSchema) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NetworkProfileDraftSchema) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -5473,6 +5067,73 @@ func (s OptModuleMutationConfig) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptModuleMutationConfig) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProfileFieldInputValidation as json.
+func (o OptProfileFieldInputValidation) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ProfileFieldInputValidation from json.
+func (o *OptProfileFieldInputValidation) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProfileFieldInputValidation to nil")
+	}
+	o.Set = true
+	o.Value = make(ProfileFieldInputValidation)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProfileFieldInputValidation) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProfileFieldInputValidation) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProfileFieldPolicyDefaultVisibility as json.
+func (o OptProfileFieldPolicyDefaultVisibility) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ProfileFieldPolicyDefaultVisibility from json.
+func (o *OptProfileFieldPolicyDefaultVisibility) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProfileFieldPolicyDefaultVisibility to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProfileFieldPolicyDefaultVisibility) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProfileFieldPolicyDefaultVisibility) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -5988,6 +5649,153 @@ func (s *PreviewNetworkProfileDraftNotFound) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PreviewNetworkProfileDraftNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProfileCompletionRule) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProfileCompletionRule) encodeFields(e *jx.Encoder) {
+	{
+		if s.FieldID.Set {
+			e.FieldStart("field_id")
+			s.FieldID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("field_key")
+		e.Str(s.FieldKey)
+	}
+	{
+		e.FieldStart("weight")
+		e.Int(s.Weight)
+	}
+	{
+		e.FieldStart("required")
+		e.Bool(s.Required)
+	}
+}
+
+var jsonFieldsNameOfProfileCompletionRule = [4]string{
+	0: "field_id",
+	1: "field_key",
+	2: "weight",
+	3: "required",
+}
+
+// Decode decodes ProfileCompletionRule from json.
+func (s *ProfileCompletionRule) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileCompletionRule to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "field_id":
+			if err := func() error {
+				s.FieldID.Reset()
+				if err := s.FieldID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field_id\"")
+			}
+		case "field_key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.FieldKey = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field_key\"")
+			}
+		case "weight":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Weight = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"weight\"")
+			}
+		case "required":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.Required = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"required\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProfileCompletionRule")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001110,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProfileCompletionRule) {
+					name = jsonFieldsNameOfProfileCompletionRule[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProfileCompletionRule) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileCompletionRule) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -6598,6 +6406,471 @@ func (s *ProfileFieldDefaultVisibility) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *ProfileFieldInput) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProfileFieldInput) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("label")
+		e.Str(s.Label)
+	}
+	{
+		e.FieldStart("type")
+		e.Str(s.Type)
+	}
+	{
+		e.FieldStart("group_key")
+		e.Str(s.GroupKey)
+	}
+	{
+		if s.HelpText.Set {
+			e.FieldStart("help_text")
+			s.HelpText.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("sort_order")
+		e.Int(s.SortOrder)
+	}
+	{
+		e.FieldStart("is_required")
+		e.Bool(s.IsRequired)
+	}
+	{
+		e.FieldStart("is_unique")
+		e.Bool(s.IsUnique)
+	}
+	{
+		e.FieldStart("is_searchable")
+		e.Bool(s.IsSearchable)
+	}
+	{
+		e.FieldStart("is_repeatable")
+		e.Bool(s.IsRepeatable)
+	}
+	{
+		e.FieldStart("is_filterable")
+		e.Bool(s.IsFilterable)
+	}
+	{
+		e.FieldStart("is_sensitive")
+		e.Bool(s.IsSensitive)
+	}
+	{
+		e.FieldStart("is_member_editable")
+		e.Bool(s.IsMemberEditable)
+	}
+	{
+		e.FieldStart("default_visibility")
+		s.DefaultVisibility.Encode(e)
+	}
+	{
+		if s.Validation.Set {
+			e.FieldStart("validation")
+			s.Validation.Encode(e)
+		}
+	}
+	{
+		if s.Options != nil {
+			e.FieldStart("options")
+			e.ArrStart()
+			for _, elem := range s.Options {
+				if len(elem) != 0 {
+					e.Raw(elem)
+				}
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfProfileFieldInput = [16]string{
+	0:  "key",
+	1:  "label",
+	2:  "type",
+	3:  "group_key",
+	4:  "help_text",
+	5:  "sort_order",
+	6:  "is_required",
+	7:  "is_unique",
+	8:  "is_searchable",
+	9:  "is_repeatable",
+	10: "is_filterable",
+	11: "is_sensitive",
+	12: "is_member_editable",
+	13: "default_visibility",
+	14: "validation",
+	15: "options",
+}
+
+// Decode decodes ProfileFieldInput from json.
+func (s *ProfileFieldInput) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileFieldInput to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "label":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Label = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "type":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"type\"")
+			}
+		case "group_key":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.GroupKey = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"group_key\"")
+			}
+		case "help_text":
+			if err := func() error {
+				s.HelpText.Reset()
+				if err := s.HelpText.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"help_text\"")
+			}
+		case "sort_order":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int()
+				s.SortOrder = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sort_order\"")
+			}
+		case "is_required":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsRequired = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_required\"")
+			}
+		case "is_unique":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsUnique = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_unique\"")
+			}
+		case "is_searchable":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsSearchable = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_searchable\"")
+			}
+		case "is_repeatable":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsRepeatable = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_repeatable\"")
+			}
+		case "is_filterable":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsFilterable = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_filterable\"")
+			}
+		case "is_sensitive":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsSensitive = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_sensitive\"")
+			}
+		case "is_member_editable":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsMemberEditable = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_member_editable\"")
+			}
+		case "default_visibility":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.DefaultVisibility.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default_visibility\"")
+			}
+		case "validation":
+			if err := func() error {
+				s.Validation.Reset()
+				if err := s.Validation.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"validation\"")
+			}
+		case "options":
+			if err := func() error {
+				s.Options = make([]jx.Raw, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem jx.Raw
+					v, err := d.RawAppend(nil)
+					elem = jx.Raw(v)
+					if err != nil {
+						return err
+					}
+					s.Options = append(s.Options, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProfileFieldInput")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11101111,
+		0b00111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProfileFieldInput) {
+					name = jsonFieldsNameOfProfileFieldInput[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProfileFieldInput) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileFieldInput) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProfileFieldInputDefaultVisibility as json.
+func (s ProfileFieldInputDefaultVisibility) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProfileFieldInputDefaultVisibility from json.
+func (s *ProfileFieldInputDefaultVisibility) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileFieldInputDefaultVisibility to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProfileFieldInputDefaultVisibility(v) {
+	case ProfileFieldInputDefaultVisibilityPublic:
+		*s = ProfileFieldInputDefaultVisibilityPublic
+	case ProfileFieldInputDefaultVisibilityNetwork:
+		*s = ProfileFieldInputDefaultVisibilityNetwork
+	case ProfileFieldInputDefaultVisibilityPrivate:
+		*s = ProfileFieldInputDefaultVisibilityPrivate
+	default:
+		*s = ProfileFieldInputDefaultVisibility(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProfileFieldInputDefaultVisibility) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileFieldInputDefaultVisibility) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ProfileFieldInputValidation) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ProfileFieldInputValidation) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ProfileFieldInputValidation from json.
+func (s *ProfileFieldInputValidation) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileFieldInputValidation to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProfileFieldInputValidation")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProfileFieldInputValidation) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileFieldInputValidation) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes ProfileFieldOrigin as json.
 func (s ProfileFieldOrigin) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -6634,6 +6907,367 @@ func (s ProfileFieldOrigin) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProfileFieldOrigin) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProfileFieldPolicy) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProfileFieldPolicy) encodeFields(e *jx.Encoder) {
+	{
+		if s.FieldID.Set {
+			e.FieldStart("field_id")
+			s.FieldID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("field_key")
+		e.Str(s.FieldKey)
+	}
+	{
+		if s.LabelOverride.Set {
+			e.FieldStart("label_override")
+			s.LabelOverride.Encode(e)
+		}
+	}
+	{
+		if s.HelpTextOverride.Set {
+			e.FieldStart("help_text_override")
+			s.HelpTextOverride.Encode(e)
+		}
+	}
+	{
+		if s.SortOrderOverride.Set {
+			e.FieldStart("sort_order_override")
+			s.SortOrderOverride.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("hidden")
+		e.Bool(s.Hidden)
+	}
+	{
+		if s.RequiredOverride.Set {
+			e.FieldStart("required_override")
+			s.RequiredOverride.Encode(e)
+		}
+	}
+	{
+		if s.MemberEditableOverride.Set {
+			e.FieldStart("member_editable_override")
+			s.MemberEditableOverride.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("allowed_visibility")
+		e.ArrStart()
+		for _, elem := range s.AllowedVisibility {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.DefaultVisibility.Set {
+			e.FieldStart("default_visibility")
+			s.DefaultVisibility.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("locked")
+		e.Bool(s.Locked)
+	}
+}
+
+var jsonFieldsNameOfProfileFieldPolicy = [11]string{
+	0:  "field_id",
+	1:  "field_key",
+	2:  "label_override",
+	3:  "help_text_override",
+	4:  "sort_order_override",
+	5:  "hidden",
+	6:  "required_override",
+	7:  "member_editable_override",
+	8:  "allowed_visibility",
+	9:  "default_visibility",
+	10: "locked",
+}
+
+// Decode decodes ProfileFieldPolicy from json.
+func (s *ProfileFieldPolicy) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileFieldPolicy to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "field_id":
+			if err := func() error {
+				s.FieldID.Reset()
+				if err := s.FieldID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field_id\"")
+			}
+		case "field_key":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.FieldKey = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field_key\"")
+			}
+		case "label_override":
+			if err := func() error {
+				s.LabelOverride.Reset()
+				if err := s.LabelOverride.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label_override\"")
+			}
+		case "help_text_override":
+			if err := func() error {
+				s.HelpTextOverride.Reset()
+				if err := s.HelpTextOverride.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"help_text_override\"")
+			}
+		case "sort_order_override":
+			if err := func() error {
+				s.SortOrderOverride.Reset()
+				if err := s.SortOrderOverride.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sort_order_override\"")
+			}
+		case "hidden":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.Hidden = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hidden\"")
+			}
+		case "required_override":
+			if err := func() error {
+				s.RequiredOverride.Reset()
+				if err := s.RequiredOverride.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"required_override\"")
+			}
+		case "member_editable_override":
+			if err := func() error {
+				s.MemberEditableOverride.Reset()
+				if err := s.MemberEditableOverride.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"member_editable_override\"")
+			}
+		case "allowed_visibility":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				s.AllowedVisibility = make([]ProfileFieldPolicyAllowedVisibilityItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProfileFieldPolicyAllowedVisibilityItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.AllowedVisibility = append(s.AllowedVisibility, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"allowed_visibility\"")
+			}
+		case "default_visibility":
+			if err := func() error {
+				s.DefaultVisibility.Reset()
+				if err := s.DefaultVisibility.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"default_visibility\"")
+			}
+		case "locked":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Locked = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"locked\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProfileFieldPolicy")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00100010,
+		0b00000101,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProfileFieldPolicy) {
+					name = jsonFieldsNameOfProfileFieldPolicy[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProfileFieldPolicy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileFieldPolicy) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProfileFieldPolicyAllowedVisibilityItem as json.
+func (s ProfileFieldPolicyAllowedVisibilityItem) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProfileFieldPolicyAllowedVisibilityItem from json.
+func (s *ProfileFieldPolicyAllowedVisibilityItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileFieldPolicyAllowedVisibilityItem to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProfileFieldPolicyAllowedVisibilityItem(v) {
+	case ProfileFieldPolicyAllowedVisibilityItemPublic:
+		*s = ProfileFieldPolicyAllowedVisibilityItemPublic
+	case ProfileFieldPolicyAllowedVisibilityItemNetwork:
+		*s = ProfileFieldPolicyAllowedVisibilityItemNetwork
+	case ProfileFieldPolicyAllowedVisibilityItemPrivate:
+		*s = ProfileFieldPolicyAllowedVisibilityItemPrivate
+	default:
+		*s = ProfileFieldPolicyAllowedVisibilityItem(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProfileFieldPolicyAllowedVisibilityItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileFieldPolicyAllowedVisibilityItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProfileFieldPolicyDefaultVisibility as json.
+func (s ProfileFieldPolicyDefaultVisibility) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProfileFieldPolicyDefaultVisibility from json.
+func (s *ProfileFieldPolicyDefaultVisibility) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileFieldPolicyDefaultVisibility to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProfileFieldPolicyDefaultVisibility(v) {
+	case ProfileFieldPolicyDefaultVisibilityPublic:
+		*s = ProfileFieldPolicyDefaultVisibilityPublic
+	case ProfileFieldPolicyDefaultVisibilityNetwork:
+		*s = ProfileFieldPolicyDefaultVisibilityNetwork
+	case ProfileFieldPolicyDefaultVisibilityPrivate:
+		*s = ProfileFieldPolicyDefaultVisibilityPrivate
+	default:
+		*s = ProfileFieldPolicyDefaultVisibility(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProfileFieldPolicyDefaultVisibility) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileFieldPolicyDefaultVisibility) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -6882,6 +7516,399 @@ func (s *ProfilePresentationSectionOverridesItem) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProfilePresentationSectionOverridesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProfileSchema) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProfileSchema) encodeFields(e *jx.Encoder) {
+	{
+		if s.BindingID.Set {
+			e.FieldStart("binding_id")
+			s.BindingID.Encode(e)
+		}
+	}
+	{
+		if s.SchemaID.Set {
+			e.FieldStart("schema_id")
+			s.SchemaID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("scope")
+		s.Scope.Encode(e)
+	}
+	{
+		if s.NetworkID.Set {
+			e.FieldStart("network_id")
+			s.NetworkID.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("schema_key")
+		e.Str(s.SchemaKey)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		if s.Description.Set {
+			e.FieldStart("description")
+			s.Description.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("version")
+		e.Int(s.Version)
+	}
+	{
+		e.FieldStart("status")
+		e.Str(s.Status)
+	}
+	{
+		e.FieldStart("is_system")
+		e.Bool(s.IsSystem)
+	}
+	{
+		e.FieldStart("presentation")
+		s.Presentation.Encode(e)
+	}
+	{
+		e.FieldStart("sections")
+		e.ArrStart()
+		for _, elem := range s.Sections {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("fields")
+		e.ArrStart()
+		for _, elem := range s.Fields {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.PublishedAt.Set {
+			e.FieldStart("published_at")
+			s.PublishedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		e.FieldStart("updated_at")
+		json.EncodeDateTime(e, s.UpdatedAt)
+	}
+}
+
+var jsonFieldsNameOfProfileSchema = [15]string{
+	0:  "binding_id",
+	1:  "schema_id",
+	2:  "scope",
+	3:  "network_id",
+	4:  "schema_key",
+	5:  "name",
+	6:  "description",
+	7:  "version",
+	8:  "status",
+	9:  "is_system",
+	10: "presentation",
+	11: "sections",
+	12: "fields",
+	13: "published_at",
+	14: "updated_at",
+}
+
+// Decode decodes ProfileSchema from json.
+func (s *ProfileSchema) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileSchema to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "binding_id":
+			if err := func() error {
+				s.BindingID.Reset()
+				if err := s.BindingID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"binding_id\"")
+			}
+		case "schema_id":
+			if err := func() error {
+				s.SchemaID.Reset()
+				if err := s.SchemaID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"schema_id\"")
+			}
+		case "scope":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Scope.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scope\"")
+			}
+		case "network_id":
+			if err := func() error {
+				s.NetworkID.Reset()
+				if err := s.NetworkID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"network_id\"")
+			}
+		case "schema_key":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.SchemaKey = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"schema_key\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "description":
+			if err := func() error {
+				s.Description.Reset()
+				if err := s.Description.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"description\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Version = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "status":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Status = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "is_system":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsSystem = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"is_system\"")
+			}
+		case "presentation":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Presentation.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"presentation\"")
+			}
+		case "sections":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				s.Sections = make([]ProfileSection, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProfileSection
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Sections = append(s.Sections, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sections\"")
+			}
+		case "fields":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				s.Fields = make([]ProfileField, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ProfileField
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Fields = append(s.Fields, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"fields\"")
+			}
+		case "published_at":
+			if err := func() error {
+				s.PublishedAt.Reset()
+				if err := s.PublishedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"published_at\"")
+			}
+		case "updated_at":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.UpdatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updated_at\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProfileSchema")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b10110100,
+		0b01011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProfileSchema) {
+					name = jsonFieldsNameOfProfileSchema[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProfileSchema) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileSchema) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProfileSchemaScope as json.
+func (s ProfileSchemaScope) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ProfileSchemaScope from json.
+func (s *ProfileSchemaScope) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileSchemaScope to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ProfileSchemaScope(v) {
+	case ProfileSchemaScopePlatform:
+		*s = ProfileSchemaScopePlatform
+	case ProfileSchemaScopeNetwork:
+		*s = ProfileSchemaScopeNetwork
+	case ProfileSchemaScopeSite:
+		*s = ProfileSchemaScopeSite
+	default:
+		*s = ProfileSchemaScope(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProfileSchemaScope) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileSchemaScope) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -7164,6 +8191,170 @@ func (s *ProfileSection) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProfileSection) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProfileSectionInput) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProfileSectionInput) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("label")
+		e.Str(s.Label)
+	}
+	{
+		if s.Description.Set {
+			e.FieldStart("description")
+			s.Description.Encode(e)
+		}
+	}
+	{
+		if s.IconKey.Set {
+			e.FieldStart("icon_key")
+			s.IconKey.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("sort_order")
+		e.Int(s.SortOrder)
+	}
+}
+
+var jsonFieldsNameOfProfileSectionInput = [5]string{
+	0: "key",
+	1: "label",
+	2: "description",
+	3: "icon_key",
+	4: "sort_order",
+}
+
+// Decode decodes ProfileSectionInput from json.
+func (s *ProfileSectionInput) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProfileSectionInput to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "label":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Label = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "description":
+			if err := func() error {
+				s.Description.Reset()
+				if err := s.Description.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"description\"")
+			}
+		case "icon_key":
+			if err := func() error {
+				s.IconKey.Reset()
+				if err := s.IconKey.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"icon_key\"")
+			}
+		case "sort_order":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int()
+				s.SortOrder = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sort_order\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProfileSectionInput")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00010011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProfileSectionInput) {
+					name = jsonFieldsNameOfProfileSectionInput[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProfileSectionInput) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProfileSectionInput) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -7625,6 +8816,18 @@ func (s *ResolvedProfileSchema) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.NetworkSchemaKey.Set {
+			e.FieldStart("network_schema_key")
+			s.NetworkSchemaKey.Encode(e)
+		}
+	}
+	{
+		if s.NetworkSchemaName.Set {
+			e.FieldStart("network_schema_name")
+			s.NetworkSchemaName.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("network_id")
 		e.Str(s.NetworkID)
 	}
@@ -7660,15 +8863,17 @@ func (s *ResolvedProfileSchema) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfResolvedProfileSchema = [8]string{
+var jsonFieldsNameOfResolvedProfileSchema = [10]string{
 	0: "platform_binding_id",
 	1: "network_binding_id",
-	2: "network_id",
-	3: "site_id",
-	4: "version",
-	5: "presentation",
-	6: "sections",
-	7: "fields",
+	2: "network_schema_key",
+	3: "network_schema_name",
+	4: "network_id",
+	5: "site_id",
+	6: "version",
+	7: "presentation",
+	8: "sections",
+	9: "fields",
 }
 
 // Decode decodes ResolvedProfileSchema from json.
@@ -7676,7 +8881,7 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode ResolvedProfileSchema to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -7702,8 +8907,28 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"network_binding_id\"")
 			}
+		case "network_schema_key":
+			if err := func() error {
+				s.NetworkSchemaKey.Reset()
+				if err := s.NetworkSchemaKey.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"network_schema_key\"")
+			}
+		case "network_schema_name":
+			if err := func() error {
+				s.NetworkSchemaName.Reset()
+				if err := s.NetworkSchemaName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"network_schema_name\"")
+			}
 		case "network_id":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.NetworkID = string(v)
@@ -7725,7 +8950,7 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"site_id\"")
 			}
 		case "version":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Version = string(v)
@@ -7737,7 +8962,7 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"version\"")
 			}
 		case "presentation":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Presentation.Decode(d); err != nil {
 					return err
@@ -7747,7 +8972,7 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"presentation\"")
 			}
 		case "sections":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Sections = make([]ProfileSection, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7765,7 +8990,7 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sections\"")
 			}
 		case "fields":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.Fields = make([]ProfileField, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7791,8 +9016,9 @@ func (s *ResolvedProfileSchema) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b11110101,
+	for i, mask := range [2]uint8{
+		0b11010001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -81,6 +81,36 @@ func (q *Queries) ClaimOutboxEvents(ctx context.Context, arg ClaimOutboxEventsPa
 	return items, nil
 }
 
+const insertOutboxEvent = `-- name: InsertOutboxEvent :one
+INSERT INTO outbox_event (network_id, event_type, aggregate_type, aggregate_id, payload)
+VALUES ($1::bigint, $2, $3,
+        $4::bigint, $5)
+RETURNING id
+`
+
+type InsertOutboxEventParams struct {
+	NetworkID     int64  `db:"network_id" json:"network_id"`
+	EventType     string `db:"event_type" json:"event_type"`
+	AggregateType string `db:"aggregate_type" json:"aggregate_type"`
+	AggregateID   int64  `db:"aggregate_id" json:"aggregate_id"`
+	Payload       []byte `db:"payload" json:"payload"`
+}
+
+// Producers call this inside the same transaction as the mutation, so the
+// event and the state change commit or roll back together.
+func (q *Queries) InsertOutboxEvent(ctx context.Context, arg InsertOutboxEventParams) (int64, error) {
+	row := q.db.QueryRow(ctx, insertOutboxEvent,
+		arg.NetworkID,
+		arg.EventType,
+		arg.AggregateType,
+		arg.AggregateID,
+		arg.Payload,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listActiveNetworkIDs = `-- name: ListActiveNetworkIDs :many
 SELECT network_id
 FROM active_network_dispatch_scope

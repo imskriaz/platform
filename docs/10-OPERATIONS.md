@@ -63,6 +63,15 @@ where the canonical component has no Windows build:
 | `andyshinn/dnsmasq` | Hosts-file entries for the tenant `*.localhost` domains | n/a |
 
 - Upstreams are `localhost` (not `host.docker.internal`) in `.env`.
+- Tenant domains: real hostnames (`myn.tecnaa.org`, `new.tecnaa.org`,
+  `myn.atebd.com`, `new.atebd.com`) resolve publicly through Cloudflare and reach
+  the web listener via a `cloudflared` tunnel; `localhost` maps to the platform
+  landing site for local browsing. Tenant identity always comes from the
+  verified request Host (single indexed `site_domain` lookup per request — no
+  sync jobs, scales to hundreds of networks).
+- The dev web listener proxies `/api/v1/*` through a Host-preserving route
+  handler (`apps/web/src/app/api/v1/[[...path]]/route.ts`) and allows the real
+  tenant origins via `allowedDevOrigins`.
 - Loopback `trust` authentication is a dev-machine-only convenience; `.env`
   still carries real passwords so connection strings match non-local
   environments.

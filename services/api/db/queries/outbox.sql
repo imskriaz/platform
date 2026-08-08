@@ -3,6 +3,14 @@ SELECT network_id
 FROM active_network_dispatch_scope
 ORDER BY network_id;
 
+-- name: InsertOutboxEvent :one
+-- Producers call this inside the same transaction as the mutation, so the
+-- event and the state change commit or roll back together.
+INSERT INTO outbox_event (network_id, event_type, aggregate_type, aggregate_id, payload)
+VALUES (sqlc.arg(network_id)::bigint, sqlc.arg(event_type), sqlc.arg(aggregate_type),
+        sqlc.arg(aggregate_id)::bigint, sqlc.arg(payload))
+RETURNING id;
+
 -- name: ClaimOutboxEvents :many
 UPDATE outbox_event AS event
 SET status = 'processing',

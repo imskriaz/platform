@@ -30,17 +30,21 @@ type PermissionSet struct {
 }
 
 type Principal struct {
-	AccountID        string                   `json:"account_id"`
-	SessionID        string                   `json:"session_id"`
-	SessionScope     Scope                    `json:"session_scope"`
-	SessionNetworkID string                   `json:"session_network_id,omitempty"`
-	SessionSiteID    string                   `json:"session_site_id,omitempty"`
-	PlatformAccess   bool                     `json:"platform_access"`
-	NetworkAccess    bool                     `json:"network_access"`
-	SiteAccess       map[string]bool          `json:"site_access,omitempty"`
-	Platform         PermissionSet            `json:"platform_permissions"`
-	Network          PermissionSet            `json:"network_permissions"`
-	Sites            map[string]PermissionSet `json:"site_permissions,omitempty"`
+	AccountID        string `json:"account_id"`
+	SessionID        string `json:"session_id"`
+	SessionScope     Scope  `json:"session_scope"`
+	SessionNetworkID string `json:"session_network_id,omitempty"`
+	SessionSiteID    string `json:"session_site_id,omitempty"`
+	PlatformAccess   bool   `json:"platform_access"`
+	NetworkAccess    bool   `json:"network_access"`
+	// MemberAccess is the user access level: an active membership in the
+	// resolved Network, independent of any assigned role. Anonymous requests
+	// are the guest level.
+	MemberAccess bool                     `json:"member_access"`
+	SiteAccess   map[string]bool          `json:"site_access,omitempty"`
+	Platform     PermissionSet            `json:"platform_permissions"`
+	Network      PermissionSet            `json:"network_permissions"`
+	Sites        map[string]PermissionSet `json:"site_permissions,omitempty"`
 }
 
 func (p Principal) Authenticated() bool {

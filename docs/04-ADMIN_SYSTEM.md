@@ -16,7 +16,7 @@ The AlumniCommons admin targets **WordPress Admin-class workflow parity**: menu-
 
 The browser has one admin authority: `https://{verified-domain}/admin`. The server resolves the active Site and parent Network from the verified hostname, authenticates the account, and selects the highest authorized scope in this order: Platform, Network, Site. Browser URLs never contain tenant identifiers or tenant slugs.
 
-Task destinations use stable slugs beneath the resolved admin entry, for example `/admin/pages`, `/admin/posts`, and `/admin/database`. Navigation is capability-filtered; hidden options also remain protected by server authorization.
+Task destinations use stable slugs beneath the resolved admin entry. Currently implemented: `/admin` (scoped overview) and `/admin/database` (Platform operations). Target destinations such as `/admin/posts` and `/admin/pages` are added to the sidebar together with their routes as they land. Navigation is capability-filtered; hidden options also remain protected by server authorization.
 
 ### 1. Platform Admin
 
@@ -63,7 +63,7 @@ Task destinations use stable slugs beneath the resolved admin entry, for example
 ### 3. Site Admin
 
 **Scope**: One site
-**URL**: `/admin` on the Site domain; task pages use slugs such as `/admin/pages` and `/admin/posts`
+**URL**: `/admin` on the Site domain; task pages use stable slugs beneath it (target: `/admin/posts`, `/admin/pages`, …)
 
 | Section | Features |
 |---------|----------|

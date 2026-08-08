@@ -1,19 +1,21 @@
 import { useQuery, useMutation, useQueryClient, UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
 import {
   ApiInfo,
-  Network,
-  Site,
   User,
   Space,
   Member,
-  PageBlock,
-  FieldDef,
   Post,
   FormSubmission,
+  MemberProfile,
+  MemberProfileValueInput,
   CreateUserFormValues,
   CreateSpaceFormValues,
   CreatePostFormValues,
-  ResolvedProfileSchema,
+  AuthAccount,
+  RequestOtpResponse,
+  VerifyOtpInput,
+  VerifyOtpResponse,
+  AuthSession,
 } from './types';
 import type { components } from './generated/openapi';
 
@@ -24,12 +26,37 @@ export type {
   operations as OpenAPIOperations,
 } from './generated/openapi';
 
+// The generated OpenAPI contract is the single authority for the endpoints it
+// covers. These aliases keep call sites readable.
 export type PlatformDatabaseReport = components['schemas']['PlatformDatabaseReport'];
 export type AdminContext = components['schemas']['AdminContext'];
+export type AdminScopeInfo = components['schemas']['AdminScope'];
+export type DashboardSummary = components['schemas']['DashboardSummary'];
+export type AuditEntry = components['schemas']['Audit'];
+export type AuditPage = components['schemas']['AuditPage'];
+export type ResolvedProfileSchema = components['schemas']['ResolvedProfileSchema'];
+export type ProfileSchemaField = components['schemas']['ProfileField'];
+export type ProfileSchemaSection = components['schemas']['ProfileSection'];
+export type NetworkProfileDraft = components['schemas']['NetworkProfileDraft'];
+export type NetworkProfileDraftInput = components['schemas']['NetworkProfileDraftInput'];
 
 const API_BASE = typeof window !== 'undefined'
   ? (process.env.NEXT_PUBLIC_API_URL || '')
   : (process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`);
+
+// ApiError preserves the HTTP status and the server's stable problem code so
+// consumers can branch on 401/403/404/409 instead of parsing message text.
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`, {
@@ -40,19 +67,24 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
       ...(options?.headers || {}),
     },
   });
+  if (res.status === 204) {
+    return undefined as T;
+  }
   if (!res.ok) {
-    let errMsg = `HTTP Error ${res.status}: ${res.statusText}`;
+    let code = 'http_error';
+    let message = `HTTP Error ${res.status}: ${res.statusText}`;
     try {
       const body = await res.json();
-      if (body?.error?.message && typeof body.error.message === 'string') {
-        errMsg = body.error.message;
+      if (body?.error && typeof body.error === 'object') {
+        if (typeof body.error.code === 'string') code = body.error.code;
+        if (typeof body.error.message === 'string') message = body.error.message;
       } else if (typeof body?.error === 'string') {
-        errMsg = body.error;
+        message = body.error;
       }
     } catch {
-      // Ignore JSON parsing failure for non-JSON error pages
+      // Non-JSON error page: keep the HTTP status message.
     }
-    throw new Error(errMsg);
+    throw new ApiError(res.status, code, message);
   }
   return res.json();
 }
@@ -61,21 +93,31 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const queryKeys = {
   info: ['api', 'info'] as const,
-  networks: ['api', 'networks'] as const,
-  sites: ['api', 'sites'] as const,
   users: ['api', 'users'] as const,
   spaces: ['api', 'spaces'] as const,
   members: ['api', 'members'] as const,
-  pages: ['api', 'pages'] as const,
-  fields: ['api', 'fields'] as const,
   posts: ['api', 'posts'] as const,
-  resolvedProfileSchema: ['api', 'profile-schema', 'resolved'] as const,
-  platformDatabase: ['api', 'admin', 'platform', 'database'] as const,
   adminContext: ['api', 'admin', 'context'] as const,
+  platformDatabase: ['api', 'admin', 'platform', 'database'] as const,
+  adminDashboard: (scope: string, id: string) => ['api', 'admin', scope, id, 'dashboard'] as const,
+  adminAudit: (scope: string, id: string) => ['api', 'admin', scope, id, 'audit'] as const,
+  profileDraft: (networkId: string) => ['api', 'admin', 'network', networkId, 'profile-draft'] as const,
+  resolvedProfileSchema: ['api', 'profile-schema', 'resolved'] as const,
+  memberProfile: (slug: string) => ['api', 'members', slug] as const,
+  myProfile: ['api', 'me', 'profile'] as const,
+  authSession: ['api', 'auth', 'session'] as const,
 };
 
-export function useAdminContext(options?: Omit<UseQueryOptions<AdminContext, Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<AdminContext, Error>({
+export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<ApiInfo, ApiError>({
+    queryKey: queryKeys.info,
+    queryFn: () => fetchJson<ApiInfo>('/api/v1/info'),
+    ...options,
+  });
+}
+
+export function useAdminContext(options?: Omit<UseQueryOptions<AdminContext, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<AdminContext, ApiError>({
     queryKey: queryKeys.adminContext,
     queryFn: () => fetchJson<AdminContext>('/api/v1/admin/context'),
     staleTime: 30_000,
@@ -83,8 +125,8 @@ export function useAdminContext(options?: Omit<UseQueryOptions<AdminContext, Err
   });
 }
 
-export function usePlatformDatabaseReport(options?: Omit<UseQueryOptions<PlatformDatabaseReport, Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<PlatformDatabaseReport, Error>({
+export function usePlatformDatabaseReport(options?: Omit<UseQueryOptions<PlatformDatabaseReport, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<PlatformDatabaseReport, ApiError>({
     queryKey: queryKeys.platformDatabase,
     queryFn: () => fetchJson<PlatformDatabaseReport>('/api/v1/admin/platform/database'),
     staleTime: 15_000,
@@ -92,72 +134,100 @@ export function usePlatformDatabaseReport(options?: Omit<UseQueryOptions<Platfor
   });
 }
 
-export function useResolvedProfileSchema(options?: Omit<UseQueryOptions<ResolvedProfileSchema, Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<ResolvedProfileSchema, Error>({
+// Admin dashboards exist for Network and Site scopes; Platform aggregation is
+// intentionally not called (the API reserves it).
+export function useAdminDashboard(scope: 'network' | 'site', id: string, options?: Omit<UseQueryOptions<DashboardSummary, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<DashboardSummary, ApiError>({
+    queryKey: queryKeys.adminDashboard(scope, id),
+    queryFn: () => fetchJson<DashboardSummary>(`/api/v1/admin/${scope}/${id}/dashboard`),
+    enabled: id !== '',
+    staleTime: 15_000,
+    ...options,
+  });
+}
+
+export function useAdminAudit(scope: 'network' | 'site', id: string, limit = 10, options?: Omit<UseQueryOptions<AuditPage, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<AuditPage, ApiError>({
+    queryKey: queryKeys.adminAudit(scope, id),
+    queryFn: () => fetchJson<AuditPage>(`/api/v1/admin/${scope}/${id}/audit?limit=${limit}`),
+    enabled: id !== '',
+    staleTime: 15_000,
+    ...options,
+  });
+}
+
+// --- Network profile schema builder (draft, preview, publish) ---
+
+// The resolved profile schema for the current Site (public read).
+export function useResolvedProfileSchema(options?: Omit<UseQueryOptions<ResolvedProfileSchema, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<ResolvedProfileSchema, ApiError>({
     queryKey: queryKeys.resolvedProfileSchema,
     queryFn: () => fetchJson<ResolvedProfileSchema>('/api/v1/profile-schema/resolved'),
     ...options,
   });
 }
-export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<ApiInfo, Error>({
-    queryKey: queryKeys.info,
-    queryFn: () => fetchJson<ApiInfo>('/api/v1/info'),
+
+export function useProfileDraft(networkId: string, options?: Omit<UseQueryOptions<NetworkProfileDraft, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<NetworkProfileDraft, ApiError>({
+    queryKey: queryKeys.profileDraft(networkId),
+    queryFn: () => fetchJson<NetworkProfileDraft>(`/api/v1/admin/network/${networkId}/profile-schema/draft`),
+    enabled: networkId !== '',
+    retry: false,
     ...options,
   });
 }
 
-export function useNetworks(options?: Omit<UseQueryOptions<Network[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<Network[], Error>({
-    queryKey: queryKeys.networks,
-    queryFn: () => fetchJson<Network[]>('/api/v1/networks'),
+export function useSaveProfileDraft(networkId: string, options?: UseMutationOptions<NetworkProfileDraft, ApiError, NetworkProfileDraftInput & { binding_id?: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation<NetworkProfileDraft, ApiError, NetworkProfileDraftInput & { binding_id?: string }>({
     ...options,
+    mutationFn: (input) => {
+      const { binding_id: bindingId, ...body } = input;
+      return fetchJson<NetworkProfileDraft>(
+        bindingId
+          ? `/api/v1/admin/network/${networkId}/profile-schema/draft/${bindingId}`
+          : `/api/v1/admin/network/${networkId}/profile-schema/draft`,
+        { method: bindingId ? 'PUT' : 'POST', body: JSON.stringify(body) },
+      );
+    },
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.profileDraft(networkId) });
+      options?.onSuccess?.(...args);
+    },
   });
 }
 
-export function useSites(options?: Omit<UseQueryOptions<Site[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<Site[], Error>({
-    queryKey: queryKeys.sites,
-    queryFn: () => fetchJson<Site[]>('/api/v1/sites'),
+export function usePublishProfileDraft(networkId: string, options?: UseMutationOptions<ResolvedProfileSchema, ApiError, { binding_id: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation<ResolvedProfileSchema, ApiError, { binding_id: string }>({
     ...options,
+    mutationFn: ({ binding_id: bindingId }) =>
+      fetchJson<ResolvedProfileSchema>(`/api/v1/admin/network/${networkId}/profile-schema/draft/${bindingId}/publish`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.profileDraft(networkId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.resolvedProfileSchema });
+      options?.onSuccess?.(...args);
+    },
   });
 }
 
-export function useMembers(options?: Omit<UseQueryOptions<Member[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<Member[], Error>({
-    queryKey: queryKeys.members,
-    queryFn: () => fetchJson<Member[]>('/api/v1/members'),
-    ...options,
-  });
-}
+// --- Tenant directory and content ---
 
-export function usePages(options?: Omit<UseQueryOptions<PageBlock[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<PageBlock[], Error>({
-    queryKey: queryKeys.pages,
-    queryFn: () => fetchJson<PageBlock[]>('/api/v1/pages'),
-    ...options,
-  });
-}
-
-export function useFields(options?: Omit<UseQueryOptions<FieldDef[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<FieldDef[], Error>({
-    queryKey: queryKeys.fields,
-    queryFn: () => fetchJson<FieldDef[]>('/api/v1/fields'),
-    ...options,
-  });
-}
-
-export function useUsers(options?: Omit<UseQueryOptions<User[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<User[], Error>({
+export function useUsers(options?: Omit<UseQueryOptions<User[], ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<User[], ApiError>({
     queryKey: queryKeys.users,
     queryFn: () => fetchJson<User[]>('/api/v1/users'),
     ...options,
   });
 }
 
-export function useCreateUser(options?: UseMutationOptions<User, Error, CreateUserFormValues>) {
+export function useCreateUser(options?: UseMutationOptions<User, ApiError, CreateUserFormValues>) {
   const queryClient = useQueryClient();
-  return useMutation<User, Error, CreateUserFormValues>({
+  return useMutation<User, ApiError, CreateUserFormValues>({
+    ...options,
     mutationFn: (newVal) =>
       fetchJson<User>('/api/v1/users', {
         method: 'POST',
@@ -165,23 +235,24 @@ export function useCreateUser(options?: UseMutationOptions<User, Error, CreateUs
       }),
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.users });
+      queryClient.invalidateQueries({ queryKey: queryKeys.members });
       options?.onSuccess?.(...args);
     },
-    ...options,
   });
 }
 
-export function useSpaces(options?: Omit<UseQueryOptions<Space[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<Space[], Error>({
+export function useSpaces(options?: Omit<UseQueryOptions<Space[], ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<Space[], ApiError>({
     queryKey: queryKeys.spaces,
     queryFn: () => fetchJson<Space[]>('/api/v1/spaces'),
     ...options,
   });
 }
 
-export function useCreateSpace(options?: UseMutationOptions<Space, Error, CreateSpaceFormValues>) {
+export function useCreateSpace(options?: UseMutationOptions<Space, ApiError, CreateSpaceFormValues>) {
   const queryClient = useQueryClient();
-  return useMutation<Space, Error, CreateSpaceFormValues>({
+  return useMutation<Space, ApiError, CreateSpaceFormValues>({
+    ...options,
     mutationFn: (newVal) =>
       fetchJson<Space>('/api/v1/spaces', {
         method: 'POST',
@@ -191,21 +262,21 @@ export function useCreateSpace(options?: UseMutationOptions<Space, Error, Create
       queryClient.invalidateQueries({ queryKey: queryKeys.spaces });
       options?.onSuccess?.(...args);
     },
-    ...options,
   });
 }
 
-export function usePosts(options?: Omit<UseQueryOptions<Post[], Error>, 'queryKey' | 'queryFn'>) {
-  return useQuery<Post[], Error>({
+export function usePosts(options?: Omit<UseQueryOptions<Post[], ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<Post[], ApiError>({
     queryKey: queryKeys.posts,
     queryFn: () => fetchJson<Post[]>('/api/v1/posts'),
     ...options,
   });
 }
 
-export function useCreatePost(options?: UseMutationOptions<Post, Error, CreatePostFormValues>) {
+export function useCreatePost(options?: UseMutationOptions<Post, ApiError, CreatePostFormValues>) {
   const queryClient = useQueryClient();
-  return useMutation<Post, Error, CreatePostFormValues>({
+  return useMutation<Post, ApiError, CreatePostFormValues>({
+    ...options,
     mutationFn: (newVal) =>
       fetchJson<Post>('/api/v1/posts', {
         method: 'POST',
@@ -215,17 +286,115 @@ export function useCreatePost(options?: UseMutationOptions<Post, Error, CreatePo
       queryClient.invalidateQueries({ queryKey: queryKeys.posts });
       options?.onSuccess?.(...args);
     },
-    ...options,
   });
 }
 
-export function useSubmitForm(options?: UseMutationOptions<FormSubmission, Error, { form_post_id: string }>) {
-  return useMutation<FormSubmission, Error, { form_post_id: string }>({
+export function useSubmitForm(options?: UseMutationOptions<FormSubmission, ApiError, { form_post_id: string }>) {
+  return useMutation<FormSubmission, ApiError, { form_post_id: string }>({
+    ...options,
     mutationFn: (payload) =>
       fetchJson<FormSubmission>('/api/v1/forms/submissions', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
+  });
+}
+
+// --- Member profiles ---
+
+export function useMemberProfile(slug: string, options?: Omit<UseQueryOptions<Member, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<Member, ApiError>({
+    queryKey: queryKeys.memberProfile(slug),
+    queryFn: () => fetchJson<Member>(`/api/v1/members/${encodeURIComponent(slug)}`),
+    enabled: slug !== '',
     ...options,
+  });
+}
+
+export function useMyProfile(options?: Omit<UseQueryOptions<MemberProfile, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<MemberProfile, ApiError>({
+    queryKey: queryKeys.myProfile,
+    queryFn: () => fetchJson<MemberProfile>('/api/v1/me/profile'),
+    ...options,
+  });
+}
+
+export function useUpdateMyProfile(options?: UseMutationOptions<MemberProfile, ApiError, { values: MemberProfileValueInput[] }>) {
+  const queryClient = useQueryClient();
+  return useMutation<MemberProfile, ApiError, { values: MemberProfileValueInput[] }>({
+    ...options,
+    mutationFn: (input) =>
+      fetchJson<MemberProfile>('/api/v1/me/profile', {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: (data, ...args) => {
+      queryClient.setQueryData(queryKeys.myProfile, data);
+      if (data.member_slug) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.memberProfile(data.member_slug) });
+      }
+      options?.onSuccess?.(data, ...args);
+    },
+  });
+}
+
+// --- Authentication (passwordless email OTP) ---
+
+export function useAuthSession(options?: Omit<UseQueryOptions<AuthSession, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<AuthSession, ApiError>({
+    queryKey: queryKeys.authSession,
+    queryFn: () => fetchJson<AuthSession>('/api/v1/auth/session'),
+    staleTime: 30_000,
+    retry: false,
+    ...options,
+  });
+}
+
+export function useRequestOtp(options?: UseMutationOptions<RequestOtpResponse, ApiError, string>) {
+  return useMutation<RequestOtpResponse, ApiError, string>({
+    ...options,
+    mutationFn: (email) =>
+      fetchJson<RequestOtpResponse>('/api/v1/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+  });
+}
+
+export function useVerifyOtp(options?: UseMutationOptions<VerifyOtpResponse, ApiError, VerifyOtpInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<VerifyOtpResponse, ApiError, VerifyOtpInput>({
+    ...options,
+    mutationFn: (input) =>
+      fetchJson<VerifyOtpResponse>('/api/v1/auth/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: (data, ...args) => {
+      const session: AuthSession = {
+        authenticated: true,
+        account: data.account,
+        scope: data.scope,
+        network_id: data.network_id,
+        expires_at: data.expires_at,
+      };
+      queryClient.setQueryData(queryKeys.authSession, session);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminContext });
+      options?.onSuccess?.(data, ...args);
+    },
+  });
+}
+
+export function useLogout(options?: UseMutationOptions<void, ApiError, void>) {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, void>({
+    ...options,
+    mutationFn: () =>
+      fetchJson<void>('/api/v1/auth/logout', { method: 'POST' }),
+    onSuccess: (...args) => {
+      queryClient.setQueryData(queryKeys.authSession, { authenticated: false } satisfies AuthSession);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminContext });
+      options?.onSuccess?.(...args);
+    },
   });
 }

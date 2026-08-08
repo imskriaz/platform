@@ -125,6 +125,8 @@ type CompletionRuleDTO struct {
 type ResolvedSchemaDTO struct {
 	PlatformBindingID string          `json:"platform_binding_id"`
 	NetworkBindingID  string          `json:"network_binding_id,omitempty"`
+	NetworkSchemaKey  string          `json:"network_schema_key,omitempty"`
+	NetworkSchemaName string          `json:"network_schema_name,omitempty"`
 	NetworkID         string          `json:"network_id"`
 	SiteID            string          `json:"site_id,omitempty"`
 	Version           string          `json:"version"`

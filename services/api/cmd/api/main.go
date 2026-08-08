@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/admin"
+	"github.com/alumnicommons/platform/services/api/internal/authn"
 	"github.com/alumnicommons/platform/services/api/internal/authz"
 	"github.com/alumnicommons/platform/services/api/internal/content"
 	"github.com/alumnicommons/platform/services/api/internal/domains"
@@ -23,6 +24,8 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/logger"
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -78,12 +81,13 @@ func main() {
 
 	identitySvc := identity.NewService()
 	contentSvc := content.NewService()
-	workflowSvc := workflows.NewService()
+	workflowSvc := workflows.NewService(pool)
 	domainsSvc := domains.NewService(pool)
 	profileSvc := profiles.NewService(pool)
 	adminSvc := admin.NewService(pool)
 	adminContextSvc := authz.NewContextService(pool)
 	platformDatabaseSvc := platformdb.NewService(pool)
+	authnSvc := authn.NewService(pool, os.Getenv("AUTH_OTP_DEV_ECHO") == "true")
 
 	// Health endpoint
 	app.Get("/health", func(c fiber.Ctx) error {
@@ -111,19 +115,25 @@ func main() {
 	// and its parent Network.
 	app.Use(tenancy.Middleware(pool))
 	app.Use(authz.OptionalBearer(authz.NewDatabaseAuthenticator(pool)))
+	registerAuthRoutes(app, authnSvc)
 	registerAdminRoutes(app, adminSvc, platformDatabaseSvc, adminContextSvc)
 	registerProfileAdminRoutes(app, profileSvc)
+	registerMemberRoutes(app, pool, identitySvc, profileSvc)
 
 	// API Info endpoint
 	app.Get("/api/v1/info", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		return c.JSON(tCtx)
 	})
 
 	// Networks endpoint (Root enterprise registry)
 	app.Get("/api/v1/networks", func(c fiber.Ctx) error {
 		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListNetworks(c.Context(), pool, tCtx))
+		data, err := identitySvc.ListNetworks(c.Context(), pool, tCtx)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
 	// Sites consume the active Platform base plus their parent Network's active
@@ -133,89 +143,112 @@ func main() {
 		resolved, err := profileSvc.GetResolvedSchema(c.Context(), tCtx)
 		if err != nil {
 			return c.Status(503).JSON(fiber.Map{"error": fiber.Map{
-				"code": "profile_schema_unavailable", "message": err.Error(),
+				"code": "profile_schema_unavailable", "message": "The profile schema is temporarily unavailable.",
 			}})
 		}
 		return c.JSON(resolved)
 	})
 
-	// Sites endpoint (Tenant isolated or platform wide)
+	// Sites endpoint (Tenant isolated)
 	app.Get("/api/v1/sites", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListSites(c.Context(), pool, tCtx))
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		data, err := identitySvc.ListSites(c.Context(), pool, tCtx)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
-	// Members endpoint (Tenant isolated memberships)
-	app.Get("/api/v1/members", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListMembers(c.Context(), pool, tCtx))
-	})
-
-	// Pages endpoint (CMS page blocks)
-	app.Get("/api/v1/pages", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListPages(c.Context(), pool, tCtx))
+	// Member directory: authenticated members only (member PII).
+	app.Get("/api/v1/members", authz.RequireAuthenticated(), func(c fiber.Ctx) error {
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		data, err := identitySvc.ListMembers(c.Context(), pool, tCtx)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
 	// Fields endpoint (Dynamic schema attributes)
 	app.Get("/api/v1/fields", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListFields(c.Context(), pool, tCtx))
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		data, err := identitySvc.ListFields(c.Context(), pool, tCtx)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
-	// User endpoints (Tenant isolated)
-	app.Get("/api/v1/users", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListUsers(c.Context(), pool, tCtx))
+	// User endpoints: account PII requires authentication.
+	app.Get("/api/v1/users", authz.RequireAuthenticated(), func(c fiber.Ctx) error {
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		data, err := identitySvc.ListUsers(c.Context(), pool, tCtx)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
 	app.Post("/api/v1/users", authz.WithAdminScope(authz.ScopeNetwork), authz.RequireCapability("members.manage"), func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			Email       string `json:"email"`
 			DisplayName string `json:"display_name"`
 		}
 		if err := c.Bind().Body(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+			return writeBindError(c)
 		}
 		u, err := identitySvc.CreateUser(c.Context(), pool, tCtx, req.Email, req.DisplayName)
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.Status(201).JSON(u)
 	})
 
 	// Space endpoints (Tenant isolated)
 	app.Get("/api/v1/spaces", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(identitySvc.ListSpaces(c.Context(), pool, tCtx))
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		data, err := identitySvc.ListSpaces(c.Context(), pool, tCtx)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
 	app.Post("/api/v1/spaces", authz.WithAdminScope(authz.ScopeNetwork), authz.RequireCapability("network.manage"), func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			Name      string `json:"name"`
 			Slug      string `json:"slug"`
 			SpaceType string `json:"space_type"`
 		}
 		if err := c.Bind().Body(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+			return writeBindError(c)
 		}
 		sp, err := identitySvc.CreateSpace(c.Context(), pool, tCtx, req.Name, req.Slug, req.SpaceType)
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.Status(201).JSON(sp)
 	})
 
-	// Post endpoints (Tenant isolated)
+	// Post endpoints (Tenant isolated). Content managers see every state;
+	// all other callers receive published content only.
 	app.Get("/api/v1/posts", func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
-		return c.JSON(contentSvc.ListPosts(c.Context(), pool, tCtx))
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		includeAll := false
+		if principal, ok := authz.PrincipalFromContext(c); ok {
+			includeAll = principal.HasCapability("cms.manage", authz.Scope(tCtx.Scope), tCtx.SiteID)
+		}
+		data, err := contentSvc.ListPosts(c.Context(), pool, tCtx, includeAll)
+		if err != nil {
+			return writeServiceError(c, err)
+		}
+		return c.JSON(data)
 	})
 
 	app.Post("/api/v1/posts", authz.WithAdminScope(authz.ScopeSite), authz.RequireCapability("cms.manage"), func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			TypeDefID    string `json:"type_def_id"`
 			Title        string `json:"title"`
@@ -223,37 +256,37 @@ func main() {
 			BodyMarkdown string `json:"body_markdown"`
 		}
 		if err := c.Bind().Body(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+			return writeBindError(c)
 		}
 		p, err := contentSvc.CreatePost(c.Context(), pool, tCtx, req.TypeDefID, req.Title, req.Slug, req.BodyMarkdown)
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.Status(201).JSON(p)
 	})
 
-	// Form submission endpoint
-	app.Post("/api/v1/forms/submissions", authz.WithAdminScope(authz.ScopeSite), authz.RequireCapability("cms.manage"), func(c fiber.Ctx) error {
-		tCtx := c.Locals("tenant").(tenancy.TenantContext)
+	// Form submissions are a member-level action: any authenticated member of
+	// the resolved Network may submit; moderation stays capability-gated.
+	app.Post("/api/v1/forms/submissions", authz.RequireNetworkMember(), func(c fiber.Ctx) error {
+		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			FormPostID string `json:"form_post_id"`
 		}
 		if err := c.Bind().Body(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+			return writeBindError(c)
 		}
 		sub, err := workflowSvc.SubmitForm(c.Context(), tCtx, req.FormPostID)
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.Status(201).JSON(sub)
 	})
 
 	// Domain Administration endpoints (platform-level site_domain routing).
-	// site_domain has no RLS, so these are direct pool queries (superuser scope).
 	app.Get("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
 		doms, err := domainsSvc.List(c.Context())
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.JSON(doms)
 	})
@@ -262,7 +295,7 @@ func main() {
 	app.Get("/api/v1/domains/sites", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
 		sites, err := domainsSvc.ListSites(c.Context())
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.JSON(sites)
 	})
@@ -270,14 +303,16 @@ func main() {
 	app.Post("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
 		var req domains.DomainInput
 		if err := c.Bind().Body(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+			return writeBindError(c)
 		}
 		if req.Hostname == "" || req.SiteID == "" {
-			return c.Status(400).JSON(fiber.Map{"error": "hostname and site_id are required"})
+			return c.Status(400).JSON(fiber.Map{"error": fiber.Map{
+				"code": "invalid_input", "message": "hostname and site_id are required",
+			}})
 		}
 		d, err := domainsSvc.Create(c.Context(), req)
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.Status(201).JSON(d)
 	})
@@ -286,11 +321,11 @@ func main() {
 		id := c.Params("id")
 		var req domains.DomainUpdate
 		if err := c.Bind().Body(&req); err != nil {
-			return c.Status(400).JSON(fiber.Map{"error": "invalid payload"})
+			return writeBindError(c)
 		}
 		d, err := domainsSvc.Update(c.Context(), id, req)
 		if err != nil {
-			return c.Status(404).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.JSON(d)
 	})
@@ -298,7 +333,7 @@ func main() {
 	app.Delete("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
 		id := c.Params("id")
 		if err := domainsSvc.Delete(c.Context(), id); err != nil {
-			return c.Status(404).JSON(fiber.Map{"error": err.Error()})
+			return writeServiceError(c, err)
 		}
 		return c.SendStatus(204)
 	})
@@ -328,4 +363,46 @@ func main() {
 			log.Printf("API shutdown: %v", err)
 		}
 	}
+}
+
+// writeBindError rejects malformed request bodies without leaking parser detail.
+func writeBindError(c fiber.Ctx) error {
+	return c.Status(400).JSON(fiber.Map{"error": fiber.Map{
+		"code": "invalid_payload", "message": "The request body is not valid JSON for this endpoint.",
+	}})
+}
+
+// writeServiceError maps service errors to stable problem responses. Client-safe
+// validation and not-found messages are returned; internal detail (including
+// PostgreSQL errors) is logged with the request id and never exposed.
+func writeServiceError(c fiber.Ctx, err error) error {
+	status := 500
+	code := "internal_error"
+	message := "The request could not be completed."
+	switch {
+	case errors.Is(err, identity.ErrInvalidInput),
+		errors.Is(err, content.ErrInvalidInput),
+		errors.Is(err, workflows.ErrInvalidInput),
+		errors.Is(err, profiles.ErrInvalidValue):
+		status, code, message = 400, "invalid_input", err.Error()
+	case errors.Is(err, profiles.ErrFieldReadOnly):
+		status, code, message = 403, "field_read_only", err.Error()
+	case errors.Is(err, content.ErrTypeNotFound),
+		errors.Is(err, workflows.ErrFormNotFound),
+		errors.Is(err, pgx.ErrNoRows):
+		status, code, message = 404, "not_found", "The requested record does not exist."
+	case errors.Is(err, content.ErrAuthorUnknown):
+		status, code, message = 401, "authentication_required", "Authentication is required."
+	case errors.Is(err, tenancy.ErrDatabaseUnavailable):
+		status, code, message = 503, "database_unavailable", "The database is temporarily unavailable."
+	default:
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			status, code, message = 409, "conflict", "A record with these unique values already exists."
+		}
+	}
+	if status >= 500 {
+		log.Printf("request %s failed: %v", c.Get("X-Request-ID"), err)
+	}
+	return c.Status(status).JSON(fiber.Map{"error": fiber.Map{"code": code, "message": message}})
 }

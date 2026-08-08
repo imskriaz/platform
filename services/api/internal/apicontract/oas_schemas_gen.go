@@ -1413,38 +1413,38 @@ func (s *ModuleMutationConfig) init() ModuleMutationConfig {
 
 // Ref: #/components/schemas/NetworkProfileDraft
 type NetworkProfileDraft struct {
-	Schema          NetworkProfileDraftSchema                `json:"schema"`
-	Policies        []NetworkProfileDraftPoliciesItem        `json:"policies"`
-	CompletionRules []NetworkProfileDraftCompletionRulesItem `json:"completion_rules"`
+	Schema          ProfileSchema           `json:"schema"`
+	Policies        []ProfileFieldPolicy    `json:"policies"`
+	CompletionRules []ProfileCompletionRule `json:"completion_rules"`
 }
 
 // GetSchema returns the value of Schema.
-func (s *NetworkProfileDraft) GetSchema() NetworkProfileDraftSchema {
+func (s *NetworkProfileDraft) GetSchema() ProfileSchema {
 	return s.Schema
 }
 
 // GetPolicies returns the value of Policies.
-func (s *NetworkProfileDraft) GetPolicies() []NetworkProfileDraftPoliciesItem {
+func (s *NetworkProfileDraft) GetPolicies() []ProfileFieldPolicy {
 	return s.Policies
 }
 
 // GetCompletionRules returns the value of CompletionRules.
-func (s *NetworkProfileDraft) GetCompletionRules() []NetworkProfileDraftCompletionRulesItem {
+func (s *NetworkProfileDraft) GetCompletionRules() []ProfileCompletionRule {
 	return s.CompletionRules
 }
 
 // SetSchema sets the value of Schema.
-func (s *NetworkProfileDraft) SetSchema(val NetworkProfileDraftSchema) {
+func (s *NetworkProfileDraft) SetSchema(val ProfileSchema) {
 	s.Schema = val
 }
 
 // SetPolicies sets the value of Policies.
-func (s *NetworkProfileDraft) SetPolicies(val []NetworkProfileDraftPoliciesItem) {
+func (s *NetworkProfileDraft) SetPolicies(val []ProfileFieldPolicy) {
 	s.Policies = val
 }
 
 // SetCompletionRules sets the value of CompletionRules.
-func (s *NetworkProfileDraft) SetCompletionRules(val []NetworkProfileDraftCompletionRulesItem) {
+func (s *NetworkProfileDraft) SetCompletionRules(val []ProfileCompletionRule) {
 	s.CompletionRules = val
 }
 
@@ -1452,28 +1452,17 @@ func (*NetworkProfileDraft) createNetworkProfileDraftRes() {}
 func (*NetworkProfileDraft) getNetworkProfileDraftRes()    {}
 func (*NetworkProfileDraft) updateNetworkProfileDraftRes() {}
 
-type NetworkProfileDraftCompletionRulesItem map[string]jx.Raw
-
-func (s *NetworkProfileDraftCompletionRulesItem) init() NetworkProfileDraftCompletionRulesItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 // Ref: #/components/schemas/NetworkProfileDraftInput
 type NetworkProfileDraftInput struct {
-	SchemaKey         string                                        `json:"schema_key"`
-	Name              string                                        `json:"name"`
-	Description       OptString                                     `json:"description"`
-	Presentation      ProfilePresentation                           `json:"presentation"`
-	Sections          []NetworkProfileDraftInputSectionsItem        `json:"sections"`
-	Fields            []NetworkProfileDraftInputFieldsItem          `json:"fields"`
-	Policies          []NetworkProfileDraftInputPoliciesItem        `json:"policies"`
-	CompletionRules   []NetworkProfileDraftInputCompletionRulesItem `json:"completion_rules"`
-	ExpectedUpdatedAt OptDateTime                                   `json:"expected_updated_at"`
+	SchemaKey         string                  `json:"schema_key"`
+	Name              string                  `json:"name"`
+	Description       OptString               `json:"description"`
+	Presentation      ProfilePresentation     `json:"presentation"`
+	Sections          []ProfileSectionInput   `json:"sections"`
+	Fields            []ProfileFieldInput     `json:"fields"`
+	Policies          []ProfileFieldPolicy    `json:"policies"`
+	CompletionRules   []ProfileCompletionRule `json:"completion_rules"`
+	ExpectedUpdatedAt OptDateTime             `json:"expected_updated_at"`
 }
 
 // GetSchemaKey returns the value of SchemaKey.
@@ -1497,22 +1486,22 @@ func (s *NetworkProfileDraftInput) GetPresentation() ProfilePresentation {
 }
 
 // GetSections returns the value of Sections.
-func (s *NetworkProfileDraftInput) GetSections() []NetworkProfileDraftInputSectionsItem {
+func (s *NetworkProfileDraftInput) GetSections() []ProfileSectionInput {
 	return s.Sections
 }
 
 // GetFields returns the value of Fields.
-func (s *NetworkProfileDraftInput) GetFields() []NetworkProfileDraftInputFieldsItem {
+func (s *NetworkProfileDraftInput) GetFields() []ProfileFieldInput {
 	return s.Fields
 }
 
 // GetPolicies returns the value of Policies.
-func (s *NetworkProfileDraftInput) GetPolicies() []NetworkProfileDraftInputPoliciesItem {
+func (s *NetworkProfileDraftInput) GetPolicies() []ProfileFieldPolicy {
 	return s.Policies
 }
 
 // GetCompletionRules returns the value of CompletionRules.
-func (s *NetworkProfileDraftInput) GetCompletionRules() []NetworkProfileDraftInputCompletionRulesItem {
+func (s *NetworkProfileDraftInput) GetCompletionRules() []ProfileCompletionRule {
 	return s.CompletionRules
 }
 
@@ -1542,94 +1531,28 @@ func (s *NetworkProfileDraftInput) SetPresentation(val ProfilePresentation) {
 }
 
 // SetSections sets the value of Sections.
-func (s *NetworkProfileDraftInput) SetSections(val []NetworkProfileDraftInputSectionsItem) {
+func (s *NetworkProfileDraftInput) SetSections(val []ProfileSectionInput) {
 	s.Sections = val
 }
 
 // SetFields sets the value of Fields.
-func (s *NetworkProfileDraftInput) SetFields(val []NetworkProfileDraftInputFieldsItem) {
+func (s *NetworkProfileDraftInput) SetFields(val []ProfileFieldInput) {
 	s.Fields = val
 }
 
 // SetPolicies sets the value of Policies.
-func (s *NetworkProfileDraftInput) SetPolicies(val []NetworkProfileDraftInputPoliciesItem) {
+func (s *NetworkProfileDraftInput) SetPolicies(val []ProfileFieldPolicy) {
 	s.Policies = val
 }
 
 // SetCompletionRules sets the value of CompletionRules.
-func (s *NetworkProfileDraftInput) SetCompletionRules(val []NetworkProfileDraftInputCompletionRulesItem) {
+func (s *NetworkProfileDraftInput) SetCompletionRules(val []ProfileCompletionRule) {
 	s.CompletionRules = val
 }
 
 // SetExpectedUpdatedAt sets the value of ExpectedUpdatedAt.
 func (s *NetworkProfileDraftInput) SetExpectedUpdatedAt(val OptDateTime) {
 	s.ExpectedUpdatedAt = val
-}
-
-type NetworkProfileDraftInputCompletionRulesItem map[string]jx.Raw
-
-func (s *NetworkProfileDraftInputCompletionRulesItem) init() NetworkProfileDraftInputCompletionRulesItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-type NetworkProfileDraftInputFieldsItem map[string]jx.Raw
-
-func (s *NetworkProfileDraftInputFieldsItem) init() NetworkProfileDraftInputFieldsItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-type NetworkProfileDraftInputPoliciesItem map[string]jx.Raw
-
-func (s *NetworkProfileDraftInputPoliciesItem) init() NetworkProfileDraftInputPoliciesItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-type NetworkProfileDraftInputSectionsItem map[string]jx.Raw
-
-func (s *NetworkProfileDraftInputSectionsItem) init() NetworkProfileDraftInputSectionsItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-type NetworkProfileDraftPoliciesItem map[string]jx.Raw
-
-func (s *NetworkProfileDraftPoliciesItem) init() NetworkProfileDraftPoliciesItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-type NetworkProfileDraftSchema map[string]jx.Raw
-
-func (s *NetworkProfileDraftSchema) init() NetworkProfileDraftSchema {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
 }
 
 // NewOptAuditAfter returns new OptAuditAfter with value set to v.
@@ -1954,6 +1877,98 @@ func (o OptModuleMutationConfig) Or(d ModuleMutationConfig) ModuleMutationConfig
 	return d
 }
 
+// NewOptProfileFieldInputValidation returns new OptProfileFieldInputValidation with value set to v.
+func NewOptProfileFieldInputValidation(v ProfileFieldInputValidation) OptProfileFieldInputValidation {
+	return OptProfileFieldInputValidation{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProfileFieldInputValidation is optional ProfileFieldInputValidation.
+type OptProfileFieldInputValidation struct {
+	Value ProfileFieldInputValidation
+	Set   bool
+}
+
+// IsSet returns true if OptProfileFieldInputValidation was set.
+func (o OptProfileFieldInputValidation) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProfileFieldInputValidation) Reset() {
+	var v ProfileFieldInputValidation
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProfileFieldInputValidation) SetTo(v ProfileFieldInputValidation) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProfileFieldInputValidation) Get() (v ProfileFieldInputValidation, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProfileFieldInputValidation) Or(d ProfileFieldInputValidation) ProfileFieldInputValidation {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProfileFieldPolicyDefaultVisibility returns new OptProfileFieldPolicyDefaultVisibility with value set to v.
+func NewOptProfileFieldPolicyDefaultVisibility(v ProfileFieldPolicyDefaultVisibility) OptProfileFieldPolicyDefaultVisibility {
+	return OptProfileFieldPolicyDefaultVisibility{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProfileFieldPolicyDefaultVisibility is optional ProfileFieldPolicyDefaultVisibility.
+type OptProfileFieldPolicyDefaultVisibility struct {
+	Value ProfileFieldPolicyDefaultVisibility
+	Set   bool
+}
+
+// IsSet returns true if OptProfileFieldPolicyDefaultVisibility was set.
+func (o OptProfileFieldPolicyDefaultVisibility) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProfileFieldPolicyDefaultVisibility) Reset() {
+	var v ProfileFieldPolicyDefaultVisibility
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProfileFieldPolicyDefaultVisibility) SetTo(v ProfileFieldPolicyDefaultVisibility) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProfileFieldPolicyDefaultVisibility) Get() (v ProfileFieldPolicyDefaultVisibility, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProfileFieldPolicyDefaultVisibility) Or(d ProfileFieldPolicyDefaultVisibility) ProfileFieldPolicyDefaultVisibility {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProfilePresentationSectionOverrides returns new OptProfilePresentationSectionOverrides with value set to v.
 func NewOptProfilePresentationSectionOverrides(v ProfilePresentationSectionOverrides) OptProfilePresentationSectionOverrides {
 	return OptProfilePresentationSectionOverrides{
@@ -2230,6 +2245,54 @@ func (*PreviewNetworkProfileDraftForbidden) previewNetworkProfileDraftRes() {}
 type PreviewNetworkProfileDraftNotFound ErrorResponse
 
 func (*PreviewNetworkProfileDraftNotFound) previewNetworkProfileDraftRes() {}
+
+// Ref: #/components/schemas/ProfileCompletionRule
+type ProfileCompletionRule struct {
+	FieldID  OptString `json:"field_id"`
+	FieldKey string    `json:"field_key"`
+	Weight   int       `json:"weight"`
+	Required bool      `json:"required"`
+}
+
+// GetFieldID returns the value of FieldID.
+func (s *ProfileCompletionRule) GetFieldID() OptString {
+	return s.FieldID
+}
+
+// GetFieldKey returns the value of FieldKey.
+func (s *ProfileCompletionRule) GetFieldKey() string {
+	return s.FieldKey
+}
+
+// GetWeight returns the value of Weight.
+func (s *ProfileCompletionRule) GetWeight() int {
+	return s.Weight
+}
+
+// GetRequired returns the value of Required.
+func (s *ProfileCompletionRule) GetRequired() bool {
+	return s.Required
+}
+
+// SetFieldID sets the value of FieldID.
+func (s *ProfileCompletionRule) SetFieldID(val OptString) {
+	s.FieldID = val
+}
+
+// SetFieldKey sets the value of FieldKey.
+func (s *ProfileCompletionRule) SetFieldKey(val string) {
+	s.FieldKey = val
+}
+
+// SetWeight sets the value of Weight.
+func (s *ProfileCompletionRule) SetWeight(val int) {
+	s.Weight = val
+}
+
+// SetRequired sets the value of Required.
+func (s *ProfileCompletionRule) SetRequired(val bool) {
+	s.Required = val
+}
 
 // Ref: #/components/schemas/ProfileField
 type ProfileField struct {
@@ -2584,6 +2647,245 @@ func (s *ProfileFieldDefaultVisibility) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/ProfileFieldInput
+type ProfileFieldInput struct {
+	Key               string                             `json:"key"`
+	Label             string                             `json:"label"`
+	Type              string                             `json:"type"`
+	GroupKey          string                             `json:"group_key"`
+	HelpText          OptString                          `json:"help_text"`
+	SortOrder         int                                `json:"sort_order"`
+	IsRequired        bool                               `json:"is_required"`
+	IsUnique          bool                               `json:"is_unique"`
+	IsSearchable      bool                               `json:"is_searchable"`
+	IsRepeatable      bool                               `json:"is_repeatable"`
+	IsFilterable      bool                               `json:"is_filterable"`
+	IsSensitive       bool                               `json:"is_sensitive"`
+	IsMemberEditable  bool                               `json:"is_member_editable"`
+	DefaultVisibility ProfileFieldInputDefaultVisibility `json:"default_visibility"`
+	Validation        OptProfileFieldInputValidation     `json:"validation"`
+	Options           []jx.Raw                           `json:"options"`
+}
+
+// GetKey returns the value of Key.
+func (s *ProfileFieldInput) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *ProfileFieldInput) GetLabel() string {
+	return s.Label
+}
+
+// GetType returns the value of Type.
+func (s *ProfileFieldInput) GetType() string {
+	return s.Type
+}
+
+// GetGroupKey returns the value of GroupKey.
+func (s *ProfileFieldInput) GetGroupKey() string {
+	return s.GroupKey
+}
+
+// GetHelpText returns the value of HelpText.
+func (s *ProfileFieldInput) GetHelpText() OptString {
+	return s.HelpText
+}
+
+// GetSortOrder returns the value of SortOrder.
+func (s *ProfileFieldInput) GetSortOrder() int {
+	return s.SortOrder
+}
+
+// GetIsRequired returns the value of IsRequired.
+func (s *ProfileFieldInput) GetIsRequired() bool {
+	return s.IsRequired
+}
+
+// GetIsUnique returns the value of IsUnique.
+func (s *ProfileFieldInput) GetIsUnique() bool {
+	return s.IsUnique
+}
+
+// GetIsSearchable returns the value of IsSearchable.
+func (s *ProfileFieldInput) GetIsSearchable() bool {
+	return s.IsSearchable
+}
+
+// GetIsRepeatable returns the value of IsRepeatable.
+func (s *ProfileFieldInput) GetIsRepeatable() bool {
+	return s.IsRepeatable
+}
+
+// GetIsFilterable returns the value of IsFilterable.
+func (s *ProfileFieldInput) GetIsFilterable() bool {
+	return s.IsFilterable
+}
+
+// GetIsSensitive returns the value of IsSensitive.
+func (s *ProfileFieldInput) GetIsSensitive() bool {
+	return s.IsSensitive
+}
+
+// GetIsMemberEditable returns the value of IsMemberEditable.
+func (s *ProfileFieldInput) GetIsMemberEditable() bool {
+	return s.IsMemberEditable
+}
+
+// GetDefaultVisibility returns the value of DefaultVisibility.
+func (s *ProfileFieldInput) GetDefaultVisibility() ProfileFieldInputDefaultVisibility {
+	return s.DefaultVisibility
+}
+
+// GetValidation returns the value of Validation.
+func (s *ProfileFieldInput) GetValidation() OptProfileFieldInputValidation {
+	return s.Validation
+}
+
+// GetOptions returns the value of Options.
+func (s *ProfileFieldInput) GetOptions() []jx.Raw {
+	return s.Options
+}
+
+// SetKey sets the value of Key.
+func (s *ProfileFieldInput) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *ProfileFieldInput) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetType sets the value of Type.
+func (s *ProfileFieldInput) SetType(val string) {
+	s.Type = val
+}
+
+// SetGroupKey sets the value of GroupKey.
+func (s *ProfileFieldInput) SetGroupKey(val string) {
+	s.GroupKey = val
+}
+
+// SetHelpText sets the value of HelpText.
+func (s *ProfileFieldInput) SetHelpText(val OptString) {
+	s.HelpText = val
+}
+
+// SetSortOrder sets the value of SortOrder.
+func (s *ProfileFieldInput) SetSortOrder(val int) {
+	s.SortOrder = val
+}
+
+// SetIsRequired sets the value of IsRequired.
+func (s *ProfileFieldInput) SetIsRequired(val bool) {
+	s.IsRequired = val
+}
+
+// SetIsUnique sets the value of IsUnique.
+func (s *ProfileFieldInput) SetIsUnique(val bool) {
+	s.IsUnique = val
+}
+
+// SetIsSearchable sets the value of IsSearchable.
+func (s *ProfileFieldInput) SetIsSearchable(val bool) {
+	s.IsSearchable = val
+}
+
+// SetIsRepeatable sets the value of IsRepeatable.
+func (s *ProfileFieldInput) SetIsRepeatable(val bool) {
+	s.IsRepeatable = val
+}
+
+// SetIsFilterable sets the value of IsFilterable.
+func (s *ProfileFieldInput) SetIsFilterable(val bool) {
+	s.IsFilterable = val
+}
+
+// SetIsSensitive sets the value of IsSensitive.
+func (s *ProfileFieldInput) SetIsSensitive(val bool) {
+	s.IsSensitive = val
+}
+
+// SetIsMemberEditable sets the value of IsMemberEditable.
+func (s *ProfileFieldInput) SetIsMemberEditable(val bool) {
+	s.IsMemberEditable = val
+}
+
+// SetDefaultVisibility sets the value of DefaultVisibility.
+func (s *ProfileFieldInput) SetDefaultVisibility(val ProfileFieldInputDefaultVisibility) {
+	s.DefaultVisibility = val
+}
+
+// SetValidation sets the value of Validation.
+func (s *ProfileFieldInput) SetValidation(val OptProfileFieldInputValidation) {
+	s.Validation = val
+}
+
+// SetOptions sets the value of Options.
+func (s *ProfileFieldInput) SetOptions(val []jx.Raw) {
+	s.Options = val
+}
+
+type ProfileFieldInputDefaultVisibility string
+
+const (
+	ProfileFieldInputDefaultVisibilityPublic  ProfileFieldInputDefaultVisibility = "public"
+	ProfileFieldInputDefaultVisibilityNetwork ProfileFieldInputDefaultVisibility = "network"
+	ProfileFieldInputDefaultVisibilityPrivate ProfileFieldInputDefaultVisibility = "private"
+)
+
+// AllValues returns all ProfileFieldInputDefaultVisibility values.
+func (ProfileFieldInputDefaultVisibility) AllValues() []ProfileFieldInputDefaultVisibility {
+	return []ProfileFieldInputDefaultVisibility{
+		ProfileFieldInputDefaultVisibilityPublic,
+		ProfileFieldInputDefaultVisibilityNetwork,
+		ProfileFieldInputDefaultVisibilityPrivate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProfileFieldInputDefaultVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case ProfileFieldInputDefaultVisibilityPublic:
+		return []byte(s), nil
+	case ProfileFieldInputDefaultVisibilityNetwork:
+		return []byte(s), nil
+	case ProfileFieldInputDefaultVisibilityPrivate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProfileFieldInputDefaultVisibility) UnmarshalText(data []byte) error {
+	switch ProfileFieldInputDefaultVisibility(data) {
+	case ProfileFieldInputDefaultVisibilityPublic:
+		*s = ProfileFieldInputDefaultVisibilityPublic
+		return nil
+	case ProfileFieldInputDefaultVisibilityNetwork:
+		*s = ProfileFieldInputDefaultVisibilityNetwork
+		return nil
+	case ProfileFieldInputDefaultVisibilityPrivate:
+		*s = ProfileFieldInputDefaultVisibilityPrivate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ProfileFieldInputValidation map[string]jx.Raw
+
+func (s *ProfileFieldInputValidation) init() ProfileFieldInputValidation {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type ProfileFieldOrigin string
 
 const (
@@ -2619,6 +2921,227 @@ func (s *ProfileFieldOrigin) UnmarshalText(data []byte) error {
 		return nil
 	case ProfileFieldOriginNetwork:
 		*s = ProfileFieldOriginNetwork
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/ProfileFieldPolicy
+type ProfileFieldPolicy struct {
+	FieldID                OptString                                 `json:"field_id"`
+	FieldKey               string                                    `json:"field_key"`
+	LabelOverride          OptString                                 `json:"label_override"`
+	HelpTextOverride       OptString                                 `json:"help_text_override"`
+	SortOrderOverride      OptInt                                    `json:"sort_order_override"`
+	Hidden                 bool                                      `json:"hidden"`
+	RequiredOverride       OptBool                                   `json:"required_override"`
+	MemberEditableOverride OptBool                                   `json:"member_editable_override"`
+	AllowedVisibility      []ProfileFieldPolicyAllowedVisibilityItem `json:"allowed_visibility"`
+	DefaultVisibility      OptProfileFieldPolicyDefaultVisibility    `json:"default_visibility"`
+	Locked                 bool                                      `json:"locked"`
+}
+
+// GetFieldID returns the value of FieldID.
+func (s *ProfileFieldPolicy) GetFieldID() OptString {
+	return s.FieldID
+}
+
+// GetFieldKey returns the value of FieldKey.
+func (s *ProfileFieldPolicy) GetFieldKey() string {
+	return s.FieldKey
+}
+
+// GetLabelOverride returns the value of LabelOverride.
+func (s *ProfileFieldPolicy) GetLabelOverride() OptString {
+	return s.LabelOverride
+}
+
+// GetHelpTextOverride returns the value of HelpTextOverride.
+func (s *ProfileFieldPolicy) GetHelpTextOverride() OptString {
+	return s.HelpTextOverride
+}
+
+// GetSortOrderOverride returns the value of SortOrderOverride.
+func (s *ProfileFieldPolicy) GetSortOrderOverride() OptInt {
+	return s.SortOrderOverride
+}
+
+// GetHidden returns the value of Hidden.
+func (s *ProfileFieldPolicy) GetHidden() bool {
+	return s.Hidden
+}
+
+// GetRequiredOverride returns the value of RequiredOverride.
+func (s *ProfileFieldPolicy) GetRequiredOverride() OptBool {
+	return s.RequiredOverride
+}
+
+// GetMemberEditableOverride returns the value of MemberEditableOverride.
+func (s *ProfileFieldPolicy) GetMemberEditableOverride() OptBool {
+	return s.MemberEditableOverride
+}
+
+// GetAllowedVisibility returns the value of AllowedVisibility.
+func (s *ProfileFieldPolicy) GetAllowedVisibility() []ProfileFieldPolicyAllowedVisibilityItem {
+	return s.AllowedVisibility
+}
+
+// GetDefaultVisibility returns the value of DefaultVisibility.
+func (s *ProfileFieldPolicy) GetDefaultVisibility() OptProfileFieldPolicyDefaultVisibility {
+	return s.DefaultVisibility
+}
+
+// GetLocked returns the value of Locked.
+func (s *ProfileFieldPolicy) GetLocked() bool {
+	return s.Locked
+}
+
+// SetFieldID sets the value of FieldID.
+func (s *ProfileFieldPolicy) SetFieldID(val OptString) {
+	s.FieldID = val
+}
+
+// SetFieldKey sets the value of FieldKey.
+func (s *ProfileFieldPolicy) SetFieldKey(val string) {
+	s.FieldKey = val
+}
+
+// SetLabelOverride sets the value of LabelOverride.
+func (s *ProfileFieldPolicy) SetLabelOverride(val OptString) {
+	s.LabelOverride = val
+}
+
+// SetHelpTextOverride sets the value of HelpTextOverride.
+func (s *ProfileFieldPolicy) SetHelpTextOverride(val OptString) {
+	s.HelpTextOverride = val
+}
+
+// SetSortOrderOverride sets the value of SortOrderOverride.
+func (s *ProfileFieldPolicy) SetSortOrderOverride(val OptInt) {
+	s.SortOrderOverride = val
+}
+
+// SetHidden sets the value of Hidden.
+func (s *ProfileFieldPolicy) SetHidden(val bool) {
+	s.Hidden = val
+}
+
+// SetRequiredOverride sets the value of RequiredOverride.
+func (s *ProfileFieldPolicy) SetRequiredOverride(val OptBool) {
+	s.RequiredOverride = val
+}
+
+// SetMemberEditableOverride sets the value of MemberEditableOverride.
+func (s *ProfileFieldPolicy) SetMemberEditableOverride(val OptBool) {
+	s.MemberEditableOverride = val
+}
+
+// SetAllowedVisibility sets the value of AllowedVisibility.
+func (s *ProfileFieldPolicy) SetAllowedVisibility(val []ProfileFieldPolicyAllowedVisibilityItem) {
+	s.AllowedVisibility = val
+}
+
+// SetDefaultVisibility sets the value of DefaultVisibility.
+func (s *ProfileFieldPolicy) SetDefaultVisibility(val OptProfileFieldPolicyDefaultVisibility) {
+	s.DefaultVisibility = val
+}
+
+// SetLocked sets the value of Locked.
+func (s *ProfileFieldPolicy) SetLocked(val bool) {
+	s.Locked = val
+}
+
+type ProfileFieldPolicyAllowedVisibilityItem string
+
+const (
+	ProfileFieldPolicyAllowedVisibilityItemPublic  ProfileFieldPolicyAllowedVisibilityItem = "public"
+	ProfileFieldPolicyAllowedVisibilityItemNetwork ProfileFieldPolicyAllowedVisibilityItem = "network"
+	ProfileFieldPolicyAllowedVisibilityItemPrivate ProfileFieldPolicyAllowedVisibilityItem = "private"
+)
+
+// AllValues returns all ProfileFieldPolicyAllowedVisibilityItem values.
+func (ProfileFieldPolicyAllowedVisibilityItem) AllValues() []ProfileFieldPolicyAllowedVisibilityItem {
+	return []ProfileFieldPolicyAllowedVisibilityItem{
+		ProfileFieldPolicyAllowedVisibilityItemPublic,
+		ProfileFieldPolicyAllowedVisibilityItemNetwork,
+		ProfileFieldPolicyAllowedVisibilityItemPrivate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProfileFieldPolicyAllowedVisibilityItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ProfileFieldPolicyAllowedVisibilityItemPublic:
+		return []byte(s), nil
+	case ProfileFieldPolicyAllowedVisibilityItemNetwork:
+		return []byte(s), nil
+	case ProfileFieldPolicyAllowedVisibilityItemPrivate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProfileFieldPolicyAllowedVisibilityItem) UnmarshalText(data []byte) error {
+	switch ProfileFieldPolicyAllowedVisibilityItem(data) {
+	case ProfileFieldPolicyAllowedVisibilityItemPublic:
+		*s = ProfileFieldPolicyAllowedVisibilityItemPublic
+		return nil
+	case ProfileFieldPolicyAllowedVisibilityItemNetwork:
+		*s = ProfileFieldPolicyAllowedVisibilityItemNetwork
+		return nil
+	case ProfileFieldPolicyAllowedVisibilityItemPrivate:
+		*s = ProfileFieldPolicyAllowedVisibilityItemPrivate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ProfileFieldPolicyDefaultVisibility string
+
+const (
+	ProfileFieldPolicyDefaultVisibilityPublic  ProfileFieldPolicyDefaultVisibility = "public"
+	ProfileFieldPolicyDefaultVisibilityNetwork ProfileFieldPolicyDefaultVisibility = "network"
+	ProfileFieldPolicyDefaultVisibilityPrivate ProfileFieldPolicyDefaultVisibility = "private"
+)
+
+// AllValues returns all ProfileFieldPolicyDefaultVisibility values.
+func (ProfileFieldPolicyDefaultVisibility) AllValues() []ProfileFieldPolicyDefaultVisibility {
+	return []ProfileFieldPolicyDefaultVisibility{
+		ProfileFieldPolicyDefaultVisibilityPublic,
+		ProfileFieldPolicyDefaultVisibilityNetwork,
+		ProfileFieldPolicyDefaultVisibilityPrivate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProfileFieldPolicyDefaultVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case ProfileFieldPolicyDefaultVisibilityPublic:
+		return []byte(s), nil
+	case ProfileFieldPolicyDefaultVisibilityNetwork:
+		return []byte(s), nil
+	case ProfileFieldPolicyDefaultVisibilityPrivate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProfileFieldPolicyDefaultVisibility) UnmarshalText(data []byte) error {
+	switch ProfileFieldPolicyDefaultVisibility(data) {
+	case ProfileFieldPolicyDefaultVisibilityPublic:
+		*s = ProfileFieldPolicyDefaultVisibilityPublic
+		return nil
+	case ProfileFieldPolicyDefaultVisibilityNetwork:
+		*s = ProfileFieldPolicyDefaultVisibilityNetwork
+		return nil
+	case ProfileFieldPolicyDefaultVisibilityPrivate:
+		*s = ProfileFieldPolicyDefaultVisibilityPrivate
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -2707,6 +3230,223 @@ func (s *ProfilePresentationSectionOverridesItem) SetHidden(val OptBool) {
 // SetSortOrder sets the value of SortOrder.
 func (s *ProfilePresentationSectionOverridesItem) SetSortOrder(val OptInt) {
 	s.SortOrder = val
+}
+
+// Ref: #/components/schemas/ProfileSchema
+type ProfileSchema struct {
+	BindingID    OptString           `json:"binding_id"`
+	SchemaID     OptString           `json:"schema_id"`
+	Scope        ProfileSchemaScope  `json:"scope"`
+	NetworkID    OptString           `json:"network_id"`
+	SchemaKey    string              `json:"schema_key"`
+	Name         string              `json:"name"`
+	Description  OptString           `json:"description"`
+	Version      int                 `json:"version"`
+	Status       string              `json:"status"`
+	IsSystem     bool                `json:"is_system"`
+	Presentation ProfilePresentation `json:"presentation"`
+	Sections     []ProfileSection    `json:"sections"`
+	Fields       []ProfileField      `json:"fields"`
+	PublishedAt  OptDateTime         `json:"published_at"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+}
+
+// GetBindingID returns the value of BindingID.
+func (s *ProfileSchema) GetBindingID() OptString {
+	return s.BindingID
+}
+
+// GetSchemaID returns the value of SchemaID.
+func (s *ProfileSchema) GetSchemaID() OptString {
+	return s.SchemaID
+}
+
+// GetScope returns the value of Scope.
+func (s *ProfileSchema) GetScope() ProfileSchemaScope {
+	return s.Scope
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *ProfileSchema) GetNetworkID() OptString {
+	return s.NetworkID
+}
+
+// GetSchemaKey returns the value of SchemaKey.
+func (s *ProfileSchema) GetSchemaKey() string {
+	return s.SchemaKey
+}
+
+// GetName returns the value of Name.
+func (s *ProfileSchema) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *ProfileSchema) GetDescription() OptString {
+	return s.Description
+}
+
+// GetVersion returns the value of Version.
+func (s *ProfileSchema) GetVersion() int {
+	return s.Version
+}
+
+// GetStatus returns the value of Status.
+func (s *ProfileSchema) GetStatus() string {
+	return s.Status
+}
+
+// GetIsSystem returns the value of IsSystem.
+func (s *ProfileSchema) GetIsSystem() bool {
+	return s.IsSystem
+}
+
+// GetPresentation returns the value of Presentation.
+func (s *ProfileSchema) GetPresentation() ProfilePresentation {
+	return s.Presentation
+}
+
+// GetSections returns the value of Sections.
+func (s *ProfileSchema) GetSections() []ProfileSection {
+	return s.Sections
+}
+
+// GetFields returns the value of Fields.
+func (s *ProfileSchema) GetFields() []ProfileField {
+	return s.Fields
+}
+
+// GetPublishedAt returns the value of PublishedAt.
+func (s *ProfileSchema) GetPublishedAt() OptDateTime {
+	return s.PublishedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ProfileSchema) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetBindingID sets the value of BindingID.
+func (s *ProfileSchema) SetBindingID(val OptString) {
+	s.BindingID = val
+}
+
+// SetSchemaID sets the value of SchemaID.
+func (s *ProfileSchema) SetSchemaID(val OptString) {
+	s.SchemaID = val
+}
+
+// SetScope sets the value of Scope.
+func (s *ProfileSchema) SetScope(val ProfileSchemaScope) {
+	s.Scope = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *ProfileSchema) SetNetworkID(val OptString) {
+	s.NetworkID = val
+}
+
+// SetSchemaKey sets the value of SchemaKey.
+func (s *ProfileSchema) SetSchemaKey(val string) {
+	s.SchemaKey = val
+}
+
+// SetName sets the value of Name.
+func (s *ProfileSchema) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *ProfileSchema) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ProfileSchema) SetVersion(val int) {
+	s.Version = val
+}
+
+// SetStatus sets the value of Status.
+func (s *ProfileSchema) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetIsSystem sets the value of IsSystem.
+func (s *ProfileSchema) SetIsSystem(val bool) {
+	s.IsSystem = val
+}
+
+// SetPresentation sets the value of Presentation.
+func (s *ProfileSchema) SetPresentation(val ProfilePresentation) {
+	s.Presentation = val
+}
+
+// SetSections sets the value of Sections.
+func (s *ProfileSchema) SetSections(val []ProfileSection) {
+	s.Sections = val
+}
+
+// SetFields sets the value of Fields.
+func (s *ProfileSchema) SetFields(val []ProfileField) {
+	s.Fields = val
+}
+
+// SetPublishedAt sets the value of PublishedAt.
+func (s *ProfileSchema) SetPublishedAt(val OptDateTime) {
+	s.PublishedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ProfileSchema) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+type ProfileSchemaScope string
+
+const (
+	ProfileSchemaScopePlatform ProfileSchemaScope = "platform"
+	ProfileSchemaScopeNetwork  ProfileSchemaScope = "network"
+	ProfileSchemaScopeSite     ProfileSchemaScope = "site"
+)
+
+// AllValues returns all ProfileSchemaScope values.
+func (ProfileSchemaScope) AllValues() []ProfileSchemaScope {
+	return []ProfileSchemaScope{
+		ProfileSchemaScopePlatform,
+		ProfileSchemaScopeNetwork,
+		ProfileSchemaScopeSite,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProfileSchemaScope) MarshalText() ([]byte, error) {
+	switch s {
+	case ProfileSchemaScopePlatform:
+		return []byte(s), nil
+	case ProfileSchemaScopeNetwork:
+		return []byte(s), nil
+	case ProfileSchemaScopeSite:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProfileSchemaScope) UnmarshalText(data []byte) error {
+	switch ProfileSchemaScope(data) {
+	case ProfileSchemaScopePlatform:
+		*s = ProfileSchemaScopePlatform
+		return nil
+	case ProfileSchemaScopeNetwork:
+		*s = ProfileSchemaScopeNetwork
+		return nil
+	case ProfileSchemaScopeSite:
+		*s = ProfileSchemaScopeSite
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/ProfileSection
@@ -2843,6 +3583,65 @@ func (s *ProfileSection) SetOrigin(val ProfileSectionOrigin) {
 // SetHidden sets the value of Hidden.
 func (s *ProfileSection) SetHidden(val bool) {
 	s.Hidden = val
+}
+
+// Ref: #/components/schemas/ProfileSectionInput
+type ProfileSectionInput struct {
+	Key         string    `json:"key"`
+	Label       string    `json:"label"`
+	Description OptString `json:"description"`
+	IconKey     OptString `json:"icon_key"`
+	SortOrder   int       `json:"sort_order"`
+}
+
+// GetKey returns the value of Key.
+func (s *ProfileSectionInput) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *ProfileSectionInput) GetLabel() string {
+	return s.Label
+}
+
+// GetDescription returns the value of Description.
+func (s *ProfileSectionInput) GetDescription() OptString {
+	return s.Description
+}
+
+// GetIconKey returns the value of IconKey.
+func (s *ProfileSectionInput) GetIconKey() OptString {
+	return s.IconKey
+}
+
+// GetSortOrder returns the value of SortOrder.
+func (s *ProfileSectionInput) GetSortOrder() int {
+	return s.SortOrder
+}
+
+// SetKey sets the value of Key.
+func (s *ProfileSectionInput) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *ProfileSectionInput) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetDescription sets the value of Description.
+func (s *ProfileSectionInput) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetIconKey sets the value of IconKey.
+func (s *ProfileSectionInput) SetIconKey(val OptString) {
+	s.IconKey = val
+}
+
+// SetSortOrder sets the value of SortOrder.
+func (s *ProfileSectionInput) SetSortOrder(val int) {
+	s.SortOrder = val
 }
 
 type ProfileSectionOrigin string
@@ -3026,6 +3825,8 @@ func (s *ReadinessStatus) UnmarshalText(data []byte) error {
 type ResolvedProfileSchema struct {
 	PlatformBindingID string              `json:"platform_binding_id"`
 	NetworkBindingID  OptString           `json:"network_binding_id"`
+	NetworkSchemaKey  OptString           `json:"network_schema_key"`
+	NetworkSchemaName OptString           `json:"network_schema_name"`
 	NetworkID         string              `json:"network_id"`
 	SiteID            OptString           `json:"site_id"`
 	Version           string              `json:"version"`
@@ -3042,6 +3843,16 @@ func (s *ResolvedProfileSchema) GetPlatformBindingID() string {
 // GetNetworkBindingID returns the value of NetworkBindingID.
 func (s *ResolvedProfileSchema) GetNetworkBindingID() OptString {
 	return s.NetworkBindingID
+}
+
+// GetNetworkSchemaKey returns the value of NetworkSchemaKey.
+func (s *ResolvedProfileSchema) GetNetworkSchemaKey() OptString {
+	return s.NetworkSchemaKey
+}
+
+// GetNetworkSchemaName returns the value of NetworkSchemaName.
+func (s *ResolvedProfileSchema) GetNetworkSchemaName() OptString {
+	return s.NetworkSchemaName
 }
 
 // GetNetworkID returns the value of NetworkID.
@@ -3082,6 +3893,16 @@ func (s *ResolvedProfileSchema) SetPlatformBindingID(val string) {
 // SetNetworkBindingID sets the value of NetworkBindingID.
 func (s *ResolvedProfileSchema) SetNetworkBindingID(val OptString) {
 	s.NetworkBindingID = val
+}
+
+// SetNetworkSchemaKey sets the value of NetworkSchemaKey.
+func (s *ResolvedProfileSchema) SetNetworkSchemaKey(val OptString) {
+	s.NetworkSchemaKey = val
+}
+
+// SetNetworkSchemaName sets the value of NetworkSchemaName.
+func (s *ResolvedProfileSchema) SetNetworkSchemaName(val OptString) {
+	s.NetworkSchemaName = val
 }
 
 // SetNetworkID sets the value of NetworkID.

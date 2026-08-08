@@ -31,10 +31,10 @@ sources:
 | Platform → Network profile inheritance | Verified | Resolver tests and browser Platform/Network/Site flows |
 | Site profile mutation prohibition | Verified | No Site mutation model/API; Go resolver and disabled Site controls |
 | Single schema authority | Verified | Forward PostgreSQL migrations and generated sqlc contracts are the only schema definition; duplicate DBML was removed |
-| PostgreSQL 18 runtime | Verified | PostgreSQL 18.4 restored with exact row parity and upgraded; RLS enabled and forced on 52/52 tables |
+| PostgreSQL 18 runtime | Verified | PostgreSQL 18.4 runs the consolidated baseline; RLS enabled and forced on 44/44 application tables |
 | Runtime/bootstrap role separation | Verified | Runtime login is non-superuser/no-bypass and owns no schema; unscoped Site reads return 0; bootstrap credential is separate and disabled locally |
 | Database data quality | Verified | Queryable profile visibility/value data is relational and typed; opaque JSON is retained only for whole unsupported values; evidence-backed indexes pass EXPLAIN |
-| sqlc query generation | Verified | sqlc 1.31.1 generated tenant, identity, content, and outbox queries; Go tests compile generated code |
+| sqlc query generation | Verified | sqlc 1.31.1 generates the tenancy, identity, content, form, outbox, profile-value, and platform-database queries; tenant business services execute only generated queries and regeneration is diff-clean |
 | Durable PostgreSQL outbox | Implemented | SKIP LOCKED claim, stale-lock recovery, exponential retry, explicit handler routing, and worker process |
 | OpenTelemetry | Implemented | API and worker initialize OTLP tracing; Fiber request spans include route, request ID, and status |
 | OpenAPI TypeScript contract | Verified | OpenAPI 3.1 generates the checked TypeScript contract and passes TypeScript 7 checking |
@@ -89,7 +89,7 @@ This is historical evidence from before the domain-resolved admin cutover. The p
 - `/members/alex-morgan`: LinkedIn-style identity, headline, network context, experience, education, skills, and privacy summary.
 - `/settings/profile`: global facts, Network-specific values, managed private field, and visibility tab.
 
-These former scope and ID routes are no longer authoritative. Current administration resolves scope from the verified hostname and authenticated role at `/admin`; task pages use stable slugs such as `/admin/database`, `/admin/pages`, and `/admin/posts`.
+These former scope and ID routes are no longer authoritative. Current administration resolves scope from the verified hostname and authenticated role at `/admin`; the Platform operations surface lives at `/admin/database`. Additional task pages are added to the sidebar together with their routes as they land.
 
 The browser run corrected the add-field accessible name. No console-level rendering failure or route error was observed after the development server was restarted cleanly.
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"log"
 
 	"github.com/alumnicommons/platform/services/api/internal/authz"
 	"github.com/alumnicommons/platform/services/api/internal/profiles"
@@ -72,6 +73,9 @@ func profileResult(c fiber.Ctx, result any, err error) error {
 		status, code, message = fiber.StatusConflict, "profile_draft_conflict", "This draft changed elsewhere. Reload and compare before saving again."
 	case errors.Is(err, profiles.ErrPlatformSchemaUnavailable):
 		status, code, message = fiber.StatusConflict, "platform_profile_unavailable", "Publish the protected Platform profile base before creating a Network extension."
+	}
+	if status >= 500 {
+		log.Printf("request %s failed: %v", c.GetRespHeader("X-Request-ID"), err)
 	}
 	return c.Status(status).JSON(fiber.Map{"error": fiber.Map{"code": code, "message": message}})
 }

@@ -88,6 +88,15 @@ ON CONFLICT (entity_id) DO UPDATE SET
     status = EXCLUDED.status,
     updated_at = NOW();
 
+-- 4b. Sign-in identities for the seeded accounts (email OTP login).
+INSERT INTO user_identity (account_id, identity_type, identifier, is_verified, verified_at) VALUES
+(101, 'email', 'admin@alumnicommons.test', true, NOW()),
+(111, 'email', 'admin@tecnaa.org', true, NOW()),
+(112, 'email', 'member@tecnaa.org', true, NOW()),
+(121, 'email', 'admin@atebd.com', true, NOW()),
+(122, 'email', 'member@atebd.com', true, NOW())
+ON CONFLICT (identity_type, identifier) DO NOTHING;
+
 -- 5. Spaces across tenant partitions
 INSERT INTO space (entity_id, network_id, name, slug, space_type, status) VALUES
 (201, 1, 'TECN Alumni Association', 'tecn-alumni-association', 'organization', 'active'),
@@ -110,13 +119,19 @@ INSERT INTO search_document (network_id, subject_entity_id, entity_kind, title, 
 (1, 303, 'post', 'TECNAA Member Community Launch', 'The member area is now live for all TECNAA members.', to_tsvector('english', 'TECNAA Member Community Launch The member area is now live for all TECNAA members.'))
 ON CONFLICT (subject_entity_id) DO NOTHING;
 
--- 8. Memberships across tenant networks
+-- 8. Memberships across tenant networks. Every member holds a root membership
+-- (space_entity_id NULL); Space memberships are additional rows.
 INSERT INTO membership (id, network_id, account_id, space_entity_id, member_slug, status) VALUES
-(1, 1, 111, 201, 'tecnaa-admin', 'active'),
+(1, 1, 111, NULL, 'tecnaa-admin', 'active'),
 (2, 1, 112, NULL, 'tecnaa-member', 'active'),
-(3, 2, 121, 203, 'ateb-admin', 'active'),
-(4, 2, 122, NULL, 'ateb-member', 'active')
+(3, 2, 121, NULL, 'ateb-admin', 'active'),
+(4, 2, 122, NULL, 'ateb-member', 'active'),
+(5, 1, 111, 201, NULL, 'active'),
+(6, 2, 121, 203, NULL, 'active')
 ON CONFLICT (id) DO UPDATE SET
+    network_id = EXCLUDED.network_id,
+    account_id = EXCLUDED.account_id,
+    space_entity_id = EXCLUDED.space_entity_id,
     member_slug = EXCLUDED.member_slug,
     status = EXCLUDED.status;
 
@@ -137,7 +152,8 @@ INSERT INTO field_def (id, schema_def_id, field_key, label, field_type, is_requi
 (10, 10, 'display_name', 'Display name', 'text', true, true, 1),
 (11, 10, 'about', 'About', 'long_text', false, true, 2),
 (12, 11, 'graduation_year', 'Graduation year', 'integer', false, true, 1),
-(13, 12, 'graduation_year', 'Graduation year', 'integer', false, true, 1)
+(13, 12, 'graduation_year', 'Graduation year', 'integer', false, true, 1),
+(14, 10, 'headline', 'Professional headline', 'text', false, true, 2)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO profile_section_def
@@ -153,6 +169,7 @@ UPDATE field_def SET profile_section_id = 1 WHERE id = 10;
 UPDATE field_def SET profile_section_id = 2 WHERE id = 11;
 UPDATE field_def SET profile_section_id = 3 WHERE id = 12;
 UPDATE field_def SET profile_section_id = 4 WHERE id = 13;
+UPDATE field_def SET profile_section_id = 1 WHERE id = 14;
 
 INSERT INTO profile_schema_binding
     (id, scope_type, network_id, schema_def_id, inherits_binding_id, status, published_at)
@@ -162,9 +179,11 @@ VALUES
 (3, 'network', 2, 12, 1, 'active', NOW())
 ON CONFLICT (id) DO NOTHING;
 
--- 10. Capability catalogue and admin roles. No access token is seeded: local
--- sessions must be created by the authentication service, which stores only a
--- SHA-256 hash in auth_session.access_token_hash.
+-- 10. Capability catalogue and roles. Access levels: guest (anonymous, no
+-- stored row), user (any active membership), moderator and administrator
+-- (assignable roles). No access token is seeded: local sessions must be
+-- created by the authentication service, which stores only a SHA-256 hash in
+-- auth_session.access_token_hash.
 INSERT INTO permission_catalog
     (permission_key, name, description, platform_allowed, network_allowed, site_allowed)
 VALUES
@@ -174,6 +193,7 @@ VALUES
 ('profile.platform.manage', 'Manage protected profiles', 'Publish protected Platform profile schemas.', true, false, false),
 ('profile.network.manage', 'Manage Network profiles', 'Extend and publish a Network profile schema.', true, true, false),
 ('cms.manage', 'Manage CMS', 'Create, revise, moderate, and publish Site content.', true, true, true),
+('cms.moderate', 'Moderate content', 'Review, approve, and remove member content and comments.', true, true, true),
 ('modules.approve', 'Approve modules', 'Approve signed modules for tenant use.', true, false, false),
 ('modules.manage', 'Manage modules', 'Enable and configure approved modules.', true, true, true),
 ('audit.read', 'Read audit log', 'View append-only administrative audit records.', true, true, true),
@@ -195,18 +215,94 @@ ON CONFLICT (permission_key) DO UPDATE SET
     network_allowed = EXCLUDED.network_allowed,
     site_allowed = EXCLUDED.site_allowed;
 
-INSERT INTO platform_role (id, role_key, name, description, is_system) VALUES
-(1, 'platform_administrator', 'Platform Administrator', 'Full AlumniCommons Platform administration.', true)
-ON CONFLICT (id) DO NOTHING;
+-- One role model for every scope: Platform roles have network_id NULL.
+INSERT INTO role
+    (id, network_id, site_id, space_entity_id, scope_type, role_key, name, description, is_system)
+VALUES
+(1, NULL, NULL, NULL, 'platform', 'platform_administrator', 'Platform Administrator', 'Full AlumniCommons Platform administration.', true),
+(10, 1, NULL, NULL, 'network', 'network_administrator', 'Network Administrator', 'Full TECNAA Network administration.', true),
+(11, 1, 11, NULL, 'site', 'site_administrator', 'Site Administrator', 'TECNAA member area administration.', true),
+(12, 2, NULL, NULL, 'network', 'network_administrator', 'Network Administrator', 'Full ATEB Network administration.', true),
+(13, 2, 21, NULL, 'site', 'site_administrator', 'Site Administrator', 'ATEB member area administration.', true),
+(14, 1, NULL, NULL, 'network', 'moderator', 'Moderator', 'TECNAA content and member moderation.', true),
+(15, 2, NULL, NULL, 'network', 'moderator', 'Moderator', 'ATEB content and member moderation.', true)
+ON CONFLICT (id) DO UPDATE SET
+    network_id = EXCLUDED.network_id,
+    site_id = EXCLUDED.site_id,
+    space_entity_id = EXCLUDED.space_entity_id,
+    scope_type = EXCLUDED.scope_type,
+    role_key = EXCLUDED.role_key,
+    name = EXCLUDED.name,
+    description = EXCLUDED.description,
+    is_system = EXCLUDED.is_system;
 
-INSERT INTO platform_role_permission (role_id, permission_key, is_grant)
-SELECT 1, permission_key, true
-FROM permission_catalog WHERE platform_allowed
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 1, permission_key, true FROM permission_catalog WHERE platform_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 10, permission_key, true FROM permission_catalog WHERE network_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 12, permission_key, true FROM permission_catalog WHERE network_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 11, permission_key, true FROM permission_catalog WHERE site_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 13, permission_key, true FROM permission_catalog WHERE site_allowed
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 14, permission_key, true FROM permission_catalog
+WHERE permission_key IN ('cms.moderate', 'cms.content.read', 'admin.dashboard.read')
+ON CONFLICT (role_id, permission_key) DO NOTHING;
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT 15, permission_key, true FROM permission_catalog
+WHERE permission_key IN ('cms.moderate', 'cms.content.read', 'admin.dashboard.read')
 ON CONFLICT (role_id, permission_key) DO NOTHING;
 
-INSERT INTO platform_role_assignment
-    (id, account_id, role_id, granted_by_account_id)
-VALUES (1, 101, 1, 101)
-ON CONFLICT (account_id, role_id) DO NOTHING;
+-- Platform assignments carry no membership; tenant assignments reference the
+-- root membership, which supplies the Network boundary.
+INSERT INTO role_assignment (id, account_id, membership_id, role_id, network_id, granted_by_account_id) VALUES
+(1, 101, NULL, 1, NULL, 101),
+(10, 111, 1, 10, 1, 101),
+(11, 111, 1, 11, 1, 101),
+(12, 121, 3, 12, 2, 101),
+(13, 121, 3, 13, 2, 101)
+ON CONFLICT (id) DO UPDATE SET
+    account_id = EXCLUDED.account_id,
+    membership_id = EXCLUDED.membership_id,
+    role_id = EXCLUDED.role_id,
+    network_id = EXCLUDED.network_id,
+    granted_by_account_id = EXCLUDED.granted_by_account_id;
 
--- __PART5__
+-- 11. Page Builder Blocks (subject_entity_id -> site entity ids)
+INSERT INTO page_block (id, network_id, subject_entity_id, block_type, sort_order) VALUES
+(1, 1, 12, 'HeroBanner', 1),
+(2, 1, 12, 'ArticleGrid', 2),
+(3, 2, 22, 'HeroBanner', 1),
+(4, 2, 22, 'ArticleGrid', 2),
+(5, 3, 31, 'HeroBanner', 1)
+ON CONFLICT (id) DO NOTHING;
+
+-- Bump every identity sequence past the explicit seed ids so runtime inserts
+-- never collide with seeded rows. Derived from the catalog rather than a
+-- hand-maintained list, so new seeded tables cannot be missed.
+DO $$
+DECLARE
+    seq RECORD;
+BEGIN
+    FOR seq IN
+        SELECT t.table_name, c.column_name
+        FROM information_schema.tables t
+        JOIN information_schema.columns c
+          ON c.table_schema = t.table_schema AND c.table_name = t.table_name
+        WHERE t.table_schema = 'public'
+          AND t.table_type = 'BASE TABLE'
+          AND (c.is_identity = 'YES' OR c.column_default LIKE 'nextval%')
+    LOOP
+        EXECUTE format(
+            'SELECT setval(pg_get_serial_sequence(%L, %L), COALESCE((SELECT MAX(%I) FROM %I), 1))',
+            seq.table_name, seq.column_name, seq.column_name, seq.table_name
+        );
+    END LOOP;
+END $$;

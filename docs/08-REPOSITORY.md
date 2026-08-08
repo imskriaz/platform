@@ -4,7 +4,8 @@ title: AlumniCommons Repository Structure
 description: Defines monorepo organization, dependency direction, generated artifacts, scripts, and current implementation state.
 resource: ../
 tags: [repository, monorepo, conventions, generated-code]
-status: draft
+status: active
+stale_after: 2026-11-08
 ---
 
 # Repository Structure
@@ -14,97 +15,74 @@ status: draft
 ```
 /
 ├── apps/
-│   ├── web/                          # Next.js App Router
-│   │   ├── src/
-│   │   │   ├── app/                  # App Router pages
-│   │   │   │   ├── (public)/         # Public site routes
-│   │   │   │   ├── (member)/         # Member area (LinkedIn clone)
-│   │   │   │   ├── (admin)/          # Admin panel (3 levels)
-│   │   │   │   └── (auth)/           # Login, OTP, onboarding
-│   │   │   ├── components/
-│   │   │   │   ├── ui/               # Copied Shadcn primitives
-│   │   │   │   └── features/         # Feature components
-│   │   │   ├── lib/                  # Utilities, hooks, providers
-│   │   │   └── styles/              # Global CSS, tokens
-│   │   ├── package.json
-│   │   ├── next.config.mjs
-│   │   └── tsconfig.json
-│   │
-│   └── mobile/                       # Expo Router (future)
-│       ├── app/
+│   └── web/                            # Next.js App Router (public + member + admin)
 │       ├── src/
-│       └── package.json
+│       │   ├── app/                    # Flat routes: /, /admin, /content, /directory,
+│       │   │                           #   /login, /members/[slug], /settings/profile
+│       │   │   ├── admin/              # Scoped admin (resolves from hostname + role)
+│       │   │   ├── api/v1/[[...path]]/ # Host-preserving proxy route to the Go API
+│       │   │   └── globals.css         # Tailwind v4 + design tokens
+│       │   └── components/
+│       │       └── admin-v2/           # Admin shell, workspaces, member experience
+│       ├── package.json
+│       ├── next.config.mjs
+│       └── tsconfig.json
 │
 ├── services/
-│   └── api/                           # Go Fiber API + workers
+│   └── api/                            # Go Fiber API + workers
 │       ├── cmd/
-│       │   ├── api/                   # HTTP process entrypoint
-│       │   ├── worker/                # Durable PostgreSQL outbox worker
-│       │   ├── scheduler/             # Recurring task enqueuer
-│       │   └── migrate/               # Migration entrypoint
+│       │   ├── api/                    # HTTP process entrypoint
+│       │   ├── worker/                 # Durable PostgreSQL outbox worker
+│       │   ├── migrate/                # Goose migration runner (bootstrap URL only)
+│       │   └── openapi-drift/          # OpenAPI Go-contract drift check
 │       ├── internal/
-│       │   ├── auth/                  # OTP, sessions, tokens
-│       │   ├── tenancy/              # Network/site resolution, RLS
-│       │   ├── identity/             # Users, identities, memberships
-│       │   ├── spaces/               # Organizations, communities
-│       │   ├── content/              # Posts, terms, assets
-│       │   ├── schemaengine/        # Types, schemas, fields, values
-│       │   ├── forms/                # Form definitions, submissions
-│       │   ├── workflows/            # Workflow definitions, instances
-│       │   ├── activity/            # Activity feed, notifications
-│       │   ├── messaging/            # Threads, messages, realtime
-│       │   ├── commerce/             # Offers, orders, payments
-│       │   ├── credentials/          # Cards, tickets, certificates
-│       │   ├── reporting/            # Metrics, dashboards
-│       │   ├── ai/                   # AI actions, providers
-│       │   ├── assets/               # File storage, MinIO
-│       │   ├── search/               # FTS, search documents
-│       │   ├── notifications/        # Push, email, in-app
-│       │   ├── audit/                # Audit log
-│       │   └── platform/             # Platform-level admin
+│       │   ├── admin/                  # Scope-safe admin services (CMS, modules, audit)
+│       │   ├── apicontract/            # Generated ogen OpenAPI 3.1 types
+│       │   ├── authn/                  # Passwordless email OTP, sessions
+│       │   ├── authz/                  # Principal, capabilities, middleware
+│       │   ├── content/                # Posts and post events
+│       │   ├── dbgen/                  # Generated sqlc query contracts
+│       │   ├── domains/                # Platform site_domain administration
+│       │   ├── identity/               # Networks, sites, accounts, memberships, spaces
+│       │   ├── observability/          # OpenTelemetry wiring
+│       │   ├── outbox/                 # Durable outbox worker + producer helper
+│       │   ├── platformdb/             # Read-only platform database report
+│       │   ├── profiles/               # Profile schema drafts, resolution, member values
+│       │   ├── search/                 # search_document projection handlers
+│       │   ├── tenancy/                # Hostname resolution, tenant transactions, CORS
+│       │   └── workflows/              # Form submissions
 │       ├── db/
-│       │   ├── migrations/           # Goose SQL migrations
-│       │   ├── queries/              # sqlc SQL queries
-│       │   ├── generated/            # sqlc generated Go code
-│       │   └── seeds/                # Seed data
+│       │   ├── migrations/             # Goose SQL migrations (consolidated baseline)
+│       │   ├── queries/                # sqlc SQL query contracts
+│       │   └── seeds/                  # Idempotent seed data
 │       └── openapi/
-│           └── openapi.yaml          # API contract
+│           └── openapi.yaml            # OpenAPI 3.1 contract (ogen input)
 │
 ├── packages/
-│   ├── api-client/                   # Generated TypeScript API client
-│   ├── design-tokens/                # Shared design tokens (web + mobile)
-│   ├── ui/                           # Platform UI wrappers (Shadcn-based)
-│   ├── validation/                   # Zod schemas (future)
-│   └── config/                       # ESLint, Tailwind, TS presets (future)
+│   ├── api-client/                     # TypeScript API client + generated OpenAPI types
+│   ├── design-tokens/                  # Shared design tokens
+│   └── ui/                             # Platform UI primitives (Shadcn-based)
 │
 ├── infrastructure/
-│   ├── compose/                      # Docker Compose configs
-│   ├── centrifugo/                   # Centrifugo config
-│   ├── nginx/                        # Nginx configs (future)
-│   └── scripts/                      # Deploy/backup scripts (future)
+│   ├── compose/                        # Docker Compose stack
+│   ├── centrifugo/                     # Centrifugo realtime config
+│   ├── dns/                            # dnsmasq wildcard config
+│   ├── postgres/init/                  # Runtime role bootstrap
+│   └── proxy/                          # Caddy reverse proxy
 │
-├── docs/                             # All project documentation
-│   ├── README.md                     # Repository guide and documentation map
-│   ├── PROJECT_LOG.md                # Local development project history
-│   ├── 01-PLATFORM_OVERVIEW.md
-│   ├── 02-ARCHITECTURE.md
-│   ├── 03-DATA_MODEL.md
-│   ├── 04-ADMIN_SYSTEM.md
-│   ├── 05-MEMBER_AREA.md
-│   ├── 06-SITE_TYPES.md
-│   ├── 07-TECH_STACK.md
-│   ├── 08-REPOSITORY.md
-│   ├── 09-ROADMAP.md
-│   └── 10-OPERATIONS.md
+├── docs/                               # Open Knowledge Format bundle
+│   ├── index.md                        # Bundle index (progressive discovery)
+│   ├── log.md                          # Bundle history
+│   ├── PROJECT_LOG.md                  # Local development project history
+│   └── 01-…16-*.md                     # Numbered concept documents
 │
-├── proto/                             # Figma Make prototype (reference)
-│
-├── go.work                            # Go workspace
-├── go.work.sum                        # Go workspace checksum
-├── package.json                       # Root package.json
-├── pnpm-workspace.yaml                # pnpm workspace config
-└── turbo.json                         # Turborepo config
+├── go.work                             # Go workspace
+├── package.json                        # Root package.json (packageManager pin)
+├── pnpm-workspace.yaml                 # pnpm workspace config
+└── turbo.json                          # Turborepo config
 ```
+
+`apps/mobile` (Expo) is a target, not an implemented package.
 
 ## Dependency Direction
 
@@ -119,17 +97,21 @@ domain ← application ← transport/adapters
 
 ## Generated Code
 
-Generated folders are committed when needed by deployment/tooling policy.
-CI verifies regeneration produces no diff.
+Generated source has one authoritative input and a reproducible generation
+command. Drift verification runs locally today (`go run ./cmd/openapi-drift`;
+regeneration must produce no diff); wiring these checks into CI is a known
+gap — no CI pipeline exists yet.
 
 ### Generated Artifacts
 
-| Artifact | Tool | Location |
-|----------|------|----------|
-| sqlc query code | sqlc 1.31.1 | `services/api/internal/dbgen/` |
-| TypeScript OpenAPI contract | openapi-typescript 7.13.0 | `packages/api-client/src/generated/` |
+| Artifact | Tool | Input | Location |
+|----------|------|-------|----------|
+| sqlc query code | sqlc 1.31.1 | `db/migrations` + `db/queries` | `services/api/internal/dbgen/` |
+| Go OpenAPI contract | ogen 1.20.3 | `openapi/openapi.yaml` | `services/api/internal/apicontract/` |
+| TypeScript OpenAPI contract | openapi-typescript 7.13.0 | `openapi/openapi.yaml` | `packages/api-client/src/generated/` |
 
-**Rule**: Never manually edit generated files.
+**Rule**: Never manually edit generated files. Regenerate via `go generate ./...`
+(sqlc + ogen) and `pnpm --filter @alumnicommons/api-client generate:openapi`.
 
 ## Workspace Configuration
 
@@ -139,7 +121,6 @@ CI verifies regeneration produces no diff.
 packages:
   - 'apps/*'
   - 'packages/*'
-  - 'services/*'
 ```
 
 ### go.work
@@ -149,9 +130,7 @@ go 1.26.0
 
 toolchain go1.26.5
 
-use (
-    ./services/api
-)
+use ./services/api
 ```
 
 ### turbo.json
@@ -160,24 +139,22 @@ Tasks run in dependency order across packages:
 - `build` - Build all packages
 - `dev` - Start dev servers
 - `lint` - Run linters
-- `test` - Run tests
 - `check-types` - TypeScript type checking
 
 ## Current State
 
 ### Implemented
-- ✅ Next.js web app skeleton with App Router
+- ✅ Next.js web app with real home, directory, content, login, member, settings, and admin pages
 - ✅ Design tokens package (`@alumnicommons/design-tokens`)
 - ✅ Platform UI primitives (`@alumnicommons/ui`)
-- ✅ API client package (`@alumnicommons/api-client`)
-- ✅ Fiber 3 Go API, durable outbox worker, sqlc generation, and OpenTelemetry tracing
-- ✅ PostgreSQL 18, Valkey, MinIO, Centrifugo, DNS, and proxy Compose services
-- ✅ Figma Make prototype (LinkedIn clone UI)
-- ✅ Forward PostgreSQL migrations with forced RLS and generated sqlc contracts
-- ✅ OpenAPI 3.1 contract and generated TypeScript types
+- ✅ API client package (`@alumnicommons/api-client`) with generated OpenAPI types
+- ✅ Fiber 3 Go API, durable outbox worker with search-projection handler, sqlc-generated queries, OpenTelemetry tracing
+- ✅ PostgreSQL 18, Valkey, MinIO, Centrifugo, DNS, and proxy services
+- ✅ Consolidated baseline migration with forced RLS on all application tables
+- ✅ Passwordless email OTP authentication and scoped capability authorization
 
 ### Planned
 - ⬜ Expo mobile app
-- ⬜ Complete Phase 1 Go API surface and integration coverage
+- ⬜ CI pipeline (lint, type checks, Go tests, migration smoke, drift verification)
 - ⬜ Complete WordPress-class admin workflow parity
 - ⬜ Complete LinkedIn-class member workflow parity

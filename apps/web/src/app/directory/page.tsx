@@ -171,7 +171,7 @@ export default function DirectoryPage() {
                         <TableCell className="font-semibold text-slate-900">{user.display_name}</TableCell>
                         <TableCell className="text-slate-600 font-mono text-xs">{user.email}</TableCell>
                         <TableCell>
-                          <Badge className="bg-emerald-600 text-white font-mono text-xs">Verified</Badge>
+                          <Badge className={user.status === 'active' ? 'bg-emerald-600 text-white font-mono text-xs capitalize' : 'bg-amber-500 text-white font-mono text-xs capitalize'}>{user.status}</Badge>
                         </TableCell>
                         <TableCell className="text-xs font-mono text-slate-400">
                           {user.network_id ? user.network_id.substring(0, 13) + '...' : 'Global Root'}

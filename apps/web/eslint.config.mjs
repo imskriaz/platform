@@ -29,17 +29,6 @@ const config = tseslint.config(
       'react-hooks/exhaustive-deps': 'warn',
     },
   },
-  {
-    files: ['src/components/proto/**/*.{js,jsx,ts,tsx}'],
-    rules: {
-      // The prototype is retained as visual reference only and is not shipped
-      // as the canonical admin implementation. New production UI stays strict.
-      'react/no-unescaped-entities': 'off',
-      '@next/next/no-img-element': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
-    },
-  },
 );
 
 export default config;

@@ -119,6 +119,18 @@ func ResolveByDomain(ctx context.Context, pool *pgxpool.Pool, rawHost string) (T
 // set_config uses parameters rather than interpolated SQL and the values remain
 // local to this transaction.
 func ExecInTenantTx(ctx context.Context, pool *pgxpool.Pool, tenant TenantContext, fn func(pgx.Tx) error) error {
+	return execInTx(ctx, pool, tenant, tenant.Scope == "platform", fn)
+}
+
+// ExecInPlatformTx runs a trusted Platform operation with tenant context
+// attached. It must only be reached after Go-level authentication and
+// capability checks: globally owned rows (accounts, Network entities) cannot
+// be written from a Network-scoped transaction by design.
+func ExecInPlatformTx(ctx context.Context, pool *pgxpool.Pool, tenant TenantContext, fn func(pgx.Tx) error) error {
+	return execInTx(ctx, pool, tenant, true, fn)
+}
+
+func execInTx(ctx context.Context, pool *pgxpool.Pool, tenant TenantContext, platformAdmin bool, fn func(pgx.Tx) error) error {
 	if pool == nil {
 		return ErrDatabaseUnavailable
 	}
@@ -132,23 +144,59 @@ func ExecInTenantTx(ctx context.Context, pool *pgxpool.Pool, tenant TenantContex
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	settings := []struct{ key, value string }{
-		{"app.network_id", tenant.NetworkID},
-		{"app.site_id", tenant.SiteID},
-		{"app.account_id", tenant.AccountID},
-		{"app.is_platform_admin", fmt.Sprintf("%t", tenant.Scope == "platform")},
+	if err := SetTransactionContext(ctx, tx, tenant, platformAdmin); err != nil {
+		return err
 	}
-	for _, setting := range settings {
-		if _, err := tx.Exec(ctx, `SELECT set_config($1, $2, true)`, setting.key, setting.value); err != nil {
-			return fmt.Errorf("set tenant transaction context %s: %w", setting.key, err)
-		}
-	}
-
 	if err := fn(tx); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit tenant transaction: %w", err)
+	}
+	return nil
+}
+
+// ExecInNetworkTx runs fn in a transaction scoped only to a Network. Background
+// workers use it: they hold a Network id from the dispatch-scope view, not a
+// resolved Site hostname.
+func ExecInNetworkTx(ctx context.Context, pool *pgxpool.Pool, networkID int64, fn func(pgx.Tx) error) error {
+	if pool == nil {
+		return ErrDatabaseUnavailable
+	}
+	if networkID < 1 {
+		return errors.New("a valid Network id is required")
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin Network transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.network_id', $1, true)`, fmt.Sprint(networkID)); err != nil {
+		return fmt.Errorf("set Network transaction context: %w", err)
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit Network transaction: %w", err)
+	}
+	return nil
+}
+
+// SetTransactionContext attaches the tenant GUCs to an open transaction.
+// Trusted pre-authentication paths that manage their own transaction (authn)
+// use this shared helper so the context keys have exactly one definition.
+func SetTransactionContext(ctx context.Context, tx pgx.Tx, tenant TenantContext, platformAdmin bool) error {
+	settings := []struct{ key, value string }{
+		{"app.network_id", tenant.NetworkID},
+		{"app.site_id", tenant.SiteID},
+		{"app.account_id", tenant.AccountID},
+		{"app.is_platform_admin", fmt.Sprintf("%t", platformAdmin)},
+	}
+	for _, setting := range settings {
+		if _, err := tx.Exec(ctx, `SELECT set_config($1, $2, true)`, setting.key, setting.value); err != nil {
+			return fmt.Errorf("set tenant transaction context %s: %w", setting.key, err)
+		}
 	}
 	return nil
 }

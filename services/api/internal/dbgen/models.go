@@ -13,14 +13,14 @@ type Account struct {
 	Email         *string            `db:"email" json:"email"`
 	Phone         *string            `db:"phone" json:"phone"`
 	DisplayName   string             `db:"display_name" json:"display_name"`
+	Username      *string            `db:"username" json:"username"`
 	AvatarAssetID *int64             `db:"avatar_asset_id" json:"avatar_asset_id"`
 	Status        string             `db:"status" json:"status"`
+	Locale        string             `db:"locale" json:"locale"`
+	Timezone      string             `db:"timezone" json:"timezone"`
 	LastLoginAt   pgtype.Timestamptz `db:"last_login_at" json:"last_login_at"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-	Username      *string            `db:"username" json:"username"`
-	Locale        string             `db:"locale" json:"locale"`
-	Timezone      string             `db:"timezone" json:"timezone"`
 }
 
 type ActiveNetworkDispatchScope struct {
@@ -77,17 +77,17 @@ type AuthSession struct {
 	ID              int64              `db:"id" json:"id"`
 	AccountID       int64              `db:"account_id" json:"account_id"`
 	NetworkID       *int64             `db:"network_id" json:"network_id"`
-	IpAddress       *string            `db:"ip_address" json:"ip_address"`
-	UserAgent       *string            `db:"user_agent" json:"user_agent"`
-	IsRevoked       bool               `db:"is_revoked" json:"is_revoked"`
-	ExpiresAt       pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	LastActiveAt    pgtype.Timestamptz `db:"last_active_at" json:"last_active_at"`
 	SiteID          *int64             `db:"site_id" json:"site_id"`
 	ScopeType       string             `db:"scope_type" json:"scope_type"`
 	AccessTokenHash *string            `db:"access_token_hash" json:"access_token_hash"`
 	TokenPrefix     *string            `db:"token_prefix" json:"token_prefix"`
+	IpAddress       *string            `db:"ip_address" json:"ip_address"`
+	UserAgent       *string            `db:"user_agent" json:"user_agent"`
+	IsRevoked       bool               `db:"is_revoked" json:"is_revoked"`
 	RevokedAt       pgtype.Timestamptz `db:"revoked_at" json:"revoked_at"`
+	ExpiresAt       pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	LastActiveAt    pgtype.Timestamptz `db:"last_active_at" json:"last_active_at"`
 }
 
 type ContentComment struct {
@@ -119,6 +119,7 @@ type EntityFieldValue struct {
 	NetworkID       int64              `db:"network_id" json:"network_id"`
 	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
 	FieldDefID      int64              `db:"field_def_id" json:"field_def_id"`
+	Ordinal         int32              `db:"ordinal" json:"ordinal"`
 	ValueString     *string            `db:"value_string" json:"value_string"`
 	ValueNumber     pgtype.Numeric     `db:"value_number" json:"value_number"`
 	ValueBoolean    *bool              `db:"value_boolean" json:"value_boolean"`
@@ -128,42 +129,41 @@ type EntityFieldValue struct {
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type EntityLocation struct {
+type EntityTerm struct {
 	ID              int64              `db:"id" json:"id"`
 	NetworkID       int64              `db:"network_id" json:"network_id"`
 	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
-	LocationID      int64              `db:"location_id" json:"location_id"`
-	LocationLabel   string             `db:"location_label" json:"location_label"`
-	IsPrimary       bool               `db:"is_primary" json:"is_primary"`
+	TermID          int64              `db:"term_id" json:"term_id"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
 type FieldDef struct {
 	ID                int64              `db:"id" json:"id"`
 	SchemaDefID       int64              `db:"schema_def_id" json:"schema_def_id"`
+	ProfileSectionID  *int64             `db:"profile_section_id" json:"profile_section_id"`
 	FieldKey          string             `db:"field_key" json:"field_key"`
 	Label             string             `db:"label" json:"label"`
 	FieldType         string             `db:"field_type" json:"field_type"`
 	IsRequired        bool               `db:"is_required" json:"is_required"`
 	IsUnique          bool               `db:"is_unique" json:"is_unique"`
 	IsSearchable      bool               `db:"is_searchable" json:"is_searchable"`
-	SortOrder         int32              `db:"sort_order" json:"sort_order"`
-	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	GroupKey          *string            `db:"group_key" json:"group_key"`
-	HelpText          *string            `db:"help_text" json:"help_text"`
 	IsRepeatable      bool               `db:"is_repeatable" json:"is_repeatable"`
 	IsFilterable      bool               `db:"is_filterable" json:"is_filterable"`
 	IsSensitive       bool               `db:"is_sensitive" json:"is_sensitive"`
 	IsMemberEditable  bool               `db:"is_member_editable" json:"is_member_editable"`
+	SortOrder         int32              `db:"sort_order" json:"sort_order"`
+	GroupKey          *string            `db:"group_key" json:"group_key"`
+	HelpText          *string            `db:"help_text" json:"help_text"`
 	DefaultVisibility string             `db:"default_visibility" json:"default_visibility"`
 	ValidationJson    []byte             `db:"validation_json" json:"validation_json"`
 	OptionsJson       []byte             `db:"options_json" json:"options_json"`
-	ProfileSectionID  *int64             `db:"profile_section_id" json:"profile_section_id"`
+	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
 type FormSubmission struct {
-	ID                 int64              `db:"id" json:"id"`
+	EntityID           int64              `db:"entity_id" json:"entity_id"`
 	NetworkID          int64              `db:"network_id" json:"network_id"`
+	SiteID             int64              `db:"site_id" json:"site_id"`
 	FormPostID         int64              `db:"form_post_id" json:"form_post_id"`
 	SubmitterAccountID *int64             `db:"submitter_account_id" json:"submitter_account_id"`
 	Status             string             `db:"status" json:"status"`
@@ -171,32 +171,18 @@ type FormSubmission struct {
 	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type Location struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     *int64             `db:"network_id" json:"network_id"`
-	AddressLine1  *string            `db:"address_line_1" json:"address_line_1"`
-	AddressLine2  *string            `db:"address_line_2" json:"address_line_2"`
-	City          *string            `db:"city" json:"city"`
-	StateProvince *string            `db:"state_province" json:"state_province"`
-	PostalCode    *string            `db:"postal_code" json:"postal_code"`
-	CountryCode   string             `db:"country_code" json:"country_code"`
-	Latitude      pgtype.Numeric     `db:"latitude" json:"latitude"`
-	Longitude     pgtype.Numeric     `db:"longitude" json:"longitude"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
 type Membership struct {
 	ID            int64              `db:"id" json:"id"`
 	NetworkID     int64              `db:"network_id" json:"network_id"`
 	AccountID     int64              `db:"account_id" json:"account_id"`
 	SpaceEntityID *int64             `db:"space_entity_id" json:"space_entity_id"`
+	MemberSlug    *string            `db:"member_slug" json:"member_slug"`
+	Headline      *string            `db:"headline" json:"headline"`
+	ProfileStatus string             `db:"profile_status" json:"profile_status"`
 	Status        string             `db:"status" json:"status"`
 	JoinedAt      pgtype.Timestamptz `db:"joined_at" json:"joined_at"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-	MemberSlug    *string            `db:"member_slug" json:"member_slug"`
-	Headline      *string            `db:"headline" json:"headline"`
-	ProfileStatus string             `db:"profile_status" json:"profile_status"`
 }
 
 type ModuleCatalog struct {
@@ -265,14 +251,14 @@ type NetworkProfileValue struct {
 	FieldDefID          int64              `db:"field_def_id" json:"field_def_id"`
 	SourcePersonValueID *int64             `db:"source_person_value_id" json:"source_person_value_id"`
 	Ordinal             int32              `db:"ordinal" json:"ordinal"`
-	Visibility          string             `db:"visibility" json:"visibility"`
-	CreatedAt           pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt           pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 	ValueString         *string            `db:"value_string" json:"value_string"`
 	ValueNumber         pgtype.Numeric     `db:"value_number" json:"value_number"`
 	ValueBoolean        *bool              `db:"value_boolean" json:"value_boolean"`
 	ValueTimestamp      pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
 	ValueOpaque         []byte             `db:"value_opaque" json:"value_opaque"`
+	Visibility          string             `db:"visibility" json:"visibility"`
+	CreatedAt           pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type OutboxEvent struct {
@@ -284,12 +270,12 @@ type OutboxEvent struct {
 	Payload       []byte             `db:"payload" json:"payload"`
 	Status        string             `db:"status" json:"status"`
 	RetryCount    int32              `db:"retry_count" json:"retry_count"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	ProcessedAt   pgtype.Timestamptz `db:"processed_at" json:"processed_at"`
 	AvailableAt   pgtype.Timestamptz `db:"available_at" json:"available_at"`
 	LockedAt      pgtype.Timestamptz `db:"locked_at" json:"locked_at"`
 	LockedBy      *string            `db:"locked_by" json:"locked_by"`
 	LastError     *string            `db:"last_error" json:"last_error"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	ProcessedAt   pgtype.Timestamptz `db:"processed_at" json:"processed_at"`
 }
 
 type PageBlock struct {
@@ -297,13 +283,13 @@ type PageBlock struct {
 	NetworkID       int64              `db:"network_id" json:"network_id"`
 	ParentBlockID   *int64             `db:"parent_block_id" json:"parent_block_id"`
 	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
+	PostRevisionID  *int64             `db:"post_revision_id" json:"post_revision_id"`
 	BlockType       string             `db:"block_type" json:"block_type"`
+	BlockKey        *string            `db:"block_key" json:"block_key"`
 	SortOrder       int32              `db:"sort_order" json:"sort_order"`
+	PropsJson       []byte             `db:"props_json" json:"props_json"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-	PostRevisionID  *int64             `db:"post_revision_id" json:"post_revision_id"`
-	BlockKey        *string            `db:"block_key" json:"block_key"`
-	PropsJson       []byte             `db:"props_json" json:"props_json"`
 }
 
 type PermissionCatalog struct {
@@ -322,39 +308,13 @@ type PersonProfileValue struct {
 	AccountID      int64              `db:"account_id" json:"account_id"`
 	FieldDefID     int64              `db:"field_def_id" json:"field_def_id"`
 	Ordinal        int32              `db:"ordinal" json:"ordinal"`
-	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 	ValueString    *string            `db:"value_string" json:"value_string"`
 	ValueNumber    pgtype.Numeric     `db:"value_number" json:"value_number"`
 	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
 	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
 	ValueOpaque    []byte             `db:"value_opaque" json:"value_opaque"`
-}
-
-type PlatformRole struct {
-	ID          int64              `db:"id" json:"id"`
-	RoleKey     string             `db:"role_key" json:"role_key"`
-	Name        string             `db:"name" json:"name"`
-	Description *string            `db:"description" json:"description"`
-	IsSystem    bool               `db:"is_system" json:"is_system"`
-	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type PlatformRoleAssignment struct {
-	ID                 int64              `db:"id" json:"id"`
-	AccountID          int64              `db:"account_id" json:"account_id"`
-	RoleID             int64              `db:"role_id" json:"role_id"`
-	AssignedAt         pgtype.Timestamptz `db:"assigned_at" json:"assigned_at"`
-	ExpiresAt          pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	GrantedByAccountID *int64             `db:"granted_by_account_id" json:"granted_by_account_id"`
-}
-
-type PlatformRolePermission struct {
-	ID            int64              `db:"id" json:"id"`
-	RoleID        int64              `db:"role_id" json:"role_id"`
-	PermissionKey string             `db:"permission_key" json:"permission_key"`
-	IsGrant       bool               `db:"is_grant" json:"is_grant"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type Post struct {
@@ -455,36 +415,28 @@ type ProfileSectionPolicy struct {
 	IsHidden            bool    `db:"is_hidden" json:"is_hidden"`
 }
 
-type RefreshToken struct {
-	ID        int64              `db:"id" json:"id"`
-	SessionID int64              `db:"session_id" json:"session_id"`
-	FamilyID  int64              `db:"family_id" json:"family_id"`
-	TokenHash string             `db:"token_hash" json:"token_hash"`
-	IsUsed    bool               `db:"is_used" json:"is_used"`
-	IsRevoked bool               `db:"is_revoked" json:"is_revoked"`
-	ExpiresAt pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	CreatedAt pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
 type Role struct {
 	ID            int64              `db:"id" json:"id"`
-	NetworkID     int64              `db:"network_id" json:"network_id"`
+	NetworkID     *int64             `db:"network_id" json:"network_id"`
+	SiteID        *int64             `db:"site_id" json:"site_id"`
 	SpaceEntityID *int64             `db:"space_entity_id" json:"space_entity_id"`
+	ScopeType     string             `db:"scope_type" json:"scope_type"`
 	RoleKey       string             `db:"role_key" json:"role_key"`
 	Name          string             `db:"name" json:"name"`
+	Description   *string            `db:"description" json:"description"`
 	IsSystem      bool               `db:"is_system" json:"is_system"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	SiteID        *int64             `db:"site_id" json:"site_id"`
-	ScopeType     string             `db:"scope_type" json:"scope_type"`
 }
 
 type RoleAssignment struct {
-	ID           int64              `db:"id" json:"id"`
-	NetworkID    int64              `db:"network_id" json:"network_id"`
-	MembershipID int64              `db:"membership_id" json:"membership_id"`
-	RoleID       int64              `db:"role_id" json:"role_id"`
-	AssignedAt   pgtype.Timestamptz `db:"assigned_at" json:"assigned_at"`
-	ExpiresAt    pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ID                 int64              `db:"id" json:"id"`
+	AccountID          int64              `db:"account_id" json:"account_id"`
+	MembershipID       *int64             `db:"membership_id" json:"membership_id"`
+	RoleID             int64              `db:"role_id" json:"role_id"`
+	NetworkID          *int64             `db:"network_id" json:"network_id"`
+	AssignedAt         pgtype.Timestamptz `db:"assigned_at" json:"assigned_at"`
+	ExpiresAt          pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	GrantedByAccountID *int64             `db:"granted_by_account_id" json:"granted_by_account_id"`
 }
 
 type RolePermission struct {
@@ -502,12 +454,12 @@ type SchemaDef struct {
 	VersionNo          int32              `db:"version_no" json:"version_no"`
 	Name               string             `db:"name" json:"name"`
 	Description        *string            `db:"description" json:"description"`
-	IsSystem           bool               `db:"is_system" json:"is_system"`
-	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	Context            string             `db:"context" json:"context"`
 	Status             string             `db:"status" json:"status"`
+	IsSystem           bool               `db:"is_system" json:"is_system"`
 	PublishedAt        pgtype.Timestamptz `db:"published_at" json:"published_at"`
 	CreatedByAccountID *int64             `db:"created_by_account_id" json:"created_by_account_id"`
+	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
@@ -520,6 +472,18 @@ type SearchDocument struct {
 	ContentText     *string            `db:"content_text" json:"content_text"`
 	TsvContent      interface{}        `db:"tsv_content" json:"tsv_content"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type Setting struct {
+	ID                 int64              `db:"id" json:"id"`
+	ScopeType          string             `db:"scope_type" json:"scope_type"`
+	NetworkID          *int64             `db:"network_id" json:"network_id"`
+	SiteID             *int64             `db:"site_id" json:"site_id"`
+	SettingKey         string             `db:"setting_key" json:"setting_key"`
+	ValueJson          []byte             `db:"value_json" json:"value_json"`
+	UpdatedByAccountID *int64             `db:"updated_by_account_id" json:"updated_by_account_id"`
+	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type Site struct {
@@ -535,13 +499,13 @@ type Site struct {
 
 type SiteDomain struct {
 	ID         int64              `db:"id" json:"id"`
+	NetworkID  int64              `db:"network_id" json:"network_id"`
 	SiteID     int64              `db:"site_id" json:"site_id"`
 	Hostname   string             `db:"hostname" json:"hostname"`
 	Status     string             `db:"status" json:"status"`
 	IsPrimary  bool               `db:"is_primary" json:"is_primary"`
 	VerifiedAt pgtype.Timestamptz `db:"verified_at" json:"verified_at"`
 	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	NetworkID  int64              `db:"network_id" json:"network_id"`
 }
 
 type SiteRedirect struct {
@@ -597,7 +561,6 @@ type TypeDef struct {
 	TypeKey           string `db:"type_key" json:"type_key"`
 	Name              string `db:"name" json:"name"`
 	SchemaDefID       *int64 `db:"schema_def_id" json:"schema_def_id"`
-	WorkflowDefID     *int64 `db:"workflow_def_id" json:"workflow_def_id"`
 	IsSearchable      bool   `db:"is_searchable" json:"is_searchable"`
 	IsCommerceEnabled bool   `db:"is_commerce_enabled" json:"is_commerce_enabled"`
 	Status            string `db:"status" json:"status"`
@@ -611,46 +574,4 @@ type UserIdentity struct {
 	IsVerified   bool               `db:"is_verified" json:"is_verified"`
 	VerifiedAt   pgtype.Timestamptz `db:"verified_at" json:"verified_at"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type WorkflowDef struct {
-	ID          int64              `db:"id" json:"id"`
-	NetworkID   int64              `db:"network_id" json:"network_id"`
-	WorkflowKey string             `db:"workflow_key" json:"workflow_key"`
-	Name        string             `db:"name" json:"name"`
-	Description *string            `db:"description" json:"description"`
-	IsActive    bool               `db:"is_active" json:"is_active"`
-	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type WorkflowInstance struct {
-	ID              int64              `db:"id" json:"id"`
-	NetworkID       int64              `db:"network_id" json:"network_id"`
-	WorkflowDefID   int64              `db:"workflow_def_id" json:"workflow_def_id"`
-	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
-	CurrentStateID  int64              `db:"current_state_id" json:"current_state_id"`
-	Status          string             `db:"status" json:"status"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type WorkflowState struct {
-	ID            int64              `db:"id" json:"id"`
-	WorkflowDefID int64              `db:"workflow_def_id" json:"workflow_def_id"`
-	StateKey      string             `db:"state_key" json:"state_key"`
-	Name          string             `db:"name" json:"name"`
-	IsInitial     bool               `db:"is_initial" json:"is_initial"`
-	IsTerminal    bool               `db:"is_terminal" json:"is_terminal"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type WorkflowTransition struct {
-	ID            int64              `db:"id" json:"id"`
-	WorkflowDefID int64              `db:"workflow_def_id" json:"workflow_def_id"`
-	FromStateID   int64              `db:"from_state_id" json:"from_state_id"`
-	ToStateID     int64              `db:"to_state_id" json:"to_state_id"`
-	TransitionKey string             `db:"transition_key" json:"transition_key"`
-	Name          string             `db:"name" json:"name"`
-	ActionKey     *string            `db:"action_key" json:"action_key"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }

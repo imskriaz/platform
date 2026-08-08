@@ -4,90 +4,36 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
-  Bell,
-  BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  FileText,
   Database,
-  Globe,
   LayoutDashboard,
   Menu,
-  MessageSquare,
-  Network,
-  Paintbrush,
-  Plug,
   Search,
-  Settings,
-  ShieldCheck,
-  Users,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@alumnicommons/ui';
-import { useAdminContext } from '@alumnicommons/api-client';
+import { useAdminContext, useApiInfo, useAuthSession } from '@alumnicommons/api-client';
 import type { AdminNavItem, AdminNavLeaf, AdminScope } from './types';
 
-const scopeMeta: Record<AdminScope, { eyebrow: string; name: string; initials: string }> = {
-  platform: { eyebrow: 'Platform administration', name: 'AlumniCommons', initials: 'AC' },
-  network: { eyebrow: 'Network administration', name: 'Global Alumni Network', initials: 'GN' },
-  site: { eyebrow: 'Site administration', name: 'Alumni Hub', initials: 'AH' },
-};
-
+// The sidebar lists only routes that exist. New admin destinations are added
+// here together with their page.
 function navFor(scope: AdminScope, capabilities: string[]): AdminNavItem[] {
-  const base = '/admin';
-
-  if (scope === 'platform') {
-    const items: AdminNavItem[] = [
-      { label: 'Overview', href: base, icon: LayoutDashboard },
-      { label: 'Networks', href: `${base}/networks`, icon: Network, badge: '24' },
-      { label: 'Global users', href: `${base}/users`, icon: Users },
-      { label: 'Profile base', href: `${base}/profile`, icon: BookOpen },
-      { label: 'Approved modules', href: `${base}/modules`, icon: Plug },
-      {
-        label: 'Operations',
-        icon: Activity,
-        children: [
-          { label: 'Database', href: `${base}/database`, icon: Database },
-          { label: 'Audit & health', href: `${base}/health`, icon: Activity },
-        ],
-      },
-      { label: 'Platform settings', href: `${base}/settings`, icon: Settings },
-    ];
-    if (!capabilities.includes('admin.database.read')) {
-      const operations = items.find((item) => item.label === 'Operations');
-      if (operations && 'children' in operations) {
-        operations.children = operations.children.filter((item) => item.label !== 'Database');
-      }
-    }
-    return items;
-  }
-
-  if (scope === 'network') {
-    return [
-      { label: 'Overview', href: base, icon: LayoutDashboard },
-      { label: 'Sites', href: `${base}/sites`, icon: Globe, badge: '3' },
-      { label: 'Members', href: `${base}/members`, icon: Users },
-      { label: 'Profile builder', href: `${base}/profile`, icon: BookOpen },
-      { label: 'Content types', href: `${base}/content-types`, icon: FileText },
-      { label: 'Roles & access', href: `${base}/roles`, icon: ShieldCheck },
-      { label: 'Modules', href: `${base}/modules`, icon: Plug },
-      { label: 'Network settings', href: `${base}/settings`, icon: Settings },
-    ];
-  }
-
-  return [
-    { label: 'Overview', href: base, icon: LayoutDashboard },
-    { label: 'Posts', href: `${base}/posts`, icon: FileText },
-    { label: 'Pages', href: `${base}/pages`, icon: BookOpen },
-    { label: 'Media', href: `${base}/media`, icon: Globe },
-    { label: 'Comments', href: `${base}/comments`, icon: MessageSquare, badge: '8' },
-    { label: 'Members', href: `${base}/members`, icon: Users },
-    { label: 'Appearance', href: `${base}/appearance`, icon: Paintbrush },
-    { label: 'Profile policy', href: `${base}/profile`, icon: ShieldCheck },
-    { label: 'Site settings', href: `${base}/settings`, icon: Settings },
+  const items: AdminNavItem[] = [
+    { label: 'Overview', href: '/admin', icon: LayoutDashboard },
   ];
+  if (scope === 'platform' && capabilities.includes('admin.database.read')) {
+    items.push({
+      label: 'Operations',
+      icon: Activity,
+      children: [
+        { label: 'Database', href: '/admin/database', icon: Database },
+      ],
+    });
+  }
+  return items;
 }
 
 export function AdminShell({
@@ -104,9 +50,21 @@ export function AdminShell({
   const [commandOpen, setCommandOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<string[]>(['Operations']);
   const access = useAdminContext();
+  const info = useApiInfo();
+  const session = useAuthSession();
   const nav = navFor(scope, access.data?.capabilities ?? []);
   const destinations: AdminNavLeaf[] = nav.flatMap((item) => ('children' in item ? item.children : [item]));
-  const meta = scopeMeta[scope];
+
+  const scopeEyebrow = `${scope} administration`;
+  const scopeName = scope === 'platform'
+    ? 'AlumniCommons'
+    : scope === 'network'
+      ? (info.data?.tenant_name ?? 'Network')
+      : (info.data?.site_name ?? 'Site');
+  const account = session.data?.authenticated ? session.data.account : undefined;
+  const accountInitials = account
+    ? account.display_name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
+    : '?';
 
   const sidebar = (
     <>
@@ -135,10 +93,12 @@ export function AdminShell({
 
       {!collapsed && (
         <div className="mx-3 mt-4 rounded-xl border border-slate-700 bg-slate-800/80 p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">{meta.eyebrow}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">{scopeEyebrow}</p>
           <div className="mt-2 flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-700 text-[10px] font-bold text-teal-300">{meta.initials}</span>
-            <span className="truncate text-xs font-semibold text-white">{meta.name}</span>
+            <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-700 text-[10px] font-bold text-teal-300">
+              {scopeName.slice(0, 2).toUpperCase()}
+            </span>
+            <span className="truncate text-xs font-semibold text-white">{scopeName}</span>
           </div>
         </div>
       )}
@@ -222,11 +182,11 @@ export function AdminShell({
 
       <div className="border-t border-slate-800 p-3">
         <div className={cn('flex items-center gap-3 rounded-xl p-2 text-white', collapsed && 'justify-center')}>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-xs font-bold text-slate-950">RM</span>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-600 text-xs font-bold text-white">{accountInitials}</span>
           {!collapsed && (
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold">Riaz Mahmud</span>
-              <span className="block truncate text-[11px] text-slate-400">Platform owner</span>
+              <span className="block truncate text-xs font-semibold">{account?.display_name ?? 'Administrator'}</span>
+              <span className="block truncate text-[11px] capitalize text-slate-400">{scope} scope</span>
             </span>
           )}
         </div>
@@ -261,12 +221,8 @@ export function AdminShell({
             className="ml-0 flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-sm text-slate-400 hover:border-slate-300 sm:ml-4 sm:max-w-md"
           >
             <Search size={15} />
-            <span className="truncate">Search settings, members, content…</span>
+            <span className="truncate">Go to an admin destination…</span>
             <kbd className="ml-auto hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 md:block">⌘ K</kbd>
-          </button>
-          <button type="button" className="relative ml-3 grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Notifications">
-            <Bell size={17} />
-            <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-rose-500" />
           </button>
         </header>
 
@@ -278,12 +234,12 @@ export function AdminShell({
           <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center border-b border-slate-200 px-4">
               <Search size={18} className="text-slate-400" />
-              <input autoFocus className="h-14 flex-1 border-0 px-3 text-sm outline-none" placeholder="Search AlumniCommons administration…" />
+              <input autoFocus className="h-14 flex-1 border-0 px-3 text-sm outline-none" placeholder="Search AlumniCommons administration…" readOnly />
               <button type="button" onClick={() => setCommandOpen(false)} className="rounded-md border border-slate-200 px-2 py-1 text-[10px] text-slate-500">ESC</button>
             </div>
             <div className="p-3">
-              <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">Quick destinations</p>
-              {destinations.slice(0, 5).map((item) => (
+              <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">Available destinations</p>
+              {destinations.map((item) => (
                 <Link key={item.label} href={item.href} onClick={() => setCommandOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100">
                   <item.icon size={16} className="text-teal-600" /> {item.label}
                 </Link>

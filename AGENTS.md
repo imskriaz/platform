@@ -43,3 +43,9 @@ These rules apply to every file and implementation in this repository.
 - Confirm that every affected concept has one named authority and that no unresolved authority conflict remains.
 - Treat warnings, migration drift, generated-contract drift, stale data-model documentation, and unexplained peer-dependency failures as unfinished work.
 - Mark documentation as `target`, `implemented`, or `verified` based on evidence; never describe target behavior as complete.
+
+## Commit and sync
+
+- Every completed, gate-passing change is committed immediately and pushed to the GitHub remote. Verified work is never left uncommitted or out of sync.
+- Commit only after the completion gate passes; commits are structured and follow the repository's message style.
+- Secrets, local environment files, runtime artifacts, and anything listed under No junk are never committed.

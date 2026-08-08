@@ -32,6 +32,24 @@ func HashAccessToken(token string) string {
 	return hex.EncodeToString(digest[:])
 }
 
+// SessionCookieName is the browser transport for the opaque session token.
+const SessionCookieName = "ac_session"
+
+// TokenFromCookie reads the browser session cookie, applying the same token
+// format validation as the Authorization header path.
+func TokenFromCookie(c interface {
+	Cookies(string, ...string) string
+}) (token string, present bool) {
+	cookie := strings.TrimSpace(c.Cookies(SessionCookieName))
+	if cookie == "" {
+		return "", false
+	}
+	if _, _, err := ParseBearerHeader("Bearer " + cookie); err != nil {
+		return "", false
+	}
+	return cookie, true
+}
+
 func isToken68(token string) bool {
 	for _, r := range token {
 		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') ||

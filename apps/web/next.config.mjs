@@ -15,6 +15,7 @@ const nextConfig = {
     'new.atebd.com',
     'myn.tecnaa.org',
     'new.tecnaa.org',
+    'new.alumnicommons.com',
   ],
 };
 

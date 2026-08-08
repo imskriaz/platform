@@ -678,6 +678,8 @@ export interface components {
         ResolvedProfileSchema: {
             platform_binding_id: string;
             network_binding_id?: string;
+            network_schema_key?: string;
+            network_schema_name?: string;
             network_id: string;
             site_id?: string;
             version: string;
@@ -685,36 +687,90 @@ export interface components {
             sections: components["schemas"]["ProfileSection"][];
             fields: components["schemas"]["ProfileField"][];
         };
+        ProfileSchema: {
+            binding_id?: string;
+            schema_id?: string;
+            /** @enum {string} */
+            scope: "platform" | "network" | "site";
+            network_id?: string;
+            schema_key: string;
+            name: string;
+            description?: string;
+            version: number;
+            status: string;
+            is_system: boolean;
+            presentation: components["schemas"]["ProfilePresentation"];
+            sections: components["schemas"]["ProfileSection"][];
+            fields: components["schemas"]["ProfileField"][];
+            /** Format: date-time */
+            published_at?: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProfileFieldPolicy: {
+            field_id?: string;
+            field_key: string;
+            label_override?: string;
+            help_text_override?: string;
+            sort_order_override?: number;
+            hidden: boolean;
+            required_override?: boolean;
+            member_editable_override?: boolean;
+            allowed_visibility: ("public" | "network" | "private")[];
+            /** @enum {string} */
+            default_visibility?: "public" | "network" | "private";
+            locked: boolean;
+        };
+        ProfileCompletionRule: {
+            field_id?: string;
+            field_key: string;
+            weight: number;
+            required: boolean;
+        };
+        ProfileSectionInput: {
+            key: string;
+            label: string;
+            description?: string;
+            icon_key?: string;
+            sort_order: number;
+        };
+        ProfileFieldInput: {
+            key: string;
+            label: string;
+            type: string;
+            group_key: string;
+            help_text?: string;
+            sort_order: number;
+            is_required: boolean;
+            is_unique: boolean;
+            is_searchable: boolean;
+            is_repeatable: boolean;
+            is_filterable: boolean;
+            is_sensitive: boolean;
+            is_member_editable: boolean;
+            /** @enum {string} */
+            default_visibility: "public" | "network" | "private";
+            validation?: {
+                [key: string]: unknown;
+            };
+            options?: unknown[];
+        };
         NetworkProfileDraftInput: {
             schema_key: string;
             name: string;
             description?: string;
             presentation: components["schemas"]["ProfilePresentation"];
-            sections: {
-                [key: string]: unknown;
-            }[];
-            fields: {
-                [key: string]: unknown;
-            }[];
-            policies: {
-                [key: string]: unknown;
-            }[];
-            completion_rules: {
-                [key: string]: unknown;
-            }[];
+            sections: components["schemas"]["ProfileSectionInput"][];
+            fields: components["schemas"]["ProfileFieldInput"][];
+            policies: components["schemas"]["ProfileFieldPolicy"][];
+            completion_rules: components["schemas"]["ProfileCompletionRule"][];
             /** Format: date-time */
             expected_updated_at?: string;
         };
         NetworkProfileDraft: {
-            schema: {
-                [key: string]: unknown;
-            };
-            policies: {
-                [key: string]: unknown;
-            }[];
-            completion_rules: {
-                [key: string]: unknown;
-            }[];
+            schema: components["schemas"]["ProfileSchema"];
+            policies: components["schemas"]["ProfileFieldPolicy"][];
+            completion_rules: components["schemas"]["ProfileCompletionRule"][];
         };
     };
     responses: {

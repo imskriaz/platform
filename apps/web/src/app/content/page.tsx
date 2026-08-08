@@ -41,7 +41,7 @@ export default function ContentPage() {
 
   const submitFormMutation = useSubmitForm({
     onSuccess: (data) => {
-      setSubmissionSuccess(`Form successfully executed in state machine! Submission ID: ${data.id}`);
+      setSubmissionSuccess(`Submission recorded (id ${data.id}).`);
       setSelectedFormId(null);
     },
   });
@@ -49,7 +49,7 @@ export default function ContentPage() {
   const postForm = useForm<CreatePostFormValues>({
     resolver: zodResolver(CreatePostSchema),
     defaultValues: {
-      type_def_id: 'a0000000-0000-0000-0000-000000000001', // Default Seeded Article Type UUID
+      type_def_id: '',
       title: '',
       slug: '',
       body_markdown: '',
@@ -138,7 +138,7 @@ export default function ContentPage() {
                   </CardContent>
                 </div>
                 <CardFooter className="pt-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/30 rounded-b-xl">
-                  <span className="text-xs text-slate-500 font-medium">State: Published</span>
+                  <span className="text-xs text-slate-500 font-medium capitalize">State: {post.status}</span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -195,10 +195,10 @@ export default function ContentPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Type Definition ID (UUID)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Type Definition ID</label>
                   <Input
                     {...postForm.register('type_def_id')}
-                    placeholder="a0000000-0000-0000-0000-000000000001"
+                    placeholder="Numeric type id (e.g. 1 for News Article)"
                     disabled={createPostMutation.isPending}
                   />
                   {postForm.formState.errors.type_def_id && (
