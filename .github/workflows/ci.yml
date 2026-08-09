@@ -27,6 +27,7 @@ jobs:
           --health-retries 10
     env:
       MIGRATION_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
+      TEST_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
     steps:
       - uses: actions/checkout@v4
 
@@ -40,14 +41,14 @@ jobs:
           go build ./...
           go vet ./...
 
-      - name: Test
-        run: go test -race ./...
-
       - name: Migration smoke (up, seeds, status)
         run: |
           go run ./cmd/migrate up
-          go run ./cmd/migrate status
           PGPASSWORD=ci-bootstrap-password psql -h localhost -U alumnicommons_bootstrap -d alumnicommons_platform -v ON_ERROR_STOP=1 -f db/seeds/seed.sql -f db/seeds/seed_local_domains.sql
+          go run ./cmd/migrate status
+
+      - name: Test
+        run: go test -race ./...
 
       - name: sqlc drift check
         run: |

@@ -13,7 +13,8 @@ const resolveActiveSiteByHostname = `-- name: ResolveActiveSiteByHostname :one
 SELECT resolved.network_id,
        resolved.site_id,
        resolved.network_name,
-       resolved.site_name
+       resolved.site_name,
+       resolved.site_surface
 FROM active_site_domain_resolution AS resolved
 WHERE resolved.hostname = LOWER($1)
 LIMIT 1
@@ -24,6 +25,7 @@ type ResolveActiveSiteByHostnameRow struct {
 	SiteID      string `db:"site_id" json:"site_id"`
 	NetworkName string `db:"network_name" json:"network_name"`
 	SiteName    string `db:"site_name" json:"site_name"`
+	SiteSurface string `db:"site_surface" json:"site_surface"`
 }
 
 func (q *Queries) ResolveActiveSiteByHostname(ctx context.Context, hostname string) (ResolveActiveSiteByHostnameRow, error) {
@@ -34,6 +36,7 @@ func (q *Queries) ResolveActiveSiteByHostname(ctx context.Context, hostname stri
 		&i.SiteID,
 		&i.NetworkName,
 		&i.SiteName,
+		&i.SiteSurface,
 	)
 	return i, err
 }

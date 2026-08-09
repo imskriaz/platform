@@ -41,3 +41,9 @@ func TestTenantContextHasNoRootFallback(t *testing.T) {
 		t.Fatalf("empty tenant returned fallback network %q", got)
 	}
 }
+
+func TestSiteSurfaceValuesAreStable(t *testing.T) {
+	if SiteSurfaceMember != "member" || SiteSurfaceWebsite != "website" {
+		t.Fatalf("unexpected Site surface values: %q %q", SiteSurfaceMember, SiteSurfaceWebsite)
+	}
+}

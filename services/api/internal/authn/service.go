@@ -171,14 +171,6 @@ func hasMembership(ctx context.Context, tx pgx.Tx, accountID, networkID string) 
 	return ok, err
 }
 
-// networkSlug is used to recognize the platform operator network, which hosts
-// only the platform landing site; operator sessions use the platform scope.
-func networkSlug(ctx context.Context, tx pgx.Tx, networkID string) (string, error) {
-	var slug string
-	err := tx.QueryRow(ctx, `SELECT slug FROM network WHERE entity_id = $1::bigint`, networkID).Scan(&slug)
-	return slug, err
-}
-
 // beginAuthTx opens the trusted authentication transaction: tenant scope is set
 // and the platform-admin flag permits the pre-authentication identity lookups.
 func (s *Service) beginAuthTx(ctx context.Context, tenant tenancy.TenantContext) (pgx.Tx, error) {
@@ -306,11 +298,10 @@ func (s *Service) VerifyOTP(ctx context.Context, tenant tenancy.TenantContext, e
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	slug, err := networkSlug(ctx, tx, tenant.NetworkID)
-	if err != nil {
-		return VerifyResult{}, err
-	}
-	platformScope := platformAdmin && slug == "alumnicommons"
+	// A Platform role is the explicit authority for a Platform session. The
+	// hostname only resolves the current Site; it must not restrict where a
+	// Platform administrator can authenticate.
+	platformScope := platformAdmin
 	if !platformScope {
 		member, err := hasMembership(ctx, tx, identity.account.ID, tenant.NetworkID)
 		if err != nil {

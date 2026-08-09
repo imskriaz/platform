@@ -35,6 +35,12 @@ export type VerifyOtpInput = components['schemas']['OtpVerifyInput'];
 export type VerifyOtpResponse = components['schemas']['VerifyOtpResult'];
 export type AuthSession = components['schemas']['AuthSession'];
 export type PlatformDatabaseReport = components['schemas']['PlatformDatabaseReport'];
+export type PlatformDashboardSummary = components['schemas']['PlatformDashboardSummary'];
+export type PlatformNetwork = components['schemas']['PlatformNetwork'];
+export type PlatformNetworkPage = components['schemas']['PlatformNetworkPage'];
+export type PlatformSite = components['schemas']['PlatformSite'];
+export type PlatformSitePage = components['schemas']['PlatformSitePage'];
+export type PrimarySiteResult = components['schemas']['PrimarySiteResult'];
 export type AdminContext = components['schemas']['AdminContext'];
 export type AdminScopeInfo = components['schemas']['AdminScope'];
 export type DashboardSummary = components['schemas']['DashboardSummary'];
@@ -105,6 +111,9 @@ export const queryKeys = {
   posts: ['api', 'posts'] as const,
   adminContext: ['api', 'admin', 'context'] as const,
   platformDatabase: ['api', 'admin', 'platform', 'database'] as const,
+  platformDashboard: ['api', 'admin', 'platform', 'dashboard'] as const,
+  platformNetworks: ['api', 'admin', 'platform', 'networks'] as const,
+  platformSites: ['api', 'admin', 'platform', 'sites'] as const,
   adminDashboard: (scope: string, id: string) => ['api', 'admin', scope, id, 'dashboard'] as const,
   adminAudit: (scope: string, id: string) => ['api', 'admin', scope, id, 'audit'] as const,
   profileDraft: (networkId: string) => ['api', 'admin', 'network', networkId, 'profile-draft'] as const,
@@ -140,8 +149,53 @@ export function usePlatformDatabaseReport(options?: Omit<UseQueryOptions<Platfor
   });
 }
 
-// Admin dashboards exist for Network and Site scopes; Platform aggregation is
-// intentionally not called (the API reserves it).
+export function usePlatformDashboard(options?: Omit<UseQueryOptions<PlatformDashboardSummary, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<PlatformDashboardSummary, ApiError>({
+    queryKey: queryKeys.platformDashboard,
+    queryFn: () => fetchJson<PlatformDashboardSummary>('/api/v1/admin/platform/dashboard'),
+    staleTime: 15_000,
+    ...options,
+  });
+}
+
+export function usePlatformNetworks(options?: Omit<UseQueryOptions<PlatformNetworkPage, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<PlatformNetworkPage, ApiError>({
+    queryKey: queryKeys.platformNetworks,
+    queryFn: () => fetchJson<PlatformNetworkPage>('/api/v1/admin/platform/networks?limit=100'),
+    staleTime: 15_000,
+    ...options,
+  });
+}
+
+export function usePlatformSites(options?: Omit<UseQueryOptions<PlatformSitePage, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<PlatformSitePage, ApiError>({
+    queryKey: queryKeys.platformSites,
+    queryFn: () => fetchJson<PlatformSitePage>('/api/v1/admin/platform/sites?limit=100'),
+    staleTime: 15_000,
+    ...options,
+  });
+}
+
+export function useSetNetworkPrimarySite(options?: UseMutationOptions<PrimarySiteResult, ApiError, { networkId: string; siteId: string | null }>) {
+  const queryClient = useQueryClient();
+  return useMutation<PrimarySiteResult, ApiError, { networkId: string; siteId: string | null }>({
+    ...options,
+    mutationFn: ({ networkId, siteId }) => fetchJson<PrimarySiteResult>(
+      `/api/v1/admin/platform/networks/${networkId}/primary-site`,
+      siteId === null
+        ? { method: 'DELETE' }
+        : { method: 'PATCH', body: JSON.stringify({ site_id: siteId }) },
+    ),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformDashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformNetworks });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformSites });
+      queryClient.invalidateQueries({ queryKey: queryKeys.info });
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
 export function useAdminDashboard(scope: 'network' | 'site', id: string, options?: Omit<UseQueryOptions<DashboardSummary, ApiError>, 'queryKey' | 'queryFn'>) {
   return useQuery<DashboardSummary, ApiError>({
     queryKey: queryKeys.adminDashboard(scope, id),

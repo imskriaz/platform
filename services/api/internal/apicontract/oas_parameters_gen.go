@@ -2,6 +2,11 @@
 
 package apicontract
 
+// ClearNetworkPrimarySiteParams is parameters of clearNetworkPrimarySite operation.
+type ClearNetworkPrimarySiteParams struct {
+	NetworkId string
+}
+
 // CreateNetworkProfileDraftParams is parameters of createNetworkProfileDraft operation.
 type CreateNetworkProfileDraftParams struct {
 	NetworkId string
@@ -76,6 +81,18 @@ type ListNetworkSitesParams struct {
 	Offset    OptInt `json:",omitempty,omitzero"`
 }
 
+// ListPlatformNetworksParams is parameters of listPlatformNetworks operation.
+type ListPlatformNetworksParams struct {
+	Limit  OptInt `json:",omitempty,omitzero"`
+	Offset OptInt `json:",omitempty,omitzero"`
+}
+
+// ListPlatformSitesParams is parameters of listPlatformSites operation.
+type ListPlatformSitesParams struct {
+	Limit  OptInt `json:",omitempty,omitzero"`
+	Offset OptInt `json:",omitempty,omitzero"`
+}
+
 // ListSiteAuditParams is parameters of listSiteAudit operation.
 type ListSiteAuditParams struct {
 	SiteId string
@@ -114,6 +131,11 @@ type RestoreSiteContentRevisionParams struct {
 	SiteId     string
 	PostId     string
 	RevisionId string
+}
+
+// SetNetworkPrimarySiteParams is parameters of setNetworkPrimarySite operation.
+type SetNetworkPrimarySiteParams struct {
+	NetworkId string
 }
 
 // UpdateDomainParams is parameters of updateDomain operation.

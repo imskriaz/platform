@@ -2,17 +2,14 @@
 
 import Link from 'next/link';
 import {
-  Activity,
   ArrowRight,
   CheckCircle2,
   Clock,
-  Database,
   FileText,
   Globe,
   Layers,
   Plug,
   Search,
-  ShieldCheck,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -24,6 +21,7 @@ import {
   useAdminDashboard,
   useApiInfo,
   usePlatformDatabaseReport,
+  usePlatformDashboard,
   usePosts,
 } from '@alumnicommons/api-client';
 import { ProfileBuilder } from './ProfileBuilder';
@@ -64,38 +62,49 @@ export function AdminWorkspace({ scope, scopeId }: { scope: AdminScope; scopeId:
 
       {scope === 'platform' ? <PlatformOverview /> : <ScopeOverview scope={scope} scopeId={scopeId} />}
 
-      <div className="my-8 border-t border-slate-200" />
-      <ProfileBuilder mode={scope} networkId={scope === 'network' ? scopeId : ''} />
+      {scope !== 'platform' && <><div className="my-8 border-t border-slate-200" /><ProfileBuilder mode={scope} networkId={scope === 'network' ? scopeId : ''} /></>}
     </div>
   );
 }
 
 function PlatformOverview() {
+  const dashboard = usePlatformDashboard();
   const report = usePlatformDatabaseReport();
-  if (report.isLoading) return <LoadingState message="Collecting database evidence…" />;
-  if (report.error || !report.data) {
-    return <ErrorState title="Platform status unavailable" error={report.error?.message ?? 'The database report could not be loaded.'} onRetry={() => report.refetch()} />;
+  if (dashboard.isLoading) return <LoadingState message="Collecting Platform activity…" />;
+  if (dashboard.error || !dashboard.data) {
+    return <ErrorState title="Platform status unavailable" error={dashboard.error?.message ?? 'The Platform summary could not be loaded.'} onRetry={() => dashboard.refetch()} />;
   }
-  const data = report.data;
+  const data = dashboard.data;
   return (
     <div className="mt-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={Database} label="Tables" value={String(data.objects.table_count)} detail={`${data.objects.index_count} indexes`} />
-        <Metric icon={ShieldCheck} label="RLS enforced" value={`${data.rls.forced_table_count}/${data.rls.tenant_table_count}`} detail={data.rls.complete ? 'Every table forced' : 'Coverage incomplete'} />
-        <Metric icon={Activity} label="Connections" value={`${data.connections.used}/${data.connections.max}`} detail="PostgreSQL pool" />
-        <Metric icon={Globe} label="PostgreSQL" value={data.postgres_version} detail={data.database_name} />
+        <Metric icon={Users} label="Networks" value={String(data.network_count)} detail={`${data.member_network_count} with a member Site`} />
+        <Metric icon={Globe} label="Sites" value={String(data.site_count)} detail={`${data.active_domain_count} active domains`} />
+        <Metric icon={Users} label="Active members" value={String(data.active_member_count)} detail="Across all Networks" />
+        <Metric icon={FileText} label="Published content" value={String(data.published_content_count)} detail="Across public and member Sites" />
       </div>
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 p-5">
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 p-5">
+            <h2 className="text-sm font-bold text-slate-900">Site role management</h2>
+            <p className="mt-1 text-xs leading-5 text-slate-500">Choose one primary Site per Network for the member product. Every other Site stays a public website; domain names never decide the role.</p>
+          </div>
+          <div className="flex gap-2 p-5">
+            <Link href="/admin/networks" className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800">Manage Networks</Link>
+            <Link href="/admin/sites" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">View Sites</Link>
+          </div>
+        </section>
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200 p-5">
           <div>
             <h2 className="text-sm font-bold text-slate-900">Database operations</h2>
             <p className="mt-1 text-xs text-slate-400">Capacity, migrations, objects, and row-level security evidence.</p>
           </div>
-          <Link href="/admin/database" className="flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900">
-            Open database workspace <ArrowRight size={12} />
-          </Link>
-        </div>
-      </section>
+          {report.data && <span className={cn('rounded-full px-2 py-1 text-[10px] font-semibold', report.data.rls.complete ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800')}>{report.data.rls.complete ? 'RLS verified' : 'Review required'}</span>}
+          </div>
+          <div className="p-5"><Link href="/admin/database" className="flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900">Open database workspace <ArrowRight size={12} /></Link></div>
+        </section>
+      </div>
     </div>
   );
 }

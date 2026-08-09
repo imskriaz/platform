@@ -33,6 +33,7 @@ type ActiveSiteDomainResolution struct {
 	SiteID      string `db:"site_id" json:"site_id"`
 	NetworkName string `db:"network_name" json:"network_name"`
 	SiteName    string `db:"site_name" json:"site_name"`
+	SiteSurface string `db:"site_surface" json:"site_surface"`
 }
 
 type Asset struct {
@@ -242,6 +243,7 @@ type Network struct {
 	DefaultTimezone string             `db:"default_timezone" json:"default_timezone"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	PrimarySiteID   *int64             `db:"primary_site_id" json:"primary_site_id"`
 }
 
 type NetworkProfileValue struct {

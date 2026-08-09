@@ -31,10 +31,35 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService
 
 	platform := app.Group("/api/v1/admin/platform", authz.WithAdminScope(authz.ScopePlatform))
 	platform.Get("/dashboard", authz.RequireCapability(authz.PermissionDashboardRead), func(c fiber.Ctx) error {
-		return c.Status(fiber.StatusNotImplemented).JSON(fiber.Map{"error": fiber.Map{
-			"code":    "platform_aggregation_pending",
-			"message": "Global Platform aggregation is not available yet; Network and Site dashboards are available.",
-		}})
+		result, err := service.PlatformDashboard(c.Context(), adminTenant(c))
+		return adminResult(c, result, err)
+	})
+	platform.Get("/networks", authz.RequireCapability(authz.PermissionSitesRead), func(c fiber.Ctx) error {
+		result, err := service.ListPlatformNetworks(c.Context(), adminTenant(c), listInput(c))
+		return adminResult(c, result, err)
+	})
+	platform.Get("/sites", authz.RequireCapability(authz.PermissionSitesRead), func(c fiber.Ctx) error {
+		result, err := service.ListPlatformSites(c.Context(), adminTenant(c), listInput(c))
+		return adminResult(c, result, err)
+	})
+	platform.Patch("/networks/:networkId/primary-site", authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
+		if !isPositiveID(c.Params("networkId")) {
+			return adminBadRequest(c, "networkId must be a positive integer.")
+		}
+		var input admin.PrimarySiteInput
+		if err := c.Bind().Body(&input); err != nil {
+			return adminBadRequest(c, "Request body must be valid JSON.")
+		}
+		setCorrelationID(c, &input.CorrelationID)
+		result, err := service.SetPrimarySite(c.Context(), adminTenant(c), c.Params("networkId"), input)
+		return adminResult(c, result, err)
+	})
+	platform.Delete("/networks/:networkId/primary-site", authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
+		if !isPositiveID(c.Params("networkId")) {
+			return adminBadRequest(c, "networkId must be a positive integer.")
+		}
+		result, err := service.ClearPrimarySite(c.Context(), adminTenant(c), c.Params("networkId"), c.GetRespHeader("X-Request-ID"))
+		return adminResult(c, result, err)
 	})
 	platform.Get("/modules", authz.RequireCapability(authz.PermissionAdminModulesRead), func(c fiber.Ctx) error {
 		items, err := service.ListModuleCatalogue(c.Context(), adminTenant(c))
@@ -234,10 +259,12 @@ func adminResult(c fiber.Ctx, result any, err error) error {
 	switch {
 	case errors.Is(err, admin.ErrInvalidInput):
 		status, code, message = fiber.StatusBadRequest, "invalid_admin_input", err.Error()
-	case errors.Is(err, admin.ErrContentNotFound), errors.Is(err, admin.ErrRevisionNotFound), errors.Is(err, admin.ErrModuleNotFound), errors.Is(err, admin.ErrModuleNotInstalled):
+	case errors.Is(err, admin.ErrContentNotFound), errors.Is(err, admin.ErrRevisionNotFound), errors.Is(err, admin.ErrModuleNotFound), errors.Is(err, admin.ErrModuleNotInstalled), errors.Is(err, admin.ErrNetworkNotFound):
 		status, code, message = fiber.StatusNotFound, "admin_resource_not_found", "The requested resource is not available in this scope."
-	case errors.Is(err, admin.ErrInvalidScope), errors.Is(err, admin.ErrSiteOutsideNetwork):
+	case errors.Is(err, admin.ErrInvalidScope):
 		status, code, message = fiber.StatusForbidden, "invalid_admin_scope", "This operation is not available in the active scope."
+	case errors.Is(err, admin.ErrSiteOutsideNetwork):
+		status, code, message = fiber.StatusBadRequest, "invalid_primary_site", "The primary Site must be active and belong to the selected Network."
 	case errors.Is(err, admin.ErrModuleInstalled), errors.Is(err, admin.ErrInvalidTransition), errors.Is(err, admin.ErrNoStateChange), errors.Is(err, admin.ErrConcurrentUpdate):
 		status, code, message = fiber.StatusConflict, "admin_state_conflict", err.Error()
 	}

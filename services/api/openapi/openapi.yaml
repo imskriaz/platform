@@ -414,13 +414,81 @@ paths:
       operationId: getPlatformDashboard
       security: [{bearerAuth: []}]
       responses:
-        '501':
-          description: Global Platform aggregation is not implemented yet.
+        '200':
+          description: Platform-wide operating summary.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              schema: {$ref: '#/components/schemas/PlatformDashboardSummary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/platform/networks:
+    get:
+      tags: [admin]
+      operationId: listPlatformNetworks
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Networks visible to Platform administrators.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformNetworkPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/platform/sites:
+    get:
+      tags: [admin]
+      operationId: listPlatformSites
+      security: [{bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Sites and their database-derived product surfaces.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformSitePage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/admin/platform/networks/{networkId}/primary-site:
+    patch:
+      tags: [admin]
+      operationId: setNetworkPrimarySite
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PrimarySiteInput'}
+      responses:
+        '200':
+          description: The selected Site is now the Network's member surface.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrimarySiteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [admin]
+      operationId: clearNetworkPrimarySite
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      responses:
+        '200':
+          description: The Network has no member surface; all of its Sites render as public websites.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PrimarySiteResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/admin/platform/database:
     get:
       tags: [admin]
@@ -866,7 +934,7 @@ components:
       additionalProperties: false
     TenantContext:
       type: object
-      required: [network_id, tenant_name, site_id, site_name, domain, scope]
+      required: [network_id, tenant_name, site_id, site_name, domain, scope, surface]
       properties:
         network_id: {type: string}
         tenant_name: {type: string}
@@ -875,6 +943,7 @@ components:
         account_id: {type: string}
         domain: {type: string}
         scope: {type: string, enum: [platform, network, site]}
+        surface: {type: string, enum: [member, website]}
       additionalProperties: false
     AdminContext:
       type: object
@@ -972,6 +1041,80 @@ components:
         limit: {type: integer}
         offset: {type: integer}
         total: {type: integer, format: int64}
+      additionalProperties: false
+    PlatformDashboardSummary:
+      type: object
+      required: [network_count, site_count, active_domain_count, active_member_count, published_content_count, member_network_count]
+      properties:
+        network_count: {type: integer, format: int64, minimum: 0}
+        site_count: {type: integer, format: int64, minimum: 0}
+        active_domain_count: {type: integer, format: int64, minimum: 0}
+        active_member_count: {type: integer, format: int64, minimum: 0}
+        published_content_count: {type: integer, format: int64, minimum: 0}
+        member_network_count: {type: integer, format: int64, minimum: 0}
+      additionalProperties: false
+    PlatformNetwork:
+      type: object
+      required: [id, name, slug, status, default_locale, default_timezone, site_count, active_member_count, created_at, updated_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        status: {type: string}
+        default_locale: {type: string}
+        default_timezone: {type: string}
+        primary_site_id: {type: string}
+        primary_site_name: {type: string}
+        primary_hostname: {type: string}
+        site_count: {type: integer, format: int64, minimum: 0}
+        active_member_count: {type: integer, format: int64, minimum: 0}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+      additionalProperties: false
+    PlatformNetworkPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PlatformNetwork'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    PlatformSite:
+      type: object
+      required: [id, network_id, network_name, name, slug, status, default_locale, surface, created_at, updated_at]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        network_name: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        status: {type: string}
+        default_locale: {type: string}
+        surface: {type: string, enum: [member, website]}
+        primary_hostname: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+      additionalProperties: false
+    PlatformSitePage:
+      type: object
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PlatformSite'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    PrimarySiteInput:
+      type: object
+      required: [site_id]
+      properties:
+        site_id: {type: string}
+        correlation_id: {type: string}
+      additionalProperties: false
+    PrimarySiteResult:
+      type: object
+      required: [network_id, surface_rule]
+      properties:
+        network_id: {type: string}
+        primary_site_id: {type: string}
+        surface_rule: {type: string, const: primary_site_is_member_other_sites_are_website}
       additionalProperties: false
     DashboardSummary:
       type: object

@@ -224,3 +224,24 @@ quoted in W04 belong to the historical Docker-era schema.
   (OTP login, capability-gated writes, outbox → projection, member profile
   round-trip with privacy-rule rejection).
 - Status: ✅ Done.
+
+### W09 — Database-derived Site surfaces + any-Site Platform login (2026-08-09)
+
+- **Site surface authority (implemented):** `network.primary_site_id` is the
+  sole member-product selector. The selected active Site renders the member
+  product; all other Sites render public websites. Hostnames only resolve a
+  Site and no longer imply its behavior.
+- **Platform operations (implemented):** Platform dashboard aggregation,
+  paged Network/Site reads, primary-Site mutation with transactional audit,
+  and the corresponding role-aware admin workspaces are live.
+- **Platform login (verified):** account 101 now has the single canonical
+  identity `skriaz@live.com`. Its explicit Platform Administrator assignment
+  issues a Platform-scoped session from any active Site; the replaced
+  `admin@alumnicommons.test` identity is removed during reseed.
+- **Evidence (verified):** migration and reseed succeeded; concurrent
+  primary-Site integration coverage passed; OTP request, verification,
+  authenticated session, and logout passed from `new.tecnaa.org` and
+  `myn.atebd.com`; runtime-role query plans completed in 0.18–1.03 ms on the
+  seeded dataset; desktop and 390px browser states were captured through
+  SmartOfficeChrome on `Windows PC 190E`.
+- Status: ✅ Implemented and verified.

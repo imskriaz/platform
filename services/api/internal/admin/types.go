@@ -18,6 +18,7 @@ var (
 	ErrInvalidTransition  = errors.New("invalid state transition")
 	ErrNoStateChange      = errors.New("requested state is already active")
 	ErrConcurrentUpdate   = errors.New("resource was changed by another administrator")
+	ErrNetworkNotFound    = errors.New("network not found")
 )
 
 // Permission keys live in internal/authz (the single catalog contract);
@@ -41,6 +42,66 @@ type PageInfoDTO struct {
 	Limit  int   `json:"limit"`
 	Offset int   `json:"offset"`
 	Total  int64 `json:"total"`
+}
+
+type PlatformDashboardDTO struct {
+	NetworkCount          int64 `json:"network_count"`
+	SiteCount             int64 `json:"site_count"`
+	ActiveDomainCount     int64 `json:"active_domain_count"`
+	ActiveMemberCount     int64 `json:"active_member_count"`
+	PublishedContentCount int64 `json:"published_content_count"`
+	MemberNetworkCount    int64 `json:"member_network_count"`
+}
+
+type PlatformNetworkDTO struct {
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	Slug              string    `json:"slug"`
+	Status            string    `json:"status"`
+	DefaultLocale     string    `json:"default_locale"`
+	DefaultTimezone   string    `json:"default_timezone"`
+	PrimarySiteID     string    `json:"primary_site_id,omitempty"`
+	PrimarySiteName   string    `json:"primary_site_name,omitempty"`
+	PrimaryHostname   string    `json:"primary_hostname,omitempty"`
+	SiteCount         int64     `json:"site_count"`
+	ActiveMemberCount int64     `json:"active_member_count"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+type PlatformNetworkPageDTO struct {
+	Items []PlatformNetworkDTO `json:"items"`
+	Page  PageInfoDTO          `json:"page"`
+}
+
+type PlatformSiteDTO struct {
+	ID              string    `json:"id"`
+	NetworkID       string    `json:"network_id"`
+	NetworkName     string    `json:"network_name"`
+	Name            string    `json:"name"`
+	Slug            string    `json:"slug"`
+	Status          string    `json:"status"`
+	DefaultLocale   string    `json:"default_locale"`
+	Surface         string    `json:"surface"`
+	PrimaryHostname string    `json:"primary_hostname,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type PlatformSitePageDTO struct {
+	Items []PlatformSiteDTO `json:"items"`
+	Page  PageInfoDTO       `json:"page"`
+}
+
+type PrimarySiteInput struct {
+	SiteID        string `json:"site_id"`
+	CorrelationID string `json:"correlation_id"`
+}
+
+type PrimarySiteResultDTO struct {
+	NetworkID     string `json:"network_id"`
+	PrimarySiteID string `json:"primary_site_id,omitempty"`
+	SurfaceRule   string `json:"surface_rule"`
 }
 
 type SiteDTO struct {

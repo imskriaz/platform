@@ -63,6 +63,16 @@ ON CONFLICT (entity_id) DO UPDATE SET
     status = EXCLUDED.status,
     updated_at = NOW();
 
+-- Product surface is a Network-owned Site role, never a hostname convention.
+UPDATE network
+SET primary_site_id = CASE entity_id
+    WHEN 1 THEN 11
+    WHEN 2 THEN 21
+    ELSE NULL
+END,
+updated_at = NOW()
+WHERE entity_id IN (1, 2, 3);
+
 -- 3. Type Definitions
 INSERT INTO type_def (id, network_id, target_kind, type_key, name) VALUES
 (1, 1, 'post', 'article', 'News Article'),
@@ -75,7 +85,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 4. Global accounts. Membership below supplies the Network boundary.
 INSERT INTO account (entity_id, email, phone, display_name, username, status) VALUES
-(101, 'admin@alumnicommons.test', NULL, 'Platform Admin', 'platform-admin', 'active'),
+(101, 'skriaz@live.com', NULL, 'Platform Admin', 'platform-admin', 'active'),
 (111, 'admin@tecnaa.org', NULL, 'TECNAA Admin', 'tecnaa-admin', 'active'),
 (112, 'member@tecnaa.org', NULL, 'TECNAA Member', 'tecnaa-member', 'active'),
 (121, 'admin@atebd.com', NULL, 'ATEB Admin', 'ateb-admin', 'active'),
@@ -89,13 +99,24 @@ ON CONFLICT (entity_id) DO UPDATE SET
     updated_at = NOW();
 
 -- 4b. Sign-in identities for the seeded accounts (email OTP login).
+-- Account 101 has one canonical email identity. Remove the replaced seed
+-- address so reseeding an existing environment performs the same clean cutover
+-- as a fresh database.
+DELETE FROM user_identity
+WHERE account_id = 101
+  AND identity_type = 'email'
+  AND identifier <> 'skriaz@live.com';
+
 INSERT INTO user_identity (account_id, identity_type, identifier, is_verified, verified_at) VALUES
-(101, 'email', 'admin@alumnicommons.test', true, NOW()),
+(101, 'email', 'skriaz@live.com', true, NOW()),
 (111, 'email', 'admin@tecnaa.org', true, NOW()),
 (112, 'email', 'member@tecnaa.org', true, NOW()),
 (121, 'email', 'admin@atebd.com', true, NOW()),
 (122, 'email', 'member@atebd.com', true, NOW())
-ON CONFLICT (identity_type, identifier) DO NOTHING;
+ON CONFLICT (identity_type, identifier) DO UPDATE SET
+    account_id = EXCLUDED.account_id,
+    is_verified = EXCLUDED.is_verified,
+    verified_at = EXCLUDED.verified_at;
 
 -- 5. Spaces across tenant partitions
 INSERT INTO space (entity_id, network_id, name, slug, space_type, status) VALUES

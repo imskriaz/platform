@@ -10,6 +10,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ErrorState,
+  LoadingState,
   RemoteDataContainer,
 } from '@alumnicommons/ui';
 import { useApiInfo, useAuthSession, useLogout, usePosts } from '@alumnicommons/api-client';
@@ -23,6 +25,13 @@ export default function HomePage() {
   const tenantName = info.data?.tenant_name ?? '';
   const siteName = info.data?.site_name ?? '';
   const account = session.data?.authenticated ? session.data.account : undefined;
+
+  if (info.isLoading) return <div className="min-h-screen bg-slate-50"><LoadingState message="Resolving this Site…" /></div>;
+  if (info.error || !info.data) return <div className="min-h-screen bg-slate-50 p-6"><ErrorState title="Site unavailable" error={info.error} onRetry={() => info.refetch()} /></div>;
+
+  if (info.data.surface === 'website') {
+    return <WebsiteHome tenantName={tenantName} siteName={siteName} posts={posts} accountName={account?.display_name} onLogout={() => logout.mutate()} logoutPending={logout.isPending} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -119,6 +128,47 @@ export default function HomePage() {
           </RemoteDataContainer>
         </section>
       </main>
+    </div>
+  );
+}
+
+function WebsiteHome({ tenantName, siteName, posts, accountName, onLogout, logoutPending }: {
+  tenantName: string;
+  siteName: string;
+  posts: ReturnType<typeof usePosts>;
+  accountName?: string;
+  onLogout: () => void;
+  logoutPending: boolean;
+}) {
+  return (
+    <div className="min-h-screen bg-white text-slate-950">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex min-h-20 max-w-7xl items-center gap-5 px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-md bg-teal-700 text-xs font-bold text-white">AC</span><span><strong className="block text-sm">{siteName}</strong><span className="block text-[11px] text-slate-500">{tenantName}</span></span></Link>
+          <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Public website navigation">
+            <Link href="/" className="border-b-2 border-teal-700 px-3 py-7 text-xs font-semibold text-teal-800">Home</Link>
+            <Link href="/content" className="px-3 py-7 text-xs font-semibold text-slate-600 hover:text-teal-800">News &amp; stories</Link>
+            <Link href="/directory" className="px-3 py-7 text-xs font-semibold text-slate-600 hover:text-teal-800">Directory</Link>
+          </nav>
+          {accountName ? <Button variant="outline" size="sm" onClick={onLogout} disabled={logoutPending}>Sign out</Button> : <Link href="/login"><Button size="sm">Member sign in</Button></Link>}
+        </div>
+      </header>
+
+      <main>
+        <section className="border-b border-slate-200 bg-slate-50">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.3fr_0.7fr] lg:py-24">
+            <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-700">Welcome to {tenantName}</p><h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-tight sm:text-6xl">Knowledge, events, and community in one public home.</h1><p className="mt-5 max-w-2xl text-base leading-7 text-slate-600">Explore public news, resources, and directory information published by {siteName}.</p><div className="mt-8 flex gap-3"><Link href="/content"><Button>Read latest news<ArrowRight size={15} className="ml-2" /></Button></Link><Link href="/directory"><Button variant="outline">Public directory</Button></Link></div></div>
+            <aside className="rounded-2xl bg-teal-950 p-7 text-white"><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-300">Public website</p><h2 className="mt-3 text-xl font-bold">Stay connected</h2><p className="mt-3 text-sm leading-6 text-teal-100/75">This Site publishes public information. Member networking is available only on the Network’s designated primary Site.</p></aside>
+          </div>
+        </section>
+        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+          <div className="mb-6"><p className="text-xs font-bold uppercase tracking-wider text-teal-700">From the newsroom</p><h2 className="mt-2 text-2xl font-bold">Latest updates</h2></div>
+          <RemoteDataContainer isLoading={posts.isLoading} error={posts.error} data={posts.data} isEmpty={(data) => data.length === 0} emptyTitle="No public stories yet" emptyDescription="Published news and blog posts will appear here." onRetry={() => posts.refetch()}>
+            {(data) => <div className="grid gap-5 md:grid-cols-3">{data.slice(0, 6).map((post) => <article key={post.id} className="rounded-xl border border-slate-200 p-5"><Badge variant="outline" className="capitalize">{post.type_key}</Badge><h3 className="mt-4 text-lg font-bold">{post.title}</h3><p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{post.body_markdown}</p></article>)}</div>}
+          </RemoteDataContainer>
+        </section>
+      </main>
+      <footer className="border-t border-slate-200 bg-slate-950 px-4 py-8 text-center text-xs text-slate-400">{siteName} · Powered by AlumniCommons</footer>
     </div>
   );
 }

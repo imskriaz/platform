@@ -478,6 +478,18 @@ func (s *BearerAuth) SetRoles(val []string) {
 	s.Roles = val
 }
 
+type ClearNetworkPrimarySiteBadRequest ErrorResponse
+
+func (*ClearNetworkPrimarySiteBadRequest) clearNetworkPrimarySiteRes() {}
+
+type ClearNetworkPrimarySiteForbidden ErrorResponse
+
+func (*ClearNetworkPrimarySiteForbidden) clearNetworkPrimarySiteRes() {}
+
+type ClearNetworkPrimarySiteNotFound ErrorResponse
+
+func (*ClearNetworkPrimarySiteNotFound) clearNetworkPrimarySiteRes() {}
+
 // Ref: #/components/schemas/Content
 type Content struct {
 	ID            string        `json:"id"`
@@ -1557,23 +1569,26 @@ func (s *ErrorResponse) SetError(val ErrorResponseError) {
 	s.Error = val
 }
 
-func (*ErrorResponse) deleteDomainRes()        {}
-func (*ErrorResponse) getAdminContextRes()     {}
-func (*ErrorResponse) getContextRes()          {}
-func (*ErrorResponse) getMyProfileRes()        {}
-func (*ErrorResponse) getReadinessRes()        {}
-func (*ErrorResponse) getTenantMemberRes()     {}
-func (*ErrorResponse) listDomainSitesRes()     {}
-func (*ErrorResponse) listDomainsRes()         {}
-func (*ErrorResponse) listNetworkAuditRes()    {}
-func (*ErrorResponse) listNetworkModulesRes()  {}
-func (*ErrorResponse) listNetworkSitesRes()    {}
-func (*ErrorResponse) listPlatformModulesRes() {}
-func (*ErrorResponse) listSiteAuditRes()       {}
-func (*ErrorResponse) listSiteContentRes()     {}
-func (*ErrorResponse) listSiteModulesRes()     {}
-func (*ErrorResponse) listTenantNetworksRes()  {}
-func (*ErrorResponse) listTenantSitesRes()     {}
+func (*ErrorResponse) deleteDomainRes()         {}
+func (*ErrorResponse) getAdminContextRes()      {}
+func (*ErrorResponse) getContextRes()           {}
+func (*ErrorResponse) getMyProfileRes()         {}
+func (*ErrorResponse) getPlatformDashboardRes() {}
+func (*ErrorResponse) getReadinessRes()         {}
+func (*ErrorResponse) getTenantMemberRes()      {}
+func (*ErrorResponse) listDomainSitesRes()      {}
+func (*ErrorResponse) listDomainsRes()          {}
+func (*ErrorResponse) listNetworkAuditRes()     {}
+func (*ErrorResponse) listNetworkModulesRes()   {}
+func (*ErrorResponse) listNetworkSitesRes()     {}
+func (*ErrorResponse) listPlatformModulesRes()  {}
+func (*ErrorResponse) listPlatformNetworksRes() {}
+func (*ErrorResponse) listPlatformSitesRes()    {}
+func (*ErrorResponse) listSiteAuditRes()        {}
+func (*ErrorResponse) listSiteContentRes()      {}
+func (*ErrorResponse) listSiteModulesRes()      {}
+func (*ErrorResponse) listTenantNetworksRes()   {}
+func (*ErrorResponse) listTenantSitesRes()      {}
 
 type ErrorResponseError struct {
 	Code    string `json:"code"`
@@ -1772,14 +1787,6 @@ func (*GetNetworkProfileDraftForbidden) getNetworkProfileDraftRes() {}
 type GetNetworkProfileDraftNotFound ErrorResponse
 
 func (*GetNetworkProfileDraftNotFound) getNetworkProfileDraftRes() {}
-
-type GetPlatformDashboardForbidden ErrorResponse
-
-func (*GetPlatformDashboardForbidden) getPlatformDashboardRes() {}
-
-type GetPlatformDashboardNotImplemented ErrorResponse
-
-func (*GetPlatformDashboardNotImplemented) getPlatformDashboardRes() {}
 
 type GetPlatformDatabaseForbidden ErrorResponse
 
@@ -3596,6 +3603,78 @@ func (s *PageInfo) SetTotal(val int64) {
 	s.Total = val
 }
 
+// Ref: #/components/schemas/PlatformDashboardSummary
+type PlatformDashboardSummary struct {
+	NetworkCount          int64 `json:"network_count"`
+	SiteCount             int64 `json:"site_count"`
+	ActiveDomainCount     int64 `json:"active_domain_count"`
+	ActiveMemberCount     int64 `json:"active_member_count"`
+	PublishedContentCount int64 `json:"published_content_count"`
+	MemberNetworkCount    int64 `json:"member_network_count"`
+}
+
+// GetNetworkCount returns the value of NetworkCount.
+func (s *PlatformDashboardSummary) GetNetworkCount() int64 {
+	return s.NetworkCount
+}
+
+// GetSiteCount returns the value of SiteCount.
+func (s *PlatformDashboardSummary) GetSiteCount() int64 {
+	return s.SiteCount
+}
+
+// GetActiveDomainCount returns the value of ActiveDomainCount.
+func (s *PlatformDashboardSummary) GetActiveDomainCount() int64 {
+	return s.ActiveDomainCount
+}
+
+// GetActiveMemberCount returns the value of ActiveMemberCount.
+func (s *PlatformDashboardSummary) GetActiveMemberCount() int64 {
+	return s.ActiveMemberCount
+}
+
+// GetPublishedContentCount returns the value of PublishedContentCount.
+func (s *PlatformDashboardSummary) GetPublishedContentCount() int64 {
+	return s.PublishedContentCount
+}
+
+// GetMemberNetworkCount returns the value of MemberNetworkCount.
+func (s *PlatformDashboardSummary) GetMemberNetworkCount() int64 {
+	return s.MemberNetworkCount
+}
+
+// SetNetworkCount sets the value of NetworkCount.
+func (s *PlatformDashboardSummary) SetNetworkCount(val int64) {
+	s.NetworkCount = val
+}
+
+// SetSiteCount sets the value of SiteCount.
+func (s *PlatformDashboardSummary) SetSiteCount(val int64) {
+	s.SiteCount = val
+}
+
+// SetActiveDomainCount sets the value of ActiveDomainCount.
+func (s *PlatformDashboardSummary) SetActiveDomainCount(val int64) {
+	s.ActiveDomainCount = val
+}
+
+// SetActiveMemberCount sets the value of ActiveMemberCount.
+func (s *PlatformDashboardSummary) SetActiveMemberCount(val int64) {
+	s.ActiveMemberCount = val
+}
+
+// SetPublishedContentCount sets the value of PublishedContentCount.
+func (s *PlatformDashboardSummary) SetPublishedContentCount(val int64) {
+	s.PublishedContentCount = val
+}
+
+// SetMemberNetworkCount sets the value of MemberNetworkCount.
+func (s *PlatformDashboardSummary) SetMemberNetworkCount(val int64) {
+	s.MemberNetworkCount = val
+}
+
+func (*PlatformDashboardSummary) getPlatformDashboardRes() {}
+
 // Ref: #/components/schemas/PlatformDatabaseReport
 type PlatformDatabaseReport struct {
 	PostgresVersion   string              `json:"postgres_version"`
@@ -3689,6 +3768,375 @@ func (s *PlatformDatabaseReport) SetRls(val DatabaseRLS) {
 }
 
 func (*PlatformDatabaseReport) getPlatformDatabaseRes() {}
+
+// Ref: #/components/schemas/PlatformNetwork
+type PlatformNetwork struct {
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	Slug              string    `json:"slug"`
+	Status            string    `json:"status"`
+	DefaultLocale     string    `json:"default_locale"`
+	DefaultTimezone   string    `json:"default_timezone"`
+	PrimarySiteID     OptString `json:"primary_site_id"`
+	PrimarySiteName   OptString `json:"primary_site_name"`
+	PrimaryHostname   OptString `json:"primary_hostname"`
+	SiteCount         int64     `json:"site_count"`
+	ActiveMemberCount int64     `json:"active_member_count"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *PlatformNetwork) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *PlatformNetwork) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *PlatformNetwork) GetSlug() string {
+	return s.Slug
+}
+
+// GetStatus returns the value of Status.
+func (s *PlatformNetwork) GetStatus() string {
+	return s.Status
+}
+
+// GetDefaultLocale returns the value of DefaultLocale.
+func (s *PlatformNetwork) GetDefaultLocale() string {
+	return s.DefaultLocale
+}
+
+// GetDefaultTimezone returns the value of DefaultTimezone.
+func (s *PlatformNetwork) GetDefaultTimezone() string {
+	return s.DefaultTimezone
+}
+
+// GetPrimarySiteID returns the value of PrimarySiteID.
+func (s *PlatformNetwork) GetPrimarySiteID() OptString {
+	return s.PrimarySiteID
+}
+
+// GetPrimarySiteName returns the value of PrimarySiteName.
+func (s *PlatformNetwork) GetPrimarySiteName() OptString {
+	return s.PrimarySiteName
+}
+
+// GetPrimaryHostname returns the value of PrimaryHostname.
+func (s *PlatformNetwork) GetPrimaryHostname() OptString {
+	return s.PrimaryHostname
+}
+
+// GetSiteCount returns the value of SiteCount.
+func (s *PlatformNetwork) GetSiteCount() int64 {
+	return s.SiteCount
+}
+
+// GetActiveMemberCount returns the value of ActiveMemberCount.
+func (s *PlatformNetwork) GetActiveMemberCount() int64 {
+	return s.ActiveMemberCount
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PlatformNetwork) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *PlatformNetwork) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *PlatformNetwork) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *PlatformNetwork) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *PlatformNetwork) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PlatformNetwork) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetDefaultLocale sets the value of DefaultLocale.
+func (s *PlatformNetwork) SetDefaultLocale(val string) {
+	s.DefaultLocale = val
+}
+
+// SetDefaultTimezone sets the value of DefaultTimezone.
+func (s *PlatformNetwork) SetDefaultTimezone(val string) {
+	s.DefaultTimezone = val
+}
+
+// SetPrimarySiteID sets the value of PrimarySiteID.
+func (s *PlatformNetwork) SetPrimarySiteID(val OptString) {
+	s.PrimarySiteID = val
+}
+
+// SetPrimarySiteName sets the value of PrimarySiteName.
+func (s *PlatformNetwork) SetPrimarySiteName(val OptString) {
+	s.PrimarySiteName = val
+}
+
+// SetPrimaryHostname sets the value of PrimaryHostname.
+func (s *PlatformNetwork) SetPrimaryHostname(val OptString) {
+	s.PrimaryHostname = val
+}
+
+// SetSiteCount sets the value of SiteCount.
+func (s *PlatformNetwork) SetSiteCount(val int64) {
+	s.SiteCount = val
+}
+
+// SetActiveMemberCount sets the value of ActiveMemberCount.
+func (s *PlatformNetwork) SetActiveMemberCount(val int64) {
+	s.ActiveMemberCount = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PlatformNetwork) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *PlatformNetwork) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/PlatformNetworkPage
+type PlatformNetworkPage struct {
+	Items []PlatformNetwork `json:"items"`
+	Page  PageInfo          `json:"page"`
+}
+
+// GetItems returns the value of Items.
+func (s *PlatformNetworkPage) GetItems() []PlatformNetwork {
+	return s.Items
+}
+
+// GetPage returns the value of Page.
+func (s *PlatformNetworkPage) GetPage() PageInfo {
+	return s.Page
+}
+
+// SetItems sets the value of Items.
+func (s *PlatformNetworkPage) SetItems(val []PlatformNetwork) {
+	s.Items = val
+}
+
+// SetPage sets the value of Page.
+func (s *PlatformNetworkPage) SetPage(val PageInfo) {
+	s.Page = val
+}
+
+func (*PlatformNetworkPage) listPlatformNetworksRes() {}
+
+// Ref: #/components/schemas/PlatformSite
+type PlatformSite struct {
+	ID              string              `json:"id"`
+	NetworkID       string              `json:"network_id"`
+	NetworkName     string              `json:"network_name"`
+	Name            string              `json:"name"`
+	Slug            string              `json:"slug"`
+	Status          string              `json:"status"`
+	DefaultLocale   string              `json:"default_locale"`
+	Surface         PlatformSiteSurface `json:"surface"`
+	PrimaryHostname OptString           `json:"primary_hostname"`
+	CreatedAt       time.Time           `json:"created_at"`
+	UpdatedAt       time.Time           `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *PlatformSite) GetID() string {
+	return s.ID
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *PlatformSite) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetNetworkName returns the value of NetworkName.
+func (s *PlatformSite) GetNetworkName() string {
+	return s.NetworkName
+}
+
+// GetName returns the value of Name.
+func (s *PlatformSite) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *PlatformSite) GetSlug() string {
+	return s.Slug
+}
+
+// GetStatus returns the value of Status.
+func (s *PlatformSite) GetStatus() string {
+	return s.Status
+}
+
+// GetDefaultLocale returns the value of DefaultLocale.
+func (s *PlatformSite) GetDefaultLocale() string {
+	return s.DefaultLocale
+}
+
+// GetSurface returns the value of Surface.
+func (s *PlatformSite) GetSurface() PlatformSiteSurface {
+	return s.Surface
+}
+
+// GetPrimaryHostname returns the value of PrimaryHostname.
+func (s *PlatformSite) GetPrimaryHostname() OptString {
+	return s.PrimaryHostname
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PlatformSite) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *PlatformSite) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *PlatformSite) SetID(val string) {
+	s.ID = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *PlatformSite) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetNetworkName sets the value of NetworkName.
+func (s *PlatformSite) SetNetworkName(val string) {
+	s.NetworkName = val
+}
+
+// SetName sets the value of Name.
+func (s *PlatformSite) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *PlatformSite) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PlatformSite) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetDefaultLocale sets the value of DefaultLocale.
+func (s *PlatformSite) SetDefaultLocale(val string) {
+	s.DefaultLocale = val
+}
+
+// SetSurface sets the value of Surface.
+func (s *PlatformSite) SetSurface(val PlatformSiteSurface) {
+	s.Surface = val
+}
+
+// SetPrimaryHostname sets the value of PrimaryHostname.
+func (s *PlatformSite) SetPrimaryHostname(val OptString) {
+	s.PrimaryHostname = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PlatformSite) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *PlatformSite) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/PlatformSitePage
+type PlatformSitePage struct {
+	Items []PlatformSite `json:"items"`
+	Page  PageInfo       `json:"page"`
+}
+
+// GetItems returns the value of Items.
+func (s *PlatformSitePage) GetItems() []PlatformSite {
+	return s.Items
+}
+
+// GetPage returns the value of Page.
+func (s *PlatformSitePage) GetPage() PageInfo {
+	return s.Page
+}
+
+// SetItems sets the value of Items.
+func (s *PlatformSitePage) SetItems(val []PlatformSite) {
+	s.Items = val
+}
+
+// SetPage sets the value of Page.
+func (s *PlatformSitePage) SetPage(val PageInfo) {
+	s.Page = val
+}
+
+func (*PlatformSitePage) listPlatformSitesRes() {}
+
+type PlatformSiteSurface string
+
+const (
+	PlatformSiteSurfaceMember  PlatformSiteSurface = "member"
+	PlatformSiteSurfaceWebsite PlatformSiteSurface = "website"
+)
+
+// AllValues returns all PlatformSiteSurface values.
+func (PlatformSiteSurface) AllValues() []PlatformSiteSurface {
+	return []PlatformSiteSurface{
+		PlatformSiteSurfaceMember,
+		PlatformSiteSurfaceWebsite,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PlatformSiteSurface) MarshalText() ([]byte, error) {
+	switch s {
+	case PlatformSiteSurfaceMember:
+		return []byte(s), nil
+	case PlatformSiteSurfaceWebsite:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PlatformSiteSurface) UnmarshalText(data []byte) error {
+	switch PlatformSiteSurface(data) {
+	case PlatformSiteSurfaceMember:
+		*s = PlatformSiteSurfaceMember
+		return nil
+	case PlatformSiteSurfaceWebsite:
+		*s = PlatformSiteSurfaceWebsite
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/Post
 type Post struct {
@@ -3824,6 +4272,72 @@ func (*PreviewNetworkProfileDraftForbidden) previewNetworkProfileDraftRes() {}
 type PreviewNetworkProfileDraftNotFound ErrorResponse
 
 func (*PreviewNetworkProfileDraftNotFound) previewNetworkProfileDraftRes() {}
+
+// Ref: #/components/schemas/PrimarySiteInput
+type PrimarySiteInput struct {
+	SiteID        string    `json:"site_id"`
+	CorrelationID OptString `json:"correlation_id"`
+}
+
+// GetSiteID returns the value of SiteID.
+func (s *PrimarySiteInput) GetSiteID() string {
+	return s.SiteID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *PrimarySiteInput) GetCorrelationID() OptString {
+	return s.CorrelationID
+}
+
+// SetSiteID sets the value of SiteID.
+func (s *PrimarySiteInput) SetSiteID(val string) {
+	s.SiteID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *PrimarySiteInput) SetCorrelationID(val OptString) {
+	s.CorrelationID = val
+}
+
+// Ref: #/components/schemas/PrimarySiteResult
+type PrimarySiteResult struct {
+	NetworkID     string    `json:"network_id"`
+	PrimarySiteID OptString `json:"primary_site_id"`
+	SurfaceRule   string    `json:"surface_rule"`
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *PrimarySiteResult) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetPrimarySiteID returns the value of PrimarySiteID.
+func (s *PrimarySiteResult) GetPrimarySiteID() OptString {
+	return s.PrimarySiteID
+}
+
+// GetSurfaceRule returns the value of SurfaceRule.
+func (s *PrimarySiteResult) GetSurfaceRule() string {
+	return s.SurfaceRule
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *PrimarySiteResult) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetPrimarySiteID sets the value of PrimarySiteID.
+func (s *PrimarySiteResult) SetPrimarySiteID(val OptString) {
+	s.PrimarySiteID = val
+}
+
+// SetSurfaceRule sets the value of SurfaceRule.
+func (s *PrimarySiteResult) SetSurfaceRule(val string) {
+	s.SurfaceRule = val
+}
+
+func (*PrimarySiteResult) clearNetworkPrimarySiteRes() {}
+func (*PrimarySiteResult) setNetworkPrimarySiteRes()   {}
 
 // Ref: #/components/schemas/ProfileCompletionRule
 type ProfileCompletionRule struct {
@@ -5564,6 +6078,18 @@ type RestoreSiteContentRevisionNotFound ErrorResponse
 
 func (*RestoreSiteContentRevisionNotFound) restoreSiteContentRevisionRes() {}
 
+type SetNetworkPrimarySiteBadRequest ErrorResponse
+
+func (*SetNetworkPrimarySiteBadRequest) setNetworkPrimarySiteRes() {}
+
+type SetNetworkPrimarySiteForbidden ErrorResponse
+
+func (*SetNetworkPrimarySiteForbidden) setNetworkPrimarySiteRes() {}
+
+type SetNetworkPrimarySiteNotFound ErrorResponse
+
+func (*SetNetworkPrimarySiteNotFound) setNetworkPrimarySiteRes() {}
+
 // Ref: #/components/schemas/Site
 type Site struct {
 	ID              string    `json:"id"`
@@ -5781,13 +6307,14 @@ func (*SubmitFormNotFound) submitFormRes() {}
 
 // Ref: #/components/schemas/TenantContext
 type TenantContext struct {
-	NetworkID  string             `json:"network_id"`
-	TenantName string             `json:"tenant_name"`
-	SiteID     string             `json:"site_id"`
-	SiteName   string             `json:"site_name"`
-	AccountID  OptString          `json:"account_id"`
-	Domain     string             `json:"domain"`
-	Scope      TenantContextScope `json:"scope"`
+	NetworkID  string               `json:"network_id"`
+	TenantName string               `json:"tenant_name"`
+	SiteID     string               `json:"site_id"`
+	SiteName   string               `json:"site_name"`
+	AccountID  OptString            `json:"account_id"`
+	Domain     string               `json:"domain"`
+	Scope      TenantContextScope   `json:"scope"`
+	Surface    TenantContextSurface `json:"surface"`
 }
 
 // GetNetworkID returns the value of NetworkID.
@@ -5825,6 +6352,11 @@ func (s *TenantContext) GetScope() TenantContextScope {
 	return s.Scope
 }
 
+// GetSurface returns the value of Surface.
+func (s *TenantContext) GetSurface() TenantContextSurface {
+	return s.Surface
+}
+
 // SetNetworkID sets the value of NetworkID.
 func (s *TenantContext) SetNetworkID(val string) {
 	s.NetworkID = val
@@ -5858,6 +6390,11 @@ func (s *TenantContext) SetDomain(val string) {
 // SetScope sets the value of Scope.
 func (s *TenantContext) SetScope(val TenantContextScope) {
 	s.Scope = val
+}
+
+// SetSurface sets the value of Surface.
+func (s *TenantContext) SetSurface(val TenantContextSurface) {
+	s.Surface = val
 }
 
 func (*TenantContext) getContextRes() {}
@@ -5904,6 +6441,47 @@ func (s *TenantContextScope) UnmarshalText(data []byte) error {
 		return nil
 	case TenantContextScopeSite:
 		*s = TenantContextScopeSite
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type TenantContextSurface string
+
+const (
+	TenantContextSurfaceMember  TenantContextSurface = "member"
+	TenantContextSurfaceWebsite TenantContextSurface = "website"
+)
+
+// AllValues returns all TenantContextSurface values.
+func (TenantContextSurface) AllValues() []TenantContextSurface {
+	return []TenantContextSurface{
+		TenantContextSurfaceMember,
+		TenantContextSurfaceWebsite,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s TenantContextSurface) MarshalText() ([]byte, error) {
+	switch s {
+	case TenantContextSurfaceMember:
+		return []byte(s), nil
+	case TenantContextSurfaceWebsite:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *TenantContextSurface) UnmarshalText(data []byte) error {
+	switch TenantContextSurface(data) {
+	case TenantContextSurfaceMember:
+		*s = TenantContextSurfaceMember
+		return nil
+	case TenantContextSurfaceWebsite:
+		*s = TenantContextSurfaceWebsite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -6017,6 +6595,7 @@ func (s *UnauthorizedHeaders) SetResponse(val ErrorResponse) {
 	s.Response = val
 }
 
+func (*UnauthorizedHeaders) clearNetworkPrimarySiteRes()    {}
 func (*UnauthorizedHeaders) createDomainRes()               {}
 func (*UnauthorizedHeaders) createNetworkProfileDraftRes()  {}
 func (*UnauthorizedHeaders) createSiteContentRes()          {}
@@ -6039,6 +6618,8 @@ func (*UnauthorizedHeaders) listNetworkAuditRes()           {}
 func (*UnauthorizedHeaders) listNetworkModulesRes()         {}
 func (*UnauthorizedHeaders) listNetworkSitesRes()           {}
 func (*UnauthorizedHeaders) listPlatformModulesRes()        {}
+func (*UnauthorizedHeaders) listPlatformNetworksRes()       {}
+func (*UnauthorizedHeaders) listPlatformSitesRes()          {}
 func (*UnauthorizedHeaders) listSiteAuditRes()              {}
 func (*UnauthorizedHeaders) listSiteContentRes()            {}
 func (*UnauthorizedHeaders) listSiteModulesRes()            {}
@@ -6047,6 +6628,7 @@ func (*UnauthorizedHeaders) listTenantUsersRes()            {}
 func (*UnauthorizedHeaders) previewNetworkProfileDraftRes() {}
 func (*UnauthorizedHeaders) publishNetworkProfileDraftRes() {}
 func (*UnauthorizedHeaders) restoreSiteContentRevisionRes() {}
+func (*UnauthorizedHeaders) setNetworkPrimarySiteRes()      {}
 func (*UnauthorizedHeaders) submitFormRes()                 {}
 func (*UnauthorizedHeaders) updateMyProfileRes()            {}
 func (*UnauthorizedHeaders) updateNetworkProfileDraftRes()  {}

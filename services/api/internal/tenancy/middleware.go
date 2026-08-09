@@ -17,6 +17,13 @@ import (
 
 const LocalKey = "tenant"
 
+type SiteSurface string
+
+const (
+	SiteSurfaceMember  SiteSurface = "member"
+	SiteSurfaceWebsite SiteSurface = "website"
+)
+
 var (
 	ErrDatabaseUnavailable = errors.New("tenant registry is unavailable")
 	ErrUnknownDomain       = errors.New("no active site is mapped to this hostname")
@@ -25,13 +32,14 @@ var (
 // TenantContext is resolved by the server from the verified site hostname.
 // AccountID is populated by authentication middleware; callers cannot select it.
 type TenantContext struct {
-	NetworkID  string `json:"network_id"`
-	TenantName string `json:"tenant_name"`
-	SiteID     string `json:"site_id"`
-	SiteName   string `json:"site_name"`
-	AccountID  string `json:"account_id,omitempty"`
-	Domain     string `json:"domain"`
-	Scope      string `json:"scope"`
+	NetworkID  string      `json:"network_id"`
+	TenantName string      `json:"tenant_name"`
+	SiteID     string      `json:"site_id"`
+	SiteName   string      `json:"site_name"`
+	AccountID  string      `json:"account_id,omitempty"`
+	Domain     string      `json:"domain"`
+	Scope      string      `json:"scope"`
+	Surface    SiteSurface `json:"surface"`
 }
 
 // GetNetworkID intentionally has no root fallback. Missing tenant state must fail
@@ -109,6 +117,7 @@ func ResolveByDomain(ctx context.Context, pool *pgxpool.Pool, rawHost string) (T
 		SiteID:     row.SiteID,
 		TenantName: row.NetworkName,
 		SiteName:   row.SiteName,
+		Surface:    SiteSurface(row.SiteSurface),
 	}
 	tenant.Domain = host
 	tenant.Scope = "site"

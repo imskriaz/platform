@@ -6,11 +6,12 @@ import { Button } from '@alumnicommons/ui';
 import { useAdminContext } from '@alumnicommons/api-client';
 import { AdminShell } from './AdminShell';
 import { AdminWorkspace } from './AdminWorkspace';
+import { PlatformNetworksWorkspace, PlatformSitesWorkspace } from './PlatformWorkspaces';
 import type { AdminScope } from './types';
 
 const scopeOrder: AdminScope[] = ['platform', 'network', 'site'];
 
-export function AdminEntry() {
+export function AdminEntry({ destination = 'dashboard' }: { destination?: 'dashboard' | 'networks' | 'sites' }) {
   const context = useAdminContext();
 
   if (context.isLoading) {
@@ -27,7 +28,17 @@ export function AdminEntry() {
   }
   const scopeId = context.data.scopes.find((item) => item.type === scope)?.id ?? '';
 
-  return <AdminShell scope={scope}><AdminWorkspace scope={scope} scopeId={scopeId} /></AdminShell>;
+  if (destination !== 'dashboard' && scope !== 'platform') {
+    return <AccessState icon={ShieldX} title="Platform administration required" message="This destination is available only to Platform administrators." onRetry={() => context.refetch()} />;
+  }
+
+  const workspace = destination === 'networks'
+    ? <PlatformNetworksWorkspace />
+    : destination === 'sites'
+      ? <PlatformSitesWorkspace />
+      : <AdminWorkspace scope={scope} scopeId={scopeId} />;
+
+  return <AdminShell scope={scope}>{workspace}</AdminShell>;
 }
 
 function AccessState({ icon: Icon, title, message, onRetry, signInHref }: { icon: typeof LockKeyhole; title: string; message: string; onRetry: () => void; signInHref?: string }) {

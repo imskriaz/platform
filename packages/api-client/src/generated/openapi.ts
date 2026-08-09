@@ -372,6 +372,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/platform/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformNetworks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/platform/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/platform/networks/{networkId}/primary-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["clearNetworkPrimarySite"];
+        options?: never;
+        head?: never;
+        patch: operations["setNetworkPrimarySite"];
+        trace?: never;
+    };
     "/api/v1/admin/platform/database": {
         parameters: {
             query?: never;
@@ -693,6 +741,8 @@ export interface components {
             domain: string;
             /** @enum {string} */
             scope: "platform" | "network" | "site";
+            /** @enum {string} */
+            surface: "member" | "website";
         };
         AdminContext: {
             account_id: string;
@@ -769,6 +819,73 @@ export interface components {
             offset: number;
             /** Format: int64 */
             total: number;
+        };
+        PlatformDashboardSummary: {
+            /** Format: int64 */
+            network_count: number;
+            /** Format: int64 */
+            site_count: number;
+            /** Format: int64 */
+            active_domain_count: number;
+            /** Format: int64 */
+            active_member_count: number;
+            /** Format: int64 */
+            published_content_count: number;
+            /** Format: int64 */
+            member_network_count: number;
+        };
+        PlatformNetwork: {
+            id: string;
+            name: string;
+            slug: string;
+            status: string;
+            default_locale: string;
+            default_timezone: string;
+            primary_site_id?: string;
+            primary_site_name?: string;
+            primary_hostname?: string;
+            /** Format: int64 */
+            site_count: number;
+            /** Format: int64 */
+            active_member_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PlatformNetworkPage: {
+            items: components["schemas"]["PlatformNetwork"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        PlatformSite: {
+            id: string;
+            network_id: string;
+            network_name: string;
+            name: string;
+            slug: string;
+            status: string;
+            default_locale: string;
+            /** @enum {string} */
+            surface: "member" | "website";
+            primary_hostname?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PlatformSitePage: {
+            items: components["schemas"]["PlatformSite"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        PrimarySiteInput: {
+            site_id: string;
+            correlation_id?: string;
+        };
+        PrimarySiteResult: {
+            network_id: string;
+            primary_site_id?: string;
+            /** @constant */
+            surface_rule: "primary_site_is_member_other_sites_are_website";
         };
         DashboardSummary: {
             network_id: string;
@@ -1973,17 +2090,123 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description Global Platform aggregation is not implemented yet. */
-            501: {
+            /** @description Platform-wide operating summary. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["PlatformDashboardSummary"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPlatformNetworks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Networks visible to Platform administrators. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformNetworkPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPlatformSites: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sites and their database-derived product surfaces. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSitePage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    clearNetworkPrimarySite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Network has no member surface; all of its Sites render as public websites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrimarySiteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setNetworkPrimarySite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrimarySiteInput"];
+            };
+        };
+        responses: {
+            /** @description The selected Site is now the Network's member surface. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrimarySiteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getPlatformDatabase: {
