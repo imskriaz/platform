@@ -17,6 +17,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nextLaunchConfiguration } from '../apps/web/scripts/run-next.mjs';
+import { resolveResourceProfile } from './resource-profile.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repositoryRoot = path.resolve(path.dirname(scriptPath), '..');
@@ -65,6 +67,7 @@ function runtimeEnvironment() {
   env.API_UPSTREAM ||= `${env.API_HOST}:${env.API_PORT}`;
   env.WEB_UPSTREAM ||= `${env.WEB_HOST}:${env.WEB_PORT}`;
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
+  env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
   env.PATH = `${binDirectory}${path.delimiter}${env.PATH || ''}`;
   return env;
 }
@@ -224,11 +227,16 @@ function walkFiles(directory, matcher, files = []) {
   return files;
 }
 
-function goFingerprint() {
+function productionGoFiles() {
   const apiRoot = path.join(repositoryRoot, 'services', 'api');
-  const files = walkFiles(apiRoot, (file) => file.endsWith('.go'));
+  const files = walkFiles(apiRoot, (file) => file.endsWith('.go') && !file.endsWith('_test.go'));
   for (const name of ['go.mod', 'go.sum']) files.push(path.join(apiRoot, name));
   files.sort();
+  return files;
+}
+
+function goFingerprint() {
+  const files = productionGoFiles();
   const hash = createHash('sha256');
   for (const file of files) {
     hash.update(path.relative(repositoryRoot, file));
@@ -237,31 +245,42 @@ function goFingerprint() {
   return hash.digest('hex');
 }
 
-function newestGoSourceTime() {
-  const apiRoot = path.join(repositoryRoot, 'services', 'api');
-  const files = walkFiles(apiRoot, (file) => file.endsWith('.go'));
-  for (const name of ['go.mod', 'go.sum']) files.push(path.join(apiRoot, name));
-  return Math.max(...files.map((file) => statSync(file).mtimeMs));
+function newestProductionGoSourceTime() {
+  return Math.max(...productionGoFiles().map((file) => statSync(file).mtimeMs));
 }
 
-function buildGoBinaries(env) {
+function buildGoBinaries(env, profile) {
   ensureStateDirectories();
   const extension = isWindows ? '.exe' : '';
   const apiBinary = path.join(binDirectory, `alumnicommons-api${extension}`);
   const workerBinary = path.join(binDirectory, `alumnicommons-worker${extension}`);
   const fingerprint = goFingerprint();
-  const previous = existsSync(fingerprintPath) ? readFileSync(fingerprintPath, 'utf8').trim() : '';
+  const storedFingerprint = existsSync(fingerprintPath) ? readFileSync(fingerprintPath, 'utf8').trim() : '';
+  const previous = storedFingerprint.startsWith('production-v1:') ? storedFingerprint.slice('production-v1:'.length) : '';
 
-  const newestSource = newestGoSourceTime();
-  const apiFresh = existsSync(apiBinary) && statSync(apiBinary).mtimeMs >= newestSource;
-  const workerFresh = existsSync(workerBinary) && statSync(workerBinary).mtimeMs >= newestSource;
+  const apiFresh = existsSync(apiBinary);
+  const workerFresh = existsSync(workerBinary);
+
+  if (previous === '' && storedFingerprint !== '' && apiFresh && workerFresh) {
+    const oldestBinaryTime = Math.min(statSync(apiBinary).mtimeMs, statSync(workerBinary).mtimeMs);
+    if (oldestBinaryTime >= newestProductionGoSourceTime()) {
+      writeFileSync(fingerprintPath, `production-v1:${fingerprint}\n`, 'utf8');
+      return { apiBinary, workerBinary };
+    }
+  }
 
   if (fingerprint !== previous || !apiFresh || !workerFresh) {
+    if (os.freemem() < profile.minimumBuildMemoryBytes) {
+      const availableMB = Math.round(os.freemem() / 1024 ** 2);
+      const requiredMB = Math.round(profile.minimumBuildMemoryBytes / 1024 ** 2);
+      throw new Error(`Go build needs ${requiredMB} MB free memory but only ${availableMB} MB is available. Close memory-heavy applications, then run platform start again.`);
+    }
     console.log('Building stable API and worker binaries...');
     const apiRoot = path.join(repositoryRoot, 'services', 'api');
-    if (!apiFresh) run('go', ['build', '-trimpath', '-o', apiBinary, './cmd/api'], { cwd: apiRoot, env });
-    if (!workerFresh) run('go', ['build', '-trimpath', '-o', workerBinary, './cmd/worker'], { cwd: apiRoot, env });
-    writeFileSync(fingerprintPath, `${fingerprint}\n`, 'utf8');
+    const buildEnv = { ...env, GOMAXPROCS: String(profile.goMaxProcs) };
+    if (!apiFresh || fingerprint !== previous) run('go', ['build', '-p', String(profile.goBuildParallelism), '-trimpath', '-o', apiBinary, './cmd/api'], { cwd: apiRoot, env: buildEnv });
+    if (!workerFresh || fingerprint !== previous) run('go', ['build', '-p', String(profile.goBuildParallelism), '-trimpath', '-o', workerBinary, './cmd/worker'], { cwd: apiRoot, env: buildEnv });
+    writeFileSync(fingerprintPath, `production-v1:${fingerprint}\n`, 'utf8');
   }
   return { apiBinary, workerBinary };
 }
@@ -330,7 +349,7 @@ async function startDockerInfrastructure(env) {
 }
 
 async function ensureProxy(state, env, dockerAvailable) {
-  const proxyUrl = `http://127.0.0.1:${env.PROXY_PORT}`;
+  const proxyUrl = `http://127.0.0.1:${env.PROXY_PORT}/health`;
   if (await httpReady(proxyUrl, [200, 301, 302, 307, 308, 404])) return;
   if (dockerAvailable) {
     const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
@@ -381,15 +400,18 @@ function installUserCommands(env) {
 async function start() {
   ensureStateDirectories();
   const env = runtimeEnvironment();
+  const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
+  env.PLATFORM_RESOURCE_PROFILE = profile.name;
   installUserCommands(env);
   const state = loadState();
   const dockerAvailable = commandExists('docker', env);
 
+  console.log(`Resource profile: ${profile.name} (${profile.goBuildParallelism} Go build job, ${profile.webMemoryMB} MB web limit, ${profile.webBundler})`);
+  const { apiBinary, workerBinary } = buildGoBinaries(env, profile);
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed local services'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(state, env);
 
-  const { apiBinary, workerBinary } = buildGoBinaries(env);
   if (!(await tcpReady(env.API_HOST, env.API_PORT))) {
     startOwnedProcess(state, 'api', apiBinary, [], env);
   }
@@ -397,15 +419,12 @@ async function start() {
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'apps', 'web');
-    startOwnedProcess(state, 'web', process.execPath, [path.join(webRoot, 'scripts', 'run-next.mjs'), 'dev'], env, webRoot);
+    const launch = nextLaunchConfiguration('dev', env);
+    startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot);
   }
 
   await waitFor('API readiness', () => httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`), 60_000);
-  await waitFor(
-    'Web application',
-    () => httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`, [200, 302, 307, 404], 30_000),
-    180_000,
-  );
+  await waitFor('Web server', () => tcpReady(env.WEB_HOST, env.WEB_PORT), 60_000);
   await ensureProxy(state, env, dockerAvailable);
 
   saveState(state);
@@ -425,8 +444,8 @@ async function status() {
     ['MinIO', await httpReady('http://127.0.0.1:9000/minio/health/live')],
     ['Centrifugo', await httpReady('http://127.0.0.1:8000/health')],
     ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
-    ['Web', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`, [200, 302, 307, 404])],
-    ['Proxy', await httpReady(`http://127.0.0.1:${env.PROXY_PORT}`, [200, 301, 302, 307, 308, 404])],
+    ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
+    ['Proxy', await httpReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
   ];
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
@@ -456,6 +475,8 @@ function logs() {
 
 async function doctor() {
   const env = runtimeEnvironment();
+  const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
+  const availableMemoryMB = Math.round(os.freemem() / 1024 ** 2);
   const checks = [
     ['Node.js', true, process.version],
     ['Corepack', commandExists('corepack', env), 'required for pnpm'],
@@ -467,8 +488,12 @@ async function doctor() {
     ['Centrifugo binary', existsSync(nativeTool(env, 'centrifugo', 'centrifugo')), nativeTool(env, 'centrifugo', 'centrifugo')],
     ['Caddy binary', existsSync(nativeTool(env, 'caddy', 'caddy')), nativeTool(env, 'caddy', 'caddy')],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
+    ['Resource profile', true, `${profile.name}; ${profile.goBuildParallelism} Go build job(s); ${profile.webMemoryMB} MB web limit; ${availableMemoryMB} MB currently free`],
   ];
-  for (const [name, ready, detail] of checks) console.log(`${ready ? 'ok  ' : 'fail'} ${name}: ${detail}`);
+  for (const [name, ready, detail] of checks) {
+    const state = ready ? 'ok  ' : name === 'Docker' ? 'skip' : 'fail';
+    console.log(`${state} ${name}: ${detail}`);
+  }
   if (checks.some(([name, ready]) => !ready && !['Docker'].includes(name))) process.exitCode = 1;
 }
 

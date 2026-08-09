@@ -28,6 +28,7 @@ listener and its API rewrites.
 | `API_UPSTREAM` | `127.0.0.1:8080` | Native Caddy API target; Compose supplies its container-specific value |
 | `PROXY_ADDRESS` | `http://127.0.0.1:8088` | Native Caddy listener |
 | `PROXY_PORT` | `8088` | Proxy health and browser entrypoint |
+| `PLATFORM_RESOURCE_PROFILE` | `auto` | `auto`, `constrained`, or `balanced`; controls Go build concurrency, Next.js bundler, and web memory ceiling |
 
 Copy `.env.example` to `.env`, replace every placeholder secret, install
 dependencies, then run `npm start`. That command is the only local stack startup
@@ -51,7 +52,18 @@ on its own host port and must not compete with the web listener.
 Runtime state, logs, generated executables, and shims live under the current
 user's local application-data directory and are never written to the repository.
 API and worker builds are fingerprinted, stable-path binaries; unchanged startup
-does not invoke the Go compiler.
+does not invoke the Go compiler. Test-only Go edits do not invalidate production
+binaries. The constrained profile uses one Go build job and refuses a required
+compile when less than 1280 MB is free, returning an actionable diagnosis rather
+than pushing Windows into sustained paging. The launcher tracks the actual
+Next.js server PID and checks its listener directly; it does not compile an
+application page during `start` or `status`.
+
+`auto` selects `constrained` on hosts with at most 10 GiB RAM or four logical
+CPUs. That profile caps Next.js at 640 MB and selects Webpack, whose JavaScript
+heap is enforceable on a small Windows host. `balanced` uses Turbopack, up to four
+Go build jobs, and a 1536 MB web heap. Resource-profile settings are defined once
+in `tools/resource-profile.mjs` and shared by the launcher and direct web scripts.
 
 ## Local development topologies
 

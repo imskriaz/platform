@@ -1,19 +1,34 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { resolveResourceProfile } from '../../../tools/resource-profile.mjs';
 
 const require = createRequire(import.meta.url);
 const nextBin = require.resolve('next/dist/bin/next');
-const mode = process.argv[2] === 'start' ? 'start' : 'dev';
-const port = process.env.WEB_PORT || '3000';
-const host = process.env.WEB_HOST || '127.0.0.1';
 
-const child = spawn(
-  process.execPath,
-  [nextBin, mode, '-p', port, '-H', host],
-  { stdio: 'inherit', env: process.env },
-);
+export function nextLaunchConfiguration(modeInput = 'dev', environment = process.env) {
+  const mode = modeInput === 'start' ? 'start' : 'dev';
+  const profile = resolveResourceProfile(environment.PLATFORM_RESOURCE_PROFILE || 'auto');
+  const args = [nextBin, mode, '-p', environment.WEB_PORT || '3000', '-H', environment.WEB_HOST || '127.0.0.1'];
+  if (mode === 'dev' && profile.webBundler === 'webpack') args.push('--webpack');
+  return {
+    args,
+    env: {
+      ...environment,
+      NODE_OPTIONS: `--max-old-space-size=${profile.webMemoryMB}`,
+      PLATFORM_RESOURCE_PROFILE: profile.name,
+    },
+  };
+}
 
-child.on('exit', (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  process.exit(code ?? 1);
-});
+const scriptPath = fileURLToPath(import.meta.url);
+if (path.resolve(process.argv[1] || '') === path.resolve(scriptPath)) {
+  const launch = nextLaunchConfiguration(process.argv[2]);
+  const child = spawn(process.execPath, launch.args, { stdio: 'inherit', env: launch.env });
+
+  child.on('exit', (code, signal) => {
+    if (signal) process.kill(process.pid, signal);
+    process.exit(code ?? 1);
+  });
+}

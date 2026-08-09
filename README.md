@@ -90,6 +90,12 @@ binaries only when Go sources change, and waits for every readiness check.
 Development listeners bind to loopback by default, so Windows does not request
 firewall elevation for changing temporary executables.
 
+The default `auto` resource profile detects small development machines. On an
+8 GB / 4-thread PC it uses one Go build job, limits the web process to 640 MB,
+and runs Next.js with Webpack. Startup checks the web listener without compiling
+the first page, so the command remains responsive. Use
+`PLATFORM_RESOURCE_PROFILE=balanced` only on a machine with more memory and CPU.
+
 A Host-preserving Next.js route handler
 (`apps/web/src/app/api/v1/[[...path]]/route.ts`) proxies `/api/v1/*` to the
 internal API listener, keeping the original Host so the API resolves the
