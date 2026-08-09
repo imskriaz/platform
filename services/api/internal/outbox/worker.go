@@ -52,15 +52,14 @@ type Worker struct {
 	maxRetries int32
 }
 
+// NewWorker requires explicit tuning values; the process entrypoint owns the
+// documented defaults (OUTBOX_BATCH_SIZE / OUTBOX_MAX_RETRIES).
 func NewWorker(pool *pgxpool.Pool, dispatcher Dispatcher, id string, batchSize, maxRetries int32) (*Worker, error) {
 	if pool == nil || dispatcher == nil || id == "" {
 		return nil, errors.New("pool, dispatcher, and worker id are required")
 	}
-	if batchSize < 1 {
-		batchSize = 20
-	}
-	if maxRetries < 1 {
-		maxRetries = 12
+	if batchSize < 1 || maxRetries < 1 {
+		return nil, errors.New("batch size and max retries must be positive")
 	}
 	return &Worker{pool: pool, dispatcher: dispatcher, id: id, batchSize: batchSize, maxRetries: maxRetries}, nil
 }

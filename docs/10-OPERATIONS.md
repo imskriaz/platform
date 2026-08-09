@@ -16,37 +16,53 @@ listener and its API rewrites.
 
 | Environment key | Default | Responsibility |
 |---|---:|---|
-| `WEB_PORT` | `80` | Website plus Platform, Network, and Site admin entrypoint |
+| `WEB_HOST` | `127.0.0.1` | Development web bind address |
+| `WEB_PORT` | `3000` | Website plus Platform, Network, and Site admin listener; local `.env` may select another free loopback port |
+| `API_HOST` | `127.0.0.1` | Development API bind address |
 | `API_PORT` | `8080` | Internal Go API listener |
 | `DB_ADMIN_USER` | `alumnicommons_bootstrap` | Schema owner used only for initialization and migrations |
 | `DB_USER` | `alumnicommons` | Non-superuser API/worker login; member of `app_runtime` |
 | `DATABASE_URL` | required | Runtime connection URL; never contains bootstrap credentials |
 | `MIGRATION_DATABASE_URL` | required for migration jobs | Separate bootstrap connection URL |
-| `WEB_UPSTREAM` | `host.docker.internal:80` | Optional Caddy web target |
-| `API_UPSTREAM` | `host.docker.internal:8080` | Caddy API target |
-| `PROXY_PORT` | `8088` | Optional separate Caddy test entrypoint |
+| `WEB_UPSTREAM` | `127.0.0.1:3000` | Native Caddy web target; Compose supplies its container-specific value |
+| `API_UPSTREAM` | `127.0.0.1:8080` | Native Caddy API target; Compose supplies its container-specific value |
+| `PROXY_ADDRESS` | `http://127.0.0.1:8088` | Native Caddy listener |
+| `PROXY_PORT` | `8088` | Proxy health and browser entrypoint |
 
-Copy `.env.example` to `.env`, replace every placeholder secret, then start the
-internal services. Browser clients should use the port-80 web origin so cookies,
-capability context, previews, and API calls remain same-origin. The API accepts a
+Copy `.env.example` to `.env`, replace every placeholder secret, install
+dependencies, then run `npm start`. That command is the only local stack startup
+authority and installs the equivalent user-level `platform` shortcut. Browser
+clients use the reported web or proxy origin so cookies, capability context,
+previews, and API calls remain same-origin. The API accepts a
 cross-origin request only when its origin hostname is an active `site_domain`;
 there is no environment-managed origin allowlist. The optional Caddy proxy runs
 on its own host port and must not compete with the web listener.
 
+## Local stack commands
+
+| Command | Behavior |
+|---|---|
+| `npm start` / `platform` | Idempotently start or verify the complete stack and wait for readiness |
+| `platform status` | Report every dependency and launcher-owned process |
+| `platform logs` | Print the user-local log directory and service log paths |
+| `platform stop` | Stop only launcher-owned processes; external database/cache services remain untouched |
+| `platform doctor` | Validate prerequisites and installed native tools |
+
+Runtime state, logs, generated executables, and shims live under the current
+user's local application-data directory and are never written to the repository.
+API and worker builds are fingerprinted, stable-path binaries; unchanged startup
+does not invoke the Go compiler.
+
 ## Local development topologies
 
-Two equivalent local topologies exist. Docker Compose is the canonical,
-cross-platform path; the dockerless Windows host path is implemented and
-verified for machines without Docker.
+The launcher selects one topology. Docker Compose is used when Docker is
+available; otherwise the verified Windows native tools are used. Users do not
+invoke either topology directly.
 
 ### Compose (canonical)
 
-```bash
-docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d
-```
-
 Provisions PostgreSQL (`postgis/postgis:18-3.6`), Valkey, MinIO, Centrifugo,
-and optionally dnsmasq + Caddy. Upstreams use `host.docker.internal`.
+and Caddy. Upstreams use `host.docker.internal` inside containers.
 
 ### Dockerless Windows host (implemented)
 
@@ -62,7 +78,7 @@ where the canonical component has no Windows build:
 | `caddy:2-alpine` (optional) | Caddy binary binding `PROXY_PORT` on the host, `local_certs` CA | 2.11.4 |
 | `andyshinn/dnsmasq` | Hosts-file entries for the tenant `*.localhost` domains | n/a |
 
-- Upstreams are `localhost` (not `host.docker.internal`) in `.env`.
+- Upstreams and listeners are loopback addresses in `.env`.
 - Tenant domains: real hostnames (`myn.tecnaa.org`, `new.tecnaa.org`,
   `myn.atebd.com`, `new.atebd.com`) resolve publicly through Cloudflare and reach
   the web listener via a `cloudflared` tunnel; `localhost` maps to the platform

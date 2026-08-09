@@ -30,17 +30,17 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService
 	})
 
 	platform := app.Group("/api/v1/admin/platform", authz.WithAdminScope(authz.ScopePlatform))
-	platform.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
+	platform.Get("/dashboard", authz.RequireCapability(authz.PermissionDashboardRead), func(c fiber.Ctx) error {
 		return c.Status(fiber.StatusNotImplemented).JSON(fiber.Map{"error": fiber.Map{
 			"code":    "platform_aggregation_pending",
 			"message": "Global Platform aggregation is not available yet; Network and Site dashboards are available.",
 		}})
 	})
-	platform.Get("/modules", authz.RequireCapability(admin.PermissionModulesRead), func(c fiber.Ctx) error {
+	platform.Get("/modules", authz.RequireCapability(authz.PermissionAdminModulesRead), func(c fiber.Ctx) error {
 		items, err := service.ListModuleCatalogue(c.Context(), adminTenant(c))
 		return adminResult(c, items, err)
 	})
-	platform.Get("/database", authz.RequireCapability(admin.PermissionDatabaseRead), func(c fiber.Ctx) error {
+	platform.Get("/database", authz.RequireCapability(authz.PermissionAdminDatabaseRead), func(c fiber.Ctx) error {
 		result, err := databaseService.GetReport(c.Context(), adminTenant(c), platformdb.Input{
 			MigrationLimit:  queryInt(c, "migration_limit"),
 			MigrationOffset: queryInt(c, "migration_offset"),
@@ -63,33 +63,33 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService
 
 	network := app.Group("/api/v1/admin/network/:networkId",
 		authz.WithAdminScope(authz.ScopeNetwork), requireAdminRouteScope(false))
-	network.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
+	network.Get("/dashboard", authz.RequireCapability(authz.PermissionDashboardRead), func(c fiber.Ctx) error {
 		result, err := service.DashboardSummary(c.Context(), adminTenant(c))
 		return adminResult(c, result, err)
 	})
-	network.Get("/sites", authz.RequireCapability(admin.PermissionSitesRead), func(c fiber.Ctx) error {
+	network.Get("/sites", authz.RequireCapability(authz.PermissionSitesRead), func(c fiber.Ctx) error {
 		result, err := service.ListSites(c.Context(), adminTenant(c), listInput(c))
 		return adminResult(c, result, err)
 	})
 	registerModuleRoutes(network, service)
-	network.Get("/audit", authz.RequireCapability(admin.PermissionAuditRead), func(c fiber.Ctx) error {
+	network.Get("/audit", authz.RequireCapability(authz.PermissionAdminAuditRead), func(c fiber.Ctx) error {
 		result, err := service.ListAudit(c.Context(), adminTenant(c), auditFilter(c))
 		return adminResult(c, result, err)
 	})
 
 	site := app.Group("/api/v1/admin/site/:siteId",
 		authz.WithAdminScope(authz.ScopeSite), requireAdminRouteScope(true))
-	site.Get("/dashboard", authz.RequireCapability(admin.PermissionDashboardRead), func(c fiber.Ctx) error {
+	site.Get("/dashboard", authz.RequireCapability(authz.PermissionDashboardRead), func(c fiber.Ctx) error {
 		result, err := service.DashboardSummary(c.Context(), adminTenant(c))
 		return adminResult(c, result, err)
 	})
-	site.Get("/content", authz.RequireCapability(admin.PermissionContentRead), func(c fiber.Ctx) error {
+	site.Get("/content", authz.RequireCapability(authz.PermissionContentRead), func(c fiber.Ctx) error {
 		result, err := service.ListContent(c.Context(), adminTenant(c), admin.ContentFilter{
 			ListInput: listInput(c), Status: c.Query("status"), TypeKey: c.Query("type"), Search: c.Query("search"),
 		})
 		return adminResult(c, result, err)
 	})
-	site.Post("/content", authz.RequireCapability(admin.PermissionContentCreate), func(c fiber.Ctx) error {
+	site.Post("/content", authz.RequireCapability(authz.PermissionContentCreate), func(c fiber.Ctx) error {
 		var input admin.CreateContentInput
 		if err := c.Bind().Body(&input); err != nil {
 			return adminBadRequest(c, "Request body must be valid JSON.")
@@ -101,7 +101,7 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService
 		}
 		return c.Status(fiber.StatusCreated).JSON(result)
 	})
-	site.Patch("/content/:postId/status", authz.RequireCapability(admin.PermissionContentUpdate), func(c fiber.Ctx) error {
+	site.Patch("/content/:postId/status", authz.RequireCapability(authz.PermissionContentUpdate), func(c fiber.Ctx) error {
 		if !isPositiveID(c.Params("postId")) {
 			return adminBadRequest(c, "postId must be a positive integer.")
 		}
@@ -113,7 +113,7 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService
 		result, err := service.UpdateContentStatus(c.Context(), adminTenant(c), c.Params("postId"), input)
 		return adminResult(c, result, err)
 	})
-	site.Post("/content/:postId/revisions/:revisionId/restore", authz.RequireCapability(admin.PermissionContentUpdate), func(c fiber.Ctx) error {
+	site.Post("/content/:postId/revisions/:revisionId/restore", authz.RequireCapability(authz.PermissionContentUpdate), func(c fiber.Ctx) error {
 		if !isPositiveID(c.Params("postId")) || !isPositiveID(c.Params("revisionId")) {
 			return adminBadRequest(c, "postId and revisionId must be positive integers.")
 		}
@@ -126,18 +126,18 @@ func registerAdminRoutes(app *fiber.App, service *admin.Service, databaseService
 		return adminResult(c, result, err)
 	})
 	registerModuleRoutes(site, service)
-	site.Get("/audit", authz.RequireCapability(admin.PermissionAuditRead), func(c fiber.Ctx) error {
+	site.Get("/audit", authz.RequireCapability(authz.PermissionAdminAuditRead), func(c fiber.Ctx) error {
 		result, err := service.ListAudit(c.Context(), adminTenant(c), auditFilter(c))
 		return adminResult(c, result, err)
 	})
 }
 
 func registerModuleRoutes(group fiber.Router, service *admin.Service) {
-	group.Get("/modules", authz.RequireCapability(admin.PermissionModulesRead), func(c fiber.Ctx) error {
+	group.Get("/modules", authz.RequireCapability(authz.PermissionAdminModulesRead), func(c fiber.Ctx) error {
 		items, err := service.ListModuleCatalogue(c.Context(), adminTenant(c))
 		return adminResult(c, items, err)
 	})
-	group.Post("/modules/:moduleId/install", authz.RequireCapability(admin.PermissionModulesManage), func(c fiber.Ctx) error {
+	group.Post("/modules/:moduleId/install", authz.RequireCapability(authz.PermissionAdminModulesManage), func(c fiber.Ctx) error {
 		if !isPositiveID(c.Params("moduleId")) {
 			return adminBadRequest(c, "moduleId must be a positive integer.")
 		}
@@ -152,8 +152,8 @@ func registerModuleRoutes(group fiber.Router, service *admin.Service) {
 		}
 		return c.Status(fiber.StatusCreated).JSON(result)
 	})
-	group.Post("/module-installations/:installationId/enable", authz.RequireCapability(admin.PermissionModulesManage), moduleStateHandler(service, true))
-	group.Post("/module-installations/:installationId/disable", authz.RequireCapability(admin.PermissionModulesManage), moduleStateHandler(service, false))
+	group.Post("/module-installations/:installationId/enable", authz.RequireCapability(authz.PermissionAdminModulesManage), moduleStateHandler(service, true))
+	group.Post("/module-installations/:installationId/disable", authz.RequireCapability(authz.PermissionAdminModulesManage), moduleStateHandler(service, false))
 }
 
 func moduleStateHandler(service *admin.Service, enable bool) fiber.Handler {

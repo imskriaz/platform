@@ -1,0 +1,503 @@
+import { createHash } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  appendFileSync,
+  chmodSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const scriptPath = fileURLToPath(import.meta.url);
+const repositoryRoot = path.resolve(path.dirname(scriptPath), '..');
+const isWindows = process.platform === 'win32';
+const stateRoot = isWindows
+  ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'AlumniCommons')
+  : path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'alumnicommons');
+const binDirectory = path.join(stateRoot, 'bin');
+const logDirectory = path.join(stateRoot, 'logs');
+const statePath = path.join(stateRoot, 'processes.json');
+const fingerprintPath = path.join(stateRoot, 'go-build.fingerprint');
+const startLockPath = path.join(stateRoot, 'start.lock');
+
+function ensureStateDirectories() {
+  mkdirSync(binDirectory, { recursive: true });
+  mkdirSync(logDirectory, { recursive: true });
+}
+
+export function parseEnv(content) {
+  const values = {};
+  for (const rawLine of content.split(/\r?\n/u)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const separator = line.indexOf('=');
+    if (separator < 1) continue;
+    const name = line.slice(0, separator).trim();
+    let value = line.slice(separator + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    values[name] = value;
+  }
+  return values;
+}
+
+function runtimeEnvironment() {
+  const envPath = path.join(repositoryRoot, '.env');
+  const fileValues = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
+  const env = { ...fileValues, ...process.env };
+  env.API_HOST ||= '127.0.0.1';
+  env.API_PORT ||= '8080';
+  env.WEB_HOST ||= '127.0.0.1';
+  env.WEB_PORT ||= '3000';
+  env.PROXY_PORT ||= '8088';
+  env.PROXY_ADDRESS ||= `http://127.0.0.1:${env.PROXY_PORT}`;
+  env.API_UPSTREAM ||= `${env.API_HOST}:${env.API_PORT}`;
+  env.WEB_UPSTREAM ||= `${env.WEB_HOST}:${env.WEB_PORT}`;
+  env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
+  env.PATH = `${binDirectory}${path.delimiter}${env.PATH || ''}`;
+  return env;
+}
+
+function loadState() {
+  if (!existsSync(statePath)) return { processes: {} };
+  try {
+    return JSON.parse(readFileSync(statePath, 'utf8'));
+  } catch {
+    return { processes: {} };
+  }
+}
+
+function saveState(state) {
+  ensureStateDirectories();
+  writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+}
+
+function pidIsRunning(pid) {
+  if (!Number.isInteger(pid) || pid < 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function commandExists(command, env) {
+  const checker = isWindows ? 'where.exe' : 'which';
+  return spawnSync(checker, [command], { env, stdio: 'ignore', windowsHide: true }).status === 0;
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd || repositoryRoot,
+    env: options.env || process.env,
+    stdio: options.quiet ? 'pipe' : 'inherit',
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    const detail = options.quiet ? `: ${(result.stderr || result.stdout || '').trim()}` : '';
+    throw new Error(`${command} exited with status ${result.status}${detail}`);
+  }
+  return result.stdout || '';
+}
+
+function processLogPaths(name) {
+  return {
+    stdout: path.join(logDirectory, `${name}.log`),
+    stderr: path.join(logDirectory, `${name}.err.log`),
+  };
+}
+
+function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot) {
+  const existing = state.processes[name];
+  if (existing && pidIsRunning(existing.pid)) return existing;
+
+  ensureStateDirectories();
+  const logs = processLogPaths(name);
+  appendFileSync(logs.stdout, `\n[${new Date().toISOString()}] starting ${name}\n`, 'utf8');
+  const stdout = openSync(logs.stdout, 'a');
+  const stderr = openSync(logs.stderr, 'a');
+  const child = spawn(command, args, {
+    cwd,
+    env,
+    detached: true,
+    windowsHide: true,
+    stdio: ['ignore', stdout, stderr],
+  });
+  child.unref();
+  closeSync(stdout);
+  closeSync(stderr);
+
+  const record = { pid: child.pid, command, args, startedAt: new Date().toISOString(), ...logs };
+  state.processes[name] = record;
+  saveState(state);
+  return record;
+}
+
+function acquireStartLock() {
+  ensureStateDirectories();
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const descriptor = openSync(startLockPath, 'wx');
+      writeFileSync(descriptor, `${process.pid}\n`, 'utf8');
+      closeSync(descriptor);
+      return () => {
+        try {
+          unlinkSync(startLockPath);
+        } catch {
+          // A missing lock already represents the released state.
+        }
+      };
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const owner = Number.parseInt(readFileSync(startLockPath, 'utf8').trim(), 10);
+      if (pidIsRunning(owner)) {
+        throw new Error(`another platform start is already running (pid ${owner})`);
+      }
+      unlinkSync(startLockPath);
+    }
+  }
+  throw new Error('could not acquire the platform startup lock');
+}
+
+function stopProcess(record) {
+  if (!record || !pidIsRunning(record.pid)) return;
+  if (isWindows) {
+    spawnSync('taskkill.exe', ['/PID', String(record.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    return;
+  }
+  process.kill(-record.pid, 'SIGTERM');
+}
+
+function tcpReady(host, port, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port: Number(port) });
+    const finish = (ready) => {
+      socket.destroy();
+      resolve(ready);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
+async function httpReady(url, acceptedStatuses = [200], timeoutMs = 5000) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
+    return acceptedStatuses.includes(response.status);
+  } catch {
+    return false;
+  }
+}
+
+async function waitFor(name, check, timeoutMs = 45_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${name} did not become ready within ${Math.round(timeoutMs / 1000)} seconds`);
+}
+
+function walkFiles(directory, matcher, files = []) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) walkFiles(fullPath, matcher, files);
+    else if (matcher(fullPath)) files.push(fullPath);
+  }
+  return files;
+}
+
+function goFingerprint() {
+  const apiRoot = path.join(repositoryRoot, 'services', 'api');
+  const files = walkFiles(apiRoot, (file) => file.endsWith('.go'));
+  for (const name of ['go.mod', 'go.sum']) files.push(path.join(apiRoot, name));
+  files.sort();
+  const hash = createHash('sha256');
+  for (const file of files) {
+    hash.update(path.relative(repositoryRoot, file));
+    hash.update(readFileSync(file));
+  }
+  return hash.digest('hex');
+}
+
+function newestGoSourceTime() {
+  const apiRoot = path.join(repositoryRoot, 'services', 'api');
+  const files = walkFiles(apiRoot, (file) => file.endsWith('.go'));
+  for (const name of ['go.mod', 'go.sum']) files.push(path.join(apiRoot, name));
+  return Math.max(...files.map((file) => statSync(file).mtimeMs));
+}
+
+function buildGoBinaries(env) {
+  ensureStateDirectories();
+  const extension = isWindows ? '.exe' : '';
+  const apiBinary = path.join(binDirectory, `alumnicommons-api${extension}`);
+  const workerBinary = path.join(binDirectory, `alumnicommons-worker${extension}`);
+  const fingerprint = goFingerprint();
+  const previous = existsSync(fingerprintPath) ? readFileSync(fingerprintPath, 'utf8').trim() : '';
+
+  const newestSource = newestGoSourceTime();
+  const apiFresh = existsSync(apiBinary) && statSync(apiBinary).mtimeMs >= newestSource;
+  const workerFresh = existsSync(workerBinary) && statSync(workerBinary).mtimeMs >= newestSource;
+
+  if (fingerprint !== previous || !apiFresh || !workerFresh) {
+    console.log('Building stable API and worker binaries...');
+    const apiRoot = path.join(repositoryRoot, 'services', 'api');
+    if (!apiFresh) run('go', ['build', '-trimpath', '-o', apiBinary, './cmd/api'], { cwd: apiRoot, env });
+    if (!workerFresh) run('go', ['build', '-trimpath', '-o', workerBinary, './cmd/worker'], { cwd: apiRoot, env });
+    writeFileSync(fingerprintPath, `${fingerprint}\n`, 'utf8');
+  }
+  return { apiBinary, workerBinary };
+}
+
+function nativeTool(env, directory, executable) {
+  const suffix = isWindows ? '.exe' : '';
+  return path.join(env.PLATFORM_TOOLS_ROOT, directory, `${executable}${suffix}`);
+}
+
+async function startNativeInfrastructure(state, env) {
+  if (!(await tcpReady('127.0.0.1', 5432))) {
+    throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
+  }
+
+  if (!(await tcpReady('127.0.0.1', 6379))) {
+    const memurai = isWindows ? 'C:/Program Files/Memurai/memurai.exe' : nativeTool(env, 'valkey', 'valkey-server');
+    if (!existsSync(memurai)) throw new Error('Valkey/Memurai is unavailable and no native executable was found.');
+    const args = isWindows && existsSync('C:/Program Files/Memurai/memurai.conf')
+      ? ['C:/Program Files/Memurai/memurai.conf']
+      : [];
+    startOwnedProcess(state, 'valkey', memurai, args, env);
+    await waitFor('Valkey/Memurai', () => tcpReady('127.0.0.1', 6379));
+  }
+
+  if (!(await httpReady('http://127.0.0.1:9000/minio/health/live'))) {
+    const minio = nativeTool(env, 'minio', 'minio');
+    if (!existsSync(minio)) throw new Error(`MinIO executable not found at ${minio}`);
+    const dataDirectory = path.join(env.DATA_ROOT || path.join(env.PLATFORM_TOOLS_ROOT, 'data'), 'minio');
+    mkdirSync(dataDirectory, { recursive: true });
+    startOwnedProcess(
+      state,
+      'minio',
+      minio,
+      ['server', dataDirectory, '--address', '127.0.0.1:9000', '--console-address', '127.0.0.1:9001'],
+      env,
+    );
+    await waitFor('MinIO', () => httpReady('http://127.0.0.1:9000/minio/health/live'));
+  }
+
+  if (!(await httpReady('http://127.0.0.1:8000/health'))) {
+    const centrifugo = nativeTool(env, 'centrifugo', 'centrifugo');
+    if (!existsSync(centrifugo)) throw new Error(`Centrifugo executable not found at ${centrifugo}`);
+    startOwnedProcess(
+      state,
+      'centrifugo',
+      centrifugo,
+      ['-c', path.join(repositoryRoot, 'infrastructure', 'centrifugo', 'config.json'), '--port', '8000', '--health'],
+      env,
+    );
+    await waitFor('Centrifugo', () => httpReady('http://127.0.0.1:8000/health'));
+  }
+}
+
+async function startDockerInfrastructure(env) {
+  const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
+  const missing = [];
+  if (!(await tcpReady('127.0.0.1', 5432))) missing.push('postgres');
+  if (!(await tcpReady('127.0.0.1', 6379))) missing.push('valkey');
+  if (!(await httpReady('http://127.0.0.1:9000/minio/health/live'))) missing.push('minio');
+  if (!(await httpReady('http://127.0.0.1:8000/health'))) missing.push('centrifugo');
+  if (missing.length > 0) run('docker', [...compose, 'up', '-d', ...missing], { env });
+  await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
+  await waitFor('Valkey', () => tcpReady('127.0.0.1', 6379));
+  await waitFor('MinIO', () => httpReady('http://127.0.0.1:9000/minio/health/live'));
+  await waitFor('Centrifugo', () => httpReady('http://127.0.0.1:8000/health'));
+}
+
+async function ensureProxy(state, env, dockerAvailable) {
+  const proxyUrl = `http://127.0.0.1:${env.PROXY_PORT}`;
+  if (await httpReady(proxyUrl, [200, 301, 302, 307, 308, 404])) return;
+  if (dockerAvailable) {
+    const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
+    run('docker', [...compose, 'up', '-d', 'proxy'], { env });
+  } else {
+    const caddy = nativeTool(env, 'caddy', 'caddy');
+    if (!existsSync(caddy)) throw new Error(`Caddy executable not found at ${caddy}`);
+    startOwnedProcess(state, 'proxy', caddy, ['run', '--config', path.join(repositoryRoot, 'infrastructure', 'proxy', 'Caddyfile')], env);
+  }
+  await waitFor('Caddy proxy', () => httpReady(proxyUrl, [200, 301, 302, 307, 308, 404]));
+}
+
+function installUserCommands(env) {
+  ensureStateDirectories();
+  if (isWindows) {
+    const platformShim = `@echo off\r\nnode "${scriptPath}" %*\r\n`;
+    const pnpmShim = '@echo off\r\ncorepack pnpm %*\r\n';
+    writeFileSync(path.join(binDirectory, 'platform.cmd'), platformShim, 'utf8');
+    writeFileSync(path.join(binDirectory, 'pnpm.cmd'), pnpmShim, 'utf8');
+
+    const query = spawnSync('reg.exe', ['query', 'HKCU\\Environment', '/v', 'Path'], {
+      env,
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    const match = query.status === 0 ? query.stdout.match(/Path\s+REG_(?:EXPAND_)?SZ\s+(.+)$/imu) : null;
+    const current = match ? match[1].trim() : '';
+    const entries = current.split(';').filter(Boolean);
+    if (!entries.some((entry) => entry.toLowerCase() === binDirectory.toLowerCase())) {
+      const updated = [...entries, binDirectory].join(';');
+      run('reg.exe', ['add', 'HKCU\\Environment', '/v', 'Path', '/t', 'REG_EXPAND_SZ', '/d', updated, '/f'], {
+        env,
+        quiet: true,
+      });
+    }
+    return;
+  }
+
+  const platformShim = `#!/bin/sh\nexec node "${scriptPath}" "$@"\n`;
+  const pnpmShim = '#!/bin/sh\nexec corepack pnpm "$@"\n';
+  for (const [name, content] of [['platform', platformShim], ['pnpm', pnpmShim]]) {
+    const destination = path.join(binDirectory, name);
+    writeFileSync(destination, content, 'utf8');
+    chmodSync(destination, 0o755);
+  }
+}
+
+async function start() {
+  ensureStateDirectories();
+  const env = runtimeEnvironment();
+  installUserCommands(env);
+  const state = loadState();
+  const dockerAvailable = commandExists('docker', env);
+
+  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed local services'}`);
+  if (dockerAvailable) await startDockerInfrastructure(env);
+  else await startNativeInfrastructure(state, env);
+
+  const { apiBinary, workerBinary } = buildGoBinaries(env);
+  if (!(await tcpReady(env.API_HOST, env.API_PORT))) {
+    startOwnedProcess(state, 'api', apiBinary, [], env);
+  }
+  startOwnedProcess(state, 'worker', workerBinary, [], env);
+
+  if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
+    const webRoot = path.join(repositoryRoot, 'apps', 'web');
+    startOwnedProcess(state, 'web', process.execPath, [path.join(webRoot, 'scripts', 'run-next.mjs'), 'dev'], env, webRoot);
+  }
+
+  await waitFor('API readiness', () => httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`), 60_000);
+  await waitFor(
+    'Web application',
+    () => httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`, [200, 302, 307, 404], 30_000),
+    180_000,
+  );
+  await ensureProxy(state, env, dockerAvailable);
+
+  saveState(state);
+  console.log('AlumniCommons is ready.');
+  console.log(`Web:   http://${env.WEB_HOST}:${env.WEB_PORT}`);
+  console.log(`API:   http://${env.API_HOST}:${env.API_PORT}`);
+  console.log(`Proxy: http://127.0.0.1:${env.PROXY_PORT}`);
+  console.log('Shortcut: platform');
+}
+
+async function status() {
+  const env = runtimeEnvironment();
+  const state = loadState();
+  const checks = [
+    ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
+    ['Valkey/Memurai', await tcpReady('127.0.0.1', 6379)],
+    ['MinIO', await httpReady('http://127.0.0.1:9000/minio/health/live')],
+    ['Centrifugo', await httpReady('http://127.0.0.1:8000/health')],
+    ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
+    ['Web', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`, [200, 302, 307, 404])],
+    ['Proxy', await httpReady(`http://127.0.0.1:${env.PROXY_PORT}`, [200, 301, 302, 307, 308, 404])],
+  ];
+  for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
+  for (const [name, record] of Object.entries(state.processes)) {
+    console.log(`${pidIsRunning(record.pid) ? 'owned' : 'stale'}  ${name} (pid ${record.pid})`);
+  }
+  if (checks.some(([, ready]) => !ready)) process.exitCode = 1;
+}
+
+function stop() {
+  const state = loadState();
+  for (const name of ['proxy', 'web', 'worker', 'api', 'centrifugo', 'minio', 'valkey']) {
+    stopProcess(state.processes[name]);
+    delete state.processes[name];
+  }
+  saveState(state);
+  console.log('Stopped processes owned by the AlumniCommons launcher. External database/cache services were left running.');
+}
+
+function logs() {
+  ensureStateDirectories();
+  console.log(logDirectory);
+  const state = loadState();
+  for (const [name, record] of Object.entries(state.processes)) {
+    console.log(`${name}: ${record.stdout} | ${record.stderr}`);
+  }
+}
+
+async function doctor() {
+  const env = runtimeEnvironment();
+  const checks = [
+    ['Node.js', true, process.version],
+    ['Corepack', commandExists('corepack', env), 'required for pnpm'],
+    ['Go', commandExists('go', env), 'required for API and worker builds'],
+    ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
+    ['PostgreSQL', await tcpReady('127.0.0.1', 5432), '127.0.0.1:5432'],
+    ['Valkey/Memurai', await tcpReady('127.0.0.1', 6379), '127.0.0.1:6379'],
+    ['MinIO binary', existsSync(nativeTool(env, 'minio', 'minio')), nativeTool(env, 'minio', 'minio')],
+    ['Centrifugo binary', existsSync(nativeTool(env, 'centrifugo', 'centrifugo')), nativeTool(env, 'centrifugo', 'centrifugo')],
+    ['Caddy binary', existsSync(nativeTool(env, 'caddy', 'caddy')), nativeTool(env, 'caddy', 'caddy')],
+    ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
+  ];
+  for (const [name, ready, detail] of checks) console.log(`${ready ? 'ok  ' : 'fail'} ${name}: ${detail}`);
+  if (checks.some(([name, ready]) => !ready && !['Docker'].includes(name))) process.exitCode = 1;
+}
+
+export function parseCommand(args) {
+  const command = args[0] || 'start';
+  const allowed = new Set(['start', 'status', 'stop', 'logs', 'doctor']);
+  if (!allowed.has(command)) throw new Error(`Unknown command "${command}". Use start, status, stop, logs, or doctor.`);
+  return command;
+}
+
+async function main() {
+  const command = parseCommand(process.argv.slice(2));
+  if (command === 'start') {
+    const release = acquireStartLock();
+    try {
+      await start();
+    } finally {
+      release();
+    }
+  }
+  else if (command === 'status') await status();
+  else if (command === 'stop') stop();
+  else if (command === 'logs') logs();
+  else if (command === 'doctor') await doctor();
+}
+
+if (path.resolve(process.argv[1] || '') === path.resolve(scriptPath)) {
+  main().catch((error) => {
+    console.error(`platform: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

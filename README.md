@@ -69,38 +69,36 @@ All canonical documentation is an [Open Knowledge Format v0.2 bundle](docs/index
 cp .env.example .env
 
 # Install dependencies
-pnpm install
+corepack pnpm install --frozen-lockfile
 
-# Start PostgreSQL 18 and the supporting local services
-docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d
+# Start or verify the complete stack
+npm start
 
-# Apply forward migrations using the separate bootstrap URL
-go -C services/api run ./cmd/migrate up
+# The installer adds this equivalent shortcut to the current-user PATH
+platform
 
-# Start the website and all admin routes (default http://localhost:80)
-pnpm dev
-
-# Start the internal API listener (default :8080)
-go -C services/api run ./cmd/api
-
-# In a second process, run the durable PostgreSQL outbox worker
-go -C services/api run ./cmd/worker
-
-# Optional: test the Caddy proxy on PROXY_PORT (default :8088)
-docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d proxy
+# Operations
+platform status
+platform logs
+platform stop
+platform doctor
 ```
 
-`WEB_PORT=80` is the user-facing website and administration
-entrypoint. A Host-preserving Next.js route handler
+`npm start` is the only stack startup authority. It reuses healthy database and
+cache listeners, starts missing infrastructure, builds stable API/worker
+binaries only when Go sources change, and waits for every readiness check.
+Development listeners bind to loopback by default, so Windows does not request
+firewall elevation for changing temporary executables.
+
+A Host-preserving Next.js route handler
 (`apps/web/src/app/api/v1/[[...path]]/route.ts`) proxies `/api/v1/*` to the
 internal API listener, keeping the original Host so the API resolves the
 tenant from the verified request hostname. Browser origins are accepted only
 when their hostname is an active database-backed Site domain; there is no
 separate static origin allowlist.
 
-On Windows hosts without Docker, the same stack runs as native processes
-(PostgreSQL 18, Memurai as the Valkey substitute, MinIO, Centrifugo, Caddy) —
-see [Operations: Local development topologies](docs/10-OPERATIONS.md#local-development-topologies).
+The launcher selects Docker Compose when available and the installed native
+Windows services otherwise; both are controlled through the same command.
 
 ## Project Structure
 

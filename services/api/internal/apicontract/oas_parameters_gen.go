@@ -12,6 +12,11 @@ type CreateSiteContentParams struct {
 	SiteId string
 }
 
+// DeleteDomainParams is parameters of deleteDomain operation.
+type DeleteDomainParams struct {
+	ID string
+}
+
 // GetNetworkDashboardParams is parameters of getNetworkDashboard operation.
 type GetNetworkDashboardParams struct {
 	NetworkId string
@@ -33,6 +38,11 @@ type GetPlatformDatabaseParams struct {
 // GetSiteDashboardParams is parameters of getSiteDashboard operation.
 type GetSiteDashboardParams struct {
 	SiteId string
+}
+
+// GetTenantMemberParams is parameters of getTenantMember operation.
+type GetTenantMemberParams struct {
+	Slug string
 }
 
 // InstallNetworkModuleParams is parameters of installNetworkModule operation.
@@ -104,6 +114,11 @@ type RestoreSiteContentRevisionParams struct {
 	SiteId     string
 	PostId     string
 	RevisionId string
+}
+
+// UpdateDomainParams is parameters of updateDomain operation.
+type UpdateDomainParams struct {
+	ID string
 }
 
 // UpdateNetworkProfileDraftParams is parameters of updateNetworkProfileDraft operation.

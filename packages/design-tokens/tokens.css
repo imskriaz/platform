@@ -1,7 +1,7 @@
+/* Generated from tokens.json by scripts/generate.mjs. Do not edit. */
 :root {
   --font-sans: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;
   --font-mono: var(--font-dm-mono, 'DM Mono'), monospace;
-
   --teal-50: #f0fdfa;
   --teal-100: #ccfbf1;
   --teal-200: #99f6e4;
@@ -9,7 +9,6 @@
   --teal-600: #0d9488;
   --teal-700: #0f766e;
   --teal-800: #115e59;
-
   --background: #f8fafc;
   --surface: #ffffff;
   --surface-2: #f1f5f9;

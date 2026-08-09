@@ -28,7 +28,7 @@ Repo: `D:\platform`  •  Backing data root: `D:\tools\data`  •  Tooling: `D:\
 - MinIO (:9000 API, :9001 console), Centrifugo **5.4.9** (:8000), Caddy **2.11.4** (:8088, `local_certs`, multi-tenant `*.localhost`) run as host processes.
 - Tenant DNS: hosts-file entries (`site1.net1.localhost`, `alpha.localhost`, `beta.localhost`) replace the dnsmasq container.
 - PostGIS: **skipped by decision** — no application code uses it; the app database needs only `pg_trgm`. The elevated phase installs it add-only when re-run without `-SkipPostGIS`.
-- Tooling: `D:\tools\alumnicommons\` (`start-infra.ps1`, `stop-infra.ps1`, `status-infra.ps1`, `elevate-infra.ps1`, `Caddyfile.local`, `README.md`).
+- Stack authority: repository `npm start`; user-level `platform` command for start/status/stop/logs/doctor. Runtime state and stable Go binaries live in `%LOCALAPPDATA%\AlumniCommons`.
 - Toolchain: `go1.26.5`, `node v24.18.0`, `pnpm 11.20.0`; host `psql` at `D:\PostgreSQL\18\bin\psql.exe`.
 - Historical: sections 1–5 up to W04 describe the earlier Docker-based bootstrap (`D:\Tools\platform`, UUID schema, Next 15); superseded by the dockerless stack, the BIGINT schema, and W05.
 
@@ -49,12 +49,13 @@ Admin Domains page CRUDs `site_domain`; middleware reads it live → admin can c
 | Compose (canonical, unused on this host) | `infrastructure/compose/docker-compose.yml` |
 | Postgres | `localhost:5432`, runtime user `alumnicommons`, db `alumnicommons_platform`; secrets in `.env` (bootstrap user `alumnicommons_bootstrap` owns migrations) |
 | API env | `DATABASE_URL` / `MIGRATION_DATABASE_URL` from `.env` • `API_PORT=8080` |
-| Web | `apps/web` • `pnpm dev` (`WEB_PORT=80`) |
-| API dir | `services/api` • `go run ./cmd/api` |
+| Full stack | `npm start` from the repository or `platform` from any directory |
+| Web | Launcher-owned Next.js listener on the configured loopback `WEB_HOST:WEB_PORT` |
+| API | Stable launcher-owned binary on the configured loopback `API_HOST:API_PORT` |
 | Cache | Memurai Developer on :6379 (Valkey substitute) |
 | Object storage | MinIO on :9000 (console :9001) |
 | Realtime | Centrifugo on :8000 (config `infrastructure/centrifugo/config.json` + env secrets) |
-| Proxy | host Caddy on :8088 using `D:\tools\alumnicommons\Caddyfile.local` |
+| Proxy | Launcher-owned host Caddy using `infrastructure/proxy/Caddyfile` |
 | DNS (dev) | hosts-file entries for local `*.localhost` testing; real tenant domains resolve publicly via Cloudflare |
 | Sample hostnames | `myn.tecnaa.org`(net1/site11 root), `new.tecnaa.org`(net1/site12), `myn.atebd.com`(net2/site21 root), `new.atebd.com`(net2/site22), `localhost`(net3/site31 platform landing) |
 

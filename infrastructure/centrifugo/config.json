@@ -1,21 +1,22 @@
 {
-  "v3_use_string_user_id": true,
   "admin": true,
   "allowed_origins": [
-    "http://localhost:3000",
-    "http://localhost:5173"
+    "http://localhost",
+    "https://myn.tecnaa.org",
+    "https://new.tecnaa.org",
+    "https://myn.atebd.com",
+    "https://new.atebd.com",
+    "https://new.alumnicommons.com"
   ],
   "namespaces": [
     {
       "name": "chat",
-      "publish": true,
       "presence": true,
       "history_size": 100,
       "history_ttl": "300s"
     },
     {
       "name": "activity",
-      "publish": true,
       "presence": false
     }
   ]

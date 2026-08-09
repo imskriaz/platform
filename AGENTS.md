@@ -40,6 +40,8 @@ These rules apply to every file and implementation in this repository.
 ## Completion gate
 
 - Format, lint, type-check, test, build, and smoke-test every affected surface in proportion to risk.
+- Use the SmartOfficeChrome browser bridge through the GAP controller for every browser inspection, navigation, interaction, screenshot, and UI verification. Use station `Windows PC 190E` unless the user explicitly names another station; do not substitute generic browser automation.
+- Capture browser evidence for affected desktop and mobile states before declaring UI work complete.
 - Confirm that every affected concept has one named authority and that no unresolved authority conflict remains.
 - Treat warnings, migration drift, generated-contract drift, stale data-model documentation, and unexplained peer-dependency failures as unfinished work.
 - Mark documentation as `target`, `implemented`, or `verified` based on evidence; never describe target behavior as complete.

@@ -2,7 +2,6 @@ package observability
 
 import (
 	"context"
-	"errors"
 	"os"
 
 	"github.com/gofiber/fiber/v3"
@@ -78,16 +77,4 @@ func FiberMiddleware(instrumentationName string) fiber.Handler {
 		}
 		return err
 	}
-}
-
-// ShutdownAll composes telemetry shutdown functions for binaries that add
-// metrics or logs later without changing process lifecycle handling.
-func ShutdownAll(ctx context.Context, shutdowns ...func(context.Context) error) error {
-	var joined error
-	for i := len(shutdowns) - 1; i >= 0; i-- {
-		if shutdowns[i] != nil {
-			joined = errors.Join(joined, shutdowns[i](ctx))
-		}
-	}
-	return joined
 }

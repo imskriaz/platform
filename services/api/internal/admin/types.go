@@ -20,20 +20,9 @@ var (
 	ErrConcurrentUpdate   = errors.New("resource was changed by another administrator")
 )
 
-// Permission keys are intentionally stable route-to-service contracts. Route
-// middleware remains responsible for checking them before invoking a method;
-// database RLS remains the independent tenant boundary.
-const (
-	PermissionDashboardRead = "admin.dashboard.read"
-	PermissionSitesRead     = "admin.sites.read"
-	PermissionContentRead   = "cms.content.read"
-	PermissionContentCreate = "cms.content.create"
-	PermissionContentUpdate = "cms.content.update"
-	PermissionModulesRead   = "admin.modules.read"
-	PermissionModulesManage = "admin.modules.manage"
-	PermissionAuditRead     = "admin.audit.read"
-	PermissionDatabaseRead  = "admin.database.read"
-)
+// Permission keys live in internal/authz (the single catalog contract);
+// routes check them before invoking a method and RLS remains the independent
+// tenant boundary.
 
 type DashboardSummaryDTO struct {
 	NetworkID           string     `json:"network_id"`

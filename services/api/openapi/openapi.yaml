@@ -12,6 +12,9 @@ security: []
 tags:
   - name: system
   - name: context
+  - name: auth
+  - name: tenancy
+  - name: members
   - name: profiles
   - name: admin
   - name: cms
@@ -61,6 +64,337 @@ paths:
               schema: {$ref: '#/components/schemas/ResolvedProfileSchema'}
         '421': {$ref: '#/components/responses/InvalidDomain'}
         '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /api/v1/auth/otp/request:
+    post:
+      tags: [auth]
+      operationId: requestOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpRequest'}
+      responses:
+        '200':
+          description: Challenge created. dev_code appears only in local development.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OtpRequestResult'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '421': {$ref: '#/components/responses/InvalidDomain'}
+  /api/v1/auth/otp/verify:
+    post:
+      tags: [auth]
+      operationId: verifyOtp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OtpVerifyInput'}
+      responses:
+        '200':
+          description: Session issued as an opaque bearer token and HttpOnly cookie.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerifyOtpResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '421': {$ref: '#/components/responses/InvalidDomain'}
+  /api/v1/auth/session:
+    get:
+      tags: [auth]
+      operationId: getAuthSession
+      responses:
+        '200':
+          description: Current session state; anonymous requests return authenticated false.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthSession'}
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      responses:
+        '204':
+          description: Session revoked (idempotent).
+  /api/v1/networks:
+    get:
+      tags: [tenancy]
+      operationId: listTenantNetworks
+      responses:
+        '200':
+          description: The resolved Network registry entry.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Network'}}
+        '421': {$ref: '#/components/responses/InvalidDomain'}
+  /api/v1/sites:
+    get:
+      tags: [tenancy]
+      operationId: listTenantSites
+      responses:
+        '200':
+          description: Sites within the resolved Network.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TenantSite'}}
+        '421': {$ref: '#/components/responses/InvalidDomain'}
+  /api/v1/users:
+    get:
+      tags: [tenancy]
+      operationId: listTenantUsers
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Accounts with an active root membership in the resolved Network.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/User'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [tenancy]
+      operationId: createTenantUser
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateUserInput'}
+      responses:
+        '201':
+          description: Invited account with a root membership in the resolved Network.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/members:
+    get:
+      tags: [members]
+      operationId: listTenantMembers
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Member directory of the resolved Network.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Member'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/members/{slug}:
+    get:
+      tags: [members]
+      operationId: getTenantMember
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: One active member profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Member'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/me/profile:
+    get:
+      tags: [members]
+      operationId: getMyProfile
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: The member's profile fields with effective values and visibility.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberProfile'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [members]
+      operationId: updateMyProfile
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MemberProfileUpdate'}
+      responses:
+        '200':
+          description: The updated member profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberProfile'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/spaces:
+    get:
+      tags: [tenancy]
+      operationId: listTenantSpaces
+      responses:
+        '200':
+          description: Spaces within the resolved Network.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Space'}}
+    post:
+      tags: [tenancy]
+      operationId: createTenantSpace
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateSpaceInput'}
+      responses:
+        '201':
+          description: Created Space.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Space'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/posts:
+    get:
+      tags: [cms]
+      operationId: listTenantPosts
+      responses:
+        '200':
+          description: Published content; content managers receive every state.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Post'}}
+    post:
+      tags: [cms]
+      operationId: createTenantPost
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePostInput'}
+      responses:
+        '201':
+          description: Created post (draft).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/fields:
+    get:
+      tags: [tenancy]
+      operationId: listTenantFields
+      responses:
+        '200':
+          description: Dynamic schema fields visible to the resolved Network.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/FieldDef'}}
+  /api/v1/forms/submissions:
+    post:
+      tags: [cms]
+      operationId: submitForm
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FormSubmissionInput'}
+      responses:
+        '201':
+          description: Persisted form submission.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormSubmission'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/domains:
+    get:
+      tags: [admin]
+      operationId: listDomains
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: All site domains (Platform scope).
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Domain'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [admin]
+      operationId: createDomain
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DomainInput'}
+      responses:
+        '201':
+          description: Created domain.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Domain'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/domains/sites:
+    get:
+      tags: [admin]
+      operationId: listDomainSites
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: All Sites across tenants for domain assignment dropdowns.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/TenantSite'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/domains/{id}:
+    put:
+      tags: [admin]
+      operationId: updateDomain
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DomainUpdate'}
+      responses:
+        '200':
+          description: Updated domain.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Domain'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      tags: [admin]
+      operationId: deleteDomain
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204':
+          description: Domain deleted.
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/admin/context:
     get:
       tags: [admin]
@@ -767,6 +1101,258 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Audit'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    OtpRequest:
+      type: object
+      required: [email]
+      properties:
+        email: {type: string, format: email}
+      additionalProperties: false
+    OtpRequestResult:
+      type: object
+      required: [email, expires_in]
+      properties:
+        email: {type: string, format: email}
+        expires_in: {type: integer}
+        dev_code: {type: string}
+      additionalProperties: false
+    OtpVerifyInput:
+      type: object
+      required: [email, code]
+      properties:
+        email: {type: string, format: email}
+        code: {type: string}
+      additionalProperties: false
+    AuthAccount:
+      type: object
+      required: [id, display_name, email, username]
+      properties:
+        id: {type: string}
+        display_name: {type: string}
+        email: {type: string}
+        username: {type: string}
+      additionalProperties: false
+    VerifyOtpResult:
+      type: object
+      required: [access_token, account, scope, expires_at]
+      properties:
+        access_token: {type: string}
+        account: {$ref: '#/components/schemas/AuthAccount'}
+        scope: {type: string, enum: [platform, network]}
+        network_id: {type: string}
+        expires_at: {type: string, format: date-time}
+      additionalProperties: false
+    AuthSession:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated: {type: boolean}
+        account: {$ref: '#/components/schemas/AuthAccount'}
+        scope: {type: string}
+        network_id: {type: string}
+        expires_at: {type: string, format: date-time}
+      additionalProperties: false
+    Network:
+      type: object
+      required: [id, name, slug, status, users, created]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        status: {type: string}
+        domain: {type: string}
+        users: {type: integer, format: int64}
+        created: {type: string}
+      additionalProperties: false
+    TenantSite:
+      type: object
+      required: [id, name, slug, status, network, updated]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        status: {type: string}
+        network: {type: string}
+        domain: {type: string}
+        updated: {type: string}
+      additionalProperties: false
+    User:
+      type: object
+      required: [id, network_id, email, display_name, role, status]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        email: {type: string}
+        display_name: {type: string}
+        role: {type: string}
+        status: {type: string}
+      additionalProperties: false
+    CreateUserInput:
+      type: object
+      required: [email, display_name]
+      properties:
+        email: {type: string, format: email}
+        display_name: {type: string}
+      additionalProperties: false
+    Member:
+      type: object
+      required: [id, name, role, status, joined, spaces]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        email: {type: string}
+        role: {type: string}
+        status: {type: string}
+        joined: {type: string}
+        member_slug: {type: string}
+        headline: {type: string}
+        spaces: {type: integer, format: int64}
+      additionalProperties: false
+    Space:
+      type: object
+      required: [id, network_id, name, slug, space_type, members_count]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        name: {type: string}
+        slug: {type: string}
+        space_type: {type: string}
+        members_count: {type: integer, format: int64}
+      additionalProperties: false
+    CreateSpaceInput:
+      type: object
+      required: [name, slug, space_type]
+      properties:
+        name: {type: string}
+        slug: {type: string}
+        space_type: {type: string}
+      additionalProperties: false
+    Post:
+      type: object
+      required: [id, network_id, type_def_id, title, slug, body_markdown, status, type_key]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        type_def_id: {type: string}
+        title: {type: string}
+        slug: {type: string}
+        body_markdown: {type: string}
+        author: {type: string}
+        status: {type: string}
+        type_key: {type: string}
+        published_at: {type: string}
+        updated_at: {type: string}
+      additionalProperties: false
+    CreatePostInput:
+      type: object
+      required: [type_def_id, title, slug, body_markdown]
+      properties:
+        type_def_id: {type: string}
+        title: {type: string}
+        slug: {type: string}
+        body_markdown: {type: string}
+      additionalProperties: false
+    FieldDef:
+      type: object
+      required: [id, key, name, type, required, searchable, schema]
+      properties:
+        id: {type: string}
+        key: {type: string}
+        name: {type: string}
+        type: {type: string}
+        required: {type: boolean}
+        searchable: {type: boolean}
+        schema: {type: string}
+      additionalProperties: false
+    FormSubmissionInput:
+      type: object
+      required: [form_post_id]
+      properties:
+        form_post_id: {type: string}
+      additionalProperties: false
+    FormSubmission:
+      type: object
+      required: [id, network_id, form_post_id, status, created_at]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        form_post_id: {type: string}
+        status: {type: string}
+        created_at: {type: string}
+      additionalProperties: false
+    Domain:
+      type: object
+      required: [id, site_id, hostname, status, is_primary, verified_at, created_at, site_name, network_id, network_name]
+      properties:
+        id: {type: string}
+        site_id: {type: string}
+        hostname: {type: string}
+        status: {type: string}
+        is_primary: {type: boolean}
+        verified_at: {type: string}
+        created_at: {type: string}
+        site_name: {type: string}
+        network_id: {type: string}
+        network_name: {type: string}
+      additionalProperties: false
+    DomainInput:
+      type: object
+      required: [hostname, site_id, status, is_primary]
+      properties:
+        hostname: {type: string}
+        site_id: {type: string}
+        status: {type: string}
+        is_primary: {type: boolean}
+      additionalProperties: false
+    DomainUpdate:
+      type: object
+      required: [hostname, status, is_primary]
+      properties:
+        hostname: {type: string}
+        status: {type: string}
+        is_primary: {type: boolean}
+      additionalProperties: false
+    MemberProfileField:
+      type: object
+      required: [key, label, type, section_key, origin, required, editable, visibility, allowed_visibility, value]
+      properties:
+        key: {type: string}
+        label: {type: string}
+        type: {type: string}
+        section_key: {type: string}
+        origin: {type: string, enum: [platform, network]}
+        required: {type: boolean}
+        editable: {type: boolean}
+        visibility: {type: string, enum: [public, network, private]}
+        allowed_visibility: {type: array, items: {type: string, enum: [public, network, private]}}
+        value: {}
+      additionalProperties: false
+    MemberProfile:
+      type: object
+      required: [account_id, display_name, email, network_id, fields]
+      properties:
+        account_id: {type: string}
+        display_name: {type: string}
+        email: {type: string}
+        username: {type: string}
+        member_slug: {type: string}
+        headline: {type: string}
+        network_id: {type: string}
+        fields: {type: array, items: {$ref: '#/components/schemas/MemberProfileField'}}
+      additionalProperties: false
+    MemberProfileValueInput:
+      type: object
+      required: [field_key, value]
+      properties:
+        field_key: {type: string}
+        value: {}
+        visibility: {type: string, enum: [public, network, private]}
+      additionalProperties: false
+    MemberProfileUpdate:
+      type: object
+      required: [values]
+      properties:
+        values: {type: array, items: {$ref: '#/components/schemas/MemberProfileValueInput'}}
       additionalProperties: false
     ProfilePresentation:
       type: object

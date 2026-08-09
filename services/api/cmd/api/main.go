@@ -189,7 +189,7 @@ func main() {
 		return c.JSON(data)
 	})
 
-	app.Post("/api/v1/users", authz.WithAdminScope(authz.ScopeNetwork), authz.RequireCapability("members.manage"), func(c fiber.Ctx) error {
+	app.Post("/api/v1/users", authz.WithAdminScope(authz.ScopeNetwork), authz.RequireCapability(authz.PermissionMembersManage), func(c fiber.Ctx) error {
 		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			Email       string `json:"email"`
@@ -215,7 +215,7 @@ func main() {
 		return c.JSON(data)
 	})
 
-	app.Post("/api/v1/spaces", authz.WithAdminScope(authz.ScopeNetwork), authz.RequireCapability("network.manage"), func(c fiber.Ctx) error {
+	app.Post("/api/v1/spaces", authz.WithAdminScope(authz.ScopeNetwork), authz.RequireCapability(authz.PermissionNetworkManage), func(c fiber.Ctx) error {
 		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			Name      string `json:"name"`
@@ -238,7 +238,7 @@ func main() {
 		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		includeAll := false
 		if principal, ok := authz.PrincipalFromContext(c); ok {
-			includeAll = principal.HasCapability("cms.manage", authz.Scope(tCtx.Scope), tCtx.SiteID)
+			includeAll = principal.HasCapability(authz.PermissionCMSManage, authz.Scope(tCtx.Scope), tCtx.SiteID)
 		}
 		data, err := contentSvc.ListPosts(c.Context(), pool, tCtx, includeAll)
 		if err != nil {
@@ -247,7 +247,7 @@ func main() {
 		return c.JSON(data)
 	})
 
-	app.Post("/api/v1/posts", authz.WithAdminScope(authz.ScopeSite), authz.RequireCapability("cms.manage"), func(c fiber.Ctx) error {
+	app.Post("/api/v1/posts", authz.WithAdminScope(authz.ScopeSite), authz.RequireCapability(authz.PermissionCMSManage), func(c fiber.Ctx) error {
 		tCtx := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		var req struct {
 			TypeDefID    string `json:"type_def_id"`
@@ -283,7 +283,7 @@ func main() {
 	})
 
 	// Domain Administration endpoints (platform-level site_domain routing).
-	app.Get("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
+	app.Get("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
 		doms, err := domainsSvc.List(c.Context())
 		if err != nil {
 			return writeServiceError(c, err)
@@ -292,7 +292,7 @@ func main() {
 	})
 
 	// Site list for the Domains create/edit dropdowns (admin scope, all tenants).
-	app.Get("/api/v1/domains/sites", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
+	app.Get("/api/v1/domains/sites", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
 		sites, err := domainsSvc.ListSites(c.Context())
 		if err != nil {
 			return writeServiceError(c, err)
@@ -300,7 +300,7 @@ func main() {
 		return c.JSON(sites)
 	})
 
-	app.Post("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
+	app.Post("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
 		var req domains.DomainInput
 		if err := c.Bind().Body(&req); err != nil {
 			return writeBindError(c)
@@ -317,7 +317,7 @@ func main() {
 		return c.Status(201).JSON(d)
 	})
 
-	app.Put("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
+	app.Put("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
 		id := c.Params("id")
 		var req domains.DomainUpdate
 		if err := c.Bind().Body(&req); err != nil {
@@ -330,7 +330,7 @@ func main() {
 		return c.JSON(d)
 	})
 
-	app.Delete("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability("platform.manage"), func(c fiber.Ctx) error {
+	app.Delete("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
 		id := c.Params("id")
 		if err := domainsSvc.Delete(c.Context(), id); err != nil {
 			return writeServiceError(c, err)
@@ -342,11 +342,15 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
+	host := os.Getenv("API_HOST")
+	if host == "" {
+		host = "127.0.0.1"
+	}
 
-	log.Printf("Starting AlumniCommons Platform API on port %s...", port)
+	log.Printf("Starting AlumniCommons Platform API on %s:%s...", host, port)
 	listenErrors := make(chan error, 1)
 	go func() {
-		listenErrors <- app.Listen(":" + port)
+		listenErrors <- app.Listen(host + ":" + port)
 	}()
 
 	shutdownSignals, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -346,6 +346,113 @@ func (s *AuditPage) SetPage(val PageInfo) {
 func (*AuditPage) listNetworkAuditRes() {}
 func (*AuditPage) listSiteAuditRes()    {}
 
+// Ref: #/components/schemas/AuthAccount
+type AuthAccount struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
+	Username    string `json:"username"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthAccount) GetID() string {
+	return s.ID
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *AuthAccount) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetEmail returns the value of Email.
+func (s *AuthAccount) GetEmail() string {
+	return s.Email
+}
+
+// GetUsername returns the value of Username.
+func (s *AuthAccount) GetUsername() string {
+	return s.Username
+}
+
+// SetID sets the value of ID.
+func (s *AuthAccount) SetID(val string) {
+	s.ID = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *AuthAccount) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetEmail sets the value of Email.
+func (s *AuthAccount) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetUsername sets the value of Username.
+func (s *AuthAccount) SetUsername(val string) {
+	s.Username = val
+}
+
+// Ref: #/components/schemas/AuthSession
+type AuthSession struct {
+	Authenticated bool           `json:"authenticated"`
+	Account       OptAuthAccount `json:"account"`
+	Scope         OptString      `json:"scope"`
+	NetworkID     OptString      `json:"network_id"`
+	ExpiresAt     OptDateTime    `json:"expires_at"`
+}
+
+// GetAuthenticated returns the value of Authenticated.
+func (s *AuthSession) GetAuthenticated() bool {
+	return s.Authenticated
+}
+
+// GetAccount returns the value of Account.
+func (s *AuthSession) GetAccount() OptAuthAccount {
+	return s.Account
+}
+
+// GetScope returns the value of Scope.
+func (s *AuthSession) GetScope() OptString {
+	return s.Scope
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *AuthSession) GetNetworkID() OptString {
+	return s.NetworkID
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *AuthSession) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// SetAuthenticated sets the value of Authenticated.
+func (s *AuthSession) SetAuthenticated(val bool) {
+	s.Authenticated = val
+}
+
+// SetAccount sets the value of Account.
+func (s *AuthSession) SetAccount(val OptAuthAccount) {
+	s.Account = val
+}
+
+// SetScope sets the value of Scope.
+func (s *AuthSession) SetScope(val OptString) {
+	s.Scope = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *AuthSession) SetNetworkID(val OptString) {
+	s.NetworkID = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *AuthSession) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
 type BearerAuth struct {
 	Token string
 	Roles []string
@@ -678,6 +785,14 @@ func (s *CreateContent) SetCorrelationID(val OptString) {
 	s.CorrelationID = val
 }
 
+type CreateDomainBadRequest ErrorResponse
+
+func (*CreateDomainBadRequest) createDomainRes() {}
+
+type CreateDomainForbidden ErrorResponse
+
+func (*CreateDomainForbidden) createDomainRes() {}
+
 type CreateNetworkProfileDraftBadRequest ErrorResponse
 
 func (*CreateNetworkProfileDraftBadRequest) createNetworkProfileDraftRes() {}
@@ -690,6 +805,54 @@ type CreateNetworkProfileDraftForbidden ErrorResponse
 
 func (*CreateNetworkProfileDraftForbidden) createNetworkProfileDraftRes() {}
 
+// Ref: #/components/schemas/CreatePostInput
+type CreatePostInput struct {
+	TypeDefID    string `json:"type_def_id"`
+	Title        string `json:"title"`
+	Slug         string `json:"slug"`
+	BodyMarkdown string `json:"body_markdown"`
+}
+
+// GetTypeDefID returns the value of TypeDefID.
+func (s *CreatePostInput) GetTypeDefID() string {
+	return s.TypeDefID
+}
+
+// GetTitle returns the value of Title.
+func (s *CreatePostInput) GetTitle() string {
+	return s.Title
+}
+
+// GetSlug returns the value of Slug.
+func (s *CreatePostInput) GetSlug() string {
+	return s.Slug
+}
+
+// GetBodyMarkdown returns the value of BodyMarkdown.
+func (s *CreatePostInput) GetBodyMarkdown() string {
+	return s.BodyMarkdown
+}
+
+// SetTypeDefID sets the value of TypeDefID.
+func (s *CreatePostInput) SetTypeDefID(val string) {
+	s.TypeDefID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *CreatePostInput) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *CreatePostInput) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetBodyMarkdown sets the value of BodyMarkdown.
+func (s *CreatePostInput) SetBodyMarkdown(val string) {
+	s.BodyMarkdown = val
+}
+
 type CreateSiteContentBadRequest ErrorResponse
 
 func (*CreateSiteContentBadRequest) createSiteContentRes() {}
@@ -697,6 +860,93 @@ func (*CreateSiteContentBadRequest) createSiteContentRes() {}
 type CreateSiteContentForbidden ErrorResponse
 
 func (*CreateSiteContentForbidden) createSiteContentRes() {}
+
+// Ref: #/components/schemas/CreateSpaceInput
+type CreateSpaceInput struct {
+	Name      string `json:"name"`
+	Slug      string `json:"slug"`
+	SpaceType string `json:"space_type"`
+}
+
+// GetName returns the value of Name.
+func (s *CreateSpaceInput) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *CreateSpaceInput) GetSlug() string {
+	return s.Slug
+}
+
+// GetSpaceType returns the value of SpaceType.
+func (s *CreateSpaceInput) GetSpaceType() string {
+	return s.SpaceType
+}
+
+// SetName sets the value of Name.
+func (s *CreateSpaceInput) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *CreateSpaceInput) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetSpaceType sets the value of SpaceType.
+func (s *CreateSpaceInput) SetSpaceType(val string) {
+	s.SpaceType = val
+}
+
+type CreateTenantPostBadRequest ErrorResponse
+
+func (*CreateTenantPostBadRequest) createTenantPostRes() {}
+
+type CreateTenantPostForbidden ErrorResponse
+
+func (*CreateTenantPostForbidden) createTenantPostRes() {}
+
+type CreateTenantSpaceBadRequest ErrorResponse
+
+func (*CreateTenantSpaceBadRequest) createTenantSpaceRes() {}
+
+type CreateTenantSpaceForbidden ErrorResponse
+
+func (*CreateTenantSpaceForbidden) createTenantSpaceRes() {}
+
+type CreateTenantUserBadRequest ErrorResponse
+
+func (*CreateTenantUserBadRequest) createTenantUserRes() {}
+
+type CreateTenantUserForbidden ErrorResponse
+
+func (*CreateTenantUserForbidden) createTenantUserRes() {}
+
+// Ref: #/components/schemas/CreateUserInput
+type CreateUserInput struct {
+	Email       string `json:"email"`
+	DisplayName string `json:"display_name"`
+}
+
+// GetEmail returns the value of Email.
+func (s *CreateUserInput) GetEmail() string {
+	return s.Email
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *CreateUserInput) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// SetEmail sets the value of Email.
+func (s *CreateUserInput) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *CreateUserInput) SetDisplayName(val string) {
+	s.DisplayName = val
+}
 
 // Ref: #/components/schemas/DashboardSummary
 type DashboardSummary struct {
@@ -1085,6 +1335,213 @@ func (s *DatabaseTableSummary) SetEstimatedBytes(val int64) {
 	s.EstimatedBytes = val
 }
 
+// DeleteDomainNoContent is response for DeleteDomain operation.
+type DeleteDomainNoContent struct{}
+
+func (*DeleteDomainNoContent) deleteDomainRes() {}
+
+// Ref: #/components/schemas/Domain
+type Domain struct {
+	ID          string `json:"id"`
+	SiteID      string `json:"site_id"`
+	Hostname    string `json:"hostname"`
+	Status      string `json:"status"`
+	IsPrimary   bool   `json:"is_primary"`
+	VerifiedAt  string `json:"verified_at"`
+	CreatedAt   string `json:"created_at"`
+	SiteName    string `json:"site_name"`
+	NetworkID   string `json:"network_id"`
+	NetworkName string `json:"network_name"`
+}
+
+// GetID returns the value of ID.
+func (s *Domain) GetID() string {
+	return s.ID
+}
+
+// GetSiteID returns the value of SiteID.
+func (s *Domain) GetSiteID() string {
+	return s.SiteID
+}
+
+// GetHostname returns the value of Hostname.
+func (s *Domain) GetHostname() string {
+	return s.Hostname
+}
+
+// GetStatus returns the value of Status.
+func (s *Domain) GetStatus() string {
+	return s.Status
+}
+
+// GetIsPrimary returns the value of IsPrimary.
+func (s *Domain) GetIsPrimary() bool {
+	return s.IsPrimary
+}
+
+// GetVerifiedAt returns the value of VerifiedAt.
+func (s *Domain) GetVerifiedAt() string {
+	return s.VerifiedAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Domain) GetCreatedAt() string {
+	return s.CreatedAt
+}
+
+// GetSiteName returns the value of SiteName.
+func (s *Domain) GetSiteName() string {
+	return s.SiteName
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *Domain) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetNetworkName returns the value of NetworkName.
+func (s *Domain) GetNetworkName() string {
+	return s.NetworkName
+}
+
+// SetID sets the value of ID.
+func (s *Domain) SetID(val string) {
+	s.ID = val
+}
+
+// SetSiteID sets the value of SiteID.
+func (s *Domain) SetSiteID(val string) {
+	s.SiteID = val
+}
+
+// SetHostname sets the value of Hostname.
+func (s *Domain) SetHostname(val string) {
+	s.Hostname = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Domain) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetIsPrimary sets the value of IsPrimary.
+func (s *Domain) SetIsPrimary(val bool) {
+	s.IsPrimary = val
+}
+
+// SetVerifiedAt sets the value of VerifiedAt.
+func (s *Domain) SetVerifiedAt(val string) {
+	s.VerifiedAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Domain) SetCreatedAt(val string) {
+	s.CreatedAt = val
+}
+
+// SetSiteName sets the value of SiteName.
+func (s *Domain) SetSiteName(val string) {
+	s.SiteName = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *Domain) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetNetworkName sets the value of NetworkName.
+func (s *Domain) SetNetworkName(val string) {
+	s.NetworkName = val
+}
+
+func (*Domain) createDomainRes() {}
+func (*Domain) updateDomainRes() {}
+
+// Ref: #/components/schemas/DomainInput
+type DomainInput struct {
+	Hostname  string `json:"hostname"`
+	SiteID    string `json:"site_id"`
+	Status    string `json:"status"`
+	IsPrimary bool   `json:"is_primary"`
+}
+
+// GetHostname returns the value of Hostname.
+func (s *DomainInput) GetHostname() string {
+	return s.Hostname
+}
+
+// GetSiteID returns the value of SiteID.
+func (s *DomainInput) GetSiteID() string {
+	return s.SiteID
+}
+
+// GetStatus returns the value of Status.
+func (s *DomainInput) GetStatus() string {
+	return s.Status
+}
+
+// GetIsPrimary returns the value of IsPrimary.
+func (s *DomainInput) GetIsPrimary() bool {
+	return s.IsPrimary
+}
+
+// SetHostname sets the value of Hostname.
+func (s *DomainInput) SetHostname(val string) {
+	s.Hostname = val
+}
+
+// SetSiteID sets the value of SiteID.
+func (s *DomainInput) SetSiteID(val string) {
+	s.SiteID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *DomainInput) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetIsPrimary sets the value of IsPrimary.
+func (s *DomainInput) SetIsPrimary(val bool) {
+	s.IsPrimary = val
+}
+
+// Ref: #/components/schemas/DomainUpdate
+type DomainUpdate struct {
+	Hostname  string `json:"hostname"`
+	Status    string `json:"status"`
+	IsPrimary bool   `json:"is_primary"`
+}
+
+// GetHostname returns the value of Hostname.
+func (s *DomainUpdate) GetHostname() string {
+	return s.Hostname
+}
+
+// GetStatus returns the value of Status.
+func (s *DomainUpdate) GetStatus() string {
+	return s.Status
+}
+
+// GetIsPrimary returns the value of IsPrimary.
+func (s *DomainUpdate) GetIsPrimary() bool {
+	return s.IsPrimary
+}
+
+// SetHostname sets the value of Hostname.
+func (s *DomainUpdate) SetHostname(val string) {
+	s.Hostname = val
+}
+
+// SetStatus sets the value of Status.
+func (s *DomainUpdate) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetIsPrimary sets the value of IsPrimary.
+func (s *DomainUpdate) SetIsPrimary(val bool) {
+	s.IsPrimary = val
+}
+
 // Ref: #/components/schemas/ErrorResponse
 type ErrorResponse struct {
 	Error ErrorResponseError `json:"error"`
@@ -1100,9 +1557,14 @@ func (s *ErrorResponse) SetError(val ErrorResponseError) {
 	s.Error = val
 }
 
+func (*ErrorResponse) deleteDomainRes()        {}
 func (*ErrorResponse) getAdminContextRes()     {}
 func (*ErrorResponse) getContextRes()          {}
+func (*ErrorResponse) getMyProfileRes()        {}
 func (*ErrorResponse) getReadinessRes()        {}
+func (*ErrorResponse) getTenantMemberRes()     {}
+func (*ErrorResponse) listDomainSitesRes()     {}
+func (*ErrorResponse) listDomainsRes()         {}
 func (*ErrorResponse) listNetworkAuditRes()    {}
 func (*ErrorResponse) listNetworkModulesRes()  {}
 func (*ErrorResponse) listNetworkSitesRes()    {}
@@ -1110,6 +1572,8 @@ func (*ErrorResponse) listPlatformModulesRes() {}
 func (*ErrorResponse) listSiteAuditRes()       {}
 func (*ErrorResponse) listSiteContentRes()     {}
 func (*ErrorResponse) listSiteModulesRes()     {}
+func (*ErrorResponse) listTenantNetworksRes()  {}
+func (*ErrorResponse) listTenantSitesRes()     {}
 
 type ErrorResponseError struct {
 	Code    string `json:"code"`
@@ -1134,6 +1598,163 @@ func (s *ErrorResponseError) SetCode(val string) {
 // SetMessage sets the value of Message.
 func (s *ErrorResponseError) SetMessage(val string) {
 	s.Message = val
+}
+
+// Ref: #/components/schemas/FieldDef
+type FieldDef struct {
+	ID         string `json:"id"`
+	Key        string `json:"key"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+	Required   bool   `json:"required"`
+	Searchable bool   `json:"searchable"`
+	Schema     string `json:"schema"`
+}
+
+// GetID returns the value of ID.
+func (s *FieldDef) GetID() string {
+	return s.ID
+}
+
+// GetKey returns the value of Key.
+func (s *FieldDef) GetKey() string {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *FieldDef) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *FieldDef) GetType() string {
+	return s.Type
+}
+
+// GetRequired returns the value of Required.
+func (s *FieldDef) GetRequired() bool {
+	return s.Required
+}
+
+// GetSearchable returns the value of Searchable.
+func (s *FieldDef) GetSearchable() bool {
+	return s.Searchable
+}
+
+// GetSchema returns the value of Schema.
+func (s *FieldDef) GetSchema() string {
+	return s.Schema
+}
+
+// SetID sets the value of ID.
+func (s *FieldDef) SetID(val string) {
+	s.ID = val
+}
+
+// SetKey sets the value of Key.
+func (s *FieldDef) SetKey(val string) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *FieldDef) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *FieldDef) SetType(val string) {
+	s.Type = val
+}
+
+// SetRequired sets the value of Required.
+func (s *FieldDef) SetRequired(val bool) {
+	s.Required = val
+}
+
+// SetSearchable sets the value of Searchable.
+func (s *FieldDef) SetSearchable(val bool) {
+	s.Searchable = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *FieldDef) SetSchema(val string) {
+	s.Schema = val
+}
+
+// Ref: #/components/schemas/FormSubmission
+type FormSubmission struct {
+	ID         string `json:"id"`
+	NetworkID  string `json:"network_id"`
+	FormPostID string `json:"form_post_id"`
+	Status     string `json:"status"`
+	CreatedAt  string `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *FormSubmission) GetID() string {
+	return s.ID
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *FormSubmission) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetFormPostID returns the value of FormPostID.
+func (s *FormSubmission) GetFormPostID() string {
+	return s.FormPostID
+}
+
+// GetStatus returns the value of Status.
+func (s *FormSubmission) GetStatus() string {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *FormSubmission) GetCreatedAt() string {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *FormSubmission) SetID(val string) {
+	s.ID = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *FormSubmission) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetFormPostID sets the value of FormPostID.
+func (s *FormSubmission) SetFormPostID(val string) {
+	s.FormPostID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *FormSubmission) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *FormSubmission) SetCreatedAt(val string) {
+	s.CreatedAt = val
+}
+
+func (*FormSubmission) submitFormRes() {}
+
+// Ref: #/components/schemas/FormSubmissionInput
+type FormSubmissionInput struct {
+	FormPostID string `json:"form_post_id"`
+}
+
+// GetFormPostID returns the value of FormPostID.
+func (s *FormSubmissionInput) GetFormPostID() string {
+	return s.FormPostID
+}
+
+// SetFormPostID sets the value of FormPostID.
+func (s *FormSubmissionInput) SetFormPostID(val string) {
+	s.FormPostID = val
 }
 
 type GetNetworkDashboardForbidden ErrorResponse
@@ -1245,6 +1866,14 @@ type InstallSiteModuleForbidden ErrorResponse
 
 func (*InstallSiteModuleForbidden) installSiteModuleRes() {}
 
+type ListDomainSitesOKApplicationJSON []TenantSite
+
+func (*ListDomainSitesOKApplicationJSON) listDomainSitesRes() {}
+
+type ListDomainsOKApplicationJSON []Domain
+
+func (*ListDomainsOKApplicationJSON) listDomainsRes() {}
+
 type ListNetworkModulesOKApplicationJSON []Module
 
 func (*ListNetworkModulesOKApplicationJSON) listNetworkModulesRes() {}
@@ -1256,6 +1885,576 @@ func (*ListPlatformModulesOKApplicationJSON) listPlatformModulesRes() {}
 type ListSiteModulesOKApplicationJSON []Module
 
 func (*ListSiteModulesOKApplicationJSON) listSiteModulesRes() {}
+
+type ListTenantMembersOKApplicationJSON []Member
+
+func (*ListTenantMembersOKApplicationJSON) listTenantMembersRes() {}
+
+type ListTenantNetworksOKApplicationJSON []Network
+
+func (*ListTenantNetworksOKApplicationJSON) listTenantNetworksRes() {}
+
+type ListTenantSitesOKApplicationJSON []TenantSite
+
+func (*ListTenantSitesOKApplicationJSON) listTenantSitesRes() {}
+
+type ListTenantUsersOKApplicationJSON []User
+
+func (*ListTenantUsersOKApplicationJSON) listTenantUsersRes() {}
+
+// LogoutNoContent is response for Logout operation.
+type LogoutNoContent struct{}
+
+// Ref: #/components/schemas/Member
+type Member struct {
+	ID         string    `json:"id"`
+	Name       string    `json:"name"`
+	Email      OptString `json:"email"`
+	Role       string    `json:"role"`
+	Status     string    `json:"status"`
+	Joined     string    `json:"joined"`
+	MemberSlug OptString `json:"member_slug"`
+	Headline   OptString `json:"headline"`
+	Spaces     int64     `json:"spaces"`
+}
+
+// GetID returns the value of ID.
+func (s *Member) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Member) GetName() string {
+	return s.Name
+}
+
+// GetEmail returns the value of Email.
+func (s *Member) GetEmail() OptString {
+	return s.Email
+}
+
+// GetRole returns the value of Role.
+func (s *Member) GetRole() string {
+	return s.Role
+}
+
+// GetStatus returns the value of Status.
+func (s *Member) GetStatus() string {
+	return s.Status
+}
+
+// GetJoined returns the value of Joined.
+func (s *Member) GetJoined() string {
+	return s.Joined
+}
+
+// GetMemberSlug returns the value of MemberSlug.
+func (s *Member) GetMemberSlug() OptString {
+	return s.MemberSlug
+}
+
+// GetHeadline returns the value of Headline.
+func (s *Member) GetHeadline() OptString {
+	return s.Headline
+}
+
+// GetSpaces returns the value of Spaces.
+func (s *Member) GetSpaces() int64 {
+	return s.Spaces
+}
+
+// SetID sets the value of ID.
+func (s *Member) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Member) SetName(val string) {
+	s.Name = val
+}
+
+// SetEmail sets the value of Email.
+func (s *Member) SetEmail(val OptString) {
+	s.Email = val
+}
+
+// SetRole sets the value of Role.
+func (s *Member) SetRole(val string) {
+	s.Role = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Member) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetJoined sets the value of Joined.
+func (s *Member) SetJoined(val string) {
+	s.Joined = val
+}
+
+// SetMemberSlug sets the value of MemberSlug.
+func (s *Member) SetMemberSlug(val OptString) {
+	s.MemberSlug = val
+}
+
+// SetHeadline sets the value of Headline.
+func (s *Member) SetHeadline(val OptString) {
+	s.Headline = val
+}
+
+// SetSpaces sets the value of Spaces.
+func (s *Member) SetSpaces(val int64) {
+	s.Spaces = val
+}
+
+func (*Member) getTenantMemberRes() {}
+
+// Ref: #/components/schemas/MemberProfile
+type MemberProfile struct {
+	AccountID   string               `json:"account_id"`
+	DisplayName string               `json:"display_name"`
+	Email       string               `json:"email"`
+	Username    OptString            `json:"username"`
+	MemberSlug  OptString            `json:"member_slug"`
+	Headline    OptString            `json:"headline"`
+	NetworkID   string               `json:"network_id"`
+	Fields      []MemberProfileField `json:"fields"`
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *MemberProfile) GetAccountID() string {
+	return s.AccountID
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *MemberProfile) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetEmail returns the value of Email.
+func (s *MemberProfile) GetEmail() string {
+	return s.Email
+}
+
+// GetUsername returns the value of Username.
+func (s *MemberProfile) GetUsername() OptString {
+	return s.Username
+}
+
+// GetMemberSlug returns the value of MemberSlug.
+func (s *MemberProfile) GetMemberSlug() OptString {
+	return s.MemberSlug
+}
+
+// GetHeadline returns the value of Headline.
+func (s *MemberProfile) GetHeadline() OptString {
+	return s.Headline
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *MemberProfile) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetFields returns the value of Fields.
+func (s *MemberProfile) GetFields() []MemberProfileField {
+	return s.Fields
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *MemberProfile) SetAccountID(val string) {
+	s.AccountID = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *MemberProfile) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetEmail sets the value of Email.
+func (s *MemberProfile) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetUsername sets the value of Username.
+func (s *MemberProfile) SetUsername(val OptString) {
+	s.Username = val
+}
+
+// SetMemberSlug sets the value of MemberSlug.
+func (s *MemberProfile) SetMemberSlug(val OptString) {
+	s.MemberSlug = val
+}
+
+// SetHeadline sets the value of Headline.
+func (s *MemberProfile) SetHeadline(val OptString) {
+	s.Headline = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *MemberProfile) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetFields sets the value of Fields.
+func (s *MemberProfile) SetFields(val []MemberProfileField) {
+	s.Fields = val
+}
+
+func (*MemberProfile) getMyProfileRes()    {}
+func (*MemberProfile) updateMyProfileRes() {}
+
+// Ref: #/components/schemas/MemberProfileField
+type MemberProfileField struct {
+	Key               string                                    `json:"key"`
+	Label             string                                    `json:"label"`
+	Type              string                                    `json:"type"`
+	SectionKey        string                                    `json:"section_key"`
+	Origin            MemberProfileFieldOrigin                  `json:"origin"`
+	Required          bool                                      `json:"required"`
+	Editable          bool                                      `json:"editable"`
+	Visibility        MemberProfileFieldVisibility              `json:"visibility"`
+	AllowedVisibility []MemberProfileFieldAllowedVisibilityItem `json:"allowed_visibility"`
+	Value             jx.Raw                                    `json:"value"`
+}
+
+// GetKey returns the value of Key.
+func (s *MemberProfileField) GetKey() string {
+	return s.Key
+}
+
+// GetLabel returns the value of Label.
+func (s *MemberProfileField) GetLabel() string {
+	return s.Label
+}
+
+// GetType returns the value of Type.
+func (s *MemberProfileField) GetType() string {
+	return s.Type
+}
+
+// GetSectionKey returns the value of SectionKey.
+func (s *MemberProfileField) GetSectionKey() string {
+	return s.SectionKey
+}
+
+// GetOrigin returns the value of Origin.
+func (s *MemberProfileField) GetOrigin() MemberProfileFieldOrigin {
+	return s.Origin
+}
+
+// GetRequired returns the value of Required.
+func (s *MemberProfileField) GetRequired() bool {
+	return s.Required
+}
+
+// GetEditable returns the value of Editable.
+func (s *MemberProfileField) GetEditable() bool {
+	return s.Editable
+}
+
+// GetVisibility returns the value of Visibility.
+func (s *MemberProfileField) GetVisibility() MemberProfileFieldVisibility {
+	return s.Visibility
+}
+
+// GetAllowedVisibility returns the value of AllowedVisibility.
+func (s *MemberProfileField) GetAllowedVisibility() []MemberProfileFieldAllowedVisibilityItem {
+	return s.AllowedVisibility
+}
+
+// GetValue returns the value of Value.
+func (s *MemberProfileField) GetValue() jx.Raw {
+	return s.Value
+}
+
+// SetKey sets the value of Key.
+func (s *MemberProfileField) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLabel sets the value of Label.
+func (s *MemberProfileField) SetLabel(val string) {
+	s.Label = val
+}
+
+// SetType sets the value of Type.
+func (s *MemberProfileField) SetType(val string) {
+	s.Type = val
+}
+
+// SetSectionKey sets the value of SectionKey.
+func (s *MemberProfileField) SetSectionKey(val string) {
+	s.SectionKey = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *MemberProfileField) SetOrigin(val MemberProfileFieldOrigin) {
+	s.Origin = val
+}
+
+// SetRequired sets the value of Required.
+func (s *MemberProfileField) SetRequired(val bool) {
+	s.Required = val
+}
+
+// SetEditable sets the value of Editable.
+func (s *MemberProfileField) SetEditable(val bool) {
+	s.Editable = val
+}
+
+// SetVisibility sets the value of Visibility.
+func (s *MemberProfileField) SetVisibility(val MemberProfileFieldVisibility) {
+	s.Visibility = val
+}
+
+// SetAllowedVisibility sets the value of AllowedVisibility.
+func (s *MemberProfileField) SetAllowedVisibility(val []MemberProfileFieldAllowedVisibilityItem) {
+	s.AllowedVisibility = val
+}
+
+// SetValue sets the value of Value.
+func (s *MemberProfileField) SetValue(val jx.Raw) {
+	s.Value = val
+}
+
+type MemberProfileFieldAllowedVisibilityItem string
+
+const (
+	MemberProfileFieldAllowedVisibilityItemPublic  MemberProfileFieldAllowedVisibilityItem = "public"
+	MemberProfileFieldAllowedVisibilityItemNetwork MemberProfileFieldAllowedVisibilityItem = "network"
+	MemberProfileFieldAllowedVisibilityItemPrivate MemberProfileFieldAllowedVisibilityItem = "private"
+)
+
+// AllValues returns all MemberProfileFieldAllowedVisibilityItem values.
+func (MemberProfileFieldAllowedVisibilityItem) AllValues() []MemberProfileFieldAllowedVisibilityItem {
+	return []MemberProfileFieldAllowedVisibilityItem{
+		MemberProfileFieldAllowedVisibilityItemPublic,
+		MemberProfileFieldAllowedVisibilityItemNetwork,
+		MemberProfileFieldAllowedVisibilityItemPrivate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MemberProfileFieldAllowedVisibilityItem) MarshalText() ([]byte, error) {
+	switch s {
+	case MemberProfileFieldAllowedVisibilityItemPublic:
+		return []byte(s), nil
+	case MemberProfileFieldAllowedVisibilityItemNetwork:
+		return []byte(s), nil
+	case MemberProfileFieldAllowedVisibilityItemPrivate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MemberProfileFieldAllowedVisibilityItem) UnmarshalText(data []byte) error {
+	switch MemberProfileFieldAllowedVisibilityItem(data) {
+	case MemberProfileFieldAllowedVisibilityItemPublic:
+		*s = MemberProfileFieldAllowedVisibilityItemPublic
+		return nil
+	case MemberProfileFieldAllowedVisibilityItemNetwork:
+		*s = MemberProfileFieldAllowedVisibilityItemNetwork
+		return nil
+	case MemberProfileFieldAllowedVisibilityItemPrivate:
+		*s = MemberProfileFieldAllowedVisibilityItemPrivate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type MemberProfileFieldOrigin string
+
+const (
+	MemberProfileFieldOriginPlatform MemberProfileFieldOrigin = "platform"
+	MemberProfileFieldOriginNetwork  MemberProfileFieldOrigin = "network"
+)
+
+// AllValues returns all MemberProfileFieldOrigin values.
+func (MemberProfileFieldOrigin) AllValues() []MemberProfileFieldOrigin {
+	return []MemberProfileFieldOrigin{
+		MemberProfileFieldOriginPlatform,
+		MemberProfileFieldOriginNetwork,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MemberProfileFieldOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case MemberProfileFieldOriginPlatform:
+		return []byte(s), nil
+	case MemberProfileFieldOriginNetwork:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MemberProfileFieldOrigin) UnmarshalText(data []byte) error {
+	switch MemberProfileFieldOrigin(data) {
+	case MemberProfileFieldOriginPlatform:
+		*s = MemberProfileFieldOriginPlatform
+		return nil
+	case MemberProfileFieldOriginNetwork:
+		*s = MemberProfileFieldOriginNetwork
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type MemberProfileFieldVisibility string
+
+const (
+	MemberProfileFieldVisibilityPublic  MemberProfileFieldVisibility = "public"
+	MemberProfileFieldVisibilityNetwork MemberProfileFieldVisibility = "network"
+	MemberProfileFieldVisibilityPrivate MemberProfileFieldVisibility = "private"
+)
+
+// AllValues returns all MemberProfileFieldVisibility values.
+func (MemberProfileFieldVisibility) AllValues() []MemberProfileFieldVisibility {
+	return []MemberProfileFieldVisibility{
+		MemberProfileFieldVisibilityPublic,
+		MemberProfileFieldVisibilityNetwork,
+		MemberProfileFieldVisibilityPrivate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MemberProfileFieldVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case MemberProfileFieldVisibilityPublic:
+		return []byte(s), nil
+	case MemberProfileFieldVisibilityNetwork:
+		return []byte(s), nil
+	case MemberProfileFieldVisibilityPrivate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MemberProfileFieldVisibility) UnmarshalText(data []byte) error {
+	switch MemberProfileFieldVisibility(data) {
+	case MemberProfileFieldVisibilityPublic:
+		*s = MemberProfileFieldVisibilityPublic
+		return nil
+	case MemberProfileFieldVisibilityNetwork:
+		*s = MemberProfileFieldVisibilityNetwork
+		return nil
+	case MemberProfileFieldVisibilityPrivate:
+		*s = MemberProfileFieldVisibilityPrivate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/MemberProfileUpdate
+type MemberProfileUpdate struct {
+	Values []MemberProfileValueInput `json:"values"`
+}
+
+// GetValues returns the value of Values.
+func (s *MemberProfileUpdate) GetValues() []MemberProfileValueInput {
+	return s.Values
+}
+
+// SetValues sets the value of Values.
+func (s *MemberProfileUpdate) SetValues(val []MemberProfileValueInput) {
+	s.Values = val
+}
+
+// Ref: #/components/schemas/MemberProfileValueInput
+type MemberProfileValueInput struct {
+	FieldKey   string                               `json:"field_key"`
+	Value      jx.Raw                               `json:"value"`
+	Visibility OptMemberProfileValueInputVisibility `json:"visibility"`
+}
+
+// GetFieldKey returns the value of FieldKey.
+func (s *MemberProfileValueInput) GetFieldKey() string {
+	return s.FieldKey
+}
+
+// GetValue returns the value of Value.
+func (s *MemberProfileValueInput) GetValue() jx.Raw {
+	return s.Value
+}
+
+// GetVisibility returns the value of Visibility.
+func (s *MemberProfileValueInput) GetVisibility() OptMemberProfileValueInputVisibility {
+	return s.Visibility
+}
+
+// SetFieldKey sets the value of FieldKey.
+func (s *MemberProfileValueInput) SetFieldKey(val string) {
+	s.FieldKey = val
+}
+
+// SetValue sets the value of Value.
+func (s *MemberProfileValueInput) SetValue(val jx.Raw) {
+	s.Value = val
+}
+
+// SetVisibility sets the value of Visibility.
+func (s *MemberProfileValueInput) SetVisibility(val OptMemberProfileValueInputVisibility) {
+	s.Visibility = val
+}
+
+type MemberProfileValueInputVisibility string
+
+const (
+	MemberProfileValueInputVisibilityPublic  MemberProfileValueInputVisibility = "public"
+	MemberProfileValueInputVisibilityNetwork MemberProfileValueInputVisibility = "network"
+	MemberProfileValueInputVisibilityPrivate MemberProfileValueInputVisibility = "private"
+)
+
+// AllValues returns all MemberProfileValueInputVisibility values.
+func (MemberProfileValueInputVisibility) AllValues() []MemberProfileValueInputVisibility {
+	return []MemberProfileValueInputVisibility{
+		MemberProfileValueInputVisibilityPublic,
+		MemberProfileValueInputVisibilityNetwork,
+		MemberProfileValueInputVisibilityPrivate,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MemberProfileValueInputVisibility) MarshalText() ([]byte, error) {
+	switch s {
+	case MemberProfileValueInputVisibilityPublic:
+		return []byte(s), nil
+	case MemberProfileValueInputVisibilityNetwork:
+		return []byte(s), nil
+	case MemberProfileValueInputVisibilityPrivate:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MemberProfileValueInputVisibility) UnmarshalText(data []byte) error {
+	switch MemberProfileValueInputVisibility(data) {
+	case MemberProfileValueInputVisibilityPublic:
+		*s = MemberProfileValueInputVisibilityPublic
+		return nil
+	case MemberProfileValueInputVisibilityNetwork:
+		*s = MemberProfileValueInputVisibilityNetwork
+		return nil
+	case MemberProfileValueInputVisibilityPrivate:
+		*s = MemberProfileValueInputVisibilityPrivate
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/Module
 type Module struct {
@@ -1409,6 +2608,87 @@ func (s *ModuleMutationConfig) init() ModuleMutationConfig {
 		*s = m
 	}
 	return m
+}
+
+// Ref: #/components/schemas/Network
+type Network struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Slug    string    `json:"slug"`
+	Status  string    `json:"status"`
+	Domain  OptString `json:"domain"`
+	Users   int64     `json:"users"`
+	Created string    `json:"created"`
+}
+
+// GetID returns the value of ID.
+func (s *Network) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Network) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *Network) GetSlug() string {
+	return s.Slug
+}
+
+// GetStatus returns the value of Status.
+func (s *Network) GetStatus() string {
+	return s.Status
+}
+
+// GetDomain returns the value of Domain.
+func (s *Network) GetDomain() OptString {
+	return s.Domain
+}
+
+// GetUsers returns the value of Users.
+func (s *Network) GetUsers() int64 {
+	return s.Users
+}
+
+// GetCreated returns the value of Created.
+func (s *Network) GetCreated() string {
+	return s.Created
+}
+
+// SetID sets the value of ID.
+func (s *Network) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Network) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *Network) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Network) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetDomain sets the value of Domain.
+func (s *Network) SetDomain(val OptString) {
+	s.Domain = val
+}
+
+// SetUsers sets the value of Users.
+func (s *Network) SetUsers(val int64) {
+	s.Users = val
+}
+
+// SetCreated sets the value of Created.
+func (s *Network) SetCreated(val string) {
+	s.Created = val
 }
 
 // Ref: #/components/schemas/NetworkProfileDraft
@@ -1647,6 +2927,52 @@ func (o OptAuditBefore) Or(d AuditBefore) AuditBefore {
 	return d
 }
 
+// NewOptAuthAccount returns new OptAuthAccount with value set to v.
+func NewOptAuthAccount(v AuthAccount) OptAuthAccount {
+	return OptAuthAccount{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthAccount is optional AuthAccount.
+type OptAuthAccount struct {
+	Value AuthAccount
+	Set   bool
+}
+
+// IsSet returns true if OptAuthAccount was set.
+func (o OptAuthAccount) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthAccount) Reset() {
+	var v AuthAccount
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthAccount) SetTo(v AuthAccount) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthAccount) Get() (v AuthAccount, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthAccount) Or(d AuthAccount) AuthAccount {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
 	return OptBool{
@@ -1779,6 +3105,52 @@ func (o OptInt) Get() (v int, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptMemberProfileValueInputVisibility returns new OptMemberProfileValueInputVisibility with value set to v.
+func NewOptMemberProfileValueInputVisibility(v MemberProfileValueInputVisibility) OptMemberProfileValueInputVisibility {
+	return OptMemberProfileValueInputVisibility{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptMemberProfileValueInputVisibility is optional MemberProfileValueInputVisibility.
+type OptMemberProfileValueInputVisibility struct {
+	Value MemberProfileValueInputVisibility
+	Set   bool
+}
+
+// IsSet returns true if OptMemberProfileValueInputVisibility was set.
+func (o OptMemberProfileValueInputVisibility) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptMemberProfileValueInputVisibility) Reset() {
+	var v MemberProfileValueInputVisibility
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptMemberProfileValueInputVisibility) SetTo(v MemberProfileValueInputVisibility) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptMemberProfileValueInputVisibility) Get() (v MemberProfileValueInputVisibility, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptMemberProfileValueInputVisibility) Or(d MemberProfileValueInputVisibility) MemberProfileValueInputVisibility {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -2107,6 +3479,86 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+// Ref: #/components/schemas/OtpRequest
+type OtpRequest struct {
+	Email string `json:"email"`
+}
+
+// GetEmail returns the value of Email.
+func (s *OtpRequest) GetEmail() string {
+	return s.Email
+}
+
+// SetEmail sets the value of Email.
+func (s *OtpRequest) SetEmail(val string) {
+	s.Email = val
+}
+
+// Ref: #/components/schemas/OtpRequestResult
+type OtpRequestResult struct {
+	Email     string    `json:"email"`
+	ExpiresIn int       `json:"expires_in"`
+	DevCode   OptString `json:"dev_code"`
+}
+
+// GetEmail returns the value of Email.
+func (s *OtpRequestResult) GetEmail() string {
+	return s.Email
+}
+
+// GetExpiresIn returns the value of ExpiresIn.
+func (s *OtpRequestResult) GetExpiresIn() int {
+	return s.ExpiresIn
+}
+
+// GetDevCode returns the value of DevCode.
+func (s *OtpRequestResult) GetDevCode() OptString {
+	return s.DevCode
+}
+
+// SetEmail sets the value of Email.
+func (s *OtpRequestResult) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetExpiresIn sets the value of ExpiresIn.
+func (s *OtpRequestResult) SetExpiresIn(val int) {
+	s.ExpiresIn = val
+}
+
+// SetDevCode sets the value of DevCode.
+func (s *OtpRequestResult) SetDevCode(val OptString) {
+	s.DevCode = val
+}
+
+func (*OtpRequestResult) requestOtpRes() {}
+
+// Ref: #/components/schemas/OtpVerifyInput
+type OtpVerifyInput struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+
+// GetEmail returns the value of Email.
+func (s *OtpVerifyInput) GetEmail() string {
+	return s.Email
+}
+
+// GetCode returns the value of Code.
+func (s *OtpVerifyInput) GetCode() string {
+	return s.Code
+}
+
+// SetEmail sets the value of Email.
+func (s *OtpVerifyInput) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetCode sets the value of Code.
+func (s *OtpVerifyInput) SetCode(val string) {
+	s.Code = val
+}
+
 // Ref: #/components/schemas/PageInfo
 type PageInfo struct {
 	Limit  int   `json:"limit"`
@@ -2237,6 +3689,133 @@ func (s *PlatformDatabaseReport) SetRls(val DatabaseRLS) {
 }
 
 func (*PlatformDatabaseReport) getPlatformDatabaseRes() {}
+
+// Ref: #/components/schemas/Post
+type Post struct {
+	ID           string    `json:"id"`
+	NetworkID    string    `json:"network_id"`
+	TypeDefID    string    `json:"type_def_id"`
+	Title        string    `json:"title"`
+	Slug         string    `json:"slug"`
+	BodyMarkdown string    `json:"body_markdown"`
+	Author       OptString `json:"author"`
+	Status       string    `json:"status"`
+	TypeKey      string    `json:"type_key"`
+	PublishedAt  OptString `json:"published_at"`
+	UpdatedAt    OptString `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Post) GetID() string {
+	return s.ID
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *Post) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetTypeDefID returns the value of TypeDefID.
+func (s *Post) GetTypeDefID() string {
+	return s.TypeDefID
+}
+
+// GetTitle returns the value of Title.
+func (s *Post) GetTitle() string {
+	return s.Title
+}
+
+// GetSlug returns the value of Slug.
+func (s *Post) GetSlug() string {
+	return s.Slug
+}
+
+// GetBodyMarkdown returns the value of BodyMarkdown.
+func (s *Post) GetBodyMarkdown() string {
+	return s.BodyMarkdown
+}
+
+// GetAuthor returns the value of Author.
+func (s *Post) GetAuthor() OptString {
+	return s.Author
+}
+
+// GetStatus returns the value of Status.
+func (s *Post) GetStatus() string {
+	return s.Status
+}
+
+// GetTypeKey returns the value of TypeKey.
+func (s *Post) GetTypeKey() string {
+	return s.TypeKey
+}
+
+// GetPublishedAt returns the value of PublishedAt.
+func (s *Post) GetPublishedAt() OptString {
+	return s.PublishedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Post) GetUpdatedAt() OptString {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Post) SetID(val string) {
+	s.ID = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *Post) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetTypeDefID sets the value of TypeDefID.
+func (s *Post) SetTypeDefID(val string) {
+	s.TypeDefID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *Post) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *Post) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetBodyMarkdown sets the value of BodyMarkdown.
+func (s *Post) SetBodyMarkdown(val string) {
+	s.BodyMarkdown = val
+}
+
+// SetAuthor sets the value of Author.
+func (s *Post) SetAuthor(val OptString) {
+	s.Author = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Post) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetTypeKey sets the value of TypeKey.
+func (s *Post) SetTypeKey(val string) {
+	s.TypeKey = val
+}
+
+// SetPublishedAt sets the value of PublishedAt.
+func (s *Post) SetPublishedAt(val OptString) {
+	s.PublishedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Post) SetUpdatedAt(val OptString) {
+	s.UpdatedAt = val
+}
+
+func (*Post) createTenantPostRes() {}
 
 type PreviewNetworkProfileDraftForbidden ErrorResponse
 
@@ -3821,6 +5400,14 @@ func (s *ReadinessStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+type RequestOtpMisdirectedRequest ErrorResponse
+
+func (*RequestOtpMisdirectedRequest) requestOtpRes() {}
+
+type RequestOtpNotFound ErrorResponse
+
+func (*RequestOtpNotFound) requestOtpRes() {}
+
 // Ref: #/components/schemas/ResolvedProfileSchema
 type ResolvedProfileSchema struct {
 	PlatformBindingID string              `json:"platform_binding_id"`
@@ -4108,6 +5695,90 @@ func (s *SitePage) SetPage(val PageInfo) {
 
 func (*SitePage) listNetworkSitesRes() {}
 
+// Ref: #/components/schemas/Space
+type Space struct {
+	ID           string `json:"id"`
+	NetworkID    string `json:"network_id"`
+	Name         string `json:"name"`
+	Slug         string `json:"slug"`
+	SpaceType    string `json:"space_type"`
+	MembersCount int64  `json:"members_count"`
+}
+
+// GetID returns the value of ID.
+func (s *Space) GetID() string {
+	return s.ID
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *Space) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetName returns the value of Name.
+func (s *Space) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *Space) GetSlug() string {
+	return s.Slug
+}
+
+// GetSpaceType returns the value of SpaceType.
+func (s *Space) GetSpaceType() string {
+	return s.SpaceType
+}
+
+// GetMembersCount returns the value of MembersCount.
+func (s *Space) GetMembersCount() int64 {
+	return s.MembersCount
+}
+
+// SetID sets the value of ID.
+func (s *Space) SetID(val string) {
+	s.ID = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *Space) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetName sets the value of Name.
+func (s *Space) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *Space) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetSpaceType sets the value of SpaceType.
+func (s *Space) SetSpaceType(val string) {
+	s.SpaceType = val
+}
+
+// SetMembersCount sets the value of MembersCount.
+func (s *Space) SetMembersCount(val int64) {
+	s.MembersCount = val
+}
+
+func (*Space) createTenantSpaceRes() {}
+
+type SubmitFormBadRequest ErrorResponse
+
+func (*SubmitFormBadRequest) submitFormRes() {}
+
+type SubmitFormForbidden ErrorResponse
+
+func (*SubmitFormForbidden) submitFormRes() {}
+
+type SubmitFormNotFound ErrorResponse
+
+func (*SubmitFormNotFound) submitFormRes() {}
+
 // Ref: #/components/schemas/TenantContext
 type TenantContext struct {
 	NetworkID  string             `json:"network_id"`
@@ -4239,6 +5910,87 @@ func (s *TenantContextScope) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/TenantSite
+type TenantSite struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+	Slug    string    `json:"slug"`
+	Status  string    `json:"status"`
+	Network string    `json:"network"`
+	Domain  OptString `json:"domain"`
+	Updated string    `json:"updated"`
+}
+
+// GetID returns the value of ID.
+func (s *TenantSite) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *TenantSite) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *TenantSite) GetSlug() string {
+	return s.Slug
+}
+
+// GetStatus returns the value of Status.
+func (s *TenantSite) GetStatus() string {
+	return s.Status
+}
+
+// GetNetwork returns the value of Network.
+func (s *TenantSite) GetNetwork() string {
+	return s.Network
+}
+
+// GetDomain returns the value of Domain.
+func (s *TenantSite) GetDomain() OptString {
+	return s.Domain
+}
+
+// GetUpdated returns the value of Updated.
+func (s *TenantSite) GetUpdated() string {
+	return s.Updated
+}
+
+// SetID sets the value of ID.
+func (s *TenantSite) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *TenantSite) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *TenantSite) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetStatus sets the value of Status.
+func (s *TenantSite) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetNetwork sets the value of Network.
+func (s *TenantSite) SetNetwork(val string) {
+	s.Network = val
+}
+
+// SetDomain sets the value of Domain.
+func (s *TenantSite) SetDomain(val OptString) {
+	s.Domain = val
+}
+
+// SetUpdated sets the value of Updated.
+func (s *TenantSite) SetUpdated(val string) {
+	s.Updated = val
+}
+
 // UnauthorizedHeaders wraps ErrorResponse with response headers.
 type UnauthorizedHeaders struct {
 	WwwAuthenticate OptString
@@ -4265,16 +6017,24 @@ func (s *UnauthorizedHeaders) SetResponse(val ErrorResponse) {
 	s.Response = val
 }
 
+func (*UnauthorizedHeaders) createDomainRes()               {}
 func (*UnauthorizedHeaders) createNetworkProfileDraftRes()  {}
 func (*UnauthorizedHeaders) createSiteContentRes()          {}
+func (*UnauthorizedHeaders) createTenantPostRes()           {}
+func (*UnauthorizedHeaders) createTenantSpaceRes()          {}
+func (*UnauthorizedHeaders) createTenantUserRes()           {}
 func (*UnauthorizedHeaders) getAdminContextRes()            {}
+func (*UnauthorizedHeaders) getMyProfileRes()               {}
 func (*UnauthorizedHeaders) getNetworkDashboardRes()        {}
 func (*UnauthorizedHeaders) getNetworkProfileDraftRes()     {}
 func (*UnauthorizedHeaders) getPlatformDashboardRes()       {}
 func (*UnauthorizedHeaders) getPlatformDatabaseRes()        {}
 func (*UnauthorizedHeaders) getSiteDashboardRes()           {}
+func (*UnauthorizedHeaders) getTenantMemberRes()            {}
 func (*UnauthorizedHeaders) installNetworkModuleRes()       {}
 func (*UnauthorizedHeaders) installSiteModuleRes()          {}
+func (*UnauthorizedHeaders) listDomainSitesRes()            {}
+func (*UnauthorizedHeaders) listDomainsRes()                {}
 func (*UnauthorizedHeaders) listNetworkAuditRes()           {}
 func (*UnauthorizedHeaders) listNetworkModulesRes()         {}
 func (*UnauthorizedHeaders) listNetworkSitesRes()           {}
@@ -4282,11 +6042,16 @@ func (*UnauthorizedHeaders) listPlatformModulesRes()        {}
 func (*UnauthorizedHeaders) listSiteAuditRes()              {}
 func (*UnauthorizedHeaders) listSiteContentRes()            {}
 func (*UnauthorizedHeaders) listSiteModulesRes()            {}
+func (*UnauthorizedHeaders) listTenantMembersRes()          {}
+func (*UnauthorizedHeaders) listTenantUsersRes()            {}
 func (*UnauthorizedHeaders) previewNetworkProfileDraftRes() {}
 func (*UnauthorizedHeaders) publishNetworkProfileDraftRes() {}
 func (*UnauthorizedHeaders) restoreSiteContentRevisionRes() {}
+func (*UnauthorizedHeaders) submitFormRes()                 {}
+func (*UnauthorizedHeaders) updateMyProfileRes()            {}
 func (*UnauthorizedHeaders) updateNetworkProfileDraftRes()  {}
 func (*UnauthorizedHeaders) updateSiteContentStatusRes()    {}
+func (*UnauthorizedHeaders) verifyOtpRes()                  {}
 
 // Ref: #/components/schemas/UpdateContentStatus
 type UpdateContentStatus struct {
@@ -4405,6 +6170,22 @@ func (s *UpdateContentStatusStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+type UpdateDomainBadRequest ErrorResponse
+
+func (*UpdateDomainBadRequest) updateDomainRes() {}
+
+type UpdateDomainNotFound ErrorResponse
+
+func (*UpdateDomainNotFound) updateDomainRes() {}
+
+type UpdateMyProfileBadRequest ErrorResponse
+
+func (*UpdateMyProfileBadRequest) updateMyProfileRes() {}
+
+type UpdateMyProfileForbidden ErrorResponse
+
+func (*UpdateMyProfileForbidden) updateMyProfileRes() {}
+
 type UpdateNetworkProfileDraftBadRequest ErrorResponse
 
 func (*UpdateNetworkProfileDraftBadRequest) updateNetworkProfileDraftRes() {}
@@ -4436,3 +6217,185 @@ func (*UpdateSiteContentStatusForbidden) updateSiteContentStatusRes() {}
 type UpdateSiteContentStatusNotFound ErrorResponse
 
 func (*UpdateSiteContentStatusNotFound) updateSiteContentStatusRes() {}
+
+// Ref: #/components/schemas/User
+type User struct {
+	ID          string `json:"id"`
+	NetworkID   string `json:"network_id"`
+	Email       string `json:"email"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+	Status      string `json:"status"`
+}
+
+// GetID returns the value of ID.
+func (s *User) GetID() string {
+	return s.ID
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *User) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetEmail returns the value of Email.
+func (s *User) GetEmail() string {
+	return s.Email
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *User) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetRole returns the value of Role.
+func (s *User) GetRole() string {
+	return s.Role
+}
+
+// GetStatus returns the value of Status.
+func (s *User) GetStatus() string {
+	return s.Status
+}
+
+// SetID sets the value of ID.
+func (s *User) SetID(val string) {
+	s.ID = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *User) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetEmail sets the value of Email.
+func (s *User) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *User) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetRole sets the value of Role.
+func (s *User) SetRole(val string) {
+	s.Role = val
+}
+
+// SetStatus sets the value of Status.
+func (s *User) SetStatus(val string) {
+	s.Status = val
+}
+
+func (*User) createTenantUserRes() {}
+
+type VerifyOtpMisdirectedRequest ErrorResponse
+
+func (*VerifyOtpMisdirectedRequest) verifyOtpRes() {}
+
+type VerifyOtpNotFound ErrorResponse
+
+func (*VerifyOtpNotFound) verifyOtpRes() {}
+
+// Ref: #/components/schemas/VerifyOtpResult
+type VerifyOtpResult struct {
+	AccessToken string               `json:"access_token"`
+	Account     AuthAccount          `json:"account"`
+	Scope       VerifyOtpResultScope `json:"scope"`
+	NetworkID   OptString            `json:"network_id"`
+	ExpiresAt   time.Time            `json:"expires_at"`
+}
+
+// GetAccessToken returns the value of AccessToken.
+func (s *VerifyOtpResult) GetAccessToken() string {
+	return s.AccessToken
+}
+
+// GetAccount returns the value of Account.
+func (s *VerifyOtpResult) GetAccount() AuthAccount {
+	return s.Account
+}
+
+// GetScope returns the value of Scope.
+func (s *VerifyOtpResult) GetScope() VerifyOtpResultScope {
+	return s.Scope
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *VerifyOtpResult) GetNetworkID() OptString {
+	return s.NetworkID
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *VerifyOtpResult) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetAccessToken sets the value of AccessToken.
+func (s *VerifyOtpResult) SetAccessToken(val string) {
+	s.AccessToken = val
+}
+
+// SetAccount sets the value of Account.
+func (s *VerifyOtpResult) SetAccount(val AuthAccount) {
+	s.Account = val
+}
+
+// SetScope sets the value of Scope.
+func (s *VerifyOtpResult) SetScope(val VerifyOtpResultScope) {
+	s.Scope = val
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *VerifyOtpResult) SetNetworkID(val OptString) {
+	s.NetworkID = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *VerifyOtpResult) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+func (*VerifyOtpResult) verifyOtpRes() {}
+
+type VerifyOtpResultScope string
+
+const (
+	VerifyOtpResultScopePlatform VerifyOtpResultScope = "platform"
+	VerifyOtpResultScopeNetwork  VerifyOtpResultScope = "network"
+)
+
+// AllValues returns all VerifyOtpResultScope values.
+func (VerifyOtpResultScope) AllValues() []VerifyOtpResultScope {
+	return []VerifyOtpResultScope{
+		VerifyOtpResultScopePlatform,
+		VerifyOtpResultScopeNetwork,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s VerifyOtpResultScope) MarshalText() ([]byte, error) {
+	switch s {
+	case VerifyOtpResultScopePlatform:
+		return []byte(s), nil
+	case VerifyOtpResultScopeNetwork:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *VerifyOtpResultScope) UnmarshalText(data []byte) error {
+	switch VerifyOtpResultScope(data) {
+	case VerifyOtpResultScopePlatform:
+		*s = VerifyOtpResultScopePlatform
+		return nil
+	case VerifyOtpResultScopeNetwork:
+		*s = VerifyOtpResultScopeNetwork
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}

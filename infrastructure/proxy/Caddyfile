@@ -6,16 +6,16 @@
 	admin off
 }
 
-:80 {
+{$PROXY_ADDRESS} {
 	# API calls go straight to the host API process (same-origin from the
 	# browser's perspective => no CORS preflight).
 	@api path /api/* /health /ready /metrics
-	reverse_proxy @api {$API_UPSTREAM:host.docker.internal:8080} {
+	reverse_proxy @api {$API_UPSTREAM} {
 		header_up Host {host}
 	}
 
 	# Everything else -> Next.js dev server.
-	reverse_proxy {$WEB_UPSTREAM:host.docker.internal:80} {
+	reverse_proxy {$WEB_UPSTREAM} {
 		header_up Host {host}
 	}
 }

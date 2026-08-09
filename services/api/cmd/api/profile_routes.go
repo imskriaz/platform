@@ -12,7 +12,7 @@ import (
 func registerProfileAdminRoutes(app *fiber.App, service *profiles.Service) {
 	network := app.Group("/api/v1/admin/network/:networkId/profile-schema",
 		authz.WithAdminScope(authz.ScopeNetwork), requireAdminRouteScope(false),
-		authz.RequireCapability("profile.network.manage"))
+		authz.RequireCapability(authz.PermissionProfileNetworkManage))
 
 	network.Get("/draft", func(c fiber.Ctx) error {
 		result, err := service.GetNetworkDraft(c.Context(), adminTenant(c))

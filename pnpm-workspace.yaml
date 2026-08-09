@@ -1,6 +1,8 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+catalog:
+  typescript: 5.9.3
 allowBuilds:
   sharp: true
   unrs-resolver: true

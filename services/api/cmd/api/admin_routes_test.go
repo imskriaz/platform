@@ -21,7 +21,7 @@ func TestPlatformDatabaseRouteRequiresDedicatedCapability(t *testing.T) {
 		c.Locals(authz.PrincipalLocalKey, authz.Principal{
 			AccountID: "101", SessionID: "1", SessionScope: authz.ScopePlatform,
 			PlatformAccess: true,
-			Platform:       authz.PermissionSet{Grants: []string{admin.PermissionDashboardRead}},
+			Platform:       authz.PermissionSet{Grants: []string{authz.PermissionDashboardRead}},
 		})
 		return c.Next()
 	})
@@ -46,7 +46,7 @@ func TestPlatformDatabaseRouteFailsClosedWhenDatabaseIsUnavailable(t *testing.T)
 		c.Locals(authz.PrincipalLocalKey, authz.Principal{
 			AccountID: "101", SessionID: "1", SessionScope: authz.ScopePlatform,
 			PlatformAccess: true,
-			Platform:       authz.PermissionSet{Grants: []string{admin.PermissionDatabaseRead}},
+			Platform:       authz.PermissionSet{Grants: []string{authz.PermissionAdminDatabaseRead}},
 		})
 		return c.Next()
 	})

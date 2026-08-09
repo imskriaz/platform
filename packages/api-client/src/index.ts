@@ -1,21 +1,8 @@
 import { useQuery, useMutation, useQueryClient, UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
-import {
-  ApiInfo,
-  User,
-  Space,
-  Member,
-  Post,
-  FormSubmission,
-  MemberProfile,
-  MemberProfileValueInput,
+import type {
   CreateUserFormValues,
   CreateSpaceFormValues,
   CreatePostFormValues,
-  AuthAccount,
-  RequestOtpResponse,
-  VerifyOtpInput,
-  VerifyOtpResponse,
-  AuthSession,
 } from './types';
 import type { components } from './generated/openapi';
 
@@ -26,8 +13,27 @@ export type {
   operations as OpenAPIOperations,
 } from './generated/openapi';
 
-// The generated OpenAPI contract is the single authority for the endpoints it
-// covers. These aliases keep call sites readable.
+// The generated OpenAPI contract is the single authority for every endpoint.
+// These aliases keep call sites readable.
+export type ApiInfo = components['schemas']['TenantContext'];
+export type Network = components['schemas']['Network'];
+export type TenantSite = components['schemas']['TenantSite'];
+export type User = components['schemas']['User'];
+export type Member = components['schemas']['Member'];
+export type Space = components['schemas']['Space'];
+export type Post = components['schemas']['Post'];
+export type FieldDef = components['schemas']['FieldDef'];
+export type FormSubmission = components['schemas']['FormSubmission'];
+export type MemberProfile = components['schemas']['MemberProfile'];
+export type MemberProfileField = components['schemas']['MemberProfileField'];
+export type MemberProfileValueInput = components['schemas']['MemberProfileValueInput'];
+export type MemberProfileUpdate = components['schemas']['MemberProfileUpdate'];
+export type ProfileVisibility = components['schemas']['MemberProfileField']['visibility'];
+export type AuthAccount = components['schemas']['AuthAccount'];
+export type RequestOtpResponse = components['schemas']['OtpRequestResult'];
+export type VerifyOtpInput = components['schemas']['OtpVerifyInput'];
+export type VerifyOtpResponse = components['schemas']['VerifyOtpResult'];
+export type AuthSession = components['schemas']['AuthSession'];
 export type PlatformDatabaseReport = components['schemas']['PlatformDatabaseReport'];
 export type AdminContext = components['schemas']['AdminContext'];
 export type AdminScopeInfo = components['schemas']['AdminScope'];
@@ -319,9 +325,9 @@ export function useMyProfile(options?: Omit<UseQueryOptions<MemberProfile, ApiEr
   });
 }
 
-export function useUpdateMyProfile(options?: UseMutationOptions<MemberProfile, ApiError, { values: MemberProfileValueInput[] }>) {
+export function useUpdateMyProfile(options?: UseMutationOptions<MemberProfile, ApiError, MemberProfileUpdate>) {
   const queryClient = useQueryClient();
-  return useMutation<MemberProfile, ApiError, { values: MemberProfileValueInput[] }>({
+  return useMutation<MemberProfile, ApiError, MemberProfileUpdate>({
     ...options,
     mutationFn: (input) =>
       fetchJson<MemberProfile>('/api/v1/me/profile', {
