@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node tools/platform.mjs start",
     "platform": "node tools/platform.mjs",
-    "dev": "turbo dev",
+    "dev": "node tools/platform.mjs dev",
     "build": "turbo build",
     "lint": "turbo lint",
     "check-types": "turbo check-types",

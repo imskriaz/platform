@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import net from 'node:net';
+import { request as httpRequest } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,7 @@ const binDirectory = path.join(stateRoot, 'bin');
 const logDirectory = path.join(stateRoot, 'logs');
 const statePath = path.join(stateRoot, 'processes.json');
 const fingerprintPath = path.join(stateRoot, 'go-build.fingerprint');
+const webFingerprintPath = path.join(stateRoot, 'web-build.fingerprint');
 const startLockPath = path.join(stateRoot, 'start.lock');
 
 function ensureStateDirectories() {
@@ -62,8 +64,8 @@ function runtimeEnvironment() {
   env.API_PORT ||= '8080';
   env.WEB_HOST ||= '127.0.0.1';
   env.WEB_PORT ||= '3000';
-  env.PROXY_PORT ||= '8088';
-  env.PROXY_ADDRESS ||= `http://127.0.0.1:${env.PROXY_PORT}`;
+  env.PROXY_PORT ||= '80';
+  env.PROXY_ADDRESS ||= `:${env.PROXY_PORT}`;
   env.API_UPSTREAM ||= `${env.API_HOST}:${env.API_PORT}`;
   env.WEB_UPSTREAM ||= `${env.WEB_HOST}:${env.WEB_PORT}`;
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
@@ -117,6 +119,14 @@ function run(command, args, options = {}) {
   return result.stdout || '';
 }
 
+function runPackageManager(args, options = {}) {
+  const corepackScript = path.join(path.dirname(process.execPath), 'node_modules', 'corepack', 'dist', 'corepack.js');
+  if (existsSync(corepackScript)) {
+    return run(process.execPath, [corepackScript, 'pnpm', ...args], options);
+  }
+  return run('corepack', ['pnpm', ...args], options);
+}
+
 function processLogPaths(name) {
   return {
     stdout: path.join(logDirectory, `${name}.log`),
@@ -124,9 +134,10 @@ function processLogPaths(name) {
   };
 }
 
-function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot) {
+function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot, identity = '') {
   const existing = state.processes[name];
-  if (existing && pidIsRunning(existing.pid)) return existing;
+  if (existing && pidIsRunning(existing.pid) && (!identity || existing.identity === identity)) return existing;
+  if (existing && pidIsRunning(existing.pid)) stopProcess(existing);
 
   ensureStateDirectories();
   const logs = processLogPaths(name);
@@ -144,7 +155,7 @@ function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot
   closeSync(stdout);
   closeSync(stderr);
 
-  const record = { pid: child.pid, command, args, startedAt: new Date().toISOString(), ...logs };
+  const record = { pid: child.pid, command, args, identity, startedAt: new Date().toISOString(), ...logs };
   state.processes[name] = record;
   saveState(state);
   return record;
@@ -219,7 +230,7 @@ async function waitFor(name, check, timeoutMs = 45_000) {
 
 function walkFiles(directory, matcher, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    if (['node_modules', '.git', '.next', '.turbo', 'coverage', 'dist'].includes(entry.name)) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) walkFiles(fullPath, matcher, files);
     else if (matcher(fullPath)) files.push(fullPath);
@@ -247,6 +258,109 @@ function goFingerprint() {
 
 function newestProductionGoSourceTime() {
   return Math.max(...productionGoFiles().map((file) => statSync(file).mtimeMs));
+}
+
+function productionWebFiles() {
+  const roots = [
+    path.join(repositoryRoot, 'apps', 'web'),
+    path.join(repositoryRoot, 'packages', 'api-client'),
+    path.join(repositoryRoot, 'packages', 'design-tokens'),
+    path.join(repositoryRoot, 'packages', 'ui'),
+  ];
+  const files = roots.flatMap((root) => walkFiles(root, (file) => !file.endsWith('.tsbuildinfo')));
+  for (const name of ['.env', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json']) {
+    const file = path.join(repositoryRoot, name);
+    if (existsSync(file)) files.push(file);
+  }
+  files.sort();
+  return files;
+}
+
+export function discoverStaticPageRoutes(appRoot = path.join(repositoryRoot, 'apps', 'web', 'src', 'app')) {
+  const routes = [];
+  for (const file of walkFiles(appRoot, (candidate) => path.basename(candidate) === 'page.tsx')) {
+    const relativeDirectory = path.relative(appRoot, path.dirname(file));
+    const segments = relativeDirectory === '' ? [] : relativeDirectory.split(path.sep);
+    if (segments.some((segment) => segment.startsWith('['))) continue;
+    const publicSegments = segments.filter((segment) => !segment.startsWith('(') && !segment.startsWith('@'));
+    routes.push(publicSegments.length === 0 ? '/' : `/${publicSegments.join('/')}`);
+  }
+  return [...new Set(routes)].sort();
+}
+
+function webFingerprint() {
+  const hash = createHash('sha256');
+  for (const file of productionWebFiles()) {
+    hash.update(path.relative(repositoryRoot, file));
+    hash.update(readFileSync(file));
+  }
+  return hash.digest('hex');
+}
+
+function ensureProductionWebBuild(env, profile, fingerprint) {
+  const buildIDPath = path.join(repositoryRoot, 'apps', 'web', '.next', 'BUILD_ID');
+  const stored = existsSync(webFingerprintPath) ? readFileSync(webFingerprintPath, 'utf8').trim() : '';
+  const expected = `production-v1:${fingerprint}`;
+  if (existsSync(buildIDPath) && stored === expected) return;
+
+  console.log('Building the production web application...');
+  const buildEnv = {
+    ...env,
+    NODE_OPTIONS: `--max-old-space-size=${profile.webMemoryMB}`,
+  };
+  runPackageManager(['--filter', 'web', 'build'], { env: buildEnv });
+  writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
+}
+
+function webProcessIdentity(mode, env, profile, fingerprint = '') {
+  return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, profile.webMemoryMB, fingerprint].join(':');
+}
+
+function stopOwnedProcessWhenIdentityChanges(state, name, identity) {
+  const existing = state.processes[name];
+  if (!existing || !pidIsRunning(existing.pid) || existing.identity === identity) return;
+  stopProcess(existing);
+  delete state.processes[name];
+  saveState(state);
+}
+
+async function warmDevelopmentRoutes(env) {
+  const routes = discoverStaticPageRoutes();
+  const started = Date.now();
+  for (const route of routes) {
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await new Promise((resolve, reject) => {
+          const request = httpRequest({
+            host: env.WEB_HOST,
+            port: Number(env.WEB_PORT),
+            path: route,
+            method: 'GET',
+            headers: { Host: 'localhost' },
+            signal: AbortSignal.timeout(30_000),
+          }, (response) => {
+            response.resume();
+            response.once('end', () => {
+              if ((response.statusCode ?? 500) >= 500) {
+                reject(new Error(`returned ${response.statusCode}`));
+                return;
+              }
+              resolve();
+            });
+          });
+          request.once('error', reject);
+          request.end();
+        });
+        lastError = undefined;
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (lastError) throw new Error(`could not prepare development route ${route}: ${lastError.message}`);
+  }
+  console.log(`Prepared ${routes.length} development routes in ${((Date.now() - started) / 1000).toFixed(1)}s.`);
 }
 
 function buildGoBinaries(env, profile) {
@@ -349,6 +463,10 @@ async function startDockerInfrastructure(env) {
 }
 
 async function ensureProxy(state, env, dockerAvailable) {
+  const configPath = path.join(repositoryRoot, 'infrastructure', 'proxy', 'Caddyfile');
+  const configHash = createHash('sha256').update(readFileSync(configPath)).digest('hex').slice(0, 16);
+  const identity = ['proxy', env.PROXY_ADDRESS, env.API_UPSTREAM, env.WEB_UPSTREAM, configHash].join(':');
+  stopOwnedProcessWhenIdentityChanges(state, 'proxy', identity);
   const proxyUrl = `http://127.0.0.1:${env.PROXY_PORT}/health`;
   if (await httpReady(proxyUrl, [200, 301, 302, 307, 308, 404])) return;
   if (dockerAvailable) {
@@ -357,7 +475,7 @@ async function ensureProxy(state, env, dockerAvailable) {
   } else {
     const caddy = nativeTool(env, 'caddy', 'caddy');
     if (!existsSync(caddy)) throw new Error(`Caddy executable not found at ${caddy}`);
-    startOwnedProcess(state, 'proxy', caddy, ['run', '--config', path.join(repositoryRoot, 'infrastructure', 'proxy', 'Caddyfile')], env);
+    startOwnedProcess(state, 'proxy', caddy, ['run', '--config', configPath], env, repositoryRoot, identity);
   }
   await waitFor('Caddy proxy', () => httpReady(proxyUrl, [200, 301, 302, 307, 308, 404]));
 }
@@ -397,17 +515,23 @@ function installUserCommands(env) {
   }
 }
 
-async function start() {
+async function start(command = 'start') {
   ensureStateDirectories();
   const env = runtimeEnvironment();
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
+  const webMode = command === 'dev' ? 'dev' : 'start';
+  const fingerprint = webMode === 'start' ? webFingerprint() : '';
+  const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
   env.PLATFORM_RESOURCE_PROFILE = profile.name;
   installUserCommands(env);
   const state = loadState();
   const dockerAvailable = commandExists('docker', env);
 
+  stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   console.log(`Resource profile: ${profile.name} (${profile.goBuildParallelism} Go build job, ${profile.webMemoryMB} MB web limit, ${profile.webBundler})`);
+  console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
   const { apiBinary, workerBinary } = buildGoBinaries(env, profile);
+  if (webMode === 'start') ensureProductionWebBuild(env, profile, fingerprint);
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed local services'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(state, env);
@@ -419,12 +543,13 @@ async function start() {
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'apps', 'web');
-    const launch = nextLaunchConfiguration('dev', env);
-    startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot);
+    const launch = nextLaunchConfiguration(webMode, env);
+    startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
   }
 
   await waitFor('API readiness', () => httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`), 60_000);
   await waitFor('Web server', () => tcpReady(env.WEB_HOST, env.WEB_PORT), 60_000);
+  if (webMode === 'dev') await warmDevelopmentRoutes(env);
   await ensureProxy(state, env, dockerAvailable);
 
   saveState(state);
@@ -499,17 +624,17 @@ async function doctor() {
 
 export function parseCommand(args) {
   const command = args[0] || 'start';
-  const allowed = new Set(['start', 'status', 'stop', 'logs', 'doctor']);
-  if (!allowed.has(command)) throw new Error(`Unknown command "${command}". Use start, status, stop, logs, or doctor.`);
+  const allowed = new Set(['start', 'dev', 'status', 'stop', 'logs', 'doctor']);
+  if (!allowed.has(command)) throw new Error(`Unknown command "${command}". Use start, dev, status, stop, logs, or doctor.`);
   return command;
 }
 
 async function main() {
   const command = parseCommand(process.argv.slice(2));
-  if (command === 'start') {
+  if (command === 'start' || command === 'dev') {
     const release = acquireStartLock();
     try {
-      await start();
+      await start(command);
     } finally {
       release();
     }

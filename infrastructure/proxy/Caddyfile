@@ -1,7 +1,6 @@
-# AlumniCommons local-dev reverse proxy (brand=alumnicommons).
-# dnsmasq resolves *.localhost -> 127.0.0.1. The public port and internal
-# upstreams are provided by Compose environment variables. The normal local
-# entrypoint is Next.js on :80; this proxy is exposed separately when enabled.
+# AlumniCommons public reverse proxy (brand=alumnicommons).
+# Caddy is the only browser entrypoint. API traffic reaches Go directly while
+# page traffic reaches the internal Next.js development or production server.
 {
 	admin off
 }
@@ -12,10 +11,12 @@
 	@api path /api/* /health /ready /metrics
 	reverse_proxy @api {$API_UPSTREAM} {
 		header_up Host {host}
+		header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
 	}
 
-	# Everything else -> Next.js dev server.
+	# Everything else -> the internal Next.js development or production server.
 	reverse_proxy {$WEB_UPSTREAM} {
 		header_up Host {host}
+		header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
 	}
 }

@@ -10,14 +10,14 @@ status: draft
 
 ## Runtime ports and entrypoint
 
-AlumniCommons exposes one normal public HTTP entrypoint. Platform admin, Network
-admin, Site admin, member, and public website routes all share the Next.js
-listener and its API rewrites.
+AlumniCommons exposes one public Caddy entrypoint. Platform admin, Network admin,
+Site admin, member, and public website page routes reach the internal Next.js
+listener; `/api/*` reaches Go directly without passing through Next.js.
 
 | Environment key | Default | Responsibility |
 |---|---:|---|
-| `WEB_HOST` | `127.0.0.1` | Development web bind address |
-| `WEB_PORT` | `3000` | Website plus Platform, Network, and Site admin listener; local `.env` may select another free loopback port |
+| `WEB_HOST` | `127.0.0.1` | Internal Next.js bind address |
+| `WEB_PORT` | `3000` | Internal Next.js listener |
 | `API_HOST` | `127.0.0.1` | Development API bind address |
 | `API_PORT` | `8080` | Internal Go API listener |
 | `DB_ADMIN_USER` | `alumnicommons_bootstrap` | Schema owner used only for initialization and migrations |
@@ -26,24 +26,25 @@ listener and its API rewrites.
 | `MIGRATION_DATABASE_URL` | required for migration jobs | Separate bootstrap connection URL |
 | `WEB_UPSTREAM` | `127.0.0.1:3000` | Native Caddy web target; Compose supplies its container-specific value |
 | `API_UPSTREAM` | `127.0.0.1:8080` | Native Caddy API target; Compose supplies its container-specific value |
-| `PROXY_ADDRESS` | `http://127.0.0.1:8088` | Native Caddy listener |
-| `PROXY_PORT` | `8088` | Proxy health and browser entrypoint |
+| `PROXY_ADDRESS` | `:80` | Native Caddy browser entrypoint for every tenant Host |
+| `PROXY_PORT` | `80` | Proxy health and browser entrypoint |
 | `PLATFORM_RESOURCE_PROFILE` | `auto` | `auto`, `constrained`, or `balanced`; controls Go build concurrency, Next.js bundler, and web memory ceiling |
 
 Copy `.env.example` to `.env`, replace every placeholder secret, install
-dependencies, then run `npm start`. That command is the only local stack startup
-authority and installs the equivalent user-level `platform` shortcut. Browser
-clients use the reported web or proxy origin so cookies, capability context,
-previews, and API calls remain same-origin. The API accepts a
+dependencies, then run `npm start` for production behavior or `npm run dev` for
+Turbopack and Fast Refresh. Both commands use the same `platform` launcher,
+which is the only local stack startup authority and installs the equivalent
+user-level shortcut. Browser clients always use the Caddy origin so cookies,
+capability context, previews, and API calls remain same-origin. The API accepts a
 cross-origin request only when its origin hostname is an active `site_domain`;
-there is no environment-managed origin allowlist. The optional Caddy proxy runs
-on its own host port and must not compete with the web listener.
+there is no environment-managed origin allowlist.
 
 ## Local stack commands
 
 | Command | Behavior |
 |---|---|
-| `npm start` / `platform` | Idempotently start or verify the complete stack and wait for readiness |
+| `npm start` / `platform` | Start or verify the fingerprinted production stack with `next start` |
+| `npm run dev` / `platform dev` | Start or verify the development stack with Turbopack and Fast Refresh |
 | `platform status` | Report every dependency and launcher-owned process |
 | `platform logs` | Print the user-local log directory and service log paths |
 | `platform stop` | Stop only launcher-owned processes; external database/cache services remain untouched |
@@ -51,18 +52,21 @@ on its own host port and must not compete with the web listener.
 
 Runtime state, logs, generated executables, and shims live under the current
 user's local application-data directory and are never written to the repository.
-API and worker builds are fingerprinted, stable-path binaries; unchanged startup
-does not invoke the Go compiler. Test-only Go edits do not invalidate production
-binaries. The constrained profile uses one Go build job and refuses a required
-compile when less than 1280 MB is free, returning an actionable diagnosis rather
-than pushing Windows into sustained paging. The launcher tracks the actual
-Next.js server PID and checks its listener directly; it does not compile an
-application page during `start` or `status`.
+API and worker builds are fingerprinted, stable-path binaries. Production web
+builds are also fingerprinted, so unchanged startup invokes neither the Go nor
+Next.js compiler. Test-only Go edits do not invalidate production binaries. The
+constrained profile uses one Go build job and refuses a required Go compile when
+less than 1280 MB is free, returning an actionable diagnosis rather than pushing
+Windows into sustained paging. The launcher tracks the actual Next.js server PID
+and switches it cleanly when moving between `start` and `dev`.
+Before `platform dev` reports readiness, it derives static page routes from the
+App Router source tree and prepares them sequentially; no duplicate route list
+is maintained in launcher configuration.
 
 `auto` selects `constrained` on hosts with at most 10 GiB RAM or four logical
-CPUs. That profile caps Next.js at 640 MB and selects Webpack, whose JavaScript
-heap is enforceable on a small Windows host. `balanced` uses Turbopack, up to four
-Go build jobs, and a 1536 MB web heap. Resource-profile settings are defined once
+CPUs. That profile caps Next.js at 1024 MB and uses Turbopack for incremental,
+filesystem-cached development. `balanced` uses Turbopack, up to four Go build
+jobs, and a 1536 MB web heap. Resource-profile settings are defined once
 in `tools/resource-profile.mjs` and shared by the launcher and direct web scripts.
 
 ## Local development topologies
@@ -93,13 +97,12 @@ where the canonical component has no Windows build:
 - Upstreams and listeners are loopback addresses in `.env`.
 - Tenant domains: real hostnames (`myn.tecnaa.org`, `new.tecnaa.org`,
   `myn.atebd.com`, `new.atebd.com`) resolve publicly through Cloudflare and reach
-  the web listener via a `cloudflared` tunnel; `localhost` maps to the platform
+  the Caddy listener via a `cloudflared` tunnel; `localhost` maps to the platform
   landing site for local browsing. Tenant identity always comes from the
   verified request Host and path (one indexed longest-prefix `site_domain` lookup per request — no
   sync jobs, scales to hundreds of networks).
-- The dev web listener proxies `/api/v1/*` through a Host-preserving route
-  handler (`apps/web/src/app/api/v1/[[...path]]/route.ts`) and allows the real
-  tenant origins via `allowedDevOrigins`.
+- Caddy preserves the Host and routes `/api/*` straight to Go. Next.js accepts
+  the real tenant origins during development through `allowedDevOrigins`.
 - Loopback `trust` authentication is a dev-machine-only convenience; `.env`
   still carries real passwords so connection strings match non-local
   environments.

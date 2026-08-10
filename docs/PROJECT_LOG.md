@@ -27,10 +27,10 @@ Repo: `D:\platform`  •  Backing data root: `D:\tools\data`  •  Tooling: `D:\
 - PostgreSQL **18.4** native (service `GAPPostgreSQL18`, data `D:\PostgreSQL\data`, loopback `trust` auth — dev machine only). Database `alumnicommons_platform`; executable migrations **00001–00008** applied; verified runtime contains 45 application tables plus the Goose ledger, 3 Networks, 5 Sites, and 8 Site address rows.
 - Roles per the compose contract: `alumnicommons_bootstrap` (superuser, migrations only), `alumnicommons` (runtime login, member of `app_runtime`).
 - Cache: **Memurai Developer 4.1.2** on :6379 (Valkey has no Windows build; legacy Redis 3.0.504 removed). Data dir `D:\tools\data\valkey`.
-- MinIO (:9000 API, :9001 console), Centrifugo **5.4.9** (:8000), Caddy **2.11.4** (:8088, `local_certs`, multi-tenant `*.localhost`) run as host processes.
+- MinIO (:9000 API, :9001 console), Centrifugo **5.4.9** (:8000), and Caddy **2.11.4** (:80 browser entrypoint) run as host processes.
 - Tenant DNS: hosts-file entries (`site1.net1.localhost`, `alpha.localhost`, `beta.localhost`) replace the dnsmasq container.
 - PostGIS: **skipped by decision** — no application code uses it; the app database needs only `pg_trgm`. The elevated phase installs it add-only when re-run without `-SkipPostGIS`.
-- Stack authority: repository `npm start`; user-level `platform` command for start/status/stop/logs/doctor. Runtime state and stable Go binaries live in `%LOCALAPPDATA%\AlumniCommons`.
+- Stack authority: the `platform` launcher; `npm start`/`platform` runs the fingerprinted production web build and `npm run dev`/`platform dev` runs Turbopack with Fast Refresh. Runtime state, build fingerprints, and stable Go binaries live in `%LOCALAPPDATA%\AlumniCommons`.
 - Toolchain: `go1.26.5`, `node v24.18.0`, `pnpm 11.20.0`; host `psql` at `D:\PostgreSQL\18\bin\psql.exe`.
 - Historical: sections 1–5 up to W04 describe the earlier Docker-based bootstrap (`D:\Tools\platform`, UUID schema, Next 15); superseded by the dockerless stack, the BIGINT schema, and W05.
 
@@ -137,24 +137,17 @@ quoted in W04 belong to the historical Docker-era schema.
   `new.atebd.com` (public). "n is for new" — legacy sites live elsewhere.
   AlumniCommons gets its own platform domain (platform admin + landing only);
   local fallback `localhost` → site 31.
-- **Session model constraint** (for the auth build): one platform-global
-  account/session; logging in on `myn.tecnaa.org` must carry to `new.tecnaa.org`
-  by scoping the session cookie to the network's registrable domain. No sync
-  jobs or cross-network replication — tenant resolution is one indexed
-  `site_domain` lookup per request and scales to hundreds of networks.
+- **Historical session constraint (superseded 2026-08-10)**: the early design
+  proposed registrable-domain cookies. The implemented authority uses global
+  Account sessions plus destination-bound cross-domain SSO tickets.
 - Fake demo networks/sites removed; `seed.sql` rewritten with the real structure
   (networks 1 TECNAA / 2 ATEB / 3 AlumniCommons; sites 11/12, 21/22, 31);
   `seed_local_domains.sql` maps the real hostnames. DB recreated, migrated
   (v11), reseeded; verified via the `:80` proxy and the live Cloudflare chain
   (`https://myn.atebd.com/api/v1/info` → ATEB Member Area).
-- Web fixes: `/api/v1/*` proxied by a Host-preserving route handler
-  (`apps/web/src/app/api/v1/[[...path]]/route.ts`; undici `fetch` overrides Host,
-  so `node:http` is used); `next.config` rewrite removed; `allowedDevOrigins`
-  covers the real domains (dev origin protection was 403-ing chunks + HMR
-  through the tunnel); `/members` → `/directory` and `/settings` →
-  `/settings/profile` index redirects; api-client server base URL from env.
-- Caddy: `auto_https disable_redirects` so `:80` belongs solely to the web
-  listener.
+- Historical web proxy (superseded 2026-08-10): `/api/v1/*` initially passed
+  through Next.js. Caddy now owns port 80 and routes API requests directly to
+  Go; `allowedDevOrigins` continues to cover real domains for Fast Refresh.
 - Tooling: detached-spawn launchers (`_lib.ps1`, `start-infra.ps1`,
   `start-app.ps1`) so processes survive the invoking shell.
 - Status: ✅ Done.

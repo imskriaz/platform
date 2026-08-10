@@ -19,8 +19,8 @@ export function resolveResourceProfile(requested = 'auto', system = {}) {
       goBuildParallelism: 1,
       goMaxProcs: Math.max(1, Math.min(2, logicalCPUs)),
       minimumBuildMemoryBytes: 1280 * 1024 ** 2,
-      webBundler: 'webpack',
-      webMemoryMB: 640,
+      webBundler: 'turbopack',
+      webMemoryMB: 1024,
     };
   }
 

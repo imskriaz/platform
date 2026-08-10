@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseCommand, parseEnv } from './platform.mjs';
+import { discoverStaticPageRoutes, parseCommand, parseEnv } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
 import { nextLaunchConfiguration } from '../apps/web/scripts/run-next.mjs';
 
@@ -15,7 +15,7 @@ test('parseEnv reads values without exposing comments or quotes', () => {
 
 test('parseCommand defaults to start and accepts the public commands', () => {
   assert.equal(parseCommand([]), 'start');
-  for (const command of ['start', 'status', 'stop', 'logs', 'doctor']) {
+  for (const command of ['start', 'dev', 'status', 'stop', 'logs', 'doctor']) {
     assert.equal(parseCommand([command]), command);
   }
 });
@@ -28,14 +28,30 @@ test('resource profile protects small development machines', () => {
   const profile = resolveResourceProfile('auto', { totalMemoryBytes: 8 * 1024 ** 3, logicalCPUs: 4 });
   assert.equal(profile.name, 'constrained');
   assert.equal(profile.goBuildParallelism, 1);
-  assert.equal(profile.webBundler, 'webpack');
-  assert.equal(profile.webMemoryMB, 640);
+  assert.equal(profile.webBundler, 'turbopack');
+  assert.equal(profile.webMemoryMB, 1024);
 });
 
-test('Next launch uses the shared constrained resource profile', () => {
+test('Next development uses Turbopack with the constrained memory ceiling', () => {
   const launch = nextLaunchConfiguration('dev', {
     PLATFORM_RESOURCE_PROFILE: 'constrained', WEB_HOST: '127.0.0.1', WEB_PORT: '3000',
   });
-  assert.ok(launch.args.includes('--webpack'));
-  assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=640');
+  assert.ok(launch.args.includes('--turbopack'));
+  assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=1024');
+});
+
+test('Next production launch never enables a development bundler', () => {
+  const launch = nextLaunchConfiguration('start', {
+    PLATFORM_RESOURCE_PROFILE: 'constrained', WEB_HOST: '127.0.0.1', WEB_PORT: '3000',
+  });
+  assert.ok(launch.args.includes('start'));
+  assert.ok(!launch.args.includes('--turbopack'));
+  assert.ok(!launch.args.includes('--webpack'));
+});
+
+test('development route preparation derives static pages from the App Router', () => {
+  const routes = discoverStaticPageRoutes();
+  assert.ok(routes.includes('/'));
+  assert.ok(routes.includes('/admin/database'));
+  assert.ok(!routes.some((route) => route.includes('[')));
 });

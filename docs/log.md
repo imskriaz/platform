@@ -1,5 +1,11 @@
 # AlumniCommons Knowledge Bundle Log
 
+## 2026-08-10 — Fast Development and Direct API Routing
+
+* **Runtime modes**: `platform dev` uses Turbopack and Fast Refresh; `platform start` uses a fingerprinted production build through `next start`, so shared-domain navigation never performs development compilation.
+* **Public routing**: Caddy owns port 80, sends `/api/*` directly to Go, and sends page traffic to the internal Next.js listener on port 3000. The duplicate Next.js API proxy was removed.
+* **Constrained hosts**: The 8 GiB profile retains single-job Go builds while raising the web heap ceiling to 1024 MB; Turbopack's incremental filesystem cache replaces forced webpack compilation.
+
 ## 2026-08-10 — WordPress-Style Tenancy and Central Login
 
 * **Site addressing**: Site Address is one free-text hostname plus optional path. Resolution uses an indexed exact-host/ancestor-prefix lookup, so subdomains, custom domains, and subdirectories share one routing authority.

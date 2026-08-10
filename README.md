@@ -71,11 +71,15 @@ cp .env.example .env
 # Install dependencies
 corepack pnpm install --frozen-lockfile
 
-# Start or verify the complete stack
+# Start the compiled production stack
 npm start
 
 # The installer adds this equivalent shortcut to the current-user PATH
 platform
+
+# Start the complete development stack with Turbopack and Fast Refresh
+npm run dev
+# Equivalent: platform dev
 
 # Operations
 platform status
@@ -84,24 +88,24 @@ platform stop
 platform doctor
 ```
 
-`npm start` is the only stack startup authority. It reuses healthy database and
-cache listeners, starts missing infrastructure, builds stable API/worker
-binaries only when Go sources change, and waits for every readiness check.
+The `platform` launcher is the only stack startup authority. `npm start` runs a
+fingerprinted production build through `next start`; `npm run dev` runs the same
+infrastructure through Turbopack with Fast Refresh and prepares every static App
+Router page before reporting readiness. Both reuse healthy database
+and cache listeners, build stable API/worker binaries only when Go sources
+change, and wait for every readiness check.
 Development listeners bind to loopback by default, so Windows does not request
 firewall elevation for changing temporary executables.
 
 The default `auto` resource profile detects small development machines. On an
-8 GB / 4-thread PC it uses one Go build job, limits the web process to 640 MB,
-and runs Next.js with Webpack. Startup checks the web listener without compiling
-the first page, so the command remains responsive. Use
+8 GB / 4-thread PC it uses one Go build job, limits the web process to 1024 MB,
+and runs Next.js development with Turbopack. Use
 `PLATFORM_RESOURCE_PROFILE=balanced` only on a machine with more memory and CPU.
 
-A Host-preserving Next.js route handler
-(`apps/web/src/app/api/v1/[[...path]]/route.ts`) proxies `/api/v1/*` to the
-internal API listener, keeping the original Host so the API resolves the
-tenant from the verified request hostname. Browser origins are accepted only
-when their hostname is an active database-backed Site domain; there is no
-separate static origin allowlist.
+Caddy owns the browser entrypoint. It routes `/api/*` directly to Go and page
+requests to the internal Next.js listener while preserving the verified Host
+used for tenant resolution. Browser origins are accepted only when their
+hostname is an active database-backed Site domain.
 
 The launcher selects Docker Compose when available and the installed native
 Windows services otherwise; both are controlled through the same command.
