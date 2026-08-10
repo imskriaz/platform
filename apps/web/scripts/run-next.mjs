@@ -10,6 +10,7 @@ const nextBin = require.resolve('next/dist/bin/next');
 export function nextLaunchConfiguration(modeInput = 'dev', environment = process.env) {
   const mode = modeInput === 'start' ? 'start' : 'dev';
   const profile = resolveResourceProfile(environment.PLATFORM_RESOURCE_PROFILE || 'auto');
+  const memoryMB = mode === 'start' ? profile.webRuntimeMemoryMB : profile.webDevelopmentMemoryMB;
   const args = [nextBin, mode, '-p', environment.WEB_PORT || '3000', '-H', environment.WEB_HOST || '127.0.0.1'];
   if (mode === 'dev') args.push(`--${profile.webBundler}`);
   return {
@@ -17,7 +18,7 @@ export function nextLaunchConfiguration(modeInput = 'dev', environment = process
     env: {
       ...environment,
       NEXT_DIST_DIR: mode === 'dev' ? '.next-dev' : '.next',
-      NODE_OPTIONS: `--max-old-space-size=${profile.webMemoryMB}`,
+      NODE_OPTIONS: `--max-old-space-size=${memoryMB}`,
       PLATFORM_RESOURCE_PROFILE: profile.name,
     },
   };

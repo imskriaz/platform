@@ -1,245 +1,880 @@
 'use client';
 
-import { FormEvent, useMemo, useState } from 'react';
-import { CheckCircle2, Globe2, Link2, Network, Pencil, Plus, Search, ShieldCheck, X } from 'lucide-react';
+import { useState } from 'react';
 import {
+  type PlatformSite,
+  type UpdateSiteInput,
   useCreatePlatformNetwork,
   useCreatePlatformSite,
   usePlatformNetworks,
   usePlatformSites,
   useSetNetworkPrimarySite,
   useUpdatePlatformSite,
-  type PlatformNetwork,
-  type PlatformSite,
 } from '@alumnicommons/api-client';
-import { Button, EmptyState, ErrorState, LoadingState, cn } from '@alumnicommons/ui';
+import { Button, ErrorState, Input } from '@alumnicommons/ui';
+import { AdminPageHeader } from './AdminPageHeader';
+import { AdminScreenMeta } from './AdminScreenMeta';
 
-const defaultNetworkForm = {
-  name: '', slug: '', admin_email: '', default_locale: 'en', default_timezone: 'UTC',
+const initialNetworkInput = {
+  name: '',
+  slug: '',
+  default_locale: 'en',
+  default_timezone: 'UTC',
 };
 
-const defaultSiteForm = {
-  network_id: '', name: '', slug: '', site_address: '', admin_email: '',
-  default_locale: 'en', status: 'active' as 'active' | 'suspended', make_primary: false,
+const initialSiteInput = {
+  network_id: '',
+  name: '',
+  slug: '',
+  hostname: '',
+  path_prefix: '/',
+  default_locale: 'en',
+  primary: false,
 };
 
 export function PlatformNetworksWorkspace() {
-  const networks = usePlatformNetworks();
-  const sites = usePlatformSites();
-  const primaryMutation = useSetNetworkPrimarySite();
-  const createMutation = useCreatePlatformNetwork();
-  const [query, setQuery] = useState('');
-  const [pending, setPending] = useState<{ network: PlatformNetwork; siteId: string | null }>();
-  const [success, setSuccess] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState(defaultNetworkForm);
+  const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(50);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const networks = usePlatformNetworks({ limit: pageSize, offset, search });
+  const sites = usePlatformSites({ limit: 200, offset: 0 });
+  const createNetwork = useCreatePlatformNetwork();
+  const setPrimarySite = useSetNetworkPrimarySite();
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [networkInput, setNetworkInput] = useState(initialNetworkInput);
+  const [notice, setNotice] = useState('');
 
-  const items = useMemo(() => (networks.data?.items ?? []).filter((network) =>
-    `${network.name} ${network.slug} ${network.primary_address ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())), [networks.data, query]);
-
-  if (networks.isLoading || sites.isLoading) return <Workspace><LoadingState message="Loading Networks and Sites…" /></Workspace>;
-  if (networks.error || sites.error || !networks.data || !sites.data) {
-    return <Workspace><ErrorState title="Networks unavailable" error={networks.error ?? sites.error} onRetry={() => { networks.refetch(); sites.refetch(); }} /></Workspace>;
-  }
-
-  const submitPrimary = () => {
-    if (!pending) return;
-    primaryMutation.mutate(
-      { networkId: pending.network.id, siteId: pending.siteId },
-      {
-        onSuccess: () => {
-          setSuccess(pending.siteId === null
-            ? `${pending.network.name} now uses public website surfaces only.`
-            : `${pending.network.name}'s member Site was updated.`);
-          setPending(undefined);
-        },
-      },
+  if (networks.error || sites.error) {
+    return (
+      <Workspace
+        title="Networks"
+        description="Manage network records and their primary sites."
+        action={null}
+      >
+        <ErrorState
+          title="Networks unavailable"
+          error={networks.error ?? sites.error}
+          onRetry={() => {
+            networks.refetch();
+            sites.refetch();
+          }}
+        />
+      </Workspace>
     );
-  };
-
-  const submitNetwork = (event: FormEvent) => {
-    event.preventDefault();
-    createMutation.mutate(form, {
-      onSuccess: () => {
-        setAdding(false);
-        setForm(defaultNetworkForm);
-        setSuccess(`${form.name} was created.`);
-      },
-    });
-  };
+  }
 
   return (
     <Workspace
-      eyebrow="Platform · Tenancy"
       title="Networks"
-      description="Create Networks and choose the primary member Site for each one. Other Sites remain public websites."
-      action={<Button size="sm" onClick={() => setAdding(true)}><Plus size={14} className="mr-1.5" />New Network</Button>}
+      description="Manage network records and their primary sites."
+      help="Networks isolate users, Sites, content, and configuration. Select one primary Site for each Network; that Site is used by the toolbar Network switcher."
+      screenOptions={
+        <PageSizeOption
+          label="Networks per page"
+          value={pageSize}
+          onChange={(value) => {
+            setPageSize(value);
+            setOffset(0);
+          }}
+        />
+      }
+      action={
+        <Button onClick={() => setIsCreateOpen((current) => !current)}>
+          {isCreateOpen ? 'Close form' : 'New network'}
+        </Button>
+      }
     >
-      {success && <Notice message={success} onClose={() => setSuccess('')} />}
-      {adding && (
-        <ProvisioningPanel title="Add New Network" description="Create the Network and assign its first administrator." onClose={() => setAdding(false)}>
-          <form onSubmit={submitNetwork} className="space-y-5">
-            <FormGrid>
-              <Field label="Network Name" required><input required maxLength={160} value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value, slug: value.slug || slugify(event.target.value) }))} className={inputClass} /></Field>
-              <Field label="Network Slug" hint="Lowercase words separated by hyphens." required><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={100} value={form.slug} onChange={(event) => setForm((value) => ({ ...value, slug: event.target.value.toLowerCase() }))} className={inputClass} /></Field>
-              <Field label="Network Admin Email" hint="An existing account is assigned, or a new account is created." required><input required type="email" maxLength={255} value={form.admin_email} onChange={(event) => setForm((value) => ({ ...value, admin_email: event.target.value }))} className={inputClass} /></Field>
-              <Field label="Default Language"><input maxLength={20} value={form.default_locale} onChange={(event) => setForm((value) => ({ ...value, default_locale: event.target.value }))} className={inputClass} /></Field>
-              <Field label="Default Timezone"><input maxLength={64} value={form.default_timezone} onChange={(event) => setForm((value) => ({ ...value, default_timezone: event.target.value }))} className={inputClass} /></Field>
-            </FormGrid>
-            <MutationActions pending={createMutation.isPending} error={createMutation.error?.message} submitLabel="Add Network" onCancel={() => setAdding(false)} />
-          </form>
-        </ProvisioningPanel>
+      {notice && <AdminNotice message={notice} onDismiss={() => setNotice('')} />}
+      {isCreateOpen && (
+        <form
+          className="mb-6 grid gap-4 border border-[var(--border-strong)] bg-white p-5 shadow-sm md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createNetwork.mutate(networkInput, {
+              onSuccess: () => {
+                setNotice(`Network “${networkInput.name}” created.`);
+                setIsCreateOpen(false);
+                setNetworkInput(initialNetworkInput);
+              },
+            });
+          }}
+        >
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Name
+            <Input
+              disabled={createNetwork.isPending}
+              required
+              value={networkInput.name}
+              onChange={(event) =>
+                setNetworkInput((current) => ({
+                  ...current,
+                  name: event.target.value,
+                  slug: current.slug || slugify(event.target.value),
+                }))
+              }
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Slug
+            <Input
+              disabled={createNetwork.isPending}
+              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+              required
+              value={networkInput.slug}
+              onChange={(event) =>
+                setNetworkInput((current) => ({
+                  ...current,
+                  slug: event.target.value.toLowerCase(),
+                }))
+              }
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Timezone
+            <Input
+              disabled={createNetwork.isPending}
+              required
+              value={networkInput.default_timezone}
+              onChange={(event) =>
+                setNetworkInput((current) => ({
+                  ...current,
+                  default_timezone: event.target.value,
+                }))
+              }
+            />
+          </label>
+          <div className="flex items-end">
+            <Button disabled={createNetwork.isPending} type="submit">
+              {createNetwork.isPending ? 'Creating…' : 'Create network'}
+            </Button>
+          </div>
+          {createNetwork.error && (
+            <p className="text-sm text-red-700 md:col-span-2" role="alert">
+              {createNetwork.error.message}
+            </p>
+          )}
+        </form>
       )}
 
-      <ListToolbar query={query} setQuery={setQuery} placeholder="Search Networks" summary={`${networks.data.page.total} Networks · ${sites.data.page.total} Sites`} />
-      {items.length === 0 ? (
-        <EmptyState title="No Networks found" description={query ? 'Clear the search to see all Networks.' : 'Use New Network to create the first Network.'} />
+      {setPrimarySite.error && (
+        <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+          {setPrimarySite.error.message}
+        </p>
+      )}
+
+      <ListTableControls
+        label="Networks"
+        searchInput={searchInput}
+        total={networks.data?.page.total}
+        onSearchInputChange={setSearchInput}
+        onSearch={() => {
+          setSearch(searchInput.trim());
+          setOffset(0);
+        }}
+      />
+
+      {networks.isLoading || sites.isLoading ? (
+        <LoadingState message="Loading networks…" />
+      ) : networks.data?.items.length === 0 ? (
+        <EmptyState title="No networks" description="Create the first network to get started." />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className={tableHeadClass}><tr><th className="px-5 py-3">Network</th><th className="px-5 py-3">Sites</th><th className="px-5 py-3">Member Site</th><th className="px-5 py-3">Site Address</th><th className="px-5 py-3 text-right">Primary Site</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((network) => {
-                  const candidates = sites.data.items.filter((site) => site.network_id === network.id && site.status === 'active');
-                  return (
-                    <tr key={network.id} className="align-middle hover:bg-slate-50/70">
-                      <td className="px-5 py-4"><p className="font-semibold text-slate-900">{network.name}</p><p className="mt-1 text-xs text-slate-500">/{network.slug} · {network.status}</p></td>
-                      <td className="px-5 py-4 text-slate-600">{network.site_count}</td>
-                      <td className="px-5 py-4">{network.primary_site_name ? <SurfaceBadge surface="member" label={network.primary_site_name} /> : <SurfaceBadge surface="website" label="Website only" />}</td>
-                      <td className="px-5 py-4 font-mono text-xs text-slate-500">{network.primary_address || '—'}</td>
-                      <td className="px-5 py-4 text-right">
-                        <label className="sr-only" htmlFor={`primary-${network.id}`}>Primary Site for {network.name}</label>
-                        <select id={`primary-${network.id}`} value={network.primary_site_id ?? ''} onChange={(event) => setPending({ network, siteId: event.target.value || null })} className={`${inputClass} max-w-[240px] text-xs`}>
-                          <option value="">No member Site</option>
-                          {candidates.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
-                        </select>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <>
+          <div className="grid gap-3 md:hidden">
+            {networks.data?.items.map((network) => (
+              <article key={network.id} className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">{network.name}</h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">/{network.slug}</p>
+                <div className="mt-2 flex gap-3 text-xs">
+                  {network.primary_hostname ? (
+                    <a href={siteURL(network.primary_hostname, network.primary_path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                      Visit primary Site
+                    </a>
+                  ) : (
+                    <span className="text-[var(--text-muted)]">No primary Site</span>
+                  )}
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <dt className="text-[var(--text-secondary)]">Sites</dt>
+                    <dd className="mt-0.5 font-semibold">{network.site_count}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[var(--text-secondary)]">Active users</dt>
+                    <dd className="mt-0.5 font-semibold">{network.active_user_count}</dd>
+                  </div>
+                </dl>
+                <label className="mt-3 grid gap-1 text-xs font-medium text-[var(--text-secondary)]">
+                  Primary Site
+                  <select
+                    className="min-h-11 border border-[var(--border-strong)] bg-white px-3 text-sm"
+                    disabled={setPrimarySite.isPending}
+                    value={network.primary_site_id ?? ''}
+                    onChange={(event) => {
+                      const siteId = event.target.value || null;
+                      setPrimarySite.mutate(
+                        { networkId: network.id, siteId },
+                        { onSuccess: () => setNotice(`Primary Site updated for ${network.name}.`) },
+                      );
+                    }}
+                  >
+                    <option value="">None</option>
+                    {sites.data?.items
+                      .filter((site) => site.network_id === network.id)
+                      .map((site) => (
+                        <option key={site.id} value={site.id}>
+                          {site.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </article>
+            ))}
           </div>
-        </div>
+          <div className="hidden overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm md:block">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <caption className="sr-only">Networks and their primary Sites</caption>
+            <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-3 py-2" scope="col">Network</th>
+                <th className="px-3 py-2" scope="col">Sites</th>
+                <th className="px-3 py-2" scope="col">Users</th>
+                <th className="px-3 py-2" scope="col">Primary Site</th>
+              </tr>
+            </thead>
+            <tbody>
+              {networks.data?.items.map((network) => (
+                <tr key={network.id} className="border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
+                  <td className="px-4 py-3">
+                    <strong className="text-slate-900">{network.name}</strong>
+                    <p className="text-xs text-slate-500">/{network.slug}</p>
+                    <div className="mt-1 flex gap-2 text-xs">
+                      {network.primary_hostname ? (
+                        <a href={siteURL(network.primary_hostname, network.primary_path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                          Visit
+                        </a>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">No primary Site</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">{network.site_count}</td>
+                  <td className="px-4 py-3">{network.active_user_count}</td>
+                  <td className="px-4 py-3">
+                    <select
+                      aria-label={`Primary site for ${network.name}`}
+                      className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
+                      disabled={setPrimarySite.isPending}
+                      value={network.primary_site_id ?? ''}
+                      onChange={(event) => {
+                        const siteId = event.target.value || null;
+                        setPrimarySite.mutate(
+                          { networkId: network.id, siteId },
+                          { onSuccess: () => setNotice(`Primary Site updated for ${network.name}.`) },
+                        );
+                      }}
+                    >
+                      <option value="">None</option>
+                      {sites.data?.items
+                        .filter((site) => site.network_id === network.id)
+                        .map((site) => (
+                          <option key={site.id} value={site.id}>
+                            {site.name}
+                          </option>
+                        ))}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </>
       )}
-
-      {pending && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="primary-site-title">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-amber-50 text-amber-700"><ShieldCheck size={21} /></span>
-            <h2 id="primary-site-title" className="mt-4 text-lg font-bold text-slate-950">Confirm product role change</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{pending.siteId === null ? `All Sites in ${pending.network.name} will render as public websites.` : `${sites.data.items.find((site) => site.id === pending.siteId)?.name ?? 'The selected Site'} will render the member product. Every other Site in ${pending.network.name} will render as a public website.`}</p>
-            {primaryMutation.error && <p className={errorClass} role="alert">{primaryMutation.error.message}</p>}
-            <div className="mt-6 flex justify-end gap-2"><Button variant="outline" onClick={() => setPending(undefined)} disabled={primaryMutation.isPending}>Cancel</Button><Button onClick={submitPrimary} disabled={primaryMutation.isPending}>{primaryMutation.isPending ? 'Applying…' : 'Apply role change'}</Button></div>
-          </div>
-        </div>
+      {networks.data && (
+        <ListPagination
+          label="Networks"
+          limit={networks.data.page.limit}
+          offset={networks.data.page.offset}
+          total={networks.data.page.total}
+          onOffsetChange={setOffset}
+        />
       )}
     </Workspace>
   );
 }
 
 export function PlatformSitesWorkspace() {
-  const sites = usePlatformSites();
-  const networks = usePlatformNetworks();
-  const createMutation = useCreatePlatformSite();
-  const updateMutation = useUpdatePlatformSite();
-  const [query, setQuery] = useState('');
-  const [surface, setSurface] = useState<'all' | 'member' | 'website'>('all');
-  const [editing, setEditing] = useState<PlatformSite | 'new'>();
-  const [form, setForm] = useState(defaultSiteForm);
-  const [success, setSuccess] = useState('');
-  const items = useMemo(() => (sites.data?.items ?? []).filter((site) => {
-    const matchesSurface = surface === 'all' || site.surface === surface;
-    const matchesQuery = `${site.name} ${site.network_name} ${site.site_address ?? ''}`.toLowerCase().includes(query.trim().toLowerCase());
-    return matchesSurface && matchesQuery;
-  }), [query, sites.data, surface]);
+  const [offset, setOffset] = useState(0);
+  const [pageSize, setPageSize] = useState(50);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const sites = usePlatformSites({ limit: pageSize, offset, search });
+  const networks = usePlatformNetworks({ limit: 200, offset: 0 });
+  const createSite = useCreatePlatformSite();
+  const updateSite = useUpdatePlatformSite();
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [siteInput, setSiteInput] = useState(initialSiteInput);
+  const [editingSite, setEditingSite] = useState<PlatformSite>();
+  const [editInput, setEditInput] = useState<UpdateSiteInput>();
+  const [notice, setNotice] = useState('');
 
-  if (sites.isLoading || networks.isLoading) return <Workspace><LoadingState message="Loading Sites…" /></Workspace>;
-  if (sites.error || networks.error || !sites.data || !networks.data) return <Workspace><ErrorState title="Sites unavailable" error={sites.error ?? networks.error} onRetry={() => { sites.refetch(); networks.refetch(); }} /></Workspace>;
-
-  const openNew = () => {
-    setEditing('new');
-    setForm({ ...defaultSiteForm, network_id: networks.data.items[0]?.id ?? '' });
-  };
-  const openEdit = (site: PlatformSite) => {
-    setEditing(site);
-    setForm({ network_id: site.network_id, name: site.name, slug: site.slug, site_address: site.site_address ?? '', admin_email: '', default_locale: site.default_locale, status: site.status === 'suspended' ? 'suspended' : 'active', make_primary: site.surface === 'member' });
-  };
-  const submitSite = (event: FormEvent) => {
-    event.preventDefault();
-    if (editing === 'new') {
-      createMutation.mutate({ network_id: form.network_id, name: form.name, slug: form.slug, site_address: form.site_address, admin_email: form.admin_email, default_locale: form.default_locale, make_primary: form.make_primary }, {
-        onSuccess: () => { setEditing(undefined); setSuccess(`${form.name} was added.`); },
-      });
-      return;
-    }
-    if (editing) {
-      updateMutation.mutate({ siteId: editing.id, input: { network_id: form.network_id, name: form.name, slug: form.slug, site_address: form.site_address, status: form.status, default_locale: form.default_locale } }, {
-        onSuccess: () => { setEditing(undefined); setSuccess(`${form.name} was updated.`); },
-      });
-    }
-  };
-  const activeMutation = editing === 'new' ? createMutation : updateMutation;
+  if (sites.error || networks.error) {
+    return (
+      <Workspace
+        title="Sites"
+        description="Manage site addresses and network ownership."
+        action={null}
+      >
+        <ErrorState
+          title="Sites unavailable"
+          error={sites.error ?? networks.error}
+          onRetry={() => {
+            sites.refetch();
+            networks.refetch();
+          }}
+        />
+      </Workspace>
+    );
+  }
 
   return (
-    <Workspace eyebrow="Platform · Tenancy" title="Sites" description="Add and edit Sites using the same domain-and-path addressing model as WordPress Multisite." action={<Button size="sm" onClick={openNew}><Plus size={14} className="mr-1.5" />Add New Site</Button>}>
-      {success && <Notice message={success} onClose={() => setSuccess('')} />}
-      {editing && (
-        <ProvisioningPanel title={editing === 'new' ? 'Add New Site' : `Edit Site: ${editing.name}`} description={editing === 'new' ? 'Create the Site, route its address, and assign its first administrator.' : 'Update the Site details and address. The routing change takes effect immediately.'} onClose={() => setEditing(undefined)}>
-          <form onSubmit={submitSite} className="space-y-5">
-            <FormGrid>
-              <Field label="Network" hint={editing === 'new' ? undefined : 'Move this Site by selecting a different Network.'} required><select required value={form.network_id} onChange={(event) => setForm((value) => ({ ...value, network_id: event.target.value }))} className={inputClass}><option value="">Select Network</option>{networks.data.items.map((network) => <option key={network.id} value={network.id}>{network.name}</option>)}</select></Field>
-              <Field label="Site Title" required><input required maxLength={160} value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value, slug: value.slug || slugify(event.target.value) }))} className={inputClass} /></Field>
-              <Field label="Site Slug" hint="Internal identifier; the Site Address controls routing." required><input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={100} value={form.slug} onChange={(event) => setForm((value) => ({ ...value, slug: event.target.value.toLowerCase() }))} className={inputClass} /></Field>
-              <Field label="Site Address" hint="Free text: alumni.example.org, example.org, or example.org/schools/alumni" required wide><div className="relative"><Link2 size={15} className="absolute left-3 top-3 text-slate-400" /><input required maxLength={2300} placeholder="example.org/alumni" value={form.site_address} onChange={(event) => setForm((value) => ({ ...value, site_address: event.target.value }))} className={`${inputClass} pl-9 font-mono`} /></div></Field>
-              {editing === 'new' && <Field label="Admin Email" hint="An existing account is assigned, or a new account is created." required><input required type="email" maxLength={255} value={form.admin_email} onChange={(event) => setForm((value) => ({ ...value, admin_email: event.target.value }))} className={inputClass} /></Field>}
-              <Field label="Default Language"><input maxLength={20} value={form.default_locale} onChange={(event) => setForm((value) => ({ ...value, default_locale: event.target.value }))} className={inputClass} /></Field>
-              {editing !== 'new' && <Field label="Status"><select value={form.status} onChange={(event) => setForm((value) => ({ ...value, status: event.target.value as 'active' | 'suspended' }))} className={inputClass}><option value="active">Active</option><option value="suspended">Suspended</option></select></Field>}
-            </FormGrid>
-            {editing === 'new' && <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm"><input type="checkbox" checked={form.make_primary} onChange={(event) => setForm((value) => ({ ...value, make_primary: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-teal-700" /><span><strong className="block text-slate-800">Use as the Network&apos;s member Site</strong><span className="mt-1 block text-xs leading-5 text-slate-500">If the Network has no primary Site, this Site becomes primary automatically.</span></span></label>}
-            <MutationActions pending={activeMutation.isPending} error={activeMutation.error?.message} submitLabel={editing === 'new' ? 'Add Site' : 'Save Changes'} onCancel={() => setEditing(undefined)} />
-          </form>
-        </ProvisioningPanel>
+    <Workspace
+      title="Sites"
+      description="Manage site addresses and network ownership."
+      help="A Site is resolved from its verified hostname and normalized path prefix. Primary Sites represent the member surface for their Network."
+      screenOptions={
+        <PageSizeOption
+          label="Sites per page"
+          value={pageSize}
+          onChange={(value) => {
+            setPageSize(value);
+            setOffset(0);
+          }}
+        />
+      }
+      action={
+        <Button onClick={() => setIsCreateOpen((current) => !current)}>
+          {isCreateOpen ? 'Close form' : 'New site'}
+        </Button>
+      }
+    >
+      {notice && <AdminNotice message={notice} onDismiss={() => setNotice('')} />}
+      {isCreateOpen && (
+        <form
+          className="mb-6 grid gap-4 border border-[var(--border-strong)] bg-white p-5 shadow-sm md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createSite.mutate(siteInput, {
+              onSuccess: () => {
+                setNotice(`Site “${siteInput.name}” created.`);
+                setIsCreateOpen(false);
+                setSiteInput(initialSiteInput);
+              },
+            });
+          }}
+        >
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Network
+            <select
+              className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
+              disabled={createSite.isPending}
+              required
+              value={siteInput.network_id}
+              onChange={(event) =>
+                setSiteInput((current) => ({ ...current, network_id: event.target.value }))
+              }
+            >
+              <option value="">Select network</option>
+              {networks.data?.items.map((network) => (
+                <option key={network.id} value={network.id}>
+                  {network.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Site name
+            <Input
+              disabled={createSite.isPending}
+              required
+              value={siteInput.name}
+              onChange={(event) =>
+                setSiteInput((current) => ({
+                  ...current,
+                  name: event.target.value,
+                  slug: current.slug || slugify(event.target.value),
+                }))
+              }
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Slug
+            <Input
+              disabled={createSite.isPending}
+              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+              required
+              value={siteInput.slug}
+              onChange={(event) =>
+                setSiteInput((current) => ({
+                  ...current,
+                  slug: event.target.value.toLowerCase(),
+                }))
+              }
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Hostname
+            <Input
+              disabled={createSite.isPending}
+              placeholder="alumni.example.org"
+              required
+              value={siteInput.hostname}
+              onChange={(event) =>
+                setSiteInput((current) => ({
+                  ...current,
+                  hostname: event.target.value.toLowerCase(),
+                }))
+              }
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Path prefix
+            <Input
+              disabled={createSite.isPending}
+              placeholder="/"
+              required
+              value={siteInput.path_prefix}
+              onChange={(event) =>
+                setSiteInput((current) => ({ ...current, path_prefix: event.target.value }))
+              }
+            />
+          </label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700">
+            <input
+              checked={siteInput.primary}
+              className="h-4 w-4 accent-teal-700"
+              disabled={createSite.isPending}
+              type="checkbox"
+              onChange={(event) =>
+                setSiteInput((current) => ({ ...current, primary: event.target.checked }))
+              }
+            />
+            Primary member site
+          </label>
+          <div className="md:col-span-2">
+            <Button disabled={createSite.isPending} type="submit">
+              {createSite.isPending ? 'Creating…' : 'Create site'}
+            </Button>
+          </div>
+          {createSite.error && (
+            <p className="text-sm text-red-700 md:col-span-2" role="alert">
+              {createSite.error.message}
+            </p>
+          )}
+        </form>
       )}
 
-      <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center">
-        <SearchBox query={query} setQuery={setQuery} placeholder="Search Sites" />
-        <label className="sr-only" htmlFor="surface-filter">Filter by product surface</label>
-        <select id="surface-filter" value={surface} onChange={(event) => setSurface(event.target.value as typeof surface)} className={`${inputClass} w-auto`}><option value="all">All surfaces</option><option value="member">Member product</option><option value="website">Public website</option></select>
-        <p className="text-xs text-slate-500 sm:ml-auto">{items.length} shown</p>
-      </div>
-      {items.length === 0 ? <EmptyState title="No Sites found" description={query ? 'Change the search or surface filter.' : 'Use Add New Site to create the first Site.'} /> : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
-          <thead className={tableHeadClass}><tr><th className="px-5 py-3">Site</th><th className="px-5 py-3">Network</th><th className="px-5 py-3">Product Surface</th><th className="px-5 py-3">Site Address</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
-          <tbody className="divide-y divide-slate-100">{items.map((site) => <tr key={site.id} className="group hover:bg-slate-50/70"><td className="px-5 py-4"><p className="font-semibold text-slate-900">{site.name}</p><p className="mt-1 text-xs text-slate-500">/{site.slug}</p></td><td className="px-5 py-4 text-slate-600">{site.network_name}</td><td className="px-5 py-4"><SurfaceBadge surface={site.surface} label={site.surface === 'member' ? 'Member product' : 'Public website'} /></td><td className="px-5 py-4 font-mono text-xs text-slate-500">{site.site_address || '—'}</td><td className="px-5 py-4"><StatusBadge status={site.status} /></td><td className="px-5 py-4 text-right"><button type="button" onClick={() => openEdit(site)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50"><Pencil size={13} />Edit</button></td></tr>)}</tbody>
-        </table></div></div>
+      {editingSite && editInput && (
+        <form
+          className="mb-6 grid gap-4 border border-[var(--border-strong)] bg-white p-5 shadow-sm md:grid-cols-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            updateSite.mutate(
+              { siteId: editingSite.id, input: editInput },
+              {
+                onSuccess: () => {
+                  setNotice(`Site “${editInput.name}” updated.`);
+                  setEditingSite(undefined);
+                  setEditInput(undefined);
+                },
+              },
+            );
+          }}
+        >
+          <div className="md:col-span-2">
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">
+              Edit {editingSite.name}
+            </h2>
+          </div>
+          <EditField label="Site name" value={editInput.name} onChange={(name) => setEditInput({ ...editInput, name })} />
+          <EditField label="Slug" value={editInput.slug} onChange={(slug) => setEditInput({ ...editInput, slug: slug.toLowerCase() })} />
+          <EditField label="Hostname" value={editInput.hostname} onChange={(hostname) => setEditInput({ ...editInput, hostname: hostname.toLowerCase() })} />
+          <EditField label="Path prefix" value={editInput.path_prefix} onChange={(path_prefix) => setEditInput({ ...editInput, path_prefix })} />
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Network
+            <select
+              className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
+              value={editInput.network_id}
+              onChange={(event) => setEditInput({ ...editInput, network_id: event.target.value })}
+            >
+              {networks.data?.items.map((network) => (
+                <option key={network.id} value={network.id}>{network.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+            Status
+            <select
+              className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
+              value={editInput.status}
+              onChange={(event) => setEditInput({ ...editInput, status: event.target.value })}
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="archived">Archived</option>
+            </select>
+          </label>
+          <div className="flex items-center gap-2 md:col-span-2">
+            <Button disabled={updateSite.isPending} type="submit">
+              {updateSite.isPending ? 'Saving…' : 'Update Site'}
+            </Button>
+            <Button
+              disabled={updateSite.isPending}
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEditingSite(undefined);
+                setEditInput(undefined);
+                updateSite.reset();
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+          {updateSite.error && (
+            <p className="text-sm text-red-700 md:col-span-2" role="alert">
+              {updateSite.error.message}
+            </p>
+          )}
+        </form>
+      )}
+
+      <ListTableControls
+        label="Sites"
+        searchInput={searchInput}
+        total={sites.data?.page.total}
+        onSearchInputChange={setSearchInput}
+        onSearch={() => {
+          setSearch(searchInput.trim());
+          setOffset(0);
+        }}
+      />
+
+      {sites.isLoading || networks.isLoading ? (
+        <LoadingState message="Loading sites…" />
+      ) : sites.data?.items.length === 0 ? (
+        <EmptyState title="No sites" description="Create the first site to get started." />
+      ) : (
+        <>
+          <div className="grid gap-3 md:hidden">
+            {sites.data?.items.map((site) => (
+              <article key={site.id} className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">{site.name}</h2>
+                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{site.network_name}</p>
+                <p className="mt-3 break-all font-mono text-xs text-[var(--text-primary)]">
+                  {site.hostname}
+                  {site.path_prefix}
+                </p>
+                <div className="mt-3 flex items-center gap-2 text-xs">
+                  <span className="border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1">
+                    {site.primary ? 'Member' : 'Website'}
+                  </span>
+                  <span className="capitalize text-[var(--text-secondary)]">{site.status}</span>
+                </div>
+                <div className="mt-3 flex gap-3 text-xs">
+                  <button
+                    type="button"
+                    className="text-[var(--teal-700)] hover:underline"
+                    onClick={() => startEditingSite(site, setEditingSite, setEditInput)}
+                  >
+                    Edit
+                  </button>
+                  <a href={siteURL(site.hostname, site.path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                    Visit Site
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm md:block">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <caption className="sr-only">Sites, Network ownership, addresses, and status</caption>
+            <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+              <tr>
+                <th className="px-3 py-2" scope="col">Site</th>
+                <th className="px-3 py-2" scope="col">Network</th>
+                <th className="px-3 py-2" scope="col">Address</th>
+                <th className="px-3 py-2" scope="col">Surface</th>
+                <th className="px-3 py-2" scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sites.data?.items.map((site) => (
+                <tr key={site.id} className="border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
+                  <td className="px-4 py-3">
+                    <strong className="text-slate-900">{site.name}</strong>
+                    <p className="text-xs text-slate-500">/{site.slug}</p>
+                    <div className="mt-1 flex gap-2 text-xs">
+                      <button
+                        type="button"
+                        className="text-[var(--teal-700)] hover:underline"
+                        onClick={() => startEditingSite(site, setEditingSite, setEditInput)}
+                      >
+                        Edit
+                      </button>
+                      <a href={siteURL(site.hostname, site.path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                        Visit
+                      </a>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">{site.network_name}</td>
+                  <td className="px-4 py-3 font-mono text-xs">
+                    {site.hostname}
+                    {site.path_prefix}
+                  </td>
+                  <td className="px-4 py-3">{site.primary ? 'Member' : 'Website'}</td>
+                  <td className="px-4 py-3 capitalize">{site.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </>
+      )}
+      {sites.data && (
+        <ListPagination
+          label="Sites"
+          limit={sites.data.page.limit}
+          offset={sites.data.page.offset}
+          total={sites.data.page.total}
+          onOffsetChange={setOffset}
+        />
       )}
     </Workspace>
   );
 }
 
-function Workspace({ eyebrow, title, description, action, children }: { eyebrow?: string; title?: string; description?: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return <div className="mx-auto w-full max-w-[1540px] p-4 sm:p-6 xl:p-8">{title && <header className="mb-6"><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-teal-700">{eyebrow}</p><div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="text-3xl font-bold tracking-tight text-slate-950">{title}</h1>{action}</div><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{description}</p></header>}{children}</div>;
+function Workspace({
+  title,
+  description,
+  help,
+  screenOptions,
+  action,
+  children,
+}: {
+  title: string;
+  description: string;
+  help?: React.ReactNode;
+  screenOptions?: React.ReactNode;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <main id="admin-main" className="p-5 sm:p-6">
+      <AdminScreenMeta help={help ?? description} options={screenOptions} />
+      <AdminPageHeader title={title} description={description} action={action} />
+      {children}
+    </main>
+  );
 }
 
-function ProvisioningPanel({ title, description, onClose, children }: { title: string; description: string; onClose: () => void; children: React.ReactNode }) {
-  return <section className="mb-5 overflow-hidden rounded-xl border border-teal-200 bg-white shadow-sm" aria-labelledby="provisioning-title"><div className="flex items-start justify-between border-b border-teal-100 bg-teal-50/70 px-5 py-4"><div><h2 id="provisioning-title" className="text-base font-bold text-slate-950">{title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{description}</p></div><button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-white" aria-label="Close form"><X size={17} /></button></div><div className="p-5">{children}</div></section>;
+function PageSizeOption({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3 text-sm">
+      {label}
+      <select
+        className="min-h-9 border border-[var(--border-strong)] bg-white px-2"
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {[20, 50, 100].map((size) => (
+          <option key={size} value={size}>
+            {size}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
-function FormGrid({ children }: { children: React.ReactNode }) { return <div className="grid gap-4 md:grid-cols-2">{children}</div>; }
-function Field({ label, hint, required, wide, children }: { label: string; hint?: string; required?: boolean; wide?: boolean; children: React.ReactNode }) { return <label className={cn('block', wide && 'md:col-span-2')}><span className="text-xs font-semibold text-slate-800">{label}{required && <span className="ml-1 text-rose-600">*</span>}</span>{hint && <span className="mt-1 block text-[11px] leading-4 text-slate-500">{hint}</span>}<span className="mt-1.5 block">{children}</span></label>; }
-function MutationActions({ pending, error, submitLabel, onCancel }: { pending: boolean; error?: string; submitLabel: string; onCancel: () => void }) { return <div><div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><Button type="button" variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button><Button type="submit" disabled={pending}>{pending ? 'Saving…' : submitLabel}</Button></div>{error && <p className={errorClass} role="alert">{error}</p>}</div>; }
+function LoadingState({ message }: { message: string }) {
+  return (
+    <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+      {message}
+    </p>
+  );
+}
 
-function ListToolbar({ query, setQuery, placeholder, summary }: { query: string; setQuery: (value: string) => void; placeholder: string; summary: string }) { return <div className="mb-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"><SearchBox query={query} setQuery={setQuery} placeholder={placeholder} /><p className="text-xs text-slate-500">{summary}</p></div>; }
-function SearchBox({ query, setQuery, placeholder }: { query: string; setQuery: (value: string) => void; placeholder: string }) { return <div className="relative w-full sm:max-w-sm"><Search size={15} className="absolute left-3 top-2.5 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} className={`${inputClass} pl-9`} placeholder={placeholder} aria-label={placeholder} /></div>; }
+function AdminNotice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <div
+      className="mb-4 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm text-[var(--text-primary)] shadow-sm"
+      role="status"
+    >
+      <p>{message}</p>
+      <button
+        type="button"
+        aria-label="Dismiss notice"
+        className="min-h-8 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        onClick={onDismiss}
+      >
+        Dismiss
+      </button>
+    </div>
+  );
+}
 
-function SurfaceBadge({ surface, label }: { surface: 'member' | 'website'; label: string }) { const Icon = surface === 'member' ? Network : Globe2; return <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold', surface === 'member' ? 'bg-indigo-50 text-indigo-700' : 'bg-teal-50 text-teal-700')}><Icon size={12} />{label}</span>; }
-function StatusBadge({ status }: { status: string }) { const active = status === 'active'; return <span className={cn('rounded-full px-2 py-1 text-[10px] font-semibold capitalize', active ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700')}>{status}</span>; }
-function Notice({ message, onClose }: { message: string; onClose: () => void }) { return <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800" role="status"><CheckCircle2 size={18} className="shrink-0" /><span className="flex-1">{message}</span><button type="button" onClick={onClose} className="rounded p-1 hover:bg-emerald-100" aria-label="Dismiss confirmation"><X size={16} /></button></div>; }
+function EmptyState({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+      <h2 className="font-semibold text-slate-900">{title}</h2>
+      <p className="mt-1 text-sm text-slate-500">{description}</p>
+    </div>
+  );
+}
 
-function slugify(value: string) { return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function ListPagination({
+  label,
+  limit,
+  offset,
+  total,
+  onOffsetChange,
+}: {
+  label: string;
+  limit: number;
+  offset: number;
+  total: number;
+  onOffsetChange: (offset: number) => void;
+}) {
+  const first = total === 0 ? 0 : offset + 1;
+  const last = Math.min(offset + limit, total);
+  return (
+    <nav className="mt-3 flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]" aria-label={`${label} pagination`}>
+      <span>
+        {first}–{last} of {total}
+      </span>
+      <button
+        type="button"
+        className="min-h-8 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={offset === 0}
+        onClick={() => onOffsetChange(Math.max(0, offset - limit))}
+      >
+        Previous
+      </button>
+      <button
+        type="button"
+        className="min-h-8 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={offset + limit >= total}
+        onClick={() => onOffsetChange(offset + limit)}
+      >
+        Next
+      </button>
+    </nav>
+  );
+}
 
-const inputClass = 'h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100 disabled:text-slate-500';
-const tableHeadClass = 'border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500';
-const errorClass = 'mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700';
+function ListTableControls({
+  label,
+  searchInput,
+  total,
+  onSearchInputChange,
+  onSearch,
+}: {
+  label: string;
+  searchInput: string;
+  total?: number;
+  onSearchInputChange: (value: string) => void;
+  onSearch: () => void;
+}) {
+  return (
+    <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
+      <p className="text-xs text-[var(--text-secondary)]">
+        {total === undefined ? `Loading ${label.toLowerCase()}…` : `${total} ${label.toLowerCase()}`}
+      </p>
+      <form
+        className="flex items-center gap-2"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSearch();
+        }}
+      >
+        <label className="sr-only" htmlFor={`${label.toLowerCase()}-search`}>
+          Search {label}
+        </label>
+        <Input
+          id={`${label.toLowerCase()}-search`}
+          className="h-9 w-52 rounded-none"
+          maxLength={100}
+          placeholder={`Search ${label}`}
+          value={searchInput}
+          onChange={(event) => onSearchInputChange(event.target.value)}
+        />
+        <Button className="h-9 rounded-none px-3" type="submit" variant="outline">
+          Search
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+function EditField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+      {label}
+      <Input
+        required
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
+function startEditingSite(
+  site: PlatformSite,
+  setSite: React.Dispatch<React.SetStateAction<PlatformSite | undefined>>,
+  setInput: React.Dispatch<React.SetStateAction<UpdateSiteInput | undefined>>,
+) {
+  setSite(site);
+  setInput({
+    network_id: site.network_id,
+    name: site.name,
+    slug: site.slug,
+    hostname: site.hostname,
+    path_prefix: site.path_prefix,
+    status: site.status,
+    default_locale: site.default_locale,
+  });
+}
+
+function siteURL(hostname: string, pathPrefix?: string): string {
+  const path = pathPrefix?.startsWith('/') ? pathPrefix : '/';
+  const protocol = hostname === 'localhost' || hostname.endsWith('.localhost') ? 'http:' : 'https:';
+  return `${protocol}//${hostname}${path}`;
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}

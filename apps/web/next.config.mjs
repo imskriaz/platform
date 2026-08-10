@@ -1,12 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  cacheMaxMemorySize: 16 * 1024 * 1024,
   transpilePackages: ['@alumnicommons/ui', '@alumnicommons/api-client', '@alumnicommons/design-tokens'],
   experimental: {
     // TypeScript 7 provides a CLI but intentionally no compiler API.
     useTypeScriptCli: true,
   },
-  // Dev-server origin protection: allow the real tenant domains that Caddy
+  // Dev-server origin protection: allow the real Site domains that Caddy
   // forwards to this process (production builds are unaffected).
   allowedDevOrigins: [
     'myn.atebd.com',

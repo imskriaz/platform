@@ -7,8 +7,7 @@ status: active
 generated: { by: codex/gpt-5, at: '2026-08-05T22:15:00+06:00' }
 sources:
   - { id: admin-system, resource: ./04-ADMIN_SYSTEM.md, title: Admin system }
-  - { id: member-area, resource: ./05-MEMBER_AREA.md, title: Member area }
-  - { id: ui-audit, resource: ./11-UI_UX_AUDIT.md, title: UI and UX audit }
+  - { id: user-area, resource: ./05-MEMBER_AREA.md, title: User area }
 ---
 
 # AlumniCommons Compact and Calm UI Experience Ruleset
@@ -30,7 +29,7 @@ AlumniCommons may contain many capabilities, but the interface must feel calm, f
 9. **Power remains available.** Search, screen options, bulk actions, advanced filters, revisions, audit, and configuration exist in secondary layers rather than crowding the default view.
 10. **Plain language.** Prefer short human labels and explain consequences near the decision. Avoid database, tenant, schema, workflow-engine, and implementation jargon in ordinary UI.
 11. **Minimum necessary interface.** Show only information and controls required to understand the current task, make a decision, or recover from a problem.
-12. **Do not ask twice.** Reuse trusted account, profile, Network, Site, locale, timezone, permission, and prior-step context instead of asking the user to re-enter or re-verify it.
+12. **Do not ask twice.** Reuse trusted user, profile, Network, Site, locale, timezone, permission, and prior-step context instead of asking the user to re-enter or re-verify it.
 13. **Verify only at a real trust boundary.** Add confirmation or re-verification only for irreversible deletion, security/privacy changes, identity/contact ownership, payments, legal consent, publication with material impact, or genuinely ambiguous actions.
 14. **Routine success stays quiet.** Autosave and reversible updates should confirm state unobtrusively. Do not interrupt users with success modals or repeated toasts when no decision is required.
 15. **To the point by default.** Lead with the outcome, current state, and next action. Remove introductions, repeated explanations, and decorative copy that do not change a decision.

@@ -5,12 +5,6 @@ import './globals.css';
 import { Providers } from './providers';
 import type { ApiInfo } from '@alumnicommons/api-client';
 
-// Design system fonts (audit gap F35). The DM Sans / DM Mono families are
-// declared in @alumnicommons/design-tokens but were never loaded, so every screen
-// silently fell back to system-ui. next/font serves them (self-hosted, no CLS),
-// exposes the CSS variables below, and `display: 'swap'` avoids FOIT. The
-// variables are consumed by `--font-sans` / `--font-mono` in tokens.css; if
-// next/font is ever unavailable the var() fallback chain keeps system-ui.
 const dmSans = DM_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
@@ -26,14 +20,14 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'AlumniCommons Platform - Multi-Tenant Enterprise Modular Monolith',
-  description: 'Production web application built on Next.js App Router, Shadcn UI, Radix primitives, and TanStack Query connected to Go Fiber API.',
+  title: 'AlumniCommons',
+  description: 'Multi-network publishing and administration platform.',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const requestHeaders = await headers();
   const siteBasePath = requestHeaders.get('x-alumnicommons-site-base-path') || '/';
-  const initialTenant = parseTenantContext(requestHeaders.get('x-alumnicommons-tenant-context'));
+  const initialSite = parseSiteContext(requestHeaders.get('x-alumnicommons-site-context'));
   return (
     <html
       lang="en"
@@ -41,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       className={`h-full bg-[var(--background)] antialiased ${dmSans.variable} ${dmMono.variable}`}
     >
       <body className="flex min-h-screen flex-col overflow-x-hidden">
-        <Providers siteBasePath={siteBasePath} initialTenant={initialTenant}>
+        <Providers siteBasePath={siteBasePath} initialSite={initialSite}>
           <div className="flex-1 w-full flex flex-col">
             {children}
           </div>
@@ -51,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   );
 }
 
-function parseTenantContext(value: string | null): ApiInfo | undefined {
+function parseSiteContext(value: string | null): ApiInfo | undefined {
   if (!value) return undefined;
   try {
     return JSON.parse(decodeURIComponent(value)) as ApiInfo;

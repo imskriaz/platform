@@ -297,24 +297,29 @@ function webFingerprint() {
   return hash.digest('hex');
 }
 
-function ensureProductionWebBuild(env, profile, fingerprint) {
+function newestProductionWebSourceTime() {
+  return Math.max(...productionWebFiles().map((file) => statSync(file).mtimeMs));
+}
+
+function ensureProductionWebBuild(env, fingerprint) {
   const buildIDPath = path.join(repositoryRoot, 'apps', 'web', '.next', 'BUILD_ID');
   const stored = existsSync(webFingerprintPath) ? readFileSync(webFingerprintPath, 'utf8').trim() : '';
   const expected = `production-v1:${fingerprint}`;
   if (existsSync(buildIDPath) && stored === expected) return;
+  if (existsSync(buildIDPath) && statSync(buildIDPath).mtimeMs >= newestProductionWebSourceTime()) {
+    writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
+    return;
+  }
 
   console.log('Building the production web application...');
-  const buildEnv = {
-    ...env,
-    NODE_OPTIONS: `--max-old-space-size=${profile.webMemoryMB}`,
-  };
-  runPackageManager(['--filter', 'web', 'build'], { env: buildEnv });
+  runPackageManager(['--filter', 'web', 'build'], { env });
   writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
 }
 
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
   const distDir = mode === 'dev' ? '.next-dev' : '.next';
-  return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, profile.webMemoryMB, distDir, fingerprint].join(':');
+  const memoryMB = mode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
+  return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, memoryMB, distDir, fingerprint].join(':');
 }
 
 function stopOwnedProcessWhenIdentityChanges(state, name, identity) {
@@ -368,36 +373,51 @@ function buildGoBinaries(env, profile) {
   ensureStateDirectories();
   const extension = isWindows ? '.exe' : '';
   const apiBinary = path.join(binDirectory, `alumnicommons-api${extension}`);
-  const workerBinary = path.join(binDirectory, `alumnicommons-worker${extension}`);
   const fingerprint = goFingerprint();
   const storedFingerprint = existsSync(fingerprintPath) ? readFileSync(fingerprintPath, 'utf8').trim() : '';
   const previous = storedFingerprint.startsWith('production-v1:') ? storedFingerprint.slice('production-v1:'.length) : '';
 
   const apiFresh = existsSync(apiBinary);
-  const workerFresh = existsSync(workerBinary);
 
-  if (previous === '' && storedFingerprint !== '' && apiFresh && workerFresh) {
-    const oldestBinaryTime = Math.min(statSync(apiBinary).mtimeMs, statSync(workerBinary).mtimeMs);
-    if (oldestBinaryTime >= newestProductionGoSourceTime()) {
+  if (previous === '' && storedFingerprint !== '' && apiFresh) {
+    if (statSync(apiBinary).mtimeMs >= newestProductionGoSourceTime()) {
       writeFileSync(fingerprintPath, `production-v1:${fingerprint}\n`, 'utf8');
-      return { apiBinary, workerBinary };
+      return { apiBinary, fingerprint };
     }
   }
 
-  if (fingerprint !== previous || !apiFresh || !workerFresh) {
-    if (os.freemem() < profile.minimumBuildMemoryBytes) {
-      const availableMB = Math.round(os.freemem() / 1024 ** 2);
-      const requiredMB = Math.round(profile.minimumBuildMemoryBytes / 1024 ** 2);
-      throw new Error(`Go build needs ${requiredMB} MB free memory but only ${availableMB} MB is available. Close memory-heavy applications, then run platform start again.`);
-    }
-    console.log('Building stable API and worker binaries...');
+  if (fingerprint !== previous || !apiFresh) {
+    console.log('Building stable API binary...');
     const apiRoot = path.join(repositoryRoot, 'services', 'api');
-    const buildEnv = { ...env, GOMAXPROCS: String(profile.goMaxProcs) };
+    const buildEnv = { ...env, GOMAXPROCS: String(profile.goBuildMaxProcs) };
     if (!apiFresh || fingerprint !== previous) run('go', ['build', '-p', String(profile.goBuildParallelism), '-trimpath', '-o', apiBinary, './cmd/api'], { cwd: apiRoot, env: buildEnv });
-    if (!workerFresh || fingerprint !== previous) run('go', ['build', '-p', String(profile.goBuildParallelism), '-trimpath', '-o', workerBinary, './cmd/worker'], { cwd: apiRoot, env: buildEnv });
     writeFileSync(fingerprintPath, `production-v1:${fingerprint}\n`, 'utf8');
   }
-  return { apiBinary, workerBinary };
+  return { apiBinary, fingerprint };
+}
+
+export function apiLaunchEnvironment(environment, profile) {
+  return {
+    ...environment,
+    GOMEMLIMIT: `${profile.apiMemoryMB}MiB`,
+    GOMAXPROCS: String(profile.apiMaxProcs),
+  };
+}
+
+function apiProcessIdentity(env, profile, fingerprint) {
+  const configurationHash = createHash('sha256')
+    .update(JSON.stringify([
+      env.API_HOST,
+      env.API_PORT,
+      env.DATABASE_URL,
+      env.AUTH_OTP_DEV_ECHO,
+      env.AUTH_OTP_PEPPER,
+      env.TRUST_TENANT_HEADER,
+      env.OTEL_EXPORTER_OTLP_ENDPOINT,
+    ]))
+    .digest('hex')
+    .slice(0, 16);
+  return ['api', fingerprint, profile.apiMemoryMB, profile.apiMaxProcs, configurationHash].join(':');
 }
 
 function nativeTool(env, directory, executable) {
@@ -405,47 +425,9 @@ function nativeTool(env, directory, executable) {
   return path.join(env.PLATFORM_TOOLS_ROOT, directory, `${executable}${suffix}`);
 }
 
-async function startNativeInfrastructure(state, env) {
+async function startNativeInfrastructure() {
   if (!(await tcpReady('127.0.0.1', 5432))) {
     throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
-  }
-
-  if (!(await tcpReady('127.0.0.1', 6379))) {
-    const memurai = isWindows ? 'C:/Program Files/Memurai/memurai.exe' : nativeTool(env, 'valkey', 'valkey-server');
-    if (!existsSync(memurai)) throw new Error('Valkey/Memurai is unavailable and no native executable was found.');
-    const args = isWindows && existsSync('C:/Program Files/Memurai/memurai.conf')
-      ? ['C:/Program Files/Memurai/memurai.conf']
-      : [];
-    startOwnedProcess(state, 'valkey', memurai, args, env);
-    await waitFor('Valkey/Memurai', () => tcpReady('127.0.0.1', 6379));
-  }
-
-  if (!(await httpReady('http://127.0.0.1:9000/minio/health/live'))) {
-    const minio = nativeTool(env, 'minio', 'minio');
-    if (!existsSync(minio)) throw new Error(`MinIO executable not found at ${minio}`);
-    const dataDirectory = path.join(env.DATA_ROOT || path.join(env.PLATFORM_TOOLS_ROOT, 'data'), 'minio');
-    mkdirSync(dataDirectory, { recursive: true });
-    startOwnedProcess(
-      state,
-      'minio',
-      minio,
-      ['server', dataDirectory, '--address', '127.0.0.1:9000', '--console-address', '127.0.0.1:9001'],
-      env,
-    );
-    await waitFor('MinIO', () => httpReady('http://127.0.0.1:9000/minio/health/live'));
-  }
-
-  if (!(await httpReady('http://127.0.0.1:8000/health'))) {
-    const centrifugo = nativeTool(env, 'centrifugo', 'centrifugo');
-    if (!existsSync(centrifugo)) throw new Error(`Centrifugo executable not found at ${centrifugo}`);
-    startOwnedProcess(
-      state,
-      'centrifugo',
-      centrifugo,
-      ['-c', path.join(repositoryRoot, 'infrastructure', 'centrifugo', 'config.json'), '--port', '8000', '--health'],
-      env,
-    );
-    await waitFor('Centrifugo', () => httpReady('http://127.0.0.1:8000/health'));
   }
 }
 
@@ -453,14 +435,8 @@ async function startDockerInfrastructure(env) {
   const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
   const missing = [];
   if (!(await tcpReady('127.0.0.1', 5432))) missing.push('postgres');
-  if (!(await tcpReady('127.0.0.1', 6379))) missing.push('valkey');
-  if (!(await httpReady('http://127.0.0.1:9000/minio/health/live'))) missing.push('minio');
-  if (!(await httpReady('http://127.0.0.1:8000/health'))) missing.push('centrifugo');
   if (missing.length > 0) run('docker', [...compose, 'up', '-d', ...missing], { env });
   await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
-  await waitFor('Valkey', () => tcpReady('127.0.0.1', 6379));
-  await waitFor('MinIO', () => httpReady('http://127.0.0.1:9000/minio/health/live'));
-  await waitFor('Centrifugo', () => httpReady('http://127.0.0.1:8000/health'));
 }
 
 async function ensureProxy(state, env, dockerAvailable) {
@@ -529,19 +505,20 @@ async function start(command = 'start') {
   const dockerAvailable = commandExists('docker', env);
 
   stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
-  console.log(`Resource profile: ${profile.name} (${profile.goBuildParallelism} Go build job, ${profile.webMemoryMB} MB web limit, ${profile.webBundler})`);
+  const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
+  console.log(`Resource profile: ${profile.name} (${profile.goBuildParallelism} Go build job, ${profile.apiMemoryMB} MB API target, ${webMemoryMB} MB web limit, ${profile.webBundler})`);
   console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
-  const { apiBinary, workerBinary } = buildGoBinaries(env, profile);
-  if (webMode === 'start') ensureProductionWebBuild(env, profile, fingerprint);
+  const { apiBinary, fingerprint: apiFingerprint } = buildGoBinaries(env, profile);
+  if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed local services'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
-  else await startNativeInfrastructure(state, env);
+  else await startNativeInfrastructure();
 
+  const apiIdentity = apiProcessIdentity(env, profile, apiFingerprint);
+  stopOwnedProcessWhenIdentityChanges(state, 'api', apiIdentity);
   if (!(await tcpReady(env.API_HOST, env.API_PORT))) {
-    startOwnedProcess(state, 'api', apiBinary, [], env);
+    startOwnedProcess(state, 'api', apiBinary, [], apiLaunchEnvironment(env, profile), repositoryRoot, apiIdentity);
   }
-  startOwnedProcess(state, 'worker', workerBinary, [], env);
-
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'apps', 'web');
     const launch = nextLaunchConfiguration(webMode, env);
@@ -566,9 +543,6 @@ async function status() {
   const state = loadState();
   const checks = [
     ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
-    ['Valkey/Memurai', await tcpReady('127.0.0.1', 6379)],
-    ['MinIO', await httpReady('http://127.0.0.1:9000/minio/health/live')],
-    ['Centrifugo', await httpReady('http://127.0.0.1:8000/health')],
     ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
     ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
     ['Proxy', await httpReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
@@ -582,12 +556,12 @@ async function status() {
 
 function stop() {
   const state = loadState();
-  for (const name of ['proxy', 'web', 'worker', 'api', 'centrifugo', 'minio', 'valkey']) {
-    stopProcess(state.processes[name]);
+  for (const [name, processRecord] of Object.entries(state.processes)) {
+    stopProcess(processRecord);
     delete state.processes[name];
   }
   saveState(state);
-  console.log('Stopped processes owned by the AlumniCommons launcher. External database/cache services were left running.');
+  console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL was left running.');
 }
 
 function logs() {
@@ -606,15 +580,12 @@ async function doctor() {
   const checks = [
     ['Node.js', true, process.version],
     ['Corepack', commandExists('corepack', env), 'required for pnpm'],
-    ['Go', commandExists('go', env), 'required for API and worker builds'],
+    ['Go', commandExists('go', env), 'required for API builds'],
     ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
     ['PostgreSQL', await tcpReady('127.0.0.1', 5432), '127.0.0.1:5432'],
-    ['Valkey/Memurai', await tcpReady('127.0.0.1', 6379), '127.0.0.1:6379'],
-    ['MinIO binary', existsSync(nativeTool(env, 'minio', 'minio')), nativeTool(env, 'minio', 'minio')],
-    ['Centrifugo binary', existsSync(nativeTool(env, 'centrifugo', 'centrifugo')), nativeTool(env, 'centrifugo', 'centrifugo')],
     ['Caddy binary', existsSync(nativeTool(env, 'caddy', 'caddy')), nativeTool(env, 'caddy', 'caddy')],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
-    ['Resource profile', true, `${profile.name}; ${profile.goBuildParallelism} Go build job(s); ${profile.webMemoryMB} MB web limit; ${availableMemoryMB} MB currently free`],
+    ['Resource profile', true, `${profile.name}; ${profile.goBuildParallelism} Go build job(s); ${profile.apiMemoryMB} MB API target; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],
   ];
   for (const [name, ready, detail] of checks) {
     const state = ready ? 'ok  ' : name === 'Docker' ? 'skip' : 'fail';

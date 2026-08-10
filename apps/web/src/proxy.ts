@@ -3,11 +3,10 @@ import { NextResponse } from 'next/server';
 import { request as httpRequest } from 'node:http';
 
 const apiInternalUrl = process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`;
-const centralAuthOrigin = new URL(process.env.CENTRAL_AUTH_ORIGIN || 'https://new.alumnicommons.com').origin;
 
 export async function proxy(request: NextRequest) {
-  const inheritedTenant = request.headers.get('x-alumnicommons-tenant-context');
-  if (inheritedTenant) {
+  const inheritedSite = request.headers.get('x-alumnicommons-site-context');
+  if (inheritedSite) {
     const inheritedBasePath = request.headers.get('x-alumnicommons-site-base-path') || '/';
     const response = NextResponse.next({ request: { headers: request.headers } });
     response.headers.set('X-AlumniCommons-Site-Base-Path', inheritedBasePath);
@@ -18,18 +17,18 @@ export async function proxy(request: NextRequest) {
   let siteBasePath = '/';
 
   try {
-    const resolved = await resolveTenant(request.headers.get('host') ?? 'localhost', originalPath);
+    const resolved = await resolveSite(request.headers.get('host') ?? 'localhost', originalPath);
     if (resolved.status < 200 || resolved.status >= 300) {
       return new NextResponse('This Site address is invalid, inactive, or temporarily unavailable.', {
         status: resolved.status,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
     }
-    const tenant = resolved.tenant;
-    if (tenant.path_prefix?.startsWith('/')) siteBasePath = tenant.path_prefix;
-    requestHeaders.set('x-alumnicommons-tenant-context', encodeURIComponent(JSON.stringify(tenant)));
+    const site = resolved.site;
+    if (site.path_prefix?.startsWith('/')) siteBasePath = site.path_prefix;
+    requestHeaders.set('x-alumnicommons-site-context', encodeURIComponent(JSON.stringify(site)));
   } catch {
-    return new NextResponse('Tenant resolution is temporarily unavailable.', {
+    return new NextResponse('Site resolution is temporarily unavailable.', {
       status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '1' },
     });
@@ -39,16 +38,6 @@ export async function proxy(request: NextRequest) {
   const applicationPath = siteBasePath !== '/' && (originalPath === siteBasePath || originalPath.startsWith(`${siteBasePath}/`))
     ? originalPath.slice(siteBasePath.length) || '/'
     : originalPath;
-  const publicHost = request.headers.get('host') ?? request.nextUrl.host;
-  const publicProtocol = request.headers.get('x-forwarded-proto')?.split(',', 1)[0]?.trim() || request.nextUrl.protocol.replace(':', '');
-  const currentOrigin = `${publicProtocol}://${publicHost}`;
-  const currentHostname = publicHost.split(':', 1)[0].toLowerCase();
-  if (applicationPath === '/login' && !request.nextUrl.searchParams.has('sso_ticket') &&
-      currentOrigin !== centralAuthOrigin && currentHostname !== 'localhost' && currentHostname !== '127.0.0.1') {
-    const destination = new URL('/login', centralAuthOrigin);
-    destination.searchParams.set('return_to', new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, currentOrigin).toString());
-    return NextResponse.redirect(destination);
-  }
   if (siteBasePath !== '/' && (originalPath === siteBasePath || originalPath.startsWith(`${siteBasePath}/`))) {
     const destination = request.nextUrl.clone();
     destination.pathname = applicationPath;
@@ -61,7 +50,7 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-function resolveTenant(host: string, path: string): Promise<{ status: number; tenant: { path_prefix?: string } }> {
+function resolveSite(host: string, path: string): Promise<{ status: number; site: { path_prefix?: string } }> {
   return new Promise((resolve, reject) => {
     const upstream = httpRequest(`${apiInternalUrl}/api/v1/info`, {
       method: 'GET',
@@ -73,7 +62,7 @@ function resolveTenant(host: string, path: string): Promise<{ status: number; te
       response.on('data', (chunk: Buffer) => {
         size += chunk.length;
         if (size > 16 * 1024) {
-          response.destroy(new Error('Tenant response exceeded 16 KiB.'));
+          response.destroy(new Error('Site response exceeded 16 KiB.'));
           return;
         }
         chunks.push(chunk);
@@ -82,7 +71,7 @@ function resolveTenant(host: string, path: string): Promise<{ status: number; te
         try {
           resolve({
             status: response.statusCode ?? 503,
-            tenant: JSON.parse(Buffer.concat(chunks).toString('utf8')) as { path_prefix?: string },
+            site: JSON.parse(Buffer.concat(chunks).toString('utf8')) as { path_prefix?: string },
           });
         } catch (error) {
           reject(error);

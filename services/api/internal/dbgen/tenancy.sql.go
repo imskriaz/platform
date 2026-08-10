@@ -11,8 +11,7 @@ import (
 
 const activeSiteHostnameExists = `-- name: ActiveSiteHostnameExists :one
 SELECT EXISTS (
-    SELECT 1
-    FROM active_site_domain_resolution
+    SELECT 1 FROM active_site_resolution
     WHERE hostname = LOWER($1)
 )::BOOLEAN
 `
@@ -25,43 +24,40 @@ func (q *Queries) ActiveSiteHostnameExists(ctx context.Context, hostname string)
 }
 
 const resolveActiveSiteByAddress = `-- name: ResolveActiveSiteByAddress :one
-SELECT resolved.network_id,
-       resolved.site_id,
-       resolved.network_name,
-       resolved.site_name,
-       resolved.site_surface,
-       resolved.path_prefix
-FROM active_site_domain_resolution AS resolved
-WHERE resolved.hostname = LOWER($1)
-  AND resolved.path_prefix = ANY($2::TEXT[])
-ORDER BY CHAR_LENGTH(resolved.path_prefix) DESC
+SELECT hostname,
+       path_prefix,
+       network_id,
+       site_id,
+       network_name,
+       site_name,
+       site_surface
+FROM active_site_resolution
+WHERE hostname = LOWER($1)
+  AND (
+      path_prefix = '/'
+      OR $2::TEXT = path_prefix
+      OR $2::TEXT LIKE path_prefix || '/%'
+  )
+ORDER BY LENGTH(path_prefix) DESC
 LIMIT 1
 `
 
 type ResolveActiveSiteByAddressParams struct {
-	Hostname     string   `db:"hostname" json:"hostname"`
-	PathPrefixes []string `db:"path_prefixes" json:"path_prefixes"`
+	Hostname    string `db:"hostname" json:"hostname"`
+	RequestPath string `db:"request_path" json:"request_path"`
 }
 
-type ResolveActiveSiteByAddressRow struct {
-	NetworkID   string `db:"network_id" json:"network_id"`
-	SiteID      string `db:"site_id" json:"site_id"`
-	NetworkName string `db:"network_name" json:"network_name"`
-	SiteName    string `db:"site_name" json:"site_name"`
-	SiteSurface string `db:"site_surface" json:"site_surface"`
-	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
-}
-
-func (q *Queries) ResolveActiveSiteByAddress(ctx context.Context, arg ResolveActiveSiteByAddressParams) (ResolveActiveSiteByAddressRow, error) {
-	row := q.db.QueryRow(ctx, resolveActiveSiteByAddress, arg.Hostname, arg.PathPrefixes)
-	var i ResolveActiveSiteByAddressRow
+func (q *Queries) ResolveActiveSiteByAddress(ctx context.Context, arg ResolveActiveSiteByAddressParams) (ActiveSiteResolution, error) {
+	row := q.db.QueryRow(ctx, resolveActiveSiteByAddress, arg.Hostname, arg.RequestPath)
+	var i ActiveSiteResolution
 	err := row.Scan(
+		&i.Hostname,
+		&i.PathPrefix,
 		&i.NetworkID,
 		&i.SiteID,
 		&i.NetworkName,
 		&i.SiteName,
 		&i.SiteSurface,
-		&i.PathPrefix,
 	)
 	return i, err
 }

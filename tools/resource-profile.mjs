@@ -17,19 +17,23 @@ export function resolveResourceProfile(requested = 'auto', system = {}) {
     return {
       name,
       goBuildParallelism: 1,
-      goMaxProcs: Math.max(1, Math.min(2, logicalCPUs)),
-      minimumBuildMemoryBytes: 1280 * 1024 ** 2,
+      goBuildMaxProcs: Math.max(1, Math.min(2, logicalCPUs)),
+      apiMaxProcs: Math.max(1, Math.min(2, logicalCPUs)),
+      apiMemoryMB: 128,
       webBundler: 'turbopack',
-      webMemoryMB: 1024,
+      webDevelopmentMemoryMB: 768,
+      webRuntimeMemoryMB: 384,
     };
   }
 
   return {
     name,
     goBuildParallelism: Math.max(2, Math.min(4, logicalCPUs - 1)),
-    goMaxProcs: Math.max(2, Math.min(4, logicalCPUs - 1)),
-    minimumBuildMemoryBytes: 2 * gibibyte,
+    goBuildMaxProcs: Math.max(2, Math.min(4, logicalCPUs - 1)),
+    apiMaxProcs: Math.max(2, Math.min(4, logicalCPUs - 1)),
+    apiMemoryMB: 256,
     webBundler: 'turbopack',
-    webMemoryMB: 1536,
+    webDevelopmentMemoryMB: 1536,
+    webRuntimeMemoryMB: 768,
   };
 }

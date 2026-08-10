@@ -11,12 +11,10 @@
 	@api path /api/* /health /ready /metrics
 	reverse_proxy @api {$API_UPSTREAM} {
 		header_up Host {host}
-		header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
 	}
 
 	# Everything else -> the internal Next.js development or production server.
 	reverse_proxy {$WEB_UPSTREAM} {
 		header_up Host {host}
-		header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
 	}
 }

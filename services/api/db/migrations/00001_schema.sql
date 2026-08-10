@@ -1,33 +1,10 @@
 -- +goose Up
--- ============================================================================
--- AlumniCommons Platform schema — consolidated baseline.
---
--- This file is, together with the generated sqlc contracts, the only schema
--- authority. It replaces the incremental 00001-00011 migration chain with one
--- reviewed baseline. Design rules encoded here:
---
---   1. One fact, one location. No duplicate value stores or parallel RBAC.
---   2. entity is the universal supertype; type_def + schema_def + field_def +
---      entity_field_value form the meta model: future content features
---      (events, jobs, courses, forms) are Network configuration, not new
---      tables.
---   3. Accounts are global. Network membership is the tenant boundary; the
---      profile system separates person-owned facts (person_profile_value)
---      from per-Network visibility projections (network_profile_value).
---   4. Every application table has row level security enabled and forced;
---      the runtime login is a non-owner role that cannot bypass it.
---   5. Queryable data is relational and typed; JSON only for opaque payloads.
---
--- Conventions: BIGINT identity keys; subtype tables share entity.id via their
--- entity_id primary key; network_id is the mandatory tenant key on every
--- tenant-owned row.
--- ============================================================================
+-- AlumniCommons clean baseline. These twenty-eight application tables are the
+-- complete schema authority; Goose owns its separate migration-history table.
 
-CREATE EXTENSION IF NOT EXISTS "pg_trgm";
-
--- ----------------------------------------------------------------------------
--- Shared functions
--- ----------------------------------------------------------------------------
+CREATE TYPE meta_value_kind AS ENUM (
+    'text', 'integer', 'decimal', 'boolean', 'timestamp', 'json'
+);
 
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION update_timestamp()
@@ -41,13 +18,12 @@ END;
 $$;
 -- +goose StatementEnd
 
--- Session GUC readers. All default to fail-closed when unset.
 CREATE OR REPLACE FUNCTION app_is_platform_admin()
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT COALESCE(NULLIF(current_setting('app.is_platform_admin', true), '')::boolean, false)
+    SELECT COALESCE(NULLIF(current_setting('app.is_platform_admin', true), '')::BOOLEAN, FALSE)
 $$;
 
 CREATE OR REPLACE FUNCTION app_network_matches(candidate_network_id BIGINT)
@@ -55,22 +31,58 @@ RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT candidate_network_id::text = NULLIF(current_setting('app.network_id', true), '')
+    SELECT candidate_network_id::TEXT = NULLIF(current_setting('app.network_id', true), '')
 $$;
 
-CREATE OR REPLACE FUNCTION app_account_matches(candidate_account_id BIGINT)
+CREATE OR REPLACE FUNCTION app_user_matches(candidate_user_id BIGINT)
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT candidate_account_id::text = NULLIF(current_setting('app.account_id', true), '')
+    SELECT candidate_user_id::TEXT = NULLIF(current_setting('app.user_id', true), '')
 $$;
 
--- ----------------------------------------------------------------------------
--- Runtime role (least privilege). Deployment creates a separate LOGIN role and
--- grants it membership (infrastructure/postgres/init/010-runtime-role.sh); the
--- application never connects with the bootstrap/migration login.
--- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION app_session_token_matches(candidate_token_hash TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT candidate_token_hash = NULLIF(current_setting('app.session_token_hash', true), '')
+$$;
+
+CREATE OR REPLACE FUNCTION meta_value_is_valid(
+    candidate_kind meta_value_kind,
+    candidate_text TEXT,
+    candidate_integer BIGINT,
+    candidate_decimal NUMERIC,
+    candidate_boolean BOOLEAN,
+    candidate_timestamp TIMESTAMPTZ,
+    candidate_json JSONB
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+AS $$
+    SELECT num_nonnulls(
+        candidate_text,
+        candidate_integer,
+        candidate_decimal,
+        candidate_boolean,
+        candidate_timestamp,
+        candidate_json
+    ) = 1
+    AND CASE candidate_kind
+        WHEN 'text' THEN candidate_text IS NOT NULL
+        WHEN 'integer' THEN candidate_integer IS NOT NULL
+        WHEN 'decimal' THEN candidate_decimal IS NOT NULL
+        WHEN 'boolean' THEN candidate_boolean IS NOT NULL
+        WHEN 'timestamp' THEN candidate_timestamp IS NOT NULL
+        WHEN 'json' THEN candidate_json IS NOT NULL
+    END
+$$;
+
+-- Deployment creates a LOGIN role and grants it membership in this least-
+-- privilege runtime role. The migration login remains the schema owner.
 -- +goose StatementBegin
 DO $$
 BEGIN
@@ -84,1489 +96,1120 @@ $$;
 
 ALTER ROLE app_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE
     NOINHERIT NOREPLICATION NOBYPASSRLS;
-
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO app_runtime;
 
--- ============================================================================
--- 1. Core tenancy
--- ============================================================================
-
--- Universal entity supertype. network_id NULL = globally owned row (Networks,
--- accounts). Tenant-owned rows always carry their Network id.
-CREATE TABLE entity (
+-- 1. Tenant registry.
+CREATE TABLE networks (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT,
-    kind VARCHAR(40) NOT NULL,
-    owner_entity_id BIGINT REFERENCES entity(id),
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    deleted_at TIMESTAMPTZ
-);
-CREATE INDEX entity_network_kind_idx ON entity (network_id, kind, id);
-CREATE TRIGGER entity_updated_at BEFORE UPDATE ON entity
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE network (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
     name VARCHAR(160) NOT NULL,
     slug VARCHAR(100) NOT NULL UNIQUE,
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive', 'archived')),
     default_locale VARCHAR(20) NOT NULL DEFAULT 'en',
     default_timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE TRIGGER network_updated_at BEFORE UPDATE ON network
+CREATE INDEX networks_name_search_idx ON networks (LOWER(name) text_pattern_ops, id);
+CREATE INDEX networks_slug_search_idx ON networks (LOWER(slug) text_pattern_ops, id);
+CREATE TRIGGER networks_updated_at BEFORE UPDATE ON networks
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
-CREATE TABLE site (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
-    network_id BIGINT NOT NULL REFERENCES entity(id),
+CREATE TABLE network_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT network_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT network_meta_key_unique UNIQUE (network_id, meta_key)
+);
+CREATE TRIGGER network_meta_updated_at BEFORE UPDATE ON network_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE sites (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
     name VARCHAR(160) NOT NULL,
     slug VARCHAR(100) NOT NULL,
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
+    hostname VARCHAR(253) NOT NULL,
+    path_prefix VARCHAR(2048) NOT NULL DEFAULT '/',
+    is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive', 'archived')),
     default_locale VARCHAR(20) NOT NULL DEFAULT 'en',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT site_network_slug_unique UNIQUE (network_id, slug),
-    -- Compound ownership key: child rows can never pair a Site with the
-    -- wrong Network.
-    CONSTRAINT site_network_entity_unique UNIQUE (network_id, entity_id)
+    CONSTRAINT sites_path_normalized CHECK (
+        path_prefix LIKE '/%'
+        AND path_prefix NOT LIKE '%//%'
+        AND path_prefix NOT LIKE '%?%'
+        AND path_prefix NOT LIKE '%#%'
+        AND (path_prefix = '/' OR path_prefix NOT LIKE '%/')
+    ),
+    CONSTRAINT sites_network_slug_unique UNIQUE (network_id, slug),
+    CONSTRAINT sites_network_id_unique UNIQUE (network_id, id)
 );
-CREATE INDEX site_network_name_idx ON site (network_id, name, entity_id);
-CREATE TRIGGER site_updated_at BEFORE UPDATE ON site
+CREATE UNIQUE INDEX sites_address_unique ON sites (LOWER(hostname), path_prefix);
+CREATE INDEX sites_name_search_idx ON sites (LOWER(name) text_pattern_ops, id);
+CREATE INDEX sites_slug_search_idx ON sites (LOWER(slug) text_pattern_ops, id);
+CREATE UNIQUE INDEX sites_one_primary_per_network ON sites (network_id) WHERE is_primary;
+CREATE INDEX sites_network_name_idx ON sites (network_id, name, id);
+CREATE TRIGGER sites_updated_at BEFORE UPDATE ON sites
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
-CREATE TABLE site_domain (
+CREATE TABLE site_meta (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
+    network_id BIGINT NOT NULL,
     site_id BIGINT NOT NULL,
-    hostname VARCHAR(253) NOT NULL UNIQUE,
-    status VARCHAR(30) NOT NULL DEFAULT 'pending',
-    is_primary BOOLEAN NOT NULL DEFAULT FALSE,
-    verified_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT site_domain_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id)
-);
-CREATE UNIQUE INDEX site_domain_one_primary_per_site
-    ON site_domain (site_id) WHERE is_primary;
-
--- ============================================================================
--- 2. Identity and authentication (accounts are global; sessions are scoped)
--- ============================================================================
-
-CREATE TABLE account (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
-    email VARCHAR(255) UNIQUE,
-    phone VARCHAR(50) UNIQUE,
-    display_name VARCHAR(160) NOT NULL,
-    username VARCHAR(100),
-    avatar_asset_id BIGINT,
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
-    locale VARCHAR(20) NOT NULL DEFAULT 'en',
-    timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
-    last_login_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE UNIQUE INDEX account_username_unique
-    ON account (LOWER(username)) WHERE username IS NOT NULL;
-CREATE TRIGGER account_updated_at BEFORE UPDATE ON account
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE user_identity (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    account_id BIGINT NOT NULL REFERENCES account(entity_id) ON DELETE CASCADE,
-    identity_type VARCHAR(40) NOT NULL,
-    identifier VARCHAR(255) NOT NULL,
-    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
-    verified_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT user_identity_type_ident_unique UNIQUE (identity_type, identifier)
-);
-
-CREATE TABLE auth_challenge (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    user_identity_id BIGINT REFERENCES user_identity(id) ON DELETE CASCADE,
-    challenge_type VARCHAR(40) NOT NULL,
-    code_hash VARCHAR(255) NOT NULL,
-    attempts INT NOT NULL DEFAULT 0,
-    expires_at TIMESTAMPTZ NOT NULL,
-    verified_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
--- OTP verification reads the latest unverified challenge per identity.
-CREATE INDEX auth_challenge_identity_active_idx
-    ON auth_challenge (user_identity_id, id DESC) WHERE verified_at IS NULL;
-
--- Opaque sessions: only the SHA-256 hash is stored. One active scope per
--- session; Platform sessions carry no tenant ids.
-CREATE TABLE auth_session (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    account_id BIGINT NOT NULL REFERENCES account(entity_id) ON DELETE CASCADE,
-    network_id BIGINT,
-    site_id BIGINT,
-    scope_type VARCHAR(20) NOT NULL DEFAULT 'network',
-    access_token_hash VARCHAR(64),
-    token_prefix VARCHAR(12),
-    ip_address VARCHAR(45),
-    user_agent TEXT,
-    is_revoked BOOLEAN NOT NULL DEFAULT FALSE,
-    revoked_at TIMESTAMPTZ,
-    expires_at TIMESTAMPTZ NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    last_active_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT auth_session_scope_check CHECK (
-        (scope_type = 'platform' AND network_id IS NULL AND site_id IS NULL) OR
-        (scope_type = 'network' AND network_id IS NOT NULL AND site_id IS NULL) OR
-        (scope_type = 'site' AND network_id IS NOT NULL AND site_id IS NOT NULL)
-    ),
-    CONSTRAINT auth_session_access_token_hash_check CHECK (
-        access_token_hash IS NULL OR access_token_hash ~ '^[0-9a-f]{64}$'
-    ),
-    CONSTRAINT auth_session_token_prefix_check CHECK (
-        token_prefix IS NULL OR char_length(token_prefix) BETWEEN 6 AND 12
-    ),
-    CONSTRAINT auth_session_network_site_fk
-        FOREIGN KEY (network_id, site_id) REFERENCES site(network_id, entity_id)
-);
-CREATE UNIQUE INDEX auth_session_access_token_hash_unique
-    ON auth_session (access_token_hash) WHERE access_token_hash IS NOT NULL;
-CREATE INDEX auth_session_account_active_idx
-    ON auth_session (account_id, expires_at DESC) WHERE is_revoked = FALSE;
-CREATE INDEX auth_session_scope_active_idx
-    ON auth_session (network_id, site_id, expires_at DESC) WHERE is_revoked = FALSE;
-
--- ============================================================================
--- 3. RBAC — one role model for Platform, Network, Site, and Space scopes.
---    scope_type='platform' rows have network_id NULL and are invisible to
---    tenant transactions through RLS.
--- ============================================================================
-
-CREATE TABLE permission_catalog (
-    permission_key VARCHAR(120) PRIMARY KEY,
-    name VARCHAR(160) NOT NULL,
-    description TEXT,
-    platform_allowed BOOLEAN NOT NULL DEFAULT FALSE,
-    network_allowed BOOLEAN NOT NULL DEFAULT FALSE,
-    site_allowed BOOLEAN NOT NULL DEFAULT FALSE,
-    is_system BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT permission_catalog_scope_check CHECK (
-        platform_allowed OR network_allowed OR site_allowed
-    )
-);
-
-CREATE TABLE role (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT,
-    site_id BIGINT,
-    space_entity_id BIGINT,
-    scope_type VARCHAR(20) NOT NULL,
-    role_key VARCHAR(100) NOT NULL,
-    name VARCHAR(160) NOT NULL,
-    description TEXT,
-    is_system BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT role_scope_check CHECK (
-        (scope_type = 'platform' AND network_id IS NULL AND site_id IS NULL AND space_entity_id IS NULL) OR
-        (scope_type = 'network' AND network_id IS NOT NULL AND site_id IS NULL AND space_entity_id IS NULL) OR
-        (scope_type = 'site' AND network_id IS NOT NULL AND site_id IS NOT NULL AND space_entity_id IS NULL) OR
-        (scope_type = 'space' AND network_id IS NOT NULL AND site_id IS NULL AND space_entity_id IS NOT NULL)
-    ),
-    CONSTRAINT role_network_fk FOREIGN KEY (network_id) REFERENCES network(entity_id),
-    CONSTRAINT role_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    -- FK target for cross-Network-safe assignments.
-    CONSTRAINT role_id_network_unique UNIQUE (id, network_id),
-    CONSTRAINT role_scope_key_unique UNIQUE NULLS NOT DISTINCT
-        (network_id, site_id, space_entity_id, role_key)
-);
-
-CREATE TABLE role_permission (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    role_id BIGINT NOT NULL REFERENCES role(id) ON DELETE CASCADE,
-    permission_key VARCHAR(120) NOT NULL REFERENCES permission_catalog(permission_key),
-    is_grant BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT role_perm_unique UNIQUE (role_id, permission_key)
-);
-
--- Space and membership are declared here because role_assignment references
--- membership; spaces themselves are tenant entities.
-CREATE TABLE space (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    parent_space_id BIGINT REFERENCES space(entity_id),
-    name VARCHAR(160) NOT NULL,
-    slug VARCHAR(100) NOT NULL,
-    space_type VARCHAR(40) NOT NULL DEFAULT 'organization',
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT space_network_slug_unique UNIQUE (network_id, slug)
-);
-ALTER TABLE role
-    ADD CONSTRAINT role_space_fk FOREIGN KEY (space_entity_id) REFERENCES space(entity_id);
-CREATE TRIGGER space_updated_at BEFORE UPDATE ON space
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- One root membership (space_entity_id NULL) per Account per Network;
--- additional rows represent Space memberships.
-CREATE TABLE membership (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    account_id BIGINT NOT NULL REFERENCES account(entity_id) ON DELETE CASCADE,
-    space_entity_id BIGINT REFERENCES space(entity_id) ON DELETE CASCADE,
-    member_slug VARCHAR(160),
-    headline VARCHAR(240),
-    profile_status VARCHAR(30) NOT NULL DEFAULT 'incomplete',
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
-    joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT membership_id_network_unique UNIQUE (id, network_id)
-);
-CREATE UNIQUE INDEX membership_network_account_root_unique
-    ON membership (network_id, account_id) WHERE space_entity_id IS NULL;
-CREATE UNIQUE INDEX membership_network_space_unique
-    ON membership (network_id, account_id, space_entity_id)
-    WHERE space_entity_id IS NOT NULL;
-CREATE UNIQUE INDEX membership_network_slug_unique
-    ON membership (network_id, LOWER(member_slug)) WHERE member_slug IS NOT NULL;
--- "My Networks" listings and authentication membership probes hit this path.
-CREATE INDEX membership_account_network_idx
-    ON membership (account_id, network_id) WHERE status = 'active';
-CREATE TRIGGER membership_updated_at BEFORE UPDATE ON membership
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- Platform assignments reference the account directly (membership_id NULL);
--- tenant assignments reference the membership, which supplies the Network
--- boundary and the account.
-CREATE TABLE role_assignment (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    account_id BIGINT NOT NULL REFERENCES account(entity_id) ON DELETE CASCADE,
-    membership_id BIGINT,
-    role_id BIGINT NOT NULL REFERENCES role(id) ON DELETE CASCADE,
-    network_id BIGINT,
-    assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    expires_at TIMESTAMPTZ,
-    granted_by_account_id BIGINT REFERENCES account(entity_id),
-    CONSTRAINT role_assignment_shape_check CHECK (
-        (membership_id IS NULL AND network_id IS NULL) OR
-        (membership_id IS NOT NULL AND network_id IS NOT NULL)
-    ),
-    CONSTRAINT role_assignment_expiry_check CHECK (
-        expires_at IS NULL OR expires_at > assigned_at
-    ),
-    CONSTRAINT role_assignment_membership_network_fk
-        FOREIGN KEY (membership_id, network_id) REFERENCES membership(id, network_id),
-    CONSTRAINT role_assignment_role_network_fk
-        FOREIGN KEY (role_id, network_id) REFERENCES role(id, network_id)
-);
-CREATE UNIQUE INDEX role_assignment_platform_unique
-    ON role_assignment (account_id, role_id) WHERE membership_id IS NULL;
-CREATE UNIQUE INDEX role_assignment_membership_unique
-    ON role_assignment (membership_id, role_id) WHERE membership_id IS NOT NULL;
-CREATE INDEX role_assignment_account_active_idx
-    ON role_assignment (account_id, expires_at);
-
--- Scope checks: a permission may be granted only where the catalogue allows it.
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION validate_role_permission_scope()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    candidate_scope VARCHAR(20);
-    scope_allowed BOOLEAN;
-BEGIN
-    SELECT scope_type INTO candidate_scope FROM role WHERE id = NEW.role_id;
-    SELECT CASE candidate_scope
-        WHEN 'platform' THEN platform_allowed
-        WHEN 'network' THEN network_allowed
-        WHEN 'site' THEN site_allowed
-        WHEN 'space' THEN network_allowed
-        ELSE FALSE
-    END INTO scope_allowed
-    FROM permission_catalog WHERE permission_key = NEW.permission_key;
-    IF COALESCE(scope_allowed, FALSE) = FALSE THEN
-        RAISE EXCEPTION 'Capability % is not allowed for % roles',
-            NEW.permission_key, candidate_scope;
-    END IF;
-    RETURN NEW;
-END;
-$$;
--- +goose StatementEnd
-CREATE TRIGGER role_permission_scope_validate
-BEFORE INSERT OR UPDATE ON role_permission
-FOR EACH ROW EXECUTE FUNCTION validate_role_permission_scope();
-
--- Assignment shape: membership-less rows must target Platform roles;
--- membership rows must target tenant roles (the composite FKs already
--- prohibit cross-Network pairings).
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION validate_role_assignment_scope()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    candidate_scope VARCHAR(20);
-BEGIN
-    SELECT scope_type INTO candidate_scope FROM role WHERE id = NEW.role_id;
-    IF NEW.membership_id IS NULL AND candidate_scope IS DISTINCT FROM 'platform' THEN
-        RAISE EXCEPTION 'Platform assignments require a Platform-scoped role';
-    END IF;
-    IF NEW.membership_id IS NOT NULL AND candidate_scope IS DISTINCT FROM 'network'
-        AND candidate_scope IS DISTINCT FROM 'site' AND candidate_scope IS DISTINCT FROM 'space' THEN
-        RAISE EXCEPTION 'Tenant assignments require a Network, Site, or Space role';
-    END IF;
-    RETURN NEW;
-END;
-$$;
--- +goose StatementEnd
-CREATE TRIGGER role_assignment_scope_validate
-BEFORE INSERT OR UPDATE ON role_assignment
-FOR EACH ROW EXECUTE FUNCTION validate_role_assignment_scope();
-
--- One capability check for Platform, Network, and Site middleware. Explicit
--- denies override grants. RLS ensures non-Platform callers can check only self.
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION account_has_capability(
-    candidate_account_id BIGINT,
-    candidate_permission_key VARCHAR,
-    candidate_network_id BIGINT DEFAULT NULL,
-    candidate_site_id BIGINT DEFAULT NULL
-)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-STABLE
-SECURITY INVOKER
-AS $$
-DECLARE
-    platform_granted BOOLEAN;
-    platform_denied BOOLEAN;
-    tenant_granted BOOLEAN;
-    tenant_denied BOOLEAN;
-BEGIN
-    IF NOT app_is_platform_admin() AND NOT app_account_matches(candidate_account_id) THEN
-        RETURN FALSE;
-    END IF;
-
-    SELECT COALESCE(bool_or(rp.is_grant), FALSE),
-           COALESCE(bool_or(NOT rp.is_grant), FALSE)
-    INTO platform_granted, platform_denied
-    FROM role_assignment ra
-    JOIN role r ON r.id = ra.role_id AND r.scope_type = 'platform'
-    JOIN role_permission rp ON rp.role_id = r.id
-    WHERE ra.account_id = candidate_account_id
-      AND ra.membership_id IS NULL
-      AND rp.permission_key = candidate_permission_key
-      AND (ra.expires_at IS NULL OR ra.expires_at > NOW());
-    IF platform_denied THEN
-        RETURN FALSE;
-    ELSIF platform_granted THEN
-        RETURN TRUE;
-    END IF;
-
-    IF candidate_network_id IS NULL THEN
-        RETURN FALSE;
-    END IF;
-    IF candidate_site_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM site
-        WHERE entity_id = candidate_site_id AND network_id = candidate_network_id
-    ) THEN
-        RETURN FALSE;
-    END IF;
-
-    SELECT COALESCE(bool_or(rp.is_grant), FALSE),
-           COALESCE(bool_or(NOT rp.is_grant), FALSE)
-    INTO tenant_granted, tenant_denied
-    FROM role_assignment ra
-    JOIN membership m ON m.id = ra.membership_id AND m.network_id = ra.network_id
-    JOIN role r ON r.id = ra.role_id AND r.network_id = ra.network_id
-    JOIN role_permission rp ON rp.role_id = r.id
-    WHERE m.account_id = candidate_account_id
-      AND m.status = 'active'
-      AND ra.network_id = candidate_network_id
-      AND rp.permission_key = candidate_permission_key
-      AND (ra.expires_at IS NULL OR ra.expires_at > NOW())
-      AND (
-          r.scope_type = 'network'
-          OR (r.scope_type = 'site' AND r.site_id = candidate_site_id)
-      );
-    RETURN COALESCE(tenant_granted, FALSE) AND NOT COALESCE(tenant_denied, FALSE);
-END;
-$$;
--- +goose StatementEnd
-
--- ============================================================================
--- 4. Dynamic type engine and the meta value store.
---    type_def configures entity kinds per Network; schema_def + field_def
---    describe the fields; entity_field_value stores the typed values. This is
---    the extension point that absorbs future features without new tables.
--- ============================================================================
-
-CREATE TABLE schema_def (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT REFERENCES entity(id),
-    schema_key VARCHAR(100) NOT NULL,
-    version_no INT NOT NULL DEFAULT 1,
-    name VARCHAR(160) NOT NULL,
-    description TEXT,
-    context VARCHAR(40) NOT NULL DEFAULT 'custom',
-    status VARCHAR(20) NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'active', 'archived')),
-    is_system BOOLEAN NOT NULL DEFAULT FALSE,
-    published_at TIMESTAMPTZ,
-    created_by_account_id BIGINT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT schema_def_key_ver_unique UNIQUE NULLS NOT DISTINCT (network_id, schema_key, version_no)
-);
-CREATE TRIGGER schema_def_updated_at BEFORE UPDATE ON schema_def
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE profile_section_def (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    schema_def_id BIGINT NOT NULL REFERENCES schema_def(id) ON DELETE CASCADE,
-    section_key VARCHAR(100) NOT NULL,
-    label VARCHAR(180) NOT NULL,
-    description TEXT,
-    icon_key VARCHAR(80),
-    sort_order INT NOT NULL DEFAULT 0,
-    is_system BOOLEAN NOT NULL DEFAULT FALSE,
-    allow_network_hide BOOLEAN NOT NULL DEFAULT TRUE,
-    allow_network_relabel BOOLEAN NOT NULL DEFAULT TRUE,
-    allow_network_reorder BOOLEAN NOT NULL DEFAULT TRUE,
-    CONSTRAINT profile_section_schema_key_unique UNIQUE (schema_def_id, section_key),
-    CONSTRAINT profile_section_id_schema_unique UNIQUE (id, schema_def_id)
-);
-
-CREATE TABLE field_def (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    schema_def_id BIGINT NOT NULL REFERENCES schema_def(id) ON DELETE CASCADE,
-    profile_section_id BIGINT,
-    field_key VARCHAR(100) NOT NULL,
-    label VARCHAR(160) NOT NULL,
-    field_type VARCHAR(40) NOT NULL,
-    is_required BOOLEAN NOT NULL DEFAULT FALSE,
-    is_unique BOOLEAN NOT NULL DEFAULT FALSE,
-    is_searchable BOOLEAN NOT NULL DEFAULT TRUE,
-    is_repeatable BOOLEAN NOT NULL DEFAULT FALSE,
-    is_filterable BOOLEAN NOT NULL DEFAULT FALSE,
-    is_sensitive BOOLEAN NOT NULL DEFAULT FALSE,
-    is_member_editable BOOLEAN NOT NULL DEFAULT TRUE,
-    sort_order INT NOT NULL DEFAULT 0,
-    group_key VARCHAR(100),
-    help_text TEXT,
-    default_visibility VARCHAR(20) NOT NULL DEFAULT 'network'
-        CHECK (default_visibility IN ('public', 'network', 'private')),
-    validation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    options_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT field_def_schema_key_unique UNIQUE (schema_def_id, field_key),
-    CONSTRAINT field_def_section_schema_fk
-        FOREIGN KEY (profile_section_id, schema_def_id)
-        REFERENCES profile_section_def(id, schema_def_id)
-);
-
-CREATE TABLE type_def (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    target_kind VARCHAR(40) NOT NULL,
-    type_key VARCHAR(100) NOT NULL,
-    name VARCHAR(160) NOT NULL,
-    schema_def_id BIGINT REFERENCES schema_def(id),
-    is_searchable BOOLEAN NOT NULL DEFAULT TRUE,
-    is_commerce_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-    status VARCHAR(30) NOT NULL DEFAULT 'active',
-    CONSTRAINT type_def_kind_key_unique UNIQUE (network_id, target_kind, type_key)
-);
-
--- The meta table: typed values for dynamic fields on any entity. Exactly one
--- value column is populated per row; ordinal supports repeatable fields.
-CREATE TABLE entity_field_value (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    subject_entity_id BIGINT NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
-    field_def_id BIGINT NOT NULL REFERENCES field_def(id),
-    ordinal INT NOT NULL DEFAULT 0 CHECK (ordinal >= 0),
-    value_string TEXT,
-    value_number NUMERIC(18, 4),
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
     value_boolean BOOLEAN,
     value_timestamp TIMESTAMPTZ,
-    value_opaque JSONB,
+    value_json JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT entity_field_value_unique UNIQUE (subject_entity_id, field_def_id, ordinal),
-    CONSTRAINT entity_field_value_one_value_check
-        CHECK (num_nonnulls(value_string, value_number, value_boolean, value_timestamp, value_opaque) = 1)
+    CONSTRAINT site_meta_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT site_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT site_meta_key_unique UNIQUE (site_id, meta_key)
 );
-CREATE INDEX entity_field_value_network_field_idx
-    ON entity_field_value (network_id, field_def_id, id);
-CREATE TRIGGER entity_field_value_updated_at BEFORE UPDATE ON entity_field_value
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- ============================================================================
--- 5. Profile system: Platform owns the protected base schema; Networks extend
---    it. Person-owned facts stay owner-only; Network projections carry the
---    visibility decision and are the only tenant/public source.
--- ============================================================================
-
-CREATE TABLE profile_schema_binding (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    scope_type VARCHAR(20) NOT NULL CHECK (scope_type IN ('platform', 'network')),
-    network_id BIGINT REFERENCES network(entity_id),
-    schema_def_id BIGINT NOT NULL REFERENCES schema_def(id),
-    inherits_binding_id BIGINT REFERENCES profile_schema_binding(id),
-    status VARCHAR(20) NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'active', 'archived')),
-    presentation_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    published_at TIMESTAMPTZ,
-    created_by_account_id BIGINT REFERENCES account(entity_id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT profile_binding_scope_check CHECK (
-        (scope_type = 'platform' AND network_id IS NULL AND inherits_binding_id IS NULL) OR
-        (scope_type = 'network' AND network_id IS NOT NULL AND inherits_binding_id IS NOT NULL)
-    ),
-    CONSTRAINT profile_binding_id_network_unique UNIQUE (id, network_id)
-);
-CREATE UNIQUE INDEX profile_schema_binding_active_platform_unique
-    ON profile_schema_binding (scope_type)
-    WHERE scope_type = 'platform' AND status = 'active';
-CREATE UNIQUE INDEX profile_schema_binding_active_network_unique
-    ON profile_schema_binding (network_id)
-    WHERE scope_type = 'network' AND status = 'active';
-CREATE INDEX profile_schema_binding_status_idx
-    ON profile_schema_binding (network_id, status, updated_at DESC);
-CREATE TRIGGER profile_schema_binding_updated_at BEFORE UPDATE ON profile_schema_binding
+CREATE INDEX site_meta_lookup_idx ON site_meta (network_id, site_id, meta_key);
+CREATE UNIQUE INDEX site_meta_hostname_alias_unique
+    ON site_meta (LOWER(value_text))
+    WHERE meta_key LIKE 'hostname_alias.%' AND value_kind = 'text';
+CREATE TRIGGER site_meta_updated_at BEFORE UPDATE ON site_meta
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION validate_profile_schema_binding()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    schema_network_id BIGINT;
-    parent_scope VARCHAR(20);
+CREATE FUNCTION reject_site_address_collision() RETURNS TRIGGER
+LANGUAGE plpgsql AS $$
 BEGIN
-    SELECT network_id INTO schema_network_id FROM schema_def WHERE id = NEW.schema_def_id;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'profile schema % does not exist', NEW.schema_def_id;
-    END IF;
-    IF NEW.scope_type = 'platform' AND schema_network_id IS NOT NULL THEN
-        RAISE EXCEPTION 'Platform profile bindings require a Platform schema';
-    ELSIF NEW.scope_type = 'network' AND schema_network_id IS DISTINCT FROM NEW.network_id THEN
-        RAISE EXCEPTION 'Network profile binding and schema must belong to the same Network';
-    END IF;
-    IF NEW.scope_type = 'network' THEN
-        SELECT scope_type INTO parent_scope
-          FROM profile_schema_binding WHERE id = NEW.inherits_binding_id;
-        IF parent_scope IS DISTINCT FROM 'platform' THEN
-            RAISE EXCEPTION 'Network profile bindings must inherit a Platform binding';
+    IF TG_TABLE_NAME = 'sites' THEN
+        IF EXISTS (
+            SELECT 1
+            FROM site_meta
+            WHERE meta_key LIKE 'hostname_alias.%'
+              AND value_kind = 'text'
+              AND LOWER(value_text) = LOWER(NEW.hostname)
+        ) THEN
+            RAISE EXCEPTION 'site hostname conflicts with a hostname alias'
+                USING ERRCODE = 'unique_violation';
+        END IF;
+    ELSIF NEW.meta_key LIKE 'hostname_alias.%' AND NEW.value_kind = 'text' THEN
+        IF NEW.value_text IS NULL OR NEW.value_text !~ '^[A-Za-z0-9.-]+$' THEN
+            RAISE EXCEPTION 'hostname alias is invalid'
+                USING ERRCODE = 'check_violation';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM sites WHERE LOWER(hostname) = LOWER(NEW.value_text)
+        ) THEN
+            RAISE EXCEPTION 'hostname alias conflicts with a site hostname'
+                USING ERRCODE = 'unique_violation';
         END IF;
     END IF;
     RETURN NEW;
 END;
 $$;
 -- +goose StatementEnd
-CREATE TRIGGER profile_schema_binding_validate
-BEFORE INSERT OR UPDATE ON profile_schema_binding
-FOR EACH ROW EXECUTE FUNCTION validate_profile_schema_binding();
+CREATE TRIGGER sites_address_collision
+    BEFORE INSERT OR UPDATE OF hostname ON sites
+    FOR EACH ROW EXECUTE FUNCTION reject_site_address_collision();
+CREATE TRIGGER site_meta_address_collision
+    BEFORE INSERT OR UPDATE OF meta_key, value_kind, value_text ON site_meta
+    FOR EACH ROW EXECUTE FUNCTION reject_site_address_collision();
 
-CREATE TABLE profile_section_policy (
+-- 2. Global users and Network-owned user data.
+CREATE TABLE users (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    binding_id BIGINT NOT NULL,
-    section_def_id BIGINT NOT NULL REFERENCES profile_section_def(id),
-    label_override VARCHAR(180),
-    description_override TEXT,
-    sort_order_override INT,
-    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
-    CONSTRAINT profile_section_policy_binding_fk FOREIGN KEY (binding_id, network_id)
-        REFERENCES profile_schema_binding(id, network_id) ON DELETE CASCADE,
-    CONSTRAINT profile_section_policy_binding_section_unique
-        UNIQUE (binding_id, section_def_id)
+    email VARCHAR(255) NOT NULL,
+    phone VARCHAR(50),
+    display_name VARCHAR(160) NOT NULL,
+    username VARCHAR(100),
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive', 'blocked')),
+    locale VARCHAR(20) NOT NULL DEFAULT 'en',
+    timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+    is_platform_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified_at TIMESTAMPTZ,
+    last_login_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE UNIQUE INDEX users_email_unique ON users (LOWER(email));
+CREATE UNIQUE INDEX users_username_unique ON users (LOWER(username)) WHERE username IS NOT NULL;
+CREATE TRIGGER users_updated_at BEFORE UPDATE ON users
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
-CREATE TABLE profile_field_policy (
+CREATE TABLE user_session (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    binding_id BIGINT NOT NULL,
-    field_def_id BIGINT NOT NULL REFERENCES field_def(id),
-    label_override VARCHAR(180),
-    help_text_override TEXT,
-    sort_order_override INT,
-    is_hidden BOOLEAN NOT NULL DEFAULT FALSE,
-    is_required_override BOOLEAN,
-    is_member_editable_override BOOLEAN,
-    default_visibility VARCHAR(20)
-        CHECK (default_visibility IS NULL OR default_visibility IN ('public', 'network', 'private')),
-    is_locked BOOLEAN NOT NULL DEFAULT FALSE,
-    CONSTRAINT profile_field_policy_id_network_unique UNIQUE (id, network_id),
-    CONSTRAINT profile_field_policy_binding_fk FOREIGN KEY (binding_id, network_id)
-        REFERENCES profile_schema_binding(id, network_id) ON DELETE CASCADE,
-    CONSTRAINT profile_field_policy_binding_field_unique UNIQUE (binding_id, field_def_id)
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL,
+    client_type VARCHAR(20) NOT NULL CHECK (client_type IN ('web', 'mobile')),
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT user_session_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$')
 );
+CREATE UNIQUE INDEX user_session_token_unique ON user_session (token_hash);
+CREATE INDEX user_session_user_active_idx
+    ON user_session (user_id, expires_at DESC, id DESC)
+    WHERE revoked_at IS NULL;
 
-CREATE TABLE profile_field_visibility_option (
-    policy_id BIGINT NOT NULL,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    visibility VARCHAR(20) NOT NULL,
-    sort_order SMALLINT NOT NULL,
-    CONSTRAINT profile_field_visibility_option_pkey PRIMARY KEY (policy_id, visibility),
-    CONSTRAINT profile_field_visibility_option_order_unique UNIQUE (policy_id, sort_order),
-    CONSTRAINT profile_field_visibility_option_policy_fk
-        FOREIGN KEY (policy_id, network_id)
-        REFERENCES profile_field_policy(id, network_id)
-        ON DELETE CASCADE,
-    CONSTRAINT profile_field_visibility_option_value_check
-        CHECK (visibility IN ('public', 'network', 'private')),
-    CONSTRAINT profile_field_visibility_option_order_check CHECK (sort_order >= 0)
+CREATE TABLE otp (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    purpose VARCHAR(60) NOT NULL,
+    channel_type VARCHAR(60) NOT NULL,
+    recipient VARCHAR(255) NOT NULL,
+    code_hash VARCHAR(64) NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    max_attempts INTEGER NOT NULL DEFAULT 5 CHECK (max_attempts > 0),
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT otp_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT otp_scope_check CHECK (
+        (network_id IS NULL AND site_id IS NULL)
+        OR network_id IS NOT NULL
+    ),
+    CONSTRAINT otp_code_hash_check CHECK (code_hash ~ '^[0-9a-f]{64}$')
 );
+CREATE INDEX otp_active_lookup_idx
+    ON otp (network_id, site_id, purpose, channel_type, LOWER(recipient), id DESC)
+    WHERE consumed_at IS NULL;
+CREATE INDEX otp_request_throttle_idx
+    ON otp (network_id, site_id, purpose, channel_type, LOWER(recipient), created_at DESC);
 
-CREATE FUNCTION validate_profile_field_policy_visibility(candidate_policy_id BIGINT)
+CREATE TABLE user_data (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    record_type VARCHAR(20) NOT NULL DEFAULT 'membership'
+        CHECK (record_type IN ('membership', 'field')),
+    membership_user_id BIGINT GENERATED ALWAYS AS (
+        CASE WHEN record_type = 'membership' THEN user_id END
+    ) STORED,
+    field_id BIGINT,
+    member_slug VARCHAR(120),
+    headline VARCHAR(240),
+    role VARCHAR(30)
+        CHECK (role IN ('member', 'administrator')),
+    status VARCHAR(30)
+        CHECK (status IN ('active', 'inactive', 'blocked')),
+    joined_at TIMESTAMPTZ,
+    value_kind meta_value_kind,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT user_data_record_valid CHECK (
+        (
+            record_type = 'membership'
+            AND field_id IS NULL
+            AND member_slug IS NOT NULL
+            AND role IS NOT NULL
+            AND status IS NOT NULL
+            AND joined_at IS NOT NULL
+            AND value_kind IS NULL
+            AND num_nonnulls(
+                value_text, value_integer, value_decimal,
+                value_boolean, value_timestamp, value_json
+            ) = 0
+        )
+        OR (
+            record_type = 'field'
+            AND field_id IS NOT NULL
+            AND member_slug IS NULL
+            AND headline IS NULL
+            AND role IS NULL
+            AND status IS NULL
+            AND joined_at IS NULL
+            AND value_kind IS NOT NULL
+            AND meta_value_is_valid(
+                value_kind, value_text, value_integer, value_decimal,
+                value_boolean, value_timestamp, value_json
+            )
+        )
+    ),
+    CONSTRAINT user_data_network_membership_user_unique UNIQUE (network_id, membership_user_id),
+    CONSTRAINT user_data_id_network_unique UNIQUE (id, network_id)
+);
+CREATE UNIQUE INDEX user_data_network_slug_unique
+    ON user_data (network_id, member_slug) WHERE record_type = 'membership';
+CREATE UNIQUE INDEX user_data_network_user_field_unique
+    ON user_data (network_id, user_id, field_id) WHERE record_type = 'field';
+CREATE INDEX user_data_network_status_idx
+    ON user_data (network_id, status, id) WHERE record_type = 'membership';
+CREATE INDEX user_data_text_value_idx
+    ON user_data (network_id, field_id, value_text, user_id) WHERE record_type = 'field';
+CREATE INDEX user_data_integer_value_idx
+    ON user_data (network_id, field_id, value_integer, user_id) WHERE record_type = 'field';
+CREATE INDEX user_data_decimal_value_idx
+    ON user_data (network_id, field_id, value_decimal, user_id) WHERE record_type = 'field';
+CREATE INDEX user_data_boolean_value_idx
+    ON user_data (network_id, field_id, value_boolean, user_id) WHERE record_type = 'field';
+CREATE INDEX user_data_timestamp_value_idx
+    ON user_data (network_id, field_id, value_timestamp, user_id) WHERE record_type = 'field';
+CREATE TRIGGER user_data_updated_at BEFORE UPDATE ON user_data
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE channels (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    site_scope_id BIGINT GENERATED ALWAYS AS (COALESCE(site_id, 0)) STORED,
+    channel_key VARCHAR(120) NOT NULL,
+    channel_type VARCHAR(60) NOT NULL,
+    driver_key VARCHAR(160) NOT NULL,
+    name VARCHAR(160) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'disabled'
+        CHECK (status IN ('enabled', 'disabled')),
+    sender_identity VARCHAR(255),
+    priority SMALLINT NOT NULL DEFAULT 100 CHECK (priority >= 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT channels_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT channels_id_network_unique UNIQUE (id, network_id)
+);
+CREATE UNIQUE INDEX channels_scope_key_unique
+    ON channels (network_id, site_scope_id, channel_key);
+CREATE INDEX channels_scope_order_idx
+    ON channels (network_id, site_id, priority, id);
+CREATE TRIGGER channels_updated_at BEFORE UPDATE ON channels
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE channel_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    channel_id BIGINT NOT NULL,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT channel_meta_channel_fk FOREIGN KEY (channel_id, network_id)
+        REFERENCES channels(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT channel_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT channel_meta_key_unique UNIQUE (network_id, channel_id, meta_key)
+);
+CREATE TRIGGER channel_meta_updated_at BEFORE UPDATE ON channel_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE notifications (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    channel_id BIGINT NOT NULL,
+    recipient_user_id BIGINT NOT NULL,
+    notification_type VARCHAR(80) NOT NULL,
+    title VARCHAR(240) NOT NULL,
+    body TEXT NOT NULL,
+    action_url VARCHAR(2048),
+    status VARCHAR(20) NOT NULL DEFAULT 'unread'
+        CHECK (status IN ('unread', 'read', 'archived')),
+    read_at TIMESTAMPTZ,
+    archived_at TIMESTAMPTZ,
+    delivery_status VARCHAR(20) NOT NULL DEFAULT 'pending'
+        CHECK (delivery_status IN ('pending', 'sent', 'delivered', 'failed')),
+    sent_at TIMESTAMPTZ,
+    delivered_at TIMESTAMPTZ,
+    failed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT notifications_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT notifications_channel_fk FOREIGN KEY (channel_id, network_id)
+        REFERENCES channels(id, network_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT notifications_recipient_fk FOREIGN KEY (network_id, recipient_user_id)
+        REFERENCES user_data(network_id, membership_user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT notifications_status_time_check CHECK (
+        (status = 'unread' AND read_at IS NULL AND archived_at IS NULL)
+        OR (status = 'read' AND read_at IS NOT NULL AND archived_at IS NULL)
+        OR (status = 'archived' AND archived_at IS NOT NULL)
+    ),
+    CONSTRAINT notifications_delivery_time_check CHECK (
+        (delivery_status = 'pending' AND sent_at IS NULL AND delivered_at IS NULL AND failed_at IS NULL)
+        OR (delivery_status = 'sent' AND sent_at IS NOT NULL AND delivered_at IS NULL AND failed_at IS NULL)
+        OR (delivery_status = 'delivered' AND sent_at IS NOT NULL AND delivered_at IS NOT NULL AND failed_at IS NULL)
+        OR (delivery_status = 'failed' AND failed_at IS NOT NULL)
+    ),
+    CONSTRAINT notifications_id_network_unique UNIQUE (id, network_id)
+);
+CREATE INDEX notifications_recipient_inbox_idx
+    ON notifications (network_id, recipient_user_id, status, id DESC);
+CREATE INDEX notifications_recipient_created_idx
+    ON notifications (network_id, recipient_user_id, id DESC);
+
+CREATE TABLE notification_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    notification_id BIGINT NOT NULL,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT notification_meta_notification_fk FOREIGN KEY (notification_id, network_id)
+        REFERENCES notifications(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT notification_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT notification_meta_key_unique UNIQUE (network_id, notification_id, meta_key)
+);
+CREATE TRIGGER notification_meta_updated_at BEFORE UPDATE ON notification_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- 3. Dynamic profile fields.
+CREATE TABLE field_groups (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    site_scope_id BIGINT GENERATED ALWAYS AS (COALESCE(site_id, 0)) STORED,
+    parent_group_id BIGINT,
+    context_key VARCHAR(80) NOT NULL,
+    schema_key VARCHAR(100) NOT NULL,
+    group_key VARCHAR(100) NOT NULL,
+    label VARCHAR(160) NOT NULL,
+    description TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive')),
+    presentation_json JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT field_groups_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT field_groups_network_key_unique
+        UNIQUE NULLS NOT DISTINCT (network_id, site_id, context_key, schema_key, group_key),
+    CONSTRAINT field_groups_id_network_unique UNIQUE (id, network_id),
+    CONSTRAINT field_groups_id_network_site_unique UNIQUE NULLS NOT DISTINCT (id, network_id, site_id),
+    CONSTRAINT field_groups_parent_scope_unique UNIQUE (id, network_id, site_scope_id),
+    CONSTRAINT field_groups_parent_fk FOREIGN KEY (parent_group_id, network_id, site_scope_id)
+        REFERENCES field_groups(id, network_id, site_scope_id) ON DELETE CASCADE
+);
+CREATE INDEX field_groups_schema_idx
+    ON field_groups (network_id, site_id, context_key, schema_key, parent_group_id, sort_order, id);
+CREATE INDEX field_groups_list_idx
+    ON field_groups (network_id, status, sort_order, id);
+CREATE TRIGGER field_groups_updated_at BEFORE UPDATE ON field_groups
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE fields (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    field_group_id BIGINT NOT NULL,
+    field_key VARCHAR(100) NOT NULL,
+    label VARCHAR(160) NOT NULL,
+    field_type meta_value_kind NOT NULL,
+    is_required BOOLEAN NOT NULL DEFAULT FALSE,
+    is_searchable BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fields_group_fk FOREIGN KEY (field_group_id, network_id)
+        REFERENCES field_groups(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fields_network_key_unique UNIQUE (network_id, field_key),
+    CONSTRAINT fields_id_network_unique UNIQUE (id, network_id)
+);
+CREATE INDEX fields_group_order_idx ON fields (network_id, field_group_id, sort_order, id);
+CREATE INDEX fields_group_status_order_idx
+    ON fields (network_id, field_group_id, status, sort_order, id);
+CREATE TRIGGER fields_updated_at BEFORE UPDATE ON fields
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+ALTER TABLE user_data
+    ADD CONSTRAINT user_data_field_fk FOREIGN KEY (field_id, network_id)
+        REFERENCES fields(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE;
+
+CREATE TABLE field_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    field_id BIGINT NOT NULL,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT field_meta_field_fk FOREIGN KEY (field_id, network_id)
+        REFERENCES fields(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT field_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT field_meta_key_unique UNIQUE (field_id, meta_key)
+);
+CREATE INDEX field_meta_lookup_idx ON field_meta (network_id, field_id, meta_key);
+CREATE TRIGGER field_meta_updated_at BEFORE UPDATE ON field_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE user_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT user_meta_network_fk FOREIGN KEY (network_id)
+        REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT user_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT user_meta_key_unique UNIQUE (network_id, user_id, meta_key)
+);
+CREATE TRIGGER user_meta_updated_at BEFORE UPDATE ON user_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- 4. Media and content.
+CREATE TABLE assets (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    uploaded_by_user_id BIGINT,
+    object_key VARCHAR(1024) NOT NULL UNIQUE,
+    file_name VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(160) NOT NULL,
+    size_bytes BIGINT NOT NULL CHECK (size_bytes >= 0),
+    checksum_sha256 VARCHAR(64) NOT NULL CHECK (checksum_sha256 ~ '^[0-9a-f]{64}$'),
+    alt_text TEXT,
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'deleted')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT assets_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT assets_uploader_fk FOREIGN KEY (network_id, uploaded_by_user_id)
+        REFERENCES user_data(network_id, membership_user_id) ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE INDEX assets_network_site_idx ON assets (network_id, site_id, id);
+CREATE TRIGGER assets_updated_at BEFORE UPDATE ON assets
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE post (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    site_id BIGINT NOT NULL,
+    author_user_id BIGINT,
+    post_type VARCHAR(60) NOT NULL DEFAULT 'article',
+    title VARCHAR(300) NOT NULL,
+    slug VARCHAR(180) NOT NULL,
+    excerpt TEXT,
+    body_markdown TEXT NOT NULL DEFAULT '',
+    status VARCHAR(30) NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'published', 'archived')),
+    published_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    parent_post_id BIGINT,
+    CONSTRAINT post_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT post_author_fk FOREIGN KEY (network_id, author_user_id)
+        REFERENCES user_data(network_id, membership_user_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT post_site_slug_unique UNIQUE (site_id, slug),
+    CONSTRAINT post_id_network_site_unique UNIQUE (id, network_id, site_id),
+    CONSTRAINT post_id_network_unique UNIQUE (id, network_id),
+    CONSTRAINT post_parent_fk FOREIGN KEY (parent_post_id, network_id, site_id)
+        REFERENCES post(id, network_id, site_id) ON DELETE SET NULL
+);
+CREATE INDEX post_list_idx
+    ON post (network_id, site_id, status, (COALESCE(published_at, created_at)) DESC, id DESC);
+CREATE INDEX post_admin_list_idx
+    ON post (network_id, site_id, (COALESCE(published_at, created_at)) DESC, id DESC);
+CREATE TRIGGER post_updated_at BEFORE UPDATE ON post
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE post_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    site_id BIGINT NOT NULL,
+    post_id BIGINT NOT NULL,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT post_meta_post_fk FOREIGN KEY (post_id, network_id, site_id)
+        REFERENCES post(id, network_id, site_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT post_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT post_meta_key_unique UNIQUE (post_id, meta_key)
+);
+CREATE INDEX post_meta_lookup_idx ON post_meta (network_id, site_id, post_id, meta_key);
+CREATE TRIGGER post_meta_updated_at BEFORE UPDATE ON post_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE page_block (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    site_id BIGINT NOT NULL,
+    post_id BIGINT NOT NULL,
+    parent_block_id BIGINT,
+    block_type VARCHAR(100) NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    content_json JSONB NOT NULL DEFAULT '{}'::JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT page_block_post_fk FOREIGN KEY (post_id, network_id, site_id)
+        REFERENCES post(id, network_id, site_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT page_block_id_post_unique UNIQUE (id, post_id),
+    CONSTRAINT page_block_parent_fk FOREIGN KEY (parent_block_id, post_id)
+        REFERENCES page_block(id, post_id) ON DELETE CASCADE
+);
+CREATE INDEX page_block_tree_idx ON page_block (network_id, site_id, post_id, parent_block_id, sort_order, id);
+CREATE TRIGGER page_block_updated_at BEFORE UPDATE ON page_block
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- 5. Taxonomy.
+CREATE TABLE term (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    parent_term_id BIGINT,
+    taxonomy VARCHAR(80) NOT NULL,
+    name VARCHAR(160) NOT NULL,
+    slug VARCHAR(120) NOT NULL,
+    description TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'inactive')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT term_network_taxonomy_slug_unique UNIQUE (network_id, taxonomy, slug),
+    CONSTRAINT term_id_network_unique UNIQUE (id, network_id),
+    CONSTRAINT term_network_id_unique UNIQUE (network_id, id),
+    CONSTRAINT term_parent_fk FOREIGN KEY (network_id, parent_term_id)
+        REFERENCES term(network_id, id) ON DELETE SET NULL (parent_term_id)
+);
+CREATE INDEX term_tree_idx ON term (network_id, taxonomy, parent_term_id, sort_order, id);
+CREATE TRIGGER term_updated_at BEFORE UPDATE ON term
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE term_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    term_id BIGINT NOT NULL,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT term_meta_term_fk FOREIGN KEY (term_id, network_id)
+        REFERENCES term(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT term_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT term_meta_key_unique UNIQUE (term_id, meta_key)
+);
+CREATE INDEX term_meta_lookup_idx ON term_meta (network_id, term_id, meta_key);
+CREATE TRIGGER term_meta_updated_at BEFORE UPDATE ON term_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE term_relationship (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    term_id BIGINT NOT NULL,
+    post_id BIGINT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT term_relationship_term_fk FOREIGN KEY (term_id, network_id)
+        REFERENCES term(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT term_relationship_post_fk FOREIGN KEY (post_id, network_id)
+        REFERENCES post(id, network_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT term_relationship_unique UNIQUE (term_id, post_id)
+);
+CREATE INDEX term_relationship_post_idx
+    ON term_relationship (network_id, post_id, term_id);
+CREATE INDEX term_relationship_term_idx
+    ON term_relationship (network_id, term_id, post_id);
+
+-- 6. Scoped settings.
+CREATE TABLE setting (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    scope_type VARCHAR(20) NOT NULL CHECK (scope_type IN ('platform', 'network', 'site')),
+    network_id BIGINT REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    setting_key VARCHAR(160) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT setting_scope_valid CHECK (
+        (scope_type = 'platform' AND network_id IS NULL AND site_id IS NULL)
+        OR (scope_type = 'network' AND network_id IS NOT NULL AND site_id IS NULL)
+        OR (scope_type = 'site' AND network_id IS NOT NULL AND site_id IS NOT NULL)
+    ),
+    CONSTRAINT setting_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT setting_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT setting_key_unique UNIQUE NULLS NOT DISTINCT
+        (scope_type, network_id, site_id, setting_key)
+);
+CREATE INDEX setting_scope_lookup_idx ON setting (network_id, site_id, setting_key);
+CREATE TRIGGER setting_updated_at BEFORE UPDATE ON setting
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- Modules, themes, and language bundles share one scoped lifecycle authority.
+CREATE TABLE packages (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    scope_type VARCHAR(20) NOT NULL CHECK (scope_type IN ('platform', 'network', 'site')),
+    network_id BIGINT REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    site_id BIGINT,
+    package_key VARCHAR(160) NOT NULL,
+    package_type VARCHAR(30) NOT NULL CHECK (package_type IN ('module', 'theme', 'language')),
+    status VARCHAR(30) NOT NULL DEFAULT 'disabled'
+        CHECK (status IN ('disabled', 'enabled', 'archived')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT packages_scope_valid CHECK (
+        (scope_type = 'platform' AND network_id IS NULL AND site_id IS NULL)
+        OR (scope_type = 'network' AND network_id IS NOT NULL AND site_id IS NULL)
+        OR (scope_type = 'site' AND network_id IS NOT NULL AND site_id IS NOT NULL)
+    ),
+    CONSTRAINT packages_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT packages_scope_key_unique UNIQUE NULLS NOT DISTINCT
+        (scope_type, network_id, site_id, package_key)
+);
+CREATE INDEX packages_scope_status_idx
+    ON packages (network_id, site_id, package_type, status, id);
+CREATE TRIGGER packages_updated_at BEFORE UPDATE ON packages
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- 7. Forms use the same field-group schema engine as profiles. The form table
+-- owns form lifecycle; form_meta owns optional typed behavior; form_data owns
+-- immutable, typed field answers grouped by submission_key.
+CREATE TABLE form (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    site_id BIGINT NOT NULL,
+    field_group_id BIGINT NOT NULL,
+    created_by_user_id BIGINT,
+    name VARCHAR(200) NOT NULL,
+    slug VARCHAR(160) NOT NULL,
+    status VARCHAR(30) NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'published', 'archived')),
+    success_message TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT form_site_fk FOREIGN KEY (network_id, site_id)
+        REFERENCES sites(network_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT form_creator_fk FOREIGN KEY (network_id, created_by_user_id)
+        REFERENCES user_data(network_id, membership_user_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT form_group_fk FOREIGN KEY (field_group_id, network_id, site_id)
+        REFERENCES field_groups(id, network_id, site_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT form_site_slug_unique UNIQUE (site_id, slug),
+    CONSTRAINT form_id_network_site_unique UNIQUE (id, network_id, site_id)
+);
+CREATE INDEX form_list_idx ON form (network_id, site_id, status, id DESC);
+CREATE TRIGGER form_updated_at BEFORE UPDATE ON form
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE form_meta (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    site_id BIGINT NOT NULL,
+    form_id BIGINT NOT NULL,
+    meta_key VARCHAR(120) NOT NULL,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT form_meta_form_fk FOREIGN KEY (form_id, network_id, site_id)
+        REFERENCES form(id, network_id, site_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT form_meta_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT form_meta_key_unique UNIQUE (form_id, meta_key)
+);
+CREATE INDEX form_meta_lookup_idx ON form_meta (network_id, site_id, form_id, meta_key);
+CREATE TRIGGER form_meta_updated_at BEFORE UPDATE ON form_meta
+    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+CREATE TABLE form_data (
+    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    network_id BIGINT NOT NULL,
+    site_id BIGINT NOT NULL,
+    form_id BIGINT NOT NULL,
+    submission_key UUID NOT NULL,
+    field_id BIGINT NOT NULL,
+    submitted_by_user_id BIGINT,
+    value_kind meta_value_kind NOT NULL,
+    value_text TEXT,
+    value_integer BIGINT,
+    value_decimal NUMERIC,
+    value_boolean BOOLEAN,
+    value_timestamp TIMESTAMPTZ,
+    value_json JSONB,
+    submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT form_data_form_fk FOREIGN KEY (form_id, network_id, site_id)
+        REFERENCES form(id, network_id, site_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT form_data_field_fk FOREIGN KEY (field_id, network_id)
+        REFERENCES fields(id, network_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT form_data_submitter_fk FOREIGN KEY (network_id, submitted_by_user_id)
+        REFERENCES user_data(network_id, membership_user_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT form_data_value_valid CHECK (meta_value_is_valid(
+        value_kind, value_text, value_integer, value_decimal,
+        value_boolean, value_timestamp, value_json
+    )),
+    CONSTRAINT form_data_submission_field_unique
+        UNIQUE (form_id, submission_key, field_id)
+);
+CREATE INDEX form_data_submission_idx
+    ON form_data (network_id, site_id, form_id, submission_key, id);
+CREATE INDEX form_data_field_text_idx
+    ON form_data (network_id, form_id, field_id, value_text, submission_key);
+CREATE INDEX form_data_field_integer_idx
+    ON form_data (network_id, form_id, field_id, value_integer, submission_key);
+CREATE INDEX form_data_field_decimal_idx
+    ON form_data (network_id, form_id, field_id, value_decimal, submission_key);
+CREATE INDEX form_data_field_boolean_idx
+    ON form_data (network_id, form_id, field_id, value_boolean, submission_key);
+CREATE INDEX form_data_field_timestamp_idx
+    ON form_data (network_id, form_id, field_id, value_timestamp, submission_key);
+
+-- Row-level security: global users are owner-readable; all other mutable data
+-- is bounded by its Network. Platform operations explicitly set the trusted
+-- app.is_platform_admin transaction flag.
+CREATE FUNCTION app_user_network_member(candidate_network_id BIGINT)
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 AS $$
     SELECT EXISTS (
         SELECT 1
-        FROM profile_field_visibility_option AS option
-        WHERE option.policy_id = candidate_policy_id
-    )
-    AND NOT EXISTS (
-        SELECT 1
-        FROM profile_field_policy AS policy
-        WHERE policy.id = candidate_policy_id
-          AND policy.default_visibility IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1
-              FROM profile_field_visibility_option AS option
-              WHERE option.policy_id = policy.id
-                AND option.visibility = policy.default_visibility
-          )
+        FROM user_data
+        WHERE user_data.network_id = candidate_network_id
+          AND user_data.record_type = 'membership'
+          AND user_data.status = 'active'
+          AND app_user_matches(user_data.user_id)
     )
 $$;
 
--- +goose StatementBegin
-CREATE FUNCTION enforce_profile_field_policy_visibility()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    IF NOT validate_profile_field_policy_visibility(NEW.id) THEN
-        RAISE EXCEPTION 'profile field policy % requires at least one visibility option and its default must be allowed', NEW.id;
-    END IF;
-    RETURN NEW;
-END;
-$$;
--- +goose StatementEnd
-
--- +goose StatementBegin
-CREATE FUNCTION enforce_profile_field_visibility_option()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    candidate_policy_id BIGINT := COALESCE(NEW.policy_id, OLD.policy_id);
-BEGIN
-    IF EXISTS (SELECT 1 FROM profile_field_policy WHERE id = candidate_policy_id)
-       AND NOT validate_profile_field_policy_visibility(candidate_policy_id) THEN
-        RAISE EXCEPTION 'profile field policy % requires at least one visibility option and its default must be allowed', candidate_policy_id;
-    END IF;
-    IF TG_OP = 'DELETE' THEN
-        RETURN OLD;
-    END IF;
-    RETURN NEW;
-END;
-$$;
--- +goose StatementEnd
-
-CREATE CONSTRAINT TRIGGER profile_field_policy_visibility_check
-AFTER INSERT OR UPDATE OF default_visibility ON profile_field_policy
-DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION enforce_profile_field_policy_visibility();
-
-CREATE CONSTRAINT TRIGGER profile_field_visibility_option_policy_check
-AFTER INSERT OR UPDATE OR DELETE ON profile_field_visibility_option
-DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION enforce_profile_field_visibility_option();
-
-CREATE TABLE profile_completion_rule (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    binding_id BIGINT NOT NULL,
-    field_def_id BIGINT NOT NULL REFERENCES field_def(id),
-    weight SMALLINT NOT NULL DEFAULT 1 CHECK (weight BETWEEN 1 AND 100),
-    is_required BOOLEAN NOT NULL DEFAULT FALSE,
-    CONSTRAINT profile_completion_binding_fk FOREIGN KEY (binding_id, network_id)
-        REFERENCES profile_schema_binding(id, network_id) ON DELETE CASCADE,
-    CONSTRAINT profile_completion_binding_field_unique UNIQUE (binding_id, field_def_id)
-);
-
-CREATE TABLE person_profile_value (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    account_id BIGINT NOT NULL REFERENCES account(entity_id) ON DELETE CASCADE,
-    field_def_id BIGINT NOT NULL REFERENCES field_def(id),
-    ordinal INT NOT NULL DEFAULT 0 CHECK (ordinal >= 0),
-    value_string TEXT,
-    value_number NUMERIC,
-    value_boolean BOOLEAN,
-    value_timestamp TIMESTAMPTZ,
-    value_opaque JSONB,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT person_profile_value_unique UNIQUE (account_id, field_def_id, ordinal),
-    CONSTRAINT person_profile_value_id_account_unique UNIQUE (id, account_id),
-    CONSTRAINT person_profile_value_one_value_check
-        CHECK (num_nonnulls(value_string, value_number, value_boolean, value_timestamp, value_opaque) = 1)
-);
-CREATE TRIGGER person_profile_value_updated_at BEFORE UPDATE ON person_profile_value
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE network_profile_value (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    account_id BIGINT NOT NULL REFERENCES account(entity_id) ON DELETE CASCADE,
-    field_def_id BIGINT NOT NULL REFERENCES field_def(id),
-    source_person_value_id BIGINT,
-    ordinal INT NOT NULL DEFAULT 0 CHECK (ordinal >= 0),
-    value_string TEXT,
-    value_number NUMERIC,
-    value_boolean BOOLEAN,
-    value_timestamp TIMESTAMPTZ,
-    value_opaque JSONB,
-    visibility VARCHAR(20) NOT NULL DEFAULT 'network'
-        CHECK (visibility IN ('public', 'network', 'private')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT network_profile_value_source_owner_fk
-        FOREIGN KEY (source_person_value_id, account_id)
-        REFERENCES person_profile_value(id, account_id)
-        ON DELETE SET NULL (source_person_value_id),
-    CONSTRAINT network_profile_value_unique UNIQUE (network_id, account_id, field_def_id, ordinal),
-    CONSTRAINT network_profile_value_one_value_check
-        CHECK (num_nonnulls(value_string, value_number, value_boolean, value_timestamp, value_opaque) = 1)
-);
-CREATE TRIGGER network_profile_value_updated_at BEFORE UPDATE ON network_profile_value
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION validate_network_profile_membership()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM membership
-        WHERE network_id = NEW.network_id
-          AND account_id = NEW.account_id
-          AND status = 'active'
-    ) THEN
-        RAISE EXCEPTION 'Account % is not an active member of Network %',
-            NEW.account_id, NEW.network_id;
-    END IF;
-    RETURN NEW;
-END;
-$$;
--- +goose StatementEnd
-CREATE TRIGGER network_profile_membership_validate
-BEFORE INSERT OR UPDATE OF network_id, account_id ON network_profile_value
-FOR EACH ROW EXECUTE FUNCTION validate_network_profile_membership();
-
--- ============================================================================
--- 6. CMS: posts with immutable revisions, page blocks, comments, navigation,
---    themes, redirects.
--- ============================================================================
-
-CREATE TABLE post (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    site_id BIGINT,
-    type_def_id BIGINT NOT NULL REFERENCES type_def(id),
-    title VARCHAR(300) NOT NULL,
-    slug VARCHAR(200) NOT NULL,
-    body_markdown TEXT,
-    status VARCHAR(30) NOT NULL DEFAULT 'draft',
-    published_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT post_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id)
-);
-CREATE UNIQUE INDEX post_active_site_slug_unique
-    ON post (network_id, site_id, lower(slug))
-    WHERE site_id IS NOT NULL AND status <> 'trash';
-CREATE INDEX post_site_updated_idx
-    ON post (network_id, site_id, updated_at DESC, entity_id DESC);
-CREATE TRIGGER post_updated_at BEFORE UPDATE ON post
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- Immutable snapshots: preview and public rendering consume identical input.
-CREATE TABLE post_revision (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    site_id BIGINT,
-    post_entity_id BIGINT NOT NULL REFERENCES post(entity_id) ON DELETE CASCADE,
-    revision_no INT NOT NULL CHECK (revision_no > 0),
-    title VARCHAR(300) NOT NULL,
-    slug VARCHAR(200) NOT NULL,
-    body_markdown TEXT,
-    status VARCHAR(30) NOT NULL DEFAULT 'draft',
-    created_by_account_id BIGINT REFERENCES account(entity_id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT post_revision_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    CONSTRAINT post_revision_number_unique UNIQUE (post_entity_id, revision_no),
-    CONSTRAINT post_revision_id_network_unique UNIQUE (id, network_id)
-);
-
-CREATE TABLE page_block (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    parent_block_id BIGINT REFERENCES page_block(id) ON DELETE CASCADE,
-    subject_entity_id BIGINT NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
-    post_revision_id BIGINT,
-    block_type VARCHAR(100) NOT NULL,
-    block_key VARCHAR(120),
-    sort_order INT NOT NULL DEFAULT 0,
-    props_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT page_block_revision_network_fk
-        FOREIGN KEY (post_revision_id, network_id) REFERENCES post_revision(id, network_id)
-        ON DELETE CASCADE
-);
-CREATE INDEX page_block_network_id_idx ON page_block (network_id, id);
-CREATE TRIGGER page_block_updated_at BEFORE UPDATE ON page_block
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE content_comment (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    site_id BIGINT,
-    post_entity_id BIGINT NOT NULL REFERENCES post(entity_id) ON DELETE CASCADE,
-    parent_comment_id BIGINT,
-    author_account_id BIGINT REFERENCES account(entity_id),
-    body_text TEXT NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'approved', 'spam', 'trash')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT content_comment_id_scope_unique UNIQUE (id, post_entity_id, network_id),
-    CONSTRAINT content_comment_network_site_fk
-        FOREIGN KEY (network_id, site_id) REFERENCES site(network_id, entity_id),
-    CONSTRAINT content_comment_parent_scope_fk
-        FOREIGN KEY (parent_comment_id, post_entity_id, network_id)
-        REFERENCES content_comment(id, post_entity_id, network_id) ON DELETE CASCADE
-);
-CREATE INDEX content_comment_scope_status_idx
-    ON content_comment (network_id, site_id, status, id);
-CREATE TRIGGER content_comment_updated_at BEFORE UPDATE ON content_comment
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE navigation (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    site_id BIGINT NOT NULL,
-    navigation_key VARCHAR(100) NOT NULL,
-    name VARCHAR(160) NOT NULL,
-    location_key VARCHAR(100),
-    status VARCHAR(20) NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'published', 'archived')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT navigation_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    CONSTRAINT navigation_site_key_unique UNIQUE (site_id, navigation_key),
-    CONSTRAINT navigation_id_network_unique UNIQUE (id, network_id)
-);
-CREATE TRIGGER navigation_updated_at BEFORE UPDATE ON navigation
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE navigation_item (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    navigation_id BIGINT NOT NULL,
-    parent_item_id BIGINT,
-    label VARCHAR(180) NOT NULL,
-    target_type VARCHAR(30) NOT NULL,
-    target_value TEXT NOT NULL,
-    sort_order INT NOT NULL DEFAULT 0,
-    visibility VARCHAR(20) NOT NULL DEFAULT 'public'
-        CHECK (visibility IN ('public', 'authenticated', 'private')),
-    CONSTRAINT navigation_item_id_scope_unique UNIQUE (id, navigation_id, network_id),
-    CONSTRAINT navigation_item_navigation_network_fk
-        FOREIGN KEY (navigation_id, network_id) REFERENCES navigation(id, network_id)
-        ON DELETE CASCADE,
-    CONSTRAINT navigation_item_parent_scope_fk
-        FOREIGN KEY (parent_item_id, navigation_id, network_id)
-        REFERENCES navigation_item(id, navigation_id, network_id) ON DELETE CASCADE
-);
-
-CREATE TABLE site_theme_config (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    site_id BIGINT NOT NULL,
-    version_no INT NOT NULL DEFAULT 1 CHECK (version_no > 0),
-    status VARCHAR(20) NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'published', 'archived')),
-    tokens_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    templates_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    published_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT site_theme_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    CONSTRAINT site_theme_version_unique UNIQUE (site_id, version_no)
-);
-
-CREATE TABLE site_redirect (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    site_id BIGINT NOT NULL,
-    source_path VARCHAR(500) NOT NULL,
-    target_url TEXT NOT NULL,
-    status_code SMALLINT NOT NULL DEFAULT 301 CHECK (status_code IN (301, 302, 307, 308)),
-    is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT site_redirect_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    CONSTRAINT site_redirect_source_unique UNIQUE (site_id, source_path)
-);
-
--- ============================================================================
--- 7. Taxonomy and media. One hierarchical term store serves tags, categories,
---    skills, and any future classification; entity_term is the generic link.
--- ============================================================================
-
-CREATE TABLE term (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    parent_term_id BIGINT REFERENCES term(id),
-    taxonomy VARCHAR(60) NOT NULL DEFAULT 'tag',
-    name VARCHAR(160) NOT NULL,
-    slug VARCHAR(120) NOT NULL,
-    description TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT term_network_taxonomy_slug_unique UNIQUE (network_id, taxonomy, slug)
-);
-
-CREATE TABLE entity_term (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    subject_entity_id BIGINT NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
-    term_id BIGINT NOT NULL REFERENCES term(id) ON DELETE CASCADE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT entity_term_unique UNIQUE (subject_entity_id, term_id)
-);
-CREATE INDEX entity_term_term_idx ON entity_term (network_id, term_id);
-
-CREATE TABLE asset (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    storage_provider VARCHAR(40) NOT NULL DEFAULT 'minio',
-    bucket_name VARCHAR(100) NOT NULL,
-    object_key VARCHAR(500) NOT NULL,
-    file_name VARCHAR(255) NOT NULL,
-    mime_type VARCHAR(120) NOT NULL,
-    file_size_bytes BIGINT NOT NULL,
-    checksum_sha256 VARCHAR(64),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- ============================================================================
--- 8. Forms. A submission is an entity (kind='form_submission'); its answers
---    live in entity_field_value keyed by the submission entity and typed by
---    the form post's configured schema.
--- ============================================================================
-
-CREATE TABLE form_submission (
-    entity_id BIGINT PRIMARY KEY REFERENCES entity(id),
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    site_id BIGINT NOT NULL,
-    form_post_id BIGINT NOT NULL REFERENCES post(entity_id),
-    submitter_account_id BIGINT REFERENCES account(entity_id),
-    status VARCHAR(30) NOT NULL DEFAULT 'submitted'
-        CHECK (status IN ('submitted', 'reviewed', 'exported', 'archived')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT form_submission_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id)
-);
-CREATE INDEX form_submission_post_idx
-    ON form_submission (network_id, form_post_id, entity_id DESC);
-CREATE TRIGGER form_submission_updated_at BEFORE UPDATE ON form_submission
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- ============================================================================
--- 9. Settings, modules, audit, outbox, and the search projection.
--- ============================================================================
-
--- Admin-managed configuration for every scope (Platform, Network, Site). Keys
--- are the relational lookup dimension; values are opaque configuration
--- payloads consumed as a whole. Anything an administrator can change belongs
--- here or in a domain table — never hardcoded in clients.
-CREATE TABLE setting (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    scope_type VARCHAR(20) NOT NULL CHECK (scope_type IN ('platform', 'network', 'site')),
-    network_id BIGINT REFERENCES network(entity_id),
-    site_id BIGINT,
-    setting_key VARCHAR(120) NOT NULL,
-    value_json JSONB NOT NULL,
-    updated_by_account_id BIGINT REFERENCES account(entity_id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT setting_scope_check CHECK (
-        (scope_type = 'platform' AND network_id IS NULL AND site_id IS NULL) OR
-        (scope_type = 'network' AND network_id IS NOT NULL AND site_id IS NULL) OR
-        (scope_type = 'site' AND network_id IS NOT NULL AND site_id IS NOT NULL)
-    ),
-    CONSTRAINT setting_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    CONSTRAINT setting_scope_key_unique UNIQUE NULLS NOT DISTINCT
-        (scope_type, network_id, site_id, setting_key)
-);
-CREATE TRIGGER setting_updated_at BEFORE UPDATE ON setting
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-
-CREATE TABLE module_catalog (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    module_key VARCHAR(120) NOT NULL,
-    name VARCHAR(180) NOT NULL,
-    version VARCHAR(40) NOT NULL,
-    manifest_json JSONB NOT NULL,
-    signature_sha256 VARCHAR(64) NOT NULL CHECK (signature_sha256 ~ '^[0-9a-fA-F]{64}$'),
-    status VARCHAR(20) NOT NULL DEFAULT 'approved'
-        CHECK (status IN ('pending', 'approved', 'blocked', 'retired')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT module_catalog_key_version_unique UNIQUE (module_key, version)
-);
-CREATE TRIGGER module_catalog_updated_at BEFORE UPDATE ON module_catalog
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TABLE module_installation (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES network(entity_id),
-    site_id BIGINT,
-    module_id BIGINT NOT NULL REFERENCES module_catalog(id),
-    status VARCHAR(20) NOT NULL DEFAULT 'disabled'
-        CHECK (status IN ('installing', 'enabled', 'disabled', 'failed', 'rolling_back')),
-    config_json JSONB NOT NULL DEFAULT '{}'::jsonb,
-    installed_by_account_id BIGINT REFERENCES account(entity_id),
-    installed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT module_installation_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id),
-    CONSTRAINT module_installation_scope_unique UNIQUE NULLS NOT DISTINCT
-        (network_id, site_id, module_id)
-);
-CREATE INDEX module_installation_scope_status_idx
-    ON module_installation (network_id, site_id, status);
-CREATE TRIGGER module_installation_updated_at BEFORE UPDATE ON module_installation
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- Append-only administrative evidence.
-CREATE TABLE audit_log (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT REFERENCES network(entity_id),
-    site_id BIGINT,
-    actor_account_id BIGINT REFERENCES account(entity_id),
-    action_key VARCHAR(160) NOT NULL,
-    subject_type VARCHAR(80) NOT NULL,
-    subject_id VARCHAR(160),
-    correlation_id VARCHAR(120) NOT NULL,
-    before_json JSONB,
-    after_json JSONB,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT audit_log_network_site_fk FOREIGN KEY (network_id, site_id)
-        REFERENCES site(network_id, entity_id)
-);
--- Serves both Network-wide and Site-filtered audit reads (site_id is the
--- second column, so Network-only filters still use the index prefix).
-CREATE INDEX audit_log_scope_time_idx ON audit_log (network_id, site_id, created_at DESC);
-
--- +goose StatementBegin
-CREATE OR REPLACE FUNCTION reject_audit_log_mutation()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RAISE EXCEPTION 'audit_log is append-only';
-END;
-$$;
--- +goose StatementEnd
-CREATE TRIGGER audit_log_immutable
-BEFORE UPDATE OR DELETE ON audit_log
-FOR EACH ROW EXECUTE FUNCTION reject_audit_log_mutation();
-
--- Durable outbox: producers insert in the same transaction as the mutation;
--- the worker claims with SKIP LOCKED and retries with exponential backoff.
-CREATE TABLE outbox_event (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL,
-    event_type VARCHAR(120) NOT NULL,
-    aggregate_type VARCHAR(60) NOT NULL,
-    aggregate_id BIGINT NOT NULL,
-    payload JSONB NOT NULL,
-    status VARCHAR(30) NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'processing', 'failed', 'processed')),
-    retry_count INT NOT NULL DEFAULT 0,
-    available_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    locked_at TIMESTAMPTZ,
-    locked_by VARCHAR(120),
-    last_error TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    processed_at TIMESTAMPTZ,
-    CONSTRAINT outbox_event_lock_check CHECK (
-        (status = 'processing' AND locked_at IS NOT NULL AND locked_by IS NOT NULL)
-        OR status <> 'processing'
-    )
-);
-CREATE INDEX outbox_event_dispatch_idx
-    ON outbox_event (network_id, available_at, id)
-    WHERE status IN ('pending', 'failed');
-CREATE INDEX outbox_event_stale_lock_idx
-    ON outbox_event (network_id, locked_at, id)
-    WHERE status = 'processing';
-
--- Rebuildable FTS projection; the outbox worker is its only writer.
-CREATE TABLE search_document (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    network_id BIGINT NOT NULL REFERENCES entity(id),
-    subject_entity_id BIGINT NOT NULL REFERENCES entity(id) ON DELETE CASCADE,
-    entity_kind VARCHAR(40) NOT NULL,
-    title VARCHAR(300) NOT NULL,
-    content_text TEXT,
-    tsv_content TSVECTOR,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT search_doc_subject_unique UNIQUE (subject_entity_id)
-);
-CREATE INDEX search_document_tsv_idx ON search_document USING GIN (tsv_content);
-CREATE TRIGGER search_document_updated_at BEFORE UPDATE ON search_document
-    FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- ============================================================================
--- 10. Row level security. Every application table is enabled and forced; the
---     runtime role owns nothing and cannot bypass it.
--- ============================================================================
-
-ALTER TABLE entity ENABLE ROW LEVEL SECURITY;
-CREATE POLICY entity_tenant_select ON entity FOR SELECT
-    USING (app_is_platform_admin() OR network_id IS NULL OR app_network_matches(network_id));
-CREATE POLICY entity_tenant_write ON entity FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
-
-ALTER TABLE network ENABLE ROW LEVEL SECURITY;
-CREATE POLICY network_tenant_policy ON network FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(entity_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(entity_id));
-
-ALTER TABLE site ENABLE ROW LEVEL SECURITY;
-CREATE POLICY site_tenant_policy ON site FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
-
-ALTER TABLE site_domain ENABLE ROW LEVEL SECURITY;
-CREATE POLICY site_domain_tenant_policy ON site_domain FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
-
--- Accounts are global: readable by the owner, by Platform, and by members of
--- any Network the account belongs to; writable only by the owner or Platform.
-ALTER TABLE account ENABLE ROW LEVEL SECURITY;
-CREATE POLICY account_read_policy ON account FOR SELECT USING (
-    app_is_platform_admin() OR app_account_matches(entity_id) OR EXISTS (
-        SELECT 1 FROM membership m
-        WHERE m.account_id = account.entity_id AND app_network_matches(m.network_id)
-    )
-);
-CREATE POLICY account_owner_write_policy ON account FOR ALL
-    USING (app_is_platform_admin() OR app_account_matches(entity_id))
-    WITH CHECK (app_is_platform_admin() OR app_account_matches(entity_id));
-
-ALTER TABLE user_identity ENABLE ROW LEVEL SECURITY;
-CREATE POLICY user_identity_owner_policy ON user_identity FOR ALL
-    USING (app_is_platform_admin() OR app_account_matches(account_id))
-    WITH CHECK (app_is_platform_admin() OR app_account_matches(account_id));
-
-ALTER TABLE auth_challenge ENABLE ROW LEVEL SECURITY;
-CREATE POLICY auth_challenge_owner_policy ON auth_challenge FOR ALL USING (
-    app_is_platform_admin() OR EXISTS (
-        SELECT 1 FROM user_identity i
-        WHERE i.id = auth_challenge.user_identity_id
-          AND app_account_matches(i.account_id)
-    )
-) WITH CHECK (
-    app_is_platform_admin() OR EXISTS (
-        SELECT 1 FROM user_identity i
-        WHERE i.id = auth_challenge.user_identity_id
-          AND app_account_matches(i.account_id)
-    )
-);
-
--- Session RLS supports the pre-authentication hash lookup: the API sets
--- app.access_token_hash to the SHA-256 of the presented bearer token.
-ALTER TABLE auth_session ENABLE ROW LEVEL SECURITY;
-CREATE POLICY auth_session_read_policy ON auth_session FOR SELECT USING (
-    app_is_platform_admin()
-    OR app_account_matches(account_id)
-    OR (network_id IS NOT NULL AND app_network_matches(network_id))
-    OR (
-        access_token_hash IS NOT NULL
-        AND access_token_hash = NULLIF(current_setting('app.access_token_hash', true), '')
-        AND is_revoked = FALSE
-        AND revoked_at IS NULL
-        AND expires_at > NOW()
-    )
-);
-CREATE POLICY auth_session_insert_policy ON auth_session FOR INSERT
-    WITH CHECK (
-        app_is_platform_admin()
-        OR (
-            app_account_matches(account_id)
-            AND network_id IS NOT NULL
-            AND app_network_matches(network_id)
-            AND EXISTS (
-                SELECT 1 FROM membership m
-                WHERE m.account_id = auth_session.account_id
-                  AND m.network_id = auth_session.network_id
-                  AND m.status = 'active'
-            )
-        )
-    );
-CREATE POLICY auth_session_update_policy ON auth_session FOR UPDATE
-    USING (app_is_platform_admin() OR app_account_matches(account_id))
-    WITH CHECK (
-        app_is_platform_admin()
-        OR (
-            app_account_matches(account_id)
-            AND network_id IS NOT NULL
-            AND app_network_matches(network_id)
-            AND EXISTS (
-                SELECT 1 FROM membership m
-                WHERE m.account_id = auth_session.account_id
-                  AND m.network_id = auth_session.network_id
-                  AND m.status = 'active'
-            )
-        )
-    );
-CREATE POLICY auth_session_delete_policy ON auth_session FOR DELETE
-    USING (app_is_platform_admin() OR app_account_matches(account_id));
-
-ALTER TABLE permission_catalog ENABLE ROW LEVEL SECURITY;
-CREATE POLICY permission_catalog_read_policy ON permission_catalog FOR SELECT
+ALTER TABLE networks ENABLE ROW LEVEL SECURITY;
+CREATE POLICY networks_read ON networks FOR SELECT
     USING (
         app_is_platform_admin()
-        OR NULLIF(current_setting('app.account_id', true), '') IS NOT NULL
+        OR app_network_matches(id)
+        OR app_user_network_member(id)
     );
-CREATE POLICY permission_catalog_write_policy ON permission_catalog FOR ALL
-    USING (app_is_platform_admin()) WITH CHECK (app_is_platform_admin());
+CREATE POLICY networks_write ON networks FOR ALL
+    USING (app_is_platform_admin())
+    WITH CHECK (app_is_platform_admin());
 
--- Platform roles (network_id NULL) are visible only to Platform and to the
--- accounts holding them; tenant roles are visible inside their Network.
-ALTER TABLE role ENABLE ROW LEVEL SECURITY;
-CREATE POLICY role_read_policy ON role FOR SELECT USING (
-    app_is_platform_admin()
-    OR app_network_matches(network_id)
-    OR (
-        scope_type = 'platform' AND EXISTS (
-            SELECT 1 FROM role_assignment ra
-            WHERE ra.role_id = role.id
-              AND ra.membership_id IS NULL
-              AND app_account_matches(ra.account_id)
-              AND (ra.expires_at IS NULL OR ra.expires_at > NOW())
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+CREATE POLICY users_read ON users FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR is_platform_admin
+        OR app_user_matches(id)
+        OR EXISTS (
+            SELECT 1 FROM user_data
+            WHERE user_data.membership_user_id = users.id
+              AND app_network_matches(user_data.network_id)
+        )
+    );
+CREATE POLICY users_write ON users FOR ALL
+    USING (app_is_platform_admin() OR app_user_matches(id))
+    WITH CHECK (app_is_platform_admin() OR app_user_matches(id));
+
+ALTER TABLE sites ENABLE ROW LEVEL SECURITY;
+CREATE POLICY sites_read ON sites FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR app_network_matches(network_id)
+        OR app_user_network_member(network_id)
+    );
+CREATE POLICY sites_write ON sites FOR ALL
+    USING (app_is_platform_admin() OR app_network_matches(network_id))
+    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
+
+ALTER TABLE user_session ENABLE ROW LEVEL SECURITY;
+CREATE POLICY user_session_read ON user_session FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR app_user_matches(user_id)
+        OR app_session_token_matches(token_hash)
+    );
+CREATE POLICY user_session_insert ON user_session FOR INSERT
+    WITH CHECK (app_is_platform_admin() OR app_user_matches(user_id));
+CREATE POLICY user_session_update ON user_session FOR UPDATE
+    USING (
+        app_is_platform_admin()
+        OR app_user_matches(user_id)
+        OR app_session_token_matches(token_hash)
+    )
+    WITH CHECK (
+        app_is_platform_admin()
+        OR app_user_matches(user_id)
+        OR app_session_token_matches(token_hash)
+    );
+CREATE POLICY user_session_delete ON user_session FOR DELETE
+    USING (app_is_platform_admin() OR app_user_matches(user_id));
+
+ALTER TABLE otp ENABLE ROW LEVEL SECURITY;
+CREATE POLICY otp_access ON otp FOR ALL
+    USING (
+        app_is_platform_admin()
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    )
+    WITH CHECK (
+        app_is_platform_admin()
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    );
+
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+CREATE POLICY notifications_read ON notifications FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR (app_network_matches(network_id) AND app_user_matches(recipient_user_id))
+    );
+CREATE POLICY notifications_update ON notifications FOR UPDATE
+    USING (
+        app_is_platform_admin()
+        OR (app_network_matches(network_id) AND app_user_matches(recipient_user_id))
+    )
+    WITH CHECK (
+        app_is_platform_admin()
+        OR (app_network_matches(network_id) AND app_user_matches(recipient_user_id))
+    );
+CREATE POLICY notifications_delete ON notifications FOR DELETE
+    USING (app_is_platform_admin());
+
+ALTER TABLE notification_meta ENABLE ROW LEVEL SECURITY;
+CREATE POLICY notification_meta_read ON notification_meta FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM notifications
+            WHERE notifications.id = notification_meta.notification_id
+              AND notifications.network_id = notification_meta.network_id
+              AND app_network_matches(notifications.network_id)
+              AND app_user_matches(notifications.recipient_user_id)
+        )
+    );
+CREATE POLICY notification_meta_update ON notification_meta FOR UPDATE
+    USING (
+        app_is_platform_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM notifications
+            WHERE notifications.id = notification_meta.notification_id
+              AND notifications.network_id = notification_meta.network_id
+              AND app_network_matches(notifications.network_id)
+              AND app_user_matches(notifications.recipient_user_id)
         )
     )
-);
-CREATE POLICY role_write_policy ON role FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
+    WITH CHECK (
+        app_is_platform_admin()
+        OR EXISTS (
+            SELECT 1
+            FROM notifications
+            WHERE notifications.id = notification_meta.notification_id
+              AND notifications.network_id = notification_meta.network_id
+              AND app_network_matches(notifications.network_id)
+              AND app_user_matches(notifications.recipient_user_id)
+        )
+    );
+CREATE POLICY notification_meta_delete ON notification_meta FOR DELETE
+    USING (app_is_platform_admin());
 
-ALTER TABLE role_permission ENABLE ROW LEVEL SECURITY;
-CREATE POLICY role_permission_read_policy ON role_permission FOR SELECT USING (
-    app_is_platform_admin() OR EXISTS (
-        SELECT 1 FROM role r WHERE r.id = role_permission.role_id
+ALTER TABLE user_data ENABLE ROW LEVEL SECURITY;
+CREATE POLICY user_data_read ON user_data FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR app_network_matches(network_id)
+        OR app_user_matches(user_id)
+    );
+CREATE POLICY user_data_write ON user_data FOR ALL
+    USING (
+        app_is_platform_admin()
+        OR (app_network_matches(network_id) AND app_user_matches(user_id))
     )
-);
-CREATE POLICY role_permission_write_policy ON role_permission FOR ALL
-    USING (app_is_platform_admin() OR EXISTS (
-        SELECT 1 FROM role r WHERE r.id = role_permission.role_id
-          AND r.scope_type <> 'platform'
-    ))
-    WITH CHECK (app_is_platform_admin() OR EXISTS (
-        SELECT 1 FROM role r WHERE r.id = role_permission.role_id
-          AND r.scope_type <> 'platform'
-    ));
+    WITH CHECK (
+        app_is_platform_admin()
+        OR (app_network_matches(network_id) AND app_user_matches(user_id))
+    );
 
-ALTER TABLE role_assignment ENABLE ROW LEVEL SECURITY;
-CREATE POLICY role_assignment_read_policy ON role_assignment FOR SELECT USING (
-    app_is_platform_admin()
-    OR app_network_matches(network_id)
-    OR app_account_matches(account_id)
-);
-CREATE POLICY role_assignment_write_policy ON role_assignment FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
+ALTER TABLE setting ENABLE ROW LEVEL SECURITY;
+CREATE POLICY setting_access ON setting FOR ALL
+    USING (
+        app_is_platform_admin()
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    )
+    WITH CHECK (
+        app_is_platform_admin()
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    );
 
-ALTER TABLE space ENABLE ROW LEVEL SECURITY;
-CREATE POLICY space_tenant_policy ON space FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
+ALTER TABLE packages ENABLE ROW LEVEL SECURITY;
+CREATE POLICY packages_read ON packages FOR SELECT
+    USING (
+        app_is_platform_admin()
+        OR scope_type = 'platform'
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    );
+CREATE POLICY packages_write ON packages FOR ALL
+    USING (
+        app_is_platform_admin()
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    )
+    WITH CHECK (
+        app_is_platform_admin()
+        OR (network_id IS NOT NULL AND app_network_matches(network_id))
+    );
 
-ALTER TABLE membership ENABLE ROW LEVEL SECURITY;
-CREATE POLICY membership_tenant_policy ON membership FOR ALL
-    USING (app_is_platform_admin() OR app_network_matches(network_id))
-    WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id));
-
--- Platform schemas (network_id NULL) are readable by every Network and
--- writable only by Platform.
-ALTER TABLE schema_def ENABLE ROW LEVEL SECURITY;
-CREATE POLICY schema_def_read_policy ON schema_def FOR SELECT
-    USING (network_id IS NULL OR app_is_platform_admin() OR app_network_matches(network_id));
-CREATE POLICY schema_def_write_policy ON schema_def FOR ALL
-    USING (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)))
-    WITH CHECK (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)));
-
-ALTER TABLE field_def ENABLE ROW LEVEL SECURITY;
-CREATE POLICY field_def_read_policy ON field_def FOR SELECT USING (EXISTS (
-    SELECT 1 FROM schema_def s WHERE s.id = field_def.schema_def_id
-));
-CREATE POLICY field_def_write_policy ON field_def FOR ALL USING (EXISTS (
-    SELECT 1 FROM schema_def s WHERE s.id = field_def.schema_def_id
-      AND (app_is_platform_admin() OR (s.network_id IS NOT NULL AND app_network_matches(s.network_id)))
-)) WITH CHECK (EXISTS (
-    SELECT 1 FROM schema_def s WHERE s.id = field_def.schema_def_id
-      AND (app_is_platform_admin() OR (s.network_id IS NOT NULL AND app_network_matches(s.network_id)))
-));
-
-ALTER TABLE profile_section_def ENABLE ROW LEVEL SECURITY;
-CREATE POLICY profile_section_read_policy ON profile_section_def FOR SELECT USING (EXISTS (
-    SELECT 1 FROM schema_def s WHERE s.id = profile_section_def.schema_def_id
-));
-CREATE POLICY profile_section_write_policy ON profile_section_def FOR ALL USING (EXISTS (
-    SELECT 1 FROM schema_def s WHERE s.id = profile_section_def.schema_def_id
-      AND (app_is_platform_admin() OR (s.network_id IS NOT NULL AND app_network_matches(s.network_id)))
-)) WITH CHECK (EXISTS (
-    SELECT 1 FROM schema_def s WHERE s.id = profile_section_def.schema_def_id
-      AND (app_is_platform_admin() OR (s.network_id IS NOT NULL AND app_network_matches(s.network_id)))
-));
-
-ALTER TABLE profile_schema_binding ENABLE ROW LEVEL SECURITY;
-CREATE POLICY profile_binding_read_policy ON profile_schema_binding FOR SELECT
-    USING (network_id IS NULL OR app_is_platform_admin() OR app_network_matches(network_id));
-CREATE POLICY profile_binding_write_policy ON profile_schema_binding FOR ALL
-    USING (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)))
-    WITH CHECK (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)));
-
-ALTER TABLE person_profile_value ENABLE ROW LEVEL SECURITY;
-CREATE POLICY person_profile_owner_policy ON person_profile_value FOR ALL
-    USING (app_is_platform_admin() OR app_account_matches(account_id))
-    WITH CHECK (app_is_platform_admin() OR app_account_matches(account_id));
-
-ALTER TABLE module_catalog ENABLE ROW LEVEL SECURITY;
-CREATE POLICY module_catalog_read_policy ON module_catalog FOR SELECT
-    USING (status = 'approved' OR app_is_platform_admin());
-CREATE POLICY module_catalog_write_policy ON module_catalog FOR ALL
-    USING (app_is_platform_admin()) WITH CHECK (app_is_platform_admin());
-
-ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
-CREATE POLICY audit_log_read_policy ON audit_log FOR SELECT
-    USING (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)));
-CREATE POLICY audit_log_insert_policy ON audit_log FOR INSERT
-    WITH CHECK (app_is_platform_admin() OR (network_id IS NOT NULL AND app_network_matches(network_id)));
-
--- Uniform Network-boundary policy for every tenant-owned table.
 -- +goose StatementBegin
 DO $$
 DECLARE
     tenant_table TEXT;
 BEGIN
     FOREACH tenant_table IN ARRAY ARRAY[
-        'type_def', 'entity_field_value', 'profile_section_policy',
-        'profile_field_policy', 'profile_field_visibility_option',
-        'profile_completion_rule', 'network_profile_value', 'post',
-        'post_revision', 'page_block', 'content_comment', 'navigation',
-        'navigation_item', 'site_theme_config', 'site_redirect', 'term',
-        'entity_term', 'asset', 'form_submission', 'module_installation',
-        'outbox_event', 'search_document', 'setting'
+        'network_meta', 'site_meta', 'field_groups', 'fields',
+        'field_meta', 'user_meta', 'assets', 'post', 'post_meta',
+        'page_block', 'term', 'term_meta', 'term_relationship', 'form',
+        'form_meta', 'form_data', 'channels', 'channel_meta'
     ] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tenant_table);
         EXECUTE format(
-            'CREATE POLICY %I_tenant_policy ON %I FOR ALL USING (app_is_platform_admin() OR app_network_matches(network_id)) WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id))',
+            'CREATE POLICY %I_network_access ON %I FOR ALL USING (app_is_platform_admin() OR app_network_matches(network_id)) WITH CHECK (app_is_platform_admin() OR app_network_matches(network_id))',
             tenant_table, tenant_table
         );
     END LOOP;
 END $$;
 -- +goose StatementEnd
 
--- Force RLS on every application table so the table owner is also subject to it.
+-- Force RLS on every application table, including for its owner.
 -- +goose StatementBegin
 DO $$
 DECLARE
     app_table TEXT;
 BEGIN
-    FOR app_table IN
-        SELECT table_class.relname
-        FROM pg_catalog.pg_class AS table_class
-        JOIN pg_catalog.pg_namespace AS table_namespace
-          ON table_namespace.oid = table_class.relnamespace
-        WHERE table_namespace.nspname = 'public'
-          AND table_class.relkind = 'r'
-          AND table_class.relname <> 'goose_db_version'
-    LOOP
+    FOREACH app_table IN ARRAY ARRAY[
+        'networks', 'network_meta', 'sites', 'site_meta', 'users', 'user_session', 'otp',
+        'user_data', 'user_meta', 'field_groups', 'fields', 'field_meta',
+        'assets', 'post', 'post_meta', 'page_block', 'setting', 'packages', 'term',
+        'term_meta', 'term_relationship', 'form', 'form_meta', 'form_data',
+        'channels', 'channel_meta', 'notifications', 'notification_meta'
+    ] LOOP
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', app_table);
     END LOOP;
 END $$;
 -- +goose StatementEnd
 
--- ============================================================================
--- 11. Pre-tenant views. Hostname resolution and outbox dispatch run before any
---     tenant context exists. These definer-owned security-barrier views expose
---     only the fields required for routing/dispatch; everything else fails
---     closed without tenant context.
--- ============================================================================
-
-CREATE VIEW active_site_domain_resolution
-WITH (security_barrier = true)
+-- Host resolution is available before tenant context exists. Primary addresses
+-- live on sites; optional aliases live once in site_meta.
+CREATE VIEW active_site_resolution
+WITH (security_barrier = TRUE)
 AS
-SELECT lower(domain.hostname) AS hostname,
+SELECT LOWER(site.hostname) AS hostname,
+       site.path_prefix,
        site.network_id::TEXT AS network_id,
-       domain.site_id::TEXT AS site_id,
+       site.id::TEXT AS site_id,
        network.name AS network_name,
-       site.name AS site_name
-FROM site_domain AS domain
-JOIN site AS site ON site.entity_id = domain.site_id
-JOIN network AS network ON network.entity_id = site.network_id
-WHERE domain.status = 'active'
+       site.name AS site_name,
+       CASE WHEN site.is_primary THEN 'member' ELSE 'website' END AS site_surface
+FROM sites AS site
+JOIN networks AS network ON network.id = site.network_id
+WHERE site.status = 'active' AND network.status = 'active'
+UNION ALL
+SELECT LOWER(alias.value_text) AS hostname,
+       site.path_prefix,
+       site.network_id::TEXT AS network_id,
+       site.id::TEXT AS site_id,
+       network.name AS network_name,
+       site.name AS site_name,
+       CASE WHEN site.is_primary THEN 'member' ELSE 'website' END AS site_surface
+FROM site_meta AS alias
+JOIN sites AS site ON site.id = alias.site_id AND site.network_id = alias.network_id
+JOIN networks AS network ON network.id = site.network_id
+WHERE alias.meta_key LIKE 'hostname_alias.%'
+  AND alias.value_kind = 'text'
   AND site.status = 'active'
   AND network.status = 'active';
 
-REVOKE ALL ON active_site_domain_resolution FROM PUBLIC;
-GRANT SELECT ON active_site_domain_resolution TO app_runtime;
+REVOKE ALL ON active_site_resolution FROM PUBLIC;
+GRANT SELECT ON active_site_resolution TO app_runtime;
 
-CREATE VIEW active_network_dispatch_scope
-WITH (security_barrier = true)
-AS
-SELECT entity_id AS network_id
-FROM network
-WHERE status = 'active';
-
-REVOKE ALL ON active_network_dispatch_scope FROM PUBLIC;
-GRANT SELECT ON active_network_dispatch_scope TO app_runtime;
-
--- Goose creates its metadata table outside the application migrations, so this
--- view is created dynamically to keep that external table out of sqlc's schema
--- authority. The SQL is fixed and contains no runtime identifiers or input.
+-- Goose creates its own table outside the application schema authority.
 -- +goose StatementBegin
 DO $$
 BEGIN
@@ -1581,11 +1224,6 @@ BEGIN
 END
 $$;
 -- +goose StatementEnd
-
--- ============================================================================
--- 12. Runtime grants. The runtime login receives DML only; schema ownership
---     and Goose metadata stay with the bootstrap migration login.
--- ============================================================================
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_runtime;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO app_runtime;
@@ -1612,7 +1250,5 @@ $$;
 -- +goose StatementEnd
 
 -- +goose Down
--- The consolidated baseline is the first migration; rolling back means
--- dropping the application schema entirely.
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;

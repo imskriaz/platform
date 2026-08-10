@@ -5,22 +5,34 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { queryKeys, type ApiInfo } from '@alumnicommons/api-client';
 import { SitePathProvider } from '@/components/SitePathProvider';
 
-export function Providers({ siteBasePath, initialTenant, children }: { siteBasePath: string; initialTenant?: ApiInfo; children: React.ReactNode }) {
+export function Providers({
+  siteBasePath,
+  initialSite,
+  children,
+}: {
+  siteBasePath: string;
+  initialSite?: ApiInfo;
+  children: React.ReactNode;
+}) {
   const [queryClient] = React.useState(
     () => {
       const client = new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 60 * 1000, // 1 minute default stale time
+            staleTime: 60 * 1000,
             retry: 1,
             refetchOnWindowFocus: false,
           },
         },
       });
-      if (initialTenant) client.setQueryData(queryKeys.info, initialTenant);
+      if (initialSite) client.setQueryData(queryKeys.info, initialSite);
       return client;
     }
   );
 
-  return <QueryClientProvider client={queryClient}><SitePathProvider basePath={siteBasePath}>{children}</SitePathProvider></QueryClientProvider>;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SitePathProvider basePath={siteBasePath}>{children}</SitePathProvider>
+    </QueryClientProvider>
+  );
 }

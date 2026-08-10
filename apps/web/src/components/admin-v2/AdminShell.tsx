@@ -1,262 +1,399 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import type { AuthUser } from '@alumnicommons/api-client';
+import { useAccessibleNetworks, useLogout } from '@alumnicommons/api-client';
 import {
-  ChevronDown,
+  Building2,
   ChevronLeft,
   ChevronRight,
   Database,
-  Building2,
-  Network,
+  ExternalLink,
   LayoutDashboard,
+  LogOut,
   Menu,
-  Search,
+  Network,
+  Plus,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
-import { cn } from '@alumnicommons/ui';
-import { useAdminContext, useApiInfo, useAuthSession } from '@alumnicommons/api-client';
-import type { AdminNavItem, AdminNavLeaf, AdminScope } from './types';
-import { SiteLink as Link, useSiteBasePath, useSiteHref } from '@/components/SitePathProvider';
+import { useEffect, useRef, useState } from 'react';
+import {
+  SiteLink as Link,
+  useSiteHref,
+} from '@/components/SitePathProvider';
 
-// The sidebar lists only routes that exist. New admin destinations are added
-// here together with their page.
-function navFor(scope: AdminScope, capabilities: string[]): AdminNavItem[] {
-  const items: AdminNavItem[] = [
-    { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  ];
-  if (scope === 'platform' && capabilities.includes('admin.sites.read')) {
-    items.push(
-      { label: 'Networks', href: '/admin/networks', icon: Network },
-      { label: 'Sites', href: '/admin/sites', icon: Building2 },
-    );
-  }
-  if (scope === 'platform' && capabilities.includes('admin.database.read')) {
-    items.push({ label: 'Database', href: '/admin/database', icon: Database });
-  }
-  return items;
-}
+export type AdminDestination = 'dashboard' | 'networks' | 'sites' | 'database';
+
+const navigation: Array<{
+  destination: AdminDestination;
+  label: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  separator?: boolean;
+}> = [
+  { destination: 'dashboard', label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
+  { destination: 'networks', label: 'Networks', href: '/admin/networks', icon: Network, separator: true },
+  { destination: 'sites', label: 'Sites', href: '/admin/sites', icon: Building2 },
+  { destination: 'database', label: 'Database', href: '/admin/database', icon: Database, separator: true },
+];
 
 export function AdminShell({
-  scope,
   children,
+  destination,
+  user,
 }: {
-  scope: AdminScope;
   children: React.ReactNode;
+  destination: AdminDestination;
+  user: AuthUser;
 }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const siteBasePath = useSiteBasePath();
-  const siteHref = useSiteHref();
-  const sitePathname = siteBasePath && pathname.startsWith(siteBasePath)
-    ? (pathname.slice(siteBasePath.length) || '/')
-    : pathname;
-  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [commandQuery, setCommandQuery] = useState('');
-  const [expandedGroups, setExpandedGroups] = useState<string[]>(['Operations']);
-  const access = useAdminContext();
-  const info = useApiInfo();
-  const session = useAuthSession();
-  const nav = navFor(scope, access.data?.capabilities ?? []);
-  const destinations: AdminNavLeaf[] = nav.flatMap((item) => ('children' in item ? item.children : [item]));
-  const filteredDestinations = destinations.filter((item) => item.label.toLowerCase().includes(commandQuery.trim().toLowerCase()));
+  const [collapsed, setCollapsed] = useState(false);
+  const mobileNavigationRef = useRef<HTMLElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const siteHref = useSiteHref();
+  const accessibleNetworks = useAccessibleNetworks();
+  const logout = useLogout({
+    onSuccess: () => window.location.assign(siteHref('/login')),
+  });
 
-  const scopeEyebrow = `${scope} administration`;
-  const scopeName = scope === 'platform'
-    ? 'AlumniCommons'
-    : scope === 'network'
-      ? (info.data?.tenant_name ?? 'Network')
-      : (info.data?.site_name ?? 'Site');
-  const account = session.data?.authenticated ? session.data.account : undefined;
-  const accountInitials = account
-    ? account.display_name.split(' ').filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')
-    : '?';
+  useEffect(() => {
+    if (!mobileOpen) {
+      return;
+    }
 
-  const sidebar = (
-    <>
-      <div className="flex h-16 items-center border-b border-slate-800 px-4">
-        <Link href="/admin" className="flex min-w-0 items-center gap-3 text-white">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-500 text-xs font-bold shadow-lg shadow-teal-950/30">AC</span>
-          {!collapsed && (
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">AlumniCommons</span>
-              <span className="block text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400">Control center</span>
-            </span>
-          )}
-        </Link>
-        <button
-          type="button"
-          className="ml-auto hidden h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white lg:grid"
-          onClick={() => setCollapsed((value) => !value)}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-        </button>
-        <button type="button" onClick={() => setMobileOpen(false)} className="ml-auto grid h-8 w-8 place-items-center rounded-lg text-slate-300 lg:hidden" aria-label="Close menu">
-          <X size={18} />
-        </button>
-      </div>
+    const navigation = mobileNavigationRef.current;
+    const menuButton = mobileMenuButtonRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    navigation?.querySelector<HTMLElement>('button')?.focus();
 
-      {!collapsed && (
-        <div className="mx-3 mt-4 rounded-xl border border-slate-700 bg-slate-800/80 p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">{scopeEyebrow}</p>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-700 text-[10px] font-bold text-teal-300">
-              {scopeName.slice(0, 2).toUpperCase()}
-            </span>
-            <span className="truncate text-xs font-semibold text-white">{scopeName}</span>
-          </div>
-        </div>
-      )}
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !navigation) {
+        return;
+      }
+      const focusable = Array.from(
+        navigation.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
 
-      <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3" aria-label={`${scope} administration`}>
-        {nav.map((item) => {
-          const Icon = item.icon;
-          if ('children' in item) {
-            const active = item.children.some((child) => child.href === sitePathname);
-            const expanded = expandedGroups.includes(item.label);
-            return (
-              <div key={item.label}>
-                <button
-                  type="button"
-                  title={collapsed ? item.label : undefined}
-                  aria-expanded={expanded}
-                  onClick={() => {
-                    if (collapsed) {
-                      router.push(siteHref(item.children[0].href));
-                      return;
-                    }
-                    setExpandedGroups((groups) => groups.includes(item.label)
-                      ? groups.filter((group) => group !== item.label)
-                      : [...groups, item.label]);
-                  }}
-                  className={cn(
-                    'group flex h-10 w-full items-center rounded-lg px-3 text-sm font-medium transition-colors',
-                    active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
-                    collapsed && 'justify-center px-0',
-                  )}
-                >
-                  <Icon size={17} className="shrink-0" />
-                  {!collapsed && <span className="ml-3 truncate">{item.label}</span>}
-                  {!collapsed && <ChevronDown size={14} className={cn('ml-auto transition-transform', expanded && 'rotate-180')} />}
-                </button>
-                {!collapsed && expanded && (
-                  <div className="ml-5 mt-1 space-y-1 border-l border-slate-800 pl-3">
-                    {item.children.map((child) => {
-                      const ChildIcon = child.icon;
-                      const childActive = child.href === sitePathname;
-                      return (
-                        <Link
-                          key={child.label}
-                          href={child.href}
-                          onClick={() => setMobileOpen(false)}
-                          className={cn(
-                            'flex h-9 items-center rounded-lg px-3 text-xs font-medium transition-colors',
-                            childActive ? 'bg-teal-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white',
-                          )}
-                        >
-                          <ChildIcon size={15} className="shrink-0" />
-                          <span className="ml-2.5 truncate">{child.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          }
-          const active = item.href === sitePathname;
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      menuButton?.focus();
+    };
+  }, [mobileOpen]);
+
+  const sidebar = (mobile = false) => (
+    <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
+      <nav className="flex-1 py-3" aria-label="Administration">
+        {navigation.map(({ destination: item, label, href, icon: Icon, separator }) => {
+          const active = item === destination;
           return (
-            <Link
-              key={item.label}
-              href={item.href}
-              title={collapsed ? item.label : undefined}
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                'group flex h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors',
-                active ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
-                collapsed && 'justify-center px-0',
-              )}
-            >
-              <Icon size={17} className="shrink-0" />
-              {!collapsed && <span className="ml-3 truncate">{item.label}</span>}
-              {!collapsed && item.badge && <span className="ml-auto rounded-full bg-slate-700 px-2 py-0.5 text-[10px] text-slate-200 group-hover:bg-slate-600">{item.badge}</span>}
-            </Link>
+            <div key={href} className={separator ? 'mt-3 border-t border-white/10 pt-3' : ''}>
+              <Link
+                href={href}
+                aria-current={active ? 'page' : undefined}
+                title={!mobile && collapsed ? label : undefined}
+                onClick={() => setMobileOpen(false)}
+                className={`relative flex min-h-9 items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
+                  !mobile && collapsed
+                    ? 'justify-center px-0'
+                    : mobile
+                      ? 'px-3'
+                      : 'justify-center px-0 lg:justify-start lg:px-3'
+                } ${
+                  active
+                    ? 'bg-[var(--teal-700)] text-white'
+                    : 'text-[#f0f0f1] hover:bg-[#2c3338] hover:text-white'
+                }`}
+              >
+                {active && (
+                  <span
+                    className="absolute right-0 top-1/2 size-0 -translate-y-1/2 border-y-[7px] border-r-[7px] border-y-transparent border-r-[var(--surface-2)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="shrink-0" size={18} aria-hidden="true" />
+                <span
+                  className={
+                    !mobile && collapsed ? 'sr-only' : mobile ? '' : 'hidden lg:inline'
+                  }
+                >
+                  {label}
+                </span>
+              </Link>
+            </div>
           );
         })}
       </nav>
-
-      <div className="border-t border-slate-800 p-3">
-        <div className={cn('flex items-center gap-3 rounded-xl p-2 text-white', collapsed && 'justify-center')}>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-teal-600 text-xs font-bold text-white">{accountInitials}</span>
-          {!collapsed && (
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-semibold">{account?.display_name ?? 'Administrator'}</span>
-              <span className="block truncate text-[11px] capitalize text-slate-400">{scope} scope</span>
-            </span>
-          )}
-        </div>
-      </div>
-    </>
+      <button
+        type="button"
+        className={`hidden min-h-10 items-center gap-2.5 border-t border-white/10 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white lg:flex ${
+          collapsed ? 'justify-center px-0' : 'px-3'
+        }`}
+        onClick={() => setCollapsed((current) => !current)}
+        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+        aria-expanded={!collapsed}
+      >
+        {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+        {!collapsed && <span>Collapse menu</span>}
+      </button>
+    </div>
   );
 
   return (
-    <div className="flex h-full min-h-0 bg-slate-100 text-slate-950">
-      <aside className={cn('hidden h-full shrink-0 flex-col bg-slate-950 transition-[width] duration-200 lg:flex', collapsed ? 'w-[72px]' : 'w-64')}>
-        {sidebar}
-      </aside>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button type="button" className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-label="Close navigation overlay" />
-          <aside className="relative z-10 flex h-full w-[286px] flex-col bg-slate-950 shadow-2xl">{sidebar}</aside>
-        </div>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="z-20 flex h-16 shrink-0 items-center border-b border-slate-200 bg-white px-4 shadow-sm shadow-slate-200/30 sm:px-6">
-          <button type="button" onClick={() => setMobileOpen(true)} className="mr-3 grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 lg:hidden" aria-label="Open navigation">
-            <Menu size={18} />
-          </button>
-          <div className="hidden h-9 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold capitalize text-slate-700 sm:flex">
-            {scope} administration
-          </div>
-          <button
-            type="button"
-            onClick={() => { setCommandQuery(''); setCommandOpen(true); }}
-            className="ml-0 flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-left text-sm text-slate-400 hover:border-slate-300 sm:ml-4 sm:max-w-md"
+    <div className="flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
+      <a
+        href="#admin-main"
+        className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+      >
+        Skip to main content
+      </a>
+      <a
+        href="#admin-toolbar"
+        className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+      >
+        Skip to toolbar
+      </a>
+      <header id="admin-toolbar" className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
+        <button
+          ref={mobileMenuButtonRef}
+          type="button"
+          aria-label="Open navigation"
+          aria-controls="mobile-admin-navigation"
+          aria-expanded={mobileOpen}
+          className="grid h-11 w-11 place-items-center hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 md:hidden"
+          onClick={() => setMobileOpen(true)}
+        >
+          <Menu size={20} />
+        </button>
+        <Link
+          href="/admin"
+          className="flex h-11 items-center gap-2 px-3 text-sm font-semibold hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
+        >
+          <span className="grid size-6 place-items-center rounded-sm bg-[var(--teal-600)] text-[11px] font-bold text-white">
+            AC
+          </span>
+          <span className="hidden sm:inline">AlumniCommons</span>
+        </Link>
+        <details
+          className="group relative h-11 sm:h-8"
+          name="admin-toolbar-menu"
+          onKeyDown={closeDetailsOnEscape}
+        >
+          <summary
+            aria-label="Networks you can access"
+            className="flex h-11 cursor-pointer list-none items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3 [&::-webkit-details-marker]:hidden"
           >
-            <Search size={15} />
-            <span className="truncate">Go to an admin destination…</span>
-            <kbd className="ml-auto hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 md:block">⌘ K</kbd>
-          </button>
-        </header>
-
-        <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
-      </div>
-
-      {commandOpen && (
-        <div className="fixed inset-0 z-[60] flex items-start justify-center bg-slate-950/45 px-4 pt-[12vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Command search">
-          <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center border-b border-slate-200 px-4">
-              <Search size={18} className="text-slate-400" />
-              <input autoFocus value={commandQuery} onChange={(event) => setCommandQuery(event.target.value)} className="h-14 flex-1 border-0 px-3 text-sm outline-none" placeholder="Search AlumniCommons administration…" />
-              <button type="button" onClick={() => setCommandOpen(false)} className="rounded-md border border-slate-200 px-2 py-1 text-[10px] text-slate-500">ESC</button>
-            </div>
-            <div className="p-3">
-              <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400">Available destinations</p>
-              {filteredDestinations.map((item) => (
-                <Link key={item.label} href={item.href} onClick={() => setCommandOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100">
-                  <item.icon size={16} className="text-teal-600" /> {item.label}
-                </Link>
-              ))}
-              {filteredDestinations.length === 0 && <p className="px-3 py-6 text-center text-sm text-slate-500">No matching destination.</p>}
+            <Network size={15} />
+            <span className="hidden sm:inline">My Networks</span>
+          </summary>
+          <div className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-2 text-[#f0f0f1] shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-80">
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[#a7aaad]">
+              Networks you can access
+            </p>
+            {accessibleNetworks.isLoading ? (
+              <p className="px-3 py-2 text-xs text-[#c3c4c7]">Loading Networks…</p>
+            ) : accessibleNetworks.error ? (
+              <div className="px-3 py-2">
+                <p className="text-xs text-red-300">Networks unavailable.</p>
+                <button
+                  type="button"
+                  className="mt-1 text-xs text-[var(--teal-200)] hover:underline"
+                  onClick={() => accessibleNetworks.refetch()}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : accessibleNetworks.data?.items.length === 0 ? (
+              <p className="px-3 py-2 text-xs text-[#c3c4c7]">No active Networks.</p>
+            ) : (
+              <div className="max-h-80 overflow-y-auto">
+                {accessibleNetworks.data?.items.map((network) =>
+                  network.hostname ? (
+                    <a
+                      key={network.id}
+                      href={networkURL(network.hostname, network.path_prefix)}
+                      className="block px-3 py-2 hover:bg-[#1d2327] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)]"
+                    >
+                      <span className="block truncate text-xs font-semibold">{network.name}</span>
+                      <span className="block truncate text-[11px] text-[#a7aaad]">
+                        {network.primary_site_name || network.hostname}
+                      </span>
+                    </a>
+                  ) : (
+                    <span key={network.id} className="block px-3 py-2 text-xs text-[#a7aaad]">
+                      {network.name} · no active primary Site
+                    </span>
+                  ),
+                )}
+              </div>
+            )}
+            <div className="mt-2 flex items-center gap-4 border-t border-white/10 px-3 pt-2">
+              <Link href="/admin/networks" className="text-xs text-[var(--teal-200)] hover:underline">
+                Network Admin
+              </Link>
+              <Link href="/admin/sites" className="text-xs text-[var(--teal-200)] hover:underline">
+                Site Admin
+              </Link>
             </div>
           </div>
+        </details>
+        <Link
+          href="/"
+          className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:flex"
+        >
+          <ExternalLink size={14} />
+          View Site
+        </Link>
+        <Link
+          href="/content"
+          className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white md:flex"
+        >
+          <Plus size={15} />
+          New post
+        </Link>
+
+        <details
+          className="group relative ml-auto h-11 sm:h-8"
+          name="admin-toolbar-menu"
+          onKeyDown={closeDetailsOnEscape}
+        >
+          <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 [&::-webkit-details-marker]:hidden">
+            <span className="hidden max-w-44 truncate sm:inline">
+              Howdy, <strong>{user.display_name}</strong>
+            </span>
+            <UserAvatar name={user.display_name} />
+          </summary>
+          <div className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
+            <div className="flex gap-3">
+              <UserAvatar name={user.display_name} large />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{user.display_name}</p>
+                <p className="truncate text-xs text-[#c3c4c7]">{user.email}</p>
+                <p className="mt-1 text-xs text-[var(--teal-200)]">Platform administrator</p>
+              </div>
+            </div>
+            <div className="mt-3 border-t border-white/10 pt-2">
+              <button
+                type="button"
+                disabled={logout.isPending}
+                className="flex w-full items-center gap-2 px-2 py-2 text-left text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white disabled:opacity-60"
+                onClick={() => logout.mutate()}
+              >
+                <LogOut size={15} />
+                {logout.isPending ? 'Signing out…' : 'Sign out'}
+              </button>
+              {logout.error && (
+                <p className="px-2 pb-1 text-xs text-red-300" role="alert">
+                  Sign out failed. Try again.
+                </p>
+              )}
+            </div>
+          </div>
+        </details>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside
+          className={`hidden shrink-0 transition-[width] duration-150 md:block ${
+            collapsed ? 'w-9' : 'w-9 lg:w-40'
+          }`}
+        >
+          {sidebar()}
+        </aside>
+
+        {mobileOpen && (
+          <div className="fixed inset-x-0 bottom-0 top-11 z-50 md:hidden">
+            <button
+              aria-label="Close navigation"
+              className="absolute inset-0 bg-slate-950/60"
+              type="button"
+              onClick={() => setMobileOpen(false)}
+            />
+            <aside
+              ref={mobileNavigationRef}
+              id="mobile-admin-navigation"
+              aria-label="Mobile administration"
+              className="relative h-full w-64 shadow-2xl"
+            >
+              <button
+                type="button"
+                aria-label="Close navigation"
+                className="absolute right-2 top-2 z-10 rounded-sm p-1 text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white"
+                onClick={() => setMobileOpen(false)}
+              >
+                <X size={19} />
+              </button>
+              {sidebar(true)}
+            </aside>
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          {children}
+          <footer
+            role="contentinfo"
+            className="mt-auto flex flex-col gap-1 px-5 py-5 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p>Thank you for creating with AlumniCommons.</p>
+            <p>One core for web and mobile.</p>
+          </footer>
         </div>
-      )}
+      </div>
     </div>
   );
+}
+
+function UserAvatar({ name, large = false }: { name: string; large?: boolean }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'U';
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-sm bg-[var(--teal-600)] font-bold text-white ${
+        large ? 'size-12 text-sm' : 'size-7 text-[10px]'
+      }`}
+      aria-label={`${name} avatar`}
+      role="img"
+    >
+      {initials}
+    </span>
+  );
+}
+
+function networkURL(hostname: string, pathPrefix?: string): string {
+  const normalizedPath = pathPrefix?.startsWith('/') ? pathPrefix : '/';
+  const protocol = hostname === 'localhost' || hostname.endsWith('.localhost') ? 'http:' : 'https:';
+  return `${protocol}//${hostname}${normalizedPath}`;
+}
+
+function closeDetailsOnEscape(event: React.KeyboardEvent<HTMLDetailsElement>) {
+  if (event.key !== 'Escape' || !event.currentTarget.open) {
+    return;
+  }
+  event.preventDefault();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector<HTMLElement>('summary')?.focus();
 }

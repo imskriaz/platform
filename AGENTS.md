@@ -10,13 +10,57 @@ These rules apply to every file and implementation in this repository.
 - Deliver complete production paths. Do not leave placeholders, fake success states, disconnected controls, dead code, commented-out code, speculative abstractions, or TODO-only implementations.
 - Keep responsibilities separated and names precise. Comments explain intent or risk; they do not restate the code.
 - Remove unused imports, variables, dependencies, routes, components, configuration, and generated artifacts before considering work complete.
+- Use one canonical concept name across PostgreSQL tables and columns, Go packages and types, HTTP resources, generated contracts, TypeScript, documentation, and UI labels. Do not introduce synonyms, translation wrappers, or renamed transport models for the same concept.
+
+## Parallel delivery
+
+- Use sub-agents when two or more concrete, bounded tasks can proceed independently and parallel work will shorten delivery time.
+- Give each sub-agent exclusive ownership of its files or verification surface. Do not assign overlapping edits, shared authority decisions, or tightly sequential work to separate agents.
+- The primary agent remains responsible for reconciling results, checking cross-surface consistency, running the complete completion gate, and committing one coherent change.
+- Do not delegate clarification, destructive decisions, secret handling, final browser acceptance, or the interpretation of repository rules.
 
 ## No compatibility layer
 
 - Use clean cutovers. Do not add or retain legacy aliases, namespace bridges, deprecated routes, dual-read or dual-write paths, fallback environment-variable names, compatibility wrappers, or transitional UI.
+- While the product remains in development, prefer resetting development data and consolidating the authoritative baseline over carrying migration bridges or preserving obsolete contracts. Development status is explicit permission for a clean replacement, not for incomplete or unverified work.
+- A clean replacement must use the final canonical table, column, package, type, route, configuration, and UI names directly. Delete replaced names and generated artifacts in the same change; do not retain adapters for an unshipped design.
 - When a contract changes, update all producers, consumers, tests, documentation, generated contracts, migrations, and operational configuration in the same change.
 - Backward compatibility may be introduced only when the user explicitly requests a specific compatibility requirement.
 - Version and dependency validation for current modules is required; it is not permission to retain legacy application behavior.
+
+## Generic core primitives
+
+- Build new capabilities from the smallest existing generic core primitive before proposing a feature-specific table, schema engine, value store, route family, or service.
+- `field_groups`, `fields`, and `field_meta` are the sole definition authority for structured input schemas. Profiles, forms, surveys, applications, and future field-driven features must use this same definition model and the same code-level rendering and validation engine.
+- `otp` is the sole generic one-time-challenge authority. Authentication and future verification flows distinguish challenges with typed purpose, channel, recipient, tenant, expiry, attempt, and consumption columns; do not add OTP state to users or feature tables.
+- `notifications` and `notification_meta` are the sole notification delivery and extension authority. Delivery/read lifecycle facts stay typed on `notifications`; `notification_meta` holds only non-queryable extension values.
+- `channels` and `channel_meta` are the sole notification transport registry. Email, WhatsApp, SMS, push, in-app, and package-provided transports use the same channel contract; queryable scope, driver key, status, sender identity, and priority stay typed on `channels`.
+- A root `field_groups` row identifies the schema context; descendant groups organize sections. Do not create a separate feature table merely to name or group a field schema.
+- Profile and other user-owned field values are stored only in `user_data`. Non-profile form submissions are stored only in `form_data`. Do not dual-write answers, mirror them into metadata, or introduce parallel feature-specific answer tables.
+- `field_meta` extends field behavior only. Queryable identity, ownership, tenant scope, ordering, status, and relationship facts remain typed columns on their authoritative core tables.
+- Presentation and workflow behavior belong in shared code operating on the generic schema. Database tables store durable definitions and values; they do not duplicate code-level feature concepts.
+- A feature-specific table is allowed only when the existing primitives cannot preserve required integrity, tenancy, query performance, or lifecycle semantics, and the user explicitly approves the new authority.
+
+## Modular code structure
+
+- Organize backend application code into explicit `internal/core/...` and `internal/modules/...` layers. Core packages own durable primitives and modules compose them into product capabilities.
+- Tenancy, users, the field engine (`field_groups`, `fields`, `field_meta`), posts, taxonomy, assets, settings, and the package registry are core. Their repositories, services, handlers, validation, and types remain reusable and independently expandable.
+- Profiles and forms are modules; themes are presentation packages; translations are language packages. A module may consume multiple core packages, but it must not redefine, wrap, fork, or privately duplicate a core contract.
+- Product capabilities such as profiles and forms are code modules even when they share generic database primitives. Each module lives in its own clearly named package directory and owns its routes, service behavior, persistence adapter, validation, types, and tests.
+- Every module exposes one small registration entry point. Registration wires the module into the host application; it does not contain the module's implementation logic.
+- Split code by cohesive responsibility. Do not place an entire module, unrelated workflows, route handlers, persistence queries, validation, and transport types in one file.
+- Prefer focused files with precise names such as `register`, `routes`, `service`, `repository`, `validation`, `types`, and corresponding tests. Create additional files when a responsibility becomes independently reviewable; do not split mechanically by line count.
+- Modules, themes, and languages use the same package registration contract and the `packages` table for scoped lifecycle state. `packages.package_type` has exactly the values `module`, `theme`, and `language`; do not introduce parallel extension, plugin, theme, or translation registries. Database activation state does not duplicate code manifests or implementation metadata.
+- Shared field-schema rendering and validation belongs in a reusable core package. Profile and form modules consume that package instead of copying field rules or maintaining parallel schema engines.
+
+## Shared API and authentication
+
+- The HTTP API is one versioned contract shared by the web application and future mobile clients. Do not create browser-only routes, mobile-only duplicates, transport aliases, or client-specific business rules.
+- Keep resources stateless at the HTTP layer, use bounded pagination and explicit validation, return consistent structured errors, and design retry-safe writes with clear idempotency semantics when a request can be repeated.
+- Authentication has one user and session authority. Web clients use a Secure, HttpOnly, SameSite session cookie; mobile clients use the same opaque session token through the standard `Authorization: Bearer` header and secure device storage.
+- A user may have multiple independently revocable `user_session` rows so browser and mobile sign-ins do not invalidate each other. Never store queryable session state in `user_meta`, issue tokens from parallel auth systems, or persist raw session tokens.
+- Authorize every protected request from the resolved tenant, authenticated user, and current server-side session. Client-supplied role, network, site, or user identifiers are never authorization evidence.
+- OpenAPI is the authoritative HTTP contract. Generated client types must be consumed directly, reproducible from the pinned generator, and drift-checked; hand-maintained duplicate transport types are not allowed.
 
 ## No junk
 
@@ -36,6 +80,12 @@ These rules apply to every file and implementation in this repository.
 - Treat an unexplained sequential scan, repeated lookup, excessive row estimate error, sort spill, lock wait, or avoidable network round trip on a critical path as unfinished work. Record the verified query plan and latency evidence for release-critical queries.
 - Keep the schema free of abandoned tables, columns, indexes, policies, triggers, duplicated facts, and placeholder data structures.
 - Database performance is a release requirement alongside correctness, tenant isolation, and data integrity; do not trade away any of these requirements.
+
+## Runtime resource envelope
+
+- The deployed user-facing stack—web server, API, PostgreSQL, and proxy—must operate within a 1–2 GiB RAM host envelope under normal load. Build and code-generation jobs are outside this runtime envelope and may use the machine's available resources.
+- Keep runtime concurrency, database pools, caches, worker counts, request bodies, and result pages explicitly bounded. Defaults must favor the constrained production profile; larger profiles require an explicit operator choice.
+- Measure resident memory for the complete running stack after warm-up and representative requests. Treat an unexplained memory increase, unbounded cache or queue, avoidable duplicate process, or steady-state total above the envelope as unfinished work.
 
 ## Completion gate
 

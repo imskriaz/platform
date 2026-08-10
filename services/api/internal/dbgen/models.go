@@ -5,29 +5,59 @@
 package dbgen
 
 import (
+	"database/sql/driver"
+	"fmt"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type Account struct {
-	EntityID      int64              `db:"entity_id" json:"entity_id"`
-	Email         *string            `db:"email" json:"email"`
-	Phone         *string            `db:"phone" json:"phone"`
-	DisplayName   string             `db:"display_name" json:"display_name"`
-	Username      *string            `db:"username" json:"username"`
-	AvatarAssetID *int64             `db:"avatar_asset_id" json:"avatar_asset_id"`
-	Status        string             `db:"status" json:"status"`
-	Locale        string             `db:"locale" json:"locale"`
-	Timezone      string             `db:"timezone" json:"timezone"`
-	LastLoginAt   pgtype.Timestamptz `db:"last_login_at" json:"last_login_at"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+type MetaValueKind string
+
+const (
+	MetaValueKindText      MetaValueKind = "text"
+	MetaValueKindInteger   MetaValueKind = "integer"
+	MetaValueKindDecimal   MetaValueKind = "decimal"
+	MetaValueKindBoolean   MetaValueKind = "boolean"
+	MetaValueKindTimestamp MetaValueKind = "timestamp"
+	MetaValueKindJson      MetaValueKind = "json"
+)
+
+func (e *MetaValueKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = MetaValueKind(s)
+	case string:
+		*e = MetaValueKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for MetaValueKind: %T", src)
+	}
+	return nil
 }
 
-type ActiveNetworkDispatchScope struct {
-	NetworkID int64 `db:"network_id" json:"network_id"`
+type NullMetaValueKind struct {
+	MetaValueKind MetaValueKind `json:"meta_value_kind"`
+	Valid         bool          `json:"valid"` // Valid is true if MetaValueKind is not NULL
 }
 
-type ActiveSiteDomainResolution struct {
+// Scan implements the Scanner interface.
+func (ns *NullMetaValueKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.MetaValueKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.MetaValueKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullMetaValueKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.MetaValueKind), nil
+}
+
+type ActiveSiteResolution struct {
 	Hostname    string `db:"hostname" json:"hostname"`
 	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
 	NetworkID   string `db:"network_id" json:"network_id"`
@@ -38,215 +68,153 @@ type ActiveSiteDomainResolution struct {
 }
 
 type Asset struct {
-	EntityID        int64              `db:"entity_id" json:"entity_id"`
-	NetworkID       int64              `db:"network_id" json:"network_id"`
-	StorageProvider string             `db:"storage_provider" json:"storage_provider"`
-	BucketName      string             `db:"bucket_name" json:"bucket_name"`
-	ObjectKey       string             `db:"object_key" json:"object_key"`
-	FileName        string             `db:"file_name" json:"file_name"`
-	MimeType        string             `db:"mime_type" json:"mime_type"`
-	FileSizeBytes   int64              `db:"file_size_bytes" json:"file_size_bytes"`
-	ChecksumSha256  *string            `db:"checksum_sha256" json:"checksum_sha256"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	ID               int64              `db:"id" json:"id"`
+	NetworkID        int64              `db:"network_id" json:"network_id"`
+	SiteID           *int64             `db:"site_id" json:"site_id"`
+	UploadedByUserID *int64             `db:"uploaded_by_user_id" json:"uploaded_by_user_id"`
+	ObjectKey        string             `db:"object_key" json:"object_key"`
+	FileName         string             `db:"file_name" json:"file_name"`
+	MimeType         string             `db:"mime_type" json:"mime_type"`
+	SizeBytes        int64              `db:"size_bytes" json:"size_bytes"`
+	ChecksumSha256   string             `db:"checksum_sha256" json:"checksum_sha256"`
+	AltText          *string            `db:"alt_text" json:"alt_text"`
+	Status           string             `db:"status" json:"status"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type AuditLog struct {
+type Channel struct {
 	ID             int64              `db:"id" json:"id"`
-	NetworkID      *int64             `db:"network_id" json:"network_id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
 	SiteID         *int64             `db:"site_id" json:"site_id"`
-	ActorAccountID *int64             `db:"actor_account_id" json:"actor_account_id"`
-	ActionKey      string             `db:"action_key" json:"action_key"`
-	SubjectType    string             `db:"subject_type" json:"subject_type"`
-	SubjectID      *string            `db:"subject_id" json:"subject_id"`
-	CorrelationID  string             `db:"correlation_id" json:"correlation_id"`
-	BeforeJson     []byte             `db:"before_json" json:"before_json"`
-	AfterJson      []byte             `db:"after_json" json:"after_json"`
+	SiteScopeID    *int64             `db:"site_scope_id" json:"site_scope_id"`
+	ChannelKey     string             `db:"channel_key" json:"channel_key"`
+	ChannelType    string             `db:"channel_type" json:"channel_type"`
+	DriverKey      string             `db:"driver_key" json:"driver_key"`
+	Name           string             `db:"name" json:"name"`
+	Status         string             `db:"status" json:"status"`
+	SenderIdentity *string            `db:"sender_identity" json:"sender_identity"`
+	Priority       int16              `db:"priority" json:"priority"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type AuthChallenge struct {
+type ChannelMetum struct {
 	ID             int64              `db:"id" json:"id"`
-	UserIdentityID *int64             `db:"user_identity_id" json:"user_identity_id"`
-	ChallengeType  string             `db:"challenge_type" json:"challenge_type"`
-	CodeHash       string             `db:"code_hash" json:"code_hash"`
-	Attempts       int32              `db:"attempts" json:"attempts"`
-	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	VerifiedAt     pgtype.Timestamptz `db:"verified_at" json:"verified_at"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	ChannelID      int64              `db:"channel_id" json:"channel_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type AuthSession struct {
-	ID              int64              `db:"id" json:"id"`
-	AccountID       int64              `db:"account_id" json:"account_id"`
-	NetworkID       *int64             `db:"network_id" json:"network_id"`
-	SiteID          *int64             `db:"site_id" json:"site_id"`
-	ScopeType       string             `db:"scope_type" json:"scope_type"`
-	AccessTokenHash *string            `db:"access_token_hash" json:"access_token_hash"`
-	TokenPrefix     *string            `db:"token_prefix" json:"token_prefix"`
-	IpAddress       *string            `db:"ip_address" json:"ip_address"`
-	UserAgent       *string            `db:"user_agent" json:"user_agent"`
-	IsRevoked       bool               `db:"is_revoked" json:"is_revoked"`
-	RevokedAt       pgtype.Timestamptz `db:"revoked_at" json:"revoked_at"`
-	ExpiresAt       pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	LastActiveAt    pgtype.Timestamptz `db:"last_active_at" json:"last_active_at"`
+type Field struct {
+	ID           int64              `db:"id" json:"id"`
+	NetworkID    int64              `db:"network_id" json:"network_id"`
+	FieldGroupID int64              `db:"field_group_id" json:"field_group_id"`
+	FieldKey     string             `db:"field_key" json:"field_key"`
+	Label        string             `db:"label" json:"label"`
+	FieldType    MetaValueKind      `db:"field_type" json:"field_type"`
+	IsRequired   bool               `db:"is_required" json:"is_required"`
+	IsSearchable bool               `db:"is_searchable" json:"is_searchable"`
+	SortOrder    int32              `db:"sort_order" json:"sort_order"`
+	Status       string             `db:"status" json:"status"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type AuthSsoTicket struct {
+type FieldGroup struct {
+	ID               int64              `db:"id" json:"id"`
+	NetworkID        int64              `db:"network_id" json:"network_id"`
+	SiteID           *int64             `db:"site_id" json:"site_id"`
+	SiteScopeID      *int64             `db:"site_scope_id" json:"site_scope_id"`
+	ParentGroupID    *int64             `db:"parent_group_id" json:"parent_group_id"`
+	ContextKey       string             `db:"context_key" json:"context_key"`
+	SchemaKey        string             `db:"schema_key" json:"schema_key"`
+	GroupKey         string             `db:"group_key" json:"group_key"`
+	Label            string             `db:"label" json:"label"`
+	Description      *string            `db:"description" json:"description"`
+	SortOrder        int32              `db:"sort_order" json:"sort_order"`
+	Status           string             `db:"status" json:"status"`
+	PresentationJson []byte             `db:"presentation_json" json:"presentation_json"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type FieldMetum struct {
 	ID             int64              `db:"id" json:"id"`
-	AccountID      int64              `db:"account_id" json:"account_id"`
-	TokenHash      string             `db:"token_hash" json:"token_hash"`
-	TargetHostname string             `db:"target_hostname" json:"target_hostname"`
-	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	ConsumedAt     pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	FieldID        int64              `db:"field_id" json:"field_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type ContentComment struct {
+type Form struct {
 	ID              int64              `db:"id" json:"id"`
 	NetworkID       int64              `db:"network_id" json:"network_id"`
-	SiteID          *int64             `db:"site_id" json:"site_id"`
-	PostEntityID    int64              `db:"post_entity_id" json:"post_entity_id"`
-	ParentCommentID *int64             `db:"parent_comment_id" json:"parent_comment_id"`
-	AuthorAccountID *int64             `db:"author_account_id" json:"author_account_id"`
-	BodyText        string             `db:"body_text" json:"body_text"`
-	Status          string             `db:"status" json:"status"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type Entity struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     *int64             `db:"network_id" json:"network_id"`
-	Kind          string             `db:"kind" json:"kind"`
-	OwnerEntityID *int64             `db:"owner_entity_id" json:"owner_entity_id"`
-	Status        string             `db:"status" json:"status"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-	DeletedAt     pgtype.Timestamptz `db:"deleted_at" json:"deleted_at"`
-}
-
-type EntityFieldValue struct {
-	ID              int64              `db:"id" json:"id"`
-	NetworkID       int64              `db:"network_id" json:"network_id"`
-	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
-	FieldDefID      int64              `db:"field_def_id" json:"field_def_id"`
-	Ordinal         int32              `db:"ordinal" json:"ordinal"`
-	ValueString     *string            `db:"value_string" json:"value_string"`
-	ValueNumber     pgtype.Numeric     `db:"value_number" json:"value_number"`
-	ValueBoolean    *bool              `db:"value_boolean" json:"value_boolean"`
-	ValueTimestamp  pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
-	ValueOpaque     []byte             `db:"value_opaque" json:"value_opaque"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type EntityTerm struct {
-	ID              int64              `db:"id" json:"id"`
-	NetworkID       int64              `db:"network_id" json:"network_id"`
-	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
-	TermID          int64              `db:"term_id" json:"term_id"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type FieldDef struct {
-	ID                int64              `db:"id" json:"id"`
-	SchemaDefID       int64              `db:"schema_def_id" json:"schema_def_id"`
-	ProfileSectionID  *int64             `db:"profile_section_id" json:"profile_section_id"`
-	FieldKey          string             `db:"field_key" json:"field_key"`
-	Label             string             `db:"label" json:"label"`
-	FieldType         string             `db:"field_type" json:"field_type"`
-	IsRequired        bool               `db:"is_required" json:"is_required"`
-	IsUnique          bool               `db:"is_unique" json:"is_unique"`
-	IsSearchable      bool               `db:"is_searchable" json:"is_searchable"`
-	IsRepeatable      bool               `db:"is_repeatable" json:"is_repeatable"`
-	IsFilterable      bool               `db:"is_filterable" json:"is_filterable"`
-	IsSensitive       bool               `db:"is_sensitive" json:"is_sensitive"`
-	IsMemberEditable  bool               `db:"is_member_editable" json:"is_member_editable"`
-	SortOrder         int32              `db:"sort_order" json:"sort_order"`
-	GroupKey          *string            `db:"group_key" json:"group_key"`
-	HelpText          *string            `db:"help_text" json:"help_text"`
-	DefaultVisibility string             `db:"default_visibility" json:"default_visibility"`
-	ValidationJson    []byte             `db:"validation_json" json:"validation_json"`
-	OptionsJson       []byte             `db:"options_json" json:"options_json"`
-	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type FormSubmission struct {
-	EntityID           int64              `db:"entity_id" json:"entity_id"`
-	NetworkID          int64              `db:"network_id" json:"network_id"`
-	SiteID             int64              `db:"site_id" json:"site_id"`
-	FormPostID         int64              `db:"form_post_id" json:"form_post_id"`
-	SubmitterAccountID *int64             `db:"submitter_account_id" json:"submitter_account_id"`
-	Status             string             `db:"status" json:"status"`
-	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type Membership struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     int64              `db:"network_id" json:"network_id"`
-	AccountID     int64              `db:"account_id" json:"account_id"`
-	SpaceEntityID *int64             `db:"space_entity_id" json:"space_entity_id"`
-	MemberSlug    *string            `db:"member_slug" json:"member_slug"`
-	Headline      *string            `db:"headline" json:"headline"`
-	ProfileStatus string             `db:"profile_status" json:"profile_status"`
-	Status        string             `db:"status" json:"status"`
-	JoinedAt      pgtype.Timestamptz `db:"joined_at" json:"joined_at"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type ModuleCatalog struct {
-	ID              int64              `db:"id" json:"id"`
-	ModuleKey       string             `db:"module_key" json:"module_key"`
+	SiteID          int64              `db:"site_id" json:"site_id"`
+	FieldGroupID    int64              `db:"field_group_id" json:"field_group_id"`
+	CreatedByUserID *int64             `db:"created_by_user_id" json:"created_by_user_id"`
 	Name            string             `db:"name" json:"name"`
-	Version         string             `db:"version" json:"version"`
-	ManifestJson    []byte             `db:"manifest_json" json:"manifest_json"`
-	SignatureSha256 string             `db:"signature_sha256" json:"signature_sha256"`
+	Slug            string             `db:"slug" json:"slug"`
 	Status          string             `db:"status" json:"status"`
+	SuccessMessage  *string            `db:"success_message" json:"success_message"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type ModuleInstallation struct {
-	ID                   int64              `db:"id" json:"id"`
-	NetworkID            int64              `db:"network_id" json:"network_id"`
-	SiteID               *int64             `db:"site_id" json:"site_id"`
-	ModuleID             int64              `db:"module_id" json:"module_id"`
-	Status               string             `db:"status" json:"status"`
-	ConfigJson           []byte             `db:"config_json" json:"config_json"`
-	InstalledByAccountID *int64             `db:"installed_by_account_id" json:"installed_by_account_id"`
-	InstalledAt          pgtype.Timestamptz `db:"installed_at" json:"installed_at"`
-	UpdatedAt            pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+type FormDatum struct {
+	ID                int64              `db:"id" json:"id"`
+	NetworkID         int64              `db:"network_id" json:"network_id"`
+	SiteID            int64              `db:"site_id" json:"site_id"`
+	FormID            int64              `db:"form_id" json:"form_id"`
+	SubmissionKey     pgtype.UUID        `db:"submission_key" json:"submission_key"`
+	FieldID           int64              `db:"field_id" json:"field_id"`
+	SubmittedByUserID *int64             `db:"submitted_by_user_id" json:"submitted_by_user_id"`
+	ValueKind         MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText         *string            `db:"value_text" json:"value_text"`
+	ValueInteger      *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal      pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean      *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp    pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson         []byte             `db:"value_json" json:"value_json"`
+	SubmittedAt       pgtype.Timestamptz `db:"submitted_at" json:"submitted_at"`
 }
 
-type Navigation struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     int64              `db:"network_id" json:"network_id"`
-	SiteID        int64              `db:"site_id" json:"site_id"`
-	NavigationKey string             `db:"navigation_key" json:"navigation_key"`
-	Name          string             `db:"name" json:"name"`
-	LocationKey   *string            `db:"location_key" json:"location_key"`
-	Status        string             `db:"status" json:"status"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type NavigationItem struct {
-	ID           int64  `db:"id" json:"id"`
-	NetworkID    int64  `db:"network_id" json:"network_id"`
-	NavigationID int64  `db:"navigation_id" json:"navigation_id"`
-	ParentItemID *int64 `db:"parent_item_id" json:"parent_item_id"`
-	Label        string `db:"label" json:"label"`
-	TargetType   string `db:"target_type" json:"target_type"`
-	TargetValue  string `db:"target_value" json:"target_value"`
-	SortOrder    int32  `db:"sort_order" json:"sort_order"`
-	Visibility   string `db:"visibility" json:"visibility"`
+type FormMetum struct {
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	SiteID         int64              `db:"site_id" json:"site_id"`
+	FormID         int64              `db:"form_id" json:"form_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type Network struct {
-	EntityID        int64              `db:"entity_id" json:"entity_id"`
+	ID              int64              `db:"id" json:"id"`
 	Name            string             `db:"name" json:"name"`
 	Slug            string             `db:"slug" json:"slug"`
 	Status          string             `db:"status" json:"status"`
@@ -254,307 +222,178 @@ type Network struct {
 	DefaultTimezone string             `db:"default_timezone" json:"default_timezone"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-	PrimarySiteID   *int64             `db:"primary_site_id" json:"primary_site_id"`
 }
 
-type NetworkProfileValue struct {
-	ID                  int64              `db:"id" json:"id"`
-	NetworkID           int64              `db:"network_id" json:"network_id"`
-	AccountID           int64              `db:"account_id" json:"account_id"`
-	FieldDefID          int64              `db:"field_def_id" json:"field_def_id"`
-	SourcePersonValueID *int64             `db:"source_person_value_id" json:"source_person_value_id"`
-	Ordinal             int32              `db:"ordinal" json:"ordinal"`
-	ValueString         *string            `db:"value_string" json:"value_string"`
-	ValueNumber         pgtype.Numeric     `db:"value_number" json:"value_number"`
-	ValueBoolean        *bool              `db:"value_boolean" json:"value_boolean"`
-	ValueTimestamp      pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
-	ValueOpaque         []byte             `db:"value_opaque" json:"value_opaque"`
-	Visibility          string             `db:"visibility" json:"visibility"`
-	CreatedAt           pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt           pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type OutboxEvent struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     int64              `db:"network_id" json:"network_id"`
-	EventType     string             `db:"event_type" json:"event_type"`
-	AggregateType string             `db:"aggregate_type" json:"aggregate_type"`
-	AggregateID   int64              `db:"aggregate_id" json:"aggregate_id"`
-	Payload       []byte             `db:"payload" json:"payload"`
-	Status        string             `db:"status" json:"status"`
-	RetryCount    int32              `db:"retry_count" json:"retry_count"`
-	AvailableAt   pgtype.Timestamptz `db:"available_at" json:"available_at"`
-	LockedAt      pgtype.Timestamptz `db:"locked_at" json:"locked_at"`
-	LockedBy      *string            `db:"locked_by" json:"locked_by"`
-	LastError     *string            `db:"last_error" json:"last_error"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	ProcessedAt   pgtype.Timestamptz `db:"processed_at" json:"processed_at"`
-}
-
-type PageBlock struct {
-	ID              int64              `db:"id" json:"id"`
-	NetworkID       int64              `db:"network_id" json:"network_id"`
-	ParentBlockID   *int64             `db:"parent_block_id" json:"parent_block_id"`
-	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
-	PostRevisionID  *int64             `db:"post_revision_id" json:"post_revision_id"`
-	BlockType       string             `db:"block_type" json:"block_type"`
-	BlockKey        *string            `db:"block_key" json:"block_key"`
-	SortOrder       int32              `db:"sort_order" json:"sort_order"`
-	PropsJson       []byte             `db:"props_json" json:"props_json"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type PermissionCatalog struct {
-	PermissionKey   string             `db:"permission_key" json:"permission_key"`
-	Name            string             `db:"name" json:"name"`
-	Description     *string            `db:"description" json:"description"`
-	PlatformAllowed bool               `db:"platform_allowed" json:"platform_allowed"`
-	NetworkAllowed  bool               `db:"network_allowed" json:"network_allowed"`
-	SiteAllowed     bool               `db:"site_allowed" json:"site_allowed"`
-	IsSystem        bool               `db:"is_system" json:"is_system"`
-	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type PersonProfileValue struct {
+type NetworkMetum struct {
 	ID             int64              `db:"id" json:"id"`
-	AccountID      int64              `db:"account_id" json:"account_id"`
-	FieldDefID     int64              `db:"field_def_id" json:"field_def_id"`
-	Ordinal        int32              `db:"ordinal" json:"ordinal"`
-	ValueString    *string            `db:"value_string" json:"value_string"`
-	ValueNumber    pgtype.Numeric     `db:"value_number" json:"value_number"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
 	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
 	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
-	ValueOpaque    []byte             `db:"value_opaque" json:"value_opaque"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
+type Notification struct {
+	ID               int64              `db:"id" json:"id"`
+	NetworkID        int64              `db:"network_id" json:"network_id"`
+	SiteID           *int64             `db:"site_id" json:"site_id"`
+	ChannelID        int64              `db:"channel_id" json:"channel_id"`
+	RecipientUserID  int64              `db:"recipient_user_id" json:"recipient_user_id"`
+	NotificationType string             `db:"notification_type" json:"notification_type"`
+	Title            string             `db:"title" json:"title"`
+	Body             string             `db:"body" json:"body"`
+	ActionUrl        *string            `db:"action_url" json:"action_url"`
+	Status           string             `db:"status" json:"status"`
+	ReadAt           pgtype.Timestamptz `db:"read_at" json:"read_at"`
+	ArchivedAt       pgtype.Timestamptz `db:"archived_at" json:"archived_at"`
+	DeliveryStatus   string             `db:"delivery_status" json:"delivery_status"`
+	SentAt           pgtype.Timestamptz `db:"sent_at" json:"sent_at"`
+	DeliveredAt      pgtype.Timestamptz `db:"delivered_at" json:"delivered_at"`
+	FailedAt         pgtype.Timestamptz `db:"failed_at" json:"failed_at"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+type NotificationMetum struct {
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	NotificationID int64              `db:"notification_id" json:"notification_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type Otp struct {
+	ID          int64              `db:"id" json:"id"`
+	NetworkID   *int64             `db:"network_id" json:"network_id"`
+	SiteID      *int64             `db:"site_id" json:"site_id"`
+	Purpose     string             `db:"purpose" json:"purpose"`
+	ChannelType string             `db:"channel_type" json:"channel_type"`
+	Recipient   string             `db:"recipient" json:"recipient"`
+	CodeHash    string             `db:"code_hash" json:"code_hash"`
+	Attempts    int32              `db:"attempts" json:"attempts"`
+	MaxAttempts int32              `db:"max_attempts" json:"max_attempts"`
+	ExpiresAt   pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ConsumedAt  pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+type Package struct {
+	ID          int64              `db:"id" json:"id"`
+	ScopeType   string             `db:"scope_type" json:"scope_type"`
+	NetworkID   *int64             `db:"network_id" json:"network_id"`
+	SiteID      *int64             `db:"site_id" json:"site_id"`
+	PackageKey  string             `db:"package_key" json:"package_key"`
+	PackageType string             `db:"package_type" json:"package_type"`
+	Status      string             `db:"status" json:"status"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type PageBlock struct {
+	ID            int64              `db:"id" json:"id"`
+	NetworkID     int64              `db:"network_id" json:"network_id"`
+	SiteID        int64              `db:"site_id" json:"site_id"`
+	PostID        int64              `db:"post_id" json:"post_id"`
+	ParentBlockID *int64             `db:"parent_block_id" json:"parent_block_id"`
+	BlockType     string             `db:"block_type" json:"block_type"`
+	SortOrder     int32              `db:"sort_order" json:"sort_order"`
+	ContentJson   []byte             `db:"content_json" json:"content_json"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
 type Post struct {
-	EntityID     int64              `db:"entity_id" json:"entity_id"`
+	ID           int64              `db:"id" json:"id"`
 	NetworkID    int64              `db:"network_id" json:"network_id"`
-	SiteID       *int64             `db:"site_id" json:"site_id"`
-	TypeDefID    int64              `db:"type_def_id" json:"type_def_id"`
+	SiteID       int64              `db:"site_id" json:"site_id"`
+	AuthorUserID *int64             `db:"author_user_id" json:"author_user_id"`
+	PostType     string             `db:"post_type" json:"post_type"`
 	Title        string             `db:"title" json:"title"`
 	Slug         string             `db:"slug" json:"slug"`
-	BodyMarkdown *string            `db:"body_markdown" json:"body_markdown"`
+	Excerpt      *string            `db:"excerpt" json:"excerpt"`
+	BodyMarkdown string             `db:"body_markdown" json:"body_markdown"`
 	Status       string             `db:"status" json:"status"`
 	PublishedAt  pgtype.Timestamptz `db:"published_at" json:"published_at"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	ParentPostID *int64             `db:"parent_post_id" json:"parent_post_id"`
 }
 
-type PostRevision struct {
-	ID                 int64              `db:"id" json:"id"`
-	NetworkID          int64              `db:"network_id" json:"network_id"`
-	SiteID             *int64             `db:"site_id" json:"site_id"`
-	PostEntityID       int64              `db:"post_entity_id" json:"post_entity_id"`
-	RevisionNo         int32              `db:"revision_no" json:"revision_no"`
-	Title              string             `db:"title" json:"title"`
-	Slug               string             `db:"slug" json:"slug"`
-	BodyMarkdown       *string            `db:"body_markdown" json:"body_markdown"`
-	Status             string             `db:"status" json:"status"`
-	CreatedByAccountID *int64             `db:"created_by_account_id" json:"created_by_account_id"`
-	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type ProfileCompletionRule struct {
-	ID         int64 `db:"id" json:"id"`
-	NetworkID  int64 `db:"network_id" json:"network_id"`
-	BindingID  int64 `db:"binding_id" json:"binding_id"`
-	FieldDefID int64 `db:"field_def_id" json:"field_def_id"`
-	Weight     int16 `db:"weight" json:"weight"`
-	IsRequired bool  `db:"is_required" json:"is_required"`
-}
-
-type ProfileFieldPolicy struct {
-	ID                       int64   `db:"id" json:"id"`
-	NetworkID                int64   `db:"network_id" json:"network_id"`
-	BindingID                int64   `db:"binding_id" json:"binding_id"`
-	FieldDefID               int64   `db:"field_def_id" json:"field_def_id"`
-	LabelOverride            *string `db:"label_override" json:"label_override"`
-	HelpTextOverride         *string `db:"help_text_override" json:"help_text_override"`
-	SortOrderOverride        *int32  `db:"sort_order_override" json:"sort_order_override"`
-	IsHidden                 bool    `db:"is_hidden" json:"is_hidden"`
-	IsRequiredOverride       *bool   `db:"is_required_override" json:"is_required_override"`
-	IsMemberEditableOverride *bool   `db:"is_member_editable_override" json:"is_member_editable_override"`
-	DefaultVisibility        *string `db:"default_visibility" json:"default_visibility"`
-	IsLocked                 bool    `db:"is_locked" json:"is_locked"`
-}
-
-type ProfileFieldVisibilityOption struct {
-	PolicyID   int64  `db:"policy_id" json:"policy_id"`
-	NetworkID  int64  `db:"network_id" json:"network_id"`
-	Visibility string `db:"visibility" json:"visibility"`
-	SortOrder  int16  `db:"sort_order" json:"sort_order"`
-}
-
-type ProfileSchemaBinding struct {
-	ID                 int64              `db:"id" json:"id"`
-	ScopeType          string             `db:"scope_type" json:"scope_type"`
-	NetworkID          *int64             `db:"network_id" json:"network_id"`
-	SchemaDefID        int64              `db:"schema_def_id" json:"schema_def_id"`
-	InheritsBindingID  *int64             `db:"inherits_binding_id" json:"inherits_binding_id"`
-	Status             string             `db:"status" json:"status"`
-	PresentationJson   []byte             `db:"presentation_json" json:"presentation_json"`
-	PublishedAt        pgtype.Timestamptz `db:"published_at" json:"published_at"`
-	CreatedByAccountID *int64             `db:"created_by_account_id" json:"created_by_account_id"`
-	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type ProfileSectionDef struct {
-	ID                  int64   `db:"id" json:"id"`
-	SchemaDefID         int64   `db:"schema_def_id" json:"schema_def_id"`
-	SectionKey          string  `db:"section_key" json:"section_key"`
-	Label               string  `db:"label" json:"label"`
-	Description         *string `db:"description" json:"description"`
-	IconKey             *string `db:"icon_key" json:"icon_key"`
-	SortOrder           int32   `db:"sort_order" json:"sort_order"`
-	IsSystem            bool    `db:"is_system" json:"is_system"`
-	AllowNetworkHide    bool    `db:"allow_network_hide" json:"allow_network_hide"`
-	AllowNetworkRelabel bool    `db:"allow_network_relabel" json:"allow_network_relabel"`
-	AllowNetworkReorder bool    `db:"allow_network_reorder" json:"allow_network_reorder"`
-}
-
-type ProfileSectionPolicy struct {
-	ID                  int64   `db:"id" json:"id"`
-	NetworkID           int64   `db:"network_id" json:"network_id"`
-	BindingID           int64   `db:"binding_id" json:"binding_id"`
-	SectionDefID        int64   `db:"section_def_id" json:"section_def_id"`
-	LabelOverride       *string `db:"label_override" json:"label_override"`
-	DescriptionOverride *string `db:"description_override" json:"description_override"`
-	SortOrderOverride   *int32  `db:"sort_order_override" json:"sort_order_override"`
-	IsHidden            bool    `db:"is_hidden" json:"is_hidden"`
-}
-
-type Role struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     *int64             `db:"network_id" json:"network_id"`
-	SiteID        *int64             `db:"site_id" json:"site_id"`
-	SpaceEntityID *int64             `db:"space_entity_id" json:"space_entity_id"`
-	ScopeType     string             `db:"scope_type" json:"scope_type"`
-	RoleKey       string             `db:"role_key" json:"role_key"`
-	Name          string             `db:"name" json:"name"`
-	Description   *string            `db:"description" json:"description"`
-	IsSystem      bool               `db:"is_system" json:"is_system"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type RoleAssignment struct {
-	ID                 int64              `db:"id" json:"id"`
-	AccountID          int64              `db:"account_id" json:"account_id"`
-	MembershipID       *int64             `db:"membership_id" json:"membership_id"`
-	RoleID             int64              `db:"role_id" json:"role_id"`
-	NetworkID          *int64             `db:"network_id" json:"network_id"`
-	AssignedAt         pgtype.Timestamptz `db:"assigned_at" json:"assigned_at"`
-	ExpiresAt          pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	GrantedByAccountID *int64             `db:"granted_by_account_id" json:"granted_by_account_id"`
-}
-
-type RolePermission struct {
-	ID            int64              `db:"id" json:"id"`
-	RoleID        int64              `db:"role_id" json:"role_id"`
-	PermissionKey string             `db:"permission_key" json:"permission_key"`
-	IsGrant       bool               `db:"is_grant" json:"is_grant"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type SchemaDef struct {
-	ID                 int64              `db:"id" json:"id"`
-	NetworkID          *int64             `db:"network_id" json:"network_id"`
-	SchemaKey          string             `db:"schema_key" json:"schema_key"`
-	VersionNo          int32              `db:"version_no" json:"version_no"`
-	Name               string             `db:"name" json:"name"`
-	Description        *string            `db:"description" json:"description"`
-	Context            string             `db:"context" json:"context"`
-	Status             string             `db:"status" json:"status"`
-	IsSystem           bool               `db:"is_system" json:"is_system"`
-	PublishedAt        pgtype.Timestamptz `db:"published_at" json:"published_at"`
-	CreatedByAccountID *int64             `db:"created_by_account_id" json:"created_by_account_id"`
-	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
-}
-
-type SearchDocument struct {
-	ID              int64              `db:"id" json:"id"`
-	NetworkID       int64              `db:"network_id" json:"network_id"`
-	SubjectEntityID int64              `db:"subject_entity_id" json:"subject_entity_id"`
-	EntityKind      string             `db:"entity_kind" json:"entity_kind"`
-	Title           string             `db:"title" json:"title"`
-	ContentText     *string            `db:"content_text" json:"content_text"`
-	TsvContent      interface{}        `db:"tsv_content" json:"tsv_content"`
-	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+type PostMetum struct {
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	SiteID         int64              `db:"site_id" json:"site_id"`
+	PostID         int64              `db:"post_id" json:"post_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type Setting struct {
-	ID                 int64              `db:"id" json:"id"`
-	ScopeType          string             `db:"scope_type" json:"scope_type"`
-	NetworkID          *int64             `db:"network_id" json:"network_id"`
-	SiteID             *int64             `db:"site_id" json:"site_id"`
-	SettingKey         string             `db:"setting_key" json:"setting_key"`
-	ValueJson          []byte             `db:"value_json" json:"value_json"`
-	UpdatedByAccountID *int64             `db:"updated_by_account_id" json:"updated_by_account_id"`
-	CreatedAt          pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	ID             int64              `db:"id" json:"id"`
+	ScopeType      string             `db:"scope_type" json:"scope_type"`
+	NetworkID      *int64             `db:"network_id" json:"network_id"`
+	SiteID         *int64             `db:"site_id" json:"site_id"`
+	SettingKey     string             `db:"setting_key" json:"setting_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type Site struct {
-	EntityID      int64              `db:"entity_id" json:"entity_id"`
+	ID            int64              `db:"id" json:"id"`
 	NetworkID     int64              `db:"network_id" json:"network_id"`
 	Name          string             `db:"name" json:"name"`
 	Slug          string             `db:"slug" json:"slug"`
+	Hostname      string             `db:"hostname" json:"hostname"`
+	PathPrefix    string             `db:"path_prefix" json:"path_prefix"`
+	IsPrimary     bool               `db:"is_primary" json:"is_primary"`
 	Status        string             `db:"status" json:"status"`
 	DefaultLocale string             `db:"default_locale" json:"default_locale"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type SiteDomain struct {
-	ID         int64              `db:"id" json:"id"`
-	NetworkID  int64              `db:"network_id" json:"network_id"`
-	SiteID     int64              `db:"site_id" json:"site_id"`
-	Hostname   string             `db:"hostname" json:"hostname"`
-	Status     string             `db:"status" json:"status"`
-	IsPrimary  bool               `db:"is_primary" json:"is_primary"`
-	VerifiedAt pgtype.Timestamptz `db:"verified_at" json:"verified_at"`
-	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	PathPrefix string             `db:"path_prefix" json:"path_prefix"`
-}
-
-type SiteRedirect struct {
-	ID         int64              `db:"id" json:"id"`
-	NetworkID  int64              `db:"network_id" json:"network_id"`
-	SiteID     int64              `db:"site_id" json:"site_id"`
-	SourcePath string             `db:"source_path" json:"source_path"`
-	TargetUrl  string             `db:"target_url" json:"target_url"`
-	StatusCode int16              `db:"status_code" json:"status_code"`
-	IsActive   bool               `db:"is_active" json:"is_active"`
-	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type SiteThemeConfig struct {
-	ID            int64              `db:"id" json:"id"`
-	NetworkID     int64              `db:"network_id" json:"network_id"`
-	SiteID        int64              `db:"site_id" json:"site_id"`
-	VersionNo     int32              `db:"version_no" json:"version_no"`
-	Status        string             `db:"status" json:"status"`
-	TokensJson    []byte             `db:"tokens_json" json:"tokens_json"`
-	TemplatesJson []byte             `db:"templates_json" json:"templates_json"`
-	PublishedAt   pgtype.Timestamptz `db:"published_at" json:"published_at"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-}
-
-type Space struct {
-	EntityID      int64              `db:"entity_id" json:"entity_id"`
-	NetworkID     int64              `db:"network_id" json:"network_id"`
-	ParentSpaceID *int64             `db:"parent_space_id" json:"parent_space_id"`
-	Name          string             `db:"name" json:"name"`
-	Slug          string             `db:"slug" json:"slug"`
-	SpaceType     string             `db:"space_type" json:"space_type"`
-	Status        string             `db:"status" json:"status"`
-	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+type SiteMetum struct {
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	SiteID         int64              `db:"site_id" json:"site_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type Term struct {
@@ -565,27 +404,98 @@ type Term struct {
 	Name         string             `db:"name" json:"name"`
 	Slug         string             `db:"slug" json:"slug"`
 	Description  *string            `db:"description" json:"description"`
+	SortOrder    int32              `db:"sort_order" json:"sort_order"`
+	Status       string             `db:"status" json:"status"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type TypeDef struct {
-	ID                int64  `db:"id" json:"id"`
-	NetworkID         int64  `db:"network_id" json:"network_id"`
-	TargetKind        string `db:"target_kind" json:"target_kind"`
-	TypeKey           string `db:"type_key" json:"type_key"`
-	Name              string `db:"name" json:"name"`
-	SchemaDefID       *int64 `db:"schema_def_id" json:"schema_def_id"`
-	IsSearchable      bool   `db:"is_searchable" json:"is_searchable"`
-	IsCommerceEnabled bool   `db:"is_commerce_enabled" json:"is_commerce_enabled"`
-	Status            string `db:"status" json:"status"`
+type TermMetum struct {
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	TermID         int64              `db:"term_id" json:"term_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
-type UserIdentity struct {
-	ID           int64              `db:"id" json:"id"`
-	AccountID    int64              `db:"account_id" json:"account_id"`
-	IdentityType string             `db:"identity_type" json:"identity_type"`
-	Identifier   string             `db:"identifier" json:"identifier"`
-	IsVerified   bool               `db:"is_verified" json:"is_verified"`
-	VerifiedAt   pgtype.Timestamptz `db:"verified_at" json:"verified_at"`
-	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"created_at"`
+type TermRelationship struct {
+	ID        int64              `db:"id" json:"id"`
+	NetworkID int64              `db:"network_id" json:"network_id"`
+	TermID    int64              `db:"term_id" json:"term_id"`
+	PostID    int64              `db:"post_id" json:"post_id"`
+	SortOrder int32              `db:"sort_order" json:"sort_order"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"created_at"`
+}
+
+type User struct {
+	ID              int64              `db:"id" json:"id"`
+	Email           string             `db:"email" json:"email"`
+	Phone           *string            `db:"phone" json:"phone"`
+	DisplayName     string             `db:"display_name" json:"display_name"`
+	Username        *string            `db:"username" json:"username"`
+	Status          string             `db:"status" json:"status"`
+	Locale          string             `db:"locale" json:"locale"`
+	Timezone        string             `db:"timezone" json:"timezone"`
+	IsPlatformAdmin bool               `db:"is_platform_admin" json:"is_platform_admin"`
+	EmailVerifiedAt pgtype.Timestamptz `db:"email_verified_at" json:"email_verified_at"`
+	LastLoginAt     pgtype.Timestamptz `db:"last_login_at" json:"last_login_at"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type UserDatum struct {
+	ID               int64              `db:"id" json:"id"`
+	NetworkID        int64              `db:"network_id" json:"network_id"`
+	UserID           int64              `db:"user_id" json:"user_id"`
+	RecordType       string             `db:"record_type" json:"record_type"`
+	MembershipUserID *int64             `db:"membership_user_id" json:"membership_user_id"`
+	FieldID          *int64             `db:"field_id" json:"field_id"`
+	MemberSlug       *string            `db:"member_slug" json:"member_slug"`
+	Headline         *string            `db:"headline" json:"headline"`
+	Role             *string            `db:"role" json:"role"`
+	Status           *string            `db:"status" json:"status"`
+	JoinedAt         pgtype.Timestamptz `db:"joined_at" json:"joined_at"`
+	ValueKind        *MetaValueKind     `db:"value_kind" json:"value_kind"`
+	ValueText        *string            `db:"value_text" json:"value_text"`
+	ValueInteger     *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal     pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean     *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp   pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson        []byte             `db:"value_json" json:"value_json"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type UserMetum struct {
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      int64              `db:"network_id" json:"network_id"`
+	UserID         int64              `db:"user_id" json:"user_id"`
+	MetaKey        string             `db:"meta_key" json:"meta_key"`
+	ValueKind      MetaValueKind      `db:"value_kind" json:"value_kind"`
+	ValueText      *string            `db:"value_text" json:"value_text"`
+	ValueInteger   *int64             `db:"value_integer" json:"value_integer"`
+	ValueDecimal   pgtype.Numeric     `db:"value_decimal" json:"value_decimal"`
+	ValueBoolean   *bool              `db:"value_boolean" json:"value_boolean"`
+	ValueTimestamp pgtype.Timestamptz `db:"value_timestamp" json:"value_timestamp"`
+	ValueJson      []byte             `db:"value_json" json:"value_json"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type UserSession struct {
+	ID         int64              `db:"id" json:"id"`
+	UserID     int64              `db:"user_id" json:"user_id"`
+	TokenHash  string             `db:"token_hash" json:"token_hash"`
+	ClientType string             `db:"client_type" json:"client_type"`
+	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	RevokedAt  pgtype.Timestamptz `db:"revoked_at" json:"revoked_at"`
+	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }

@@ -1,268 +1,40 @@
 ---
 type: Product Specification
 title: AlumniCommons Admin System
-description: Defines platform, network, and site administration with WordPress Admin-class workflow parity.
-tags: [admin, wordpress-parity, permissions, cms]
-status: draft
+status: implemented
 ---
 
 # Admin System
 
-## Overview
+The implemented admin is a focused platform operations surface. The active Site and Network are resolved from the host; URLs do not carry trusted tenant identifiers.
 
-The AlumniCommons admin targets **WordPress Admin-class workflow parity**: menu-based navigation, content and media management, block editing, appearance, users and roles, tools, settings, site health, extensibility, and multisite administration. Everything is configurable without code changes. See the canonical [product parity and flow specification](06-PRODUCT_PARITY_AND_FLOWS.md).
+## Implemented destinations
 
-## Domain-Resolved Admin Levels
+| Route | Responsibility |
+|---|---|
+| `/admin` | Platform dashboard and core counts |
+| `/admin/networks` | List and create Networks |
+| `/admin/sites` | List, create, and update Sites |
+| `/admin/database` | Platform-only database report, bounded table browsing, metadata inspection, CSV operations, and timeout-constrained SQL tooling |
 
-The browser has one admin authority: `https://{verified-domain}/admin`. The server resolves the active Site and parent Network from the verified hostname, authenticates the account, and selects the highest authorized scope in this order: Platform, Network, Site. Browser URLs never contain tenant identifiers or tenant slugs.
+Every control must call a live API operation and reflect its result. Platform-only operations are enforced by the API, not only hidden in the interface. Database schema changes remain migration-managed.
 
-Task destinations use stable slugs beneath the resolved admin entry. Currently implemented: `/admin` (scoped overview) and `/admin/database` (Platform operations). Target destinations such as `/admin/posts` and `/admin/pages` are added to the sidebar together with their routes as they land. Navigation is capability-filtered; hidden options also remain protected by server authorization.
+## WordPress admin interaction model
 
-### 1. Platform Admin
+The implemented destinations share one WordPress-style admin frame:
 
-**Scope**: All networks
-**URL**: `/admin` on the active verified domain; Platform-only destinations include `/admin/database`
+- a 32px desktop toolbar with AlumniCommons, My Networks, View Site, a real post shortcut, and the user avatar/account menu on the far right;
+- a My Networks menu that loads every bounded page of Networks the user can access, followed by functional Network Admin and Site Admin links;
+- a 160px desktop sidebar with current-item treatment and a functional 36px collapsed state;
+- compact page titles and primary actions, contextual Screen Options and Help, dismissible inline notices, list tables, real row actions, server search, and bounded pagination;
+- one shared content footer, skip links, visible focus treatment, Escape-close toolbar menus, and a focus-trapped mobile navigation drawer with focus restoration and scroll locking.
 
-| Section | Features |
-|---------|----------|
-| Dashboard | Platform metrics, network count, revenue, alerts |
-| Networks | Create/edit/suspend networks, view network details |
-| Network Billing | Subscriptions, plans, invoices, payment history |
-| Global Users | View all users, impersonate, suspend |
-| Global Settings | Platform name, logo, default locale, feature flags |
-| Site Templates | Pre-configured site templates for networks |
-| Type Library | Global type definitions available to networks |
-| Workflow Templates | Reusable workflow definitions |
-| Reports | Platform-wide analytics, network comparison |
-| Audit Log | Platform-level security events |
-| System | Health checks, queue status, cache management |
-| Database | Read-only PostgreSQL capacity, migrations, table estimates, and forced-RLS evidence |
+Desktop login, toolbar menus, all-Network listing, Network Admin, user avatar, sidebar collapse, Dashboard, Networks, Sites, database, post creation form, and user-directory empty state were browser-verified through SmartOfficeChrome on `Windows PC 190E`. The same bridge verified the 390 by 800 phone layout, including the compact toolbar, far-right avatar, full-width content and footer, navigation drawer, focus placement, and keyboard dismissal.
 
-### 2. Network Admin
+## Later modules
 
-**Scope**: One network
-**URL**: `/admin` on a domain whose resolved Network is available to the authenticated role
+Profiles and forms will appear as independently registered modules. Both will use the shared core field engine rather than separate builders. Form definitions use `form` and `form_meta`; submissions use `form_data`. Profile definitions use the same field tables and profile values use `user_data`.
 
-| Section | Features |
-|---------|----------|
-| Dashboard | Network metrics, member count, activity summary |
-| Sites | Create/edit sites, assign domains, enable features |
-| Members | View/manage network members, roles, invitations |
-| Organizations | Manage spaces (companies, groups, teams) |
-| Content Types | Define custom types (events, jobs, courses) |
-| Field Builder | Create/configure fields for each type |
-| Forms | Build forms with drag-drop field builder |
-| Workflows | Configure approval flows, automation |
-| Pages | Page builder for network-level pages |
-| Theme | Network branding, colors, logo |
-| Navigation | Menu builder |
-| Roles & Permissions | Define roles, assign permissions |
-| Reports | Network analytics, member activity |
-| Settings | Network-specific configuration |
+Themes, modules, and languages share the `packages` registry. Admin navigation is assembled in code from authorized destinations and package registration; it is not persisted in navigation tables.
 
-### 3. Site Admin
-
-**Scope**: One site
-**URL**: `/admin` on the Site domain; task pages use stable slugs beneath it (target: `/admin/posts`, `/admin/pages`, …)
-
-| Section | Features |
-|---------|----------|
-| Dashboard | Site metrics, recent activity |
-| Content | Manage posts, pages, media |
-| Members | Site-specific member management |
-| Moderation | Content review, reports, flags |
-| Forms | Site-specific form configuration |
-| Pages | Page builder for site pages |
-| Theme | Site-specific theme customization |
-| Navigation | Site menu builder |
-| SEO | Meta tags, sitemaps, redirects |
-| Settings | Site-specific configuration |
-
-## Admin UI Patterns
-
-### Navigation
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  [Logo]  AlumniCommons Admin                    [Search] [User] [▼] │
-├────────────┬────────────────────────────────────────────────┤
-│            │                                                │
-│ Dashboard  │  Page Title                          [Actions] │
-│ Sites      │  ─────────────────────────────────────────────│
-│ Members    │                                                │
-│ Content    │  Content Area                                  │
-│   Posts    │  ┌──────────────────────────────────────────┐ │
-│   Pages    │  │                                          │ │
-│   Media    │  │  Tables, Forms, Editors                  │ │
-│ Types      │  │                                          │ │
-│ Fields     │  │                                          │ │
-│ Forms      │  │                                          │ │
-│ Workflows  │  └──────────────────────────────────────────┘ │
-│ Theme      │                                                │
-│ Settings   │                                                │
-│            │                                                │
-└────────────┴────────────────────────────────────────────────┘
-```
-
-### List Views
-
-- Data tables with sorting, filtering, pagination
-- Bulk actions (delete, export, status change)
-- Saved filter views
-- Column customization
-- Export to CSV/Excel
-
-### Detail Views
-
-- Tabbed interface for complex entities
-- Sidebar with metadata, actions, history
-- Inline editing where appropriate
-- Related entities section
-
-### Form Views
-
-- Grouped sections
-- Inline validation
-- Draft auto-save
-- Media upload with preview
-- Rich text editor (Tiptap)
-
-## Field Builder
-
-Admins can create custom fields without code:
-
-### Field Types
-
-| Type | Use Case |
-|------|----------|
-| Text | Single-line text |
-| Textarea | Multi-line text |
-| Rich Text | Formatted content |
-| Number | Numeric values |
-| Currency | Money amounts |
-| Date | Date picker |
-| DateTime | Date + time |
-| Boolean | Yes/no toggle |
-| Select | Dropdown options |
-| Multi-select | Multiple options |
-| Radio | Single choice |
-| Checkbox | Multiple choice |
-| File | Document upload |
-| Image | Image upload |
-| Video | Video URL/upload |
-| Location | Address with map |
-| User | User reference |
-| Post | Content reference |
-| URL | Link field |
-| Email | Email with validation |
-| Phone | Phone with validation |
-
-### Field Configuration
-
-```
-Field: "Job Salary"
-├── Type: Currency
-├── Required: No
-├── Default: null
-├── Validation:
-│   ├── Min: 0
-│   └── Max: 10,000,000
-├── Display:
-│   ├── Label: "Salary Range"
-│   ├── Placeholder: "e.g., 50,000"
-│   └── Help: "Annual salary in USD"
-├── Visibility:
-│   ├── Admin: Always
-│   ├── Member: Always
-│   └── Public: If filled
-└── Searchable: Yes
-```
-
-## Workflow Builder
-
-Visual workflow configuration:
-
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  Submitted  │────▶│  In Review  │────▶│  Approved   │
-└─────────────┘     └──────┬──────┘     └─────────────┘
-                           │
-                           ▼
-                    ┌─────────────┐
-                    │  Rejected   │
-                    └─────────────┘
-
-Each state has:
-- Assignee rules
-- SLA settings
-- Notification triggers
-- Available transitions
-```
-
-## Theme Customizer
-
-Bounded theme tokens only (no arbitrary CSS):
-
-| Token | Options |
-|-------|---------|
-| Primary color | Predefined palette |
-| Secondary color | Predefined palette |
-| Font family | Approved font list |
-| Border radius | Small / Medium / Large |
-| Density | Compact / Comfortable |
-| Logo | Image upload |
-| Favicon | Image upload |
-
-## Permission Model
-
-### Permission Keys
-
-```
-network.manage
-network.settings.edit
-site.create
-site.manage
-site.delete
-member.view
-member.invite
-member.remove
-content.create
-content.edit
-content.delete
-content.publish
-form.create
-form.view_submissions
-workflow.manage
-theme.edit
-reports.view
-billing.manage
-```
-
-### Role Examples
-
-| Role | Level | Permissions |
-|------|-------|-------------|
-| Platform Owner | Platform | All |
-| Platform Support | Platform | View networks, view users |
-| Network Owner | Network | All network permissions |
-| Network Admin | Network | Most except billing |
-| Site Manager | Site | Content, members, moderation |
-| Editor | Site | Content create/edit |
-| Moderator | Site | Moderation only |
-
-## Audit Trail
-
-All admin actions are logged:
-
-```
-{
-  "timestamp": "2026-08-04T12:00:00Z",
-  "actor": "user-123",
-  "action": "field.update",
-  "target": "field-456",
-  "level": "network",
-  "network_id": "net-789",
-  "changes": {
-    "label": { "old": "Salary", "new": "Compensation" }
-  }
-}
+The database workspace details retained from the current implementation—bounded data access, explicit Platform authorization, table structure visibility, import/export, and constrained SQL execution—are part of the implemented admin contract.

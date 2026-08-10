@@ -1,6 +1,5 @@
-import { AdminShell } from '@/components/admin-v2/AdminShell';
-import { DatabaseWorkspace } from '@/components/admin-v2/DatabaseWorkspace';
+import { AdminEntry } from '@/components/admin-v2/AdminEntry';
 
 export default function PlatformDatabasePage() {
-  return <AdminShell scope="platform"><DatabaseWorkspace /></AdminShell>;
+  return <AdminEntry destination="database" />;
 }
