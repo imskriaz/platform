@@ -230,7 +230,7 @@ async function waitFor(name, check, timeoutMs = 45_000) {
 
 function walkFiles(directory, matcher, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (['node_modules', '.git', '.next', '.turbo', 'coverage', 'dist'].includes(entry.name)) continue;
+    if (['node_modules', '.git', '.next', '.next-dev', '.turbo', 'coverage', 'dist'].includes(entry.name)) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) walkFiles(fullPath, matcher, files);
     else if (matcher(fullPath)) files.push(fullPath);
@@ -313,7 +313,8 @@ function ensureProductionWebBuild(env, profile, fingerprint) {
 }
 
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
-  return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, profile.webMemoryMB, fingerprint].join(':');
+  const distDir = mode === 'dev' ? '.next-dev' : '.next';
+  return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, profile.webMemoryMB, distDir, fingerprint].join(':');
 }
 
 function stopOwnedProcessWhenIdentityChanges(state, name, identity) {

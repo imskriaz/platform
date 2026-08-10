@@ -16,6 +16,7 @@ export function nextLaunchConfiguration(modeInput = 'dev', environment = process
     args,
     env: {
       ...environment,
+      NEXT_DIST_DIR: mode === 'dev' ? '.next-dev' : '.next',
       NODE_OPTIONS: `--max-old-space-size=${profile.webMemoryMB}`,
       PLATFORM_RESOURCE_PROFILE: profile.name,
     },

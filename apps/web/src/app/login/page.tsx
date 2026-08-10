@@ -2,14 +2,14 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { KeyRound, Mail, ShieldCheck } from 'lucide-react';
+import { KeyRound, LoaderCircle, Mail, ShieldCheck } from 'lucide-react';
 import { Button } from '@alumnicommons/ui';
 import { useApiInfo, useAuthSession, useExchangeSsoTicket, useIssueSsoTicket, useRequestOtp, useVerifyOtp } from '@alumnicommons/api-client';
 import { useSiteHref } from '@/components/SitePathProvider';
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoginTransition message="Preparing sign-in…" />}>
       <LoginForm />
     </Suspense>
   );
@@ -27,7 +27,17 @@ function LoginForm() {
   const requestOtp = useRequestOtp();
   const verifyOtp = useVerifyOtp();
   const issueSsoTicket = useIssueSsoTicket();
-  const exchangeSsoTicket = useExchangeSsoTicket();
+  const exchangeSsoTicket = useExchangeSsoTicket({
+    onSuccess: () => {
+      router.replace(siteHref(next));
+      router.refresh();
+    },
+    onError: () => {
+      const loginUrl = new URL(siteHref('/login'), window.location.origin);
+      if (next !== '/') loginUrl.searchParams.set('next', next);
+      window.location.replace(loginUrl.toString());
+    },
+  });
   const ssoStarted = useRef(false);
 
   const [email, setEmail] = useState('');
@@ -38,13 +48,8 @@ function LoginForm() {
   useEffect(() => {
     if (!ssoTicket || ssoStarted.current) return;
     ssoStarted.current = true;
-    exchangeSsoTicket.mutate({ ticket: ssoTicket }, {
-      onSuccess: () => {
-        router.replace(siteHref(next));
-        router.refresh();
-      },
-    });
-  }, [exchangeSsoTicket, next, router, siteHref, ssoTicket]);
+    exchangeSsoTicket.mutate({ ticket: ssoTicket });
+  }, [exchangeSsoTicket, ssoTicket]);
 
   useEffect(() => {
     if (!returnTo || ssoTicket || !session.data?.authenticated || ssoStarted.current) return;
@@ -89,8 +94,12 @@ function LoginForm() {
 
   const error = requestOtp.error?.message ?? verifyOtp.error?.message ?? issueSsoTicket.error?.message ?? exchangeSsoTicket.error?.message;
 
-  if (ssoTicket && !exchangeSsoTicket.error) return null;
-  if (returnTo && (session.isLoading || session.data?.authenticated) && !issueSsoTicket.error) return null;
+  if (ssoTicket) {
+    return <LoginTransition message={exchangeSsoTicket.error ? 'Restarting sign-in…' : 'Completing sign-in…'} />;
+  }
+  if (returnTo && (session.isLoading || session.data?.authenticated) && !issueSsoTicket.error) {
+    return <LoginTransition message="Completing sign-in…" />;
+  }
 
   return (
     <div className="grid min-h-screen place-items-center bg-slate-100 p-6">
@@ -174,6 +183,17 @@ function LoginForm() {
         {error && (
           <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-center text-xs text-rose-700">{error}</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+function LoginTransition({ message }: { message: string }) {
+  return (
+    <div className="grid min-h-screen place-items-center bg-slate-100 p-6">
+      <div className="flex items-center gap-3 text-sm font-medium text-slate-600" role="status" aria-live="polite">
+        <LoaderCircle className="animate-spin text-teal-700" size={20} aria-hidden="true" />
+        <span>{message}</span>
       </div>
     </div>
   );

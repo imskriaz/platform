@@ -38,6 +38,7 @@ test('Next development uses Turbopack with the constrained memory ceiling', () =
   });
   assert.ok(launch.args.includes('--turbopack'));
   assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=1024');
+  assert.equal(launch.env.NEXT_DIST_DIR, '.next-dev');
 });
 
 test('Next production launch never enables a development bundler', () => {
@@ -47,6 +48,7 @@ test('Next production launch never enables a development bundler', () => {
   assert.ok(launch.args.includes('start'));
   assert.ok(!launch.args.includes('--turbopack'));
   assert.ok(!launch.args.includes('--webpack'));
+  assert.equal(launch.env.NEXT_DIST_DIR, '.next');
 });
 
 test('development route preparation derives static pages from the App Router', () => {

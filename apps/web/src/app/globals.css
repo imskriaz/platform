@@ -1,4 +1,6 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
+@source '../';
+@source '../../../../packages/ui/src';
 @import '@alumnicommons/design-tokens/tokens.css';
 
 @theme {
