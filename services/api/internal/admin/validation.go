@@ -4,14 +4,19 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/mail"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/tenancy"
+	"golang.org/x/net/idna"
 )
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+var hostnameLabelPattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 
 const (
 	defaultPageLimit = 25
@@ -30,6 +35,88 @@ func normalizePage(input ListInput) ListInput {
 		input.Offset = 0
 	}
 	return input
+}
+
+type siteAddress struct {
+	Hostname string
+	Path     string
+}
+
+func parseSiteAddress(raw string) (siteAddress, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return siteAddress{}, fmt.Errorf("%w: site_address is required", ErrInvalidInput)
+	}
+	if !strings.Contains(value, "://") {
+		value = "https://" + value
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return siteAddress{}, fmt.Errorf("%w: site_address must be a valid http or https address without credentials, query, or fragment", ErrInvalidInput)
+	}
+	if parsed.Port() != "" {
+		return siteAddress{}, fmt.Errorf("%w: site_address must not include a port", ErrInvalidInput)
+	}
+	hostname, err := idna.Lookup.ToASCII(strings.TrimSuffix(strings.ToLower(parsed.Hostname()), "."))
+	if err != nil || !validSiteHostname(hostname) {
+		return siteAddress{}, fmt.Errorf("%w: site_address contains an invalid hostname", ErrInvalidInput)
+	}
+	decodedPath, err := url.PathUnescape(parsed.EscapedPath())
+	if err != nil || strings.Contains(decodedPath, "\\") {
+		return siteAddress{}, fmt.Errorf("%w: site_address contains an invalid path", ErrInvalidInput)
+	}
+	path := tenancy.NormalizePath(decodedPath)
+	if len(path) > 2048 || strings.Contains(path, "/../") || strings.HasSuffix(path, "/..") || strings.Contains(path, "/./") || strings.HasSuffix(path, "/.") {
+		return siteAddress{}, fmt.Errorf("%w: site_address path is invalid or too long", ErrInvalidInput)
+	}
+	return siteAddress{Hostname: hostname, Path: path}, nil
+}
+
+func validSiteHostname(hostname string) bool {
+	if hostname == "localhost" || net.ParseIP(hostname) != nil {
+		return true
+	}
+	if len(hostname) < 1 || len(hostname) > 253 {
+		return false
+	}
+	labels := strings.Split(hostname, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if !hostnameLabelPattern.MatchString(label) {
+			return false
+		}
+	}
+	return true
+}
+
+func validateAdminEmail(raw string) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	parsed, err := mail.ParseAddress(email)
+	if err != nil || parsed.Address != email || len(email) > 255 {
+		return "", fmt.Errorf("%w: admin_email must be a valid email address", ErrInvalidInput)
+	}
+	return email, nil
+}
+
+func normalizeProvisioningFields(name, slug, locale string) (string, string, string, error) {
+	name = strings.TrimSpace(name)
+	slug = strings.ToLower(strings.TrimSpace(slug))
+	locale = strings.TrimSpace(locale)
+	if locale == "" {
+		locale = "en"
+	}
+	if name == "" || len([]rune(name)) > 160 {
+		return "", "", "", fmt.Errorf("%w: name must contain 1 to 160 characters", ErrInvalidInput)
+	}
+	if len(slug) > 100 || !slugPattern.MatchString(slug) {
+		return "", "", "", fmt.Errorf("%w: slug must be lowercase words separated by hyphens", ErrInvalidInput)
+	}
+	if len(locale) > 20 {
+		return "", "", "", fmt.Errorf("%w: default_locale is too long", ErrInvalidInput)
+	}
+	return name, slug, locale, nil
 }
 
 func validateTenantScope(tenant tenancy.TenantContext) error {

@@ -24,7 +24,7 @@ func TestResolveByDomainUsesNetworkPrimarySite(t *testing.T) {
 
 	assertSurface := func(host string, want SiteSurface) {
 		t.Helper()
-		resolved, resolveErr := ResolveByDomain(ctx, pool, host)
+		resolved, resolveErr := ResolveByAddress(ctx, pool, host, "/")
 		if resolveErr != nil {
 			t.Fatalf("resolve %s: %v", host, resolveErr)
 		}
@@ -69,8 +69,42 @@ func TestResolveByDomainRejectsUnknownHostname(t *testing.T) {
 	}
 	defer pool.Close()
 
-	_, err = ResolveByDomain(context.Background(), pool, "not-mapped.invalid")
-	if !errors.Is(err, ErrUnknownDomain) {
-		t.Fatalf("error = %v, want ErrUnknownDomain", err)
+	_, err = ResolveByAddress(context.Background(), pool, "not-mapped.invalid", "/")
+	if !errors.Is(err, ErrUnknownAddress) {
+		t.Fatalf("error = %v, want ErrUnknownAddress", err)
+	}
+}
+
+func TestResolveByAddressUsesLongestMatchingPath(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	const host = "path-routing.test"
+	if _, err := pool.Exec(ctx, `DELETE FROM site_domain WHERE LOWER(hostname)=LOWER($1)`, host); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO site_domain (network_id, site_id, hostname, path_prefix, status, is_primary, verified_at)
+		VALUES (1, 12, $1, '/', 'active', false, NOW()),
+		       (1, 11, $1, '/alumni', 'active', false, NOW())`, host); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM site_domain WHERE LOWER(hostname)=LOWER($1)`, host) }()
+
+	root, err := ResolveByAddress(ctx, pool, host, "/news")
+	if err != nil || root.SiteID != "12" || root.PathPrefix != "/" {
+		t.Fatalf("root resolution = %+v, %v", root, err)
+	}
+	nested, err := ResolveByAddress(ctx, pool, host, "/alumni/admin/sites")
+	if err != nil || nested.SiteID != "11" || nested.PathPrefix != "/alumni" {
+		t.Fatalf("nested resolution = %+v, %v", nested, err)
 	}
 }

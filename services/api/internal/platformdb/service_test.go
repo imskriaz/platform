@@ -1,9 +1,8 @@
 package platformdb
 
 import (
-	"context"
+	"errors"
 	"testing"
-	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/dbgen"
 )
@@ -18,27 +17,28 @@ func TestNormalizeInputUsesDefaultsAndCapsLimits(t *testing.T) {
 	}
 }
 
-func TestDatabaseSizeIsCachedForFiveMinutes(t *testing.T) {
-	now := time.Date(2026, 8, 6, 0, 0, 0, 0, time.UTC)
-	service := NewService(nil)
-	service.now = func() time.Time { return now }
-	reader := &fakeSizeReader{size: 4096}
+func TestValidateManagedStatementRejectsSessionBreakingCommands(t *testing.T) {
+	for _, statement := range []string{
+		"BEGIN", "start transaction", "COMMIT", "ROLLBACK", "SAVEPOINT before_change",
+		"COPY account TO STDOUT", "PREPARE lookup AS SELECT 1", "EXECUTE lookup", "VACUUM account",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			if err := validateManagedStatement(statement); !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("validateManagedStatement(%q) = %v, want ErrInvalidInput", statement, err)
+			}
+		})
+	}
+}
 
-	for range 2 {
-		size, err := service.getDatabaseSize(context.Background(), reader)
-		if err != nil || size != 4096 {
-			t.Fatalf("getDatabaseSize() = %d, %v", size, err)
+func TestValidateManagedStatementAllowsPlatformAdministrationQueries(t *testing.T) {
+	for _, statement := range []string{
+		"SELECT id FROM account LIMIT 1",
+		"UPDATE site SET status = 'active' WHERE false",
+		"WITH sample AS (SELECT 1) SELECT * FROM sample",
+	} {
+		if err := validateManagedStatement(statement); err != nil {
+			t.Fatalf("validateManagedStatement(%q) = %v", statement, err)
 		}
-	}
-	if reader.calls != 1 {
-		t.Fatalf("reader calls = %d, want 1", reader.calls)
-	}
-
-	now = now.Add(databaseSizeCacheTTL)
-	reader.size = 8192
-	size, err := service.getDatabaseSize(context.Background(), reader)
-	if err != nil || size != 8192 || reader.calls != 2 {
-		t.Fatalf("refreshed size = %d, calls = %d, err = %v", size, reader.calls, err)
 	}
 }
 
@@ -50,14 +50,4 @@ func TestTableSummariesPreserveTypedCatalogValues(t *testing.T) {
 	if len(items) != 1 || items[0].TableName != "membership" || !items[0].RlsForced || items[0].EstimatedBytes != 65536 {
 		t.Fatalf("table summaries = %+v", items)
 	}
-}
-
-type fakeSizeReader struct {
-	size  int64
-	calls int
-}
-
-func (f *fakeSizeReader) GetPlatformDatabaseSize(context.Context) (int64, error) {
-	f.calls++
-	return f.size, nil
 }

@@ -17,11 +17,6 @@ type CreateSiteContentParams struct {
 	SiteId string
 }
 
-// DeleteDomainParams is parameters of deleteDomain operation.
-type DeleteDomainParams struct {
-	ID string
-}
-
 // GetNetworkDashboardParams is parameters of getNetworkDashboard operation.
 type GetNetworkDashboardParams struct {
 	NetworkId string
@@ -38,6 +33,13 @@ type GetPlatformDatabaseParams struct {
 	MigrationOffset OptInt `json:",omitempty,omitzero"`
 	TableLimit      OptInt `json:",omitempty,omitzero"`
 	TableOffset     OptInt `json:",omitempty,omitzero"`
+}
+
+// GetPlatformDatabaseTableParams is parameters of getPlatformDatabaseTable operation.
+type GetPlatformDatabaseTableParams struct {
+	Table  string
+	Limit  OptInt `json:",omitempty,omitzero"`
+	Offset OptInt `json:",omitempty,omitzero"`
 }
 
 // GetSiteDashboardParams is parameters of getSiteDashboard operation.
@@ -138,15 +140,15 @@ type SetNetworkPrimarySiteParams struct {
 	NetworkId string
 }
 
-// UpdateDomainParams is parameters of updateDomain operation.
-type UpdateDomainParams struct {
-	ID string
-}
-
 // UpdateNetworkProfileDraftParams is parameters of updateNetworkProfileDraft operation.
 type UpdateNetworkProfileDraftParams struct {
 	NetworkId string
 	BindingId string
+}
+
+// UpdatePlatformSiteParams is parameters of updatePlatformSite operation.
+type UpdatePlatformSiteParams struct {
+	SiteId string
 }
 
 // UpdateSiteContentStatusParams is parameters of updateSiteContentStatus operation.

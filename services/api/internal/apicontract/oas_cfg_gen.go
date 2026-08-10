@@ -9,4 +9,5 @@ import (
 var regexMap = map[string]ogenregex.Regexp{
 	"^[1-9][0-9]*$":              ogenregex.MustCompile("^[1-9][0-9]*$"),
 	"^[a-z0-9]+(?:-[a-z0-9]+)*$": ogenregex.MustCompile("^[a-z0-9]+(?:-[a-z0-9]+)*$"),
+	"^[a-z_][a-z0-9_]*$":         ogenregex.MustCompile("^[a-z_][a-z0-9_]*$"),
 }

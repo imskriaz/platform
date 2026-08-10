@@ -11,13 +11,13 @@ import (
 
 const (
 	allowedCORSMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-	allowedCORSHeaders = "Authorization, Content-Type, If-Match, Idempotency-Key, X-Request-ID"
+	allowedCORSHeaders = "Authorization, Content-Type, If-Match, Idempotency-Key, X-Request-ID, X-AlumniCommons-Site-Path"
 	exposedCORSHeaders = "ETag, Location, X-Request-ID"
 )
 
 var allowedRequestHeaders = map[string]bool{
 	"authorization": true, "content-type": true, "if-match": true,
-	"idempotency-key": true, "x-request-id": true,
+	"idempotency-key": true, "x-request-id": true, "x-alumnicommons-site-path": true,
 }
 
 // DatabaseCORS accepts only exact browser origins whose hostname is an active
@@ -38,7 +38,8 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 			return corsRejected(c, "The request contains headers that are not allowed.")
 		}
 
-		if _, err := ResolveByDomain(c.Context(), pool, originHost); err != nil {
+		active, err := ActiveSiteHostname(c.Context(), pool, originHost)
+		if err != nil {
 			if errors.Is(err, ErrDatabaseUnavailable) {
 				return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{
 					"code": "tenant_registry_unavailable", "message": "Domain verification is temporarily unavailable.",
@@ -46,7 +47,14 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 			}
 			return corsRejected(c, "This domain is invalid or inactive.")
 		}
-		target, err := ResolveByDomain(c.Context(), pool, c.Hostname())
+		if !active {
+			return corsRejected(c, "This domain is invalid or inactive.")
+		}
+		requestPath := c.Get("X-AlumniCommons-Site-Path")
+		if requestPath == "" {
+			requestPath = c.Path()
+		}
+		target, err := ResolveByAddress(c.Context(), pool, c.Hostname(), requestPath)
 		if err != nil {
 			if errors.Is(err, ErrDatabaseUnavailable) {
 				return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{
@@ -73,11 +81,11 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 func originHostname(raw string) (string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", ErrUnknownDomain
+		return "", ErrUnknownAddress
 	}
 	host := NormalizeHost(parsed.Host)
 	if host == "" || strings.ContainsAny(host, "/\\") {
-		return "", ErrUnknownDomain
+		return "", ErrUnknownAddress
 	}
 	return host, nil
 }

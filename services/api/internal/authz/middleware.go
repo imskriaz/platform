@@ -13,17 +13,19 @@ type Authenticator interface {
 	Authenticate(context.Context, tenancy.TenantContext, string) (Principal, error)
 }
 
-// OptionalBearer keeps public routes anonymous when no Authorization header is
-// present, but never ignores malformed, invalid, revoked, or expired tokens.
-// Browser clients may carry the same opaque token in the ac_session cookie.
+// OptionalBearer keeps public routes anonymous when no credential is present.
+// An explicit Authorization header remains strict. An expired browser cookie
+// falls back to anonymous access so it cannot block public pages or re-login.
 func OptionalBearer(authenticator Authenticator) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		token, present, err := ParseBearerHeader(c.Get(fiber.HeaderAuthorization))
 		if err != nil {
 			return writeAuthError(c, err)
 		}
+		fromCookie := false
 		if !present {
 			token, present = TokenFromCookie(c)
+			fromCookie = present
 		}
 		if !present {
 			return c.Next()
@@ -34,6 +36,9 @@ func OptionalBearer(authenticator Authenticator) fiber.Handler {
 		}
 		principal, err := authenticator.Authenticate(c.Context(), tenant, token)
 		if err != nil {
+			if fromCookie && errors.Is(err, ErrInvalidToken) {
+				return c.Next()
+			}
 			return writeAuthError(c, err)
 		}
 		if !principal.Authenticated() {

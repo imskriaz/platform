@@ -9,6 +9,8 @@ status: draft
 
 # AlumniCommons Platform — Project Log (Knowledge Base)
 
+> Archived implementation notes below describe the state at their recorded time and are not current contract authority. Current behavior is defined by executable migrations and OpenAPI plus `02-ARCHITECTURE.md`, `03-DATA_MODEL.md`, and `10-OPERATIONS.md`.
+
 > Structured, append-only log of all work on the local dev environment.
 >
 > Software, package, service, database, and infrastructure namespace: **AlumniCommons**.
@@ -22,7 +24,7 @@ Repo: `D:\platform`  •  Backing data root: `D:\tools\data`  •  Tooling: `D:\
 ## 0. Status (current)
 
 - **Dockerless Windows stack (implemented 2026-08-06)**: repo at `D:\platform`; no Docker required.
-- PostgreSQL **18.4** native (service `GAPPostgreSQL18`, data `D:\PostgreSQL\data`, loopback `trust` auth — dev machine only). Database `alumnicommons_platform`; consolidated baseline migration **00001_schema.sql** applied (replaces the 00001–00011 chain); seeds applied (3 networks, 5 sites, 6 site_domain rows).
+- PostgreSQL **18.4** native (service `GAPPostgreSQL18`, data `D:\PostgreSQL\data`, loopback `trust` auth — dev machine only). Database `alumnicommons_platform`; executable migrations **00001–00008** applied; verified runtime contains 45 application tables plus the Goose ledger, 3 Networks, 5 Sites, and 8 Site address rows.
 - Roles per the compose contract: `alumnicommons_bootstrap` (superuser, migrations only), `alumnicommons` (runtime login, member of `app_runtime`).
 - Cache: **Memurai Developer 4.1.2** on :6379 (Valkey has no Windows build; legacy Redis 3.0.504 removed). Data dir `D:\tools\data\valkey`.
 - MinIO (:9000 API, :9001 console), Centrifugo **5.4.9** (:8000), Caddy **2.11.4** (:8088, `local_certs`, multi-tenant `*.localhost`) run as host processes.
@@ -67,7 +69,7 @@ quoted in W04 belong to the historical Docker-era schema.
 - ✅ DB schema applied: migrations 00001–00004 (goose `Up` sections only; `Down` stripped) + `seed.sql` + `seed_local_domains.sql`. 3 networks, 3 sites, 22 entities, 7 app_users, 4 site_domain rows.
 - ✅ `tenancy/middleware.go` rewritten: `resolveByDomain()` queries `site_domain`→`site`→`network` for real UUIDs; defaults to root net1/site1. Verified: `X-Tenant-Domain: site1.net1.localhost`→net1, `alpha.localhost`→net2, `beta.localhost`→net3.
 - Identity/content service SQL is proto-quality: integer-string IDs + wrong cols vs UUID schema; guarded by `if pool==nil return []`. Data endpoints return empty/error until SQL fixed (separate task).
-- `dbadmin` Create/Update/Delete are NO-OP stubs (only GetRecords + ExecuteSqlQuery work). Admin can still change `site_domain` via the existing admin Database page → `/api/v1/database/query` (real SQL runner) → middleware reads it live. Dedicated `/api/v1/domains` CRUD + Domains UI = follow-up.
+- Historical limitation (resolved 2026-08-10): tenant addresses were previously changed through an early generic database runner. The current Platform Sites workflow owns address management, and the Database workspace uses the bounded, audited Platform database API.
 - Port 53 held by ICS (SharedAccess) → `start-dns.cmd` stops+disables it, starts dnsmasq+caddy, sets adapter DNS 127.0.0.1; `stop-dns.cmd` reverts. `*.localhost` needs this one-time UAC (Windows does NOT resolve `*.localhost` natively — confirmed).
 
 ## 4. Decisions
@@ -75,7 +77,7 @@ quoted in W04 belong to the historical Docker-era schema.
 - D1 dnsmasq (127.0.0.1 DNS) + Caddy :80 reverse proxy; web/api stay on host. Wildcard *.localhost, admin domain changes need no hosts-file edits.
 - D2 Caddy routes /api/* → host:8080 directly (X-Tenant-Domain carries tenant; same-origin from browser = no CORS friction). Next /api rewrite bypassed.
 - D3 Middleware returns real UUIDs from `site_domain` lookup; default → root net1/site1.
-- D4 Dedicated `/api/v1/domains` CRUD endpoints (not the stubbed generic dbadmin CRUD) for the admin Domains page.
+- D4 (superseded 2026-08-10) Site address management is part of the authoritative Platform Sites API; the proposed standalone Domains API was removed.
 - D5 Brand = alumnicommons; legacy `alumnicommons` code tokens left intact for now (tracked).
 
 ## 5. Work log

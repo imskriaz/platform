@@ -3,6 +3,7 @@
 package apicontract
 
 import (
+	"net/url"
 	"time"
 
 	"github.com/go-faster/errors"
@@ -399,7 +400,6 @@ type AuthSession struct {
 	Authenticated bool           `json:"authenticated"`
 	Account       OptAuthAccount `json:"account"`
 	Scope         OptString      `json:"scope"`
-	NetworkID     OptString      `json:"network_id"`
 	ExpiresAt     OptDateTime    `json:"expires_at"`
 }
 
@@ -416,11 +416,6 @@ func (s *AuthSession) GetAccount() OptAuthAccount {
 // GetScope returns the value of Scope.
 func (s *AuthSession) GetScope() OptString {
 	return s.Scope
-}
-
-// GetNetworkID returns the value of NetworkID.
-func (s *AuthSession) GetNetworkID() OptString {
-	return s.NetworkID
 }
 
 // GetExpiresAt returns the value of ExpiresAt.
@@ -441,11 +436,6 @@ func (s *AuthSession) SetAccount(val OptAuthAccount) {
 // SetScope sets the value of Scope.
 func (s *AuthSession) SetScope(val OptString) {
 	s.Scope = val
-}
-
-// SetNetworkID sets the value of NetworkID.
-func (s *AuthSession) SetNetworkID(val OptString) {
-	s.NetworkID = val
 }
 
 // SetExpiresAt sets the value of ExpiresAt.
@@ -797,14 +787,6 @@ func (s *CreateContent) SetCorrelationID(val OptString) {
 	s.CorrelationID = val
 }
 
-type CreateDomainBadRequest ErrorResponse
-
-func (*CreateDomainBadRequest) createDomainRes() {}
-
-type CreateDomainForbidden ErrorResponse
-
-func (*CreateDomainForbidden) createDomainRes() {}
-
 type CreateNetworkProfileDraftBadRequest ErrorResponse
 
 func (*CreateNetworkProfileDraftBadRequest) createNetworkProfileDraftRes() {}
@@ -816,6 +798,196 @@ func (*CreateNetworkProfileDraftConflict) createNetworkProfileDraftRes() {}
 type CreateNetworkProfileDraftForbidden ErrorResponse
 
 func (*CreateNetworkProfileDraftForbidden) createNetworkProfileDraftRes() {}
+
+// Ref: #/components/schemas/CreatePlatformNetwork
+type CreatePlatformNetwork struct {
+	Name            string    `json:"name"`
+	Slug            string    `json:"slug"`
+	AdminEmail      string    `json:"admin_email"`
+	DefaultLocale   OptString `json:"default_locale"`
+	DefaultTimezone OptString `json:"default_timezone"`
+	CorrelationID   OptString `json:"correlation_id"`
+}
+
+// GetName returns the value of Name.
+func (s *CreatePlatformNetwork) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *CreatePlatformNetwork) GetSlug() string {
+	return s.Slug
+}
+
+// GetAdminEmail returns the value of AdminEmail.
+func (s *CreatePlatformNetwork) GetAdminEmail() string {
+	return s.AdminEmail
+}
+
+// GetDefaultLocale returns the value of DefaultLocale.
+func (s *CreatePlatformNetwork) GetDefaultLocale() OptString {
+	return s.DefaultLocale
+}
+
+// GetDefaultTimezone returns the value of DefaultTimezone.
+func (s *CreatePlatformNetwork) GetDefaultTimezone() OptString {
+	return s.DefaultTimezone
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *CreatePlatformNetwork) GetCorrelationID() OptString {
+	return s.CorrelationID
+}
+
+// SetName sets the value of Name.
+func (s *CreatePlatformNetwork) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *CreatePlatformNetwork) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetAdminEmail sets the value of AdminEmail.
+func (s *CreatePlatformNetwork) SetAdminEmail(val string) {
+	s.AdminEmail = val
+}
+
+// SetDefaultLocale sets the value of DefaultLocale.
+func (s *CreatePlatformNetwork) SetDefaultLocale(val OptString) {
+	s.DefaultLocale = val
+}
+
+// SetDefaultTimezone sets the value of DefaultTimezone.
+func (s *CreatePlatformNetwork) SetDefaultTimezone(val OptString) {
+	s.DefaultTimezone = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *CreatePlatformNetwork) SetCorrelationID(val OptString) {
+	s.CorrelationID = val
+}
+
+type CreatePlatformNetworkBadRequest ErrorResponse
+
+func (*CreatePlatformNetworkBadRequest) createPlatformNetworkRes() {}
+
+type CreatePlatformNetworkConflict ErrorResponse
+
+func (*CreatePlatformNetworkConflict) createPlatformNetworkRes() {}
+
+type CreatePlatformNetworkForbidden ErrorResponse
+
+func (*CreatePlatformNetworkForbidden) createPlatformNetworkRes() {}
+
+// Ref: #/components/schemas/CreatePlatformSite
+type CreatePlatformSite struct {
+	NetworkID     string    `json:"network_id"`
+	Name          string    `json:"name"`
+	Slug          string    `json:"slug"`
+	SiteAddress   string    `json:"site_address"`
+	AdminEmail    string    `json:"admin_email"`
+	DefaultLocale OptString `json:"default_locale"`
+	MakePrimary   OptBool   `json:"make_primary"`
+	CorrelationID OptString `json:"correlation_id"`
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *CreatePlatformSite) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetName returns the value of Name.
+func (s *CreatePlatformSite) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *CreatePlatformSite) GetSlug() string {
+	return s.Slug
+}
+
+// GetSiteAddress returns the value of SiteAddress.
+func (s *CreatePlatformSite) GetSiteAddress() string {
+	return s.SiteAddress
+}
+
+// GetAdminEmail returns the value of AdminEmail.
+func (s *CreatePlatformSite) GetAdminEmail() string {
+	return s.AdminEmail
+}
+
+// GetDefaultLocale returns the value of DefaultLocale.
+func (s *CreatePlatformSite) GetDefaultLocale() OptString {
+	return s.DefaultLocale
+}
+
+// GetMakePrimary returns the value of MakePrimary.
+func (s *CreatePlatformSite) GetMakePrimary() OptBool {
+	return s.MakePrimary
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *CreatePlatformSite) GetCorrelationID() OptString {
+	return s.CorrelationID
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *CreatePlatformSite) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetName sets the value of Name.
+func (s *CreatePlatformSite) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *CreatePlatformSite) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetSiteAddress sets the value of SiteAddress.
+func (s *CreatePlatformSite) SetSiteAddress(val string) {
+	s.SiteAddress = val
+}
+
+// SetAdminEmail sets the value of AdminEmail.
+func (s *CreatePlatformSite) SetAdminEmail(val string) {
+	s.AdminEmail = val
+}
+
+// SetDefaultLocale sets the value of DefaultLocale.
+func (s *CreatePlatformSite) SetDefaultLocale(val OptString) {
+	s.DefaultLocale = val
+}
+
+// SetMakePrimary sets the value of MakePrimary.
+func (s *CreatePlatformSite) SetMakePrimary(val OptBool) {
+	s.MakePrimary = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *CreatePlatformSite) SetCorrelationID(val OptString) {
+	s.CorrelationID = val
+}
+
+type CreatePlatformSiteBadRequest ErrorResponse
+
+func (*CreatePlatformSiteBadRequest) createPlatformSiteRes() {}
+
+type CreatePlatformSiteConflict ErrorResponse
+
+func (*CreatePlatformSiteConflict) createPlatformSiteRes() {}
+
+type CreatePlatformSiteForbidden ErrorResponse
+
+func (*CreatePlatformSiteForbidden) createPlatformSiteRes() {}
+
+type CreatePlatformSiteNotFound ErrorResponse
+
+func (*CreatePlatformSiteNotFound) createPlatformSiteRes() {}
 
 // Ref: #/components/schemas/CreatePostInput
 type CreatePostInput struct {
@@ -1218,6 +1390,115 @@ func (s *DatabaseObjects) SetIndexCount(val int64) {
 	s.IndexCount = val
 }
 
+// Ref: #/components/schemas/DatabaseQueryInput
+type DatabaseQueryInput struct {
+	SQL string `json:"sql"`
+}
+
+// GetSQL returns the value of SQL.
+func (s *DatabaseQueryInput) GetSQL() string {
+	return s.SQL
+}
+
+// SetSQL sets the value of SQL.
+func (s *DatabaseQueryInput) SetSQL(val string) {
+	s.SQL = val
+}
+
+// Ref: #/components/schemas/DatabaseQueryResult
+type DatabaseQueryResult struct {
+	Columns     []string                      `json:"columns"`
+	Rows        []DatabaseQueryResultRowsItem `json:"rows"`
+	RowCount    int                           `json:"row_count"`
+	Command     string                        `json:"command"`
+	DurationMs  int64                         `json:"duration_ms"`
+	Truncated   bool                          `json:"truncated"`
+	ExecutionID string                        `json:"execution_id"`
+}
+
+// GetColumns returns the value of Columns.
+func (s *DatabaseQueryResult) GetColumns() []string {
+	return s.Columns
+}
+
+// GetRows returns the value of Rows.
+func (s *DatabaseQueryResult) GetRows() []DatabaseQueryResultRowsItem {
+	return s.Rows
+}
+
+// GetRowCount returns the value of RowCount.
+func (s *DatabaseQueryResult) GetRowCount() int {
+	return s.RowCount
+}
+
+// GetCommand returns the value of Command.
+func (s *DatabaseQueryResult) GetCommand() string {
+	return s.Command
+}
+
+// GetDurationMs returns the value of DurationMs.
+func (s *DatabaseQueryResult) GetDurationMs() int64 {
+	return s.DurationMs
+}
+
+// GetTruncated returns the value of Truncated.
+func (s *DatabaseQueryResult) GetTruncated() bool {
+	return s.Truncated
+}
+
+// GetExecutionID returns the value of ExecutionID.
+func (s *DatabaseQueryResult) GetExecutionID() string {
+	return s.ExecutionID
+}
+
+// SetColumns sets the value of Columns.
+func (s *DatabaseQueryResult) SetColumns(val []string) {
+	s.Columns = val
+}
+
+// SetRows sets the value of Rows.
+func (s *DatabaseQueryResult) SetRows(val []DatabaseQueryResultRowsItem) {
+	s.Rows = val
+}
+
+// SetRowCount sets the value of RowCount.
+func (s *DatabaseQueryResult) SetRowCount(val int) {
+	s.RowCount = val
+}
+
+// SetCommand sets the value of Command.
+func (s *DatabaseQueryResult) SetCommand(val string) {
+	s.Command = val
+}
+
+// SetDurationMs sets the value of DurationMs.
+func (s *DatabaseQueryResult) SetDurationMs(val int64) {
+	s.DurationMs = val
+}
+
+// SetTruncated sets the value of Truncated.
+func (s *DatabaseQueryResult) SetTruncated(val bool) {
+	s.Truncated = val
+}
+
+// SetExecutionID sets the value of ExecutionID.
+func (s *DatabaseQueryResult) SetExecutionID(val string) {
+	s.ExecutionID = val
+}
+
+func (*DatabaseQueryResult) executePlatformDatabaseQueryRes() {}
+
+type DatabaseQueryResultRowsItem map[string]jx.Raw
+
+func (s *DatabaseQueryResultRowsItem) init() DatabaseQueryResultRowsItem {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/DatabaseRLS
 type DatabaseRLS struct {
 	TenantTableCount int64                  `json:"tenant_table_count"`
@@ -1275,6 +1556,174 @@ func (s *DatabaseRLS) SetItems(val []DatabaseTableSummary) {
 // SetPage sets the value of Page.
 func (s *DatabaseRLS) SetPage(val PageInfo) {
 	s.Page = val
+}
+
+// Ref: #/components/schemas/DatabaseTableColumn
+type DatabaseTableColumn struct {
+	Name       string    `json:"name"`
+	DataType   string    `json:"data_type"`
+	Nullable   bool      `json:"nullable"`
+	PrimaryKey bool      `json:"primary_key"`
+	Default    OptString `json:"default"`
+}
+
+// GetName returns the value of Name.
+func (s *DatabaseTableColumn) GetName() string {
+	return s.Name
+}
+
+// GetDataType returns the value of DataType.
+func (s *DatabaseTableColumn) GetDataType() string {
+	return s.DataType
+}
+
+// GetNullable returns the value of Nullable.
+func (s *DatabaseTableColumn) GetNullable() bool {
+	return s.Nullable
+}
+
+// GetPrimaryKey returns the value of PrimaryKey.
+func (s *DatabaseTableColumn) GetPrimaryKey() bool {
+	return s.PrimaryKey
+}
+
+// GetDefault returns the value of Default.
+func (s *DatabaseTableColumn) GetDefault() OptString {
+	return s.Default
+}
+
+// SetName sets the value of Name.
+func (s *DatabaseTableColumn) SetName(val string) {
+	s.Name = val
+}
+
+// SetDataType sets the value of DataType.
+func (s *DatabaseTableColumn) SetDataType(val string) {
+	s.DataType = val
+}
+
+// SetNullable sets the value of Nullable.
+func (s *DatabaseTableColumn) SetNullable(val bool) {
+	s.Nullable = val
+}
+
+// SetPrimaryKey sets the value of PrimaryKey.
+func (s *DatabaseTableColumn) SetPrimaryKey(val bool) {
+	s.PrimaryKey = val
+}
+
+// SetDefault sets the value of Default.
+func (s *DatabaseTableColumn) SetDefault(val OptString) {
+	s.Default = val
+}
+
+// Ref: #/components/schemas/DatabaseTableData
+type DatabaseTableData struct {
+	TableName string                      `json:"table_name"`
+	Columns   []DatabaseTableColumn       `json:"columns"`
+	Rows      []DatabaseTableDataRowsItem `json:"rows"`
+	Page      DatabaseTablePage           `json:"page"`
+}
+
+// GetTableName returns the value of TableName.
+func (s *DatabaseTableData) GetTableName() string {
+	return s.TableName
+}
+
+// GetColumns returns the value of Columns.
+func (s *DatabaseTableData) GetColumns() []DatabaseTableColumn {
+	return s.Columns
+}
+
+// GetRows returns the value of Rows.
+func (s *DatabaseTableData) GetRows() []DatabaseTableDataRowsItem {
+	return s.Rows
+}
+
+// GetPage returns the value of Page.
+func (s *DatabaseTableData) GetPage() DatabaseTablePage {
+	return s.Page
+}
+
+// SetTableName sets the value of TableName.
+func (s *DatabaseTableData) SetTableName(val string) {
+	s.TableName = val
+}
+
+// SetColumns sets the value of Columns.
+func (s *DatabaseTableData) SetColumns(val []DatabaseTableColumn) {
+	s.Columns = val
+}
+
+// SetRows sets the value of Rows.
+func (s *DatabaseTableData) SetRows(val []DatabaseTableDataRowsItem) {
+	s.Rows = val
+}
+
+// SetPage sets the value of Page.
+func (s *DatabaseTableData) SetPage(val DatabaseTablePage) {
+	s.Page = val
+}
+
+func (*DatabaseTableData) getPlatformDatabaseTableRes() {}
+
+type DatabaseTableDataRowsItem map[string]jx.Raw
+
+func (s *DatabaseTableDataRowsItem) init() DatabaseTableDataRowsItem {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/DatabaseTablePage
+type DatabaseTablePage struct {
+	Limit          int   `json:"limit"`
+	Offset         int   `json:"offset"`
+	EstimatedTotal int64 `json:"estimated_total"`
+	HasMore        bool  `json:"has_more"`
+}
+
+// GetLimit returns the value of Limit.
+func (s *DatabaseTablePage) GetLimit() int {
+	return s.Limit
+}
+
+// GetOffset returns the value of Offset.
+func (s *DatabaseTablePage) GetOffset() int {
+	return s.Offset
+}
+
+// GetEstimatedTotal returns the value of EstimatedTotal.
+func (s *DatabaseTablePage) GetEstimatedTotal() int64 {
+	return s.EstimatedTotal
+}
+
+// GetHasMore returns the value of HasMore.
+func (s *DatabaseTablePage) GetHasMore() bool {
+	return s.HasMore
+}
+
+// SetLimit sets the value of Limit.
+func (s *DatabaseTablePage) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetOffset sets the value of Offset.
+func (s *DatabaseTablePage) SetOffset(val int) {
+	s.Offset = val
+}
+
+// SetEstimatedTotal sets the value of EstimatedTotal.
+func (s *DatabaseTablePage) SetEstimatedTotal(val int64) {
+	s.EstimatedTotal = val
+}
+
+// SetHasMore sets the value of HasMore.
+func (s *DatabaseTablePage) SetHasMore(val bool) {
+	s.HasMore = val
 }
 
 // Ref: #/components/schemas/DatabaseTableSummary
@@ -1347,213 +1796,6 @@ func (s *DatabaseTableSummary) SetEstimatedBytes(val int64) {
 	s.EstimatedBytes = val
 }
 
-// DeleteDomainNoContent is response for DeleteDomain operation.
-type DeleteDomainNoContent struct{}
-
-func (*DeleteDomainNoContent) deleteDomainRes() {}
-
-// Ref: #/components/schemas/Domain
-type Domain struct {
-	ID          string `json:"id"`
-	SiteID      string `json:"site_id"`
-	Hostname    string `json:"hostname"`
-	Status      string `json:"status"`
-	IsPrimary   bool   `json:"is_primary"`
-	VerifiedAt  string `json:"verified_at"`
-	CreatedAt   string `json:"created_at"`
-	SiteName    string `json:"site_name"`
-	NetworkID   string `json:"network_id"`
-	NetworkName string `json:"network_name"`
-}
-
-// GetID returns the value of ID.
-func (s *Domain) GetID() string {
-	return s.ID
-}
-
-// GetSiteID returns the value of SiteID.
-func (s *Domain) GetSiteID() string {
-	return s.SiteID
-}
-
-// GetHostname returns the value of Hostname.
-func (s *Domain) GetHostname() string {
-	return s.Hostname
-}
-
-// GetStatus returns the value of Status.
-func (s *Domain) GetStatus() string {
-	return s.Status
-}
-
-// GetIsPrimary returns the value of IsPrimary.
-func (s *Domain) GetIsPrimary() bool {
-	return s.IsPrimary
-}
-
-// GetVerifiedAt returns the value of VerifiedAt.
-func (s *Domain) GetVerifiedAt() string {
-	return s.VerifiedAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Domain) GetCreatedAt() string {
-	return s.CreatedAt
-}
-
-// GetSiteName returns the value of SiteName.
-func (s *Domain) GetSiteName() string {
-	return s.SiteName
-}
-
-// GetNetworkID returns the value of NetworkID.
-func (s *Domain) GetNetworkID() string {
-	return s.NetworkID
-}
-
-// GetNetworkName returns the value of NetworkName.
-func (s *Domain) GetNetworkName() string {
-	return s.NetworkName
-}
-
-// SetID sets the value of ID.
-func (s *Domain) SetID(val string) {
-	s.ID = val
-}
-
-// SetSiteID sets the value of SiteID.
-func (s *Domain) SetSiteID(val string) {
-	s.SiteID = val
-}
-
-// SetHostname sets the value of Hostname.
-func (s *Domain) SetHostname(val string) {
-	s.Hostname = val
-}
-
-// SetStatus sets the value of Status.
-func (s *Domain) SetStatus(val string) {
-	s.Status = val
-}
-
-// SetIsPrimary sets the value of IsPrimary.
-func (s *Domain) SetIsPrimary(val bool) {
-	s.IsPrimary = val
-}
-
-// SetVerifiedAt sets the value of VerifiedAt.
-func (s *Domain) SetVerifiedAt(val string) {
-	s.VerifiedAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Domain) SetCreatedAt(val string) {
-	s.CreatedAt = val
-}
-
-// SetSiteName sets the value of SiteName.
-func (s *Domain) SetSiteName(val string) {
-	s.SiteName = val
-}
-
-// SetNetworkID sets the value of NetworkID.
-func (s *Domain) SetNetworkID(val string) {
-	s.NetworkID = val
-}
-
-// SetNetworkName sets the value of NetworkName.
-func (s *Domain) SetNetworkName(val string) {
-	s.NetworkName = val
-}
-
-func (*Domain) createDomainRes() {}
-func (*Domain) updateDomainRes() {}
-
-// Ref: #/components/schemas/DomainInput
-type DomainInput struct {
-	Hostname  string `json:"hostname"`
-	SiteID    string `json:"site_id"`
-	Status    string `json:"status"`
-	IsPrimary bool   `json:"is_primary"`
-}
-
-// GetHostname returns the value of Hostname.
-func (s *DomainInput) GetHostname() string {
-	return s.Hostname
-}
-
-// GetSiteID returns the value of SiteID.
-func (s *DomainInput) GetSiteID() string {
-	return s.SiteID
-}
-
-// GetStatus returns the value of Status.
-func (s *DomainInput) GetStatus() string {
-	return s.Status
-}
-
-// GetIsPrimary returns the value of IsPrimary.
-func (s *DomainInput) GetIsPrimary() bool {
-	return s.IsPrimary
-}
-
-// SetHostname sets the value of Hostname.
-func (s *DomainInput) SetHostname(val string) {
-	s.Hostname = val
-}
-
-// SetSiteID sets the value of SiteID.
-func (s *DomainInput) SetSiteID(val string) {
-	s.SiteID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *DomainInput) SetStatus(val string) {
-	s.Status = val
-}
-
-// SetIsPrimary sets the value of IsPrimary.
-func (s *DomainInput) SetIsPrimary(val bool) {
-	s.IsPrimary = val
-}
-
-// Ref: #/components/schemas/DomainUpdate
-type DomainUpdate struct {
-	Hostname  string `json:"hostname"`
-	Status    string `json:"status"`
-	IsPrimary bool   `json:"is_primary"`
-}
-
-// GetHostname returns the value of Hostname.
-func (s *DomainUpdate) GetHostname() string {
-	return s.Hostname
-}
-
-// GetStatus returns the value of Status.
-func (s *DomainUpdate) GetStatus() string {
-	return s.Status
-}
-
-// GetIsPrimary returns the value of IsPrimary.
-func (s *DomainUpdate) GetIsPrimary() bool {
-	return s.IsPrimary
-}
-
-// SetHostname sets the value of Hostname.
-func (s *DomainUpdate) SetHostname(val string) {
-	s.Hostname = val
-}
-
-// SetStatus sets the value of Status.
-func (s *DomainUpdate) SetStatus(val string) {
-	s.Status = val
-}
-
-// SetIsPrimary sets the value of IsPrimary.
-func (s *DomainUpdate) SetIsPrimary(val bool) {
-	s.IsPrimary = val
-}
-
 // Ref: #/components/schemas/ErrorResponse
 type ErrorResponse struct {
 	Error ErrorResponseError `json:"error"`
@@ -1569,15 +1811,13 @@ func (s *ErrorResponse) SetError(val ErrorResponseError) {
 	s.Error = val
 }
 
-func (*ErrorResponse) deleteDomainRes()         {}
 func (*ErrorResponse) getAdminContextRes()      {}
 func (*ErrorResponse) getContextRes()           {}
 func (*ErrorResponse) getMyProfileRes()         {}
 func (*ErrorResponse) getPlatformDashboardRes() {}
 func (*ErrorResponse) getReadinessRes()         {}
 func (*ErrorResponse) getTenantMemberRes()      {}
-func (*ErrorResponse) listDomainSitesRes()      {}
-func (*ErrorResponse) listDomainsRes()          {}
+func (*ErrorResponse) issueSsoTicketRes()       {}
 func (*ErrorResponse) listNetworkAuditRes()     {}
 func (*ErrorResponse) listNetworkModulesRes()   {}
 func (*ErrorResponse) listNetworkSitesRes()     {}
@@ -1614,6 +1854,18 @@ func (s *ErrorResponseError) SetCode(val string) {
 func (s *ErrorResponseError) SetMessage(val string) {
 	s.Message = val
 }
+
+type ExecutePlatformDatabaseQueryBadRequest ErrorResponse
+
+func (*ExecutePlatformDatabaseQueryBadRequest) executePlatformDatabaseQueryRes() {}
+
+type ExecutePlatformDatabaseQueryForbidden ErrorResponse
+
+func (*ExecutePlatformDatabaseQueryForbidden) executePlatformDatabaseQueryRes() {}
+
+type ExecutePlatformDatabaseQueryServiceUnavailable ErrorResponse
+
+func (*ExecutePlatformDatabaseQueryServiceUnavailable) executePlatformDatabaseQueryRes() {}
 
 // Ref: #/components/schemas/FieldDef
 type FieldDef struct {
@@ -1796,6 +2048,18 @@ type GetPlatformDatabaseServiceUnavailable ErrorResponse
 
 func (*GetPlatformDatabaseServiceUnavailable) getPlatformDatabaseRes() {}
 
+type GetPlatformDatabaseTableBadRequest ErrorResponse
+
+func (*GetPlatformDatabaseTableBadRequest) getPlatformDatabaseTableRes() {}
+
+type GetPlatformDatabaseTableForbidden ErrorResponse
+
+func (*GetPlatformDatabaseTableForbidden) getPlatformDatabaseTableRes() {}
+
+type GetPlatformDatabaseTableServiceUnavailable ErrorResponse
+
+func (*GetPlatformDatabaseTableServiceUnavailable) getPlatformDatabaseTableRes() {}
+
 type GetResolvedProfileSchemaMisdirectedRequest ErrorResponse
 
 func (*GetResolvedProfileSchemaMisdirectedRequest) getResolvedProfileSchemaRes() {}
@@ -1872,14 +2136,6 @@ func (*InstallSiteModuleConflict) installSiteModuleRes() {}
 type InstallSiteModuleForbidden ErrorResponse
 
 func (*InstallSiteModuleForbidden) installSiteModuleRes() {}
-
-type ListDomainSitesOKApplicationJSON []TenantSite
-
-func (*ListDomainSitesOKApplicationJSON) listDomainSitesRes() {}
-
-type ListDomainsOKApplicationJSON []Domain
-
-func (*ListDomainsOKApplicationJSON) listDomainsRes() {}
 
 type ListNetworkModulesOKApplicationJSON []Module
 
@@ -3677,14 +3933,13 @@ func (*PlatformDashboardSummary) getPlatformDashboardRes() {}
 
 // Ref: #/components/schemas/PlatformDatabaseReport
 type PlatformDatabaseReport struct {
-	PostgresVersion   string              `json:"postgres_version"`
-	DatabaseName      string              `json:"database_name"`
-	DatabaseSizeBytes int64               `json:"database_size_bytes"`
-	CollectedAt       time.Time           `json:"collected_at"`
-	Connections       DatabaseConnections `json:"connections"`
-	Objects           DatabaseObjects     `json:"objects"`
-	Migrations        DatabaseMigrations  `json:"migrations"`
-	Rls               DatabaseRLS         `json:"rls"`
+	PostgresVersion string              `json:"postgres_version"`
+	DatabaseName    string              `json:"database_name"`
+	CollectedAt     time.Time           `json:"collected_at"`
+	Connections     DatabaseConnections `json:"connections"`
+	Objects         DatabaseObjects     `json:"objects"`
+	Migrations      DatabaseMigrations  `json:"migrations"`
+	Rls             DatabaseRLS         `json:"rls"`
 }
 
 // GetPostgresVersion returns the value of PostgresVersion.
@@ -3695,11 +3950,6 @@ func (s *PlatformDatabaseReport) GetPostgresVersion() string {
 // GetDatabaseName returns the value of DatabaseName.
 func (s *PlatformDatabaseReport) GetDatabaseName() string {
 	return s.DatabaseName
-}
-
-// GetDatabaseSizeBytes returns the value of DatabaseSizeBytes.
-func (s *PlatformDatabaseReport) GetDatabaseSizeBytes() int64 {
-	return s.DatabaseSizeBytes
 }
 
 // GetCollectedAt returns the value of CollectedAt.
@@ -3735,11 +3985,6 @@ func (s *PlatformDatabaseReport) SetPostgresVersion(val string) {
 // SetDatabaseName sets the value of DatabaseName.
 func (s *PlatformDatabaseReport) SetDatabaseName(val string) {
 	s.DatabaseName = val
-}
-
-// SetDatabaseSizeBytes sets the value of DatabaseSizeBytes.
-func (s *PlatformDatabaseReport) SetDatabaseSizeBytes(val int64) {
-	s.DatabaseSizeBytes = val
 }
 
 // SetCollectedAt sets the value of CollectedAt.
@@ -3780,6 +4025,8 @@ type PlatformNetwork struct {
 	PrimarySiteID     OptString `json:"primary_site_id"`
 	PrimarySiteName   OptString `json:"primary_site_name"`
 	PrimaryHostname   OptString `json:"primary_hostname"`
+	PrimaryPath       OptString `json:"primary_path"`
+	PrimaryAddress    OptString `json:"primary_address"`
 	SiteCount         int64     `json:"site_count"`
 	ActiveMemberCount int64     `json:"active_member_count"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -3829,6 +4076,16 @@ func (s *PlatformNetwork) GetPrimarySiteName() OptString {
 // GetPrimaryHostname returns the value of PrimaryHostname.
 func (s *PlatformNetwork) GetPrimaryHostname() OptString {
 	return s.PrimaryHostname
+}
+
+// GetPrimaryPath returns the value of PrimaryPath.
+func (s *PlatformNetwork) GetPrimaryPath() OptString {
+	return s.PrimaryPath
+}
+
+// GetPrimaryAddress returns the value of PrimaryAddress.
+func (s *PlatformNetwork) GetPrimaryAddress() OptString {
+	return s.PrimaryAddress
 }
 
 // GetSiteCount returns the value of SiteCount.
@@ -3896,6 +4153,16 @@ func (s *PlatformNetwork) SetPrimaryHostname(val OptString) {
 	s.PrimaryHostname = val
 }
 
+// SetPrimaryPath sets the value of PrimaryPath.
+func (s *PlatformNetwork) SetPrimaryPath(val OptString) {
+	s.PrimaryPath = val
+}
+
+// SetPrimaryAddress sets the value of PrimaryAddress.
+func (s *PlatformNetwork) SetPrimaryAddress(val OptString) {
+	s.PrimaryAddress = val
+}
+
 // SetSiteCount sets the value of SiteCount.
 func (s *PlatformNetwork) SetSiteCount(val int64) {
 	s.SiteCount = val
@@ -3944,6 +4211,25 @@ func (s *PlatformNetworkPage) SetPage(val PageInfo) {
 
 func (*PlatformNetworkPage) listPlatformNetworksRes() {}
 
+// Ref: #/components/schemas/PlatformResourceResult
+type PlatformResourceResult struct {
+	ID string `json:"id"`
+}
+
+// GetID returns the value of ID.
+func (s *PlatformResourceResult) GetID() string {
+	return s.ID
+}
+
+// SetID sets the value of ID.
+func (s *PlatformResourceResult) SetID(val string) {
+	s.ID = val
+}
+
+func (*PlatformResourceResult) createPlatformNetworkRes() {}
+func (*PlatformResourceResult) createPlatformSiteRes()    {}
+func (*PlatformResourceResult) updatePlatformSiteRes()    {}
+
 // Ref: #/components/schemas/PlatformSite
 type PlatformSite struct {
 	ID              string              `json:"id"`
@@ -3955,6 +4241,8 @@ type PlatformSite struct {
 	DefaultLocale   string              `json:"default_locale"`
 	Surface         PlatformSiteSurface `json:"surface"`
 	PrimaryHostname OptString           `json:"primary_hostname"`
+	PrimaryPath     OptString           `json:"primary_path"`
+	SiteAddress     OptString           `json:"site_address"`
 	CreatedAt       time.Time           `json:"created_at"`
 	UpdatedAt       time.Time           `json:"updated_at"`
 }
@@ -4002,6 +4290,16 @@ func (s *PlatformSite) GetSurface() PlatformSiteSurface {
 // GetPrimaryHostname returns the value of PrimaryHostname.
 func (s *PlatformSite) GetPrimaryHostname() OptString {
 	return s.PrimaryHostname
+}
+
+// GetPrimaryPath returns the value of PrimaryPath.
+func (s *PlatformSite) GetPrimaryPath() OptString {
+	return s.PrimaryPath
+}
+
+// GetSiteAddress returns the value of SiteAddress.
+func (s *PlatformSite) GetSiteAddress() OptString {
+	return s.SiteAddress
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -4057,6 +4355,16 @@ func (s *PlatformSite) SetSurface(val PlatformSiteSurface) {
 // SetPrimaryHostname sets the value of PrimaryHostname.
 func (s *PlatformSite) SetPrimaryHostname(val OptString) {
 	s.PrimaryHostname = val
+}
+
+// SetPrimaryPath sets the value of PrimaryPath.
+func (s *PlatformSite) SetPrimaryPath(val OptString) {
+	s.PrimaryPath = val
+}
+
+// SetSiteAddress sets the value of SiteAddress.
+func (s *PlatformSite) SetSiteAddress(val OptString) {
+	s.SiteAddress = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -6293,6 +6601,64 @@ func (s *Space) SetMembersCount(val int64) {
 
 func (*Space) createTenantSpaceRes() {}
 
+// Ref: #/components/schemas/SsoExchangeInput
+type SsoExchangeInput struct {
+	Ticket string `json:"ticket"`
+}
+
+// GetTicket returns the value of Ticket.
+func (s *SsoExchangeInput) GetTicket() string {
+	return s.Ticket
+}
+
+// SetTicket sets the value of Ticket.
+func (s *SsoExchangeInput) SetTicket(val string) {
+	s.Ticket = val
+}
+
+// Ref: #/components/schemas/SsoTicketInput
+type SsoTicketInput struct {
+	TargetOrigin url.URL `json:"target_origin"`
+}
+
+// GetTargetOrigin returns the value of TargetOrigin.
+func (s *SsoTicketInput) GetTargetOrigin() url.URL {
+	return s.TargetOrigin
+}
+
+// SetTargetOrigin sets the value of TargetOrigin.
+func (s *SsoTicketInput) SetTargetOrigin(val url.URL) {
+	s.TargetOrigin = val
+}
+
+// Ref: #/components/schemas/SsoTicketResult
+type SsoTicketResult struct {
+	Ticket    string    `json:"ticket"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// GetTicket returns the value of Ticket.
+func (s *SsoTicketResult) GetTicket() string {
+	return s.Ticket
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *SsoTicketResult) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetTicket sets the value of Ticket.
+func (s *SsoTicketResult) SetTicket(val string) {
+	s.Ticket = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *SsoTicketResult) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+func (*SsoTicketResult) issueSsoTicketRes() {}
+
 type SubmitFormBadRequest ErrorResponse
 
 func (*SubmitFormBadRequest) submitFormRes() {}
@@ -6313,6 +6679,7 @@ type TenantContext struct {
 	SiteName   string               `json:"site_name"`
 	AccountID  OptString            `json:"account_id"`
 	Domain     string               `json:"domain"`
+	PathPrefix string               `json:"path_prefix"`
 	Scope      TenantContextScope   `json:"scope"`
 	Surface    TenantContextSurface `json:"surface"`
 }
@@ -6345,6 +6712,11 @@ func (s *TenantContext) GetAccountID() OptString {
 // GetDomain returns the value of Domain.
 func (s *TenantContext) GetDomain() string {
 	return s.Domain
+}
+
+// GetPathPrefix returns the value of PathPrefix.
+func (s *TenantContext) GetPathPrefix() string {
+	return s.PathPrefix
 }
 
 // GetScope returns the value of Scope.
@@ -6385,6 +6757,11 @@ func (s *TenantContext) SetAccountID(val OptString) {
 // SetDomain sets the value of Domain.
 func (s *TenantContext) SetDomain(val string) {
 	s.Domain = val
+}
+
+// SetPathPrefix sets the value of PathPrefix.
+func (s *TenantContext) SetPathPrefix(val string) {
+	s.PathPrefix = val
 }
 
 // SetScope sets the value of Scope.
@@ -6595,45 +6972,49 @@ func (s *UnauthorizedHeaders) SetResponse(val ErrorResponse) {
 	s.Response = val
 }
 
-func (*UnauthorizedHeaders) clearNetworkPrimarySiteRes()    {}
-func (*UnauthorizedHeaders) createDomainRes()               {}
-func (*UnauthorizedHeaders) createNetworkProfileDraftRes()  {}
-func (*UnauthorizedHeaders) createSiteContentRes()          {}
-func (*UnauthorizedHeaders) createTenantPostRes()           {}
-func (*UnauthorizedHeaders) createTenantSpaceRes()          {}
-func (*UnauthorizedHeaders) createTenantUserRes()           {}
-func (*UnauthorizedHeaders) getAdminContextRes()            {}
-func (*UnauthorizedHeaders) getMyProfileRes()               {}
-func (*UnauthorizedHeaders) getNetworkDashboardRes()        {}
-func (*UnauthorizedHeaders) getNetworkProfileDraftRes()     {}
-func (*UnauthorizedHeaders) getPlatformDashboardRes()       {}
-func (*UnauthorizedHeaders) getPlatformDatabaseRes()        {}
-func (*UnauthorizedHeaders) getSiteDashboardRes()           {}
-func (*UnauthorizedHeaders) getTenantMemberRes()            {}
-func (*UnauthorizedHeaders) installNetworkModuleRes()       {}
-func (*UnauthorizedHeaders) installSiteModuleRes()          {}
-func (*UnauthorizedHeaders) listDomainSitesRes()            {}
-func (*UnauthorizedHeaders) listDomainsRes()                {}
-func (*UnauthorizedHeaders) listNetworkAuditRes()           {}
-func (*UnauthorizedHeaders) listNetworkModulesRes()         {}
-func (*UnauthorizedHeaders) listNetworkSitesRes()           {}
-func (*UnauthorizedHeaders) listPlatformModulesRes()        {}
-func (*UnauthorizedHeaders) listPlatformNetworksRes()       {}
-func (*UnauthorizedHeaders) listPlatformSitesRes()          {}
-func (*UnauthorizedHeaders) listSiteAuditRes()              {}
-func (*UnauthorizedHeaders) listSiteContentRes()            {}
-func (*UnauthorizedHeaders) listSiteModulesRes()            {}
-func (*UnauthorizedHeaders) listTenantMembersRes()          {}
-func (*UnauthorizedHeaders) listTenantUsersRes()            {}
-func (*UnauthorizedHeaders) previewNetworkProfileDraftRes() {}
-func (*UnauthorizedHeaders) publishNetworkProfileDraftRes() {}
-func (*UnauthorizedHeaders) restoreSiteContentRevisionRes() {}
-func (*UnauthorizedHeaders) setNetworkPrimarySiteRes()      {}
-func (*UnauthorizedHeaders) submitFormRes()                 {}
-func (*UnauthorizedHeaders) updateMyProfileRes()            {}
-func (*UnauthorizedHeaders) updateNetworkProfileDraftRes()  {}
-func (*UnauthorizedHeaders) updateSiteContentStatusRes()    {}
-func (*UnauthorizedHeaders) verifyOtpRes()                  {}
+func (*UnauthorizedHeaders) clearNetworkPrimarySiteRes()      {}
+func (*UnauthorizedHeaders) createNetworkProfileDraftRes()    {}
+func (*UnauthorizedHeaders) createPlatformNetworkRes()        {}
+func (*UnauthorizedHeaders) createPlatformSiteRes()           {}
+func (*UnauthorizedHeaders) createSiteContentRes()            {}
+func (*UnauthorizedHeaders) createTenantPostRes()             {}
+func (*UnauthorizedHeaders) createTenantSpaceRes()            {}
+func (*UnauthorizedHeaders) createTenantUserRes()             {}
+func (*UnauthorizedHeaders) exchangeSsoTicketRes()            {}
+func (*UnauthorizedHeaders) executePlatformDatabaseQueryRes() {}
+func (*UnauthorizedHeaders) getAdminContextRes()              {}
+func (*UnauthorizedHeaders) getMyProfileRes()                 {}
+func (*UnauthorizedHeaders) getNetworkDashboardRes()          {}
+func (*UnauthorizedHeaders) getNetworkProfileDraftRes()       {}
+func (*UnauthorizedHeaders) getPlatformDashboardRes()         {}
+func (*UnauthorizedHeaders) getPlatformDatabaseRes()          {}
+func (*UnauthorizedHeaders) getPlatformDatabaseTableRes()     {}
+func (*UnauthorizedHeaders) getSiteDashboardRes()             {}
+func (*UnauthorizedHeaders) getTenantMemberRes()              {}
+func (*UnauthorizedHeaders) installNetworkModuleRes()         {}
+func (*UnauthorizedHeaders) installSiteModuleRes()            {}
+func (*UnauthorizedHeaders) issueSsoTicketRes()               {}
+func (*UnauthorizedHeaders) listNetworkAuditRes()             {}
+func (*UnauthorizedHeaders) listNetworkModulesRes()           {}
+func (*UnauthorizedHeaders) listNetworkSitesRes()             {}
+func (*UnauthorizedHeaders) listPlatformModulesRes()          {}
+func (*UnauthorizedHeaders) listPlatformNetworksRes()         {}
+func (*UnauthorizedHeaders) listPlatformSitesRes()            {}
+func (*UnauthorizedHeaders) listSiteAuditRes()                {}
+func (*UnauthorizedHeaders) listSiteContentRes()              {}
+func (*UnauthorizedHeaders) listSiteModulesRes()              {}
+func (*UnauthorizedHeaders) listTenantMembersRes()            {}
+func (*UnauthorizedHeaders) listTenantUsersRes()              {}
+func (*UnauthorizedHeaders) previewNetworkProfileDraftRes()   {}
+func (*UnauthorizedHeaders) publishNetworkProfileDraftRes()   {}
+func (*UnauthorizedHeaders) restoreSiteContentRevisionRes()   {}
+func (*UnauthorizedHeaders) setNetworkPrimarySiteRes()        {}
+func (*UnauthorizedHeaders) submitFormRes()                   {}
+func (*UnauthorizedHeaders) updateMyProfileRes()              {}
+func (*UnauthorizedHeaders) updateNetworkProfileDraftRes()    {}
+func (*UnauthorizedHeaders) updatePlatformSiteRes()           {}
+func (*UnauthorizedHeaders) updateSiteContentStatusRes()      {}
+func (*UnauthorizedHeaders) verifyOtpRes()                    {}
 
 // Ref: #/components/schemas/UpdateContentStatus
 type UpdateContentStatus struct {
@@ -6752,14 +7133,6 @@ func (s *UpdateContentStatusStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-type UpdateDomainBadRequest ErrorResponse
-
-func (*UpdateDomainBadRequest) updateDomainRes() {}
-
-type UpdateDomainNotFound ErrorResponse
-
-func (*UpdateDomainNotFound) updateDomainRes() {}
-
 type UpdateMyProfileBadRequest ErrorResponse
 
 func (*UpdateMyProfileBadRequest) updateMyProfileRes() {}
@@ -6783,6 +7156,144 @@ func (*UpdateNetworkProfileDraftForbidden) updateNetworkProfileDraftRes() {}
 type UpdateNetworkProfileDraftNotFound ErrorResponse
 
 func (*UpdateNetworkProfileDraftNotFound) updateNetworkProfileDraftRes() {}
+
+// Ref: #/components/schemas/UpdatePlatformSite
+type UpdatePlatformSite struct {
+	NetworkID     string                   `json:"network_id"`
+	Name          string                   `json:"name"`
+	Slug          string                   `json:"slug"`
+	SiteAddress   string                   `json:"site_address"`
+	Status        UpdatePlatformSiteStatus `json:"status"`
+	DefaultLocale OptString                `json:"default_locale"`
+	CorrelationID OptString                `json:"correlation_id"`
+}
+
+// GetNetworkID returns the value of NetworkID.
+func (s *UpdatePlatformSite) GetNetworkID() string {
+	return s.NetworkID
+}
+
+// GetName returns the value of Name.
+func (s *UpdatePlatformSite) GetName() string {
+	return s.Name
+}
+
+// GetSlug returns the value of Slug.
+func (s *UpdatePlatformSite) GetSlug() string {
+	return s.Slug
+}
+
+// GetSiteAddress returns the value of SiteAddress.
+func (s *UpdatePlatformSite) GetSiteAddress() string {
+	return s.SiteAddress
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdatePlatformSite) GetStatus() UpdatePlatformSiteStatus {
+	return s.Status
+}
+
+// GetDefaultLocale returns the value of DefaultLocale.
+func (s *UpdatePlatformSite) GetDefaultLocale() OptString {
+	return s.DefaultLocale
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *UpdatePlatformSite) GetCorrelationID() OptString {
+	return s.CorrelationID
+}
+
+// SetNetworkID sets the value of NetworkID.
+func (s *UpdatePlatformSite) SetNetworkID(val string) {
+	s.NetworkID = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdatePlatformSite) SetName(val string) {
+	s.Name = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *UpdatePlatformSite) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetSiteAddress sets the value of SiteAddress.
+func (s *UpdatePlatformSite) SetSiteAddress(val string) {
+	s.SiteAddress = val
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdatePlatformSite) SetStatus(val UpdatePlatformSiteStatus) {
+	s.Status = val
+}
+
+// SetDefaultLocale sets the value of DefaultLocale.
+func (s *UpdatePlatformSite) SetDefaultLocale(val OptString) {
+	s.DefaultLocale = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *UpdatePlatformSite) SetCorrelationID(val OptString) {
+	s.CorrelationID = val
+}
+
+type UpdatePlatformSiteBadRequest ErrorResponse
+
+func (*UpdatePlatformSiteBadRequest) updatePlatformSiteRes() {}
+
+type UpdatePlatformSiteConflict ErrorResponse
+
+func (*UpdatePlatformSiteConflict) updatePlatformSiteRes() {}
+
+type UpdatePlatformSiteForbidden ErrorResponse
+
+func (*UpdatePlatformSiteForbidden) updatePlatformSiteRes() {}
+
+type UpdatePlatformSiteNotFound ErrorResponse
+
+func (*UpdatePlatformSiteNotFound) updatePlatformSiteRes() {}
+
+type UpdatePlatformSiteStatus string
+
+const (
+	UpdatePlatformSiteStatusActive    UpdatePlatformSiteStatus = "active"
+	UpdatePlatformSiteStatusSuspended UpdatePlatformSiteStatus = "suspended"
+)
+
+// AllValues returns all UpdatePlatformSiteStatus values.
+func (UpdatePlatformSiteStatus) AllValues() []UpdatePlatformSiteStatus {
+	return []UpdatePlatformSiteStatus{
+		UpdatePlatformSiteStatusActive,
+		UpdatePlatformSiteStatusSuspended,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdatePlatformSiteStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdatePlatformSiteStatusActive:
+		return []byte(s), nil
+	case UpdatePlatformSiteStatusSuspended:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdatePlatformSiteStatus) UnmarshalText(data []byte) error {
+	switch UpdatePlatformSiteStatus(data) {
+	case UpdatePlatformSiteStatusActive:
+		*s = UpdatePlatformSiteStatusActive
+		return nil
+	case UpdatePlatformSiteStatusSuspended:
+		*s = UpdatePlatformSiteStatusSuspended
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type UpdateSiteContentStatusBadRequest ErrorResponse
 
@@ -6885,7 +7396,6 @@ type VerifyOtpResult struct {
 	AccessToken string               `json:"access_token"`
 	Account     AuthAccount          `json:"account"`
 	Scope       VerifyOtpResultScope `json:"scope"`
-	NetworkID   OptString            `json:"network_id"`
 	ExpiresAt   time.Time            `json:"expires_at"`
 }
 
@@ -6902,11 +7412,6 @@ func (s *VerifyOtpResult) GetAccount() AuthAccount {
 // GetScope returns the value of Scope.
 func (s *VerifyOtpResult) GetScope() VerifyOtpResultScope {
 	return s.Scope
-}
-
-// GetNetworkID returns the value of NetworkID.
-func (s *VerifyOtpResult) GetNetworkID() OptString {
-	return s.NetworkID
 }
 
 // GetExpiresAt returns the value of ExpiresAt.
@@ -6929,39 +7434,31 @@ func (s *VerifyOtpResult) SetScope(val VerifyOtpResultScope) {
 	s.Scope = val
 }
 
-// SetNetworkID sets the value of NetworkID.
-func (s *VerifyOtpResult) SetNetworkID(val OptString) {
-	s.NetworkID = val
-}
-
 // SetExpiresAt sets the value of ExpiresAt.
 func (s *VerifyOtpResult) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*VerifyOtpResult) verifyOtpRes() {}
+func (*VerifyOtpResult) exchangeSsoTicketRes() {}
+func (*VerifyOtpResult) verifyOtpRes()         {}
 
 type VerifyOtpResultScope string
 
 const (
-	VerifyOtpResultScopePlatform VerifyOtpResultScope = "platform"
-	VerifyOtpResultScopeNetwork  VerifyOtpResultScope = "network"
+	VerifyOtpResultScopeAccount VerifyOtpResultScope = "account"
 )
 
 // AllValues returns all VerifyOtpResultScope values.
 func (VerifyOtpResultScope) AllValues() []VerifyOtpResultScope {
 	return []VerifyOtpResultScope{
-		VerifyOtpResultScopePlatform,
-		VerifyOtpResultScopeNetwork,
+		VerifyOtpResultScopeAccount,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
 func (s VerifyOtpResultScope) MarshalText() ([]byte, error) {
 	switch s {
-	case VerifyOtpResultScopePlatform:
-		return []byte(s), nil
-	case VerifyOtpResultScopeNetwork:
+	case VerifyOtpResultScopeAccount:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -6971,11 +7468,8 @@ func (s VerifyOtpResultScope) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *VerifyOtpResultScope) UnmarshalText(data []byte) error {
 	switch VerifyOtpResultScope(data) {
-	case VerifyOtpResultScopePlatform:
-		*s = VerifyOtpResultScopePlatform
-		return nil
-	case VerifyOtpResultScopeNetwork:
-		*s = VerifyOtpResultScopeNetwork
+	case VerifyOtpResultScopeAccount:
+		*s = VerifyOtpResultScopeAccount
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

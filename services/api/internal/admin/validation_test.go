@@ -94,7 +94,7 @@ func TestValidateModuleConfig(t *testing.T) {
 }
 
 func TestModuleTargetSiteID(t *testing.T) {
-	tenant := tenancy.TenantContext{NetworkID: "9", SiteID: "12", Domain: "site.test"}
+	tenant := tenancy.TenantContext{NetworkID: "9", SiteID: "12", Domain: "site.test", PathPrefix: "/"}
 	tenant.Scope = "network"
 	value, err := moduleTargetSiteID(tenant)
 	if err != nil || value != nil {
@@ -112,7 +112,7 @@ func TestModuleTargetSiteID(t *testing.T) {
 }
 
 func TestValidateTenantScopeFailsClosed(t *testing.T) {
-	valid := tenancy.TenantContext{NetworkID: "9", SiteID: "12", Domain: "site.test", Scope: "site"}
+	valid := tenancy.TenantContext{NetworkID: "9", SiteID: "12", Domain: "site.test", PathPrefix: "/", Scope: "site"}
 	if err := validateTenantScope(valid); err != nil {
 		t.Fatalf("valid tenant rejected: %v", err)
 	}
@@ -125,6 +125,26 @@ func TestValidateTenantScopeFailsClosed(t *testing.T) {
 	unknownScope.Scope = "root"
 	if err := validateTenantScope(unknownScope); !errors.Is(err, ErrInvalidScope) {
 		t.Fatalf("unknown scope error = %v, want ErrInvalidScope", err)
+	}
+}
+
+func TestParseSiteAddressSupportsDomainSubdomainAndSubdirectory(t *testing.T) {
+	tests := map[string]siteAddress{
+		"school.example.com":            {Hostname: "school.example.com", Path: "/"},
+		"https://example.org":           {Hostname: "example.org", Path: "/"},
+		"example.org/schools/alumni/":   {Hostname: "example.org", Path: "/schools/alumni"},
+		"https://BÜCHER.example/alumni": {Hostname: "xn--bcher-kva.example", Path: "/alumni"},
+	}
+	for input, want := range tests {
+		got, err := parseSiteAddress(input)
+		if err != nil || got != want {
+			t.Errorf("parseSiteAddress(%q) = %+v, %v; want %+v", input, got, err, want)
+		}
+	}
+	for _, input := range []string{"", "ftp://example.org", "https://user@example.org", "example.org:8443", "invalid"} {
+		if _, err := parseSiteAddress(input); !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("parseSiteAddress(%q) error = %v, want ErrInvalidInput", input, err)
+		}
 	}
 }
 

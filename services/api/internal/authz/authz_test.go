@@ -34,7 +34,7 @@ func TestParseBearerHeaderAndHash(t *testing.T) {
 
 func TestCapabilityMatchingAndScope(t *testing.T) {
 	principal := Principal{
-		AccountID: "101", SessionID: "1", SessionScope: ScopePlatform,
+		AccountID: "101", SessionID: "1", SessionScope: ScopeAccount,
 		PlatformAccess: true, NetworkAccess: true, SiteAccess: map[string]bool{"11": true},
 		Platform: PermissionSet{Grants: []string{"system.health.read"}},
 		Network:  PermissionSet{Grants: []string{"profiles.*", "content.read"}, Denies: []string{"profiles.delete"}},
@@ -60,19 +60,13 @@ func TestCapabilityMatchingAndScope(t *testing.T) {
 		}
 	}
 
-	siteSession := principal
-	siteSession.SessionScope = ScopeSite
-	siteSession.SessionSiteID = "11"
-	if siteSession.HasCapability("content.read", ScopeNetwork, "") {
-		t.Fatal("Site-scoped session escaped to Network scope")
-	}
 }
 
 func TestApplyAdminScopePreservesSiteReadOnlyBoundary(t *testing.T) {
 	tenant := tenantFixture()
 	siteAdmin := Principal{
-		AccountID: "101", SessionID: "1", SessionScope: ScopeSite,
-		SessionNetworkID: "1", SessionSiteID: "11", SiteAccess: map[string]bool{"11": true},
+		AccountID: "101", SessionID: "1", SessionScope: ScopeAccount,
+		SiteAccess: map[string]bool{"11": true},
 	}
 	updated, err := ApplyAdminScope(tenant, siteAdmin, ScopeSite)
 	if err != nil {
@@ -102,7 +96,7 @@ func TestAuthenticationAndAuthorizationHTTPResponses(t *testing.T) {
 	t.Run("forbids missing capability", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(withLocals(Principal{
-			AccountID: "101", SessionID: "1", SessionScope: ScopeNetwork, SessionNetworkID: "1", NetworkAccess: true,
+			AccountID: "101", SessionID: "1", SessionScope: ScopeAccount, NetworkAccess: true,
 			Network: PermissionSet{Grants: []string{"profiles.read"}},
 		}, tenantFixture()))
 		app.Get("/", RequireCapability("profiles.write"), func(c fiber.Ctx) error { return c.SendStatus(http.StatusOK) })
@@ -115,7 +109,7 @@ func TestAuthenticationAndAuthorizationHTTPResponses(t *testing.T) {
 	t.Run("admin scope middleware updates tenant", func(t *testing.T) {
 		app := fiber.New()
 		app.Use(withLocals(Principal{
-			AccountID: "101", SessionID: "1", SessionScope: ScopeNetwork, SessionNetworkID: "1", NetworkAccess: true,
+			AccountID: "101", SessionID: "1", SessionScope: ScopeAccount, NetworkAccess: true,
 		}, tenantFixture()))
 		app.Get("/", WithAdminScope(ScopeNetwork), func(c fiber.Ctx) error {
 			tenant := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
@@ -157,7 +151,7 @@ func TestOptionalBearer(t *testing.T) {
 	})
 
 	t.Run("valid credential attaches principal", func(t *testing.T) {
-		principal := Principal{AccountID: "101", SessionID: "1", SessionScope: ScopeSite, SessionNetworkID: "1", SessionSiteID: "11"}
+		principal := Principal{AccountID: "101", SessionID: "1", SessionScope: ScopeAccount}
 		app := fiber.New()
 		app.Use(func(c fiber.Ctx) error {
 			c.Locals(tenancy.LocalKey, tenantFixture())
@@ -169,6 +163,38 @@ func TestOptionalBearer(t *testing.T) {
 		request.Header.Set("Authorization", "Bearer "+strings.Repeat("a", minimumBearerLength))
 		response, err := app.Test(request)
 		if err != nil || response.StatusCode != http.StatusNoContent {
+			t.Fatalf("status = %v, err = %v", response.StatusCode, err)
+		}
+	})
+
+	t.Run("expired browser cookie continues anonymously", func(t *testing.T) {
+		app := fiber.New()
+		app.Use(func(c fiber.Ctx) error {
+			c.Locals(tenancy.LocalKey, tenantFixture())
+			return c.Next()
+		})
+		app.Use(OptionalBearer(fakeAuthenticator{err: ErrInvalidToken}))
+		app.Get("/", func(c fiber.Ctx) error { return c.SendStatus(http.StatusNoContent) })
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		request.AddCookie(&http.Cookie{Name: SessionCookieName, Value: strings.Repeat("a", minimumBearerLength)})
+		response, err := app.Test(request)
+		if err != nil || response.StatusCode != http.StatusNoContent {
+			t.Fatalf("status = %v, err = %v", response.StatusCode, err)
+		}
+	})
+
+	t.Run("invalid explicit bearer remains rejected", func(t *testing.T) {
+		app := fiber.New()
+		app.Use(func(c fiber.Ctx) error {
+			c.Locals(tenancy.LocalKey, tenantFixture())
+			return c.Next()
+		})
+		app.Use(OptionalBearer(fakeAuthenticator{err: ErrInvalidToken}))
+		app.Get("/", func(c fiber.Ctx) error { return c.SendStatus(http.StatusNoContent) })
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		request.Header.Set("Authorization", "Bearer "+strings.Repeat("a", minimumBearerLength))
+		response, err := app.Test(request)
+		if err != nil || response.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("status = %v, err = %v", response.StatusCode, err)
 		}
 	})

@@ -26,9 +26,6 @@ SELECT split_part(current_setting('server_version'), ' ', 1)::TEXT AS postgres_v
 FROM pg_catalog.pg_stat_database AS database_stats
 WHERE database_stats.datname = current_database();
 
--- name: GetPlatformDatabaseSize :one
-SELECT pg_catalog.pg_database_size(current_database())::BIGINT AS database_size_bytes;
-
 -- name: GetPlatformRLSCoverage :one
 SELECT COUNT(*)::BIGINT AS tenant_table_count,
        COUNT(*) FILTER (WHERE table_class.relrowsecurity AND table_class.relforcerowsecurity)::BIGINT AS forced_table_count

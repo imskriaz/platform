@@ -9,3 +9,35 @@ func (s *CreateContent) setDefaults() {
 		s.BodyMarkdown.SetTo(val)
 	}
 }
+
+// setDefaults set default value of fields.
+func (s *CreatePlatformNetwork) setDefaults() {
+	{
+		val := string("en")
+		s.DefaultLocale.SetTo(val)
+	}
+	{
+		val := string("UTC")
+		s.DefaultTimezone.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *CreatePlatformSite) setDefaults() {
+	{
+		val := string("en")
+		s.DefaultLocale.SetTo(val)
+	}
+	{
+		val := bool(false)
+		s.MakePrimary.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *UpdatePlatformSite) setDefaults() {
+	{
+		val := string("en")
+		s.DefaultLocale.SetTo(val)
+	}
+}

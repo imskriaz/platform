@@ -29,6 +29,7 @@ type ActiveNetworkDispatchScope struct {
 
 type ActiveSiteDomainResolution struct {
 	Hostname    string `db:"hostname" json:"hostname"`
+	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
 	NetworkID   string `db:"network_id" json:"network_id"`
 	SiteID      string `db:"site_id" json:"site_id"`
 	NetworkName string `db:"network_name" json:"network_name"`
@@ -89,6 +90,16 @@ type AuthSession struct {
 	ExpiresAt       pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	LastActiveAt    pgtype.Timestamptz `db:"last_active_at" json:"last_active_at"`
+}
+
+type AuthSsoTicket struct {
+	ID             int64              `db:"id" json:"id"`
+	AccountID      int64              `db:"account_id" json:"account_id"`
+	TokenHash      string             `db:"token_hash" json:"token_hash"`
+	TargetHostname string             `db:"target_hostname" json:"target_hostname"`
+	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ConsumedAt     pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
 type ContentComment struct {
@@ -508,6 +519,7 @@ type SiteDomain struct {
 	IsPrimary  bool               `db:"is_primary" json:"is_primary"`
 	VerifiedAt pgtype.Timestamptz `db:"verified_at" json:"verified_at"`
 	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	PathPrefix string             `db:"path_prefix" json:"path_prefix"`
 }
 
 type SiteRedirect struct {

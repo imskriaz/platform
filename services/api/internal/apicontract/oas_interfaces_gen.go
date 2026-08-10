@@ -5,12 +5,16 @@ type ClearNetworkPrimarySiteRes interface {
 	clearNetworkPrimarySiteRes()
 }
 
-type CreateDomainRes interface {
-	createDomainRes()
-}
-
 type CreateNetworkProfileDraftRes interface {
 	createNetworkProfileDraftRes()
+}
+
+type CreatePlatformNetworkRes interface {
+	createPlatformNetworkRes()
+}
+
+type CreatePlatformSiteRes interface {
+	createPlatformSiteRes()
 }
 
 type CreateSiteContentRes interface {
@@ -29,8 +33,12 @@ type CreateTenantUserRes interface {
 	createTenantUserRes()
 }
 
-type DeleteDomainRes interface {
-	deleteDomainRes()
+type ExchangeSsoTicketRes interface {
+	exchangeSsoTicketRes()
+}
+
+type ExecutePlatformDatabaseQueryRes interface {
+	executePlatformDatabaseQueryRes()
 }
 
 type GetAdminContextRes interface {
@@ -61,6 +69,10 @@ type GetPlatformDatabaseRes interface {
 	getPlatformDatabaseRes()
 }
 
+type GetPlatformDatabaseTableRes interface {
+	getPlatformDatabaseTableRes()
+}
+
 type GetReadinessRes interface {
 	getReadinessRes()
 }
@@ -85,12 +97,8 @@ type InstallSiteModuleRes interface {
 	installSiteModuleRes()
 }
 
-type ListDomainSitesRes interface {
-	listDomainSitesRes()
-}
-
-type ListDomainsRes interface {
-	listDomainsRes()
+type IssueSsoTicketRes interface {
+	issueSsoTicketRes()
 }
 
 type ListNetworkAuditRes interface {
@@ -169,16 +177,16 @@ type SubmitFormRes interface {
 	submitFormRes()
 }
 
-type UpdateDomainRes interface {
-	updateDomainRes()
-}
-
 type UpdateMyProfileRes interface {
 	updateMyProfileRes()
 }
 
 type UpdateNetworkProfileDraftRes interface {
 	updateNetworkProfileDraftRes()
+}
+
+type UpdatePlatformSiteRes interface {
+	updatePlatformSiteRes()
 }
 
 type UpdateSiteContentStatusRes interface {

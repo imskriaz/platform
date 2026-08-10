@@ -59,8 +59,8 @@ AlumniCommons is a **modular monolith** with independently deployable processes 
 - **Row-Level Security (RLS)** for isolation
 
 ### Request Flow
-1. Resolve hostname → `site_domain` → `site_id` + `network_id`
-2. Authenticate user → `user_id`
+1. Resolve hostname + longest matching path prefix → `site_domain` → `site_id` + `network_id`
+2. Authenticate the central Account session; load current Site/Network access from memberships and role assignments
 3. Begin PostgreSQL transaction
 4. `SET LOCAL app.network_id = ...`
 5. `SET LOCAL app.user_id = ...`

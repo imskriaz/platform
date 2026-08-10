@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 
 /**
  * Global 404 page (Next.js App Router).

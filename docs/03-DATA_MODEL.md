@@ -10,7 +10,7 @@ stale_after: 2026-11-08
 
 # Data Model
 
-> The consolidated baseline migration [`00001_schema.sql`](../services/api/db/migrations/00001_schema.sql) and the generated sqlc contracts are the only schema authority. This document explains concepts without duplicating executable DDL. The current verified runtime shape is **44 application tables, all with row level security enabled and forced**.
+> The executable migration chain beginning with [`00001_schema.sql`](../services/api/db/migrations/00001_schema.sql) and the generated sqlc contracts are the only schema authority. This document explains concepts without duplicating executable DDL. The current verified runtime shape is **45 application tables, all with row level security enabled and forced**.
 
 ## Overview
 
@@ -64,13 +64,13 @@ Four access levels, one role model:
 
 One RBAC serves every scope — `role` (`scope_type` = platform/network/site/space), `role_permission`, `role_assignment`. Platform roles have `network_id NULL` and are invisible to tenant transactions; tenant assignments hang off the root membership so the Network boundary is structural. `permission_catalog` is the single capability registry, and `account_has_capability()` evaluates grants with deny precedence.
 
-## Table Groups (44 tables)
+## Table Groups (45 tables)
 
 ### 1. Core tenancy (4)
-`entity`, `network`, `site`, `site_domain` — compound `(network_id, entity_id)` ownership keys make cross-Network pairings impossible; one-primary-domain partial unique per Site.
+`entity`, `network`, `site`, `site_domain` — `(LOWER(hostname), path_prefix)` is the unique Site address, the longest matching active path wins, and a Platform administrator can move a Site to another Network atomically.
 
-### 2. Identity & sessions (4)
-`account` (global; unique lower(username)), `user_identity`, `auth_challenge` (latest-active partial index), `auth_session` (opaque SHA-256 token hashes, one scope per session, scope CHECK constraint).
+### 2. Identity & sessions (5)
+`account` (global; unique lower(username)), `user_identity`, `auth_challenge` (latest-active partial index), `auth_session` (central Account-scoped opaque SHA-256 token hashes), `auth_sso_ticket` (60-second, single-use, destination-bound cross-domain handoff).
 
 ### 3. RBAC & membership (6)
 `permission_catalog`, `role`, `role_permission`, `space`, `membership` (one root per Account per Network; unique lower(member_slug) per Network; active-probe index), `role_assignment` (platform assignments carry no membership; composite FKs block cross-Network grants; scope validation triggers).
@@ -101,4 +101,4 @@ One RBAC serves every scope — `role` (`scope_type` = platform/network/site/spa
 
 - Migrations run as the bootstrap owner; the application connects through a separate non-superuser LOGIN role holding only the `app_runtime` NOLOGIN capability role (no schema ownership, no RLS bypass).
 - Every application table has RLS **enabled and forced**; tenant transactions set `app.network_id`/`app.site_id`/`app.account_id` via `set_config` inside the transaction.
-- Hostname resolution and outbox dispatch run before tenant context exists through two definer-owned security-barrier views (`active_site_domain_resolution`, `active_network_dispatch_scope`) that expose only routing/dispatch fields.
+- Address resolution and outbox dispatch run before tenant context exists through two definer-owned security-barrier views (`active_site_domain_resolution`, `active_network_dispatch_scope`) that expose only routing/dispatch fields.

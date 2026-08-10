@@ -1,5 +1,13 @@
 # AlumniCommons Knowledge Bundle Log
 
+## 2026-08-10 — WordPress-Style Tenancy and Central Login
+
+* **Site addressing**: Site Address is one free-text hostname plus optional path. Resolution uses an indexed exact-host/ancestor-prefix lookup, so subdomains, custom domains, and subdirectories share one routing authority.
+* **Administration**: Platform Sites can be created, edited, and moved between Networks. Live Site-owned rows and role assignments move atomically; immutable audit history retains its original Network fact.
+* **Central identity**: Every login issues an Account-scoped session. Membership and role metadata are loaded for the resolved Site/Network on every authorization check; accounts are never copied between tenants.
+* **Cross-domain SSO**: All custom-domain `/login` routes use the central auth origin and a 60-second single-use handoff to establish a first-party cookie on the destination domain.
+* **Database management**: `/admin/database` now includes the operational report, bounded table rows/structure, and an audited, timeout-constrained SQL console for the dedicated Platform capability.
+
 ## 2026-08-08 — Schema Consolidation and Production-Path Cutover
 
 * **Schema**: The 00001–00011 migration chain was consolidated into one reviewed baseline (44 application tables, all forced RLS). Dead structures were dropped (`refresh_token`, the unused workflow engine, `location`/`entity_location`); `entity_field_value` became the canonical typed meta store; `setting`, `entity_term`, and an entity-subtype `form_submission` were added.
@@ -12,7 +20,7 @@
 * **Single admin authority**: Removed the duplicate prototype admin and obsolete scope/ID browser routes. Verified domains now enter administration through `/admin`.
 * **Role resolution**: The API derives available Platform, Network, and Site scopes from the authenticated account and the Network/Site resolved from the hostname; browser URLs do not carry tenant identifiers.
 * **Task routes**: Admin work surfaces live beneath `/admin`; currently implemented: the scoped overview and `/admin/database`.
-* **Database management**: Added a Platform-only, capability-gated, read-only PostgreSQL operational view with bounded catalog queries and forced-RLS evidence. Raw SQL and credentials remain prohibited.
+* **Historical state**: This entry described the read-only database surface before the 2026-08-10 Platform SQL console cutover.
 
 ## 2026-08-06 — Repository Documentation Migration
 

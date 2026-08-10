@@ -19,6 +19,8 @@ var (
 	ErrNoStateChange      = errors.New("requested state is already active")
 	ErrConcurrentUpdate   = errors.New("resource was changed by another administrator")
 	ErrNetworkNotFound    = errors.New("network not found")
+	ErrSiteNotFound       = errors.New("site not found")
+	ErrAlreadyExists      = errors.New("resource already exists")
 )
 
 // Permission keys live in internal/authz (the single catalog contract);
@@ -63,6 +65,8 @@ type PlatformNetworkDTO struct {
 	PrimarySiteID     string    `json:"primary_site_id,omitempty"`
 	PrimarySiteName   string    `json:"primary_site_name,omitempty"`
 	PrimaryHostname   string    `json:"primary_hostname,omitempty"`
+	PrimaryPath       string    `json:"primary_path,omitempty"`
+	PrimaryAddress    string    `json:"primary_address,omitempty"`
 	SiteCount         int64     `json:"site_count"`
 	ActiveMemberCount int64     `json:"active_member_count"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -84,8 +88,44 @@ type PlatformSiteDTO struct {
 	DefaultLocale   string    `json:"default_locale"`
 	Surface         string    `json:"surface"`
 	PrimaryHostname string    `json:"primary_hostname,omitempty"`
+	PrimaryPath     string    `json:"primary_path,omitempty"`
+	SiteAddress     string    `json:"site_address,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type CreatePlatformNetworkInput struct {
+	Name            string `json:"name"`
+	Slug            string `json:"slug"`
+	AdminEmail      string `json:"admin_email"`
+	DefaultLocale   string `json:"default_locale"`
+	DefaultTimezone string `json:"default_timezone"`
+	CorrelationID   string `json:"correlation_id"`
+}
+
+type CreatePlatformSiteInput struct {
+	NetworkID     string `json:"network_id"`
+	Name          string `json:"name"`
+	Slug          string `json:"slug"`
+	SiteAddress   string `json:"site_address"`
+	AdminEmail    string `json:"admin_email"`
+	DefaultLocale string `json:"default_locale"`
+	MakePrimary   bool   `json:"make_primary"`
+	CorrelationID string `json:"correlation_id"`
+}
+
+type UpdatePlatformSiteInput struct {
+	NetworkID     string `json:"network_id"`
+	Name          string `json:"name"`
+	Slug          string `json:"slug"`
+	SiteAddress   string `json:"site_address"`
+	Status        string `json:"status"`
+	DefaultLocale string `json:"default_locale"`
+	CorrelationID string `json:"correlation_id"`
+}
+
+type PlatformResourceResultDTO struct {
+	ID string `json:"id"`
 }
 
 type PlatformSitePageDTO struct {

@@ -95,7 +95,7 @@ where the canonical component has no Windows build:
   `myn.atebd.com`, `new.atebd.com`) resolve publicly through Cloudflare and reach
   the web listener via a `cloudflared` tunnel; `localhost` maps to the platform
   landing site for local browsing. Tenant identity always comes from the
-  verified request Host (single indexed `site_domain` lookup per request — no
+  verified request Host and path (one indexed longest-prefix `site_domain` lookup per request — no
   sync jobs, scales to hundreds of networks).
 - The dev web listener proxies `/api/v1/*` through a Host-preserving route
   handler (`apps/web/src/app/api/v1/[[...path]]/route.ts`) and allows the real
@@ -181,8 +181,10 @@ One well-sized Ubuntu server:
 
 - The bootstrap login owns the database, schema objects, migrations, definer-owned routing views, and default privileges. API and worker processes never receive this credential.
 - The runtime login is a non-superuser member of the generic `app_runtime` role with no `BYPASSRLS`, database ownership, schema ownership, role creation, or database creation.
-- All 52 tenant/application tables use enabled and forced RLS. A runtime connection with no trusted context must read zero tenant rows.
-- Hostname resolution reads only the definer-owned `active_site_domain_resolution` view. The outbox worker can discover only active Network ids through `active_network_dispatch_scope`; tenant data is read later inside a Network-scoped transaction.
+- All 45 application tables use enabled and forced RLS. A runtime connection with no trusted context must read zero tenant rows.
+- Address resolution reads only the definer-owned `active_site_domain_resolution` view. The outbox worker can discover only active Network ids through `active_network_dispatch_scope`; tenant data is read later inside a Network-scoped transaction.
+- `CENTRAL_AUTH_ORIGIN` is the one central `/login` authority. Custom domains redirect there and return through a 60-second, single-use, hostname-bound SSO ticket; each destination receives a host-only HttpOnly session cookie.
+- `/admin/database` is Platform-only. The table browser is bounded to 500 rows, and SQL execution is capability-gated, audited by statement hash, limited to 100 KiB, and constrained by statement/lock timeouts.
 - Local development may keep the bootstrap password disabled and run migrations through the PostgreSQL container socket. Production must use a separate secret and a short-lived migration job.
 7. **Smoke test**: Verify critical paths
 8. **Monitor**: Error rate, latency, queue depth, database health

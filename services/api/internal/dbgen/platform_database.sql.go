@@ -61,17 +61,6 @@ func (q *Queries) GetPlatformDatabaseCore(ctx context.Context) (GetPlatformDatab
 	return i, err
 }
 
-const getPlatformDatabaseSize = `-- name: GetPlatformDatabaseSize :one
-SELECT pg_catalog.pg_database_size(current_database())::BIGINT AS database_size_bytes
-`
-
-func (q *Queries) GetPlatformDatabaseSize(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, getPlatformDatabaseSize)
-	var database_size_bytes int64
-	err := row.Scan(&database_size_bytes)
-	return database_size_bytes, err
-}
-
 const getPlatformRLSCoverage = `-- name: GetPlatformRLSCoverage :one
 SELECT COUNT(*)::BIGINT AS tenant_table_count,
        COUNT(*) FILTER (WHERE table_class.relrowsecurity AND table_class.relforcerowsecurity)::BIGINT AS forced_table_count

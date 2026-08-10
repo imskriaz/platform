@@ -34,12 +34,22 @@ export type RequestOtpResponse = components['schemas']['OtpRequestResult'];
 export type VerifyOtpInput = components['schemas']['OtpVerifyInput'];
 export type VerifyOtpResponse = components['schemas']['VerifyOtpResult'];
 export type AuthSession = components['schemas']['AuthSession'];
+export type SsoTicketInput = components['schemas']['SsoTicketInput'];
+export type SsoTicketResult = components['schemas']['SsoTicketResult'];
+export type SsoExchangeInput = components['schemas']['SsoExchangeInput'];
 export type PlatformDatabaseReport = components['schemas']['PlatformDatabaseReport'];
+export type DatabaseTableData = components['schemas']['DatabaseTableData'];
+export type DatabaseQueryInput = components['schemas']['DatabaseQueryInput'];
+export type DatabaseQueryResult = components['schemas']['DatabaseQueryResult'];
 export type PlatformDashboardSummary = components['schemas']['PlatformDashboardSummary'];
 export type PlatformNetwork = components['schemas']['PlatformNetwork'];
 export type PlatformNetworkPage = components['schemas']['PlatformNetworkPage'];
 export type PlatformSite = components['schemas']['PlatformSite'];
 export type PlatformSitePage = components['schemas']['PlatformSitePage'];
+export type CreatePlatformNetworkInput = components['schemas']['CreatePlatformNetwork'];
+export type CreatePlatformSiteInput = components['schemas']['CreatePlatformSite'];
+export type UpdatePlatformSiteInput = components['schemas']['UpdatePlatformSite'];
+export type PlatformResourceResult = components['schemas']['PlatformResourceResult'];
 export type PrimarySiteResult = components['schemas']['PrimarySiteResult'];
 export type AdminContext = components['schemas']['AdminContext'];
 export type AdminScopeInfo = components['schemas']['AdminScope'];
@@ -71,13 +81,13 @@ export class ApiError extends Error {
 }
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const headers = new Headers(options?.headers);
+  if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (typeof window !== 'undefined') headers.set('X-AlumniCommons-Site-Path', window.location.pathname);
   const res = await fetch(`${API_BASE}${url}`, {
     ...options,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {}),
-    },
+    headers,
   });
   if (res.status === 204) {
     return undefined as T;
@@ -111,6 +121,7 @@ export const queryKeys = {
   posts: ['api', 'posts'] as const,
   adminContext: ['api', 'admin', 'context'] as const,
   platformDatabase: ['api', 'admin', 'platform', 'database'] as const,
+  platformDatabaseTable: (table: string, limit: number, offset: number) => ['api', 'admin', 'platform', 'database', 'tables', table, limit, offset] as const,
   platformDashboard: ['api', 'admin', 'platform', 'dashboard'] as const,
   platformNetworks: ['api', 'admin', 'platform', 'networks'] as const,
   platformSites: ['api', 'admin', 'platform', 'sites'] as const,
@@ -128,6 +139,30 @@ export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, ApiError>, 'q
     queryKey: queryKeys.info,
     queryFn: () => fetchJson<ApiInfo>('/api/v1/info'),
     ...options,
+  });
+}
+
+export function usePlatformDatabaseTable(table: string, page: { limit: number; offset: number }, options?: Omit<UseQueryOptions<DatabaseTableData, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery<DatabaseTableData, ApiError>({
+    queryKey: queryKeys.platformDatabaseTable(table, page.limit, page.offset),
+    queryFn: () => fetchJson<DatabaseTableData>(`/api/v1/admin/platform/database/tables/${encodeURIComponent(table)}?limit=${page.limit}&offset=${page.offset}`),
+    enabled: table !== '',
+    ...options,
+  });
+}
+
+export function useExecutePlatformDatabaseQuery(options?: UseMutationOptions<DatabaseQueryResult, ApiError, DatabaseQueryInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<DatabaseQueryResult, ApiError, DatabaseQueryInput>({
+    ...options,
+    mutationFn: (input) => fetchJson<DatabaseQueryResult>('/api/v1/admin/platform/database/query', {
+      method: 'POST', body: JSON.stringify(input),
+    }),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformDatabase });
+      queryClient.invalidateQueries({ queryKey: ['api', 'admin', 'platform', 'database', 'tables'] });
+      options?.onSuccess?.(...args);
+    },
   });
 }
 
@@ -173,6 +208,56 @@ export function usePlatformSites(options?: Omit<UseQueryOptions<PlatformSitePage
     queryFn: () => fetchJson<PlatformSitePage>('/api/v1/admin/platform/sites?limit=100'),
     staleTime: 15_000,
     ...options,
+  });
+}
+
+export function useCreatePlatformNetwork(options?: UseMutationOptions<PlatformResourceResult, ApiError, CreatePlatformNetworkInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<PlatformResourceResult, ApiError, CreatePlatformNetworkInput>({
+    ...options,
+    mutationFn: (input) => fetchJson<PlatformResourceResult>('/api/v1/admin/platform/networks', {
+      method: 'POST', body: JSON.stringify(input),
+    }),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformDashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformNetworks });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformSites });
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+export function useCreatePlatformSite(options?: UseMutationOptions<PlatformResourceResult, ApiError, CreatePlatformSiteInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<PlatformResourceResult, ApiError, CreatePlatformSiteInput>({
+    ...options,
+    mutationFn: (input) => fetchJson<PlatformResourceResult>('/api/v1/admin/platform/sites', {
+      method: 'POST', body: JSON.stringify(input),
+    }),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformDashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformNetworks });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformSites });
+      queryClient.invalidateQueries({ queryKey: queryKeys.info });
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+export function useUpdatePlatformSite(options?: UseMutationOptions<PlatformResourceResult, ApiError, { siteId: string; input: UpdatePlatformSiteInput }>) {
+  const queryClient = useQueryClient();
+  return useMutation<PlatformResourceResult, ApiError, { siteId: string; input: UpdatePlatformSiteInput }>({
+    ...options,
+    mutationFn: ({ siteId, input }) => fetchJson<PlatformResourceResult>(`/api/v1/admin/platform/sites/${siteId}`, {
+      method: 'PATCH', body: JSON.stringify(input),
+    }),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformDashboard });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformNetworks });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformSites });
+      queryClient.invalidateQueries({ queryKey: queryKeys.info });
+      options?.onSuccess?.(...args);
+    },
   });
 }
 
@@ -435,10 +520,42 @@ export function useVerifyOtp(options?: UseMutationOptions<VerifyOtpResponse, Api
         authenticated: true,
         account: data.account,
         scope: data.scope,
-        network_id: data.network_id,
         expires_at: data.expires_at,
       };
       queryClient.setQueryData(queryKeys.authSession, session);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminContext });
+      options?.onSuccess?.(data, ...args);
+    },
+  });
+}
+
+export function useIssueSsoTicket(options?: UseMutationOptions<SsoTicketResult, ApiError, SsoTicketInput>) {
+  return useMutation<SsoTicketResult, ApiError, SsoTicketInput>({
+    ...options,
+    mutationFn: (input) =>
+      fetchJson<SsoTicketResult>('/api/v1/auth/sso/ticket', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  });
+}
+
+export function useExchangeSsoTicket(options?: UseMutationOptions<VerifyOtpResponse, ApiError, SsoExchangeInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<VerifyOtpResponse, ApiError, SsoExchangeInput>({
+    ...options,
+    mutationFn: (input) =>
+      fetchJson<VerifyOtpResponse>('/api/v1/auth/sso/exchange', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: (data, ...args) => {
+      queryClient.setQueryData(queryKeys.authSession, {
+        authenticated: true,
+        account: data.account,
+        scope: data.scope,
+        expires_at: data.expires_at,
+      } satisfies AuthSession);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminContext });
       options?.onSuccess?.(data, ...args);
     },

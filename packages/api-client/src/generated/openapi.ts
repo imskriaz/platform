@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/sso/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issueSsoTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sso/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exchangeSsoTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -292,54 +324,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/domains": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listDomains"];
-        put?: never;
-        post: operations["createDomain"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/domains/sites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listDomainSites"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/domains/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["updateDomain"];
-        post?: never;
-        delete: operations["deleteDomain"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/context": {
         parameters: {
             query?: never;
@@ -381,7 +365,7 @@ export interface paths {
         };
         get: operations["listPlatformNetworks"];
         put?: never;
-        post?: never;
+        post: operations["createPlatformNetwork"];
         delete?: never;
         options?: never;
         head?: never;
@@ -397,11 +381,27 @@ export interface paths {
         };
         get: operations["listPlatformSites"];
         put?: never;
-        post?: never;
+        post: operations["createPlatformSite"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/platform/sites/{siteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updatePlatformSite"];
         trace?: never;
     };
     "/api/v1/admin/platform/networks/{networkId}/primary-site": {
@@ -430,6 +430,38 @@ export interface paths {
         get: operations["getPlatformDatabase"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/platform/database/tables/{table}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformDatabaseTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/platform/database/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["executePlatformDatabaseQuery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -739,6 +771,7 @@ export interface components {
             site_name: string;
             account_id?: string;
             domain: string;
+            path_prefix: string;
             /** @enum {string} */
             scope: "platform" | "network" | "site";
             /** @enum {string} */
@@ -759,8 +792,6 @@ export interface components {
         PlatformDatabaseReport: {
             postgres_version: string;
             database_name: string;
-            /** Format: int64 */
-            database_size_bytes: number;
             /** Format: date-time */
             collected_at: string;
             connections: components["schemas"]["DatabaseConnections"];
@@ -814,6 +845,43 @@ export interface components {
             /** Format: int64 */
             estimated_bytes: number;
         };
+        DatabaseTableColumn: {
+            name: string;
+            data_type: string;
+            nullable: boolean;
+            primary_key: boolean;
+            default?: string;
+        };
+        DatabaseTablePage: {
+            limit: number;
+            offset: number;
+            /** Format: int64 */
+            estimated_total: number;
+            has_more: boolean;
+        };
+        DatabaseTableData: {
+            table_name: string;
+            columns: components["schemas"]["DatabaseTableColumn"][];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            page: components["schemas"]["DatabaseTablePage"];
+        };
+        DatabaseQueryInput: {
+            sql: string;
+        };
+        DatabaseQueryResult: {
+            columns: string[];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            row_count: number;
+            command: string;
+            /** Format: int64 */
+            duration_ms: number;
+            truncated: boolean;
+            execution_id: string;
+        };
         PageInfo: {
             limit: number;
             offset: number;
@@ -844,6 +912,8 @@ export interface components {
             primary_site_id?: string;
             primary_site_name?: string;
             primary_hostname?: string;
+            primary_path?: string;
+            primary_address?: string;
             /** Format: int64 */
             site_count: number;
             /** Format: int64 */
@@ -868,6 +938,8 @@ export interface components {
             /** @enum {string} */
             surface: "member" | "website";
             primary_hostname?: string;
+            primary_path?: string;
+            site_address?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -876,6 +948,44 @@ export interface components {
         PlatformSitePage: {
             items: components["schemas"]["PlatformSite"][];
             page: components["schemas"]["PageInfo"];
+        };
+        CreatePlatformNetwork: {
+            name: string;
+            slug: string;
+            /** Format: email */
+            admin_email: string;
+            /** @default en */
+            default_locale: string;
+            /** @default UTC */
+            default_timezone: string;
+            correlation_id?: string;
+        };
+        CreatePlatformSite: {
+            network_id: string;
+            name: string;
+            slug: string;
+            site_address: string;
+            /** Format: email */
+            admin_email: string;
+            /** @default en */
+            default_locale: string;
+            /** @default false */
+            make_primary: boolean;
+            correlation_id?: string;
+        };
+        UpdatePlatformSite: {
+            network_id: string;
+            name: string;
+            slug: string;
+            site_address: string;
+            /** @enum {string} */
+            status: "active" | "suspended";
+            /** @default en */
+            default_locale: string;
+            correlation_id?: string;
+        };
+        PlatformResourceResult: {
+            id: string;
         };
         PrimarySiteInput: {
             site_id: string;
@@ -1036,8 +1146,7 @@ export interface components {
             access_token: string;
             account: components["schemas"]["AuthAccount"];
             /** @enum {string} */
-            scope: "platform" | "network";
-            network_id?: string;
+            scope: "account";
             /** Format: date-time */
             expires_at: string;
         };
@@ -1045,9 +1154,20 @@ export interface components {
             authenticated: boolean;
             account?: components["schemas"]["AuthAccount"];
             scope?: string;
-            network_id?: string;
             /** Format: date-time */
             expires_at?: string;
+        };
+        SsoTicketInput: {
+            /** Format: uri */
+            target_origin: string;
+        };
+        SsoExchangeInput: {
+            ticket: string;
+        };
+        SsoTicketResult: {
+            ticket: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         Network: {
             id: string;
@@ -1144,29 +1264,6 @@ export interface components {
             form_post_id: string;
             status: string;
             created_at: string;
-        };
-        Domain: {
-            id: string;
-            site_id: string;
-            hostname: string;
-            status: string;
-            is_primary: boolean;
-            verified_at: string;
-            created_at: string;
-            site_name: string;
-            network_id: string;
-            network_name: string;
-        };
-        DomainInput: {
-            hostname: string;
-            site_id: string;
-            status: string;
-            is_primary: boolean;
-        };
-        DomainUpdate: {
-            hostname: string;
-            status: string;
-            is_primary: boolean;
         };
         MemberProfileField: {
             key: string;
@@ -1595,6 +1692,57 @@ export interface operations {
             };
         };
     };
+    issueSsoTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoTicketInput"];
+            };
+        };
+        responses: {
+            /** @description Short-lived, single-use handoff for an active Site origin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoTicketResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    exchangeSsoTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoExchangeInput"];
+            };
+        };
+        responses: {
+            /** @description Central account session issued for the destination Site domain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyOtpResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -1939,126 +2087,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listDomains: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description All site domains (Platform scope). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Domain"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DomainInput"];
-            };
-        };
-        responses: {
-            /** @description Created domain. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Domain"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    listDomainSites: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description All Sites across tenants for domain assignment dropdowns. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantSite"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    updateDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DomainUpdate"];
-            };
-        };
-        responses: {
-            /** @description Updated domain. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Domain"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    deleteDomain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Domain deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: components["responses"]["NotFound"];
-        };
-    };
     getAdminContext: {
         parameters: {
             query?: never;
@@ -2128,6 +2156,34 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    createPlatformNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlatformNetwork"];
+            };
+        };
+        responses: {
+            /** @description Network created with its administrator assignment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformResourceResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     listPlatformSites: {
         parameters: {
             query?: {
@@ -2151,6 +2207,66 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createPlatformSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlatformSite"];
+            };
+        };
+        responses: {
+            /** @description Site, primary address, and administrator assignment created atomically. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformResourceResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updatePlatformSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformSite"];
+            };
+        };
+        responses: {
+            /** @description Site and its primary address updated atomically. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformResourceResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     clearNetworkPrimarySite: {
@@ -2232,6 +2348,63 @@ export interface operations {
                     "application/json": components["schemas"]["PlatformDatabaseReport"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getPlatformDatabaseTable: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                table: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded rows and structure for one public application table. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseTableData"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    executePlatformDatabaseQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseQueryInput"];
+            };
+        };
+        responses: {
+            /** @description Bounded SQL result with an audited execution identifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseQueryResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             503: components["responses"]["ServiceUnavailable"];

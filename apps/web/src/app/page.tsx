@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 import { ArrowRight, LogOut, Users } from 'lucide-react';
 import {
   Badge,
@@ -11,7 +11,6 @@ import {
   CardHeader,
   CardTitle,
   ErrorState,
-  LoadingState,
   RemoteDataContainer,
 } from '@alumnicommons/ui';
 import { useApiInfo, useAuthSession, useLogout, usePosts } from '@alumnicommons/api-client';
@@ -26,7 +25,7 @@ export default function HomePage() {
   const siteName = info.data?.site_name ?? '';
   const account = session.data?.authenticated ? session.data.account : undefined;
 
-  if (info.isLoading) return <div className="min-h-screen bg-slate-50"><LoadingState message="Resolving this Site…" /></div>;
+  if (info.isLoading) return null;
   if (info.error || !info.data) return <div className="min-h-screen bg-slate-50 p-6"><ErrorState title="Site unavailable" error={info.error} onRetry={() => info.refetch()} /></div>;
 
   if (info.data.surface === 'website') {

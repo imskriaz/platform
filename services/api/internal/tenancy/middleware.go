@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/dbgen"
 	"github.com/gofiber/fiber/v3"
@@ -16,6 +17,8 @@ import (
 )
 
 const LocalKey = "tenant"
+
+const resolutionTimeout = time.Second
 
 type SiteSurface string
 
@@ -26,7 +29,7 @@ const (
 
 var (
 	ErrDatabaseUnavailable = errors.New("tenant registry is unavailable")
-	ErrUnknownDomain       = errors.New("no active site is mapped to this hostname")
+	ErrUnknownAddress      = errors.New("no active site is mapped to this address")
 )
 
 // TenantContext is resolved by the server from the verified site hostname.
@@ -38,6 +41,7 @@ type TenantContext struct {
 	SiteName   string      `json:"site_name"`
 	AccountID  string      `json:"account_id,omitempty"`
 	Domain     string      `json:"domain"`
+	PathPrefix string      `json:"path_prefix"`
 	Scope      string      `json:"scope"`
 	Surface    SiteSurface `json:"surface"`
 }
@@ -47,7 +51,28 @@ type TenantContext struct {
 func (t TenantContext) GetNetworkID() string { return t.NetworkID }
 
 func (t TenantContext) Valid() bool {
-	return t.NetworkID != "" && t.SiteID != "" && t.Domain != ""
+	return t.NetworkID != "" && t.SiteID != "" && t.Domain != "" && t.PathPrefix != ""
+}
+
+// NormalizePath produces the canonical URL path used by Site routing. It
+// ignores query/fragment data, collapses duplicate separators, and retains '/'
+// as the root Site address.
+func NormalizePath(raw string) string {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return "/"
+	}
+	if index := strings.IndexAny(value, "?#"); index >= 0 {
+		value = value[:index]
+	}
+	if !strings.HasPrefix(value, "/") {
+		value = "/" + value
+	}
+	parts := strings.FieldsFunc(value, func(r rune) bool { return r == '/' })
+	if len(parts) == 0 {
+		return "/"
+	}
+	return "/" + strings.Join(parts, "/")
 }
 
 // NormalizeHost lowercases hostnames, removes ports and trailing dots, and never
@@ -76,7 +101,12 @@ func Middleware(pool *pgxpool.Pool) fiber.Handler {
 			}
 		}
 
-		tenant, err := ResolveByDomain(c.Context(), pool, host)
+		requestPath := c.Path()
+		if forwardedPath := c.Get("X-AlumniCommons-Site-Path"); forwardedPath != "" {
+			requestPath = forwardedPath
+		}
+
+		tenant, err := ResolveByAddress(c.Context(), pool, host, requestPath)
 		if err != nil {
 			status := http.StatusMisdirectedRequest
 			code := "unknown_site_domain"
@@ -96,19 +126,24 @@ func Middleware(pool *pgxpool.Pool) fiber.Handler {
 	}
 }
 
-func ResolveByDomain(ctx context.Context, pool *pgxpool.Pool, rawHost string) (TenantContext, error) {
+func ResolveByAddress(ctx context.Context, pool *pgxpool.Pool, rawHost, rawPath string) (TenantContext, error) {
 	if pool == nil {
 		return TenantContext{}, ErrDatabaseUnavailable
 	}
 	host := NormalizeHost(rawHost)
 	if host == "" || strings.ContainsAny(host, "/\\") {
-		return TenantContext{}, ErrUnknownDomain
+		return TenantContext{}, ErrUnknownAddress
 	}
+	requestPath := NormalizePath(rawPath)
+	queryContext, cancel := context.WithTimeout(ctx, resolutionTimeout)
+	defer cancel()
 
-	row, err := dbgen.New(pool).ResolveActiveSiteByHostname(ctx, host)
+	row, err := dbgen.New(pool).ResolveActiveSiteByAddress(queryContext, dbgen.ResolveActiveSiteByAddressParams{
+		Hostname: host, PathPrefixes: candidatePathPrefixes(requestPath),
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return TenantContext{}, ErrUnknownDomain
+			return TenantContext{}, ErrUnknownAddress
 		}
 		return TenantContext{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
 	}
@@ -118,10 +153,45 @@ func ResolveByDomain(ctx context.Context, pool *pgxpool.Pool, rawHost string) (T
 		TenantName: row.NetworkName,
 		SiteName:   row.SiteName,
 		Surface:    SiteSurface(row.SiteSurface),
+		PathPrefix: row.PathPrefix,
 	}
 	tenant.Domain = host
 	tenant.Scope = "site"
 	return tenant, nil
+}
+
+func candidatePathPrefixes(path string) []string {
+	if path == "/" {
+		return []string{"/"}
+	}
+	segments := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	prefixes := make([]string, 1, len(segments)+1)
+	prefixes[0] = "/"
+	current := ""
+	for _, segment := range segments {
+		current += "/" + segment
+		prefixes = append(prefixes, current)
+	}
+	return prefixes
+}
+
+// ActiveSiteHostname verifies CORS origins without selecting a Site path. An
+// Origin header intentionally contains no path, while tenant resolution does.
+func ActiveSiteHostname(ctx context.Context, pool *pgxpool.Pool, rawHost string) (bool, error) {
+	if pool == nil {
+		return false, ErrDatabaseUnavailable
+	}
+	host := NormalizeHost(rawHost)
+	if host == "" || strings.ContainsAny(host, "/\\") {
+		return false, nil
+	}
+	queryContext, cancel := context.WithTimeout(ctx, resolutionTimeout)
+	defer cancel()
+	active, err := dbgen.New(pool).ActiveSiteHostnameExists(queryContext, host)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
+	}
+	return active, nil
 }
 
 // ExecInTenantTx is the only supported entry point for tenant-owned queries.

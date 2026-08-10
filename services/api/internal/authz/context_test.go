@@ -16,7 +16,7 @@ func TestBuildAdminContextReturnsOnlyAuthorizedScopesAndCapabilities(t *testing.
 		AccountID: "101", Domain: "members.example.test", Scope: "site",
 	}
 	principal := Principal{
-		AccountID: "101", SessionID: "5", SessionScope: ScopeNetwork, SessionNetworkID: "7",
+		AccountID: "101", SessionID: "5", SessionScope: ScopeAccount,
 		NetworkAccess: true,
 		Network: PermissionSet{
 			Grants: []string{"admin.*", "cms.content.read"},
@@ -48,7 +48,7 @@ func TestBuildAdminContextPlatformSessionIncludesCurrentHierarchy(t *testing.T) 
 		AccountID: "101", Domain: "members.example.test", Scope: "site",
 	}
 	principal := Principal{
-		AccountID: "101", SessionID: "5", SessionScope: ScopePlatform,
+		AccountID: "101", SessionID: "5", SessionScope: ScopeAccount,
 		PlatformAccess: true,
 		Platform:       PermissionSet{Grants: []string{"admin.database.read"}},
 	}

@@ -13,7 +13,6 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/authn"
 	"github.com/alumnicommons/platform/services/api/internal/authz"
 	"github.com/alumnicommons/platform/services/api/internal/content"
-	"github.com/alumnicommons/platform/services/api/internal/domains"
 	"github.com/alumnicommons/platform/services/api/internal/identity"
 	"github.com/alumnicommons/platform/services/api/internal/observability"
 	"github.com/alumnicommons/platform/services/api/internal/platformdb"
@@ -82,7 +81,6 @@ func main() {
 	identitySvc := identity.NewService()
 	contentSvc := content.NewService()
 	workflowSvc := workflows.NewService(pool)
-	domainsSvc := domains.NewService(pool)
 	profileSvc := profiles.NewService(pool)
 	adminSvc := admin.NewService(pool)
 	adminContextSvc := authz.NewContextService(pool)
@@ -280,62 +278,6 @@ func main() {
 			return writeServiceError(c, err)
 		}
 		return c.Status(201).JSON(sub)
-	})
-
-	// Domain Administration endpoints (platform-level site_domain routing).
-	app.Get("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
-		doms, err := domainsSvc.List(c.Context())
-		if err != nil {
-			return writeServiceError(c, err)
-		}
-		return c.JSON(doms)
-	})
-
-	// Site list for the Domains create/edit dropdowns (admin scope, all tenants).
-	app.Get("/api/v1/domains/sites", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
-		sites, err := domainsSvc.ListSites(c.Context())
-		if err != nil {
-			return writeServiceError(c, err)
-		}
-		return c.JSON(sites)
-	})
-
-	app.Post("/api/v1/domains", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
-		var req domains.DomainInput
-		if err := c.Bind().Body(&req); err != nil {
-			return writeBindError(c)
-		}
-		if req.Hostname == "" || req.SiteID == "" {
-			return c.Status(400).JSON(fiber.Map{"error": fiber.Map{
-				"code": "invalid_input", "message": "hostname and site_id are required",
-			}})
-		}
-		d, err := domainsSvc.Create(c.Context(), req)
-		if err != nil {
-			return writeServiceError(c, err)
-		}
-		return c.Status(201).JSON(d)
-	})
-
-	app.Put("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
-		id := c.Params("id")
-		var req domains.DomainUpdate
-		if err := c.Bind().Body(&req); err != nil {
-			return writeBindError(c)
-		}
-		d, err := domainsSvc.Update(c.Context(), id, req)
-		if err != nil {
-			return writeServiceError(c, err)
-		}
-		return c.JSON(d)
-	})
-
-	app.Delete("/api/v1/domains/:id", authz.WithAdminScope(authz.ScopePlatform), authz.RequireCapability(authz.PermissionPlatformManage), func(c fiber.Ctx) error {
-		id := c.Params("id")
-		if err := domainsSvc.Delete(c.Context(), id); err != nil {
-			return writeServiceError(c, err)
-		}
-		return c.SendStatus(204)
 	})
 
 	port := os.Getenv("API_PORT")

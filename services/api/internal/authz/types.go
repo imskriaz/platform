@@ -19,6 +19,7 @@ var (
 type Scope string
 
 const (
+	ScopeAccount  Scope = "account"
 	ScopePlatform Scope = "platform"
 	ScopeNetwork  Scope = "network"
 	ScopeSite     Scope = "site"
@@ -93,12 +94,8 @@ func (p Principal) canUseScope(scope Scope, siteID string) bool {
 
 func sessionAllowsScope(p Principal, scope Scope, siteID string) bool {
 	switch p.SessionScope {
-	case ScopePlatform:
+	case ScopeAccount:
 		return true
-	case ScopeNetwork:
-		return scope != ScopePlatform
-	case ScopeSite:
-		return scope == ScopeSite && siteID != "" && siteID == p.SessionSiteID
 	default:
 		return false
 	}

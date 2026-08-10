@@ -26,7 +26,7 @@ func (a *DatabaseAuthenticator) Authenticate(ctx context.Context, tenant tenancy
 	err := tenancy.ExecInTenantTx(ctx, a.pool, tenant, func(tx pgx.Tx) error {
 		// The hash is trusted server context derived from the opaque bearer token.
 		// It permits the RLS-protected pre-authentication lookup, including a
-		// Platform-scoped session that intentionally has no Network or Site id.
+		// Account-scoped session that intentionally has no Network or Site id.
 		if _, err := tx.Exec(ctx, `SELECT set_config('app.access_token_hash', $1, true)`, HashAccessToken(token)); err != nil {
 			return fmt.Errorf("%w: establish access-token context: %v", ErrAuthUnavailable, err)
 		}
@@ -81,12 +81,8 @@ func (a *DatabaseAuthenticator) Authenticate(ctx context.Context, tenant tenancy
 
 func sessionFitsTenant(principal Principal, tenant tenancy.TenantContext) bool {
 	switch principal.SessionScope {
-	case ScopePlatform:
+	case ScopeAccount:
 		return principal.SessionNetworkID == "" && principal.SessionSiteID == ""
-	case ScopeNetwork:
-		return principal.SessionNetworkID == tenant.NetworkID && principal.SessionSiteID == ""
-	case ScopeSite:
-		return principal.SessionNetworkID == tenant.NetworkID && principal.SessionSiteID == tenant.SiteID
 	default:
 		return false
 	}

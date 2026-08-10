@@ -1,6 +1,7 @@
 'use client';
 
-import Link from 'next/link';
+import { SiteLink as Link } from '@/components/SitePathProvider';
+import { LoginRedirect } from '@/components/LoginRedirect';
 import { ArrowLeft, CalendarDays, Lock, Save, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge, Button, cn, ErrorState, LoadingState } from '@alumnicommons/ui';
@@ -131,6 +132,9 @@ export function ProfileSettings() {
     return <div className="min-h-screen bg-slate-100"><MemberHeader /><main className="mx-auto max-w-6xl px-4 py-6 sm:px-6"><LoadingState message="Loading your profile…" /></main></div>;
   }
   if (profile.error || !profile.data) {
+    if (profile.error instanceof ApiError && profile.error.status === 401) {
+      return <LoginRedirect next="/settings/profile" />;
+    }
     const forbidden = profile.error instanceof ApiError && profile.error.status === 403;
     return (
       <div className="min-h-screen bg-slate-100"><MemberHeader /><main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">

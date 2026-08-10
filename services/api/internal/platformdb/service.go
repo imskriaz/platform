@@ -3,7 +3,6 @@ package platformdb
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/apicontract"
@@ -12,8 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-const databaseSizeCacheTTL = 5 * time.Minute
 
 const migrationSummaryQuery = `SELECT COALESCE(MAX(version_id), 0)::BIGINT,
        COUNT(*)::BIGINT
@@ -27,10 +24,6 @@ LIMIT $1 OFFSET $2`
 type Service struct {
 	pool *pgxpool.Pool
 	now  func() time.Time
-
-	sizeMu      sync.Mutex
-	sizeBytes   int64
-	sizeExpires time.Time
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
@@ -64,11 +57,6 @@ func (s *Service) GetReport(ctx context.Context, tenant tenancy.TenantContext, i
 	if err != nil {
 		return apicontract.PlatformDatabaseReport{}, fmt.Errorf("%w: read database core status: %v", ErrUnavailable, err)
 	}
-	databaseSize, err := s.getDatabaseSize(ctx, queries)
-	if err != nil {
-		return apicontract.PlatformDatabaseReport{}, fmt.Errorf("%w: read database size: %v", ErrUnavailable, err)
-	}
-
 	migrations, err := readMigrations(ctx, tx, page)
 	if err != nil {
 		return apicontract.PlatformDatabaseReport{}, fmt.Errorf("%w: read migration status: %v", ErrUnavailable, err)
@@ -86,10 +74,9 @@ func (s *Service) GetReport(ctx context.Context, tenant tenancy.TenantContext, i
 	}
 
 	report := apicontract.PlatformDatabaseReport{
-		PostgresVersion:   core.PostgresVersion,
-		DatabaseName:      core.DatabaseName,
-		DatabaseSizeBytes: databaseSize,
-		CollectedAt:       s.now(),
+		PostgresVersion: core.PostgresVersion,
+		DatabaseName:    core.DatabaseName,
+		CollectedAt:     s.now(),
 		Connections: apicontract.DatabaseConnections{
 			Used: core.ConnectionsUsed,
 			Max:  core.MaxConnections,
@@ -116,27 +103,6 @@ func (s *Service) GetReport(ctx context.Context, tenant tenancy.TenantContext, i
 		return apicontract.PlatformDatabaseReport{}, fmt.Errorf("%w: commit read-only transaction: %v", ErrUnavailable, err)
 	}
 	return report, nil
-}
-
-type databaseSizeReader interface {
-	GetPlatformDatabaseSize(context.Context) (int64, error)
-}
-
-func (s *Service) getDatabaseSize(ctx context.Context, reader databaseSizeReader) (int64, error) {
-	s.sizeMu.Lock()
-	defer s.sizeMu.Unlock()
-
-	now := s.now()
-	if now.Before(s.sizeExpires) {
-		return s.sizeBytes, nil
-	}
-	size, err := reader.GetPlatformDatabaseSize(ctx)
-	if err != nil {
-		return 0, err
-	}
-	s.sizeBytes = size
-	s.sizeExpires = now.Add(databaseSizeCacheTTL)
-	return size, nil
 }
 
 func readMigrations(ctx context.Context, tx pgx.Tx, page normalizedInput) (apicontract.DatabaseMigrations, error) {

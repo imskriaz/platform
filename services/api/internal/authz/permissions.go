@@ -25,4 +25,5 @@ const (
 	PermissionAdminModulesManage    = "admin.modules.manage"
 	PermissionAdminAuditRead        = "admin.audit.read"
 	PermissionAdminDatabaseRead     = "admin.database.read"
+	PermissionAdminDatabaseManage   = "admin.database.manage"
 )

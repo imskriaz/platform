@@ -1,9 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Activity,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +17,7 @@ import { useState } from 'react';
 import { cn } from '@alumnicommons/ui';
 import { useAdminContext, useApiInfo, useAuthSession } from '@alumnicommons/api-client';
 import type { AdminNavItem, AdminNavLeaf, AdminScope } from './types';
+import { SiteLink as Link, useSiteBasePath, useSiteHref } from '@/components/SitePathProvider';
 
 // The sidebar lists only routes that exist. New admin destinations are added
 // here together with their page.
@@ -33,13 +32,7 @@ function navFor(scope: AdminScope, capabilities: string[]): AdminNavItem[] {
     );
   }
   if (scope === 'platform' && capabilities.includes('admin.database.read')) {
-    items.push({
-      label: 'Operations',
-      icon: Activity,
-      children: [
-        { label: 'Database', href: '/admin/database', icon: Database },
-      ],
-    });
+    items.push({ label: 'Database', href: '/admin/database', icon: Database });
   }
   return items;
 }
@@ -53,6 +46,11 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const siteBasePath = useSiteBasePath();
+  const siteHref = useSiteHref();
+  const sitePathname = siteBasePath && pathname.startsWith(siteBasePath)
+    ? (pathname.slice(siteBasePath.length) || '/')
+    : pathname;
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -117,7 +115,7 @@ export function AdminShell({
         {nav.map((item) => {
           const Icon = item.icon;
           if ('children' in item) {
-            const active = item.children.some((child) => child.href === pathname);
+            const active = item.children.some((child) => child.href === sitePathname);
             const expanded = expandedGroups.includes(item.label);
             return (
               <div key={item.label}>
@@ -127,7 +125,7 @@ export function AdminShell({
                   aria-expanded={expanded}
                   onClick={() => {
                     if (collapsed) {
-                      router.push(item.children[0].href);
+                      router.push(siteHref(item.children[0].href));
                       return;
                     }
                     setExpandedGroups((groups) => groups.includes(item.label)
@@ -148,7 +146,7 @@ export function AdminShell({
                   <div className="ml-5 mt-1 space-y-1 border-l border-slate-800 pl-3">
                     {item.children.map((child) => {
                       const ChildIcon = child.icon;
-                      const childActive = child.href === pathname;
+                      const childActive = child.href === sitePathname;
                       return (
                         <Link
                           key={child.label}
@@ -169,7 +167,7 @@ export function AdminShell({
               </div>
             );
           }
-          const active = item.href === pathname;
+          const active = item.href === sitePathname;
           return (
             <Link
               key={item.label}

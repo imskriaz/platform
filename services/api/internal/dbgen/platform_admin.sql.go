@@ -11,6 +11,259 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearMovedSiteAsPrimary = `-- name: ClearMovedSiteAsPrimary :exec
+UPDATE network
+SET primary_site_id = NULL,
+    updated_at = NOW()
+WHERE primary_site_id = $1
+`
+
+func (q *Queries) ClearMovedSiteAsPrimary(ctx context.Context, siteID *int64) error {
+	_, err := q.db.Exec(ctx, clearMovedSiteAsPrimary, siteID)
+	return err
+}
+
+const createPlatformAccount = `-- name: CreatePlatformAccount :one
+WITH account_entity AS (
+    INSERT INTO entity (network_id, kind, status)
+    VALUES (NULL, 'account', 'active')
+    RETURNING id
+), created_account AS (
+    INSERT INTO account (entity_id, email, display_name, status)
+    SELECT id, $1, $2, 'active'
+    FROM account_entity
+    RETURNING entity_id
+)
+INSERT INTO user_identity (account_id, identity_type, identifier, is_verified)
+SELECT entity_id, 'email', $1, FALSE
+FROM created_account
+RETURNING account_id
+`
+
+type CreatePlatformAccountParams struct {
+	Email       string `db:"email" json:"email"`
+	DisplayName string `db:"display_name" json:"display_name"`
+}
+
+func (q *Queries) CreatePlatformAccount(ctx context.Context, arg CreatePlatformAccountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createPlatformAccount, arg.Email, arg.DisplayName)
+	var account_id int64
+	err := row.Scan(&account_id)
+	return account_id, err
+}
+
+const createPlatformEntity = `-- name: CreatePlatformEntity :one
+INSERT INTO entity (network_id, kind, status)
+VALUES ($1::BIGINT, $2, 'active')
+RETURNING id
+`
+
+type CreatePlatformEntityParams struct {
+	NetworkID *int64 `db:"network_id" json:"network_id"`
+	Kind      string `db:"kind" json:"kind"`
+}
+
+func (q *Queries) CreatePlatformEntity(ctx context.Context, arg CreatePlatformEntityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createPlatformEntity, arg.NetworkID, arg.Kind)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const createPlatformNetwork = `-- name: CreatePlatformNetwork :one
+INSERT INTO network (entity_id, name, slug, status, default_locale, default_timezone)
+VALUES ($1, $2, $3, 'active', $4, $5)
+RETURNING entity_id
+`
+
+type CreatePlatformNetworkParams struct {
+	EntityID        int64  `db:"entity_id" json:"entity_id"`
+	Name            string `db:"name" json:"name"`
+	Slug            string `db:"slug" json:"slug"`
+	DefaultLocale   string `db:"default_locale" json:"default_locale"`
+	DefaultTimezone string `db:"default_timezone" json:"default_timezone"`
+}
+
+func (q *Queries) CreatePlatformNetwork(ctx context.Context, arg CreatePlatformNetworkParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createPlatformNetwork,
+		arg.EntityID,
+		arg.Name,
+		arg.Slug,
+		arg.DefaultLocale,
+		arg.DefaultTimezone,
+	)
+	var entity_id int64
+	err := row.Scan(&entity_id)
+	return entity_id, err
+}
+
+const createPlatformSite = `-- name: CreatePlatformSite :one
+INSERT INTO site (entity_id, network_id, name, slug, status, default_locale)
+VALUES ($1, $2, $3, $4, 'active', $5)
+RETURNING entity_id
+`
+
+type CreatePlatformSiteParams struct {
+	EntityID      int64  `db:"entity_id" json:"entity_id"`
+	NetworkID     int64  `db:"network_id" json:"network_id"`
+	Name          string `db:"name" json:"name"`
+	Slug          string `db:"slug" json:"slug"`
+	DefaultLocale string `db:"default_locale" json:"default_locale"`
+}
+
+func (q *Queries) CreatePlatformSite(ctx context.Context, arg CreatePlatformSiteParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createPlatformSite,
+		arg.EntityID,
+		arg.NetworkID,
+		arg.Name,
+		arg.Slug,
+		arg.DefaultLocale,
+	)
+	var entity_id int64
+	err := row.Scan(&entity_id)
+	return entity_id, err
+}
+
+const createPlatformSiteAddress = `-- name: CreatePlatformSiteAddress :one
+INSERT INTO site_domain (network_id, site_id, hostname, path_prefix, status, is_primary, verified_at)
+VALUES ($1, $2, $3, $4, 'active', TRUE, NOW())
+RETURNING id
+`
+
+type CreatePlatformSiteAddressParams struct {
+	NetworkID  int64  `db:"network_id" json:"network_id"`
+	SiteID     int64  `db:"site_id" json:"site_id"`
+	Hostname   string `db:"hostname" json:"hostname"`
+	PathPrefix string `db:"path_prefix" json:"path_prefix"`
+}
+
+func (q *Queries) CreatePlatformSiteAddress(ctx context.Context, arg CreatePlatformSiteAddressParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createPlatformSiteAddress,
+		arg.NetworkID,
+		arg.SiteID,
+		arg.Hostname,
+		arg.PathPrefix,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteSiteRoleAssignmentsForMove = `-- name: DeleteSiteRoleAssignmentsForMove :exec
+DELETE FROM role_assignment ra
+USING role r
+WHERE ra.role_id = r.id
+  AND r.site_id = $1
+  AND r.scope_type = 'site'
+`
+
+func (q *Queries) DeleteSiteRoleAssignmentsForMove(ctx context.Context, siteID *int64) error {
+	_, err := q.db.Exec(ctx, deleteSiteRoleAssignmentsForMove, siteID)
+	return err
+}
+
+const ensureAdministratorAssignment = `-- name: EnsureAdministratorAssignment :exec
+INSERT INTO role_assignment (account_id, membership_id, role_id, network_id, granted_by_account_id)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (membership_id, role_id) WHERE membership_id IS NOT NULL
+DO UPDATE SET account_id = EXCLUDED.account_id,
+              granted_by_account_id = EXCLUDED.granted_by_account_id,
+              assigned_at = NOW(),
+              expires_at = NULL
+`
+
+type EnsureAdministratorAssignmentParams struct {
+	AccountID          int64  `db:"account_id" json:"account_id"`
+	MembershipID       *int64 `db:"membership_id" json:"membership_id"`
+	RoleID             int64  `db:"role_id" json:"role_id"`
+	NetworkID          *int64 `db:"network_id" json:"network_id"`
+	GrantedByAccountID *int64 `db:"granted_by_account_id" json:"granted_by_account_id"`
+}
+
+func (q *Queries) EnsureAdministratorAssignment(ctx context.Context, arg EnsureAdministratorAssignmentParams) error {
+	_, err := q.db.Exec(ctx, ensureAdministratorAssignment,
+		arg.AccountID,
+		arg.MembershipID,
+		arg.RoleID,
+		arg.NetworkID,
+		arg.GrantedByAccountID,
+	)
+	return err
+}
+
+const ensureRootMembership = `-- name: EnsureRootMembership :one
+INSERT INTO membership (network_id, account_id, status, profile_status)
+VALUES ($1, $2, 'active', 'incomplete')
+ON CONFLICT (network_id, account_id) WHERE space_entity_id IS NULL
+DO UPDATE SET status = 'active', updated_at = NOW()
+RETURNING id
+`
+
+type EnsureRootMembershipParams struct {
+	NetworkID int64 `db:"network_id" json:"network_id"`
+	AccountID int64 `db:"account_id" json:"account_id"`
+}
+
+func (q *Queries) EnsureRootMembership(ctx context.Context, arg EnsureRootMembershipParams) (int64, error) {
+	row := q.db.QueryRow(ctx, ensureRootMembership, arg.NetworkID, arg.AccountID)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const ensureScopedAdministratorRole = `-- name: EnsureScopedAdministratorRole :one
+INSERT INTO role (network_id, site_id, scope_type, role_key, name, description, is_system)
+VALUES (
+    $1,
+    $2::BIGINT,
+    $3,
+    $4,
+    $5,
+    $6,
+    TRUE
+)
+ON CONFLICT (network_id, site_id, space_entity_id, role_key)
+DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description
+RETURNING id
+`
+
+type EnsureScopedAdministratorRoleParams struct {
+	NetworkID   *int64  `db:"network_id" json:"network_id"`
+	SiteID      *int64  `db:"site_id" json:"site_id"`
+	ScopeType   string  `db:"scope_type" json:"scope_type"`
+	RoleKey     string  `db:"role_key" json:"role_key"`
+	Name        string  `db:"name" json:"name"`
+	Description *string `db:"description" json:"description"`
+}
+
+func (q *Queries) EnsureScopedAdministratorRole(ctx context.Context, arg EnsureScopedAdministratorRoleParams) (int64, error) {
+	row := q.db.QueryRow(ctx, ensureScopedAdministratorRole,
+		arg.NetworkID,
+		arg.SiteID,
+		arg.ScopeType,
+		arg.RoleKey,
+		arg.Name,
+		arg.Description,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const findAccountByEmailForPlatform = `-- name: FindAccountByEmailForPlatform :one
+SELECT entity_id
+FROM account
+WHERE LOWER(email) = LOWER($1)
+LIMIT 1
+`
+
+func (q *Queries) FindAccountByEmailForPlatform(ctx context.Context, email string) (int64, error) {
+	row := q.db.QueryRow(ctx, findAccountByEmailForPlatform, email)
+	var entity_id int64
+	err := row.Scan(&entity_id)
+	return entity_id, err
+}
+
 const getPlatformDashboard = `-- name: GetPlatformDashboard :one
 SELECT
     (SELECT COUNT(*) FROM network)::BIGINT AS network_count,
@@ -42,6 +295,26 @@ func (q *Queries) GetPlatformDashboard(ctx context.Context) (GetPlatformDashboar
 		&i.MemberNetworkCount,
 	)
 	return i, err
+}
+
+const grantAllowedPermissionsToRole = `-- name: GrantAllowedPermissionsToRole :exec
+INSERT INTO role_permission (role_id, permission_key, is_grant)
+SELECT $1, permission_key, TRUE
+FROM permission_catalog
+WHERE ($2 = 'network' AND network_allowed)
+   OR ($2 = 'site' AND site_allowed)
+ON CONFLICT (role_id, permission_key)
+DO UPDATE SET is_grant = TRUE
+`
+
+type GrantAllowedPermissionsToRoleParams struct {
+	RoleID    int64       `db:"role_id" json:"role_id"`
+	ScopeType interface{} `db:"scope_type" json:"scope_type"`
+}
+
+func (q *Queries) GrantAllowedPermissionsToRole(ctx context.Context, arg GrantAllowedPermissionsToRoleParams) error {
+	_, err := q.db.Exec(ctx, grantAllowedPermissionsToRole, arg.RoleID, arg.ScopeType)
+	return err
 }
 
 const insertPlatformPrimarySiteAudit = `-- name: InsertPlatformPrimarySiteAudit :exec
@@ -83,6 +356,83 @@ func (q *Queries) InsertPlatformPrimarySiteAudit(ctx context.Context, arg Insert
 	return err
 }
 
+const insertPlatformProvisioningAudit = `-- name: InsertPlatformProvisioningAudit :exec
+INSERT INTO audit_log (
+    network_id, site_id, actor_account_id, action_key, subject_type,
+    subject_id, correlation_id, after_json
+)
+VALUES (
+    $1,
+    $2::BIGINT,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8::JSONB
+)
+`
+
+type InsertPlatformProvisioningAuditParams struct {
+	NetworkID      *int64  `db:"network_id" json:"network_id"`
+	SiteID         *int64  `db:"site_id" json:"site_id"`
+	ActorAccountID *int64  `db:"actor_account_id" json:"actor_account_id"`
+	ActionKey      string  `db:"action_key" json:"action_key"`
+	SubjectType    string  `db:"subject_type" json:"subject_type"`
+	SubjectID      *string `db:"subject_id" json:"subject_id"`
+	CorrelationID  string  `db:"correlation_id" json:"correlation_id"`
+	AfterJson      []byte  `db:"after_json" json:"after_json"`
+}
+
+func (q *Queries) InsertPlatformProvisioningAudit(ctx context.Context, arg InsertPlatformProvisioningAuditParams) error {
+	_, err := q.db.Exec(ctx, insertPlatformProvisioningAudit,
+		arg.NetworkID,
+		arg.SiteID,
+		arg.ActorAccountID,
+		arg.ActionKey,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.CorrelationID,
+		arg.AfterJson,
+	)
+	return err
+}
+
+const insertPlatformSiteUpdateAudit = `-- name: InsertPlatformSiteUpdateAudit :exec
+INSERT INTO audit_log (
+    network_id, site_id, actor_account_id, action_key, subject_type,
+    subject_id, correlation_id, before_json, after_json
+)
+VALUES (
+    $1, $2, $3,
+    'site.updated', 'site', $4, $5,
+    $6::JSONB, $7::JSONB
+)
+`
+
+type InsertPlatformSiteUpdateAuditParams struct {
+	NetworkID      *int64  `db:"network_id" json:"network_id"`
+	SiteID         *int64  `db:"site_id" json:"site_id"`
+	ActorAccountID *int64  `db:"actor_account_id" json:"actor_account_id"`
+	SubjectID      *string `db:"subject_id" json:"subject_id"`
+	CorrelationID  string  `db:"correlation_id" json:"correlation_id"`
+	BeforeJson     []byte  `db:"before_json" json:"before_json"`
+	AfterJson      []byte  `db:"after_json" json:"after_json"`
+}
+
+func (q *Queries) InsertPlatformSiteUpdateAudit(ctx context.Context, arg InsertPlatformSiteUpdateAuditParams) error {
+	_, err := q.db.Exec(ctx, insertPlatformSiteUpdateAudit,
+		arg.NetworkID,
+		arg.SiteID,
+		arg.ActorAccountID,
+		arg.SubjectID,
+		arg.CorrelationID,
+		arg.BeforeJson,
+		arg.AfterJson,
+	)
+	return err
+}
+
 const listPlatformNetworks = `-- name: ListPlatformNetworks :many
 WITH site_counts AS (
     SELECT network_id, COUNT(*)::BIGINT AS site_count
@@ -104,6 +454,7 @@ SELECT n.entity_id::TEXT AS id,
        COALESCE(n.primary_site_id, 0)::BIGINT AS primary_site_id,
        COALESCE(primary_site.name, '') AS primary_site_name,
        COALESCE(primary_domain.hostname, '') AS primary_hostname,
+       COALESCE(primary_domain.path_prefix, '/') AS primary_path,
        COALESCE(site_counts.site_count, 0)::BIGINT AS site_count,
        COALESCE(member_counts.active_member_count, 0)::BIGINT AS active_member_count,
        n.created_at,
@@ -138,6 +489,7 @@ type ListPlatformNetworksRow struct {
 	PrimarySiteID     int64              `db:"primary_site_id" json:"primary_site_id"`
 	PrimarySiteName   string             `db:"primary_site_name" json:"primary_site_name"`
 	PrimaryHostname   string             `db:"primary_hostname" json:"primary_hostname"`
+	PrimaryPath       string             `db:"primary_path" json:"primary_path"`
 	SiteCount         int64              `db:"site_count" json:"site_count"`
 	ActiveMemberCount int64              `db:"active_member_count" json:"active_member_count"`
 	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"created_at"`
@@ -164,6 +516,7 @@ func (q *Queries) ListPlatformNetworks(ctx context.Context, arg ListPlatformNetw
 			&i.PrimarySiteID,
 			&i.PrimarySiteName,
 			&i.PrimaryHostname,
+			&i.PrimaryPath,
 			&i.SiteCount,
 			&i.ActiveMemberCount,
 			&i.CreatedAt,
@@ -190,6 +543,7 @@ SELECT s.entity_id::TEXT AS id,
        s.default_locale,
        CASE WHEN n.primary_site_id = s.entity_id THEN 'member' ELSE 'website' END AS site_surface,
        COALESCE(d.hostname, '') AS primary_hostname,
+       COALESCE(d.path_prefix, '/') AS primary_path,
        s.created_at,
        s.updated_at,
        COUNT(*) OVER()::BIGINT AS total_count
@@ -219,6 +573,7 @@ type ListPlatformSitesRow struct {
 	DefaultLocale   string             `db:"default_locale" json:"default_locale"`
 	SiteSurface     string             `db:"site_surface" json:"site_surface"`
 	PrimaryHostname string             `db:"primary_hostname" json:"primary_hostname"`
+	PrimaryPath     string             `db:"primary_path" json:"primary_path"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 	TotalCount      int64              `db:"total_count" json:"total_count"`
@@ -243,9 +598,54 @@ func (q *Queries) ListPlatformSites(ctx context.Context, arg ListPlatformSitesPa
 			&i.DefaultLocale,
 			&i.SiteSurface,
 			&i.PrimaryHostname,
+			&i.PrimaryPath,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.TotalCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSiteRoleAssignmentsForMove = `-- name: ListSiteRoleAssignmentsForMove :many
+SELECT ra.account_id,
+       ra.role_id,
+       ra.expires_at,
+       ra.granted_by_account_id
+FROM role_assignment ra
+JOIN role r ON r.id = ra.role_id
+WHERE r.site_id = $1
+  AND r.scope_type = 'site'
+FOR UPDATE OF ra
+`
+
+type ListSiteRoleAssignmentsForMoveRow struct {
+	AccountID          int64              `db:"account_id" json:"account_id"`
+	RoleID             int64              `db:"role_id" json:"role_id"`
+	ExpiresAt          pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	GrantedByAccountID *int64             `db:"granted_by_account_id" json:"granted_by_account_id"`
+}
+
+func (q *Queries) ListSiteRoleAssignmentsForMove(ctx context.Context, siteID *int64) ([]ListSiteRoleAssignmentsForMoveRow, error) {
+	rows, err := q.db.Query(ctx, listSiteRoleAssignmentsForMove, siteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSiteRoleAssignmentsForMoveRow{}
+	for rows.Next() {
+		var i ListSiteRoleAssignmentsForMoveRow
+		if err := rows.Scan(
+			&i.AccountID,
+			&i.RoleID,
+			&i.ExpiresAt,
+			&i.GrantedByAccountID,
 		); err != nil {
 			return nil, err
 		}
@@ -277,6 +677,54 @@ func (q *Queries) LockNetworkPrimarySite(ctx context.Context, networkID int64) (
 	return i, err
 }
 
+const lockPlatformSiteForUpdate = `-- name: LockPlatformSiteForUpdate :one
+SELECT s.entity_id,
+       s.network_id,
+       s.name,
+       s.slug,
+       s.status,
+       s.default_locale,
+       d.id AS domain_id,
+       d.hostname,
+       d.path_prefix
+FROM site s
+JOIN site_domain d
+  ON d.network_id = s.network_id
+ AND d.site_id = s.entity_id
+ AND d.is_primary
+WHERE s.entity_id = $1
+FOR UPDATE OF s, d
+`
+
+type LockPlatformSiteForUpdateRow struct {
+	EntityID      int64  `db:"entity_id" json:"entity_id"`
+	NetworkID     int64  `db:"network_id" json:"network_id"`
+	Name          string `db:"name" json:"name"`
+	Slug          string `db:"slug" json:"slug"`
+	Status        string `db:"status" json:"status"`
+	DefaultLocale string `db:"default_locale" json:"default_locale"`
+	DomainID      int64  `db:"domain_id" json:"domain_id"`
+	Hostname      string `db:"hostname" json:"hostname"`
+	PathPrefix    string `db:"path_prefix" json:"path_prefix"`
+}
+
+func (q *Queries) LockPlatformSiteForUpdate(ctx context.Context, siteID int64) (LockPlatformSiteForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, lockPlatformSiteForUpdate, siteID)
+	var i LockPlatformSiteForUpdateRow
+	err := row.Scan(
+		&i.EntityID,
+		&i.NetworkID,
+		&i.Name,
+		&i.Slug,
+		&i.Status,
+		&i.DefaultLocale,
+		&i.DomainID,
+		&i.Hostname,
+		&i.PathPrefix,
+	)
+	return i, err
+}
+
 const lockPlatformSiteInNetwork = `-- name: LockPlatformSiteInNetwork :one
 SELECT entity_id
 FROM site
@@ -298,6 +746,72 @@ func (q *Queries) LockPlatformSiteInNetwork(ctx context.Context, arg LockPlatfor
 	return entity_id, err
 }
 
+const movePlatformSiteEntityToNetwork = `-- name: MovePlatformSiteEntityToNetwork :exec
+UPDATE entity
+SET network_id = $1,
+    updated_at = NOW()
+WHERE id = $2
+  AND kind = 'site'
+`
+
+type MovePlatformSiteEntityToNetworkParams struct {
+	NetworkID *int64 `db:"network_id" json:"network_id"`
+	SiteID    int64  `db:"site_id" json:"site_id"`
+}
+
+func (q *Queries) MovePlatformSiteEntityToNetwork(ctx context.Context, arg MovePlatformSiteEntityToNetworkParams) error {
+	_, err := q.db.Exec(ctx, movePlatformSiteEntityToNetwork, arg.NetworkID, arg.SiteID)
+	return err
+}
+
+const movePlatformSiteToNetwork = `-- name: MovePlatformSiteToNetwork :exec
+UPDATE site
+SET network_id = $1,
+    updated_at = NOW()
+WHERE entity_id = $2
+`
+
+type MovePlatformSiteToNetworkParams struct {
+	NetworkID int64 `db:"network_id" json:"network_id"`
+	SiteID    int64 `db:"site_id" json:"site_id"`
+}
+
+func (q *Queries) MovePlatformSiteToNetwork(ctx context.Context, arg MovePlatformSiteToNetworkParams) error {
+	_, err := q.db.Exec(ctx, movePlatformSiteToNetwork, arg.NetworkID, arg.SiteID)
+	return err
+}
+
+const restoreSiteRoleAssignmentAfterMove = `-- name: RestoreSiteRoleAssignmentAfterMove :exec
+INSERT INTO role_assignment (
+    account_id, membership_id, role_id, network_id, expires_at, granted_by_account_id
+)
+VALUES (
+    $1, $2, $3,
+    $4, $5, $6
+)
+`
+
+type RestoreSiteRoleAssignmentAfterMoveParams struct {
+	AccountID          int64              `db:"account_id" json:"account_id"`
+	MembershipID       *int64             `db:"membership_id" json:"membership_id"`
+	RoleID             int64              `db:"role_id" json:"role_id"`
+	NetworkID          *int64             `db:"network_id" json:"network_id"`
+	ExpiresAt          pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	GrantedByAccountID *int64             `db:"granted_by_account_id" json:"granted_by_account_id"`
+}
+
+func (q *Queries) RestoreSiteRoleAssignmentAfterMove(ctx context.Context, arg RestoreSiteRoleAssignmentAfterMoveParams) error {
+	_, err := q.db.Exec(ctx, restoreSiteRoleAssignmentAfterMove,
+		arg.AccountID,
+		arg.MembershipID,
+		arg.RoleID,
+		arg.NetworkID,
+		arg.ExpiresAt,
+		arg.GrantedByAccountID,
+	)
+	return err
+}
+
 const setNetworkPrimarySite = `-- name: SetNetworkPrimarySite :exec
 UPDATE network
 SET primary_site_id = $1::BIGINT,
@@ -312,5 +826,54 @@ type SetNetworkPrimarySiteParams struct {
 
 func (q *Queries) SetNetworkPrimarySite(ctx context.Context, arg SetNetworkPrimarySiteParams) error {
 	_, err := q.db.Exec(ctx, setNetworkPrimarySite, arg.PrimarySiteID, arg.NetworkID)
+	return err
+}
+
+const updatePlatformSite = `-- name: UpdatePlatformSite :exec
+UPDATE site
+SET name = $1,
+    slug = $2,
+    status = $3,
+    default_locale = $4,
+    updated_at = NOW()
+WHERE entity_id = $5
+`
+
+type UpdatePlatformSiteParams struct {
+	Name          string `db:"name" json:"name"`
+	Slug          string `db:"slug" json:"slug"`
+	Status        string `db:"status" json:"status"`
+	DefaultLocale string `db:"default_locale" json:"default_locale"`
+	SiteID        int64  `db:"site_id" json:"site_id"`
+}
+
+func (q *Queries) UpdatePlatformSite(ctx context.Context, arg UpdatePlatformSiteParams) error {
+	_, err := q.db.Exec(ctx, updatePlatformSite,
+		arg.Name,
+		arg.Slug,
+		arg.Status,
+		arg.DefaultLocale,
+		arg.SiteID,
+	)
+	return err
+}
+
+const updatePlatformSiteAddress = `-- name: UpdatePlatformSiteAddress :exec
+UPDATE site_domain
+SET hostname = $1,
+    path_prefix = $2,
+    status = 'active',
+    verified_at = NOW()
+WHERE id = $3
+`
+
+type UpdatePlatformSiteAddressParams struct {
+	Hostname   string `db:"hostname" json:"hostname"`
+	PathPrefix string `db:"path_prefix" json:"path_prefix"`
+	DomainID   int64  `db:"domain_id" json:"domain_id"`
+}
+
+func (q *Queries) UpdatePlatformSiteAddress(ctx context.Context, arg UpdatePlatformSiteAddressParams) error {
+	_, err := q.db.Exec(ctx, updatePlatformSiteAddress, arg.Hostname, arg.PathPrefix, arg.DomainID)
 	return err
 }

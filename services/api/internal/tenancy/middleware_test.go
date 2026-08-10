@@ -2,6 +2,7 @@ package tenancy
 
 import (
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -18,6 +19,30 @@ func TestNormalizeHost(t *testing.T) {
 		if got := NormalizeHost(input); got != want {
 			t.Fatalf("NormalizeHost(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestNormalizePath(t *testing.T) {
+	tests := map[string]string{
+		"":                          "/",
+		"/":                         "/",
+		"alumni":                    "/alumni",
+		"//school///alumni/":        "/school/alumni",
+		"/school/alumni?preview=1":  "/school/alumni",
+		"/school/alumni#leadership": "/school/alumni",
+	}
+	for input, want := range tests {
+		if got := NormalizePath(input); got != want {
+			t.Fatalf("NormalizePath(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestCandidatePathPrefixes(t *testing.T) {
+	want := []string{"/", "/schools", "/schools/textile", "/schools/textile/admin"}
+	got := candidatePathPrefixes("/schools/textile/admin")
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("candidatePathPrefixes() = %#v, want %#v", got, want)
 	}
 }
 

@@ -42,11 +42,10 @@ stale_after: 2026-11-08
 │       │   ├── authz/                  # Principal, capabilities, middleware
 │       │   ├── content/                # Posts and post events
 │       │   ├── dbgen/                  # Generated sqlc query contracts
-│       │   ├── domains/                # Platform site_domain administration
 │       │   ├── identity/               # Networks, sites, accounts, memberships, spaces
 │       │   ├── observability/          # OpenTelemetry wiring
 │       │   ├── outbox/                 # Durable outbox worker + producer helper
-│       │   ├── platformdb/             # Read-only platform database report
+│       │   ├── platformdb/             # Platform database report, table browser, audited SQL console
 │       │   ├── profiles/               # Profile schema drafts, resolution, member values
 │       │   ├── search/                 # search_document projection handlers
 │       │   ├── tenancy/                # Hostname resolution, tenant transactions, CORS

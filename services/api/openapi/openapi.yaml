@@ -109,6 +109,40 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AuthSession'}
+  /api/v1/auth/sso/ticket:
+    post:
+      tags: [auth]
+      operationId: issueSsoTicket
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoTicketInput'}
+      responses:
+        '200':
+          description: Short-lived, single-use handoff for an active Site origin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SsoTicketResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/auth/sso/exchange:
+    post:
+      tags: [auth]
+      operationId: exchangeSsoTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoExchangeInput'}
+      responses:
+        '200':
+          description: Central account session issued for the destination Site domain.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerifyOtpResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /api/v1/auth/logout:
     post:
       tags: [auth]
@@ -315,86 +349,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /api/v1/domains:
-    get:
-      tags: [admin]
-      operationId: listDomains
-      security: [{bearerAuth: []}]
-      responses:
-        '200':
-          description: All site domains (Platform scope).
-          content:
-            application/json:
-              schema: {type: array, items: {$ref: '#/components/schemas/Domain'}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [admin]
-      operationId: createDomain
-      security: [{bearerAuth: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/DomainInput'}
-      responses:
-        '201':
-          description: Created domain.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Domain'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /api/v1/domains/sites:
-    get:
-      tags: [admin]
-      operationId: listDomainSites
-      security: [{bearerAuth: []}]
-      responses:
-        '200':
-          description: All Sites across tenants for domain assignment dropdowns.
-          content:
-            application/json:
-              schema: {type: array, items: {$ref: '#/components/schemas/TenantSite'}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /api/v1/domains/{id}:
-    put:
-      tags: [admin]
-      operationId: updateDomain
-      security: [{bearerAuth: []}]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: {type: string}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/DomainUpdate'}
-      responses:
-        '200':
-          description: Updated domain.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Domain'}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '404': {$ref: '#/components/responses/NotFound'}
-    delete:
-      tags: [admin]
-      operationId: deleteDomain
-      security: [{bearerAuth: []}]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: {type: string}
-      responses:
-        '204':
-          description: Domain deleted.
-        '404': {$ref: '#/components/responses/NotFound'}
   /api/v1/admin/context:
     get:
       tags: [admin]
@@ -437,6 +391,25 @@ paths:
               schema: {$ref: '#/components/schemas/PlatformNetworkPage'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [admin]
+      operationId: createPlatformNetwork
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePlatformNetwork'}
+      responses:
+        '201':
+          description: Network created with its administrator assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformResourceResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/admin/platform/sites:
     get:
       tags: [admin]
@@ -453,6 +426,48 @@ paths:
               schema: {$ref: '#/components/schemas/PlatformSitePage'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [admin]
+      operationId: createPlatformSite
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePlatformSite'}
+      responses:
+        '201':
+          description: Site, primary address, and administrator assignment created atomically.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformResourceResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/admin/platform/sites/{siteId}:
+    patch:
+      tags: [admin]
+      operationId: updatePlatformSite
+      security: [{bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/SiteId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePlatformSite'}
+      responses:
+        '200':
+          description: Site and its primary address updated atomically.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformResourceResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/admin/platform/networks/{networkId}/primary-site:
     patch:
       tags: [admin]
@@ -505,6 +520,48 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PlatformDatabaseReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /api/v1/admin/platform/database/tables/{table}:
+    get:
+      tags: [admin]
+      operationId: getPlatformDatabaseTable
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: table
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[a-z_][a-z0-9_]*$'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Bounded rows and structure for one public application table.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DatabaseTableData'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/ServiceUnavailable'}
+  /api/v1/admin/platform/database/query:
+    post:
+      tags: [admin]
+      operationId: executePlatformDatabaseQuery
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DatabaseQueryInput'}
+      responses:
+        '200':
+          description: Bounded SQL result with an audited execution identifier.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DatabaseQueryResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '503': {$ref: '#/components/responses/ServiceUnavailable'}
@@ -934,7 +991,7 @@ components:
       additionalProperties: false
     TenantContext:
       type: object
-      required: [network_id, tenant_name, site_id, site_name, domain, scope, surface]
+      required: [network_id, tenant_name, site_id, site_name, domain, path_prefix, scope, surface]
       properties:
         network_id: {type: string}
         tenant_name: {type: string}
@@ -942,6 +999,7 @@ components:
         site_name: {type: string}
         account_id: {type: string}
         domain: {type: string}
+        path_prefix: {type: string}
         scope: {type: string, enum: [platform, network, site]}
         surface: {type: string, enum: [member, website]}
       additionalProperties: false
@@ -968,11 +1026,10 @@ components:
       additionalProperties: false
     PlatformDatabaseReport:
       type: object
-      required: [postgres_version, database_name, database_size_bytes, collected_at, connections, objects, migrations, rls]
+      required: [postgres_version, database_name, collected_at, connections, objects, migrations, rls]
       properties:
         postgres_version: {type: string}
         database_name: {type: string}
-        database_size_bytes: {type: integer, format: int64, minimum: 0}
         collected_at: {type: string, format: date-time}
         connections: {$ref: '#/components/schemas/DatabaseConnections'}
         objects: {$ref: '#/components/schemas/DatabaseObjects'}
@@ -1034,6 +1091,56 @@ components:
         estimated_rows: {type: integer, format: int64, minimum: 0}
         estimated_bytes: {type: integer, format: int64, minimum: 0}
       additionalProperties: false
+    DatabaseTableColumn:
+      type: object
+      required: [name, data_type, nullable, primary_key]
+      properties:
+        name: {type: string}
+        data_type: {type: string}
+        nullable: {type: boolean}
+        primary_key: {type: boolean}
+        default: {type: string}
+      additionalProperties: false
+    DatabaseTablePage:
+      type: object
+      required: [limit, offset, estimated_total, has_more]
+      properties:
+        limit: {type: integer, minimum: 1, maximum: 500}
+        offset: {type: integer, minimum: 0}
+        estimated_total: {type: integer, format: int64}
+        has_more: {type: boolean}
+      additionalProperties: false
+    DatabaseTableData:
+      type: object
+      required: [table_name, columns, rows, page]
+      properties:
+        table_name: {type: string}
+        columns: {type: array, items: {$ref: '#/components/schemas/DatabaseTableColumn'}}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+        page: {$ref: '#/components/schemas/DatabaseTablePage'}
+      additionalProperties: false
+    DatabaseQueryInput:
+      type: object
+      required: [sql]
+      properties:
+        sql: {type: string, minLength: 1, maxLength: 102400}
+      additionalProperties: false
+    DatabaseQueryResult:
+      type: object
+      required: [columns, rows, row_count, command, duration_ms, truncated, execution_id]
+      properties:
+        columns: {type: array, items: {type: string}}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+        row_count: {type: integer, minimum: 0, maximum: 500}
+        command: {type: string}
+        duration_ms: {type: integer, format: int64, minimum: 0}
+        truncated: {type: boolean}
+        execution_id: {type: string}
+      additionalProperties: false
     PageInfo:
       type: object
       required: [limit, offset, total]
@@ -1066,6 +1173,8 @@ components:
         primary_site_id: {type: string}
         primary_site_name: {type: string}
         primary_hostname: {type: string}
+        primary_path: {type: string}
+        primary_address: {type: string}
         site_count: {type: integer, format: int64, minimum: 0}
         active_member_count: {type: integer, format: int64, minimum: 0}
         created_at: {type: string, format: date-time}
@@ -1091,6 +1200,8 @@ components:
         default_locale: {type: string}
         surface: {type: string, enum: [member, website]}
         primary_hostname: {type: string}
+        primary_path: {type: string}
+        site_address: {type: string}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
       additionalProperties: false
@@ -1100,6 +1211,48 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PlatformSite'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+      additionalProperties: false
+    CreatePlatformNetwork:
+      type: object
+      required: [name, slug, admin_email]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 100}
+        admin_email: {type: string, format: email, maxLength: 255}
+        default_locale: {type: string, default: en, maxLength: 20}
+        default_timezone: {type: string, default: UTC, maxLength: 64}
+        correlation_id: {type: string}
+      additionalProperties: false
+    CreatePlatformSite:
+      type: object
+      required: [network_id, name, slug, site_address, admin_email]
+      properties:
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 100}
+        site_address: {type: string, minLength: 1, maxLength: 2300}
+        admin_email: {type: string, format: email, maxLength: 255}
+        default_locale: {type: string, default: en, maxLength: 20}
+        make_primary: {type: boolean, default: false}
+        correlation_id: {type: string}
+      additionalProperties: false
+    UpdatePlatformSite:
+      type: object
+      required: [network_id, name, slug, site_address, status]
+      properties:
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 100}
+        site_address: {type: string, minLength: 1, maxLength: 2300}
+        status: {type: string, enum: [active, suspended]}
+        default_locale: {type: string, default: en, maxLength: 20}
+        correlation_id: {type: string}
+      additionalProperties: false
+    PlatformResourceResult:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
       additionalProperties: false
     PrimarySiteInput:
       type: object
@@ -1281,8 +1434,7 @@ components:
       properties:
         access_token: {type: string}
         account: {$ref: '#/components/schemas/AuthAccount'}
-        scope: {type: string, enum: [platform, network]}
-        network_id: {type: string}
+        scope: {type: string, enum: [account]}
         expires_at: {type: string, format: date-time}
       additionalProperties: false
     AuthSession:
@@ -1292,7 +1444,25 @@ components:
         authenticated: {type: boolean}
         account: {$ref: '#/components/schemas/AuthAccount'}
         scope: {type: string}
-        network_id: {type: string}
+        expires_at: {type: string, format: date-time}
+      additionalProperties: false
+    SsoTicketInput:
+      type: object
+      required: [target_origin]
+      properties:
+        target_origin: {type: string, format: uri}
+      additionalProperties: false
+    SsoExchangeInput:
+      type: object
+      required: [ticket]
+      properties:
+        ticket: {type: string, minLength: 43, maxLength: 512}
+      additionalProperties: false
+    SsoTicketResult:
+      type: object
+      required: [ticket, expires_at]
+      properties:
+        ticket: {type: string}
         expires_at: {type: string, format: date-time}
       additionalProperties: false
     Network:
@@ -1422,38 +1592,6 @@ components:
         form_post_id: {type: string}
         status: {type: string}
         created_at: {type: string}
-      additionalProperties: false
-    Domain:
-      type: object
-      required: [id, site_id, hostname, status, is_primary, verified_at, created_at, site_name, network_id, network_name]
-      properties:
-        id: {type: string}
-        site_id: {type: string}
-        hostname: {type: string}
-        status: {type: string}
-        is_primary: {type: boolean}
-        verified_at: {type: string}
-        created_at: {type: string}
-        site_name: {type: string}
-        network_id: {type: string}
-        network_name: {type: string}
-      additionalProperties: false
-    DomainInput:
-      type: object
-      required: [hostname, site_id, status, is_primary]
-      properties:
-        hostname: {type: string}
-        site_id: {type: string}
-        status: {type: string}
-        is_primary: {type: boolean}
-      additionalProperties: false
-    DomainUpdate:
-      type: object
-      required: [hostname, status, is_primary]
-      properties:
-        hostname: {type: string}
-        status: {type: string}
-        is_primary: {type: boolean}
       additionalProperties: false
     MemberProfileField:
       type: object

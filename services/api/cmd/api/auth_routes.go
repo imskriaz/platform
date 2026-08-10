@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"net"
 	"strings"
 	"time"
 
@@ -12,10 +11,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-// registerAuthRoutes exposes the passwordless email OTP sign-in flow. Browser
-// clients receive the session token in an HttpOnly cookie scoped to the
-// network's registrable domain, so one sign-in covers every site of a network
-// (e.g. myn.tecnaa.org and new.tecnaa.org share .tecnaa.org).
+// registerAuthRoutes exposes the central passwordless sign-in and the
+// single-use handoff that establishes a first-party session on each Site host.
 func registerAuthRoutes(app *fiber.App, svc *authn.Service) {
 	app.Post("/api/v1/auth/otp/request", func(c fiber.Ctx) error {
 		tenant := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
@@ -42,6 +39,38 @@ func registerAuthRoutes(app *fiber.App, svc *authn.Service) {
 			return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_payload", "message": "invalid payload"}})
 		}
 		result, err := svc.VerifyOTP(c.Context(), tenant, req.Email, req.Code, c.IP(), c.Get(fiber.HeaderUserAgent))
+		if err != nil {
+			return writeAuthnError(c, err)
+		}
+		setSessionCookie(c, result.Token, result.ExpiresAt)
+		return c.JSON(result)
+	})
+
+	app.Post("/api/v1/auth/sso/ticket", authz.RequireAuthenticated(), func(c fiber.Ctx) error {
+		tenant := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		principal, _ := authz.PrincipalFromContext(c)
+		var req struct {
+			TargetOrigin string `json:"target_origin"`
+		}
+		if err := c.Bind().Body(&req); err != nil {
+			return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_payload", "message": "invalid payload"}})
+		}
+		result, err := svc.IssueSSOTicket(c.Context(), tenant, principal.AccountID, req.TargetOrigin)
+		if err != nil {
+			return writeAuthnError(c, err)
+		}
+		return c.JSON(result)
+	})
+
+	app.Post("/api/v1/auth/sso/exchange", func(c fiber.Ctx) error {
+		tenant := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		var req struct {
+			Ticket string `json:"ticket"`
+		}
+		if err := c.Bind().Body(&req); err != nil {
+			return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_payload", "message": "invalid payload"}})
+		}
+		result, err := svc.ExchangeSSOTicket(c.Context(), tenant, req.Ticket, c.IP(), c.Get(fiber.HeaderUserAgent))
 		if err != nil {
 			return writeAuthnError(c, err)
 		}
@@ -86,7 +115,6 @@ func setSessionCookie(c fiber.Ctx, token string, expires time.Time) {
 		Name:     authz.SessionCookieName,
 		Value:    token,
 		Path:     "/",
-		Domain:   sessionCookieDomain(c.Hostname()),
 		Expires:  expires,
 		HTTPOnly: true,
 		Secure:   requestIsHTTPS(c),
@@ -99,27 +127,11 @@ func clearSessionCookie(c fiber.Ctx) {
 		Name:     authz.SessionCookieName,
 		Value:    "",
 		Path:     "/",
-		Domain:   sessionCookieDomain(c.Hostname()),
 		Expires:  time.Now().Add(-time.Hour),
 		HTTPOnly: true,
 		Secure:   requestIsHTTPS(c),
 		SameSite: fiber.CookieSameSiteLaxMode,
 	})
-}
-
-// sessionCookieDomain scopes the cookie to the registrable domain (last two
-// labels) so every site of a network shares the sign-in. Single-label hosts
-// (localhost, IPs) get a host-only cookie.
-func sessionCookieDomain(host string) string {
-	host = tenancy.NormalizeHost(host)
-	if host == "" || net.ParseIP(host) != nil {
-		return ""
-	}
-	parts := strings.Split(host, ".")
-	if len(parts) < 2 {
-		return ""
-	}
-	return "." + strings.Join(parts[len(parts)-2:], ".")
 }
 
 func requestIsHTTPS(c fiber.Ctx) bool {
@@ -140,6 +152,10 @@ func writeAuthnError(c fiber.Ctx, err error) error {
 		return c.Status(401).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_code", "message": authn.ErrInvalidCode.Error()}})
 	case errors.Is(err, authn.ErrTooManyAttempts):
 		return c.Status(429).JSON(fiber.Map{"error": fiber.Map{"code": "too_many_attempts", "message": authn.ErrTooManyAttempts.Error()}})
+	case errors.Is(err, authn.ErrInvalidSSOTarget):
+		return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_sso_target", "message": authn.ErrInvalidSSOTarget.Error()}})
+	case errors.Is(err, authn.ErrInvalidSSOTicket):
+		return c.Status(401).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_sso_ticket", "message": authn.ErrInvalidSSOTicket.Error()}})
 	default:
 		return c.Status(503).JSON(fiber.Map{"error": fiber.Map{"code": "authentication_unavailable", "message": "Authentication is temporarily unavailable."}})
 	}

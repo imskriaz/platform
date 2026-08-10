@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"net/url"
 	"strings"
 	"time"
 
@@ -27,12 +28,15 @@ const (
 	otpTTL         = 10 * time.Minute
 	otpMaxAttempts = 5
 	sessionTTL     = 7 * 24 * time.Hour
+	ssoTicketTTL   = 60 * time.Second
 )
 
 var (
-	ErrUnknownAccount  = errors.New("no active account for this email on this network")
-	ErrInvalidCode     = errors.New("the sign-in code is invalid or expired")
-	ErrTooManyAttempts = errors.New("too many invalid attempts; request a new code")
+	ErrUnknownAccount   = errors.New("no active account exists for this email")
+	ErrInvalidCode      = errors.New("the sign-in code is invalid or expired")
+	ErrTooManyAttempts  = errors.New("too many invalid attempts; request a new code")
+	ErrInvalidSSOTarget = errors.New("the SSO destination is not an active Site origin")
+	ErrInvalidSSOTicket = errors.New("the SSO ticket is invalid, expired, or already used")
 )
 
 type Service struct {
@@ -63,7 +67,6 @@ type VerifyResult struct {
 	Token     string      `json:"access_token"`
 	Account   AccountInfo `json:"account"`
 	Scope     string      `json:"scope"`
-	NetworkID string      `json:"network_id,omitempty"`
 	ExpiresAt time.Time   `json:"expires_at"`
 }
 
@@ -71,8 +74,12 @@ type SessionInfo struct {
 	Authenticated bool         `json:"authenticated"`
 	Account       *AccountInfo `json:"account,omitempty"`
 	Scope         string       `json:"scope,omitempty"`
-	NetworkID     string       `json:"network_id,omitempty"`
 	ExpiresAt     *time.Time   `json:"expires_at,omitempty"`
+}
+
+type SSOTicketResult struct {
+	Ticket    string    `json:"ticket"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type identityRow struct {
@@ -97,6 +104,14 @@ func hashCode(code string) string {
 	return hex.EncodeToString(digest[:])
 }
 
+func generateToken() (string, error) {
+	value := make([]byte, 32)
+	if _, err := rand.Read(value); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(value), nil
+}
+
 // findIdentity resolves an email to its active account via user_identity.
 // When the account's canonical email has no identity row yet (older seeds),
 // the row is provisioned unverified; a successful OTP verification marks it.
@@ -104,7 +119,7 @@ func hashCode(code string) string {
 func findIdentity(ctx context.Context, tx pgx.Tx, email string) (identityRow, error) {
 	var row identityRow
 	err := tx.QueryRow(ctx, `
-		SELECT i.id::text, a.entity_id::text, a.display_name, COALESCE(a.email, ''), a.username
+		SELECT i.id::text, a.entity_id::text, a.display_name, COALESCE(a.email, ''), COALESCE(a.username, '')
 		FROM user_identity i
 		JOIN account a ON a.entity_id = i.account_id
 		WHERE i.identity_type = 'email' AND i.identifier = $1 AND a.status = 'active'`,
@@ -116,7 +131,7 @@ func findIdentity(ctx context.Context, tx pgx.Tx, email string) (identityRow, er
 		return identityRow{}, err
 	}
 	err = tx.QueryRow(ctx, `
-		SELECT entity_id::text, display_name, COALESCE(email, ''), username
+		SELECT entity_id::text, display_name, COALESCE(email, ''), COALESCE(username, '')
 		FROM account WHERE email = $1 AND status = 'active'`,
 		email).Scan(&row.account.ID, &row.account.DisplayName, &row.account.Email, &row.account.Username)
 	if err != nil {
@@ -145,30 +160,6 @@ func markIdentityVerified(ctx context.Context, tx pgx.Tx, identityID string) err
 		UPDATE user_identity SET is_verified = TRUE, verified_at = NOW()
 		WHERE id = $1::bigint AND is_verified = FALSE`, identityID)
 	return err
-}
-
-func hasPlatformRole(ctx context.Context, tx pgx.Tx, accountID string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM role_assignment ra
-			JOIN role r ON r.id = ra.role_id AND r.scope_type = 'platform'
-			WHERE ra.account_id = $1::bigint
-			  AND ra.membership_id IS NULL
-			  AND ra.assigned_at <= NOW()
-			  AND (ra.expires_at IS NULL OR ra.expires_at > NOW())
-		)`, accountID).Scan(&ok)
-	return ok, err
-}
-
-func hasMembership(ctx context.Context, tx pgx.Tx, accountID, networkID string) (bool, error) {
-	var ok bool
-	err := tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM membership m
-			WHERE m.account_id = $1::bigint AND m.network_id = $2::bigint AND m.status = 'active'
-		)`, accountID, networkID).Scan(&ok)
-	return ok, err
 }
 
 // beginAuthTx opens the trusted authentication transaction: tenant scope is set
@@ -205,18 +196,6 @@ func (s *Service) RequestOTP(ctx context.Context, tenant tenancy.TenantContext, 
 		}
 		return OTPRequestResult{}, err
 	}
-	platformAdmin, err := hasPlatformRole(ctx, tx, identity.account.ID)
-	if err != nil {
-		return OTPRequestResult{}, err
-	}
-	member, err := hasMembership(ctx, tx, identity.account.ID, tenant.NetworkID)
-	if err != nil {
-		return OTPRequestResult{}, err
-	}
-	if !platformAdmin && !member {
-		return OTPRequestResult{}, ErrUnknownAccount
-	}
-
 	code, err := generateOTP()
 	if err != nil {
 		return OTPRequestResult{}, err
@@ -294,47 +273,20 @@ func (s *Service) VerifyOTP(ctx context.Context, tenant tenancy.TenantContext, e
 		return VerifyResult{}, err
 	}
 
-	platformAdmin, err := hasPlatformRole(ctx, tx, identity.account.ID)
+	token, err := generateToken()
 	if err != nil {
 		return VerifyResult{}, err
 	}
-	// A Platform role is the explicit authority for a Platform session. The
-	// hostname only resolves the current Site; it must not restrict where a
-	// Platform administrator can authenticate.
-	platformScope := platformAdmin
-	if !platformScope {
-		member, err := hasMembership(ctx, tx, identity.account.ID, tenant.NetworkID)
-		if err != nil {
-			return VerifyResult{}, err
-		}
-		if !member {
-			return VerifyResult{}, ErrUnknownAccount
-		}
-	}
-
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
-		return VerifyResult{}, err
-	}
-	token := base64.RawURLEncoding.EncodeToString(tokenBytes)
 	expiresAt := time.Now().Add(sessionTTL)
 
 	if _, err := tx.Exec(ctx, `SELECT set_config('app.account_id', $1, true)`, identity.account.ID); err != nil {
 		return VerifyResult{}, err
 	}
-	if platformScope {
-		_, err = tx.Exec(ctx, `
-			INSERT INTO auth_session
-				(account_id, network_id, site_id, scope_type, access_token_hash, token_prefix, ip_address, user_agent, expires_at)
-			VALUES ($1::bigint, NULL, NULL, 'platform', $2, $3, $4, $5, $6)`,
-			identity.account.ID, authz.HashAccessToken(token), token[:8], ip, userAgent, expiresAt)
-	} else {
-		_, err = tx.Exec(ctx, `
-			INSERT INTO auth_session
-				(account_id, network_id, site_id, scope_type, access_token_hash, token_prefix, ip_address, user_agent, expires_at)
-			VALUES ($1::bigint, $2::bigint, NULL, 'network', $3, $4, $5, $6, $7)`,
-			identity.account.ID, tenant.NetworkID, authz.HashAccessToken(token), token[:8], ip, userAgent, expiresAt)
-	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO auth_session
+			(account_id, network_id, site_id, scope_type, access_token_hash, token_prefix, ip_address, user_agent, expires_at)
+		VALUES ($1::bigint, NULL, NULL, 'account', $2, $3, $4, $5, $6)`,
+		identity.account.ID, authz.HashAccessToken(token), token[:8], ip, userAgent, expiresAt)
 	if err != nil {
 		return VerifyResult{}, err
 	}
@@ -348,15 +300,110 @@ func (s *Service) VerifyOTP(ctx context.Context, tenant tenancy.TenantContext, e
 	result := VerifyResult{
 		Token:     token,
 		Account:   identity.account,
+		Scope:     "account",
 		ExpiresAt: expiresAt,
 	}
-	if platformScope {
-		result.Scope = "platform"
-	} else {
-		result.Scope = "network"
-		result.NetworkID = tenant.NetworkID
-	}
 	return result, nil
+}
+
+func (s *Service) IssueSSOTicket(ctx context.Context, tenant tenancy.TenantContext, accountID, targetOrigin string) (SSOTicketResult, error) {
+	target, err := url.Parse(strings.TrimSpace(targetOrigin))
+	if err != nil || target.Host == "" || target.User != nil || target.Port() != "" || (target.Scheme != "https" && target.Scheme != "http") ||
+		target.Path != "" && target.Path != "/" || target.RawQuery != "" || target.Fragment != "" {
+		return SSOTicketResult{}, ErrInvalidSSOTarget
+	}
+	host := tenancy.NormalizeHost(target.Hostname())
+	if target.Scheme == "http" && host != "localhost" && host != "127.0.0.1" {
+		return SSOTicketResult{}, ErrInvalidSSOTarget
+	}
+	active, err := tenancy.ActiveSiteHostname(ctx, s.pool, host)
+	if err != nil {
+		return SSOTicketResult{}, err
+	}
+	if !active {
+		return SSOTicketResult{}, ErrInvalidSSOTarget
+	}
+	parsedAccountID := strings.TrimSpace(accountID)
+	if parsedAccountID == "" {
+		return SSOTicketResult{}, ErrInvalidSSOTarget
+	}
+	ticket, err := generateToken()
+	if err != nil {
+		return SSOTicketResult{}, err
+	}
+	expiresAt := time.Now().Add(ssoTicketTTL)
+	tx, err := s.beginAuthTx(ctx, tenant)
+	if err != nil {
+		return SSOTicketResult{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO auth_sso_ticket (account_id, token_hash, target_hostname, expires_at)
+		VALUES ($1::bigint, $2, $3, $4)`, parsedAccountID, authz.HashAccessToken(ticket), host, expiresAt); err != nil {
+		return SSOTicketResult{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return SSOTicketResult{}, err
+	}
+	return SSOTicketResult{Ticket: ticket, ExpiresAt: expiresAt}, nil
+}
+
+func (s *Service) ExchangeSSOTicket(ctx context.Context, tenant tenancy.TenantContext, ticket, ip, userAgent string) (VerifyResult, error) {
+	ticket = strings.TrimSpace(ticket)
+	if _, present, err := authz.ParseBearerHeader("Bearer " + ticket); err != nil || !present {
+		return VerifyResult{}, ErrInvalidSSOTicket
+	}
+	tx, err := s.beginAuthTx(ctx, tenant)
+	if err != nil {
+		return VerifyResult{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var ticketID, accountID string
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, account_id::text
+		FROM auth_sso_ticket
+		WHERE token_hash = $1
+		  AND target_hostname = $2
+		  AND consumed_at IS NULL
+		  AND expires_at > NOW()
+		FOR UPDATE`, authz.HashAccessToken(ticket), tenancy.NormalizeHost(tenant.Domain)).Scan(&ticketID, &accountID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return VerifyResult{}, ErrInvalidSSOTicket
+		}
+		return VerifyResult{}, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE auth_sso_ticket SET consumed_at = NOW() WHERE id = $1::bigint`, ticketID); err != nil {
+		return VerifyResult{}, err
+	}
+	var account AccountInfo
+	if err := tx.QueryRow(ctx, `
+		SELECT entity_id::text, display_name, COALESCE(email, ''), COALESCE(username, '')
+		FROM account WHERE entity_id = $1::bigint AND status = 'active'`, accountID).Scan(
+		&account.ID, &account.DisplayName, &account.Email, &account.Username,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return VerifyResult{}, ErrInvalidSSOTicket
+		}
+		return VerifyResult{}, err
+	}
+	sessionToken, err := generateToken()
+	if err != nil {
+		return VerifyResult{}, err
+	}
+	expiresAt := time.Now().Add(sessionTTL)
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO auth_session
+			(account_id, network_id, site_id, scope_type, access_token_hash, token_prefix, ip_address, user_agent, expires_at)
+		VALUES ($1::bigint, NULL, NULL, 'account', $2, $3, $4, $5, $6)`,
+		accountID, authz.HashAccessToken(sessionToken), sessionToken[:8], ip, userAgent, expiresAt); err != nil {
+		return VerifyResult{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return VerifyResult{}, err
+	}
+	return VerifyResult{Token: sessionToken, Account: account, Scope: "account", ExpiresAt: expiresAt}, nil
 }
 
 func (s *Service) CurrentSession(ctx context.Context, tenant tenancy.TenantContext, token string) (SessionInfo, error) {
@@ -364,7 +411,7 @@ func (s *Service) CurrentSession(ctx context.Context, tenant tenancy.TenantConte
 	if err != nil {
 		return SessionInfo{Authenticated: false}, nil
 	}
-	info := SessionInfo{Authenticated: true, Scope: string(principal.SessionScope), NetworkID: principal.SessionNetworkID}
+	info := SessionInfo{Authenticated: true, Scope: string(principal.SessionScope)}
 	tx, err := s.beginAuthTx(ctx, tenant)
 	if err != nil {
 		return SessionInfo{}, err

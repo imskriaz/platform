@@ -29,4 +29,7 @@ func TestRequestedHeadersAllowed(t *testing.T) {
 	if requestedHeadersAllowed("Content-Type, X-Tenant-Domain") {
 		t.Fatal("tenant-selection header must not be CORS allowed")
 	}
+	if !requestedHeadersAllowed("X-AlumniCommons-Site-Path") {
+		t.Fatal("site request path header must be allowed")
+	}
 }

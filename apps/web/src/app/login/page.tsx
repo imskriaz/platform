@@ -1,10 +1,11 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { Button } from '@alumnicommons/ui';
-import { useApiInfo, useRequestOtp, useVerifyOtp } from '@alumnicommons/api-client';
+import { useApiInfo, useAuthSession, useExchangeSsoTicket, useIssueSsoTicket, useRequestOtp, useVerifyOtp } from '@alumnicommons/api-client';
+import { useSiteHref } from '@/components/SitePathProvider';
 
 export default function LoginPage() {
   return (
@@ -16,16 +17,47 @@ export default function LoginPage() {
 
 function LoginForm() {
   const router = useRouter();
+  const siteHref = useSiteHref();
   const params = useSearchParams();
-  const next = params.get('next') || '/';
+  const next = safeNext(params.get('next'));
+  const returnTo = safeReturnTo(params.get('return_to'));
+  const ssoTicket = params.get('sso_ticket');
   const info = useApiInfo();
+  const session = useAuthSession({ enabled: Boolean(returnTo) && !ssoTicket });
   const requestOtp = useRequestOtp();
   const verifyOtp = useVerifyOtp();
+  const issueSsoTicket = useIssueSsoTicket();
+  const exchangeSsoTicket = useExchangeSsoTicket();
+  const ssoStarted = useRef(false);
 
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [devCode, setDevCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!ssoTicket || ssoStarted.current) return;
+    ssoStarted.current = true;
+    exchangeSsoTicket.mutate({ ticket: ssoTicket }, {
+      onSuccess: () => {
+        router.replace(siteHref(next));
+        router.refresh();
+      },
+    });
+  }, [exchangeSsoTicket, next, router, siteHref, ssoTicket]);
+
+  useEffect(() => {
+    if (!returnTo || ssoTicket || !session.data?.authenticated || ssoStarted.current) return;
+    ssoStarted.current = true;
+    issueSsoTicket.mutate({ target_origin: new URL(returnTo).origin }, {
+      onSuccess: ({ ticket }) => {
+        const destination = new URL(returnTo);
+        destination.searchParams.set('sso_ticket', ticket);
+        window.location.replace(destination.toString());
+      },
+      onError: () => { ssoStarted.current = false; },
+    });
+  }, [issueSsoTicket, returnTo, session.data?.authenticated, ssoTicket]);
 
   const siteName = info.data?.site_name;
   const tenantName = info.data?.tenant_name;
@@ -46,14 +78,19 @@ function LoginForm() {
       { email, code },
       {
         onSuccess: () => {
-          router.push(next);
-          router.refresh();
+          if (!returnTo) {
+            router.replace(siteHref(next));
+            router.refresh();
+          }
         },
       },
     );
   };
 
-  const error = requestOtp.error?.message ?? verifyOtp.error?.message;
+  const error = requestOtp.error?.message ?? verifyOtp.error?.message ?? issueSsoTicket.error?.message ?? exchangeSsoTicket.error?.message;
+
+  if (ssoTicket && !exchangeSsoTicket.error) return null;
+  if (returnTo && (session.isLoading || session.data?.authenticated) && !issueSsoTicket.error) return null;
 
   return (
     <div className="grid min-h-screen place-items-center bg-slate-100 p-6">
@@ -140,4 +177,19 @@ function LoginForm() {
       </div>
     </div>
   );
+}
+
+function safeNext(value: string | null): string {
+  return value?.startsWith('/') && !value.startsWith('//') ? value : '/';
+}
+
+function safeReturnTo(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const target = new URL(value);
+    if (target.protocol !== 'https:' && target.protocol !== 'http:') return null;
+    return target.toString();
+  } catch {
+    return null;
+  }
 }

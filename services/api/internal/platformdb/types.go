@@ -1,10 +1,14 @@
 package platformdb
 
-import "errors"
+import (
+	"encoding/json"
+	"errors"
+)
 
 var (
 	ErrInvalidScope = errors.New("Platform database status requires Platform scope")
 	ErrUnavailable  = errors.New("Platform database status is unavailable")
+	ErrInvalidInput = errors.New("invalid Platform database input")
 )
 
 const (
@@ -18,6 +22,59 @@ type Input struct {
 	MigrationOffset int
 	TableLimit      int
 	TableOffset     int
+}
+
+type TableInput struct {
+	Limit  int
+	Offset int
+}
+
+type TableColumn struct {
+	Name       string  `json:"name"`
+	DataType   string  `json:"data_type"`
+	Nullable   bool    `json:"nullable"`
+	PrimaryKey bool    `json:"primary_key"`
+	Default    *string `json:"default,omitempty"`
+}
+
+type TableData struct {
+	TableName string           `json:"table_name"`
+	Columns   []TableColumn    `json:"columns"`
+	Rows      []map[string]any `json:"rows"`
+	Page      TablePage        `json:"page"`
+}
+
+type TablePage struct {
+	Limit          int   `json:"limit"`
+	Offset         int   `json:"offset"`
+	EstimatedTotal int64 `json:"estimated_total"`
+	HasMore        bool  `json:"has_more"`
+}
+
+type QueryInput struct {
+	SQL string `json:"sql"`
+}
+
+type QueryResult struct {
+	Columns     []string         `json:"columns"`
+	Rows        []map[string]any `json:"rows"`
+	RowCount    int              `json:"row_count"`
+	Command     string           `json:"command"`
+	DurationMS  int64            `json:"duration_ms"`
+	Truncated   bool             `json:"truncated"`
+	ExecutionID string           `json:"execution_id"`
+}
+
+type queryAudit struct {
+	SHA256    string `json:"sha256"`
+	Command   string `json:"command"`
+	RowCount  int    `json:"row_count"`
+	Truncated bool   `json:"truncated"`
+}
+
+func (a queryAudit) JSON() []byte {
+	value, _ := json.Marshal(a)
+	return value
 }
 
 type normalizedInput struct {
