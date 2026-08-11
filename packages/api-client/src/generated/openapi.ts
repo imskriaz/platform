@@ -362,6 +362,76 @@ export interface paths {
         patch: operations["updatePlatformSite"];
         trace?: never;
     };
+    "/admin/platform/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getPlatformUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns only memberships in the Network resolved from the request domain. */
+        get: operations["listNetworkAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /** @description Returns one membership only when it belongs to the Network resolved from the request domain. */
+        get: operations["getNetworkAdminUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/database": {
         parameters: {
             query?: never;
@@ -501,7 +571,8 @@ export interface components {
             network_id: string;
             display_name: string;
             member_slug: string;
-            role: string;
+            /** @enum {string} */
+            role: "user";
             status: string;
         };
         UserPage: {
@@ -639,6 +710,7 @@ export interface components {
             site_id: string;
             platform_admin: boolean;
             network_admin: boolean;
+            platform_site: boolean;
         };
         PlatformDashboard: {
             /** Format: int64 */
@@ -710,6 +782,90 @@ export interface components {
         };
         PlatformSitePage: {
             items: components["schemas"]["PlatformSite"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        PlatformUserSummary: {
+            id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+            platform_admin: boolean;
+            /** Format: int64 */
+            membership_count: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PlatformUserMembership: {
+            network_id: string;
+            network_name: string;
+            member_slug: string;
+            /** @enum {string} */
+            role: "user" | "network";
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+            /** Format: date-time */
+            joined_at: string;
+        };
+        PlatformUser: {
+            id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+            phone: string | null;
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+            locale: string;
+            timezone: string;
+            platform_admin: boolean;
+            /** Format: date-time */
+            email_verified_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            memberships: components["schemas"]["PlatformUserMembership"][];
+        };
+        PlatformUserPage: {
+            items: components["schemas"]["PlatformUserSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        NetworkAdminUserSummary: {
+            id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+            member_slug: string;
+            /** @enum {string} */
+            role: "user" | "network";
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+            /** Format: date-time */
+            joined_at: string;
+        };
+        NetworkAdminUser: {
+            id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+            phone: string | null;
+            /** @enum {string} */
+            global_status: "active" | "inactive" | "blocked";
+            locale: string;
+            timezone: string;
+            /** Format: date-time */
+            email_verified_at: string | null;
+            member_slug: string;
+            /** @enum {string} */
+            role: "user" | "network";
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+            /** Format: date-time */
+            joined_at: string;
+        };
+        NetworkAdminUserPage: {
+            items: components["schemas"]["NetworkAdminUserSummary"][];
             page: components["schemas"]["PageInfo"];
         };
         CreateNetwork: {
@@ -865,6 +1021,7 @@ export interface components {
     parameters: {
         NetworkId: string;
         SiteId: string;
+        UserId: string;
         Limit: number;
         Offset: number;
         Search: string;
@@ -1549,6 +1706,112 @@ export interface operations {
                     "application/json": components["schemas"]["Resource"];
                 };
             };
+        };
+    };
+    listPlatformUsers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                search?: components["parameters"]["Search"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded Platform user list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUserPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPlatformUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform user identity and Network memberships. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUser"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listNetworkAdminUsers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                search?: components["parameters"]["Search"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded current-Network user list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAdminUserPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getNetworkAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current-Network user identity and membership. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAdminUser"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getPlatformDatabaseReport: {

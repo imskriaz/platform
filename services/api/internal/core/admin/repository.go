@@ -55,7 +55,7 @@ func (r *Repository) Networks(ctx context.Context, tenant tenancy.TenantContext,
 	if err := tx.QueryRow(ctx, `
 		SELECT COUNT(*)
 		FROM networks
-		WHERE $1 = '' OR LOWER(name) LIKE LOWER($1) || '%' ESCAPE '\\'`, input.Search).Scan(&total); err != nil {
+		WHERE $1 = '' OR LOWER(name) LIKE LOWER($1) || '%' ESCAPE E'\\'`, input.Search).Scan(&total); err != nil {
 		return NetworkPage{}, err
 	}
 	rows, err := tx.Query(ctx, `
@@ -71,7 +71,7 @@ func (r *Repository) Networks(ctx context.Context, tenant tenancy.TenantContext,
 		FROM networks n
 		LEFT JOIN sites primary_site
 		  ON primary_site.network_id = n.id AND primary_site.is_primary
-		WHERE $1 = '' OR LOWER(n.name) LIKE LOWER($1) || '%' ESCAPE '\\'
+		WHERE $1 = '' OR LOWER(n.name) LIKE LOWER($1) || '%' ESCAPE E'\\'
 		ORDER BY n.name, n.id
 		LIMIT $2 OFFSET $3`, input.Search, input.Limit, input.Offset)
 	if err != nil {
@@ -128,9 +128,9 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 		WHERE ($1 = '' OR s.network_id = $1::BIGINT)
 		  AND (
 		      $2 = ''
-			      OR LOWER(s.name) LIKE LOWER($2) || '%' ESCAPE '\\'
-			      OR LOWER(site_url_host(s.url)) LIKE LOWER($2) || '%' ESCAPE '\\'
-			      OR LOWER(n.name) LIKE LOWER($2) || '%' ESCAPE '\\'
+			      OR LOWER(s.name) LIKE LOWER($2) || '%' ESCAPE E'\\'
+			      OR LOWER(site_url_host(s.url)) LIKE LOWER($2) || '%' ESCAPE E'\\'
+			      OR LOWER(n.name) LIKE LOWER($2) || '%' ESCAPE E'\\'
 		  )`, input.NetworkID, input.Search).Scan(&total); err != nil {
 		return SitePage{}, err
 	}
@@ -143,9 +143,9 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 		WHERE ($1 = '' OR s.network_id = $1::BIGINT)
 		  AND (
 		      $2 = ''
-			      OR LOWER(s.name) LIKE LOWER($2) || '%' ESCAPE '\\'
-			      OR LOWER(site_url_host(s.url)) LIKE LOWER($2) || '%' ESCAPE '\\'
-			      OR LOWER(n.name) LIKE LOWER($2) || '%' ESCAPE '\\'
+			      OR LOWER(s.name) LIKE LOWER($2) || '%' ESCAPE E'\\'
+			      OR LOWER(site_url_host(s.url)) LIKE LOWER($2) || '%' ESCAPE E'\\'
+			      OR LOWER(n.name) LIKE LOWER($2) || '%' ESCAPE E'\\'
 		  )
 		ORDER BY n.name, s.name, s.id
 		LIMIT $3 OFFSET $4`, input.NetworkID, input.Search, input.Limit, input.Offset)

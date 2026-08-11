@@ -38,6 +38,12 @@ export type PlatformNetwork = Schemas['PlatformNetwork'];
 export type PlatformSite = Schemas['PlatformSite'];
 export type PlatformNetworkPage = Schemas['PlatformNetworkPage'];
 export type PlatformSitePage = Schemas['PlatformSitePage'];
+export type PlatformUserSummary = Schemas['PlatformUserSummary'];
+export type PlatformUser = Schemas['PlatformUser'];
+export type PlatformUserPage = Schemas['PlatformUserPage'];
+export type NetworkAdminUserSummary = Schemas['NetworkAdminUserSummary'];
+export type NetworkAdminUser = Schemas['NetworkAdminUser'];
+export type NetworkAdminUserPage = Schemas['NetworkAdminUserPage'];
 export type CreateNetworkInput = Schemas['CreateNetwork'];
 export type CreateSiteInput = Schemas['CreateSite'];
 export type UpdateSiteInput = Schemas['UpdateSite'];
@@ -195,6 +201,10 @@ export const queryKeys = {
   settings: ['api', 'admin', 'settings'] as const,
   networks: ['api', 'admin', 'networks'] as const,
   sites: ['api', 'admin', 'sites'] as const,
+  platformUsers: ['api', 'admin', 'platform', 'users'] as const,
+  platformUser: (userId: string) => ['api', 'admin', 'platform', 'users', userId] as const,
+  networkAdminUsers: ['api', 'admin', 'network', 'users'] as const,
+  networkAdminUser: (userId: string) => ['api', 'admin', 'network', 'users', userId] as const,
   database: ['api', 'admin', 'database'] as const,
   databaseTable: (table: string, limit: number, offset: number) =>
     ['api', 'admin', 'database', table, limit, offset] as const,
@@ -545,6 +555,66 @@ export function usePlatformSites(
       browserApi.request<PlatformSitePage>(
         platformSitesPath(page.limit, page.offset, search, networkId),
       ),
+    ...options,
+  });
+}
+
+export function usePlatformUsers(
+  page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
+  options?: Omit<UseQueryOptions<PlatformUserPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const search = page.search?.trim() ?? '';
+  const query = new URLSearchParams({
+    limit: String(page.limit),
+    offset: String(page.offset),
+    search,
+  });
+  return useQuery({
+    queryKey: [...queryKeys.platformUsers, page.limit, page.offset, search],
+    queryFn: () =>
+      browserApi.request<PlatformUserPage>(`/api/v1/admin/platform/users?${query}`),
+    ...options,
+  });
+}
+
+export function usePlatformUser(
+  userId: string,
+  options?: Omit<UseQueryOptions<PlatformUser, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.platformUser(userId),
+    queryFn: () => browserApi.request<PlatformUser>(`/api/v1/admin/platform/users/${userId}`),
+    enabled: userId !== '',
+    ...options,
+  });
+}
+
+export function useNetworkAdminUsers(
+  page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
+  options?: Omit<UseQueryOptions<NetworkAdminUserPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const search = page.search?.trim() ?? '';
+  const query = new URLSearchParams({
+    limit: String(page.limit),
+    offset: String(page.offset),
+    search,
+  });
+  return useQuery({
+    queryKey: [...queryKeys.networkAdminUsers, page.limit, page.offset, search],
+    queryFn: () =>
+      browserApi.request<NetworkAdminUserPage>(`/api/v1/admin/network/users?${query}`),
+    ...options,
+  });
+}
+
+export function useNetworkAdminUser(
+  userId: string,
+  options?: Omit<UseQueryOptions<NetworkAdminUser, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.networkAdminUser(userId),
+    queryFn: () => browserApi.request<NetworkAdminUser>(`/api/v1/admin/network/users/${userId}`),
+    enabled: userId !== '',
     ...options,
   });
 }

@@ -14,7 +14,7 @@ export type ModuleLifecycleAction = {
 
 export function moduleLifecycleAction(
   item: ModuleLifecycleView,
-  scopeType: 'site' | 'network',
+  scopeType: 'site' | 'network' | 'platform',
 ): ModuleLifecycleAction {
   const blockers = new Set(item.blockers.map((blocker) => blocker.code));
   if (blockers.has('scope_not_supported')) {

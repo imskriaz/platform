@@ -26,8 +26,8 @@ import {
 } from '@alumnicommons/ui';
 import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
-import { AdminPageHeader } from './AdminPageHeader';
-import { AdminScreenMeta } from './AdminScreenMeta';
+import { AdminListEmpty, AdminListPagination, AdminListSearch, AdminListToolbar } from './AdminList';
+import { AdminWorkspace } from './AdminWorkspace';
 
 const initialNetworkInput = {
   name: '',
@@ -108,7 +108,7 @@ export function PlatformNetworksWorkspace() {
 
   if (networks.error) {
     return (
-      <Workspace
+      <AdminWorkspace
         title="Networks"
         description="Manage network records and their primary sites."
         action={null}
@@ -117,12 +117,12 @@ export function PlatformNetworksWorkspace() {
           title="Networks unavailable"
           onRetry={() => networks.refetch()}
         />
-      </Workspace>
+      </AdminWorkspace>
     );
   }
 
   return (
-    <Workspace
+    <AdminWorkspace
       title="Networks"
       description="Manage network records and their primary sites."
       help="Networks isolate users, Sites, content, and configuration. Select one primary Site for each Network; that Site is used by the toolbar Network switcher."
@@ -138,10 +138,10 @@ export function PlatformNetworksWorkspace() {
         />
       }
       searchControls={
-        <ListSearchControls
+        <AdminListSearch
           label="Networks"
-          searchInput={searchInput}
-          onSearchInputChange={setSearchInput}
+          value={searchInput}
+          onChange={setSearchInput}
           onSearch={() => {
             setSearch(searchInput.trim());
             setOffset(0);
@@ -150,8 +150,8 @@ export function PlatformNetworksWorkspace() {
         />
       }
       listControls={
-        <ListTableToolbar
-          bulkActions={
+        <AdminListToolbar
+          actions={
             <NetworkBulkActions
               action={bulkAction}
               selectedCount={selectedOnPage.length}
@@ -299,7 +299,7 @@ export function PlatformNetworksWorkspace() {
       {networks.isLoading ? (
         <LoadingState message="Loading networks…" />
       ) : networks.data?.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title={search ? 'No matching Networks' : 'No Networks'}
           description={
             search
@@ -447,7 +447,7 @@ export function PlatformNetworksWorkspace() {
         </div>
       )}
       {networks.data && (
-        <ListPagination
+        <AdminListPagination
           label="Networks"
           limit={networks.data.page.limit}
           offset={networks.data.page.offset}
@@ -458,7 +458,7 @@ export function PlatformNetworksWorkspace() {
           }}
         />
       )}
-    </Workspace>
+    </AdminWorkspace>
   );
 }
 
@@ -677,7 +677,7 @@ export function PlatformSitesWorkspace() {
 
   if (sites.error) {
     return (
-      <Workspace
+      <AdminWorkspace
         title="Sites"
         description="Manage Site URLs and Network ownership."
         action={null}
@@ -686,12 +686,12 @@ export function PlatformSitesWorkspace() {
           title="Sites unavailable"
           onRetry={() => sites.refetch()}
         />
-      </Workspace>
+      </AdminWorkspace>
     );
   }
 
   return (
-    <Workspace
+    <AdminWorkspace
       title="Sites"
       description="Manage Site URLs and Network ownership."
       help="A Site uses one canonical URL. Primary Sites represent the member surface for their Network."
@@ -706,17 +706,17 @@ export function PlatformSitesWorkspace() {
         />
       }
       searchControls={
-        <ListSearchControls
+        <AdminListSearch
           label="Sites"
-          searchInput={searchInput}
-          onSearchInputChange={setSearchInput}
+          value={searchInput}
+          onChange={setSearchInput}
           onSearch={() => {
             setSearch(searchInput.trim());
             setOffset(0);
           }}
         />
       }
-      listControls={<ListTableToolbar label="Sites" total={sites.data?.page.total} />}
+      listControls={<AdminListToolbar label="Sites" total={sites.data?.page.total} />}
       action={
         <Button
           onClick={(event) => {
@@ -974,7 +974,7 @@ export function PlatformSitesWorkspace() {
       {sites.isLoading ? (
         <LoadingState message="Loading sites…" />
       ) : sites.data?.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title={search ? 'No matching Sites' : 'No Sites'}
           description={
             search
@@ -1069,7 +1069,7 @@ export function PlatformSitesWorkspace() {
         </>
       )}
       {sites.data && (
-        <ListPagination
+        <AdminListPagination
           label="Sites"
           limit={sites.data.page.limit}
           offset={sites.data.page.offset}
@@ -1077,7 +1077,7 @@ export function PlatformSitesWorkspace() {
           onOffsetChange={setOffset}
         />
       )}
-    </Workspace>
+    </AdminWorkspace>
   );
 }
 
@@ -1179,40 +1179,6 @@ function NetworkPicker({
   );
 }
 
-function Workspace({
-  title,
-  description,
-  help,
-  screenOptions,
-  searchControls,
-  listControls,
-  action,
-  children,
-}: {
-  title: string;
-  description: string;
-  help?: React.ReactNode;
-  screenOptions?: React.ReactNode;
-  searchControls?: React.ReactNode;
-  listControls?: React.ReactNode;
-  action: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <main id="admin-main" className="p-5 sm:p-6">
-      <AdminScreenMeta help={help ?? description} options={screenOptions} />
-      <AdminPageHeader
-        title={title}
-        description={description}
-        action={action}
-        controls={searchControls}
-      />
-      {listControls}
-      {children}
-    </main>
-  );
-}
-
 function PageSizeOption({
   label,
   value,
@@ -1272,68 +1238,6 @@ function AdminNotice({ message, onDismiss }: { message: string; onDismiss: () =>
   );
 }
 
-function EmptyState({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description: string;
-  action?: { label: string; onClick: () => void };
-}) {
-  return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-      <h2 className="font-semibold text-slate-900">{title}</h2>
-      <p className="mt-1 text-sm text-slate-500">{description}</p>
-      {action && (
-        <Button className="mt-4" type="button" variant="outline" onClick={action.onClick}>
-          {action.label}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function ListPagination({
-  label,
-  limit,
-  offset,
-  total,
-  onOffsetChange,
-}: {
-  label: string;
-  limit: number;
-  offset: number;
-  total: number;
-  onOffsetChange: (offset: number) => void;
-}) {
-  const first = total === 0 ? 0 : offset + 1;
-  const last = Math.min(offset + limit, total);
-  return (
-    <nav className="mt-1.5 flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]" aria-label={`${label} pagination`}>
-      <span>
-        {first}–{last} of {total}
-      </span>
-      <button
-        type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
-        disabled={offset === 0}
-        onClick={() => onOffsetChange(Math.max(0, offset - limit))}
-      >
-        Previous
-      </button>
-      <button
-        type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
-        disabled={offset + limit >= total}
-        onClick={() => onOffsetChange(offset + limit)}
-      >
-        Next
-      </button>
-    </nav>
-  );
-}
-
 function NetworkBulkActions({
   action,
   selectedCount,
@@ -1373,68 +1277,6 @@ function NetworkBulkActions({
           {selectedCount} selected
         </span>
       )}
-    </div>
-  );
-}
-
-function ListSearchControls({
-  label,
-  searchInput,
-  onSearchInputChange,
-  onSearch,
-}: {
-  label: string;
-  searchInput: string;
-  onSearchInputChange: (value: string) => void;
-  onSearch: () => void;
-}) {
-  return (
-    <form
-      className="flex items-center gap-2 lg:justify-end"
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSearch();
-      }}
-    >
-      <label className="sr-only" htmlFor={`${label.toLowerCase()}-search`}>
-        Search {label}
-      </label>
-      <Input
-        id={`${label.toLowerCase()}-search`}
-        className="h-11 min-w-0 flex-1 rounded-none sm:h-9 sm:w-56 sm:flex-none"
-        maxLength={100}
-        placeholder={`Search ${label}`}
-        value={searchInput}
-        onChange={(event) => onSearchInputChange(event.target.value)}
-      />
-      <Button className="h-11 rounded-none px-3 sm:h-9" type="submit" variant="outline">
-        Search {label}
-      </Button>
-    </form>
-  );
-}
-
-function ListTableToolbar({
-  bulkActions,
-  label,
-  total,
-}: {
-  bulkActions?: React.ReactNode;
-  label: string;
-  total?: number;
-}) {
-  return (
-    <div className="mb-1.5 flex min-h-9 items-center justify-between gap-2">
-      {bulkActions ?? <span />}
-      <p
-        className="shrink-0 text-right text-xs text-[var(--text-secondary)]"
-        aria-live="polite"
-      >
-        {total === undefined
-          ? `Loading ${label.toLowerCase()}…`
-          : `${total} ${total === 1 ? 'item' : 'items'}`}
-      </p>
     </div>
   );
 }

@@ -19,7 +19,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  EmptyState,
   ErrorState,
   Input,
   LoadingState,
@@ -27,6 +26,7 @@ import {
 import { AlertTriangle, CheckCircle2, CircleOff, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
+import { AdminListEmpty } from './AdminList';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { moduleLifecycleAction } from './moduleLifecycleUI';
 
@@ -42,7 +42,16 @@ const packageTypes: Array<{ type: PackageType; label: string }> = [
   { type: 'language', label: 'Languages' },
 ];
 
-export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' }) {
+type PackageScopeType = 'site' | 'network' | 'platform';
+type PackageWorkspaceKind = 'modules' | 'packages';
+
+export function ModulesWorkspace({
+  scopeType,
+  workspaceKind = 'modules',
+}: {
+  scopeType: PackageScopeType;
+  workspaceKind?: PackageWorkspaceKind;
+}) {
   const info = useApiInfo();
   const [packageType, setPackageType] = useState<PackageType>('module');
   const [filter, setFilter] = useState<PackageFilter>('all');
@@ -57,6 +66,9 @@ export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' 
   const [notice, setNotice] = useState('');
 
   const [changeError, setChangeError] = useState('');
+  const visiblePackageTypes = workspaceKind === 'packages'
+    ? packageTypes
+    : packageTypes.filter((item) => item.type === 'module');
   const scopeQuery = useMemo<AdminPackageScopeQuery>(() => ({ scope_type: scopeType }), [scopeType]);
   const query = useMemo<AdminPackageListQuery>(
     () => ({
@@ -82,9 +94,11 @@ export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' 
     },
   });
 
-  const scopeLabel = scopeType === 'network'
-    ? info.data?.network_name || 'Current Network'
-    : info.data?.site_name || 'Current Site';
+  const scopeLabel = scopeType === 'platform'
+    ? 'AlumniCommons Platform'
+    : scopeType === 'network'
+      ? info.data?.network_name || 'Current Network'
+      : info.data?.site_name || 'Current Site';
   const total = packages.data?.page.total ?? 0;
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
@@ -128,11 +142,13 @@ export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' 
   }
 
   return (
-    <main id="admin-main" className="p-5 sm:p-6">
+    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
       <AdminScreenMeta
-        help={scopeType === 'network'
-          ? 'Network activation makes a module active on every Site in this Network. Sites cannot override it.'
-          : 'Site activation applies only to this Site. Network-activated and Network-only modules are managed in Network Admin.'}
+        help={scopeType === 'platform'
+          ? 'Platform settings provide the default package state. A narrower scope may override only when the package contract allows it.'
+          : scopeType === 'network'
+            ? 'Network activation makes a module active on every Site in this Network. Sites cannot override it.'
+            : 'Site activation applies only to this Site. Network-activated and Network-only modules are managed in Network Admin.'}
         options={
           <p>
             Technical package details are available from each row. General member pages never show
@@ -141,8 +157,16 @@ export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' 
         }
       />
       <AdminPageHeader
-        title={scopeType === 'network' ? 'Network Modules' : 'Site Modules'}
-        description={`Manage built-in capabilities, presentation, and languages for ${scopeLabel}.`}
+        title={workspaceKind === 'packages'
+          ? 'Platform Packages'
+          : scopeType === 'platform'
+            ? 'Platform Modules'
+            : scopeType === 'network'
+              ? 'Network Modules'
+              : 'Site Modules'}
+        description={workspaceKind === 'packages'
+          ? `Manage the compiled package registry and Platform defaults for ${scopeLabel}.`
+          : `Manage built-in capabilities for ${scopeLabel}.`}
       />
 
       <section
@@ -150,28 +174,33 @@ export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' 
         aria-label="Current administration scope"
       >
         <p className="text-xs text-[var(--text-secondary)]">
-          Managing {scopeType === 'network' ? 'Network' : 'Site'}:{' '}
+          Managing {scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'}:{' '}
           <strong className="text-[var(--text-primary)]">{scopeLabel}</strong>
         </p>
       </section>
 
-      <nav className="mb-3 flex flex-wrap gap-1 border-b border-[var(--border-strong)]" aria-label="Package type">
-        {packageTypes.map((item) => (
-          <button
-            key={item.type}
-            type="button"
-            aria-pressed={packageType === item.type}
-            className={`min-h-11 border border-b-0 px-4 text-sm font-medium sm:min-h-9 ${
-              packageType === item.type
-                ? 'border-[var(--border-strong)] bg-white text-[var(--teal-700)]'
-                : 'border-transparent text-[var(--text-secondary)] hover:bg-white hover:text-[var(--teal-700)]'
-            }`}
-            onClick={() => changeType(item.type)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      {visiblePackageTypes.length > 1 && (
+        <nav
+          className="mb-3 flex flex-wrap gap-1 border-b border-[var(--border-strong)]"
+          aria-label="Package type"
+        >
+          {visiblePackageTypes.map((item) => (
+            <button
+              key={item.type}
+              type="button"
+              aria-pressed={packageType === item.type}
+              className={`min-h-11 border border-b-0 px-4 text-sm font-medium sm:min-h-9 ${
+                packageType === item.type
+                  ? 'border-[var(--border-strong)] bg-white text-[var(--teal-700)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:bg-white hover:text-[var(--teal-700)]'
+              }`}
+              onClick={() => changeType(item.type)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Package status filters">
@@ -231,7 +260,7 @@ export function ModulesWorkspace({ scopeType }: { scopeType: 'site' | 'network' 
       ) : packages.error ? (
         <ErrorState title="Modules unavailable" onRetry={() => packages.refetch()} />
       ) : packages.data?.items.length === 0 ? (
-        <EmptyState
+        <AdminListEmpty
           title={emptyTitle(packageType, filter, search)}
           description="Availability comes from the built-in code deployed with AlumniCommons. There is no upload or marketplace step."
         />
@@ -352,7 +381,7 @@ function PackageRow({
   onDetails,
 }: {
   item: AdminPackage;
-  scopeType: 'site' | 'network';
+  scopeType: PackageScopeType;
   onChange: (state: DesiredState) => void;
   onDetails: () => void;
 }) {
@@ -379,7 +408,7 @@ function PackageCard({
   onDetails,
 }: {
   item: AdminPackage;
-  scopeType: 'site' | 'network';
+  scopeType: PackageScopeType;
   onChange: (state: DesiredState) => void;
   onDetails: () => void;
 }) {
@@ -403,7 +432,7 @@ function PackageCard({
   );
 }
 
-function PackageActions({ item, scopeType, onChange }: { item: AdminPackage; scopeType: 'site' | 'network'; onChange: (state: DesiredState) => void }) {
+function PackageActions({ item, scopeType, onChange }: { item: AdminPackage; scopeType: PackageScopeType; onChange: (state: DesiredState) => void }) {
   const action = moduleLifecycleAction(item, scopeType);
   if (action.statusLabel) {
     return <span className={`text-xs ${action.statusLabel === 'Active across Network' ? 'font-medium text-emerald-800' : 'text-[var(--text-secondary)]'}`}>{action.statusLabel}</span>;
@@ -544,9 +573,10 @@ function PackageDetails({ item }: { item: AdminPackage }) {
   );
 }
 
-function sourceLabel(item: AdminPackage, scopeType: 'site' | 'network'): string {
+function sourceLabel(item: AdminPackage, scopeType: PackageScopeType): string {
   if (!item.effective_source_scope) return 'Default inactive';
   if (item.effective_source_scope.scope_type === scopeType) {
+    if (scopeType === 'platform') return 'This Platform';
     return scopeType === 'site' ? 'This Site' : 'This Network';
   }
   if (item.effective_source_scope.scope_type === 'platform') return 'Platform';

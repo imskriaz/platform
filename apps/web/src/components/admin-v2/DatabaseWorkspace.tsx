@@ -88,13 +88,13 @@ export function DatabaseWorkspace() {
 
   if (report.isLoading || access.isLoading)
     return (
-      <main id="admin-main" className="grid h-full place-items-center p-6">
+      <main id="admin-main" tabIndex={-1} className="grid h-full place-items-center p-6">
         <LoadingState message="Loading database…" />
       </main>
     );
   if (report.error || access.error || !report.data)
     return (
-      <main id="admin-main" className="grid h-full place-items-center p-6">
+      <main id="admin-main" tabIndex={-1} className="grid h-full place-items-center p-6">
         <ErrorState
           title="Database unavailable"
           onRetry={() => {
@@ -120,7 +120,7 @@ export function DatabaseWorkspace() {
   };
 
   return (
-    <main id="admin-main" className="flex min-h-full flex-col bg-white lg:h-full lg:min-h-0">
+    <main id="admin-main" tabIndex={-1} className="flex min-h-full flex-col bg-white lg:h-full lg:min-h-0">
       <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Database size={17} className="shrink-0 text-teal-700" />

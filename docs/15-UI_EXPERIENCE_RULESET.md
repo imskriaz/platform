@@ -89,7 +89,10 @@ The system must:
 
 - Show no more than seven primary destinations at once for a role/scope; group the rest under clear expandable sections.
 - Order destinations by work frequency: Overview, primary records, people/content, appearance/configuration, reports, then settings/tools.
-- `/admin` is the current-Site administration surface and `/admin/network` is the Network administration surface. Their menus must not mix Site- and Network-specific actions.
+- `/admin` is current-Site administration, `/admin/network` is current-Network administration, and `/admin/platform` is Platform administration. Platform administration is available only on the active root Site identified by `setting.platform_url`; the three menus must not mix scope-specific actions.
+- Platform owns Networks, global Users, the Package registry, Platform Modules, default Roles, Database, and Platform Settings. Network owns its Sites, Modules, Users, role overrides, and Network Settings. Site administration does not expose a Users destination. Members, Plans, Package pricing, and Payments remain target ownership boundaries and stay out of navigation until their complete contracts exist.
+- Payment navigation is grouped as `Methods` and `Records` at both Platform and Network scope. Platform records may span Networks; Network records and methods are always restricted to the resolved Network.
+- `Plans` are Network-level commercial bundles. `Packages` retain the existing package identity and may be priced individually; a Plan references package keys and never copies package definitions.
 - Keep the current destination, active scope, and parent location visible.
 - Provide command search for experienced users without making it necessary for basic navigation.
 - Badges appear only for actionable counts such as pending review, failed jobs, or unread items—not decorative metrics.
@@ -115,6 +118,14 @@ The system must:
 - Let the table use the full available work-surface width. Keep the table within 8px of its header band and keep pagination within 8px of the table edge.
 - Preserve 40–44px compact rows, 36px or larger desktop controls, and 44px mobile targets. Do not stretch sparse rows merely to fill viewport height; unused space belongs after the completed list, not between related controls.
 - Reuse the shared admin list header, table controls, and pagination composition for new list screens instead of recreating page-local spacing rules.
+
+## Scoped roles and exposure
+
+- The canonical surface-role vocabulary is `platform`, `network`, `admin`, `user`, and `guest`.
+- Role labels disclose only the authority relevant to the current surface. Platform administration may show `platform`; Network administration projects any higher authority as `network`; Site administration projects it as `admin`; ordinary signed-in UI shows `user`. A lower surface never reveals that a principal has higher-scope access.
+- Platform role definitions are defaults. A Network may store an explicit override only when that capability supports Network policy; a Site override exists only when explicitly supported. Effective resolution is Platform default, then Network override, then Site override, with the winning source visible to administrators.
+- `guest` is not a user or membership. It is a temporary Site-bound principal established by a purpose-bound OTP and an independently revocable session. Guest access is authorized on every request from typed capability, action, resource-scope, expiry, and revocation facts.
+- `guest_meta` stores only non-queryable guest extensions. It never stores scope, permission, session, OTP, expiry, status, or revocation facts.
 
 ## Layer Model
 

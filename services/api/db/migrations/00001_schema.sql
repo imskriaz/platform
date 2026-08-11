@@ -479,6 +479,11 @@ CREATE TABLE users (
 );
 CREATE UNIQUE INDEX users_email_unique ON users (LOWER(email));
 CREATE UNIQUE INDEX users_phone_unique ON users (phone) WHERE phone IS NOT NULL;
+CREATE INDEX users_display_name_search_idx
+    ON users (LOWER(display_name) text_pattern_ops);
+CREATE INDEX users_email_search_idx
+    ON users (LOWER(email) text_pattern_ops);
+CREATE INDEX users_display_name_order_idx ON users (display_name, id);
 CREATE TRIGGER users_updated_at BEFORE UPDATE ON users
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -635,6 +640,9 @@ CREATE UNIQUE INDEX user_data_network_user_field_unique
     ON user_data (network_id, user_id, field_id) WHERE record_type = 'field';
 CREATE INDEX user_data_network_status_idx
     ON user_data (network_id, status, id) WHERE record_type = 'membership';
+CREATE INDEX user_data_network_member_slug_search_idx
+    ON user_data (network_id, LOWER(member_slug) text_pattern_ops)
+    WHERE record_type = 'membership';
 CREATE INDEX user_data_text_value_idx
     ON user_data (network_id, field_id, value_text, user_id) WHERE record_type = 'field';
 CREATE INDEX user_data_integer_value_idx

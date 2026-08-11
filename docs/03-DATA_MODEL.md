@@ -35,6 +35,13 @@ The executable baseline migration and generated sqlc contracts are the only sche
 - `packages` is the only database lifecycle authority for modules, themes, and languages; `packages.package_type` is constrained to `module`, `theme`, or `language`. The module foundation keeps the 28-table count unchanged and removes `archived` from package lifecycle, leaving only `enabled` and `disabled` rows.
 - The platform-scoped `setting` row keyed by `platform_url` is the single Platform landing and navigation URL authority. The seeded value is `https://new.alumnicommons.com`, which must resolve to an active root-path Site. Authentication remains on the participating Site URLs.
 
+## Target identity and commerce authorities
+
+- Surface roles use the canonical labels `platform`, `network`, `admin`, `user`, and `guest`. Existing global and Network authorization facts remain server-side inputs; lower-scope transports expose only their projected role and never reveal higher-scope authority.
+- A future guest is a separate Site-bound principal, not a `users` row. Queryable lifecycle and permission facts belong in typed guest, guest-access, and guest-session columns. `guest_meta` is reserved for non-queryable extension values. OTP remains the only one-time challenge authority.
+- `Plans` are commercial Network-level bundles. Individually priced Packages use the immutable compiled package key as their identity; pricing and entitlement state must not duplicate package manifests or scoped activation rows.
+- Payment Methods are scoped configuration; Payment Records are immutable financial facts. Network ownership, amount in minor units, ISO currency, state, external idempotency/reference values, timestamps, refunds, and reconciliation facts require typed columns. Secrets never belong in metadata or API responses.
+
 ## Scoped package lifecycle
 
 Package implementation facts do not belong in PostgreSQL. An immutable code catalog owns the manifest, implementation version, host-contract compatibility, dependencies, allowed scopes, and registration function. A `packages` row owns only one explicit desired state at a manifest-permitted Platform, Network, or Site scope. Module manifests normally allow Site scope and may allow Network scope or be Network-only; Platform scope is reserved for package types and implementations, such as appropriate themes or languages, whose manifest explicitly permits it.

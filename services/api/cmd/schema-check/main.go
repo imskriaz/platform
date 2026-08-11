@@ -792,6 +792,25 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		       'Plan Network ' || LPAD(value::TEXT, 5, '0')
 		FROM generate_series(1, 4096) AS value;
 
+		INSERT INTO users (id, email, display_name)
+		SELECT 30000 + value,
+		       'plan-user-' || LPAD(value::TEXT, 5, '0') || '@example.test',
+		       'Plan User ' || LPAD(value::TEXT, 5, '0')
+		FROM generate_series(1, 4096) AS value;
+
+		INSERT INTO user_data (
+			id, network_id, user_id, record_type, member_slug, role, status, joined_at
+		)
+		SELECT 40000 + value,
+		       1,
+		       30000 + value,
+		       'membership',
+		       'plan-user-' || LPAD(value::TEXT, 5, '0'),
+		       'member',
+		       'active',
+		       NOW()
+		FROM generate_series(1, 4096) AS value;
+
 		INSERT INTO sites (id, network_id, name, url, is_primary)
 		SELECT 20000 + value,
 		       10000 + value,
@@ -848,6 +867,8 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		ANALYZE sites;
 		ANALYZE site_meta;
 		ANALYZE user_session;
+		ANALYZE users;
+		ANALYZE user_data;
 		ANALYZE otp;
 		ANALYZE packages;
 		ANALYZE setting;`); err != nil {
@@ -904,6 +925,22 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 			query: `SELECT user_id FROM user_session
 				WHERE token_hash = '0000000000000000000000000000000000000000000000000000000000001000'
 				  AND expires_at > NOW() AND revoked_at IS NULL`,
+		},
+		{
+			name:          "Platform user prefix search",
+			expectedIndex: "users_display_name_search_idx",
+			query: `SELECT id FROM users
+				WHERE LOWER(display_name) LIKE 'plan user 04096%'
+				ORDER BY display_name, id LIMIT 50`,
+		},
+		{
+			name:          "Network membership username prefix search",
+			expectedIndex: "user_data_network_member_slug_search_idx",
+			query: `SELECT id FROM user_data
+				WHERE network_id = 1
+				  AND record_type = 'membership'
+				  AND LOWER(member_slug) LIKE 'plan-user-04096%'
+				ORDER BY id LIMIT 50`,
 		},
 		{
 			name:          "active OTP resolution",

@@ -11,7 +11,7 @@ export function AdminPlaceholderWorkspace({
   area: 'site' | 'network';
 }) {
   return (
-    <main id="admin-main" className="p-5 sm:p-6">
+    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
       <AdminPageHeader title={title} description={description} />
       <section className="max-w-3xl border border-[var(--border-strong)] bg-white p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-[var(--text-primary)]">Foundation ready</h2>
@@ -38,7 +38,7 @@ export function AdminPermissionWorkspace({
   description: string;
 }) {
   return (
-    <main id="admin-main" className="grid min-h-[24rem] place-items-center p-6 text-center">
+    <main id="admin-main" tabIndex={-1} className="grid min-h-[24rem] place-items-center p-6 text-center">
       <div className="max-w-xl">
         <h1 className="text-xl font-bold text-[var(--text-primary)]">{title}</h1>
         <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">{description}</p>

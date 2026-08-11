@@ -253,7 +253,7 @@ export function PlatformSettingsWorkspace() {
 
 function SettingsMain({ children }: { children: React.ReactNode }) {
   return (
-    <main id="admin-main" className="p-5 sm:p-6">
+    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
       <AdminScreenMeta help="Set the single canonical Platform address used for landing pages and Platform navigation. Sign-in remains on each participating Site." />
       <AdminPageHeader
         title="Settings"

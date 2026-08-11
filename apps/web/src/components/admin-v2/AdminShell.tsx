@@ -21,10 +21,10 @@ import {
   LogOut,
   Menu,
   Network,
+  Package,
   Plus,
   ShieldCheck,
   Settings as SettingsIcon,
-  UserRoundCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -38,6 +38,7 @@ import {
   type AdminArea,
   type AdminDestination,
   networkAdminNavigation,
+  platformAdminNavigation,
   siteAdminNavigation,
 } from './adminNavigation';
 
@@ -51,7 +52,7 @@ const navigationIcons = {
   settings: SettingsIcon,
   networks: Network,
   sites: Building2,
-  membership: UserRoundCheck,
+  packages: Package,
   roles: ShieldCheck,
   database: Database,
 };
@@ -81,7 +82,17 @@ export function AdminShell({
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
-  const navigation = area === 'network' ? networkAdminNavigation : siteAdminNavigation;
+  const navigation = area === 'platform'
+    ? platformAdminNavigation
+    : area === 'network'
+      ? networkAdminNavigation
+      : siteAdminNavigation;
+  const platformURL = platformSettings.data?.platform_url;
+  const platformAdminHref = platformURL
+    ? site.data?.url && site.data.url !== platformURL
+      ? crossSiteLoginURL(platformURL, site.data.url, '/admin/platform')
+      : siteApplicationURL(platformURL, '/admin/platform')
+    : '';
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -131,12 +142,12 @@ export function AdminShell({
 
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
-      <nav className="flex-1 py-3" aria-label={`${area === 'network' ? 'Network' : 'Site'} administration`}>
+      <nav className="flex-1 overflow-y-auto py-2" aria-label={`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`}>
         {navigation.map(({ destination: item, label, href, icon, section }) => {
           const Icon = navigationIcons[icon];
           const active = item === destination;
           return (
-            <div key={href} className={section ? 'mt-3 border-t border-white/10 pt-2' : ''}>
+            <div key={href} className={section ? 'mt-2 border-t border-white/10 pt-2' : ''}>
               {section && (!collapsed || mobile) && (
                 <p className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#8c8f94] ${mobile ? '' : 'hidden lg:block'}`}>
                   {section}
@@ -180,7 +191,7 @@ export function AdminShell({
           );
         })}
         {area === 'site' && (!collapsed || mobile) && (
-          <div className="mt-3 border-t border-white/10 px-3 pt-3 text-[11px] leading-4 text-[#8c8f94]">
+          <div className="mt-2 border-t border-white/10 px-3 pt-2 text-[11px] leading-4 text-[#8c8f94]">
             <p className={mobile ? '' : 'hidden lg:block'}>Activated module menus will appear here.</p>
           </div>
         )}
@@ -214,7 +225,7 @@ export function AdminShell({
       >
         Skip to toolbar
       </a>
-      <header id="admin-toolbar" className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
+      <header id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
         <button
           ref={mobileMenuButtonRef}
           type="button"
@@ -302,6 +313,11 @@ export function AdminShell({
               <Link href="/admin/network" className="text-xs text-[var(--teal-200)] hover:underline">
                 Network Admin
               </Link>
+              {platformAdmin && platformAdminHref && (
+                <a href={platformAdminHref} className="text-xs text-[var(--teal-200)] hover:underline">
+                  Platform Admin
+                </a>
+              )}
             </div>
           </div>
         </details>
@@ -338,7 +354,7 @@ export function AdminShell({
                 <p className="truncate text-sm font-semibold">{user.display_name}</p>
                 <p className="truncate text-xs text-[#c3c4c7]">{user.email}</p>
                 <p className="mt-1 text-xs text-[var(--teal-200)]">
-                  {platformAdmin ? 'Platform administrator' : 'Network administrator'}
+                  {area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Admin'}
                 </p>
               </div>
             </div>
@@ -404,10 +420,9 @@ export function AdminShell({
           {children}
           <footer
             role="contentinfo"
-            className="mt-auto flex flex-col gap-1 px-5 py-5 text-xs text-[var(--text-secondary)] sm:flex-row sm:items-center sm:justify-between"
+            className="mt-auto px-5 py-3 text-xs text-[var(--text-secondary)]"
           >
             <p>Thank you for creating with AlumniCommons.</p>
-            <p>One core for web and mobile.</p>
           </footer>
         </div>
       </div>

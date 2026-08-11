@@ -97,7 +97,7 @@ func main() {
 	post.Register(app, post.NewRepository(pool))
 	corepackages.Register(app, packageService, packageCatalog)
 	settings.Register(app, settingsService)
-	admin.Register(app, admin.NewRepository(pool), database.NewService(pool))
+	admin.Register(app, admin.NewRepository(pool), database.NewService(pool), settingsService)
 
 	host := os.Getenv("API_HOST")
 	if host == "" {

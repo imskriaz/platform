@@ -8,17 +8,23 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
 	"github.com/alumnicommons/platform/services/api/internal/core/database"
 	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
+	"github.com/alumnicommons/platform/services/api/internal/core/settings"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-func Register(app *fiber.App, repository *Repository, databaseService *database.Service) {
+func Register(app *fiber.App, repository *Repository, databaseService *database.Service, settingsService *settings.Service) {
 	app.Get("/api/v1/admin/context", auth.RequireAuthenticated, func(c fiber.Ctx) error {
 		user, _ := auth.UserFromContext(c)
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
-		return c.JSON(fiber.Map{"user": user, "network_id": tenant.NetworkID, "site_id": tenant.SiteID, "platform_admin": user.PlatformAdmin, "network_admin": user.NetworkRole == "administrator"})
+		platformSettings, err := settingsService.Get(c.Context())
+		if err != nil {
+			return result(c, nil, err)
+		}
+		platformSite := platformSettings.PlatformURL != nil && *platformSettings.PlatformURL == tenant.URL
+		return c.JSON(fiber.Map{"user": user, "network_id": tenant.NetworkID, "site_id": tenant.SiteID, "platform_admin": user.PlatformAdmin, "network_admin": user.NetworkRole == "administrator", "platform_site": platformSite})
 	})
 	platform := app.Group("/api/v1/admin/platform", auth.RequirePlatformAdmin)
 	platform.Get("/dashboard", func(c fiber.Ctx) error {

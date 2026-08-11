@@ -12,7 +12,7 @@ export function AdminScreenMeta({
 }) {
   const [panel, setPanel] = useState<'help' | 'options' | null>(null);
   return (
-    <div className="-mx-5 -mt-5 mb-5 sm:-mx-6 sm:-mt-6">
+    <div className="-mx-4 -mt-4 mb-2 sm:-mx-5 sm:-mt-5">
       <div className="flex justify-end">
         {options && (
           <ScreenMetaButton
@@ -31,7 +31,7 @@ export function AdminScreenMeta({
       </div>
       {panel && (
         <section
-          className="border-b border-[var(--border-strong)] bg-white px-5 py-4 text-sm text-[var(--text-secondary)] shadow-sm sm:px-6"
+          className="border-b border-[var(--border-strong)] bg-white px-4 py-3 text-sm text-[var(--text-secondary)] shadow-sm sm:px-5"
           aria-label={panel === 'help' ? 'Help' : 'Screen options'}
         >
           <div className="max-w-4xl">{panel === 'help' ? help : options}</div>
@@ -54,7 +54,7 @@ function ScreenMetaButton({
     <button
       type="button"
       aria-expanded={expanded}
-      className="flex min-h-11 items-center gap-1 border-x border-b border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--teal-700)] sm:min-h-8"
+      className="flex min-h-11 items-center gap-1 border-x border-b border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--teal-700)] sm:min-h-9"
       onClick={onClick}
     >
       {children}

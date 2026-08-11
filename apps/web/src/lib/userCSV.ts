@@ -1,0 +1,35 @@
+import type {
+  NetworkAdminUserSummary,
+  PlatformUserSummary,
+} from '@alumnicommons/api-client';
+import { buildCSV } from './csv.ts';
+
+const headers = ['Name', 'Email', 'Role', 'Networks', 'Status', 'Registered'];
+
+export function buildPlatformUserCSV(users: PlatformUserSummary[]): string {
+  return buildCSV(
+    headers,
+    users.map((user) => [
+      user.display_name,
+      user.email,
+      user.platform_admin ? 'Platform' : 'User',
+      user.membership_count,
+      user.status,
+      user.created_at,
+    ]),
+  );
+}
+
+export function buildNetworkUserCSV(users: NetworkAdminUserSummary[]): string {
+  return buildCSV(
+    ['Name', 'Username', 'Email', 'Role', 'Status', 'Joined'],
+    users.map((user) => [
+      user.display_name,
+      user.member_slug,
+      user.email,
+      user.role,
+      user.status,
+      user.joined_at,
+    ]),
+  );
+}

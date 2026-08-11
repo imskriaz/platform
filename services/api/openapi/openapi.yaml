@@ -413,6 +413,74 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Resource'}
+  /admin/platform/users:
+    get:
+      operationId: listPlatformUsers
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {$ref: '#/components/parameters/Search'}
+      responses:
+        '200':
+          description: Bounded Platform user list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformUserPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/users/{userId}:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    get:
+      operationId: getPlatformUser
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Platform user identity and Network memberships.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformUser'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/users:
+    get:
+      operationId: listNetworkAdminUsers
+      description: Returns only memberships in the Network resolved from the request domain.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {$ref: '#/components/parameters/Search'}
+      responses:
+        '200':
+          description: Bounded current-Network user list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkAdminUserPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/users/{userId}:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    get:
+      operationId: getNetworkAdminUser
+      description: Returns one membership only when it belongs to the Network resolved from the request domain.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Current-Network user identity and membership.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkAdminUser'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/database:
     get:
       operationId: getPlatformDatabaseReport
@@ -471,6 +539,11 @@ components:
       schema: {type: string, pattern: '^[1-9][0-9]*$'}
     SiteId:
       name: siteId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    UserId:
+      name: userId
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$'}
@@ -612,7 +685,7 @@ components:
         network_id: {type: string}
         display_name: {type: string}
         member_slug: {type: string}
-        role: {type: string}
+        role: {type: string, enum: [user]}
         status: {type: string}
     UserPage:
       type: object
@@ -829,13 +902,14 @@ components:
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
     AdminContext:
       type: object
-      required: [user, network_id, site_id, platform_admin, network_admin]
+      required: [user, network_id, site_id, platform_admin, network_admin, platform_site]
       properties:
         user: {$ref: '#/components/schemas/AuthUser'}
         network_id: {type: string}
         site_id: {type: string}
         platform_admin: {type: boolean}
         network_admin: {type: boolean}
+        platform_site: {type: boolean}
     PlatformDashboard:
       type: object
       required: [network_count, site_count, active_user_count, published_post_count]
@@ -911,6 +985,91 @@ components:
       required: [items, page]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PlatformSite'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    PlatformUserSummary:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, email, status, platform_admin, membership_count, created_at]
+      properties:
+        id: {type: string}
+        display_name: {type: string}
+        email: {type: string, format: email}
+        status: {type: string, enum: [active, inactive, blocked]}
+        platform_admin: {type: boolean}
+        membership_count: {type: integer, format: int64, minimum: 0}
+        created_at: {type: string, format: date-time}
+    PlatformUserMembership:
+      type: object
+      additionalProperties: false
+      required: [network_id, network_name, member_slug, role, status, joined_at]
+      properties:
+        network_id: {type: string}
+        network_name: {type: string}
+        member_slug: {type: string}
+        role: {type: string, enum: [user, network]}
+        status: {type: string, enum: [active, inactive, blocked]}
+        joined_at: {type: string, format: date-time}
+    PlatformUser:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, email, phone, status, locale, timezone, platform_admin, email_verified_at, created_at, updated_at, memberships]
+      properties:
+        id: {type: string}
+        display_name: {type: string}
+        email: {type: string, format: email}
+        phone: {type: [string, 'null']}
+        status: {type: string, enum: [active, inactive, blocked]}
+        locale: {type: string}
+        timezone: {type: string}
+        platform_admin: {type: boolean}
+        email_verified_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        memberships:
+          type: array
+          items: {$ref: '#/components/schemas/PlatformUserMembership'}
+    PlatformUserPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PlatformUserSummary'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    NetworkAdminUserSummary:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, email, member_slug, role, status, joined_at]
+      properties:
+        id: {type: string}
+        display_name: {type: string}
+        email: {type: string, format: email}
+        member_slug: {type: string}
+        role: {type: string, enum: [user, network]}
+        status: {type: string, enum: [active, inactive, blocked]}
+        joined_at: {type: string, format: date-time}
+    NetworkAdminUser:
+      type: object
+      additionalProperties: false
+      required: [id, display_name, email, phone, global_status, locale, timezone, email_verified_at, member_slug, role, status, joined_at]
+      properties:
+        id: {type: string}
+        display_name: {type: string}
+        email: {type: string, format: email}
+        phone: {type: [string, 'null']}
+        global_status: {type: string, enum: [active, inactive, blocked]}
+        locale: {type: string}
+        timezone: {type: string}
+        email_verified_at: {type: [string, 'null'], format: date-time}
+        member_slug: {type: string}
+        role: {type: string, enum: [user, network]}
+        status: {type: string, enum: [active, inactive, blocked]}
+        joined_at: {type: string, format: date-time}
+    NetworkAdminUserPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/NetworkAdminUserSummary'}}
         page: {$ref: '#/components/schemas/PageInfo'}
     CreateNetwork:
       type: object

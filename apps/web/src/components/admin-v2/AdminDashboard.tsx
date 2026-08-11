@@ -15,7 +15,7 @@ export function AdminDashboard() {
 
   if (dashboard.error) {
     return (
-      <main id="admin-main" className="p-5 sm:p-6">
+      <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
         <ErrorState title="Dashboard unavailable" onRetry={() => dashboard.refetch()} />
       </main>
     );
@@ -31,7 +31,7 @@ export function AdminDashboard() {
     : [];
 
   return (
-    <main id="admin-main" className="p-5 sm:p-6">
+    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
       <AdminScreenMeta help="The dashboard summarizes durable records in the compact core. Use the left menu to manage Networks, Sites, modules, or the database." />
       <AdminPageHeader
         title="Dashboard"
