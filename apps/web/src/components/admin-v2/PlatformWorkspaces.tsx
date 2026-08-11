@@ -24,6 +24,7 @@ import {
   ErrorState,
   Input,
 } from '@alumnicommons/ui';
+import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
@@ -49,6 +50,31 @@ function primarySiteAddress(value?: string): { domain: string; path: string } {
   return { domain: site.host, path: site.pathname || '/' };
 }
 
+function downloadNetworkCSV(networks: PlatformNetwork[]): void {
+  const csv = buildNetworkCSV(
+    networks.map((network) => {
+      const address = primarySiteAddress(network.primary_url);
+      return {
+        name: network.name,
+        domain: address.domain,
+        path: address.path,
+        siteCount: network.site_count,
+        memberCount: network.active_user_count,
+      };
+    }),
+  );
+  const url = URL.createObjectURL(
+    new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `networks-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 export function PlatformNetworksWorkspace() {
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
@@ -57,11 +83,21 @@ export function PlatformNetworksWorkspace() {
   const networks = usePlatformNetworks({ limit: pageSize, offset, search });
   const createNetwork = useCreatePlatformNetwork();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [bulkAction, setBulkAction] = useState('');
+  const [selectedNetworkIds, setSelectedNetworkIds] = useState<string[]>([]);
   const [primaryNetwork, setPrimaryNetwork] = useState<PlatformNetwork>();
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
   const [notice, setNotice] = useState('');
   const createTriggerRef = useRef<HTMLButtonElement>(null);
   const primaryTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const pageNetworkIds = networks.data?.items.map((network) => network.id) ?? [];
+  const selectedOnPage = pageNetworkIds.filter((id) => selectedNetworkIds.includes(id));
+  const allOnPageSelected =
+    pageNetworkIds.length > 0 && selectedOnPage.length === pageNetworkIds.length;
+  const someOnPageSelected = selectedOnPage.length > 0 && !allOnPageSelected;
+  const selectedNetworks =
+    networks.data?.items.filter((network) => selectedNetworkIds.includes(network.id)) ?? [];
 
   const closeCreateDialog = () => {
     if (createNetwork.isPending) return;
@@ -97,6 +133,35 @@ export function PlatformNetworksWorkspace() {
           onChange={(value) => {
             setPageSize(value);
             setOffset(0);
+            setSelectedNetworkIds([]);
+          }}
+        />
+      }
+      controls={
+        <ListTableControls
+          bulkActions={
+            <NetworkBulkActions
+              action={bulkAction}
+              selectedCount={selectedOnPage.length}
+              onActionChange={setBulkAction}
+              onApply={() => {
+                downloadNetworkCSV(selectedNetworks);
+                setNotice(
+                  `${selectedNetworks.length} ${selectedNetworks.length === 1 ? 'Network' : 'Networks'} exported.`,
+                );
+                setBulkAction('');
+                setSelectedNetworkIds([]);
+              }}
+            />
+          }
+          label="Networks"
+          searchInput={searchInput}
+          total={networks.data?.page.total}
+          onSearchInputChange={setSearchInput}
+          onSearch={() => {
+            setSearch(searchInput.trim());
+            setOffset(0);
+            setSelectedNetworkIds([]);
           }}
         />
       }
@@ -226,17 +291,6 @@ export function PlatformNetworksWorkspace() {
         />
       )}
 
-      <ListTableControls
-        label="Networks"
-        searchInput={searchInput}
-        total={networks.data?.page.total}
-        onSearchInputChange={setSearchInput}
-        onSearch={() => {
-          setSearch(searchInput.trim());
-          setOffset(0);
-        }}
-      />
-
       {networks.isLoading ? (
         <LoadingState message="Loading networks…" />
       ) : networks.data?.items.length === 0 ? (
@@ -255,6 +309,7 @@ export function PlatformNetworksWorkspace() {
                     setSearchInput('');
                     setSearch('');
                     setOffset(0);
+                    setSelectedNetworkIds([]);
                   },
                 }
               : undefined
@@ -262,15 +317,45 @@ export function PlatformNetworksWorkspace() {
         />
       ) : (
         <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
-          <table className="w-full min-w-[540px] table-fixed text-left text-sm md:min-w-[760px]">
+          <table className="w-full min-w-[360px] table-fixed text-left text-sm md:min-w-[760px]">
             <caption className="sr-only">Networks and their primary Sites</caption>
             <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
               <tr>
-                <th className="w-[58%] px-3 py-2 sm:w-[44%] lg:w-[34%]" scope="col">Network Title</th>
-                <th className="hidden w-[24%] px-3 py-2 md:table-cell" scope="col">Domain</th>
-                <th className="hidden w-[14%] px-3 py-2 lg:table-cell" scope="col">Path</th>
-                <th className="w-[18%] px-3 py-2 text-center sm:w-[12%]" scope="col">Sites</th>
-                <th className="hidden w-[16%] px-3 py-2 text-center sm:table-cell" scope="col">Members</th>
+                <th className="w-10 px-1" scope="col">
+                  <label className="grid min-h-11 place-items-center sm:min-h-9">
+                    <span className="sr-only">Select all Networks on this page</span>
+                    <input
+                      ref={(input) => {
+                        if (input) input.indeterminate = someOnPageSelected;
+                      }}
+                      aria-label="Select all Networks on this page"
+                      checked={allOnPageSelected}
+                      className="size-4 accent-[var(--teal-600)]"
+                      type="checkbox"
+                      onChange={(event) =>
+                        setSelectedNetworkIds(event.target.checked ? pageNetworkIds : [])
+                      }
+                    />
+                  </label>
+                </th>
+                <th className="w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[40%]" scope="col">
+                  Network Title
+                </th>
+                <th className="hidden w-[22%] px-2 py-1.5 md:table-cell" scope="col">
+                  Domain
+                </th>
+                <th className="hidden w-[10%] px-2 py-1.5 lg:table-cell" scope="col">
+                  Path
+                </th>
+                <th className="w-[18%] px-2 py-1.5 text-center sm:w-[10%]" scope="col">
+                  Sites
+                </th>
+                <th
+                  className="hidden w-[12%] px-2 py-1.5 text-center sm:table-cell"
+                  scope="col"
+                >
+                  Members
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -281,32 +366,54 @@ export function PlatformNetworksWorkspace() {
                     key={network.id}
                     className="group border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)] focus-within:bg-[var(--accent-subtle)]"
                   >
-                    <td className="px-3 py-2 align-top">
-                      <strong className="break-words font-semibold text-[var(--teal-700)]">
-                        {network.name}
-                      </strong>
-                      <div className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-xs sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                        <button
-                          type="button"
-                          className="min-h-11 text-[var(--teal-700)] hover:underline sm:min-h-5"
-                          onClick={(event) => {
-                            primaryTriggerRef.current = event.currentTarget;
-                            setPrimaryNetwork(network);
-                          }}
-                        >
-                          Change primary Site
-                        </button>
-                        {network.primary_url ? (
-                          <a
-                            href={network.primary_url}
-                            className="min-h-11 py-3 text-[var(--teal-700)] hover:underline sm:min-h-5 sm:py-0"
+                    <td className="px-1 align-middle">
+                      <label className="grid min-h-11 place-items-center sm:min-h-10">
+                        <span className="sr-only">Select {network.name}</span>
+                        <input
+                          aria-label={`Select ${network.name}`}
+                          checked={selectedNetworkIds.includes(network.id)}
+                          className="size-4 accent-[var(--teal-600)]"
+                          type="checkbox"
+                          onChange={(event) =>
+                            setSelectedNetworkIds((current) =>
+                              event.target.checked
+                                ? [...current, network.id]
+                                : current.filter((id) => id !== network.id),
+                            )
+                          }
+                        />
+                      </label>
+                    </td>
+                    <td className="px-2 py-1.5 align-middle sm:relative sm:pr-16">
+                      <div className="flex min-h-8 flex-col justify-center sm:min-h-7">
+                        <strong className="break-words font-semibold text-[var(--text-primary)]">
+                          {network.name}
+                        </strong>
+                        <div className="flex min-h-11 items-center gap-x-2 text-xs sm:absolute sm:right-2 sm:top-1/2 sm:min-h-9 sm:-translate-y-1/2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                          <button
+                            type="button"
+                            aria-label={`Change primary Site for ${network.name}`}
+                            className="min-h-11 whitespace-nowrap text-[var(--teal-700)] hover:underline sm:min-h-9"
+                            onClick={(event) => {
+                              primaryTriggerRef.current = event.currentTarget;
+                              setPrimaryNetwork(network);
+                            }}
                           >
-                            Visit
-                          </a>
-                        ) : null}
+                            Change
+                          </button>
+                          {network.primary_url ? (
+                            <a
+                              href={network.primary_url}
+                              aria-label={`Visit ${network.name}`}
+                              className="grid min-h-11 place-items-center whitespace-nowrap text-[var(--teal-700)] hover:underline sm:hidden"
+                            >
+                              Visit
+                            </a>
+                          ) : null}
+                        </div>
                       </div>
                     </td>
-                    <td className="hidden break-words px-3 py-2 align-top md:table-cell">
+                    <td className="hidden break-words px-2 py-1.5 align-middle md:table-cell">
                       {network.primary_url ? (
                         <a
                           href={network.primary_url}
@@ -318,13 +425,13 @@ export function PlatformNetworksWorkspace() {
                         <span className="text-[var(--text-muted)]">No primary Site</span>
                       )}
                     </td>
-                    <td className="hidden break-words px-3 py-2 align-top lg:table-cell">
+                    <td className="hidden break-words px-2 py-1.5 align-middle lg:table-cell">
                       {address.path}
                     </td>
-                    <td className="px-3 py-2 text-center align-top text-[var(--teal-700)]">
+                    <td className="px-2 py-1.5 text-center align-middle text-[var(--text-primary)]">
                       {network.site_count}
                     </td>
-                    <td className="hidden px-3 py-2 text-center align-top sm:table-cell">
+                    <td className="hidden px-2 py-1.5 text-center align-middle sm:table-cell">
                       {network.active_user_count}
                     </td>
                   </tr>
@@ -340,7 +447,10 @@ export function PlatformNetworksWorkspace() {
           limit={networks.data.page.limit}
           offset={networks.data.page.offset}
           total={networks.data.page.total}
-          onOffsetChange={setOffset}
+          onOffsetChange={(value) => {
+            setOffset(value);
+            setSelectedNetworkIds([]);
+          }}
         />
       )}
     </Workspace>
@@ -586,6 +696,18 @@ export function PlatformSitesWorkspace() {
           value={pageSize}
           onChange={(value) => {
             setPageSize(value);
+            setOffset(0);
+          }}
+        />
+      }
+      controls={
+        <ListTableControls
+          label="Sites"
+          searchInput={searchInput}
+          total={sites.data?.page.total}
+          onSearchInputChange={setSearchInput}
+          onSearch={() => {
+            setSearch(searchInput.trim());
             setOffset(0);
           }}
         />
@@ -844,17 +966,6 @@ export function PlatformSitesWorkspace() {
         )}
       </Dialog>
 
-      <ListTableControls
-        label="Sites"
-        searchInput={searchInput}
-        total={sites.data?.page.total}
-        onSearchInputChange={setSearchInput}
-        onSearch={() => {
-          setSearch(searchInput.trim());
-          setOffset(0);
-        }}
-      />
-
       {sites.isLoading ? (
         <LoadingState message="Loading sites…" />
       ) : sites.data?.items.length === 0 ? (
@@ -1068,6 +1179,7 @@ function Workspace({
   description,
   help,
   screenOptions,
+  controls,
   action,
   children,
 }: {
@@ -1075,13 +1187,19 @@ function Workspace({
   description: string;
   help?: React.ReactNode;
   screenOptions?: React.ReactNode;
+  controls?: React.ReactNode;
   action: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <main id="admin-main" className="p-5 sm:p-6">
       <AdminScreenMeta help={help ?? description} options={screenOptions} />
-      <AdminPageHeader title={title} description={description} action={action} />
+      <AdminPageHeader
+        title={title}
+        description={description}
+        action={action}
+        controls={controls}
+      />
       {children}
     </main>
   );
@@ -1184,7 +1302,7 @@ function ListPagination({
   const first = total === 0 ? 0 : offset + 1;
   const last = Math.min(offset + limit, total);
   return (
-    <nav className="mt-3 flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]" aria-label={`${label} pagination`}>
+    <nav className="mt-1.5 flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]" aria-label={`${label} pagination`}>
       <span>
         {first}–{last} of {total}
       </span>
@@ -1208,13 +1326,58 @@ function ListPagination({
   );
 }
 
+function NetworkBulkActions({
+  action,
+  selectedCount,
+  onActionChange,
+  onApply,
+}: {
+  action: string;
+  selectedCount: number;
+  onActionChange: (value: string) => void;
+  onApply: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <label className="sr-only" htmlFor="network-bulk-action">
+        Bulk action
+      </label>
+      <select
+        id="network-bulk-action"
+        className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-44"
+        value={action}
+        onChange={(event) => onActionChange(event.target.value)}
+      >
+        <option value="">Bulk actions</option>
+        <option value="export">Export selected</option>
+      </select>
+      <Button
+        className="h-11 rounded-none px-3 sm:h-9"
+        disabled={action !== 'export' || selectedCount === 0}
+        type="button"
+        variant="outline"
+        onClick={onApply}
+      >
+        Apply
+      </Button>
+      {selectedCount > 0 && (
+        <span className="hidden whitespace-nowrap text-xs text-[var(--text-secondary)] lg:inline">
+          {selectedCount} selected
+        </span>
+      )}
+    </div>
+  );
+}
+
 function ListTableControls({
+  bulkActions,
   label,
   searchInput,
   total,
   onSearchInputChange,
   onSearch,
 }: {
+  bulkActions?: React.ReactNode;
   label: string;
   searchInput: string;
   total?: number;
@@ -1222,7 +1385,7 @@ function ListTableControls({
   onSearch: () => void;
 }) {
   return (
-    <div className="mb-2 flex flex-col items-stretch gap-1.5 sm:items-end">
+    <div className="flex flex-col items-stretch gap-1.5">
       <form
         className="flex items-center gap-2 sm:justify-end"
         role="search"
@@ -1246,11 +1409,14 @@ function ListTableControls({
           Search {label}
         </Button>
       </form>
-      <p className="text-right text-xs text-[var(--text-secondary)]" aria-live="polite">
-        {total === undefined
-          ? `Loading ${label.toLowerCase()}…`
-          : `${total} ${total === 1 ? 'item' : 'items'}`}
-      </p>
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        {bulkActions ?? <span />}
+        <p className="shrink-0 text-right text-xs text-[var(--text-secondary)]" aria-live="polite">
+          {total === undefined
+            ? `Loading ${label.toLowerCase()}…`
+            : `${total} ${total === 1 ? 'item' : 'items'}`}
+        </p>
+      </div>
     </div>
   );
 }

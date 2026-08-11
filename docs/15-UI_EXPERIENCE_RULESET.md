@@ -108,6 +108,14 @@ The system must:
 - Destructive actions live in a separated danger area and require consequence-specific confirmation.
 - Reversible actions do not receive destructive-style confirmation. Provide undo, revision restore, or trash recovery instead.
 
+### Admin List Space Utilization
+
+- Use one compact header band for list workspaces: title, concise context, and the primary action occupy the left side; search and common list controls use the otherwise-empty right side at wide widths and stack below at narrow widths.
+- Put bulk actions and the item count on the secondary line of that same control group. Do not add empty spacer rows between the page context, list controls, and table.
+- Let the table use the full available work-surface width. Keep the table within 8px of its header band and keep pagination within 8px of the table edge.
+- Preserve 40–44px compact rows, 36px or larger desktop controls, and 44px mobile targets. Do not stretch sparse rows merely to fill viewport height; unused space belongs after the completed list, not between related controls.
+- Reuse the shared admin list header, table controls, and pagination composition for new list screens instead of recreating page-local spacing rules.
+
 ## Layer Model
 
 Every substantial capability uses four layers:
