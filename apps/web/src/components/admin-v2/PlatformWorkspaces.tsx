@@ -24,6 +24,7 @@ import {
   ErrorState,
   Input,
 } from '@alumnicommons/ui';
+import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 
@@ -40,6 +41,13 @@ const initialSiteInput = {
   default_locale: 'en',
   primary: false,
 };
+
+function primarySiteAddress(value?: string): { domain: string; path: string } {
+  if (!value) return { domain: '', path: '—' };
+  const site = parseCanonicalSiteURL(value);
+  if (!site) return { domain: 'This domain is invalid or inactive.', path: '—' };
+  return { domain: site.host, path: site.pathname || '/' };
+}
 
 export function PlatformNetworksWorkspace() {
   const [offset, setOffset] = useState(0);
@@ -95,13 +103,16 @@ export function PlatformNetworksWorkspace() {
       action={
         <Button
           ref={createTriggerRef}
+          className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] hover:text-[var(--teal-700)]"
+          size="sm"
+          variant="outline"
           onClick={() => {
             setNetworkInput(initialNetworkInput);
             createNetwork.reset();
             setIsCreateOpen(true);
           }}
         >
-          New network
+          Add New
         </Button>
       }
     >
@@ -250,95 +261,78 @@ export function PlatformNetworksWorkspace() {
           }
         />
       ) : (
-        <>
-          <div className="grid gap-3 md:hidden">
-            {networks.data?.items.map((network) => (
-              <article key={network.id} className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">{network.name}</h2>
-                <div className="mt-2 flex gap-3 text-xs">
-                  {network.primary_url ? (
-                    <a href={network.primary_url} className="text-[var(--teal-700)] hover:underline">
-                      Visit primary Site
-                    </a>
-                  ) : (
-                    <span className="text-[var(--text-muted)]">No primary Site</span>
-                  )}
-                </div>
-                <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <dt className="text-[var(--text-secondary)]">Sites</dt>
-                    <dd className="mt-0.5 font-semibold">{network.site_count}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[var(--text-secondary)]">Active users</dt>
-                    <dd className="mt-0.5 font-semibold">{network.active_user_count}</dd>
-                  </div>
-                </dl>
-                <div className="mt-3 flex items-center justify-between gap-3 text-xs">
-                  <span className="text-[var(--text-secondary)]">
-                    Primary Site: <strong className="text-[var(--text-primary)]">{network.primary_site_name || 'None'}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="min-h-11 px-2 text-[var(--teal-700)] hover:underline"
-                    onClick={(event) => {
-                      primaryTriggerRef.current = event.currentTarget;
-                      setPrimaryNetwork(network);
-                    }}
-                  >
-                    Change
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="hidden overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm md:block">
-          <table className="w-full min-w-[760px] text-left text-sm">
+        <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
+          <table className="w-full min-w-[540px] table-fixed text-left text-sm md:min-w-[760px]">
             <caption className="sr-only">Networks and their primary Sites</caption>
             <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
               <tr>
-                <th className="px-3 py-2" scope="col">Network</th>
-                <th className="px-3 py-2" scope="col">Sites</th>
-                <th className="px-3 py-2" scope="col">Users</th>
-                <th className="px-3 py-2" scope="col">Primary Site</th>
+                <th className="w-[58%] px-3 py-2 sm:w-[44%] lg:w-[34%]" scope="col">Network Title</th>
+                <th className="hidden w-[24%] px-3 py-2 md:table-cell" scope="col">Domain</th>
+                <th className="hidden w-[14%] px-3 py-2 lg:table-cell" scope="col">Path</th>
+                <th className="w-[18%] px-3 py-2 text-center sm:w-[12%]" scope="col">Sites</th>
+                <th className="hidden w-[16%] px-3 py-2 text-center sm:table-cell" scope="col">Members</th>
               </tr>
             </thead>
             <tbody>
-              {networks.data?.items.map((network) => (
-                <tr key={network.id} className="border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
-                  <td className="px-4 py-3">
-                    <strong className="text-slate-900">{network.name}</strong>
-                    <div className="mt-1 flex gap-2 text-xs">
+              {networks.data?.items.map((network) => {
+                const address = primarySiteAddress(network.primary_url);
+                return (
+                  <tr
+                    key={network.id}
+                    className="group border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)] focus-within:bg-[var(--accent-subtle)]"
+                  >
+                    <td className="px-3 py-2 align-top">
+                      <strong className="break-words font-semibold text-[var(--teal-700)]">
+                        {network.name}
+                      </strong>
+                      <div className="mt-1 flex min-h-5 flex-wrap items-center gap-x-2 text-xs sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                        <button
+                          type="button"
+                          className="min-h-11 text-[var(--teal-700)] hover:underline sm:min-h-5"
+                          onClick={(event) => {
+                            primaryTriggerRef.current = event.currentTarget;
+                            setPrimaryNetwork(network);
+                          }}
+                        >
+                          Change primary Site
+                        </button>
+                        {network.primary_url ? (
+                          <a
+                            href={network.primary_url}
+                            className="min-h-11 py-3 text-[var(--teal-700)] hover:underline sm:min-h-5 sm:py-0"
+                          >
+                            Visit
+                          </a>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="hidden break-words px-3 py-2 align-top md:table-cell">
                       {network.primary_url ? (
-                        <a href={network.primary_url} className="text-[var(--teal-700)] hover:underline">
-                          Visit
+                        <a
+                          href={network.primary_url}
+                          className="text-[var(--teal-700)] hover:underline"
+                        >
+                          {address.domain}
                         </a>
                       ) : (
                         <span className="text-[var(--text-muted)]">No primary Site</span>
                       )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">{network.site_count}</td>
-                  <td className="px-4 py-3">{network.active_user_count}</td>
-                  <td className="px-4 py-3">
-                    <span>{network.primary_site_name || 'None'}</span>
-                    <button
-                      type="button"
-                      className="ml-3 min-h-9 text-xs text-[var(--teal-700)] hover:underline"
-                      onClick={(event) => {
-                        primaryTriggerRef.current = event.currentTarget;
-                        setPrimaryNetwork(network);
-                      }}
-                    >
-                      Change
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="hidden break-words px-3 py-2 align-top lg:table-cell">
+                      {address.path}
+                    </td>
+                    <td className="px-3 py-2 text-center align-top text-[var(--teal-700)]">
+                      {network.site_count}
+                    </td>
+                    <td className="hidden px-3 py-2 text-center align-top sm:table-cell">
+                      {network.active_user_count}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          </div>
-        </>
+        </div>
       )}
       {networks.data && (
         <ListPagination
@@ -1228,12 +1222,9 @@ function ListTableControls({
   onSearch: () => void;
 }) {
   return (
-    <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
-      <p className="text-xs text-[var(--text-secondary)]">
-        {total === undefined ? `Loading ${label.toLowerCase()}…` : `${total} ${label.toLowerCase()}`}
-      </p>
+    <div className="mb-2 flex flex-col items-stretch gap-1.5 sm:items-end">
       <form
-        className="flex items-center gap-2"
+        className="flex items-center gap-2 sm:justify-end"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
@@ -1245,16 +1236,21 @@ function ListTableControls({
         </label>
         <Input
           id={`${label.toLowerCase()}-search`}
-          className="h-11 w-52 rounded-none sm:h-9"
+          className="h-11 min-w-0 flex-1 rounded-none sm:h-9 sm:w-56 sm:flex-none"
           maxLength={100}
           placeholder={`Search ${label}`}
           value={searchInput}
           onChange={(event) => onSearchInputChange(event.target.value)}
         />
         <Button className="h-11 rounded-none px-3 sm:h-9" type="submit" variant="outline">
-          Search
+          Search {label}
         </Button>
       </form>
+      <p className="text-right text-xs text-[var(--text-secondary)]" aria-live="polite">
+        {total === undefined
+          ? `Loading ${label.toLowerCase()}…`
+          : `${total} ${total === 1 ? 'item' : 'items'}`}
+      </p>
     </div>
   );
 }
