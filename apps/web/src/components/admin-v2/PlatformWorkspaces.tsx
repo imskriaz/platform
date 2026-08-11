@@ -137,8 +137,20 @@ export function PlatformNetworksWorkspace() {
           }}
         />
       }
-      controls={
-        <ListTableControls
+      searchControls={
+        <ListSearchControls
+          label="Networks"
+          searchInput={searchInput}
+          onSearchInputChange={setSearchInput}
+          onSearch={() => {
+            setSearch(searchInput.trim());
+            setOffset(0);
+            setSelectedNetworkIds([]);
+          }}
+        />
+      }
+      listControls={
+        <ListTableToolbar
           bulkActions={
             <NetworkBulkActions
               action={bulkAction}
@@ -155,14 +167,7 @@ export function PlatformNetworksWorkspace() {
             />
           }
           label="Networks"
-          searchInput={searchInput}
           total={networks.data?.page.total}
-          onSearchInputChange={setSearchInput}
-          onSearch={() => {
-            setSearch(searchInput.trim());
-            setOffset(0);
-            setSelectedNetworkIds([]);
-          }}
         />
       }
       action={
@@ -700,11 +705,10 @@ export function PlatformSitesWorkspace() {
           }}
         />
       }
-      controls={
-        <ListTableControls
+      searchControls={
+        <ListSearchControls
           label="Sites"
           searchInput={searchInput}
-          total={sites.data?.page.total}
           onSearchInputChange={setSearchInput}
           onSearch={() => {
             setSearch(searchInput.trim());
@@ -712,6 +716,7 @@ export function PlatformSitesWorkspace() {
           }}
         />
       }
+      listControls={<ListTableToolbar label="Sites" total={sites.data?.page.total} />}
       action={
         <Button
           onClick={(event) => {
@@ -1179,7 +1184,8 @@ function Workspace({
   description,
   help,
   screenOptions,
-  controls,
+  searchControls,
+  listControls,
   action,
   children,
 }: {
@@ -1187,7 +1193,8 @@ function Workspace({
   description: string;
   help?: React.ReactNode;
   screenOptions?: React.ReactNode;
-  controls?: React.ReactNode;
+  searchControls?: React.ReactNode;
+  listControls?: React.ReactNode;
   action: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -1198,8 +1205,9 @@ function Workspace({
         title={title}
         description={description}
         action={action}
-        controls={controls}
+        controls={searchControls}
       />
+      {listControls}
       {children}
     </main>
   );
@@ -1369,54 +1377,64 @@ function NetworkBulkActions({
   );
 }
 
-function ListTableControls({
-  bulkActions,
+function ListSearchControls({
   label,
   searchInput,
-  total,
   onSearchInputChange,
   onSearch,
 }: {
-  bulkActions?: React.ReactNode;
   label: string;
   searchInput: string;
-  total?: number;
   onSearchInputChange: (value: string) => void;
   onSearch: () => void;
 }) {
   return (
-    <div className="flex flex-col items-stretch gap-1.5">
-      <form
-        className="flex items-center gap-2 sm:justify-end"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSearch();
-        }}
+    <form
+      className="flex items-center gap-2 lg:justify-end"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSearch();
+      }}
+    >
+      <label className="sr-only" htmlFor={`${label.toLowerCase()}-search`}>
+        Search {label}
+      </label>
+      <Input
+        id={`${label.toLowerCase()}-search`}
+        className="h-11 min-w-0 flex-1 rounded-none sm:h-9 sm:w-56 sm:flex-none"
+        maxLength={100}
+        placeholder={`Search ${label}`}
+        value={searchInput}
+        onChange={(event) => onSearchInputChange(event.target.value)}
+      />
+      <Button className="h-11 rounded-none px-3 sm:h-9" type="submit" variant="outline">
+        Search {label}
+      </Button>
+    </form>
+  );
+}
+
+function ListTableToolbar({
+  bulkActions,
+  label,
+  total,
+}: {
+  bulkActions?: React.ReactNode;
+  label: string;
+  total?: number;
+}) {
+  return (
+    <div className="mb-1.5 flex min-h-9 items-center justify-between gap-2">
+      {bulkActions ?? <span />}
+      <p
+        className="shrink-0 text-right text-xs text-[var(--text-secondary)]"
+        aria-live="polite"
       >
-        <label className="sr-only" htmlFor={`${label.toLowerCase()}-search`}>
-          Search {label}
-        </label>
-        <Input
-          id={`${label.toLowerCase()}-search`}
-          className="h-11 min-w-0 flex-1 rounded-none sm:h-9 sm:w-56 sm:flex-none"
-          maxLength={100}
-          placeholder={`Search ${label}`}
-          value={searchInput}
-          onChange={(event) => onSearchInputChange(event.target.value)}
-        />
-        <Button className="h-11 rounded-none px-3 sm:h-9" type="submit" variant="outline">
-          Search {label}
-        </Button>
-      </form>
-      <div className="flex min-h-8 items-center justify-between gap-2">
-        {bulkActions ?? <span />}
-        <p className="shrink-0 text-right text-xs text-[var(--text-secondary)]" aria-live="polite">
-          {total === undefined
-            ? `Loading ${label.toLowerCase()}…`
-            : `${total} ${total === 1 ? 'item' : 'items'}`}
-        </p>
-      </div>
+        {total === undefined
+          ? `Loading ${label.toLowerCase()}…`
+          : `${total} ${total === 1 ? 'item' : 'items'}`}
+      </p>
     </div>
   );
 }

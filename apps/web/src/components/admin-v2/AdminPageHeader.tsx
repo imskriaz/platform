@@ -13,7 +13,7 @@ export function AdminPageHeader({
     <header
       className={
         controls
-          ? 'mb-2 grid gap-2 lg:grid-cols-[minmax(18rem,1fr)_minmax(32rem,0.9fr)] lg:items-end lg:gap-4'
+          ? 'mb-1.5 grid gap-2 lg:grid-cols-[minmax(18rem,1fr)_auto] lg:items-start lg:gap-4'
           : 'mb-2'
       }
     >
