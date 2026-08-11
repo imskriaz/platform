@@ -13,6 +13,7 @@ import {
   Menu,
   Network,
   Plus,
+  Settings as SettingsIcon,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -21,7 +22,7 @@ import {
   useSiteHref,
 } from '@/components/SitePathProvider';
 
-export type AdminDestination = 'dashboard' | 'networks' | 'sites' | 'database';
+export type AdminDestination = 'dashboard' | 'networks' | 'sites' | 'database' | 'settings';
 
 const navigation: Array<{
   destination: AdminDestination;
@@ -34,6 +35,7 @@ const navigation: Array<{
   { destination: 'networks', label: 'Networks', href: '/admin/networks', icon: Network, separator: true },
   { destination: 'sites', label: 'Sites', href: '/admin/sites', icon: Building2 },
   { destination: 'database', label: 'Database', href: '/admin/database', icon: Database, separator: true },
+  { destination: 'settings', label: 'Settings', href: '/admin/settings', icon: SettingsIcon },
 ];
 
 export function AdminShell({
@@ -52,7 +54,7 @@ export function AdminShell({
   const siteHref = useSiteHref();
   const accessibleNetworks = useAccessibleNetworks();
   const logout = useLogout({
-    onSuccess: () => window.location.assign(siteHref('/login')),
+    onSuccess: () => window.location.assign(siteHref('/')),
   });
 
   useEffect(() => {
@@ -384,9 +386,11 @@ function UserAvatar({ name, large = false }: { name: string; large?: boolean }) 
 }
 
 function networkURL(hostname: string, pathPrefix?: string): string {
-  const normalizedPath = pathPrefix?.startsWith('/') ? pathPrefix : '/';
+  const normalizedPath = pathPrefix?.startsWith('/') && pathPrefix !== '/'
+    ? pathPrefix.replace(/\/$/, '')
+    : '';
   const protocol = hostname === 'localhost' || hostname.endsWith('.localhost') ? 'http:' : 'https:';
-  return `${protocol}//${hostname}${normalizedPath}`;
+  return `${protocol}//${hostname}${normalizedPath}/admin`;
 }
 
 function closeDetailsOnEscape(event: React.KeyboardEvent<HTMLDetailsElement>) {

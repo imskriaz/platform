@@ -18,6 +18,14 @@ This document separates verified foundation flows from later product targets. It
 4. Create an independent `user_session` and return the transport appropriate to the client: Secure, HttpOnly cookie for web or opaque Bearer token for mobile.
 5. Resolve every protected request from tenant, user, and session state on the server.
 
+### Continue a browser session on another Site domain
+
+1. The destination Site validates a local return path and stores signed state plus a PKCE verifier in a short-lived host-only HttpOnly cookie.
+2. The browser visits the Platform URL declared in `setting.platform_url`; if needed, that broker performs the same OTP login.
+3. The broker resolves the exact active destination Site and reauthorizes the user for its Network.
+4. The broker creates a target-scoped `session_handoff` row in `otp` with a hash-only code, one attempt, and at most sixty seconds of lifetime.
+5. The destination verifies state, target scope, and the PKCE binding, atomically consumes the challenge, creates a fresh `user_session`, removes the code from the browser URL, and returns only to the validated local path.
+
 ### Publish content
 
 1. Validate the request against the shared OpenAPI contract.

@@ -40,7 +40,7 @@ export default function DirectoryPage() {
                     <CardTitle>{user.display_name}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-sm text-slate-600">{user.headline || user.role}</p>
+                    <p className="text-sm text-slate-600">{user.role}</p>
                     <p className="mt-2 text-xs text-slate-400">@{user.member_slug}</p>
                   </CardContent>
                 </Card>

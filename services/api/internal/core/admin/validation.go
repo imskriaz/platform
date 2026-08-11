@@ -14,7 +14,6 @@ var ErrInvalidInput = errors.New("invalid input")
 
 func normalizeCreateNetwork(input CreateNetwork) (CreateNetwork, error) {
 	input.Name = strings.TrimSpace(input.Name)
-	input.Slug = strings.ToLower(strings.TrimSpace(input.Slug))
 	input.DefaultLocale = strings.TrimSpace(input.DefaultLocale)
 	input.DefaultTimezone = strings.TrimSpace(input.DefaultTimezone)
 	if input.DefaultLocale == "" {
@@ -23,7 +22,7 @@ func normalizeCreateNetwork(input CreateNetwork) (CreateNetwork, error) {
 	if input.DefaultTimezone == "" {
 		input.DefaultTimezone = "UTC"
 	}
-	if err := validateNameAndSlug(input.Name, input.Slug); err != nil {
+	if err := validateName(input.Name); err != nil {
 		return CreateNetwork{}, err
 	}
 	if _, err := time.LoadLocation(input.DefaultTimezone); err != nil {
@@ -34,7 +33,6 @@ func normalizeCreateNetwork(input CreateNetwork) (CreateNetwork, error) {
 
 func normalizeCreateSite(input CreateSite) (CreateSite, error) {
 	input.Name = strings.TrimSpace(input.Name)
-	input.Slug = strings.ToLower(strings.TrimSpace(input.Slug))
 	input.Hostname = normalizeHostname(input.Hostname)
 	input.PathPrefix = normalizePath(input.PathPrefix)
 	input.DefaultLocale = strings.TrimSpace(input.DefaultLocale)
@@ -44,7 +42,7 @@ func normalizeCreateSite(input CreateSite) (CreateSite, error) {
 	if err := validatePositiveID(input.NetworkID, "network_id"); err != nil {
 		return CreateSite{}, err
 	}
-	if err := validateNameAndSlug(input.Name, input.Slug); err != nil {
+	if err := validateName(input.Name); err != nil {
 		return CreateSite{}, err
 	}
 	if err := validateHostname(input.Hostname); err != nil {
@@ -58,7 +56,7 @@ func normalizeCreateSite(input CreateSite) (CreateSite, error) {
 
 func normalizeUpdateSite(input UpdateSite) (UpdateSite, error) {
 	created, err := normalizeCreateSite(CreateSite{
-		NetworkID: input.NetworkID, Name: input.Name, Slug: input.Slug,
+		NetworkID: input.NetworkID, Name: input.Name,
 		Hostname: input.Hostname, PathPrefix: input.PathPrefix,
 		DefaultLocale: input.DefaultLocale,
 	})
@@ -67,7 +65,6 @@ func normalizeUpdateSite(input UpdateSite) (UpdateSite, error) {
 	}
 	input.NetworkID = created.NetworkID
 	input.Name = created.Name
-	input.Slug = created.Slug
 	input.Hostname = created.Hostname
 	input.PathPrefix = created.PathPrefix
 	input.DefaultLocale = created.DefaultLocale
@@ -86,23 +83,9 @@ func validatePositiveID(value, name string) error {
 	return nil
 }
 
-func validateNameAndSlug(name, slug string) error {
+func validateName(name string) error {
 	if name == "" || utf8.RuneCountInString(name) > 160 {
 		return invalid("name must contain 1 to 160 characters")
-	}
-	if len(slug) == 0 || len(slug) > 100 {
-		return invalid("slug must contain 1 to 100 characters")
-	}
-	for index, character := range slug {
-		if (character >= 'a' && character <= 'z') ||
-			(character >= '0' && character <= '9') ||
-			(character == '-' && index > 0 && index < len(slug)-1) {
-			continue
-		}
-		return invalid("slug must use lowercase letters, numbers, and single internal hyphens")
-	}
-	if strings.Contains(slug, "--") {
-		return invalid("slug must not contain repeated hyphens")
 	}
 	return nil
 }

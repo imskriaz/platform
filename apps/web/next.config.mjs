@@ -16,6 +16,14 @@ const nextConfig = {
     'new.tecnaa.org',
     'new.alumnicommons.com',
   ],
+  async headers() {
+    return [
+      {
+        source: '/:sitePath*/auth/callback',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

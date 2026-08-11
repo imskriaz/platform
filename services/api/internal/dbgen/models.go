@@ -87,7 +87,6 @@ type Channel struct {
 	ID             int64              `db:"id" json:"id"`
 	NetworkID      int64              `db:"network_id" json:"network_id"`
 	SiteID         *int64             `db:"site_id" json:"site_id"`
-	SiteScopeID    *int64             `db:"site_scope_id" json:"site_scope_id"`
 	ChannelKey     string             `db:"channel_key" json:"channel_key"`
 	ChannelType    string             `db:"channel_type" json:"channel_type"`
 	DriverKey      string             `db:"driver_key" json:"driver_key"`
@@ -131,21 +130,20 @@ type Field struct {
 }
 
 type FieldGroup struct {
-	ID               int64              `db:"id" json:"id"`
-	NetworkID        int64              `db:"network_id" json:"network_id"`
-	SiteID           *int64             `db:"site_id" json:"site_id"`
-	SiteScopeID      *int64             `db:"site_scope_id" json:"site_scope_id"`
-	ParentGroupID    *int64             `db:"parent_group_id" json:"parent_group_id"`
-	ContextKey       string             `db:"context_key" json:"context_key"`
-	SchemaKey        string             `db:"schema_key" json:"schema_key"`
-	GroupKey         string             `db:"group_key" json:"group_key"`
-	Label            string             `db:"label" json:"label"`
-	Description      *string            `db:"description" json:"description"`
-	SortOrder        int32              `db:"sort_order" json:"sort_order"`
-	Status           string             `db:"status" json:"status"`
-	PresentationJson []byte             `db:"presentation_json" json:"presentation_json"`
-	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"created_at"`
-	UpdatedAt        pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	ID            int64              `db:"id" json:"id"`
+	NetworkID     int64              `db:"network_id" json:"network_id"`
+	SiteID        *int64             `db:"site_id" json:"site_id"`
+	SiteScopeID   *int64             `db:"site_scope_id" json:"site_scope_id"`
+	ParentGroupID *int64             `db:"parent_group_id" json:"parent_group_id"`
+	ContextKey    string             `db:"context_key" json:"context_key"`
+	SchemaKey     string             `db:"schema_key" json:"schema_key"`
+	GroupKey      string             `db:"group_key" json:"group_key"`
+	Label         string             `db:"label" json:"label"`
+	Description   *string            `db:"description" json:"description"`
+	SortOrder     int32              `db:"sort_order" json:"sort_order"`
+	Status        string             `db:"status" json:"status"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
 type FieldMetum struct {
@@ -173,7 +171,6 @@ type Form struct {
 	Name            string             `db:"name" json:"name"`
 	Slug            string             `db:"slug" json:"slug"`
 	Status          string             `db:"status" json:"status"`
-	SuccessMessage  *string            `db:"success_message" json:"success_message"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
@@ -216,7 +213,6 @@ type FormMetum struct {
 type Network struct {
 	ID              int64              `db:"id" json:"id"`
 	Name            string             `db:"name" json:"name"`
-	Slug            string             `db:"slug" json:"slug"`
 	Status          string             `db:"status" json:"status"`
 	DefaultLocale   string             `db:"default_locale" json:"default_locale"`
 	DefaultTimezone string             `db:"default_timezone" json:"default_timezone"`
@@ -276,23 +272,25 @@ type NotificationMetum struct {
 }
 
 type Otp struct {
-	ID          int64              `db:"id" json:"id"`
-	NetworkID   *int64             `db:"network_id" json:"network_id"`
-	SiteID      *int64             `db:"site_id" json:"site_id"`
-	Purpose     string             `db:"purpose" json:"purpose"`
-	ChannelType string             `db:"channel_type" json:"channel_type"`
-	Recipient   string             `db:"recipient" json:"recipient"`
-	CodeHash    string             `db:"code_hash" json:"code_hash"`
-	Attempts    int32              `db:"attempts" json:"attempts"`
-	MaxAttempts int32              `db:"max_attempts" json:"max_attempts"`
-	ExpiresAt   pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	ConsumedAt  pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
-	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	ID             int64              `db:"id" json:"id"`
+	NetworkID      *int64             `db:"network_id" json:"network_id"`
+	SiteID         *int64             `db:"site_id" json:"site_id"`
+	Purpose        string             `db:"purpose" json:"purpose"`
+	ChannelType    string             `db:"channel_type" json:"channel_type"`
+	Recipient      string             `db:"recipient" json:"recipient"`
+	UserID         *int64             `db:"user_id" json:"user_id"`
+	TargetHostname *string            `db:"target_hostname" json:"target_hostname"`
+	CodeHash       string             `db:"code_hash" json:"code_hash"`
+	CodeChallenge  *string            `db:"code_challenge" json:"code_challenge"`
+	Attempts       int32              `db:"attempts" json:"attempts"`
+	MaxAttempts    int32              `db:"max_attempts" json:"max_attempts"`
+	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ConsumedAt     pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
 type Package struct {
 	ID          int64              `db:"id" json:"id"`
-	ScopeType   string             `db:"scope_type" json:"scope_type"`
 	NetworkID   *int64             `db:"network_id" json:"network_id"`
 	SiteID      *int64             `db:"site_id" json:"site_id"`
 	PackageKey  string             `db:"package_key" json:"package_key"`
@@ -351,7 +349,6 @@ type PostMetum struct {
 
 type Setting struct {
 	ID             int64              `db:"id" json:"id"`
-	ScopeType      string             `db:"scope_type" json:"scope_type"`
 	NetworkID      *int64             `db:"network_id" json:"network_id"`
 	SiteID         *int64             `db:"site_id" json:"site_id"`
 	SettingKey     string             `db:"setting_key" json:"setting_key"`
@@ -370,7 +367,6 @@ type Site struct {
 	ID            int64              `db:"id" json:"id"`
 	NetworkID     int64              `db:"network_id" json:"network_id"`
 	Name          string             `db:"name" json:"name"`
-	Slug          string             `db:"slug" json:"slug"`
 	Hostname      string             `db:"hostname" json:"hostname"`
 	PathPrefix    string             `db:"path_prefix" json:"path_prefix"`
 	IsPrimary     bool               `db:"is_primary" json:"is_primary"`
@@ -427,12 +423,10 @@ type TermMetum struct {
 }
 
 type TermRelationship struct {
-	ID        int64              `db:"id" json:"id"`
-	NetworkID int64              `db:"network_id" json:"network_id"`
-	TermID    int64              `db:"term_id" json:"term_id"`
-	PostID    int64              `db:"post_id" json:"post_id"`
-	SortOrder int32              `db:"sort_order" json:"sort_order"`
-	CreatedAt pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	NetworkID int64 `db:"network_id" json:"network_id"`
+	TermID    int64 `db:"term_id" json:"term_id"`
+	PostID    int64 `db:"post_id" json:"post_id"`
+	SortOrder int32 `db:"sort_order" json:"sort_order"`
 }
 
 type User struct {
@@ -440,13 +434,11 @@ type User struct {
 	Email           string             `db:"email" json:"email"`
 	Phone           *string            `db:"phone" json:"phone"`
 	DisplayName     string             `db:"display_name" json:"display_name"`
-	Username        *string            `db:"username" json:"username"`
 	Status          string             `db:"status" json:"status"`
 	Locale          string             `db:"locale" json:"locale"`
 	Timezone        string             `db:"timezone" json:"timezone"`
 	IsPlatformAdmin bool               `db:"is_platform_admin" json:"is_platform_admin"`
 	EmailVerifiedAt pgtype.Timestamptz `db:"email_verified_at" json:"email_verified_at"`
-	LastLoginAt     pgtype.Timestamptz `db:"last_login_at" json:"last_login_at"`
 	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
@@ -459,7 +451,6 @@ type UserDatum struct {
 	MembershipUserID *int64             `db:"membership_user_id" json:"membership_user_id"`
 	FieldID          *int64             `db:"field_id" json:"field_id"`
 	MemberSlug       *string            `db:"member_slug" json:"member_slug"`
-	Headline         *string            `db:"headline" json:"headline"`
 	Role             *string            `db:"role" json:"role"`
 	Status           *string            `db:"status" json:"status"`
 	JoinedAt         pgtype.Timestamptz `db:"joined_at" json:"joined_at"`

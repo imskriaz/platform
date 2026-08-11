@@ -104,7 +104,7 @@ The system must:
 - Forms show required common fields first, reveal conditional fields only when relevant, and keep advanced settings collapsed by default.
 - Forms request only values the system cannot safely derive; prefilled derived fields stay hidden unless changing them is a supported task.
 - Use autosave for reversible drafts; clearly distinguish `Saved`, `Unsaved`, `Saving`, `Conflict`, and `Failed` states.
-- Use modals or drawers for focused edits with limited fields. Use a full page for long, multi-section, or interruption-sensitive work.
+- Use a focused modal for compact, simple create and edit operations with limited fields. Use a separate page for complex, long, multi-section, or interruption-sensitive work; use a drawer only when persistent page context is essential to the task.
 - Destructive actions live in a separated danger area and require consequence-specific confirmation.
 - Reversible actions do not receive destructive-style confirmation. Provide undo, revision restore, or trash recovery instead.
 

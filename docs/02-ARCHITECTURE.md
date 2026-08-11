@@ -33,6 +33,8 @@ AlumniCommons is a modular Go API with a Next.js web client and PostgreSQL. The 
 
 Profile and form behavior is intentionally not implemented inside core. Later modules register one small entry point and consume core contracts directly.
 
+Browser cookies remain host-only and therefore are never shared between unrelated Site domains. A target Site initiates cross-domain sign-in by storing signed state and a PKCE verifier in a short-lived HttpOnly cookie, then sending the browser to the Platform URL declared by the platform-scoped `setting.platform_url` row. The broker validates the exact active target Site and current user access, creates a target-scoped one-use `otp` challenge, and returns only its short-lived authorization code. The target atomically consumes that challenge and creates a fresh local `user_session`; existing session tokens never enter URLs.
+
 ## Reliability rules
 
 HTTP handlers are stateless. Collection endpoints use deterministic bounded pagination. Errors use one structured contract. Retried commands must have explicit idempotency semantics. Notification delivery can be processed from durable `notifications` state; there is no generic outbox or separate worker authority in the current core.

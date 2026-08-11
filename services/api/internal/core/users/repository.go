@@ -28,8 +28,7 @@ func (r *Repository) List(ctx context.Context, tenant tenancy.TenantContext, inp
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT user_row.id::TEXT, data.network_id::TEXT, user_row.email,
-		       user_row.display_name, data.member_slug, COALESCE(data.headline, ''),
-		       data.role, data.status
+		       user_row.display_name, data.member_slug, data.role, data.status
 		FROM user_data AS data
 		JOIN users AS user_row ON user_row.id = data.user_id
 		WHERE data.network_id = $1::BIGINT
@@ -44,7 +43,7 @@ func (r *Repository) List(ctx context.Context, tenant tenancy.TenantContext, inp
 	for rows.Next() {
 		var item User
 		if err := rows.Scan(&item.ID, &item.NetworkID, &item.Email, &item.DisplayName,
-			&item.MemberSlug, &item.Headline, &item.Role, &item.Status); err != nil {
+			&item.MemberSlug, &item.Role, &item.Status); err != nil {
 			return Page{}, err
 		}
 		items = append(items, item)

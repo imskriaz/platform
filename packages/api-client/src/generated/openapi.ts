@@ -36,6 +36,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/browser/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBrowserAuthConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/browser/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["startBrowserAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/browser/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["authorizeBrowserAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/browser/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["exchangeBrowserAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp/verify": {
         parameters: {
             query?: never;
@@ -196,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformSettings"];
+        put: operations["updatePlatformSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/networks": {
         parameters: {
             query?: never;
@@ -339,7 +419,6 @@ export interface components {
             /** Format: email */
             email: string;
             display_name: string;
-            username: string;
             platform_admin: boolean;
             network_role?: string;
             network_member: boolean;
@@ -361,6 +440,26 @@ export interface components {
             /** @enum {string} */
             client_type: "web" | "mobile";
         };
+        BrowserAuthConfig: {
+            /** Format: uri */
+            broker_origin: string;
+            is_broker: boolean;
+        };
+        BrowserAuthStart: {
+            /** @description Safe local path on the initiating Site. */
+            return_path: string;
+        };
+        BrowserAuthStartResult: {
+            /** Format: uri */
+            authorization_url: string;
+        };
+        BrowserAuthExchange: {
+            code: string;
+            state: string;
+        };
+        BrowserAuthExchangeResult: {
+            return_path: string;
+        };
         AuthSession: {
             authenticated: boolean;
             /** @description Returned only to mobile clients. */
@@ -376,7 +475,6 @@ export interface components {
             email: string;
             display_name: string;
             member_slug: string;
-            headline?: string;
             role: string;
             status: string;
         };
@@ -387,7 +485,6 @@ export interface components {
         NetworkAccess: {
             id: string;
             name: string;
-            slug: string;
             primary_site_name?: string;
             hostname?: string;
             path_prefix?: string;
@@ -449,7 +546,8 @@ export interface components {
         };
         Package: {
             id: string;
-            scope_type: string;
+            /** @enum {string} */
+            scope_type: "platform" | "network" | "site";
             package_key: string;
             /** @enum {string} */
             package_type: "module" | "theme" | "language";
@@ -478,6 +576,20 @@ export interface components {
             /** Format: int64 */
             enabled_package_count: number;
         };
+        PlatformSettings: {
+            /**
+             * Format: uri
+             * @description Canonical platform and browser authentication broker origin.
+             */
+            platform_url: string | null;
+        };
+        UpdatePlatformSettings: {
+            /**
+             * Format: uri
+             * @description Root HTTPS URL; HTTP is accepted only for localhost development.
+             */
+            platform_url: string;
+        };
         PageInfo: {
             limit: number;
             offset: number;
@@ -487,7 +599,6 @@ export interface components {
         PlatformNetwork: {
             id: string;
             name: string;
-            slug: string;
             status: string;
             default_locale: string;
             default_timezone: string;
@@ -509,7 +620,6 @@ export interface components {
             network_id: string;
             network_name: string;
             name: string;
-            slug: string;
             hostname: string;
             path_prefix: string;
             primary: boolean;
@@ -530,14 +640,12 @@ export interface components {
         };
         CreateNetwork: {
             name: string;
-            slug: string;
             default_locale: string;
             default_timezone: string;
         };
         CreateSite: {
             network_id: string;
             name: string;
-            slug: string;
             hostname: string;
             path_prefix: string;
             default_locale: string;
@@ -546,7 +654,6 @@ export interface components {
         UpdateSite: {
             network_id: string;
             name: string;
-            slug: string;
             hostname: string;
             path_prefix: string;
             status: string;
@@ -738,6 +845,105 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBrowserAuthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-derived browser authentication broker configuration for the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserAuthConfig"];
+                };
+            };
+        };
+    };
+    startBrowserAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserAuthStart"];
+            };
+        };
+        responses: {
+            /** @description A PKCE-bound authorization URL. A short-lived host-only HttpOnly flow cookie is also set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserAuthStartResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    authorizeBrowserAuth: {
+        parameters: {
+            query: {
+                target_url: string;
+                state: string;
+                code_challenge: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirects to broker login or to the exact target Site `/auth/callback` with a one-time handoff code and state. */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    exchangeBrowserAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserAuthExchange"];
+            };
+        };
+        responses: {
+            /** @description One-time handoff consumed; a fresh host-only HttpOnly web session is set on the target Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserAuthExchangeResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -986,6 +1192,55 @@ export interface operations {
                 };
             };
             403: components["responses"]["Error"];
+        };
+    };
+    getPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current non-secret platform settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updatePlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformSettings"];
+            };
+        };
+        responses: {
+            /** @description Platform settings replaced idempotently. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listPlatformNetworks: {

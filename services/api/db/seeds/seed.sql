@@ -1,28 +1,26 @@
 -- Deterministic development data for the twenty-eight-table core schema.
 SELECT set_config('app.is_platform_admin', 'true', false);
 
-INSERT INTO networks (id, name, slug, status) VALUES
-(1, 'TECN Alumni Association', 'tecnaa', 'active'),
-(2, 'Association of Textile Engineers, Bangladesh', 'ateb', 'active'),
-(3, 'AlumniCommons', 'alumnicommons', 'active')
+INSERT INTO networks (id, name, status) VALUES
+(1, 'TECN Alumni Association', 'active'),
+(2, 'Association of Textile Engineers, Bangladesh', 'active'),
+(3, 'AlumniCommons', 'active')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
-    slug = EXCLUDED.slug,
     status = EXCLUDED.status,
     updated_at = NOW();
 
 INSERT INTO sites
-    (id, network_id, name, slug, hostname, path_prefix, is_primary, status)
+    (id, network_id, name, hostname, path_prefix, is_primary, status)
 VALUES
-(11, 1, 'TECNAA Member Area', 'main', 'myn.tecnaa.org', '/', TRUE, 'active'),
-(12, 1, 'TECNAA Public Site', 'public', 'new.tecnaa.org', '/', FALSE, 'active'),
-(21, 2, 'ATEB Member Area', 'main', 'myn.atebd.com', '/', TRUE, 'active'),
-(22, 2, 'ATEB Public Site', 'public', 'new.atebd.com', '/', FALSE, 'active'),
-(31, 3, 'AlumniCommons Platform', 'landing', 'new.alumnicommons.com', '/', TRUE, 'active')
+(11, 1, 'TECNAA Member Area', 'myn.tecnaa.org', '/', TRUE, 'active'),
+(12, 1, 'TECNAA Public Site', 'new.tecnaa.org', '/', FALSE, 'active'),
+(21, 2, 'ATEB Member Area', 'myn.atebd.com', '/', TRUE, 'active'),
+(22, 2, 'ATEB Public Site', 'new.atebd.com', '/', FALSE, 'active'),
+(31, 3, 'AlumniCommons Platform', 'new.alumnicommons.com', '/', TRUE, 'active')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,
-    slug = EXCLUDED.slug,
     hostname = EXCLUDED.hostname,
     path_prefix = EXCLUDED.path_prefix,
     is_primary = EXCLUDED.is_primary,
@@ -34,6 +32,8 @@ INSERT INTO site_meta
 VALUES
 (1, 11, 'hostname_alias.local', 'text', 'site-11.alumnicommons.localhost'),
 (1, 12, 'hostname_alias.local', 'text', 'site-12.alumnicommons.localhost'),
+(2, 21, 'hostname_alias.local', 'text', 'site-21.alumnicommons.localhost'),
+(2, 22, 'hostname_alias.local', 'text', 'site-22.alumnicommons.localhost'),
 (3, 31, 'hostname_alias.local', 'text', 'localhost')
 ON CONFLICT (site_id, meta_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
@@ -41,35 +41,33 @@ ON CONFLICT (site_id, meta_key) DO UPDATE SET
     updated_at = NOW();
 
 INSERT INTO users
-    (id, email, display_name, username, status, is_platform_admin, email_verified_at)
+    (id, email, display_name, status, is_platform_admin, email_verified_at)
 VALUES
-(101, 'skriaz@live.com', 'Platform Admin', 'platform-admin', 'active', TRUE, NOW()),
-(111, 'admin@tecnaa.org', 'TECNAA Admin', 'tecnaa-admin', 'active', FALSE, NOW()),
-(112, 'member@tecnaa.org', 'TECNAA Member', 'tecnaa-member', 'active', FALSE, NOW()),
-(121, 'admin@atebd.com', 'ATEB Admin', 'ateb-admin', 'active', FALSE, NOW()),
-(122, 'member@atebd.com', 'ATEB Member', 'ateb-member', 'active', FALSE, NOW())
+(101, 'skriaz@live.com', 'Platform Admin', 'active', TRUE, NOW()),
+(111, 'admin@tecnaa.org', 'TECNAA Admin', 'active', FALSE, NOW()),
+(112, 'member@tecnaa.org', 'TECNAA Member', 'active', FALSE, NOW()),
+(121, 'admin@atebd.com', 'ATEB Admin', 'active', FALSE, NOW()),
+(122, 'member@atebd.com', 'ATEB Member', 'active', FALSE, NOW())
 ON CONFLICT (id) DO UPDATE SET
     email = EXCLUDED.email,
     display_name = EXCLUDED.display_name,
-    username = EXCLUDED.username,
     status = EXCLUDED.status,
     is_platform_admin = EXCLUDED.is_platform_admin,
     email_verified_at = EXCLUDED.email_verified_at,
     updated_at = NOW();
 
 INSERT INTO user_data
-    (id, network_id, user_id, record_type, member_slug, headline, role, status, joined_at)
+    (id, network_id, user_id, record_type, member_slug, role, status, joined_at)
 VALUES
-(1, 1, 111, 'membership', 'tecnaa-admin', NULL, 'administrator', 'active', NOW()),
-(2, 1, 112, 'membership', 'tecnaa-member', NULL, 'member', 'active', NOW()),
-(3, 2, 121, 'membership', 'ateb-admin', NULL, 'administrator', 'active', NOW()),
-(4, 2, 122, 'membership', 'ateb-member', NULL, 'member', 'active', NOW())
+(1, 1, 111, 'membership', 'tecnaa-admin', 'administrator', 'active', NOW()),
+(2, 1, 112, 'membership', 'tecnaa-member', 'member', 'active', NOW()),
+(3, 2, 121, 'membership', 'ateb-admin', 'administrator', 'active', NOW()),
+(4, 2, 122, 'membership', 'ateb-member', 'member', 'active', NOW())
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     user_id = EXCLUDED.user_id,
     record_type = EXCLUDED.record_type,
     member_slug = EXCLUDED.member_slug,
-    headline = EXCLUDED.headline,
     role = EXCLUDED.role,
     status = EXCLUDED.status,
     joined_at = EXCLUDED.joined_at,
@@ -133,20 +131,34 @@ ON CONFLICT (term_id, post_id) DO UPDATE SET
     sort_order = EXCLUDED.sort_order;
 
 INSERT INTO setting
-    (scope_type, network_id, site_id, setting_key, value_kind, value_boolean)
+    (network_id, site_id, setting_key, value_kind, value_text)
 VALUES
-('network', 1, NULL, 'users.directory_enabled', 'boolean', TRUE),
-('network', 2, NULL, 'users.directory_enabled', 'boolean', TRUE)
-ON CONFLICT (scope_type, network_id, site_id, setting_key) DO UPDATE SET
+(NULL, NULL, 'platform_url', 'text', 'https://new.alumnicommons.com')
+ON CONFLICT (network_id, site_id, setting_key) DO UPDATE SET
+    value_kind = EXCLUDED.value_kind,
+    value_text = EXCLUDED.value_text,
+    value_integer = NULL,
+    value_decimal = NULL,
+    value_boolean = NULL,
+    value_timestamp = NULL,
+    value_json = NULL,
+    updated_at = NOW();
+
+INSERT INTO setting
+    (network_id, site_id, setting_key, value_kind, value_boolean)
+VALUES
+(1, NULL, 'users.directory_enabled', 'boolean', TRUE),
+(2, NULL, 'users.directory_enabled', 'boolean', TRUE)
+ON CONFLICT (network_id, site_id, setting_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
     value_boolean = EXCLUDED.value_boolean,
     updated_at = NOW();
 
 INSERT INTO packages
-    (id, scope_type, package_key, package_type, status)
+    (id, package_key, package_type, status)
 VALUES
-(1, 'platform', 'english', 'language', 'enabled')
-ON CONFLICT (scope_type, network_id, site_id, package_key) DO UPDATE SET
+(1, 'english', 'language', 'enabled')
+ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,
     updated_at = NOW();

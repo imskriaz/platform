@@ -31,7 +31,7 @@ The production stack is designed to remain inside a 1–2 GiB application memory
 
 The API connection URL limits its PostgreSQL pool to eight idle-on-demand connections. Compose PostgreSQL uses 64 MiB shared buffers, bounded per-operation memory, 40 server connections, and limited parallel workers. Next.js keeps a 16 MiB in-memory cache. These are baseline limits, not substitutes for measuring production request concurrency and query latency.
 
-After authenticated browser traffic and route warm-up on 2026-08-10, the complete local production stack used 312.0 MiB of private memory: API 50.5 MiB, Next.js 86.3 MiB, Caddy 56.0 MiB, and all PostgreSQL processes 119.2 MiB. This is measured runtime memory; build and generation processes are intentionally excluded.
+After authenticated browser traffic and 270 public route/API warm-up requests on 2026-08-11, the complete local production stack used 412.0 MiB of private memory: API 52.2 MiB, Next.js 125.2 MiB, Caddy 58.9 MiB, and all PostgreSQL processes 175.7 MiB. This is measured runtime memory; build and generation processes are intentionally excluded. Aggregate PostgreSQL working set is not used because its processes share mapped buffers.
 
 ## Database boundary
 
@@ -41,20 +41,26 @@ After authenticated browser traffic and route warm-up on 2026-08-10, the complet
 - Schema changes use the consolidated migration baseline during development clean resets.
 - Critical routing, authentication, listing, and admin queries require recorded `EXPLAIN (ANALYZE, BUFFERS)` evidence.
 
-The isolated schema checker loads 4,096 representative Networks, Sites, sessions, and OTP challenges, analyzes the tables, and fails if a critical query misses its expected index or spills to disk. The 2026-08-10 release check recorded:
+The isolated schema checker loads 4,096 representative Networks, Sites, sessions, and OTP challenges, analyzes the tables, and fails if a critical query misses its expected index or spills to disk. The 2026-08-11 release check recorded:
 
 | Critical path | Verified access path | Execution time |
 |---|---|---:|
-| Admin Network prefix search | `networks_name_search_idx` | 0.063 ms |
-| Tenant hostname and path resolution | `sites_address_unique` | 0.052 ms |
-| Opaque session resolution | `user_session_token_unique` | 0.070 ms |
-| Active OTP resolution | `otp_active_lookup_idx` | 0.057 ms |
+| Admin Network prefix search | `networks_name_search_idx` | 0.052 ms |
+| Tenant hostname and path resolution | `sites_address_unique` | 0.033 ms |
+| Admin Site hostname prefix search | `sites_address_unique` | 0.069 ms |
+| Opaque session resolution | `user_session_token_unique` | 0.049 ms |
+| Active OTP resolution | `otp_active_lookup_idx` | 0.042 ms |
+| Site-scoped package resolution | `packages_scope_status_idx` | 0.108 ms |
+| Site-scoped setting resolution | `setting_key_unique` | 0.032 ms |
+| Platform URL resolution | `setting_key_unique` | 0.030 ms |
 
 ## Authentication operations
 
 Web sessions use Secure, HttpOnly, SameSite cookies. Mobile sessions use the same opaque token as a Bearer credential in secure device storage. Only hashes are persisted. Each `user_session` is independently revocable. OTP attempts, expiry, and consumption are enforced from typed `otp` columns.
 
-There is no central SSO ticket flow and no outbox worker in the current core.
+The platform-scoped `setting` row with key `platform_url` is the single Platform URL and browser authentication broker authority. It is managed from Platform Admin → Settings. Production requires an HTTPS origin that resolves to an active root-path Site; plain HTTP is accepted only for `localhost` and `*.localhost` development. Every unrelated Site domain keeps its own host-only session cookie. Cross-domain continuity uses a signed target flow and a PKCE-bound `otp` authorization code that expires within sixty seconds, is consumed once, and creates a new target session. Existing session tokens are never placed in redirects, and redirect targets are derived only from active Sites.
+
+There is no parallel SSO ticket table and no outbox worker in the current core.
 
 ## Release gate
 

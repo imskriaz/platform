@@ -15,7 +15,6 @@ type ListInput struct {
 type Network struct {
 	ID                string    `json:"id"`
 	Name              string    `json:"name"`
-	Slug              string    `json:"slug"`
 	Status            string    `json:"status"`
 	DefaultLocale     string    `json:"default_locale"`
 	DefaultTimezone   string    `json:"default_timezone"`
@@ -37,7 +36,6 @@ type Site struct {
 	NetworkID     string    `json:"network_id"`
 	NetworkName   string    `json:"network_name"`
 	Name          string    `json:"name"`
-	Slug          string    `json:"slug"`
 	Hostname      string    `json:"hostname"`
 	PathPrefix    string    `json:"path_prefix"`
 	Primary       bool      `json:"primary"`
@@ -59,14 +57,12 @@ type Dashboard struct {
 }
 type CreateNetwork struct {
 	Name            string `json:"name"`
-	Slug            string `json:"slug"`
 	DefaultLocale   string `json:"default_locale"`
 	DefaultTimezone string `json:"default_timezone"`
 }
 type CreateSite struct {
 	NetworkID     string `json:"network_id"`
 	Name          string `json:"name"`
-	Slug          string `json:"slug"`
 	Hostname      string `json:"hostname"`
 	PathPrefix    string `json:"path_prefix"`
 	DefaultLocale string `json:"default_locale"`
@@ -75,7 +71,6 @@ type CreateSite struct {
 type UpdateSite struct {
 	NetworkID     string `json:"network_id"`
 	Name          string `json:"name"`
-	Slug          string `json:"slug"`
 	Hostname      string `json:"hostname"`
 	PathPrefix    string `json:"path_prefix"`
 	Status        string `json:"status"`

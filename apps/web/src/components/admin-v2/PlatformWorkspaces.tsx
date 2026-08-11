@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   type PlatformSite,
   type UpdateSiteInput,
@@ -11,13 +11,23 @@ import {
   useSetNetworkPrimarySite,
   useUpdatePlatformSite,
 } from '@alumnicommons/api-client';
-import { Button, ErrorState, Input } from '@alumnicommons/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  ErrorState,
+  Input,
+} from '@alumnicommons/ui';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 
 const initialNetworkInput = {
   name: '',
-  slug: '',
   default_locale: 'en',
   default_timezone: 'UTC',
 };
@@ -25,7 +35,6 @@ const initialNetworkInput = {
 const initialSiteInput = {
   network_id: '',
   name: '',
-  slug: '',
   hostname: '',
   path_prefix: '/',
   default_locale: 'en',
@@ -44,6 +53,14 @@ export function PlatformNetworksWorkspace() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
   const [notice, setNotice] = useState('');
+  const createTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const closeCreateDialog = () => {
+    if (createNetwork.isPending) return;
+    setIsCreateOpen(false);
+    setNetworkInput(initialNetworkInput);
+    createNetwork.reset();
+  };
 
   if (networks.error || sites.error) {
     return (
@@ -80,82 +97,114 @@ export function PlatformNetworksWorkspace() {
         />
       }
       action={
-        <Button onClick={() => setIsCreateOpen((current) => !current)}>
-          {isCreateOpen ? 'Close form' : 'New network'}
+        <Button
+          ref={createTriggerRef}
+          onClick={() => {
+            setNetworkInput(initialNetworkInput);
+            createNetwork.reset();
+            setIsCreateOpen(true);
+          }}
+        >
+          New network
         </Button>
       }
     >
       {notice && <AdminNotice message={notice} onDismiss={() => setNotice('')} />}
-      {isCreateOpen && (
-        <form
-          className="mb-6 grid gap-4 border border-[var(--border-strong)] bg-white p-5 shadow-sm md:grid-cols-2"
-          onSubmit={(event) => {
+      <Dialog
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          if (!open) closeCreateDialog();
+        }}
+      >
+        <DialogContent
+          closeDisabled={createNetwork.isPending}
+          onCloseAutoFocus={(event) => {
             event.preventDefault();
-            createNetwork.mutate(networkInput, {
-              onSuccess: () => {
-                setNotice(`Network “${networkInput.name}” created.`);
-                setIsCreateOpen(false);
-                setNetworkInput(initialNetworkInput);
-              },
-            });
+            createTriggerRef.current?.focus();
           }}
         >
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Name
-            <Input
-              disabled={createNetwork.isPending}
-              required
-              value={networkInput.name}
-              onChange={(event) =>
-                setNetworkInput((current) => ({
-                  ...current,
-                  name: event.target.value,
-                  slug: current.slug || slugify(event.target.value),
-                }))
-              }
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Slug
-            <Input
-              disabled={createNetwork.isPending}
-              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-              required
-              value={networkInput.slug}
-              onChange={(event) =>
-                setNetworkInput((current) => ({
-                  ...current,
-                  slug: event.target.value.toLowerCase(),
-                }))
-              }
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Timezone
-            <Input
-              disabled={createNetwork.isPending}
-              required
-              value={networkInput.default_timezone}
-              onChange={(event) =>
-                setNetworkInput((current) => ({
-                  ...current,
-                  default_timezone: event.target.value,
-                }))
-              }
-            />
-          </label>
-          <div className="flex items-end">
-            <Button disabled={createNetwork.isPending} type="submit">
-              {createNetwork.isPending ? 'Creating…' : 'Create network'}
-            </Button>
-          </div>
-          {createNetwork.error && (
-            <p className="text-sm text-red-700 md:col-span-2" role="alert">
-              {createNetwork.error.message}
-            </p>
-          )}
-        </form>
-      )}
+          <form
+            aria-busy={createNetwork.isPending}
+            className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault();
+              createNetwork.mutate(networkInput, {
+                onSuccess: () => {
+                  setNotice(`Network “${networkInput.name}” created.`);
+                  setIsCreateOpen(false);
+                  setNetworkInput(initialNetworkInput);
+                },
+              });
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Create network</DialogTitle>
+              <DialogDescription>
+                Add a Network and set its default timezone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody className="grid gap-4 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                Name
+                <Input
+                  autoFocus
+                  className="h-11 sm:h-10"
+                  disabled={createNetwork.isPending}
+                  required
+                  value={networkInput.name}
+                  onChange={(event) =>
+                    setNetworkInput((current) => ({
+                      ...current,
+                      name: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                Timezone
+                <Input
+                  className="h-11 sm:h-10"
+                  disabled={createNetwork.isPending}
+                  required
+                  value={networkInput.default_timezone}
+                  onChange={(event) =>
+                    setNetworkInput((current) => ({
+                      ...current,
+                      default_timezone: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              {createNetwork.error && (
+                <p
+                  className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                  role="alert"
+                >
+                  {createNetwork.error.message}
+                </p>
+              )}
+            </DialogBody>
+            <DialogFooter>
+              <Button
+                className="h-11 sm:h-10"
+                disabled={createNetwork.isPending}
+                type="button"
+                variant="outline"
+                onClick={closeCreateDialog}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="h-11 sm:h-10"
+                disabled={createNetwork.isPending}
+                type="submit"
+              >
+                {createNetwork.isPending ? 'Creating…' : 'Create network'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {setPrimarySite.error && (
         <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
@@ -184,7 +233,6 @@ export function PlatformNetworksWorkspace() {
             {networks.data?.items.map((network) => (
               <article key={network.id} className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">{network.name}</h2>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">/{network.slug}</p>
                 <div className="mt-2 flex gap-3 text-xs">
                   {network.primary_hostname ? (
                     <a href={siteURL(network.primary_hostname, network.primary_path_prefix)} className="text-[var(--teal-700)] hover:underline">
@@ -247,7 +295,6 @@ export function PlatformNetworksWorkspace() {
                 <tr key={network.id} className="border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
                   <td className="px-4 py-3">
                     <strong className="text-slate-900">{network.name}</strong>
-                    <p className="text-xs text-slate-500">/{network.slug}</p>
                     <div className="mt-1 flex gap-2 text-xs">
                       {network.primary_hostname ? (
                         <a href={siteURL(network.primary_hostname, network.primary_path_prefix)} className="text-[var(--teal-700)] hover:underline">
@@ -315,9 +362,37 @@ export function PlatformSitesWorkspace() {
   const updateSite = useUpdatePlatformSite();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [siteInput, setSiteInput] = useState(initialSiteInput);
+  const [siteAddress, setSiteAddress] = useState('');
   const [editingSite, setEditingSite] = useState<PlatformSite>();
   const [editInput, setEditInput] = useState<UpdateSiteInput>();
+  const [editAddress, setEditAddress] = useState('');
   const [notice, setNotice] = useState('');
+  const dialogTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const closeCreateDialog = () => {
+    if (createSite.isPending) return;
+    setIsCreateOpen(false);
+    setSiteInput(initialSiteInput);
+    setSiteAddress('');
+    createSite.reset();
+  };
+
+  const closeEditDialog = () => {
+    if (updateSite.isPending) return;
+    setEditingSite(undefined);
+    setEditInput(undefined);
+    setEditAddress('');
+    updateSite.reset();
+  };
+
+  const openEditDialog = (site: PlatformSite, trigger: HTMLButtonElement) => {
+    dialogTriggerRef.current = trigger;
+    setIsCreateOpen(false);
+    createSite.reset();
+    updateSite.reset();
+    setEditAddress(siteAddressValue(site.hostname, site.path_prefix));
+    startEditingSite(site, setEditingSite, setEditInput);
+  };
 
   if (sites.error || networks.error) {
     return (
@@ -354,201 +429,273 @@ export function PlatformSitesWorkspace() {
         />
       }
       action={
-        <Button onClick={() => setIsCreateOpen((current) => !current)}>
-          {isCreateOpen ? 'Close form' : 'New site'}
+        <Button
+          onClick={(event) => {
+            dialogTriggerRef.current = event.currentTarget;
+            setEditingSite(undefined);
+            setEditInput(undefined);
+            updateSite.reset();
+            createSite.reset();
+            setSiteInput(initialSiteInput);
+            setSiteAddress('');
+            setIsCreateOpen(true);
+          }}
+        >
+          New site
         </Button>
       }
     >
       {notice && <AdminNotice message={notice} onDismiss={() => setNotice('')} />}
-      {isCreateOpen && (
-        <form
-          className="mb-6 grid gap-4 border border-[var(--border-strong)] bg-white p-5 shadow-sm md:grid-cols-2"
-          onSubmit={(event) => {
+      <Dialog
+        open={isCreateOpen}
+        onOpenChange={(open) => {
+          if (!open) closeCreateDialog();
+        }}
+      >
+        <DialogContent
+          closeDisabled={createSite.isPending}
+          onCloseAutoFocus={(event) => {
             event.preventDefault();
-            createSite.mutate(siteInput, {
-              onSuccess: () => {
-                setNotice(`Site “${siteInput.name}” created.`);
-                setIsCreateOpen(false);
-                setSiteInput(initialSiteInput);
-              },
-            });
+            dialogTriggerRef.current?.focus();
           }}
         >
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Network
-            <select
-              className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
-              disabled={createSite.isPending}
-              required
-              value={siteInput.network_id}
-              onChange={(event) =>
-                setSiteInput((current) => ({ ...current, network_id: event.target.value }))
-              }
-            >
-              <option value="">Select network</option>
-              {networks.data?.items.map((network) => (
-                <option key={network.id} value={network.id}>
-                  {network.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Site name
-            <Input
-              disabled={createSite.isPending}
-              required
-              value={siteInput.name}
-              onChange={(event) =>
-                setSiteInput((current) => ({
-                  ...current,
-                  name: event.target.value,
-                  slug: current.slug || slugify(event.target.value),
-                }))
-              }
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Slug
-            <Input
-              disabled={createSite.isPending}
-              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-              required
-              value={siteInput.slug}
-              onChange={(event) =>
-                setSiteInput((current) => ({
-                  ...current,
-                  slug: event.target.value.toLowerCase(),
-                }))
-              }
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Hostname
-            <Input
-              disabled={createSite.isPending}
-              placeholder="alumni.example.org"
-              required
-              value={siteInput.hostname}
-              onChange={(event) =>
-                setSiteInput((current) => ({
-                  ...current,
-                  hostname: event.target.value.toLowerCase(),
-                }))
-              }
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Path prefix
-            <Input
-              disabled={createSite.isPending}
-              placeholder="/"
-              required
-              value={siteInput.path_prefix}
-              onChange={(event) =>
-                setSiteInput((current) => ({ ...current, path_prefix: event.target.value }))
-              }
-            />
-          </label>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm font-semibold text-slate-700">
-            <input
-              checked={siteInput.primary}
-              className="h-4 w-4 accent-teal-700"
-              disabled={createSite.isPending}
-              type="checkbox"
-              onChange={(event) =>
-                setSiteInput((current) => ({ ...current, primary: event.target.checked }))
-              }
-            />
-            Primary member site
-          </label>
-          <div className="md:col-span-2">
-            <Button disabled={createSite.isPending} type="submit">
-              {createSite.isPending ? 'Creating…' : 'Create site'}
-            </Button>
-          </div>
-          {createSite.error && (
-            <p className="text-sm text-red-700 md:col-span-2" role="alert">
-              {createSite.error.message}
-            </p>
-          )}
-        </form>
-      )}
-
-      {editingSite && editInput && (
-        <form
-          className="mb-6 grid gap-4 border border-[var(--border-strong)] bg-white p-5 shadow-sm md:grid-cols-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            updateSite.mutate(
-              { siteId: editingSite.id, input: editInput },
-              {
+          <form
+            aria-busy={createSite.isPending}
+            className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
+            onSubmit={(event) => {
+              event.preventDefault();
+              createSite.mutate({ ...siteInput, ...splitSiteAddress(siteAddress) }, {
                 onSuccess: () => {
-                  setNotice(`Site “${editInput.name}” updated.`);
-                  setEditingSite(undefined);
-                  setEditInput(undefined);
+                  setNotice(`Site “${siteInput.name}” created.`);
+                  setIsCreateOpen(false);
+                  setSiteInput(initialSiteInput);
+                  setSiteAddress('');
                 },
-              },
-            );
-          }}
-        >
-          <div className="md:col-span-2">
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
-              Edit {editingSite.name}
-            </h2>
-          </div>
-          <EditField label="Site name" value={editInput.name} onChange={(name) => setEditInput({ ...editInput, name })} />
-          <EditField label="Slug" value={editInput.slug} onChange={(slug) => setEditInput({ ...editInput, slug: slug.toLowerCase() })} />
-          <EditField label="Hostname" value={editInput.hostname} onChange={(hostname) => setEditInput({ ...editInput, hostname: hostname.toLowerCase() })} />
-          <EditField label="Path prefix" value={editInput.path_prefix} onChange={(path_prefix) => setEditInput({ ...editInput, path_prefix })} />
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Network
-            <select
-              className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
-              value={editInput.network_id}
-              onChange={(event) => setEditInput({ ...editInput, network_id: event.target.value })}
-            >
-              {networks.data?.items.map((network) => (
-                <option key={network.id} value={network.id}>{network.name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-            Status
-            <select
-              className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
-              value={editInput.status}
-              onChange={(event) => setEditInput({ ...editInput, status: event.target.value })}
-            >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="archived">Archived</option>
-            </select>
-          </label>
-          <div className="flex items-center gap-2 md:col-span-2">
-            <Button disabled={updateSite.isPending} type="submit">
-              {updateSite.isPending ? 'Saving…' : 'Update Site'}
-            </Button>
-            <Button
-              disabled={updateSite.isPending}
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setEditingSite(undefined);
-                setEditInput(undefined);
-                updateSite.reset();
+              });
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Create site</DialogTitle>
+              <DialogDescription>
+                Add a Site address and assign it to a Network.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody className="grid gap-3.5 sm:grid-cols-2">
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                Site name
+                <Input
+                  autoFocus
+                  className="h-11 sm:h-10"
+                  disabled={createSite.isPending}
+                  required
+                  value={siteInput.name}
+                  onChange={(event) =>
+                    setSiteInput((current) => ({
+                      ...current,
+                      name: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                Hostname
+                <Input
+                  className="h-11 sm:h-10"
+                  disabled={createSite.isPending}
+                  placeholder="alumni.example.org/community"
+                  required
+                  value={siteAddress}
+                  onChange={(event) => setSiteAddress(event.target.value.toLowerCase())}
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                Network
+                <select
+                  className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+                  disabled={createSite.isPending}
+                  required
+                  value={siteInput.network_id}
+                  onChange={(event) =>
+                    setSiteInput((current) => ({
+                      ...current,
+                      network_id: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">Select network</option>
+                  {networks.data?.items.map((network) => (
+                    <option key={network.id} value={network.id}>
+                      {network.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex min-h-11 items-center gap-2 self-end text-sm font-semibold text-slate-700 sm:min-h-10">
+                <input
+                  checked={siteInput.primary}
+                  className="h-4 w-4 accent-teal-700"
+                  disabled={createSite.isPending}
+                  type="checkbox"
+                  onChange={(event) =>
+                    setSiteInput((current) => ({
+                      ...current,
+                      primary: event.target.checked,
+                    }))
+                  }
+                />
+                Primary member site
+              </label>
+              {createSite.error && (
+                <p
+                  className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                  role="alert"
+                >
+                  {createSite.error.message}
+                </p>
+              )}
+            </DialogBody>
+            <DialogFooter>
+              <Button
+                className="h-11 sm:h-10"
+                disabled={createSite.isPending}
+                type="button"
+                variant="outline"
+                onClick={closeCreateDialog}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="h-11 sm:h-10"
+                disabled={createSite.isPending}
+                type="submit"
+              >
+                {createSite.isPending ? 'Creating…' : 'Create site'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(editingSite && editInput)}
+        onOpenChange={(open) => {
+          if (!open) closeEditDialog();
+        }}
+      >
+        {editingSite && editInput && (
+          <DialogContent
+            closeDisabled={updateSite.isPending}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              dialogTriggerRef.current?.focus();
+            }}
+          >
+            <form
+              aria-busy={updateSite.isPending}
+              className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
+              onSubmit={(event) => {
+                event.preventDefault();
+                updateSite.mutate(
+                  {
+                    siteId: editingSite.id,
+                    input: { ...editInput, ...splitSiteAddress(editAddress) },
+                  },
+                  {
+                    onSuccess: () => {
+                      setNotice(`Site “${editInput.name}” updated.`);
+                      setEditingSite(undefined);
+                      setEditInput(undefined);
+                    },
+                  },
+                );
               }}
             >
-              Cancel
-            </Button>
-          </div>
-          {updateSite.error && (
-            <p className="text-sm text-red-700 md:col-span-2" role="alert">
-              {updateSite.error.message}
-            </p>
-          )}
-        </form>
-      )}
+              <DialogHeader>
+                <DialogTitle>Edit site</DialogTitle>
+                <DialogDescription>
+                  Update {editingSite.name}&apos;s address, Network, or status.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogBody className="grid gap-3.5 sm:grid-cols-2">
+                <EditField
+                  autoFocus
+                  disabled={updateSite.isPending}
+                  fullWidth
+                  label="Site name"
+                  value={editInput.name}
+                  onChange={(name) => setEditInput({ ...editInput, name })}
+                />
+                <EditField
+                  disabled={updateSite.isPending}
+                  fullWidth
+                  label="Hostname"
+                  placeholder="alumni.example.org/community"
+                  value={editAddress}
+                  onChange={(address) => setEditAddress(address.toLowerCase())}
+                />
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Network
+                  <select
+                    className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+                    disabled={updateSite.isPending}
+                    value={editInput.network_id}
+                    onChange={(event) =>
+                      setEditInput({ ...editInput, network_id: event.target.value })
+                    }
+                  >
+                    {networks.data?.items.map((network) => (
+                      <option key={network.id} value={network.id}>
+                        {network.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Status
+                  <select
+                    className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+                    disabled={updateSite.isPending}
+                    value={editInput.status}
+                    onChange={(event) =>
+                      setEditInput({ ...editInput, status: event.target.value })
+                    }
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </label>
+                {updateSite.error && (
+                  <p
+                    className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                    role="alert"
+                  >
+                    {updateSite.error.message}
+                  </p>
+                )}
+              </DialogBody>
+              <DialogFooter>
+                <Button
+                  className="h-11 sm:h-10"
+                  disabled={updateSite.isPending}
+                  type="button"
+                  variant="outline"
+                  onClick={closeEditDialog}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="h-11 sm:h-10"
+                  disabled={updateSite.isPending}
+                  type="submit"
+                >
+                  {updateSite.isPending ? 'Saving…' : 'Update site'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <ListTableControls
         label="Sites"
@@ -586,7 +733,7 @@ export function PlatformSitesWorkspace() {
                   <button
                     type="button"
                     className="text-[var(--teal-700)] hover:underline"
-                    onClick={() => startEditingSite(site, setEditingSite, setEditInput)}
+                    onClick={(event) => openEditDialog(site, event.currentTarget)}
                   >
                     Edit
                   </button>
@@ -614,12 +761,11 @@ export function PlatformSitesWorkspace() {
                 <tr key={site.id} className="border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
                   <td className="px-4 py-3">
                     <strong className="text-slate-900">{site.name}</strong>
-                    <p className="text-xs text-slate-500">/{site.slug}</p>
                     <div className="mt-1 flex gap-2 text-xs">
                       <button
                         type="button"
                         className="text-[var(--teal-700)] hover:underline"
-                        onClick={() => startEditingSite(site, setEditingSite, setEditInput)}
+                        onClick={(event) => openEditDialog(site, event.currentTarget)}
                       >
                         Edit
                       </button>
@@ -828,24 +974,56 @@ function ListTableControls({
 }
 
 function EditField({
+  autoFocus = false,
+  disabled = false,
+  fullWidth = false,
   label,
+  placeholder,
   value,
   onChange,
 }: {
+  autoFocus?: boolean;
+  disabled?: boolean;
+  fullWidth?: boolean;
   label: string;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+    <label
+      className={`grid gap-1.5 text-sm font-semibold text-slate-700${fullWidth ? ' sm:col-span-2' : ''}`}
+    >
       {label}
       <Input
+        autoFocus={autoFocus}
+        className="h-11 sm:h-10"
+        disabled={disabled}
+        placeholder={placeholder}
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
     </label>
   );
+}
+
+function splitSiteAddress(address: string): { hostname: string; path_prefix: string } {
+  const normalizedAddress = address.trim().toLowerCase();
+  const pathStart = normalizedAddress.indexOf('/');
+
+  if (pathStart === -1) {
+    return { hostname: normalizedAddress, path_prefix: '/' };
+  }
+
+  return {
+    hostname: normalizedAddress.slice(0, pathStart),
+    path_prefix: normalizedAddress.slice(pathStart) || '/',
+  };
+}
+
+function siteAddressValue(hostname: string, pathPrefix?: string): string {
+  return `${hostname}${pathPrefix === '/' ? '' : (pathPrefix ?? '')}`;
 }
 
 function startEditingSite(
@@ -857,7 +1035,6 @@ function startEditingSite(
   setInput({
     network_id: site.network_id,
     name: site.name,
-    slug: site.slug,
     hostname: site.hostname,
     path_prefix: site.path_prefix,
     status: site.status,
@@ -869,12 +1046,4 @@ function siteURL(hostname: string, pathPrefix?: string): string {
   const path = pathPrefix?.startsWith('/') ? pathPrefix : '/';
   const protocol = hostname === 'localhost' || hostname.endsWith('.localhost') ? 'http:' : 'https:';
   return `${protocol}//${hostname}${path}`;
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 }

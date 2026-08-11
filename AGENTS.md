@@ -4,6 +4,11 @@ These rules apply to every file and implementation in this repository.
 
 ## Clean implementation
 
+- Apply senior, first-principles engineering judgment to every change. Challenge unnecessary assumptions and model the complete user, data, failure, security, and operational paths before choosing an implementation.
+- Seek simpler and materially better solutions beyond the first obvious approach when they remain within scope. Optimize measured critical paths for low latency, bounded resource use, reliability, and maintainability; never trade correctness or clarity for cleverness or unproven micro-optimization.
+- Treat reliability as a completion requirement. Use bounded timeouts and retries, retry-safe write semantics, fail-closed authorization and tenancy, graceful dependency-failure behavior, actionable observability, and focused tests for malformed input, replay, expiry, partial failure, concurrency, and recovery wherever those risks apply.
+- Approach every UI change as an experienced product and UX designer. Preserve clear hierarchy, familiar interaction patterns, efficient task flows, responsive behavior, accessibility, useful system feedback, and visual consistency across desktop and mobile, then verify those qualities in the browser.
+- Follow the canonical UI surface-selection rule in `docs/15-UI_EXPERIENCE_RULESET.md`: compact, simple operations use focused modals, while complex work uses a separate page.
 - Keep code explicit, readable, cohesive, formatted, and maintainable. Do not compress logic into clever one-liners or dense abstractions that make review harder.
 - Every fact, contract, configuration value, rule, and capability must have exactly one declared source of truth. Do not create or retain duplicate authorities.
 - If two candidate sources of truth conflict, stop before applying any change. Report the conflicting sources, values, and likely impact, then ask the user to clarify which source is authoritative. Do not guess, merge the values, use last-write-wins, or update both.
@@ -55,10 +60,13 @@ These rules apply to every file and implementation in this repository.
 
 ## Shared API and authentication
 
-- The HTTP API is one versioned contract shared by the web application and future mobile clients. Do not create browser-only routes, mobile-only duplicates, transport aliases, or client-specific business rules.
+- The HTTP API is one versioned contract shared by the web application and future mobile clients. Do not duplicate business resources or rules by client. Browser-only transport endpoints are allowed only for the cross-domain session handoff defined below; do not create mobile-only duplicates or transport aliases.
 - Keep resources stateless at the HTTP layer, use bounded pagination and explicit validation, return consistent structured errors, and design retry-safe writes with clear idempotency semantics when a request can be repeated.
 - Authentication has one user and session authority. Web clients use a Secure, HttpOnly, SameSite session cookie; mobile clients use the same opaque session token through the standard `Authorization: Bearer` header and secure device storage.
+- `users.phone` is the canonical global phone identity and contact value for authentication and transport addressing. Do not duplicate it in `user_meta` or tenant profile fields; tenant-specific presentation and visibility rules may reference it without copying the value.
 - A user may have multiple independently revocable `user_session` rows so browser and mobile sign-ins do not invalidate each other. Never store queryable session state in `user_meta`, issue tokens from parallel auth systems, or persist raw session tokens.
+- `setting.platform_url` is the single Platform URL authority and browser authentication broker origin. It must identify an active root-path Site. Browser sign-in across unrelated Site domains uses this database setting and a target-initiated authorization-code handoff. The target creates state and verifier material in a short-lived host-only HttpOnly cookie; the broker validates the exact active target Site and current user access before issuing a target-scoped, single-use challenge through `otp`. Do not add an environment-variable or code-default authority for this URL.
+- Cross-domain handoff challenges expire within sixty seconds, allow one attempt, store only hashes, are bound to the target Network, Site, state flow, and PKCE-style verifier, and are consumed atomically before a fresh target-domain `user_session` is created. Never put an existing session token in a URL, share a parent-domain cookie, accept arbitrary redirect URIs, or create a parallel SSO ticket table.
 - Authorize every protected request from the resolved tenant, authenticated user, and current server-side session. Client-supplied role, network, site, or user identifiers are never authorization evidence.
 - OpenAPI is the authoritative HTTP contract. Generated client types must be consumed directly, reproducible from the pinned generator, and drift-checked; hand-maintained duplicate transport types are not allowed.
 

@@ -2,6 +2,7 @@ package tenancy
 
 import (
 	"errors"
+	"net"
 	"net/url"
 	"strings"
 
@@ -30,7 +31,7 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 			return c.Next()
 		}
 
-		originHost, err := originHostname(origin)
+		normalizedOrigin, originHost, err := NormalizeRequestOrigin(origin, c.Host())
 		if err != nil {
 			return corsRejected(c, "This domain is invalid or inactive.")
 		}
@@ -68,7 +69,7 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 		}
 
 		c.Locals(LocalKey, target)
-		c.Set(fiber.HeaderAccessControlAllowOrigin, origin)
+		c.Set(fiber.HeaderAccessControlAllowOrigin, normalizedOrigin)
 		c.Set(fiber.HeaderAccessControlAllowCredentials, "true")
 		c.Set(fiber.HeaderAccessControlAllowMethods, allowedCORSMethods)
 		c.Set(fiber.HeaderAccessControlAllowHeaders, allowedCORSHeaders)
@@ -81,16 +82,53 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 	}
 }
 
-func originHostname(raw string) (string, error) {
+// NormalizeRequestOrigin validates a browser Origin against the effective
+// request authority. Public Sites require HTTPS; localhost Sites may use HTTP.
+// Default ports are canonicalized so equivalent browser origins compare equal.
+func NormalizeRequestOrigin(raw, requestHost string) (string, string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", "", ErrUnknownAddress
+	}
+	hostname := NormalizeHost(parsed.Hostname())
+	if hostname == "" || strings.ContainsAny(hostname, "/\\") {
+		return "", "", ErrUnknownAddress
+	}
+	if parsed.Scheme != "https" && !localDevelopmentHost(hostname) {
+		return "", "", ErrUnknownAddress
+	}
+	originAuthority, err := normalizedAuthority(parsed.Scheme, parsed.Host)
+	if err != nil {
+		return "", "", ErrUnknownAddress
+	}
+	requestAuthority, err := normalizedAuthority(parsed.Scheme, requestHost)
+	if err != nil || originAuthority != requestAuthority {
+		return "", "", ErrUnknownAddress
+	}
+	return parsed.Scheme + "://" + originAuthority, hostname, nil
+}
+
+func normalizedAuthority(scheme, rawHost string) (string, error) {
+	parsed, err := url.Parse(scheme + "://" + strings.TrimSpace(rawHost))
+	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" {
 		return "", ErrUnknownAddress
 	}
-	host := NormalizeHost(parsed.Host)
-	if host == "" || strings.ContainsAny(host, "/\\") {
+	hostname := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	if hostname == "" {
 		return "", ErrUnknownAddress
 	}
-	return host, nil
+	port := parsed.Port()
+	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+		port = ""
+	}
+	if port == "" {
+		return hostname, nil
+	}
+	return net.JoinHostPort(hostname, port), nil
+}
+
+func localDevelopmentHost(hostname string) bool {
+	return hostname == "localhost" || strings.HasSuffix(hostname, ".localhost")
 }
 
 func requestedHeadersAllowed(raw string) bool {

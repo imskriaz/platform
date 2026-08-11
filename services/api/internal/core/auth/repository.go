@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
@@ -15,6 +16,14 @@ type repository struct {
 }
 
 func (r repository) transaction(ctx context.Context, tenant tenancy.TenantContext) (pgx.Tx, error) {
+	return r.transactionWithBroker(ctx, tenant, false)
+}
+
+func (r repository) transactionWithBroker(
+	ctx context.Context,
+	tenant tenancy.TenantContext,
+	authBroker bool,
+) (pgx.Tx, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -24,26 +33,43 @@ func (r repository) transaction(ctx context.Context, tenant tenancy.TenantContex
 		_ = tx.Rollback(ctx)
 		return nil, err
 	}
+	if _, err := tx.Exec(
+		ctx,
+		`SELECT set_config('app.is_auth_broker', $1, true)`,
+		fmt.Sprintf("%t", authBroker),
+	); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, fmt.Errorf("set authentication broker transaction context: %w", err)
+	}
 	return tx, nil
 }
 
-func (r repository) userByEmail(ctx context.Context, tx pgx.Tx, tenant tenancy.TenantContext, email string) (User, error) {
+func (r repository) userByEmail(
+	ctx context.Context,
+	tx pgx.Tx,
+	tenant tenancy.TenantContext,
+	email string,
+	global bool,
+) (User, error) {
 	var user User
 	err := tx.QueryRow(ctx, `
-		SELECT id::TEXT, email, display_name, COALESCE(username, ''), is_platform_admin
+		SELECT users.id::TEXT, users.email, users.display_name,
+		       users.is_platform_admin,
+		       COALESCE(membership.role, ''), membership.id IS NOT NULL
 		FROM users
-		WHERE LOWER(email) = LOWER($1) AND status = 'active'
+		LEFT JOIN user_data AS membership
+		  ON membership.membership_user_id = users.id
+		 AND membership.network_id = $2::BIGINT
+		 AND membership.record_type = 'membership'
+		 AND membership.status = 'active'
+		WHERE LOWER(users.email) = LOWER($1) AND users.status = 'active'
 		  AND (
-		      is_platform_admin
-		      OR EXISTS (
-		          SELECT 1 FROM user_data
-		          WHERE user_data.membership_user_id = users.id
-		            AND user_data.network_id = $2::BIGINT
-		            AND user_data.record_type = 'membership'
-		            AND user_data.status = 'active'
-		      )
-		  )`, email, tenant.NetworkID).Scan(
-		&user.ID, &user.Email, &user.DisplayName, &user.Username, &user.PlatformAdmin,
+		      $3::BOOLEAN
+		      OR users.is_platform_admin
+		      OR membership.id IS NOT NULL
+		  )`, email, tenant.NetworkID, global).Scan(
+		&user.ID, &user.Email, &user.DisplayName, &user.PlatformAdmin,
+		&user.NetworkRole, &user.NetworkMember,
 	)
 	return user, err
 }
@@ -102,6 +128,7 @@ func (r repository) verifyState(
 	tx pgx.Tx,
 	tenant tenancy.TenantContext,
 	email string,
+	global bool,
 ) (User, string, string, time.Time, int, int, error) {
 	var user User
 	var challengeID string
@@ -111,10 +138,16 @@ func (r repository) verifyState(
 	var maxAttempts int
 	err := tx.QueryRow(ctx, `
 		SELECT users.id::TEXT, users.email, users.display_name,
-		       COALESCE(users.username, ''), users.is_platform_admin,
+		       users.is_platform_admin,
+		       COALESCE(membership.role, ''), membership.id IS NOT NULL,
 		       challenge.id::TEXT, challenge.code_hash, challenge.expires_at,
 		       challenge.attempts, challenge.max_attempts
 		FROM users
+		LEFT JOIN user_data AS membership
+		  ON membership.membership_user_id = users.id
+		 AND membership.network_id = $2::BIGINT
+		 AND membership.record_type = 'membership'
+		 AND membership.status = 'active'
 		JOIN LATERAL (
 			SELECT id, code_hash, expires_at, attempts, max_attempts
 			FROM otp
@@ -127,17 +160,13 @@ func (r repository) verifyState(
 		) AS challenge ON TRUE
 		WHERE LOWER(users.email) = LOWER($1) AND users.status = 'active'
 		  AND (
-		      users.is_platform_admin
-		      OR EXISTS (
-		          SELECT 1 FROM user_data
-		          WHERE user_data.membership_user_id = users.id
-		            AND user_data.network_id = $2::BIGINT
-		            AND user_data.record_type = 'membership'
-		            AND user_data.status = 'active'
-		      )
+		      $4::BOOLEAN
+		      OR users.is_platform_admin
+		      OR membership.id IS NOT NULL
 		  )`,
-		email, tenant.NetworkID, tenant.SiteID).Scan(
-		&user.ID, &user.Email, &user.DisplayName, &user.Username, &user.PlatformAdmin,
+		email, tenant.NetworkID, tenant.SiteID, global).Scan(
+		&user.ID, &user.Email, &user.DisplayName, &user.PlatformAdmin,
+		&user.NetworkRole, &user.NetworkMember,
 		&challengeID, &hash, &expires, &attempts, &maxAttempts,
 	)
 	return user, challengeID, hash, expires, attempts, maxAttempts, err
@@ -159,7 +188,7 @@ func (r repository) createSession(ctx context.Context, tx pgx.Tx, userID, tokenH
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE users
-		SET email_verified_at = COALESCE(email_verified_at, NOW()), last_login_at = NOW()
+		SET email_verified_at = COALESCE(email_verified_at, NOW())
 		WHERE id = $1::BIGINT`, userID); err != nil {
 		return err
 	}
@@ -186,8 +215,8 @@ func (r repository) sessionByHash(ctx context.Context, tenant tenancy.TenantCont
 	var user User
 	var expires time.Time
 	err = tx.QueryRow(ctx, `
-		SELECT u.id::TEXT, u.email, u.display_name, COALESCE(u.username, ''),
-		       u.is_platform_admin, COALESCE(data.role, ''), data.id IS NOT NULL,
+		SELECT u.id::TEXT, u.email, u.display_name, u.is_platform_admin,
+		       COALESCE(data.role, ''), data.id IS NOT NULL,
 		       session.expires_at
 		FROM user_session AS session
 		JOIN users AS u ON u.id = session.user_id
@@ -198,8 +227,8 @@ func (r repository) sessionByHash(ctx context.Context, tenant tenancy.TenantCont
 		  AND session.revoked_at IS NULL
 		  AND u.status = 'active'
 		  AND (u.is_platform_admin OR data.id IS NOT NULL)`, tokenHash, tenant.NetworkID).Scan(
-		&user.ID, &user.Email, &user.DisplayName, &user.Username,
-		&user.PlatformAdmin, &user.NetworkRole, &user.NetworkMember, &expires,
+		&user.ID, &user.Email, &user.DisplayName, &user.PlatformAdmin,
+		&user.NetworkRole, &user.NetworkMember, &expires,
 	)
 	if err != nil {
 		return User{}, time.Time{}, err

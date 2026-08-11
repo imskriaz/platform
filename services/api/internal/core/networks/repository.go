@@ -46,7 +46,7 @@ func (r *Repository) List(
 		return Page{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT network.id::TEXT, network.name, network.slug,
+		SELECT network.id::TEXT, network.name,
 		       COALESCE(primary_site.name, ''), COALESCE(primary_site.hostname, ''),
 		       COALESCE(primary_site.path_prefix, '')
 		FROM networks AS network
@@ -66,7 +66,6 @@ func (r *Repository) List(
 		if err := rows.Scan(
 			&item.ID,
 			&item.Name,
-			&item.Slug,
 			&item.PrimarySiteName,
 			&item.Hostname,
 			&item.PathPrefix,

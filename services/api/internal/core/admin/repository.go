@@ -51,10 +51,28 @@ func (r *Repository) Networks(ctx context.Context, tenant tenancy.TenantContext,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var total int64
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM networks WHERE $1 = '' OR LOWER(name) LIKE LOWER($1) || '%' OR LOWER(slug) LIKE LOWER($1) || '%'`, input.Search).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM networks
+		WHERE $1 = '' OR LOWER(name) LIKE LOWER($1) || '%'`, input.Search).Scan(&total); err != nil {
 		return NetworkPage{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT n.id::TEXT,n.name,n.slug,n.status,n.default_locale,n.default_timezone,COALESCE(primary_site.id::TEXT,''),COALESCE(primary_site.name,''),COALESCE(primary_site.hostname,''),COALESCE(primary_site.path_prefix,''),(SELECT COUNT(*) FROM sites s WHERE s.network_id=n.id),(SELECT COUNT(*) FROM user_data d WHERE d.network_id=n.id AND d.record_type='membership' AND d.status='active'),n.created_at,n.updated_at FROM networks n LEFT JOIN sites primary_site ON primary_site.network_id=n.id AND primary_site.is_primary WHERE $1 = '' OR LOWER(n.name) LIKE LOWER($1) || '%' OR LOWER(n.slug) LIKE LOWER($1) || '%' ORDER BY n.name,n.id LIMIT $2 OFFSET $3`, input.Search, input.Limit, input.Offset)
+	rows, err := tx.Query(ctx, `
+		SELECT n.id::TEXT, n.name, n.status, n.default_locale, n.default_timezone,
+		       COALESCE(primary_site.id::TEXT, ''), COALESCE(primary_site.name, ''),
+		       COALESCE(primary_site.hostname, ''), COALESCE(primary_site.path_prefix, ''),
+		       (SELECT COUNT(*) FROM sites s WHERE s.network_id = n.id),
+		       (SELECT COUNT(*) FROM user_data d
+		        WHERE d.network_id = n.id
+		          AND d.record_type = 'membership'
+		          AND d.status = 'active'),
+		       n.created_at, n.updated_at
+		FROM networks n
+		LEFT JOIN sites primary_site
+		  ON primary_site.network_id = n.id AND primary_site.is_primary
+		WHERE $1 = '' OR LOWER(n.name) LIKE LOWER($1) || '%'
+		ORDER BY n.name, n.id
+		LIMIT $2 OFFSET $3`, input.Search, input.Limit, input.Offset)
 	if err != nil {
 		return NetworkPage{}, err
 	}
@@ -62,7 +80,21 @@ func (r *Repository) Networks(ctx context.Context, tenant tenancy.TenantContext,
 	items := []Network{}
 	for rows.Next() {
 		var item Network
-		if err := rows.Scan(&item.ID, &item.Name, &item.Slug, &item.Status, &item.DefaultLocale, &item.DefaultTimezone, &item.PrimarySiteID, &item.PrimarySiteName, &item.PrimaryHostname, &item.PrimaryPathPrefix, &item.SiteCount, &item.ActiveUserCount, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(
+			&item.ID,
+			&item.Name,
+			&item.Status,
+			&item.DefaultLocale,
+			&item.DefaultTimezone,
+			&item.PrimarySiteID,
+			&item.PrimarySiteName,
+			&item.PrimaryHostname,
+			&item.PrimaryPathPrefix,
+			&item.SiteCount,
+			&item.ActiveUserCount,
+			&item.CreatedAt,
+			&item.UpdatedAt,
+		); err != nil {
 			return NetworkPage{}, err
 		}
 		items = append(items, item)
@@ -84,10 +116,28 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var total int64
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sites s JOIN networks n ON n.id=s.network_id WHERE $1 = '' OR LOWER(s.name) LIKE LOWER($1) || '%' OR LOWER(s.slug) LIKE LOWER($1) || '%' OR LOWER(s.hostname) LIKE LOWER($1) || '%' OR LOWER(n.name) LIKE LOWER($1) || '%'`, input.Search).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM sites s
+		JOIN networks n ON n.id = s.network_id
+		WHERE $1 = ''
+		   OR LOWER(s.name) LIKE LOWER($1) || '%'
+		   OR LOWER(s.hostname) LIKE LOWER($1) || '%'
+		   OR LOWER(n.name) LIKE LOWER($1) || '%'`, input.Search).Scan(&total); err != nil {
 		return SitePage{}, err
 	}
-	rows, err := tx.Query(ctx, `SELECT s.id::TEXT,s.network_id::TEXT,n.name,s.name,s.slug,s.hostname,s.path_prefix,s.is_primary,s.status,s.default_locale,s.created_at,s.updated_at FROM sites s JOIN networks n ON n.id=s.network_id WHERE $1 = '' OR LOWER(s.name) LIKE LOWER($1) || '%' OR LOWER(s.slug) LIKE LOWER($1) || '%' OR LOWER(s.hostname) LIKE LOWER($1) || '%' OR LOWER(n.name) LIKE LOWER($1) || '%' ORDER BY n.name,s.name,s.id LIMIT $2 OFFSET $3`, input.Search, input.Limit, input.Offset)
+	rows, err := tx.Query(ctx, `
+		SELECT s.id::TEXT, s.network_id::TEXT, n.name, s.name, s.hostname,
+		       s.path_prefix, s.is_primary, s.status, s.default_locale,
+		       s.created_at, s.updated_at
+		FROM sites s
+		JOIN networks n ON n.id = s.network_id
+		WHERE $1 = ''
+		   OR LOWER(s.name) LIKE LOWER($1) || '%'
+		   OR LOWER(s.hostname) LIKE LOWER($1) || '%'
+		   OR LOWER(n.name) LIKE LOWER($1) || '%'
+		ORDER BY n.name, s.name, s.id
+		LIMIT $2 OFFSET $3`, input.Search, input.Limit, input.Offset)
 	if err != nil {
 		return SitePage{}, err
 	}
@@ -95,7 +145,19 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 	items := []Site{}
 	for rows.Next() {
 		var item Site
-		if err := rows.Scan(&item.ID, &item.NetworkID, &item.NetworkName, &item.Name, &item.Slug, &item.Hostname, &item.PathPrefix, &item.Primary, &item.Status, &item.DefaultLocale, &item.CreatedAt, &item.UpdatedAt); err != nil {
+		if err := rows.Scan(
+			&item.ID,
+			&item.NetworkID,
+			&item.NetworkName,
+			&item.Name,
+			&item.Hostname,
+			&item.PathPrefix,
+			&item.Primary,
+			&item.Status,
+			&item.DefaultLocale,
+			&item.CreatedAt,
+			&item.UpdatedAt,
+		); err != nil {
 			return SitePage{}, err
 		}
 		items = append(items, item)
@@ -131,7 +193,10 @@ func (r *Repository) CreateNetwork(ctx context.Context, tenant tenancy.TenantCon
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var result Resource
-	err = tx.QueryRow(ctx, `INSERT INTO networks(name,slug,default_locale,default_timezone) VALUES($1,$2,$3,$4) RETURNING id::TEXT`, input.Name, input.Slug, input.DefaultLocale, input.DefaultTimezone).Scan(&result.ID)
+	err = tx.QueryRow(ctx, `
+		INSERT INTO networks (name, default_locale, default_timezone)
+		VALUES ($1, $2, $3)
+		RETURNING id::TEXT`, input.Name, input.DefaultLocale, input.DefaultTimezone).Scan(&result.ID)
 	if err != nil {
 		return Resource{}, err
 	}
@@ -157,7 +222,19 @@ func (r *Repository) CreateSite(ctx context.Context, tenant tenancy.TenantContex
 		}
 	}
 	var result Resource
-	err = tx.QueryRow(ctx, `INSERT INTO sites(network_id,name,slug,hostname,path_prefix,is_primary,default_locale) VALUES($1::BIGINT,$2,$3,$4,$5,$6,$7) RETURNING id::TEXT`, input.NetworkID, input.Name, input.Slug, input.Hostname, input.PathPrefix, input.Primary, input.DefaultLocale).Scan(&result.ID)
+	err = tx.QueryRow(ctx, `
+		INSERT INTO sites (
+			network_id, name, hostname, path_prefix, is_primary, default_locale
+		)
+		VALUES ($1::BIGINT, $2, $3, $4, $5, $6)
+		RETURNING id::TEXT`,
+		input.NetworkID,
+		input.Name,
+		input.Hostname,
+		input.PathPrefix,
+		input.Primary,
+		input.DefaultLocale,
+	).Scan(&result.ID)
 	if err != nil {
 		return Resource{}, err
 	}
@@ -180,7 +257,23 @@ func (r *Repository) UpdateSite(ctx context.Context, tenant tenancy.TenantContex
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	command, err := tx.Exec(ctx, `UPDATE sites SET network_id=$2::BIGINT,name=$3,slug=$4,hostname=$5,path_prefix=$6,status=$7,default_locale=$8 WHERE id=$1::BIGINT`, siteID, input.NetworkID, input.Name, input.Slug, input.Hostname, input.PathPrefix, input.Status, input.DefaultLocale)
+	command, err := tx.Exec(ctx, `
+		UPDATE sites
+		SET network_id = $2::BIGINT,
+		    name = $3,
+		    hostname = $4,
+		    path_prefix = $5,
+		    status = $6,
+		    default_locale = $7
+		WHERE id = $1::BIGINT`,
+		siteID,
+		input.NetworkID,
+		input.Name,
+		input.Hostname,
+		input.PathPrefix,
+		input.Status,
+		input.DefaultLocale,
+	)
 	if err != nil {
 		return err
 	}

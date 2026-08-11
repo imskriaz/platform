@@ -10,6 +10,7 @@ import (
 
 func Register(app *fiber.App, service *Service) {
 	group := app.Group("/api/v1/auth")
+	registerBrowserRoutes(group, service)
 	group.Post("/otp/request", func(c fiber.Ctx) error {
 		var input OTPRequest
 		if err := c.Bind().Body(&input); err != nil {
@@ -59,7 +60,7 @@ func setSessionCookie(c fiber.Ctx, token string, expiresAt time.Time) {
 		Path:     "/",
 		Expires:  expiresAt,
 		MaxAge:   int(time.Until(expiresAt).Seconds()),
-		Secure:   c.Secure(),
+		Secure:   secureBrowserRequest(c),
 		HTTPOnly: true,
 		SameSite: fiber.CookieSameSiteLaxMode,
 	})
@@ -72,7 +73,7 @@ func clearSessionCookie(c fiber.Ctx) {
 		Path:     "/",
 		Expires:  time.Unix(0, 0),
 		MaxAge:   -1,
-		Secure:   c.Secure(),
+		Secure:   secureBrowserRequest(c),
 		HTTPOnly: true,
 		SameSite: fiber.CookieSameSiteLaxMode,
 	})

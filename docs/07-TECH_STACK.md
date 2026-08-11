@@ -21,9 +21,9 @@ status: implemented
 
 The API is versioned, stateless at the HTTP layer, and validates bounded inputs. Collections use deterministic bounded pagination. Errors use a consistent structured representation. Retryable writes must declare idempotency behavior.
 
-The same opaque session mechanism supports both clients. Web uses Secure, HttpOnly, SameSite cookies. Mobile uses `Authorization: Bearer` and secure device storage. Only token hashes are stored in `user_session`, and one user may have multiple sessions.
+The same opaque session mechanism supports both clients. Web uses Secure, host-only, HttpOnly, SameSite cookies. Mobile uses `Authorization: Bearer` and secure device storage. Only token hashes are stored in `user_session`, and one user may have multiple sessions.
 
-Passwordless verification uses generic `otp` rows instead of fields on `users`. Notification transports use `channels`; notification lifecycle uses `notifications`. There is no current outbox worker or SSO handoff subsystem.
+Passwordless verification and cross-domain browser authorization codes use generic `otp` rows instead of feature-specific state. Cross-domain codes are state- and PKCE-bound, target-scoped, hash-only, single-use, and valid for at most sixty seconds; redemption creates a new destination `user_session`. Notification transports use `channels`; notification lifecycle uses `notifications`. There is no parallel SSO table or outbox worker.
 
 ## Generated code
 

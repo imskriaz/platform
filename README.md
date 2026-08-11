@@ -11,7 +11,7 @@ The current foundation is intentionally compact. It has one 28-table baseline, o
 - `post`, `post_meta`, `page_block`, terms, settings, and code rules supply publishing and derived navigation.
 - `packages` registers exactly three package types: `module`, `theme`, and `language`.
 - `otp`, `channels`, `notifications`, and their metadata tables are generic core authorities. Delivery APIs remain future module work.
-- Web authentication uses an HttpOnly cookie. Mobile clients use the same opaque session token as a Bearer token. Only hashes are persisted, and sessions are independently revocable.
+- Web authentication uses host-only HttpOnly cookies. Navigation across unrelated Site domains uses the Platform URL stored in `setting` and a PKCE-bound, target-scoped, single-use `otp` handoff that creates a fresh destination session. Mobile clients use the same opaque session authority through a Bearer token. Only hashes are persisted, and sessions are independently revocable.
 
 Profiles and forms are later modules. Both will consume the shared field engine; profiles save answers in `user_data`, while non-profile submissions save typed answers in `form_data`.
 

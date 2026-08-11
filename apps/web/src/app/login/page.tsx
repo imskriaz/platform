@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useRequestOtp, useVerifyOtp } from '@alumnicommons/api-client';
 import {
   Button,
@@ -12,10 +12,24 @@ import {
   CardTitle,
   Input,
 } from '@alumnicommons/ui';
+import { BrowserSignIn } from '@/components/auth/BrowserSignIn';
+import { useSiteHref } from '@/components/SitePathProvider';
+import { safeLocalPath } from '@/lib/safeLocalPath';
 
 export default function LoginPage() {
-  const router = useRouter();
   const searchParams = useSearchParams();
+  const returnPath = safeLocalPath(searchParams.get('next'));
+
+  return (
+    <BrowserSignIn
+      returnPath={returnPath}
+      brokerContent={<BrokerOtpLogin returnPath={returnPath} />}
+    />
+  );
+}
+
+function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
+  const siteHref = useSiteHref();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [developmentCode, setDevelopmentCode] = useState('');
@@ -28,7 +42,7 @@ export default function LoginPage() {
     },
   });
   const verifyOtp = useVerifyOtp({
-    onSuccess: () => router.replace(searchParams.get('next') || '/'),
+    onSuccess: () => window.location.replace(siteHref(returnPath)),
   });
 
   function useAnotherEmail() {

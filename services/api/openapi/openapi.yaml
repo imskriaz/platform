@@ -33,6 +33,72 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /auth/browser/config:
+    get:
+      operationId: getBrowserAuthConfig
+      responses:
+        '200':
+          description: Server-derived browser authentication broker configuration for the resolved Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BrowserAuthConfig'}
+  /auth/browser/start:
+    post:
+      operationId: startBrowserAuth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BrowserAuthStart'}
+      responses:
+        '200':
+          description: A PKCE-bound authorization URL. A short-lived host-only HttpOnly flow cookie is also set.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BrowserAuthStartResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /auth/browser/authorize:
+    get:
+      operationId: authorizeBrowserAuth
+      parameters:
+        - name: target_url
+          in: query
+          required: true
+          schema: {type: string, format: uri, maxLength: 2300}
+        - name: state
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        - name: code_challenge
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      responses:
+        '303':
+          description: Redirects to broker login or to the exact target Site `/auth/callback` with a one-time handoff code and state.
+          headers:
+            Location: {schema: {type: string, format: uri}}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /auth/browser/exchange:
+    post:
+      operationId: exchangeBrowserAuth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BrowserAuthExchange'}
+      responses:
+        '200':
+          description: One-time handoff consumed; a fresh host-only HttpOnly web session is set on the target Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BrowserAuthExchangeResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /auth/otp/verify:
     post:
       operationId: verifyOtp
@@ -165,6 +231,35 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PlatformDashboard'}
         '403': {$ref: '#/components/responses/Error'}
+  /admin/platform/settings:
+    get:
+      operationId: getPlatformSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Current non-secret platform settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformSettings'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updatePlatformSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePlatformSettings'}
+      responses:
+        '200':
+          description: Platform settings replaced idempotently.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/networks:
     get:
       operationId: listPlatformNetworks
@@ -369,12 +464,11 @@ components:
         surface: {type: string, enum: [member, website]}
     AuthUser:
       type: object
-      required: [id, email, display_name, username, platform_admin, network_member]
+      required: [id, email, display_name, platform_admin, network_member]
       properties:
         id: {type: string}
         email: {type: string, format: email}
         display_name: {type: string}
-        username: {type: string}
         platform_admin: {type: boolean}
         network_role: {type: string}
         network_member: {type: boolean}
@@ -397,6 +491,33 @@ components:
         email: {type: string, format: email}
         code: {type: string, pattern: '^[0-9]{6}$'}
         client_type: {type: string, enum: [web, mobile]}
+    BrowserAuthConfig:
+      type: object
+      required: [broker_origin, is_broker]
+      properties:
+        broker_origin: {type: string, format: uri}
+        is_broker: {type: boolean}
+    BrowserAuthStart:
+      type: object
+      required: [return_path]
+      properties:
+        return_path: {type: string, maxLength: 2048, description: Safe local path on the initiating Site.}
+    BrowserAuthStartResult:
+      type: object
+      required: [authorization_url]
+      properties:
+        authorization_url: {type: string, format: uri}
+    BrowserAuthExchange:
+      type: object
+      required: [code, state]
+      properties:
+        code: {type: string, pattern: '^[1-9][0-9]*\\.[A-Za-z0-9_-]{43}$'}
+        state: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    BrowserAuthExchangeResult:
+      type: object
+      required: [return_path]
+      properties:
+        return_path: {type: string, maxLength: 2048}
     AuthSession:
       type: object
       required: [authenticated]
@@ -414,7 +535,6 @@ components:
         email: {type: string, format: email}
         display_name: {type: string}
         member_slug: {type: string}
-        headline: {type: string}
         role: {type: string}
         status: {type: string}
     UserPage:
@@ -425,11 +545,10 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     NetworkAccess:
       type: object
-      required: [id, name, slug]
+      required: [id, name]
       properties:
         id: {type: string}
         name: {type: string}
-        slug: {type: string}
         primary_site_name: {type: string}
         hostname: {type: string}
         path_prefix: {type: string}
@@ -504,7 +623,7 @@ components:
       required: [id, scope_type, package_key, package_type, status]
       properties:
         id: {type: string}
-        scope_type: {type: string}
+        scope_type: {type: string, enum: [platform, network, site]}
         package_key: {type: string}
         package_type: {type: string, enum: [module, theme, language]}
         status: {type: string}
@@ -532,6 +651,24 @@ components:
         active_user_count: {type: integer, format: int64}
         published_post_count: {type: integer, format: int64}
         enabled_package_count: {type: integer, format: int64}
+    PlatformSettings:
+      type: object
+      required: [platform_url]
+      properties:
+        platform_url:
+          type: [string, 'null']
+          format: uri
+          description: Canonical platform and browser authentication broker origin.
+    UpdatePlatformSettings:
+      type: object
+      additionalProperties: false
+      required: [platform_url]
+      properties:
+        platform_url:
+          type: string
+          format: uri
+          maxLength: 2300
+          description: Root HTTPS URL; HTTP is accepted only for localhost development.
     PageInfo:
       type: object
       required: [limit, offset, total]
@@ -541,11 +678,10 @@ components:
         total: {type: integer, format: int64}
     PlatformNetwork:
       type: object
-      required: [id, name, slug, status, default_locale, default_timezone, site_count, active_user_count, created_at, updated_at]
+      required: [id, name, status, default_locale, default_timezone, site_count, active_user_count, created_at, updated_at]
       properties:
         id: {type: string}
         name: {type: string}
-        slug: {type: string}
         status: {type: string}
         default_locale: {type: string}
         default_timezone: {type: string}
@@ -559,13 +695,12 @@ components:
         updated_at: {type: string, format: date-time}
     PlatformSite:
       type: object
-      required: [id, network_id, network_name, name, slug, hostname, path_prefix, primary, status, default_locale, created_at, updated_at]
+      required: [id, network_id, network_name, name, hostname, path_prefix, primary, status, default_locale, created_at, updated_at]
       properties:
         id: {type: string}
         network_id: {type: string}
         network_name: {type: string}
         name: {type: string}
-        slug: {type: string}
         hostname: {type: string}
         path_prefix: {type: string}
         primary: {type: boolean}
@@ -587,30 +722,27 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     CreateNetwork:
       type: object
-      required: [name, slug, default_locale, default_timezone]
+      required: [name, default_locale, default_timezone]
       properties:
         name: {type: string}
-        slug: {type: string}
         default_locale: {type: string}
         default_timezone: {type: string}
     CreateSite:
       type: object
-      required: [network_id, name, slug, hostname, path_prefix, default_locale, primary]
+      required: [network_id, name, hostname, path_prefix, default_locale, primary]
       properties:
         network_id: {type: string}
         name: {type: string}
-        slug: {type: string}
         hostname: {type: string}
         path_prefix: {type: string}
         default_locale: {type: string}
         primary: {type: boolean}
     UpdateSite:
       type: object
-      required: [network_id, name, slug, hostname, path_prefix, status, default_locale]
+      required: [network_id, name, hostname, path_prefix, status, default_locale]
       properties:
         network_id: {type: string}
         name: {type: string}
-        slug: {type: string}
         hostname: {type: string}
         path_prefix: {type: string}
         status: {type: string}

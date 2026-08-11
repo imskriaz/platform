@@ -17,6 +17,7 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/core/observability"
 	corepackages "github.com/alumnicommons/platform/services/api/internal/core/packages"
 	"github.com/alumnicommons/platform/services/api/internal/core/post"
+	"github.com/alumnicommons/platform/services/api/internal/core/settings"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/alumnicommons/platform/services/api/internal/core/users"
 	"github.com/gofiber/fiber/v3"
@@ -67,10 +68,12 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ready"})
 	})
 	app.Use(tenancy.Middleware(pool))
+	settingsService := settings.NewService(settings.NewRepository(pool))
 	authService, err := auth.NewService(
 		pool,
 		os.Getenv("AUTH_OTP_DEV_ECHO") == "true",
 		os.Getenv("AUTH_OTP_PEPPER"),
+		settingsService,
 	)
 	if err != nil {
 		log.Fatalf("configure authentication: %v", err)
@@ -86,6 +89,7 @@ func main() {
 	fields.Register(app, fields.NewRepository(pool))
 	post.Register(app, post.NewRepository(pool))
 	corepackages.Register(app, corepackages.NewRepository(pool))
+	settings.Register(app, settingsService)
 	admin.Register(app, admin.NewRepository(pool), database.NewService(pool))
 
 	host := os.Getenv("API_HOST")

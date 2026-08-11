@@ -8,7 +8,6 @@ type User struct {
 	Email       string `json:"email"`
 	DisplayName string `json:"display_name"`
 	MemberSlug  string `json:"member_slug"`
-	Headline    string `json:"headline,omitempty"`
 	Role        string `json:"role"`
 	Status      string `json:"status"`
 }

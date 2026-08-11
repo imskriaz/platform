@@ -22,14 +22,30 @@ func (r *Repository) List(ctx context.Context, tenant tenancy.TenantContext, inp
 		return Page{}, err
 	}
 	var total int64
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM packages WHERE status = 'enabled' AND (scope_type = 'platform' OR (network_id = $1::BIGINT AND (site_id IS NULL OR site_id = $2::BIGINT)))`, tenant.NetworkID, tenant.SiteID).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM packages
+		WHERE status = 'enabled'
+		  AND (
+		      network_id IS NULL
+		      OR (network_id = $1::BIGINT AND (site_id IS NULL OR site_id = $2::BIGINT))
+		  )`, tenant.NetworkID, tenant.SiteID).Scan(&total); err != nil {
 		return Page{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT id::TEXT, scope_type, package_key, package_type, status
+		SELECT id::TEXT,
+		       CASE
+		           WHEN network_id IS NULL THEN 'platform'
+		           WHEN site_id IS NULL THEN 'network'
+		           ELSE 'site'
+		       END AS scope_type,
+		       package_key, package_type, status
 		FROM packages
 		WHERE status = 'enabled'
-		  AND (scope_type = 'platform' OR (network_id = $1::BIGINT AND (site_id IS NULL OR site_id = $2::BIGINT)))
+		  AND (
+		      network_id IS NULL
+		      OR (network_id = $1::BIGINT AND (site_id IS NULL OR site_id = $2::BIGINT))
+		  )
 		ORDER BY package_type, package_key, id
 		LIMIT $3 OFFSET $4`, tenant.NetworkID, tenant.SiteID, input.Limit, input.Offset)
 	if err != nil {

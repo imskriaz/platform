@@ -7,6 +7,7 @@ import { AdminDashboard } from './AdminDashboard';
 import { AdminShell, type AdminDestination } from './AdminShell';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
 import { PlatformNetworksWorkspace, PlatformSitesWorkspace } from './PlatformWorkspaces';
+import { PlatformSettingsWorkspace } from './PlatformSettingsWorkspace';
 
 export function AdminEntry({ destination = 'dashboard' }: { destination?: AdminDestination }) {
   const context = useAdminContext();
@@ -48,6 +49,7 @@ export function AdminEntry({ destination = 'dashboard' }: { destination?: AdminD
     networks: <PlatformNetworksWorkspace />,
     sites: <PlatformSitesWorkspace />,
     database: <DatabaseWorkspace />,
+    settings: <PlatformSettingsWorkspace />,
   }[destination];
 
   return (

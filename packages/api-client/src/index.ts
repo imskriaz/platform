@@ -12,6 +12,11 @@ type Schemas = components['schemas'];
 export type ApiInfo = Schemas['ApiInfo'];
 export type AuthUser = Schemas['AuthUser'];
 export type AuthSession = Schemas['AuthSession'];
+export type BrowserAuthConfig = Schemas['BrowserAuthConfig'];
+export type BrowserAuthStartInput = Schemas['BrowserAuthStart'];
+export type BrowserAuthStartResult = Schemas['BrowserAuthStartResult'];
+export type BrowserAuthExchangeInput = Schemas['BrowserAuthExchange'];
+export type BrowserAuthExchangeResult = Schemas['BrowserAuthExchangeResult'];
 export type Post = Schemas['Post'];
 export type User = Schemas['User'];
 export type UserPage = Schemas['UserPage'];
@@ -20,6 +25,8 @@ export type PostPage = Schemas['PostPage'];
 export type Package = Schemas['Package'];
 export type AdminContext = Schemas['AdminContext'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
+export type PlatformSettings = Schemas['PlatformSettings'];
+export type UpdatePlatformSettingsInput = Schemas['UpdatePlatformSettings'];
 export type PageInfo = Schemas['PageInfo'];
 export type PlatformNetwork = Schemas['PlatformNetwork'];
 export type PlatformSite = Schemas['PlatformSite'];
@@ -111,11 +118,13 @@ const browserApi = new ApiClient({
 export const queryKeys = {
   info: ['api', 'info'] as const,
   session: ['api', 'auth', 'session'] as const,
+  browserAuthConfig: ['api', 'auth', 'browser', 'config'] as const,
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
   admin: ['api', 'admin'] as const,
   dashboard: ['api', 'admin', 'dashboard'] as const,
+  settings: ['api', 'admin', 'settings'] as const,
   networks: ['api', 'admin', 'networks'] as const,
   sites: ['api', 'admin', 'sites'] as const,
   database: ['api', 'admin', 'database'] as const,
@@ -150,6 +159,42 @@ export function useRequestOtp(
       browserApi.request<Schemas['OtpResult']>('/api/v1/auth/otp/request', {
         method: 'POST',
         body: JSON.stringify({ email }),
+      }),
+    ...options,
+  });
+}
+
+export function useBrowserAuthConfig(
+  options?: Omit<UseQueryOptions<BrowserAuthConfig, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.browserAuthConfig,
+    queryFn: () => browserApi.request<BrowserAuthConfig>('/api/v1/auth/browser/config'),
+    ...options,
+  });
+}
+
+export function useStartBrowserAuth(
+  options?: UseMutationOptions<BrowserAuthStartResult, ApiError, BrowserAuthStartInput>,
+) {
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<BrowserAuthStartResult>('/api/v1/auth/browser/start', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    ...options,
+  });
+}
+
+export function useExchangeBrowserAuth(
+  options?: UseMutationOptions<BrowserAuthExchangeResult, ApiError, BrowserAuthExchangeInput>,
+) {
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<BrowserAuthExchangeResult>('/api/v1/auth/browser/exchange', {
+        method: 'POST',
+        body: JSON.stringify(input),
       }),
     ...options,
   });
@@ -257,6 +302,35 @@ export function usePlatformDashboard() {
   return useQuery({
     queryKey: queryKeys.dashboard,
     queryFn: () => browserApi.request<PlatformDashboard>('/api/v1/admin/platform/dashboard'),
+  });
+}
+
+export function usePlatformSettings(
+  options?: Omit<UseQueryOptions<PlatformSettings, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: () =>
+      browserApi.request<PlatformSettings>('/api/v1/admin/platform/settings'),
+    ...options,
+  });
+}
+
+export function useUpdatePlatformSettings(
+  options?: UseMutationOptions<PlatformSettings, ApiError, UpdatePlatformSettingsInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<PlatformSettings>('/api/v1/admin/platform/settings', {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.settings, data);
+      options?.onSuccess?.(data, ...arguments_);
+    },
   });
 }
 

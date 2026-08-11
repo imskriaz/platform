@@ -15,6 +15,7 @@ The implemented admin is a focused platform operations surface. The active Site 
 | `/admin` | Platform dashboard and core counts |
 | `/admin/networks` | List and create Networks |
 | `/admin/sites` | List, create, and update Sites |
+| `/admin/settings` | Platform URL configuration backed by the platform-scoped `setting` row |
 | `/admin/database` | Platform-only database report, bounded table browsing, metadata inspection, CSV operations, and timeout-constrained SQL tooling |
 
 Every control must call a live API operation and reflect its result. Platform-only operations are enforced by the API, not only hidden in the interface. Database schema changes remain migration-managed.
@@ -29,7 +30,9 @@ The implemented destinations share one WordPress-style admin frame:
 - compact page titles and primary actions, contextual Screen Options and Help, dismissible inline notices, list tables, real row actions, server search, and bounded pagination;
 - one shared content footer, skip links, visible focus treatment, Escape-close toolbar menus, and a focus-trapped mobile navigation drawer with focus restoration and scroll locking.
 
-Desktop login, toolbar menus, all-Network listing, Network Admin, user avatar, sidebar collapse, Dashboard, Networks, Sites, database, post creation form, and user-directory empty state were browser-verified through SmartOfficeChrome on `Windows PC 190E`. The same bridge verified the 390 by 800 phone layout, including the compact toolbar, far-right avatar, full-width content and footer, navigation drawer, focus placement, and keyboard dismissal.
+Desktop broker login, cross-domain return to both `myn.atebd.com` and `myn.tecnaa.org`, toolbar menus, all-Network listing, Network Admin, user avatar, sidebar collapse, Dashboard, Networks, Sites, Settings, database, post creation form, and user-directory empty state were browser-verified through SmartOfficeChrome on `Windows PC 190E`. The Settings pass exercised loaded, unsaved, saving, canonicalized, and saved states on `myn.atebd.com`. At a 390 by 800 mobile viewport, the Settings layout, 44px primary controls, navigation drawer, current-item treatment, Escape close, and focus restoration were also browser-verified.
+
+Platform Settings implements one live field: Platform URL. Its single authority is the platform-scoped `setting` row keyed by `platform_url`; authentication reads that row directly. Deployment secrets, Site addresses, user identity values, package state, and other facts with existing authorities do not appear as duplicate settings. Additional settings are added only with a real runtime consumer and remain stored in the same `setting` table.
 
 ## Later modules
 

@@ -90,6 +90,12 @@ func run(ctx context.Context) error {
 	if err := verifyEnglishPackage(ctx, shadow); err != nil {
 		return err
 	}
+	if err := verifyPlatformURL(ctx, shadow); err != nil {
+		return err
+	}
+	if err := verifyLocalSiteAliases(ctx, shadow); err != nil {
+		return err
+	}
 	if err := verifySessionRevocation(ctx, shadow); err != nil {
 		return err
 	}
@@ -97,6 +103,41 @@ func run(ctx context.Context) error {
 		return err
 	}
 	fmt.Printf("Schema check passed: %d application tables, forced RLS, deterministic seed.\n", len(expectedTables))
+	return nil
+}
+
+func verifyLocalSiteAliases(ctx context.Context, database *sql.DB) error {
+	rows, err := database.QueryContext(ctx, `
+		SELECT site_id::TEXT, value_text
+		FROM site_meta
+		WHERE meta_key = 'hostname_alias.local'
+		ORDER BY site_id`)
+	if err != nil {
+		return fmt.Errorf("read deterministic local Site aliases: %w", err)
+	}
+	defer rows.Close()
+	actual := []string{}
+	for rows.Next() {
+		var siteID string
+		var hostname string
+		if err := rows.Scan(&siteID, &hostname); err != nil {
+			return fmt.Errorf("scan deterministic local Site alias: %w", err)
+		}
+		actual = append(actual, siteID+"="+hostname)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate deterministic local Site aliases: %w", err)
+	}
+	expected := []string{
+		"11=site-11.alumnicommons.localhost",
+		"12=site-12.alumnicommons.localhost",
+		"21=site-21.alumnicommons.localhost",
+		"22=site-22.alumnicommons.localhost",
+		"31=localhost",
+	}
+	if !slices.Equal(actual, expected) {
+		return fmt.Errorf("local Site aliases = %v, want %v", actual, expected)
+	}
 	return nil
 }
 
@@ -183,6 +224,79 @@ func verifyTables(ctx context.Context, database *sql.DB, expected []string) erro
 	if incomplete != 0 {
 		return fmt.Errorf("%d application tables do not force RLS", incomplete)
 	}
+	var removedColumns string
+	if err := database.QueryRowContext(ctx, `
+		WITH removed(table_name, column_name) AS (
+			VALUES
+				('networks', 'slug'),
+				('sites', 'slug'),
+				('users', 'username'),
+				('users', 'last_login_at'),
+				('user_data', 'headline'),
+				('field_groups', 'presentation_json'),
+				('setting', 'scope_type'),
+				('packages', 'scope_type'),
+				('form', 'success_message'),
+				('term_relationship', 'id'),
+				('term_relationship', 'created_at'),
+				('channels', 'site_scope_id')
+		)
+		SELECT COALESCE(STRING_AGG(columns.table_name || '.' || columns.column_name, ', '), '')
+		FROM information_schema.columns AS columns
+		JOIN removed USING (table_name, column_name)
+		WHERE columns.table_schema = 'public'`).Scan(&removedColumns); err != nil {
+		return fmt.Errorf("verify removed schema columns: %w", err)
+	}
+	if removedColumns != "" {
+		return fmt.Errorf("schema retains removed columns: %s", removedColumns)
+	}
+	var phoneIdentityColumns int
+	if err := database.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM information_schema.columns
+		WHERE table_schema = 'public'
+		  AND table_name = 'users'
+		  AND column_name = 'phone'`).Scan(&phoneIdentityColumns); err != nil {
+		return fmt.Errorf("verify global user phone identity: %w", err)
+	}
+	if phoneIdentityColumns != 1 {
+		return fmt.Errorf("global users.phone identity column is missing")
+	}
+	var relationshipPrimaryKey string
+	if err := database.QueryRowContext(ctx, `
+		SELECT STRING_AGG(attribute.attname, ',' ORDER BY key.ordinality)
+		FROM pg_constraint AS constraint_row
+		CROSS JOIN LATERAL UNNEST(constraint_row.conkey)
+			WITH ORDINALITY AS key(attribute_number, ordinality)
+		JOIN pg_attribute AS attribute
+		  ON attribute.attrelid = constraint_row.conrelid
+		 AND attribute.attnum = key.attribute_number
+		WHERE constraint_row.conrelid = 'term_relationship'::REGCLASS
+		  AND constraint_row.contype = 'p'`).Scan(&relationshipPrimaryKey); err != nil {
+		return fmt.Errorf("verify term relationship primary key: %w", err)
+	}
+	if relationshipPrimaryKey != "term_id,post_id" {
+		return fmt.Errorf("term relationship primary key = %q, want term_id,post_id", relationshipPrimaryKey)
+	}
+	var channelIndexDefinition string
+	var channelIndexUnique bool
+	var channelIndexNullsNotDistinct bool
+	if err := database.QueryRowContext(ctx, `
+		SELECT PG_GET_INDEXDEF(index_row.indexrelid),
+		       index_row.indisunique,
+		       index_row.indnullsnotdistinct
+		FROM pg_index AS index_row
+		WHERE index_row.indexrelid = 'channels_scope_key_unique'::REGCLASS`).Scan(
+		&channelIndexDefinition,
+		&channelIndexUnique,
+		&channelIndexNullsNotDistinct,
+	); err != nil {
+		return fmt.Errorf("verify Channel scope uniqueness: %w", err)
+	}
+	if !channelIndexUnique || !channelIndexNullsNotDistinct ||
+		!strings.Contains(channelIndexDefinition, "(network_id, site_id, channel_key)") {
+		return fmt.Errorf("Channel scope uniqueness is invalid: %s", channelIndexDefinition)
+	}
 	return nil
 }
 
@@ -191,12 +305,42 @@ func verifyEnglishPackage(ctx context.Context, database *sql.DB) error {
 	if err := database.QueryRowContext(ctx, `
 		SELECT COUNT(*)
 		FROM packages
-		WHERE scope_type = 'platform' AND package_key = 'english'
+		WHERE CASE
+		          WHEN network_id IS NULL THEN 'platform'
+		          WHEN site_id IS NULL THEN 'network'
+		          ELSE 'site'
+		      END = 'platform'
+		  AND package_key = 'english'
 		  AND package_type = 'language' AND status = 'enabled'`).Scan(&count); err != nil {
 		return fmt.Errorf("verify English package: %w", err)
 	}
 	if count != 1 {
 		return fmt.Errorf("expected one enabled platform English language package, found %d", count)
+	}
+	return nil
+}
+
+func verifyPlatformURL(ctx context.Context, database *sql.DB) error {
+	var value string
+	err := database.QueryRowContext(ctx, `
+		SELECT value_text
+		FROM setting
+		WHERE network_id IS NULL
+		  AND site_id IS NULL
+		  AND setting_key = 'platform_url'
+		  AND value_kind = 'text'
+		  AND EXISTS (
+			SELECT 1
+			FROM sites
+			WHERE hostname = 'new.alumnicommons.com'
+			  AND path_prefix = '/'
+			  AND status = 'active'
+		  )`).Scan(&value)
+	if err != nil {
+		return fmt.Errorf("verify Platform URL: %w", err)
+	}
+	if value != "https://new.alumnicommons.com" {
+		return fmt.Errorf("unexpected Platform URL %q", value)
 	}
 	return nil
 }
@@ -247,17 +391,15 @@ type criticalQueryPlan struct {
 
 func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 	if _, err := database.ExecContext(ctx, `
-		INSERT INTO networks (id, name, slug)
+		INSERT INTO networks (id, name)
 		SELECT 10000 + value,
-		       'Plan Network ' || LPAD(value::TEXT, 5, '0'),
-		       'plan-network-' || value
+		       'Plan Network ' || LPAD(value::TEXT, 5, '0')
 		FROM generate_series(1, 4096) AS value;
 
-		INSERT INTO sites (id, network_id, name, slug, hostname, path_prefix, is_primary)
+		INSERT INTO sites (id, network_id, name, hostname, path_prefix, is_primary)
 		SELECT 20000 + value,
 		       10000 + value,
 		       'Plan Site ' || LPAD(value::TEXT, 5, '0'),
-		       'plan-site-' || value,
 		       'plan-' || LPAD(value::TEXT, 5, '0') || '.example.test',
 		       '/',
 		       TRUE
@@ -279,10 +421,32 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		       NOW() + INTERVAL '10 minutes'
 		FROM generate_series(1, 4096) AS value;
 
+		INSERT INTO packages (
+			network_id, site_id, package_key, package_type, status
+		)
+		SELECT 10000 + value,
+		       20000 + value,
+		       'plan-module-' || value,
+		       'module',
+		       'enabled'
+		FROM generate_series(1, 4096) AS value;
+
+		INSERT INTO setting (
+			network_id, site_id, setting_key, value_kind, value_boolean
+		)
+		SELECT 10000 + value,
+		       20000 + value,
+		       'plan.setting.' || value,
+		       'boolean',
+		       TRUE
+		FROM generate_series(1, 4096) AS value;
+
 		ANALYZE networks;
 		ANALYZE sites;
 		ANALYZE user_session;
-		ANALYZE otp;`); err != nil {
+		ANALYZE otp;
+		ANALYZE packages;
+		ANALYZE setting;`); err != nil {
 		return fmt.Errorf("seed representative query-plan data: %w", err)
 	}
 
@@ -301,6 +465,13 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 				WHERE LOWER(hostname) = 'plan-04096.example.test' AND path_prefix = '/'`,
 		},
 		{
+			name:          "admin Site hostname prefix search",
+			expectedIndex: "sites_address_unique",
+			query: `SELECT id FROM sites
+				WHERE LOWER(hostname) LIKE 'plan-04096%'
+				ORDER BY id LIMIT 50`,
+		},
+		{
 			name:          "opaque session resolution",
 			expectedIndex: "user_session_token_unique",
 			query: `SELECT user_id FROM user_session
@@ -316,6 +487,28 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 				  AND LOWER(recipient) = 'plan-04096@example.test'
 				  AND consumed_at IS NULL
 				ORDER BY id DESC LIMIT 1`,
+		},
+		{
+			name:          "Site-scoped package resolution",
+			expectedIndex: "packages_scope_status_idx",
+			query: `SELECT id FROM packages
+				WHERE network_id = 14096 AND site_id = 24096
+				  AND package_type = 'module' AND status = 'enabled'
+				ORDER BY id LIMIT 50`,
+		},
+		{
+			name:          "Site-scoped setting resolution",
+			expectedIndex: "setting_key_unique",
+			query: `SELECT id FROM setting
+				WHERE network_id = 14096 AND site_id = 24096
+				  AND setting_key = 'plan.setting.4096'`,
+		},
+		{
+			name:          "Platform URL resolution",
+			expectedIndex: "setting_key_unique",
+			query: `SELECT value_text FROM setting
+				WHERE network_id IS NULL AND site_id IS NULL
+				  AND setting_key = 'platform_url'`,
 		},
 	}
 

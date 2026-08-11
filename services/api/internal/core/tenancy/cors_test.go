@@ -2,22 +2,36 @@ package tenancy
 
 import "testing"
 
-func TestOriginHostname(t *testing.T) {
+func TestNormalizeRequestOrigin(t *testing.T) {
 	tests := []struct {
-		value string
-		want  string
-		ok    bool
+		origin      string
+		requestHost string
+		wantOrigin  string
+		wantHost    string
+		ok          bool
 	}{
-		{"https://alumni.example", "alumni.example", true},
-		{"http://alpha.localhost:80", "alpha.localhost", true},
-		{"ftp://alumni.example", "", false},
-		{"https://user@alumni.example", "", false},
-		{"https://alumni.example/path", "", false},
+		{"https://alumni.example", "alumni.example", "https://alumni.example", "alumni.example", true},
+		{"https://alumni.example:443", "alumni.example", "https://alumni.example", "alumni.example", true},
+		{"https://alumni.example:8443", "alumni.example:8443", "https://alumni.example:8443", "alumni.example", true},
+		{"http://alpha.localhost:3000", "alpha.localhost:3000", "http://alpha.localhost:3000", "alpha.localhost", true},
+		{"http://alumni.example", "alumni.example", "", "", false},
+		{"https://alumni.example:8443", "alumni.example", "", "", false},
+		{"https://other.example", "alumni.example", "", "", false},
+		{"ftp://alumni.example", "alumni.example", "", "", false},
+		{"https://user@alumni.example", "alumni.example", "", "", false},
+		{"https://alumni.example/path", "alumni.example", "", "", false},
 	}
 	for _, test := range tests {
-		got, err := originHostname(test.value)
-		if (err == nil) != test.ok || got != test.want {
-			t.Errorf("originHostname(%q) = %q, %v", test.value, got, err)
+		gotOrigin, gotHost, err := NormalizeRequestOrigin(test.origin, test.requestHost)
+		if (err == nil) != test.ok || gotOrigin != test.wantOrigin || gotHost != test.wantHost {
+			t.Errorf(
+				"NormalizeRequestOrigin(%q, %q) = %q, %q, %v",
+				test.origin,
+				test.requestHost,
+				gotOrigin,
+				gotHost,
+				err,
+			)
 		}
 	}
 }
