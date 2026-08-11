@@ -19,7 +19,7 @@ type browserStart struct {
 }
 
 type browserAuthorization struct {
-	RedirectURL string
+	Result BrowserAuthorizeResult
 }
 
 type browserExchange struct {
@@ -28,23 +28,14 @@ type browserExchange struct {
 	ExpiresAt    time.Time
 }
 
-func (s *Service) BrowserConfig(ctx context.Context, tenant tenancy.TenantContext) (BrowserAuthConfig, error) {
-	brokerOrigin, err := s.platformURLProvider.PlatformURL(ctx)
-	if err != nil {
-		return BrowserAuthConfig{}, err
-	}
-	return BrowserAuthConfig{
-		BrokerOrigin: brokerOrigin,
-		IsBroker:     isBrokerTenant(tenant, brokerOrigin),
-	}, nil
-}
-
 func (s *Service) StartBrowserFlow(
 	ctx context.Context,
 	tenant tenancy.TenantContext,
 	requestOrigin string,
 	input BrowserStartInput,
 ) (browserStart, error) {
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
 	origin, err := normalizeOrigin(requestOrigin)
 	if err != nil || origin != requestOrigin {
 		return browserStart{}, ErrInvalidBrowserFlow
@@ -53,13 +44,19 @@ func (s *Service) StartBrowserFlow(
 	if err != nil {
 		return browserStart{}, err
 	}
-	targetURL, targetOrigin, targetPath, err := normalizeTargetURL(origin + tenant.PathPrefix)
-	if err != nil || targetOrigin != origin || targetPath != tenant.PathPrefix {
+	targetURL, targetOrigin, targetPath, err := normalizeTargetURL(tenant.URL)
+	if err != nil || targetOrigin != origin || targetPath != tenant.PathPrefix ||
+		targetURL != tenant.URL {
 		return browserStart{}, ErrInvalidBrowserFlow
 	}
-	brokerOrigin, err := s.platformURLProvider.PlatformURL(ctx)
-	if err != nil {
-		return browserStart{}, err
+	sourceURL, sourceOrigin, sourcePath, err := normalizeTargetURL(input.SourceURL)
+	if err != nil || sourceURL == targetURL {
+		return browserStart{}, ErrInvalidBrowserFlow
+	}
+	source, err := tenancy.ResolveByURL(ctx, s.repository.pool, sourceOrigin, sourcePath)
+	if err != nil || source.URL != sourceURL || source.Origin != sourceOrigin ||
+		source.PathPrefix != sourcePath {
+		return browserStart{}, ErrInvalidBrowserFlow
 	}
 	state, err := generateToken()
 	if err != nil {
@@ -76,6 +73,7 @@ func (s *Service) StartBrowserFlow(
 		State:        state,
 		Verifier:     verifier,
 		ReturnPath:   returnPath,
+		SourceURL:    sourceURL,
 		TargetURL:    targetURL,
 		TargetOrigin: targetOrigin,
 		NetworkID:    tenant.NetworkID,
@@ -85,7 +83,7 @@ func (s *Service) StartBrowserFlow(
 	if err != nil {
 		return browserStart{}, err
 	}
-	authorizationURL, err := url.Parse(brokerOrigin + "/api/v1/auth/browser/authorize")
+	authorizationURL, err := url.Parse(sourceOrigin + sitePath(sourcePath, browserLoginPath))
 	if err != nil {
 		return browserStart{}, err
 	}
@@ -93,6 +91,7 @@ func (s *Service) StartBrowserFlow(
 	query.Set("target_url", targetURL)
 	query.Set("state", state)
 	query.Set("code_challenge", pkceChallenge(verifier))
+	query.Set("handoff", "authorize")
 	authorizationURL.RawQuery = query.Encode()
 	return browserStart{
 		Result:     BrowserStartResult{AuthorizationURL: authorizationURL.String()},
@@ -103,42 +102,38 @@ func (s *Service) StartBrowserFlow(
 
 func (s *Service) AuthorizeBrowserFlow(
 	ctx context.Context,
-	brokerTenant tenancy.TenantContext,
+	source tenancy.TenantContext,
 	sessionToken string,
-	targetURLValue string,
-	state string,
-	codeChallenge string,
+	input BrowserAuthorizeInput,
 ) (browserAuthorization, error) {
-	brokerOrigin, err := s.platformURLProvider.PlatformURL(ctx)
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
+	if !source.Valid() || !validOpaqueValue(input.State) || !validOpaqueValue(input.CodeChallenge) {
+		return browserAuthorization{}, ErrInvalidBrowserFlow
+	}
+	targetURL, targetOrigin, targetPath, err := normalizeTargetURL(input.TargetURL)
 	if err != nil {
 		return browserAuthorization{}, err
 	}
-	if !isBrokerTenant(brokerTenant, brokerOrigin) ||
-		!validFlowValue(state) || !validFlowValue(codeChallenge) {
+	target, err := tenancy.ResolveByURL(ctx, s.repository.pool, targetOrigin, targetPath)
+	if err != nil || target.URL != targetURL || target.Origin != targetOrigin ||
+		target.PathPrefix != targetPath {
 		return browserAuthorization{}, ErrInvalidBrowserFlow
 	}
-	targetURL, targetOrigin, targetPath, err := normalizeTargetURL(targetURLValue)
-	if err != nil {
-		return browserAuthorization{}, err
-	}
-	parsedTarget, err := url.Parse(targetURL)
-	if err != nil {
-		return browserAuthorization{}, ErrInvalidBrowserFlow
-	}
-	target, err := tenancy.ResolveByAddress(ctx, s.repository.pool, parsedTarget.Hostname(), targetPath)
-	if err != nil || target.PathPrefix != targetPath || target.Hostname != strings.ToLower(parsedTarget.Hostname()) {
+	if target.URL == source.URL {
 		return browserAuthorization{}, ErrInvalidBrowserFlow
 	}
 
-	if strings.TrimSpace(sessionToken) == "" {
-		return browserAuthorization{RedirectURL: brokerLoginURL(brokerOrigin, targetURL, state, codeChallenge)}, nil
+	sessionToken = strings.TrimSpace(sessionToken)
+	if !validOpaqueValue(sessionToken) {
+		return browserAuthorization{}, ErrBrowserAuthenticationRequired
 	}
-	user, authenticated, err := s.repository.globalSession(ctx, brokerTenant, HashToken(sessionToken))
+	user, _, err := s.repository.sessionByHash(ctx, source, HashToken(sessionToken))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return browserAuthorization{}, ErrBrowserAuthenticationRequired
+	}
 	if err != nil {
 		return browserAuthorization{}, err
-	}
-	if !authenticated {
-		return browserAuthorization{RedirectURL: brokerLoginURL(brokerOrigin, targetURL, state, codeChallenge)}, nil
 	}
 	secret, err := generateToken()
 	if err != nil {
@@ -149,9 +144,9 @@ func (s *Service) AuthorizeBrowserFlow(
 		ctx,
 		target,
 		user.ID,
-		target.Hostname,
+		target.Origin,
 		s.hashOTP(secret),
-		codeChallenge,
+		input.CodeChallenge,
 		expiresAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -160,26 +155,16 @@ func (s *Service) AuthorizeBrowserFlow(
 	if err != nil {
 		return browserAuthorization{}, err
 	}
-	callbackURL, err := url.Parse(targetOrigin + sitePath(targetPath, browserCallbackPath))
+	callbackURL, err := url.Parse(targetOrigin + sitePath(targetPath, browserLoginPath))
 	if err != nil {
 		return browserAuthorization{}, err
 	}
 	query := callbackURL.Query()
 	query.Set("code", handoffID+"."+secret)
-	query.Set("state", state)
+	query.Set("state", input.State)
+	query.Set("handoff", "exchange")
 	callbackURL.RawQuery = query.Encode()
-	return browserAuthorization{RedirectURL: callbackURL.String()}, nil
-}
-
-func brokerLoginURL(brokerOrigin, targetURL, state, codeChallenge string) string {
-	authorizeQuery := url.Values{}
-	authorizeQuery.Set("target_url", targetURL)
-	authorizeQuery.Set("state", state)
-	authorizeQuery.Set("code_challenge", codeChallenge)
-	next := "/api/v1/auth/browser/authorize?" + authorizeQuery.Encode()
-	loginQuery := url.Values{}
-	loginQuery.Set("next", next)
-	return brokerOrigin + "/login?" + loginQuery.Encode()
+	return browserAuthorization{Result: BrowserAuthorizeResult{RedirectURL: callbackURL.String()}}, nil
 }
 
 func (s *Service) ExchangeBrowserFlow(
@@ -189,6 +174,8 @@ func (s *Service) ExchangeBrowserFlow(
 	flowCookie string,
 	input BrowserExchangeInput,
 ) (browserExchange, error) {
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
 	now := time.Now().UTC()
 	flow, err := verifyBrowserFlow(flowCookie, s.otpPepper, now)
 	if err != nil || !constantTimeEqual(flow.State, input.State) {
@@ -197,25 +184,26 @@ func (s *Service) ExchangeBrowserFlow(
 	origin, err := normalizeOrigin(requestOrigin)
 	if err != nil || origin != flow.TargetOrigin ||
 		flow.NetworkID != target.NetworkID || flow.SiteID != target.SiteID ||
-		target.Hostname != originHostname(origin) || target.PathPrefix != targetURLPath(flow.TargetURL) {
+		target.Origin != origin || target.URL != flow.TargetURL || target.PathPrefix != targetURLPath(flow.TargetURL) {
 		return browserExchange{}, ErrInvalidBrowserFlow
 	}
 	handoffID, secret, err := parseHandoffCode(input.Code)
 	if err != nil {
 		return browserExchange{}, err
 	}
-	tx, err := s.repository.transaction(ctx, target)
+	tx, err := s.repository.transactionWithAuthentication(ctx, target, true)
 	if err != nil {
 		return browserExchange{}, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	handoff, err := s.repository.lockBrowserHandoff(ctx, tx, target, handoffID, target.Hostname)
+	defer rollbackTransaction(tx)
+	handoff, err := s.repository.lockBrowserHandoff(ctx, tx, target, handoffID, target.Origin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return browserExchange{}, ErrInvalidBrowserFlow
 	}
 	if err != nil {
 		return browserExchange{}, err
 	}
+	now = time.Now().UTC()
 	valid := handoff.Attempts < handoff.MaxAttempts && handoff.ExpiresAt.After(now) &&
 		constantTimeEqual(handoff.CodeHash, s.hashOTP(secret)) &&
 		constantTimeEqual(handoff.CodeChallenge, pkceChallenge(flow.Verifier))
@@ -272,12 +260,10 @@ func constantTimeEqual(left, right string) bool {
 	return len(left) == len(right) && subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
 }
 
-func originHostname(origin string) string {
-	parsed, _ := url.Parse(origin)
-	return strings.ToLower(parsed.Hostname())
-}
-
 func targetURLPath(targetURL string) string {
-	parsed, _ := url.Parse(targetURL)
-	return normalizeSiteBasePath(parsed.EscapedPath())
+	parsed, err := tenancy.ParseAbsoluteSiteURL(targetURL)
+	if err != nil {
+		return ""
+	}
+	return parsed.PathPrefix
 }

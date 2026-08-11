@@ -13,7 +13,7 @@ type Repository struct{ pool *pgxpool.Pool }
 func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
 func (r *Repository) List(ctx context.Context, tenant tenancy.TenantContext, all bool, input pagination.Input) (Page, error) {
-	input = pagination.Normalize(input, 100)
+	input = pagination.Normalize(input, 50)
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return Page{}, err

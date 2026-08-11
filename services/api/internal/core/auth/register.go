@@ -4,16 +4,17 @@ import (
 	"errors"
 	"time"
 
+	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 )
 
 func Register(app *fiber.App, service *Service) {
-	group := app.Group("/api/v1/auth")
+	group := app.Group("/api/v1/auth", authNoStore)
 	registerBrowserRoutes(group, service)
 	group.Post("/otp/request", func(c fiber.Ctx) error {
 		var input OTPRequest
-		if err := c.Bind().Body(&input); err != nil {
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return invalidRequest(c)
 		}
 		result, err := service.RequestOTP(c.Context(), tenantContext(c), input.Email)
@@ -24,7 +25,7 @@ func Register(app *fiber.App, service *Service) {
 	})
 	group.Post("/otp/verify", func(c fiber.Ctx) error {
 		var input OTPVerify
-		if err := c.Bind().Body(&input); err != nil {
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return invalidRequest(c)
 		}
 		result, err := service.VerifyOTP(c.Context(), tenantContext(c), input)
@@ -51,6 +52,12 @@ func Register(app *fiber.App, service *Service) {
 		clearSessionCookie(c)
 		return c.SendStatus(fiber.StatusNoContent)
 	})
+}
+
+func authNoStore(c fiber.Ctx) error {
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	c.Set(fiber.HeaderPragma, "no-cache")
+	return c.Next()
 }
 
 func setSessionCookie(c fiber.Ctx, token string, expiresAt time.Time) {
@@ -94,18 +101,18 @@ func authError(c fiber.Ctx, err error) error {
 	if errors.Is(err, ErrOTPRequestThrottled) {
 		c.Set(fiber.HeaderRetryAfter, "60")
 		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": fiber.Map{
-			"code": "otp_request_throttled", "message": err.Error(),
+			"code": "otp_request_throttled", "message": "Please wait before requesting another sign-in code.",
 		}})
 	}
 	if errors.Is(err, ErrOTPRequestLimited) {
 		c.Set(fiber.HeaderRetryAfter, "3600")
 		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": fiber.Map{
-			"code": "otp_request_limited", "message": err.Error(),
+			"code": "otp_request_limited", "message": "Please try requesting a sign-in code again later.",
 		}})
 	}
 	if errors.Is(err, ErrInvalidCredentials) || errors.Is(err, ErrTooManyAttempts) {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": fiber.Map{
-			"code": "invalid_credentials", "message": err.Error(),
+			"code": "invalid_credentials", "message": "The email or sign-in code is not valid.",
 		}})
 	}
 	return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{

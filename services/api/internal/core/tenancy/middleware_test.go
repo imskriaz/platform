@@ -1,38 +1,51 @@
 package tenancy
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
 )
 
-func TestNormalizeHost(t *testing.T) {
-	tests := map[string]string{
-		"Example.COM:3000":    "example.com",
-		"portal.example.com.": "portal.example.com",
-		"  LOCALHOST  ":       "localhost",
-		"[::1]:8080":          "::1",
+func TestTenantContextTransportExposesOnlyCanonicalSiteURL(t *testing.T) {
+	t.Parallel()
+	encoded, err := json.Marshal(TenantContext{
+		NetworkID: "2", SiteID: "21", URL: "https://myn.atebd.com",
+		Origin: "https://myn.atebd.com", PathPrefix: "/", Scope: "site",
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for input, want := range tests {
-		if got := NormalizeHost(input); got != want {
-			t.Fatalf("NormalizeHost(%q) = %q, want %q", input, got, want)
+	value := string(encoded)
+	if !strings.Contains(value, `"url":"https://myn.atebd.com"`) {
+		t.Fatalf("tenant transport omits canonical URL: %s", value)
+	}
+	for _, removed := range []string{`"hostname"`, `"origin"`, `"path_prefix"`} {
+		if strings.Contains(value, removed) {
+			t.Fatalf("tenant transport exposes removed field %s: %s", removed, value)
 		}
 	}
 }
 
-func TestNormalizePath(t *testing.T) {
+func TestNormalizeRequestPath(t *testing.T) {
 	tests := map[string]string{
-		"":                          "/",
-		"/":                         "/",
-		"alumni":                    "/alumni",
-		"//school///alumni/":        "/school/alumni",
-		"/school/alumni?preview=1":  "/school/alumni",
-		"/school/alumni#leadership": "/school/alumni",
+		"":                     "/",
+		"/":                    "/",
+		"/school/alumni":       "/school/alumni",
+		"/school/alumni/":      "/school/alumni/",
+		"/school//alumni/page": "/school//alumni/page",
 	}
 	for input, want := range tests {
-		if got := NormalizePath(input); got != want {
-			t.Fatalf("NormalizePath(%q) = %q, want %q", input, got, want)
+		got, err := NormalizeRequestPath(input)
+		if err != nil || got != want {
+			t.Fatalf("NormalizeRequestPath(%q) = %q, %v; want %q", input, got, err, want)
+		}
+	}
+	for _, input := range []string{"alumni", "/school/../admin", "/school?preview=1", "/%2e%2e/admin", "/bad\\path"} {
+		if _, err := NormalizeRequestPath(input); err == nil {
+			t.Fatalf("NormalizeRequestPath(%q) accepted unsafe path", input)
 		}
 	}
 }
@@ -42,13 +55,17 @@ func TestMiddlewareFailsClosedWithoutDatabase(t *testing.T) {
 	app.Use(Middleware(nil))
 	app.Get("/", func(c fiber.Ctx) error { return c.SendStatus(204) })
 
-	request := httptest.NewRequest("GET", "http://portal.example.com/", nil)
+	request := httptest.NewRequest("GET", "http://localhost/", nil)
+	request.Header.Set(SitePathHeader, "/school")
 	response, err := app.Test(request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if response.StatusCode != 503 {
 		t.Fatalf("status = %d, want 503", response.StatusCode)
+	}
+	if !strings.Contains(response.Header.Get(fiber.HeaderVary), SitePathHeader) {
+		t.Fatalf("Vary = %q, want %s", response.Header.Get(fiber.HeaderVary), SitePathHeader)
 	}
 }
 

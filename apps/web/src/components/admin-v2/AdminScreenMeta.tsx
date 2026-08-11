@@ -54,7 +54,7 @@ function ScreenMetaButton({
     <button
       type="button"
       aria-expanded={expanded}
-      className="flex min-h-8 items-center gap-1 border-x border-b border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--teal-700)]"
+      className="flex min-h-11 items-center gap-1 border-x border-b border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--teal-700)] sm:min-h-8"
       onClick={onClick}
     >
       {children}

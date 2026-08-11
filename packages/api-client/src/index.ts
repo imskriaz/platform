@@ -12,9 +12,10 @@ type Schemas = components['schemas'];
 export type ApiInfo = Schemas['ApiInfo'];
 export type AuthUser = Schemas['AuthUser'];
 export type AuthSession = Schemas['AuthSession'];
-export type BrowserAuthConfig = Schemas['BrowserAuthConfig'];
 export type BrowserAuthStartInput = Schemas['BrowserAuthStart'];
 export type BrowserAuthStartResult = Schemas['BrowserAuthStartResult'];
+export type BrowserAuthAuthorizeInput = Schemas['BrowserAuthAuthorize'];
+export type BrowserAuthAuthorizeResult = Schemas['BrowserAuthAuthorizeResult'];
 export type BrowserAuthExchangeInput = Schemas['BrowserAuthExchange'];
 export type BrowserAuthExchangeResult = Schemas['BrowserAuthExchangeResult'];
 export type Post = Schemas['Post'];
@@ -48,7 +49,11 @@ export type ApiClientOptions = {
   accessToken?: () => string | undefined | Promise<string | undefined>;
   sitePath?: () => string | undefined;
   credentials?: RequestCredentials;
+  requestTimeoutMs?: number;
 };
+
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+const MAX_ACCESSIBLE_NETWORKS = 5_000;
 
 export class ApiError extends Error {
   constructor(
@@ -78,18 +83,53 @@ export class ApiClient {
       headers.set('Authorization', `Bearer ${accessToken}`);
     }
 
-    const response = await fetch(`${this.options.baseUrl}${path}`, {
-      ...options,
-      headers,
-      credentials: this.options.credentials,
-    });
+    const requestController = new AbortController();
+    let timedOut = false;
+    const abortFromCaller = () => requestController.abort(options?.signal?.reason);
+    if (options?.signal?.aborted) {
+      abortFromCaller();
+    } else {
+      options?.signal?.addEventListener('abort', abortFromCaller, { once: true });
+    }
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      requestController.abort();
+    }, this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`${this.options.baseUrl}${path}`, {
+        ...options,
+        headers,
+        credentials: this.options.credentials,
+        signal: requestController.signal,
+      });
+    } catch {
+      if (timedOut) {
+        throw new ApiError(0, 'request_timeout', 'The request timed out. Try again.');
+      }
+      if (options?.signal?.aborted) {
+        throw new ApiError(0, 'request_cancelled', 'The request was cancelled.');
+      }
+      throw new ApiError(0, 'network_unavailable', 'The service is temporarily unavailable. Try again.');
+    } finally {
+      clearTimeout(timeoutId);
+      options?.signal?.removeEventListener('abort', abortFromCaller);
+    }
     if (response.status === 204) {
       return undefined as T;
     }
     if (!response.ok) {
       throw await apiError(response);
     }
-    return response.json() as Promise<T>;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiError(
+        response.status,
+        'invalid_response',
+        'The service returned an invalid response. Try again.',
+      );
+    }
   }
 }
 
@@ -118,7 +158,6 @@ const browserApi = new ApiClient({
 export const queryKeys = {
   info: ['api', 'info'] as const,
   session: ['api', 'auth', 'session'] as const,
-  browserAuthConfig: ['api', 'auth', 'browser', 'config'] as const,
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
@@ -164,22 +203,29 @@ export function useRequestOtp(
   });
 }
 
-export function useBrowserAuthConfig(
-  options?: Omit<UseQueryOptions<BrowserAuthConfig, ApiError>, 'queryKey' | 'queryFn'>,
-) {
-  return useQuery({
-    queryKey: queryKeys.browserAuthConfig,
-    queryFn: () => browserApi.request<BrowserAuthConfig>('/api/v1/auth/browser/config'),
-    ...options,
-  });
-}
-
 export function useStartBrowserAuth(
   options?: UseMutationOptions<BrowserAuthStartResult, ApiError, BrowserAuthStartInput>,
 ) {
   return useMutation({
     mutationFn: (input) =>
       browserApi.request<BrowserAuthStartResult>('/api/v1/auth/browser/start', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    ...options,
+  });
+}
+
+export function useAuthorizeBrowserAuth(
+  options?: UseMutationOptions<
+    BrowserAuthAuthorizeResult,
+    ApiError,
+    BrowserAuthAuthorizeInput
+  >,
+) {
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<BrowserAuthAuthorizeResult>('/api/v1/auth/browser/authorize', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -230,15 +276,19 @@ export function useLogout(options?: UseMutationOptions<void, ApiError, void>) {
   });
 }
 
-export function useUsers() {
+export function useUsers(
+  page: { limit: number; offset: number } = { limit: 30, offset: 0 },
+) {
   return useQuery({
-    queryKey: queryKeys.users,
-    queryFn: () => browserApi.request<UserPage>('/api/v1/users?limit=100&offset=0'),
-    select: (page) => page.items,
+    queryKey: [...queryKeys.users, page.limit, page.offset],
+    queryFn: () =>
+      browserApi.request<UserPage>(
+        `/api/v1/users?limit=${page.limit}&offset=${page.offset}`,
+      ),
   });
 }
 
-export function useAccessibleNetworks() {
+export function useAccessibleNetworks({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.accessibleNetworks,
     queryFn: async () => {
@@ -246,31 +296,56 @@ export function useAccessibleNetworks() {
       const firstPage = await browserApi.request<NetworkAccessPage>(
         `/api/v1/networks?limit=${limit}&offset=0`,
       );
-      const items = [...firstPage.items];
+      if (firstPage.page.total > MAX_ACCESSIBLE_NETWORKS) {
+        throw new ApiError(
+          0,
+          'result_too_large',
+          'The Network list is too large to display. Narrower server-side lookup is required.',
+        );
+      }
+      const itemsById = new Map(firstPage.items.map((item) => [item.id, item]));
+      let fetched = firstPage.items.length;
 
-      while (items.length < firstPage.page.total) {
+      while (fetched < firstPage.page.total) {
         const page = await browserApi.request<NetworkAccessPage>(
-          `/api/v1/networks?limit=${limit}&offset=${items.length}`,
+          `/api/v1/networks?limit=${limit}&offset=${fetched}`,
         );
         if (page.items.length === 0) {
           break;
         }
-        items.push(...page.items);
+        fetched += page.items.length;
+        for (const item of page.items) {
+          itemsById.set(item.id, item);
+        }
       }
 
+      if (itemsById.size !== firstPage.page.total) {
+        throw new ApiError(
+          0,
+          'inconsistent_page',
+          'The Network list changed while it was loading. Try again.',
+        );
+      }
+
+      const items = [...itemsById.values()];
       return {
         items,
         page: { limit: items.length, offset: 0, total: firstPage.page.total },
       } satisfies NetworkAccessPage;
     },
+    enabled,
   });
 }
 
-export function usePosts() {
+export function usePosts(
+  page: { limit: number; offset: number } = { limit: 30, offset: 0 },
+) {
   return useQuery({
-    queryKey: queryKeys.posts,
-    queryFn: () => browserApi.request<PostPage>('/api/v1/posts?limit=100&offset=0'),
-    select: (page) => page.items,
+    queryKey: [...queryKeys.posts, page.limit, page.offset],
+    queryFn: () =>
+      browserApi.request<PostPage>(
+        `/api/v1/posts?limit=${page.limit}&offset=${page.offset}`,
+      ),
   });
 }
 
@@ -336,6 +411,7 @@ export function useUpdatePlatformSettings(
 
 export function usePlatformNetworks(
   page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
+  options?: Omit<UseQueryOptions<PlatformNetworkPage, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
   const search = page.search?.trim() ?? '';
   return useQuery({
@@ -344,20 +420,44 @@ export function usePlatformNetworks(
       browserApi.request<PlatformNetworkPage>(
         `/api/v1/admin/platform/networks?limit=${page.limit}&offset=${page.offset}&search=${encodeURIComponent(search)}`,
       ),
+    ...options,
   });
 }
 
 export function usePlatformSites(
-  page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
+  page: { limit: number; offset: number; search?: string; networkId?: string } = {
+    limit: 100,
+    offset: 0,
+  },
+  options?: Omit<UseQueryOptions<PlatformSitePage, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
   const search = page.search?.trim() ?? '';
+  const networkId = page.networkId?.trim() ?? '';
   return useQuery({
-    queryKey: [...queryKeys.sites, page.limit, page.offset, search],
+    queryKey: [...queryKeys.sites, page.limit, page.offset, search, networkId],
     queryFn: () =>
       browserApi.request<PlatformSitePage>(
-        `/api/v1/admin/platform/sites?limit=${page.limit}&offset=${page.offset}&search=${encodeURIComponent(search)}`,
+        platformSitesPath(page.limit, page.offset, search, networkId),
       ),
+    ...options,
   });
+}
+
+function platformSitesPath(
+  limit: number,
+  offset: number,
+  search: string,
+  networkId: string,
+): string {
+  const query = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+    search,
+  });
+  if (networkId) {
+    query.set('network_id', networkId);
+  }
+  return `/api/v1/admin/platform/sites?${query}`;
 }
 
 function invalidatePlatform(queryClient: ReturnType<typeof useQueryClient>) {

@@ -3,7 +3,7 @@ package settings
 import (
 	"context"
 	"fmt"
-	"net/url"
+	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/jackc/pgx/v5"
@@ -11,6 +11,7 @@ import (
 )
 
 const platformURLKey = "platform_url"
+const platformURLLockKey = "setting.platform_url"
 
 type Repository struct {
 	pool *pgxpool.Pool
@@ -25,7 +26,7 @@ func (r *Repository) GetPlatformURL(ctx context.Context) (*string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackPlatformTransaction(tx)
 
 	var valueKind string
 	var valueText *string
@@ -52,23 +53,24 @@ func (r *Repository) PutPlatformURL(ctx context.Context, platformURL string) err
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	parsed, err := url.Parse(platformURL)
-	if err != nil {
-		return ErrInvalidInput
+	defer rollbackPlatformTransaction(tx)
+	if err := LockPlatformURL(ctx, tx); err != nil {
+		return err
 	}
-	var activeRootSite bool
+	var activeCanonicalRoot bool
 	if err := tx.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1
 			FROM sites
-			WHERE LOWER(hostname) = LOWER($1)
-			  AND path_prefix = '/'
-			  AND status = 'active'
-		)`, parsed.Hostname()).Scan(&activeRootSite); err != nil {
+			JOIN networks ON networks.id = sites.network_id
+			WHERE sites.url = $1
+			  AND site_url_path_prefix(sites.url) = '/'
+			  AND sites.status = 'active'
+			  AND networks.status = 'active'
+		)`, platformURL).Scan(&activeCanonicalRoot); err != nil {
 		return err
 	}
-	if !activeRootSite {
+	if !activeCanonicalRoot {
 		return fmt.Errorf("%w: URL must identify an active root Site", ErrInvalidInput)
 	}
 
@@ -92,13 +94,27 @@ func (r *Repository) PutPlatformURL(ctx context.Context, platformURL string) err
 	return tx.Commit(ctx)
 }
 
+// LockPlatformURL serializes every update that can change either the Platform
+// URL or the Site address it references. Settings and Site administration use
+// this one lock authority before checking their cross-table invariant.
+func LockPlatformURL(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, platformURLLockKey)
+	return err
+}
+
+func rollbackPlatformTransaction(tx pgx.Tx) {
+	rollbackCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = tx.Rollback(rollbackCtx)
+}
+
 func (r *Repository) platformTransaction(ctx context.Context) (pgx.Tx, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if err := tenancy.SetTransactionContext(ctx, tx, tenancy.TenantContext{Scope: "platform"}, true); err != nil {
-		_ = tx.Rollback(ctx)
+		rollbackPlatformTransaction(tx)
 		return nil, err
 	}
 	return tx, nil

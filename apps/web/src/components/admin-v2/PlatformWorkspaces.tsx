@@ -1,7 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
+  type PlatformNetwork,
   type PlatformSite,
   type UpdateSiteInput,
   useCreatePlatformNetwork,
@@ -35,8 +36,7 @@ const initialNetworkInput = {
 const initialSiteInput = {
   network_id: '',
   name: '',
-  hostname: '',
-  path_prefix: '/',
+  url: '',
   default_locale: 'en',
   primary: false,
 };
@@ -47,13 +47,13 @@ export function PlatformNetworksWorkspace() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const networks = usePlatformNetworks({ limit: pageSize, offset, search });
-  const sites = usePlatformSites({ limit: 200, offset: 0 });
   const createNetwork = useCreatePlatformNetwork();
-  const setPrimarySite = useSetNetworkPrimarySite();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [primaryNetwork, setPrimaryNetwork] = useState<PlatformNetwork>();
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
   const [notice, setNotice] = useState('');
   const createTriggerRef = useRef<HTMLButtonElement>(null);
+  const primaryTriggerRef = useRef<HTMLButtonElement>(null);
 
   const closeCreateDialog = () => {
     if (createNetwork.isPending) return;
@@ -62,7 +62,7 @@ export function PlatformNetworksWorkspace() {
     createNetwork.reset();
   };
 
-  if (networks.error || sites.error) {
+  if (networks.error) {
     return (
       <Workspace
         title="Networks"
@@ -71,11 +71,7 @@ export function PlatformNetworksWorkspace() {
       >
         <ErrorState
           title="Networks unavailable"
-          error={networks.error ?? sites.error}
-          onRetry={() => {
-            networks.refetch();
-            sites.refetch();
-          }}
+          onRetry={() => networks.refetch()}
         />
       </Workspace>
     );
@@ -150,6 +146,7 @@ export function PlatformNetworksWorkspace() {
                   autoFocus
                   className="h-11 sm:h-10"
                   disabled={createNetwork.isPending}
+                  maxLength={160}
                   required
                   value={networkInput.name}
                   onChange={(event) =>
@@ -180,7 +177,7 @@ export function PlatformNetworksWorkspace() {
                   className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
                   role="alert"
                 >
-                  {createNetwork.error.message}
+                  We could not create this Network. Check the details and try again.
                 </p>
               )}
             </DialogBody>
@@ -206,10 +203,16 @@ export function PlatformNetworksWorkspace() {
         </DialogContent>
       </Dialog>
 
-      {setPrimarySite.error && (
-        <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
-          {setPrimarySite.error.message}
-        </p>
+      {primaryNetwork && (
+        <PrimarySiteDialog
+          network={primaryNetwork}
+          triggerRef={primaryTriggerRef}
+          onClose={() => setPrimaryNetwork(undefined)}
+          onSaved={(message) => {
+            setNotice(message);
+            setPrimaryNetwork(undefined);
+          }}
+        />
       )}
 
       <ListTableControls
@@ -223,10 +226,29 @@ export function PlatformNetworksWorkspace() {
         }}
       />
 
-      {networks.isLoading || sites.isLoading ? (
+      {networks.isLoading ? (
         <LoadingState message="Loading networks…" />
       ) : networks.data?.items.length === 0 ? (
-        <EmptyState title="No networks" description="Create the first network to get started." />
+        <EmptyState
+          title={search ? 'No matching Networks' : 'No Networks'}
+          description={
+            search
+              ? 'Try a different search or clear the current search.'
+              : 'Create the first Network to get started.'
+          }
+          action={
+            search
+              ? {
+                  label: 'Clear search',
+                  onClick: () => {
+                    setSearchInput('');
+                    setSearch('');
+                    setOffset(0);
+                  },
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
           <div className="grid gap-3 md:hidden">
@@ -234,8 +256,8 @@ export function PlatformNetworksWorkspace() {
               <article key={network.id} className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">{network.name}</h2>
                 <div className="mt-2 flex gap-3 text-xs">
-                  {network.primary_hostname ? (
-                    <a href={siteURL(network.primary_hostname, network.primary_path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                  {network.primary_url ? (
+                    <a href={network.primary_url} className="text-[var(--teal-700)] hover:underline">
                       Visit primary Site
                     </a>
                   ) : (
@@ -252,30 +274,21 @@ export function PlatformNetworksWorkspace() {
                     <dd className="mt-0.5 font-semibold">{network.active_user_count}</dd>
                   </div>
                 </dl>
-                <label className="mt-3 grid gap-1 text-xs font-medium text-[var(--text-secondary)]">
-                  Primary Site
-                  <select
-                    className="min-h-11 border border-[var(--border-strong)] bg-white px-3 text-sm"
-                    disabled={setPrimarySite.isPending}
-                    value={network.primary_site_id ?? ''}
-                    onChange={(event) => {
-                      const siteId = event.target.value || null;
-                      setPrimarySite.mutate(
-                        { networkId: network.id, siteId },
-                        { onSuccess: () => setNotice(`Primary Site updated for ${network.name}.`) },
-                      );
+                <div className="mt-3 flex items-center justify-between gap-3 text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    Primary Site: <strong className="text-[var(--text-primary)]">{network.primary_site_name || 'None'}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="min-h-11 px-2 text-[var(--teal-700)] hover:underline"
+                    onClick={(event) => {
+                      primaryTriggerRef.current = event.currentTarget;
+                      setPrimaryNetwork(network);
                     }}
                   >
-                    <option value="">None</option>
-                    {sites.data?.items
-                      .filter((site) => site.network_id === network.id)
-                      .map((site) => (
-                        <option key={site.id} value={site.id}>
-                          {site.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    Change
+                  </button>
+                </div>
               </article>
             ))}
           </div>
@@ -296,8 +309,8 @@ export function PlatformNetworksWorkspace() {
                   <td className="px-4 py-3">
                     <strong className="text-slate-900">{network.name}</strong>
                     <div className="mt-1 flex gap-2 text-xs">
-                      {network.primary_hostname ? (
-                        <a href={siteURL(network.primary_hostname, network.primary_path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                      {network.primary_url ? (
+                        <a href={network.primary_url} className="text-[var(--teal-700)] hover:underline">
                           Visit
                         </a>
                       ) : (
@@ -308,28 +321,17 @@ export function PlatformNetworksWorkspace() {
                   <td className="px-4 py-3">{network.site_count}</td>
                   <td className="px-4 py-3">{network.active_user_count}</td>
                   <td className="px-4 py-3">
-                    <select
-                      aria-label={`Primary site for ${network.name}`}
-                      className="h-10 border border-[var(--border-strong)] bg-white px-3 text-sm"
-                      disabled={setPrimarySite.isPending}
-                      value={network.primary_site_id ?? ''}
-                      onChange={(event) => {
-                        const siteId = event.target.value || null;
-                        setPrimarySite.mutate(
-                          { networkId: network.id, siteId },
-                          { onSuccess: () => setNotice(`Primary Site updated for ${network.name}.`) },
-                        );
+                    <span>{network.primary_site_name || 'None'}</span>
+                    <button
+                      type="button"
+                      className="ml-3 min-h-9 text-xs text-[var(--teal-700)] hover:underline"
+                      onClick={(event) => {
+                        primaryTriggerRef.current = event.currentTarget;
+                        setPrimaryNetwork(network);
                       }}
                     >
-                      <option value="">None</option>
-                      {sites.data?.items
-                        .filter((site) => site.network_id === network.id)
-                        .map((site) => (
-                          <option key={site.id} value={site.id}>
-                            {site.name}
-                          </option>
-                        ))}
-                    </select>
+                      Change
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -351,21 +353,194 @@ export function PlatformNetworksWorkspace() {
   );
 }
 
+function PrimarySiteDialog({
+  network,
+  triggerRef,
+  onClose,
+  onSaved,
+}: {
+  network: PlatformNetwork;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [siteId, setSiteId] = useState(network.primary_site_id ?? '');
+  const [selectedSiteName, setSelectedSiteName] = useState(
+    network.primary_site_name ?? '',
+  );
+  const sites = usePlatformSites({
+    limit: 50,
+    offset: 0,
+    search,
+    networkId: network.id,
+  });
+  const setPrimarySite = useSetNetworkPrimarySite();
+
+  const activeSites = sites.data?.items.filter(
+    (site) => site.status === 'active' || site.id === network.primary_site_id,
+  );
+  const selectedSiteIsMissing =
+    siteId !== '' && !activeSites?.some((site) => site.id === siteId);
+  const dirty = siteId !== (network.primary_site_id ?? '');
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !setPrimarySite.isPending && onClose()}>
+      <DialogContent
+        closeDisabled={setPrimarySite.isPending}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
+      >
+        <form
+          aria-busy={setPrimarySite.isPending}
+          className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!dirty || sites.isLoading || sites.error || setPrimarySite.isPending) {
+              return;
+            }
+            setPrimarySite.mutate(
+              { networkId: network.id, siteId: siteId || null },
+              { onSuccess: () => onSaved(`Primary Site updated for ${network.name}.`) },
+            );
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Change primary Site</DialogTitle>
+            <DialogDescription>
+              Choose the active member Site used for {network.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-4">
+            <div
+              className="flex gap-2"
+              role="search"
+            >
+              <label className="sr-only" htmlFor="primary-site-search">
+                Search Sites
+              </label>
+              <Input
+                id="primary-site-search"
+                autoFocus
+                className="h-11 sm:h-10"
+                disabled={setPrimarySite.isPending}
+                maxLength={100}
+                placeholder="Search Sites"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    setSearch(searchInput.trim());
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={setPrimarySite.isPending}
+                onClick={() => setSearch(searchInput.trim())}
+              >
+                Search
+              </Button>
+            </div>
+            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+              Primary Site
+              <select
+                className="h-11 w-full rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+                disabled={sites.isLoading || setPrimarySite.isPending}
+                value={siteId}
+                onChange={(event) => {
+                  const selected = activeSites?.find(
+                    (site) => site.id === event.target.value,
+                  );
+                  setSiteId(event.target.value);
+                  setSelectedSiteName(selected?.name ?? '');
+                  setPrimarySite.reset();
+                }}
+              >
+                <option value="">None</option>
+                {selectedSiteIsMissing && (
+                  <option value={siteId}>{selectedSiteName || 'Selected Site'}</option>
+                )}
+                {activeSites?.map((site) => (
+                  <option key={site.id} value={site.id} disabled={site.status !== 'active'}>
+                    {site.name}{site.status === 'active' ? '' : ` (${site.status})`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {sites.isLoading && (
+              <p className="text-sm text-[var(--text-secondary)]" role="status">
+                Loading Sites…
+              </p>
+            )}
+            {sites.error && (
+              <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                We could not load the available Sites. Please try again.
+              </p>
+            )}
+            {!sites.isLoading &&
+              !sites.error &&
+              search &&
+              activeSites?.length === 0 &&
+              sites.data &&
+              sites.data.page.total <= sites.data.page.limit && (
+              <p className="text-sm text-[var(--text-secondary)]">No active Sites match this search.</p>
+            )}
+            {sites.data && sites.data.page.total > sites.data.page.limit && (
+              <p className="text-xs text-[var(--text-secondary)]">
+                Showing the first {sites.data.page.limit} matches. Refine the search to find another Site.
+              </p>
+            )}
+            {setPrimarySite.error && (
+              <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                We could not update the primary Site. Please try again.
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={setPrimarySite.isPending}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={
+                !dirty ||
+                sites.isLoading ||
+                Boolean(sites.error) ||
+                setPrimarySite.isPending
+              }
+            >
+              {setPrimarySite.isPending ? 'Saving…' : 'Save primary Site'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function PlatformSitesWorkspace() {
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const sites = usePlatformSites({ limit: pageSize, offset, search });
-  const networks = usePlatformNetworks({ limit: 200, offset: 0 });
   const createSite = useCreatePlatformSite();
   const updateSite = useUpdatePlatformSite();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [siteInput, setSiteInput] = useState(initialSiteInput);
-  const [siteAddress, setSiteAddress] = useState('');
   const [editingSite, setEditingSite] = useState<PlatformSite>();
   const [editInput, setEditInput] = useState<UpdateSiteInput>();
-  const [editAddress, setEditAddress] = useState('');
   const [notice, setNotice] = useState('');
   const dialogTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -373,7 +548,6 @@ export function PlatformSitesWorkspace() {
     if (createSite.isPending) return;
     setIsCreateOpen(false);
     setSiteInput(initialSiteInput);
-    setSiteAddress('');
     createSite.reset();
   };
 
@@ -381,7 +555,6 @@ export function PlatformSitesWorkspace() {
     if (updateSite.isPending) return;
     setEditingSite(undefined);
     setEditInput(undefined);
-    setEditAddress('');
     updateSite.reset();
   };
 
@@ -390,24 +563,19 @@ export function PlatformSitesWorkspace() {
     setIsCreateOpen(false);
     createSite.reset();
     updateSite.reset();
-    setEditAddress(siteAddressValue(site.hostname, site.path_prefix));
     startEditingSite(site, setEditingSite, setEditInput);
   };
 
-  if (sites.error || networks.error) {
+  if (sites.error) {
     return (
       <Workspace
         title="Sites"
-        description="Manage site addresses and network ownership."
+        description="Manage Site URLs and Network ownership."
         action={null}
       >
         <ErrorState
           title="Sites unavailable"
-          error={sites.error ?? networks.error}
-          onRetry={() => {
-            sites.refetch();
-            networks.refetch();
-          }}
+          onRetry={() => sites.refetch()}
         />
       </Workspace>
     );
@@ -416,8 +584,8 @@ export function PlatformSitesWorkspace() {
   return (
     <Workspace
       title="Sites"
-      description="Manage site addresses and network ownership."
-      help="A Site is resolved from its verified hostname and normalized path prefix. Primary Sites represent the member surface for their Network."
+      description="Manage Site URLs and Network ownership."
+      help="A Site uses one canonical URL. Primary Sites represent the member surface for their Network."
       screenOptions={
         <PageSizeOption
           label="Sites per page"
@@ -437,7 +605,6 @@ export function PlatformSitesWorkspace() {
             updateSite.reset();
             createSite.reset();
             setSiteInput(initialSiteInput);
-            setSiteAddress('');
             setIsCreateOpen(true);
           }}
         >
@@ -464,12 +631,11 @@ export function PlatformSitesWorkspace() {
             className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
-              createSite.mutate({ ...siteInput, ...splitSiteAddress(siteAddress) }, {
+              createSite.mutate(siteInput, {
                 onSuccess: () => {
                   setNotice(`Site “${siteInput.name}” created.`);
                   setIsCreateOpen(false);
                   setSiteInput(initialSiteInput);
-                  setSiteAddress('');
                 },
               });
             }}
@@ -477,7 +643,7 @@ export function PlatformSitesWorkspace() {
             <DialogHeader>
               <DialogTitle>Create site</DialogTitle>
               <DialogDescription>
-                Add a Site address and assign it to a Network.
+                Add a Site URL and assign it to a Network.
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid gap-3.5 sm:grid-cols-2">
@@ -487,6 +653,7 @@ export function PlatformSitesWorkspace() {
                   autoFocus
                   className="h-11 sm:h-10"
                   disabled={createSite.isPending}
+                  maxLength={160}
                   required
                   value={siteInput.name}
                   onChange={(event) =>
@@ -498,38 +665,37 @@ export function PlatformSitesWorkspace() {
                 />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                Hostname
+                Site URL
                 <Input
+                  aria-describedby="create-site-url-help"
+                  autoComplete="url"
                   className="h-11 sm:h-10"
                   disabled={createSite.isPending}
-                  placeholder="alumni.example.org/community"
+                  placeholder="https://alumni.example.org/community"
+                  inputMode="url"
+                  maxLength={2300}
                   required
-                  value={siteAddress}
-                  onChange={(event) => setSiteAddress(event.target.value.toLowerCase())}
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Network
-                <select
-                  className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
-                  disabled={createSite.isPending}
-                  required
-                  value={siteInput.network_id}
+                  value={siteInput.url}
                   onChange={(event) =>
-                    setSiteInput((current) => ({
-                      ...current,
-                      network_id: event.target.value,
-                    }))
+                    setSiteInput((current) => ({ ...current, url: event.target.value }))
                   }
+                />
+                <span
+                  id="create-site-url-help"
+                  className="text-xs font-normal leading-5 text-[var(--text-secondary)]"
                 >
-                  <option value="">Select network</option>
-                  {networks.data?.items.map((network) => (
-                    <option key={network.id} value={network.id}>
-                      {network.name}
-                    </option>
-                  ))}
-                </select>
+                  Examples: https://alumni.example.org/community, http://localhost:30,
+                  http://192.168.1.10:8080, or http://[fd00::1]:8080/community. A Site
+                  path is optional.
+                </span>
               </label>
+              <NetworkPicker
+                disabled={createSite.isPending}
+                value={siteInput.network_id}
+                onChange={(networkId) =>
+                  setSiteInput((current) => ({ ...current, network_id: networkId }))
+                }
+              />
               <label className="flex min-h-11 items-center gap-2 self-end text-sm font-semibold text-slate-700 sm:min-h-10">
                 <input
                   checked={siteInput.primary}
@@ -550,7 +716,7 @@ export function PlatformSitesWorkspace() {
                   className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
                   role="alert"
                 >
-                  {createSite.error.message}
+                  We could not create this Site. Check the details and try again.
                 </p>
               )}
             </DialogBody>
@@ -598,7 +764,7 @@ export function PlatformSitesWorkspace() {
                 updateSite.mutate(
                   {
                     siteId: editingSite.id,
-                    input: { ...editInput, ...splitSiteAddress(editAddress) },
+                    input: editInput,
                   },
                   {
                     onSuccess: () => {
@@ -613,7 +779,7 @@ export function PlatformSitesWorkspace() {
               <DialogHeader>
                 <DialogTitle>Edit site</DialogTitle>
                 <DialogDescription>
-                  Update {editingSite.name}&apos;s address, Network, or status.
+                  Update {editingSite.name}&apos;s Site URL or status.
                 </DialogDescription>
               </DialogHeader>
               <DialogBody className="grid gap-3.5 sm:grid-cols-2">
@@ -622,34 +788,21 @@ export function PlatformSitesWorkspace() {
                   disabled={updateSite.isPending}
                   fullWidth
                   label="Site name"
+                  maxLength={160}
                   value={editInput.name}
                   onChange={(name) => setEditInput({ ...editInput, name })}
                 />
                 <EditField
                   disabled={updateSite.isPending}
                   fullWidth
-                  label="Hostname"
-                  placeholder="alumni.example.org/community"
-                  value={editAddress}
-                  onChange={(address) => setEditAddress(address.toLowerCase())}
+                  help="Examples: https://alumni.example.org/community, http://localhost:30, http://192.168.1.10:8080, or http://[fd00::1]:8080/community. A Site path is optional."
+                  label="Site URL"
+                  maxLength={2300}
+                  placeholder="https://alumni.example.org/community"
+                  url
+                  value={editInput.url}
+                  onChange={(url) => setEditInput({ ...editInput, url })}
                 />
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Network
-                  <select
-                    className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
-                    disabled={updateSite.isPending}
-                    value={editInput.network_id}
-                    onChange={(event) =>
-                      setEditInput({ ...editInput, network_id: event.target.value })
-                    }
-                  >
-                    {networks.data?.items.map((network) => (
-                      <option key={network.id} value={network.id}>
-                        {network.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Status
                   <select
@@ -670,7 +823,7 @@ export function PlatformSitesWorkspace() {
                     className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
                     role="alert"
                   >
-                    {updateSite.error.message}
+                    We could not update this Site. Check the details and try again.
                   </p>
                 )}
               </DialogBody>
@@ -708,10 +861,29 @@ export function PlatformSitesWorkspace() {
         }}
       />
 
-      {sites.isLoading || networks.isLoading ? (
+      {sites.isLoading ? (
         <LoadingState message="Loading sites…" />
       ) : sites.data?.items.length === 0 ? (
-        <EmptyState title="No sites" description="Create the first site to get started." />
+        <EmptyState
+          title={search ? 'No matching Sites' : 'No Sites'}
+          description={
+            search
+              ? 'Try a different search or clear the current search.'
+              : 'Create the first Site to get started.'
+          }
+          action={
+            search
+              ? {
+                  label: 'Clear search',
+                  onClick: () => {
+                    setSearchInput('');
+                    setSearch('');
+                    setOffset(0);
+                  },
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
           <div className="grid gap-3 md:hidden">
@@ -720,8 +892,7 @@ export function PlatformSitesWorkspace() {
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">{site.name}</h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{site.network_name}</p>
                 <p className="mt-3 break-all font-mono text-xs text-[var(--text-primary)]">
-                  {site.hostname}
-                  {site.path_prefix}
+                  {site.url}
                 </p>
                 <div className="mt-3 flex items-center gap-2 text-xs">
                   <span className="border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1">
@@ -737,7 +908,7 @@ export function PlatformSitesWorkspace() {
                   >
                     Edit
                   </button>
-                  <a href={siteURL(site.hostname, site.path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                  <a href={site.url} className="text-[var(--teal-700)] hover:underline">
                     Visit Site
                   </a>
                 </div>
@@ -746,7 +917,7 @@ export function PlatformSitesWorkspace() {
           </div>
           <div className="hidden overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm md:block">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <caption className="sr-only">Sites, Network ownership, addresses, and status</caption>
+            <caption className="sr-only">Sites, Network ownership, URLs, and status</caption>
             <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
               <tr>
                 <th className="px-3 py-2" scope="col">Site</th>
@@ -769,15 +940,14 @@ export function PlatformSitesWorkspace() {
                       >
                         Edit
                       </button>
-                      <a href={siteURL(site.hostname, site.path_prefix)} className="text-[var(--teal-700)] hover:underline">
+                      <a href={site.url} className="text-[var(--teal-700)] hover:underline">
                         Visit
                       </a>
                     </div>
                   </td>
                   <td className="px-4 py-3">{site.network_name}</td>
                   <td className="px-4 py-3 font-mono text-xs">
-                    {site.hostname}
-                    {site.path_prefix}
+                    {site.url}
                   </td>
                   <td className="px-4 py-3">{site.primary ? 'Member' : 'Website'}</td>
                   <td className="px-4 py-3 capitalize">{site.status}</td>
@@ -798,6 +968,104 @@ export function PlatformSitesWorkspace() {
         />
       )}
     </Workspace>
+  );
+}
+
+function NetworkPicker({
+  disabled,
+  value,
+  onChange,
+}: {
+  disabled: boolean;
+  value: string;
+  onChange: (networkId: string) => void;
+}) {
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [selectedName, setSelectedName] = useState('');
+  const networks = usePlatformNetworks({ limit: 50, offset: 0, search });
+  const selectedIsMissing =
+    value !== '' && !networks.data?.items.some((network) => network.id === value);
+
+  return (
+    <div className="grid gap-2 text-sm font-semibold text-slate-700 sm:col-span-2">
+      <span>Network</span>
+      <div className="flex gap-2" role="search">
+        <label className="sr-only" htmlFor="site-network-search">
+          Search Networks
+        </label>
+        <Input
+          id="site-network-search"
+          className="h-11 sm:h-10"
+          disabled={disabled}
+          maxLength={100}
+          placeholder="Search Networks"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              setSearch(searchInput.trim());
+            }
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => setSearch(searchInput.trim())}
+        >
+          Search
+        </Button>
+      </div>
+      <select
+        aria-label="Network"
+        className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+        disabled={disabled || networks.isLoading || Boolean(networks.error)}
+        required
+        value={value}
+        onChange={(event) => {
+          const selected = networks.data?.items.find(
+            (network) => network.id === event.target.value,
+          );
+          setSelectedName(selected?.name ?? '');
+          onChange(event.target.value);
+        }}
+      >
+        <option value="">Select Network</option>
+        {selectedIsMissing && (
+          <option value={value}>{selectedName || 'Selected Network'}</option>
+        )}
+        {networks.data?.items.map((network) => (
+          <option key={network.id} value={network.id}>
+            {network.name}
+          </option>
+        ))}
+      </select>
+      {networks.isLoading && (
+        <span className="text-xs font-normal text-[var(--text-secondary)]" role="status">
+          Loading Networks…
+        </span>
+      )}
+      {networks.error && (
+        <span className="text-xs font-normal text-red-700" role="alert">
+          Networks unavailable.{' '}
+          <button type="button" className="underline" onClick={() => networks.refetch()}>
+            Try again
+          </button>
+        </span>
+      )}
+      {!networks.isLoading && !networks.error && search && networks.data?.items.length === 0 && (
+        <span className="text-xs font-normal text-[var(--text-secondary)]">
+          No Networks match this search.
+        </span>
+      )}
+      {networks.data && networks.data.page.total > networks.data.page.limit && (
+        <span className="text-xs font-normal text-[var(--text-secondary)]">
+          Showing the first {networks.data.page.limit} matches. Refine the search to find another Network.
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -854,7 +1122,11 @@ function PageSizeOption({
 
 function LoadingState({ message }: { message: string }) {
   return (
-    <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+    <p
+      className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500"
+      role="status"
+      aria-live="polite"
+    >
       {message}
     </p>
   );
@@ -865,12 +1137,13 @@ function AdminNotice({ message, onDismiss }: { message: string; onDismiss: () =>
     <div
       className="mb-4 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm text-[var(--text-primary)] shadow-sm"
       role="status"
+      aria-live="polite"
     >
       <p>{message}</p>
       <button
         type="button"
         aria-label="Dismiss notice"
-        className="min-h-8 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        className="min-h-11 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:min-h-9"
         onClick={onDismiss}
       >
         Dismiss
@@ -879,11 +1152,24 @@ function AdminNotice({ message, onDismiss }: { message: string; onDismiss: () =>
   );
 }
 
-function EmptyState({ title, description }: { title: string; description: string }) {
+function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: { label: string; onClick: () => void };
+}) {
   return (
     <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
       <h2 className="font-semibold text-slate-900">{title}</h2>
       <p className="mt-1 text-sm text-slate-500">{description}</p>
+      {action && (
+        <Button className="mt-4" type="button" variant="outline" onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
     </div>
   );
 }
@@ -910,7 +1196,7 @@ function ListPagination({
       </span>
       <button
         type="button"
-        className="min-h-8 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
         disabled={offset === 0}
         onClick={() => onOffsetChange(Math.max(0, offset - limit))}
       >
@@ -918,7 +1204,7 @@ function ListPagination({
       </button>
       <button
         type="button"
-        className="min-h-8 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
         disabled={offset + limit >= total}
         onClick={() => onOffsetChange(offset + limit)}
       >
@@ -959,13 +1245,13 @@ function ListTableControls({
         </label>
         <Input
           id={`${label.toLowerCase()}-search`}
-          className="h-9 w-52 rounded-none"
+          className="h-11 w-52 rounded-none sm:h-9"
           maxLength={100}
           placeholder={`Search ${label}`}
           value={searchInput}
           onChange={(event) => onSearchInputChange(event.target.value)}
         />
-        <Button className="h-9 rounded-none px-3" type="submit" variant="outline">
+        <Button className="h-11 rounded-none px-3 sm:h-9" type="submit" variant="outline">
           Search
         </Button>
       </form>
@@ -977,53 +1263,54 @@ function EditField({
   autoFocus = false,
   disabled = false,
   fullWidth = false,
+  help,
   label,
+  maxLength,
   placeholder,
+  url = false,
   value,
   onChange,
 }: {
   autoFocus?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
+  help?: string;
   label: string;
+  maxLength?: number;
   placeholder?: string;
+  url?: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
+  const helpId = useId();
   return (
     <label
       className={`grid gap-1.5 text-sm font-semibold text-slate-700${fullWidth ? ' sm:col-span-2' : ''}`}
     >
       {label}
       <Input
+        aria-describedby={help ? helpId : undefined}
         autoFocus={autoFocus}
+        autoComplete={url ? 'url' : undefined}
         className="h-11 sm:h-10"
         disabled={disabled}
+        inputMode={url ? 'url' : undefined}
+        maxLength={maxLength}
         placeholder={placeholder}
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+      {help && (
+        <span
+          id={helpId}
+          className="text-xs font-normal leading-5 text-[var(--text-secondary)]"
+        >
+          {help}
+        </span>
+      )}
     </label>
   );
-}
-
-function splitSiteAddress(address: string): { hostname: string; path_prefix: string } {
-  const normalizedAddress = address.trim().toLowerCase();
-  const pathStart = normalizedAddress.indexOf('/');
-
-  if (pathStart === -1) {
-    return { hostname: normalizedAddress, path_prefix: '/' };
-  }
-
-  return {
-    hostname: normalizedAddress.slice(0, pathStart),
-    path_prefix: normalizedAddress.slice(pathStart) || '/',
-  };
-}
-
-function siteAddressValue(hostname: string, pathPrefix?: string): string {
-  return `${hostname}${pathPrefix === '/' ? '' : (pathPrefix ?? '')}`;
 }
 
 function startEditingSite(
@@ -1033,17 +1320,9 @@ function startEditingSite(
 ) {
   setSite(site);
   setInput({
-    network_id: site.network_id,
     name: site.name,
-    hostname: site.hostname,
-    path_prefix: site.path_prefix,
+    url: site.url,
     status: site.status,
     default_locale: site.default_locale,
   });
-}
-
-function siteURL(hostname: string, pathPrefix?: string): string {
-  const path = pathPrefix?.startsWith('/') ? pathPrefix : '/';
-  const protocol = hostname === 'localhost' || hostname.endsWith('.localhost') ? 'http:' : 'https:';
-  return `${protocol}//${hostname}${path}`;
 }

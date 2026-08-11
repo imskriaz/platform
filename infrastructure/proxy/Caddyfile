@@ -3,18 +3,32 @@
 # page traffic reaches the internal Next.js development or production server.
 {
 	admin off
+	servers {
+		# Cloudflared is the only public TLS terminator and connects locally.
+		# Trust its forwarded scheme without accepting spoofed headers from LAN peers.
+		trusted_proxies static 127.0.0.1/32 ::1/128
+		trusted_proxies_strict
+	}
+}
+
+(bounded_upstream) {
+	header_up Host {host}
+	transport http {
+		dial_timeout 2s
+		response_header_timeout 35s
+	}
 }
 
 {$PROXY_ADDRESS} {
 	# API calls go straight to the host API process (same-origin from the
 	# browser's perspective => no CORS preflight).
-	@api path /api/* /health /ready /metrics
+	@api path /api/* /health /ready
 	reverse_proxy @api {$API_UPSTREAM} {
-		header_up Host {host}
+		import bounded_upstream
 	}
 
 	# Everything else -> the internal Next.js development or production server.
 	reverse_proxy {$WEB_UPSTREAM} {
-		header_up Host {host}
+		import bounded_upstream
 	}
 }

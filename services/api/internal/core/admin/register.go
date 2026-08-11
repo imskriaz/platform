@@ -3,9 +3,11 @@ package admin
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
 	"github.com/alumnicommons/platform/services/api/internal/core/database"
+	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
@@ -31,7 +33,7 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 	})
 	platform.Post("/networks", func(c fiber.Ctx) error {
 		var input CreateNetwork
-		if c.Bind().Body(&input) != nil {
+		if httpinput.DecodeJSON(c.Body(), &input) != nil {
 			return badRequest(c)
 		}
 		value, err := repository.CreateNetwork(c.Context(), platformTenant(c), input)
@@ -43,12 +45,13 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 	platform.Get("/sites", func(c fiber.Ctx) error {
 		value, err := repository.Sites(c.Context(), platformTenant(c), ListInput{
 			Limit: queryInt(c, "limit"), Offset: queryInt(c, "offset"), Search: c.Query("search"),
+			NetworkID: c.Query("network_id"),
 		})
 		return result(c, value, err)
 	})
 	platform.Post("/sites", func(c fiber.Ctx) error {
 		var input CreateSite
-		if c.Bind().Body(&input) != nil {
+		if httpinput.DecodeJSON(c.Body(), &input) != nil {
 			return badRequest(c)
 		}
 		value, err := repository.CreateSite(c.Context(), platformTenant(c), input)
@@ -59,7 +62,7 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 	})
 	platform.Patch("/sites/:siteId", func(c fiber.Ctx) error {
 		var input UpdateSite
-		if c.Bind().Body(&input) != nil {
+		if httpinput.DecodeJSON(c.Body(), &input) != nil {
 			return badRequest(c)
 		}
 		return result(c, fiber.Map{"id": c.Params("siteId")}, repository.UpdateSite(c.Context(), platformTenant(c), c.Params("siteId"), input))
@@ -68,7 +71,10 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 		var input struct {
 			SiteID string `json:"site_id"`
 		}
-		if c.Bind().Body(&input) != nil {
+		if httpinput.DecodeJSON(c.Body(), &input) != nil {
+			return badRequest(c)
+		}
+		if input.SiteID == "" {
 			return badRequest(c)
 		}
 		err := repository.SetPrimarySite(c.Context(), platformTenant(c), c.Params("networkId"), input.SiteID)
@@ -88,7 +94,7 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 	})
 	platform.Post("/database/query", func(c fiber.Ctx) error {
 		var input database.QueryInput
-		if c.Bind().Body(&input) != nil {
+		if httpinput.DecodeJSON(c.Body(), &input) != nil {
 			return badRequest(c)
 		}
 		value, err := databaseService.Execute(c.Context(), platformTenant(c), input)
@@ -114,17 +120,27 @@ func result(c fiber.Ctx, value any, err error) error {
 	if errors.Is(err, database.ErrInvalidInput) || errors.Is(err, ErrInvalidInput) {
 		status = 400
 		code = "invalid_input"
-		message = err.Error()
+		message = "Check the submitted values and try again."
 	} else if errors.Is(err, pgx.ErrNoRows) {
 		status = 404
 		code = "not_found"
 		message = "The requested resource was not found."
 	} else {
 		var databaseError *pgconn.PgError
-		if errors.As(err, &databaseError) && databaseError.Code == "23505" {
-			status = 409
-			code = "conflict"
-			message = "The requested value conflicts with an existing resource."
+		if errors.As(err, &databaseError) {
+			switch {
+			case databaseError.Code == "23505":
+				status = 409
+				code = "conflict"
+				message = "The requested value conflicts with an existing resource."
+			case strings.HasPrefix(databaseError.Code, "22"),
+				databaseError.Code == "23502",
+				databaseError.Code == "23503",
+				databaseError.Code == "23514":
+				status = 400
+				code = "invalid_input"
+				message = "The request conflicts with the current data constraints."
+			}
 		}
 	}
 	return c.Status(status).JSON(fiber.Map{"error": fiber.Map{"code": code, "message": message}})

@@ -8,24 +8,24 @@ import (
 
 type Page = pagination.Page
 type ListInput struct {
-	Limit  int
-	Offset int
-	Search string
+	Limit     int
+	Offset    int
+	Search    string
+	NetworkID string
 }
 type Network struct {
-	ID                string    `json:"id"`
-	Name              string    `json:"name"`
-	Status            string    `json:"status"`
-	DefaultLocale     string    `json:"default_locale"`
-	DefaultTimezone   string    `json:"default_timezone"`
-	PrimarySiteID     string    `json:"primary_site_id,omitempty"`
-	PrimarySiteName   string    `json:"primary_site_name,omitempty"`
-	PrimaryHostname   string    `json:"primary_hostname,omitempty"`
-	PrimaryPathPrefix string    `json:"primary_path_prefix,omitempty"`
-	SiteCount         int64     `json:"site_count"`
-	ActiveUserCount   int64     `json:"active_user_count"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	Status          string    `json:"status"`
+	DefaultLocale   string    `json:"default_locale"`
+	DefaultTimezone string    `json:"default_timezone"`
+	PrimarySiteID   string    `json:"primary_site_id,omitempty"`
+	PrimarySiteName string    `json:"primary_site_name,omitempty"`
+	PrimaryURL      string    `json:"primary_url,omitempty"`
+	SiteCount       int64     `json:"site_count"`
+	ActiveUserCount int64     `json:"active_user_count"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 type NetworkPage struct {
 	Items []Network `json:"items"`
@@ -36,8 +36,7 @@ type Site struct {
 	NetworkID     string    `json:"network_id"`
 	NetworkName   string    `json:"network_name"`
 	Name          string    `json:"name"`
-	Hostname      string    `json:"hostname"`
-	PathPrefix    string    `json:"path_prefix"`
+	URL           string    `json:"url"`
 	Primary       bool      `json:"primary"`
 	Status        string    `json:"status"`
 	DefaultLocale string    `json:"default_locale"`
@@ -63,16 +62,13 @@ type CreateNetwork struct {
 type CreateSite struct {
 	NetworkID     string `json:"network_id"`
 	Name          string `json:"name"`
-	Hostname      string `json:"hostname"`
-	PathPrefix    string `json:"path_prefix"`
+	URL           string `json:"url"`
 	DefaultLocale string `json:"default_locale"`
 	Primary       bool   `json:"primary"`
 }
 type UpdateSite struct {
-	NetworkID     string `json:"network_id"`
 	Name          string `json:"name"`
-	Hostname      string `json:"hostname"`
-	PathPrefix    string `json:"path_prefix"`
+	URL           string `json:"url"`
 	Status        string `json:"status"`
 	DefaultLocale string `json:"default_locale"`
 }

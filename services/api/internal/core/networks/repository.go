@@ -47,8 +47,7 @@ func (r *Repository) List(
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT network.id::TEXT, network.name,
-		       COALESCE(primary_site.name, ''), COALESCE(primary_site.hostname, ''),
-		       COALESCE(primary_site.path_prefix, '')
+		       COALESCE(primary_site.name, ''), COALESCE(primary_site.url, '')
 		FROM networks AS network
 		LEFT JOIN sites AS primary_site
 		  ON primary_site.network_id = network.id
@@ -67,8 +66,7 @@ func (r *Repository) List(
 			&item.ID,
 			&item.Name,
 			&item.PrimarySiteName,
-			&item.Hostname,
-			&item.PathPrefix,
+			&item.URL,
 		); err != nil {
 			return Page{}, err
 		}

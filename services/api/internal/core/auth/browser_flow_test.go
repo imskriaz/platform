@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 )
 
 func TestNormalizeOriginRequiresCanonicalSecureOrigin(t *testing.T) {
@@ -16,11 +18,13 @@ func TestNormalizeOriginRequiresCanonicalSecureOrigin(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "https", value: "https://myn.tecnaa.org", want: "https://myn.tecnaa.org"},
-		{name: "local broker", value: "http://localhost", want: "http://localhost"},
+		{name: "local Site", value: "http://localhost", want: "http://localhost"},
 		{name: "local Site", value: "http://site-21.alumnicommons.localhost", want: "http://site-21.alumnicommons.localhost"},
 		{name: "public HTTP", value: "http://myn.tecnaa.org", wantErr: true},
 		{name: "path", value: "https://myn.tecnaa.org/login", wantErr: true},
 		{name: "credentials", value: "https://user@myn.tecnaa.org", wantErr: true},
+		{name: "zero port", value: "https://myn.tecnaa.org:0", wantErr: true},
+		{name: "IPv6 Site", value: "https://[2001:db8::1]", want: "https://[2001:db8::1]"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -61,6 +65,13 @@ func TestSafeLocalReturnPathRejectsRedirectAndControlInputs(t *testing.T) {
 	}
 }
 
+func TestTargetURLInputIsBounded(t *testing.T) {
+	t.Parallel()
+	if _, _, _, err := normalizeTargetURL("https://example.com/" + strings.Repeat("a", tenancy.MaxSiteURLLength)); !errors.Is(err, ErrInvalidBrowserFlow) {
+		t.Fatalf("oversized target URL error = %v, want ErrInvalidBrowserFlow", err)
+	}
+}
+
 func TestBrowserFlowCookieIsSignedBoundAndExpiring(t *testing.T) {
 	t.Parallel()
 	key := []byte("0123456789abcdef0123456789abcdef")
@@ -73,7 +84,8 @@ func TestBrowserFlowCookieIsSignedBoundAndExpiring(t *testing.T) {
 		State:        state,
 		Verifier:     verifier,
 		ReturnPath:   "/admin",
-		TargetURL:    "https://myn.atebd.com/",
+		SourceURL:    "https://new.atebd.com",
+		TargetURL:    "https://myn.atebd.com",
 		TargetOrigin: "https://myn.atebd.com",
 		NetworkID:    "2",
 		SiteID:       "21",
@@ -97,7 +109,7 @@ func TestBrowserFlowCookieIsSignedBoundAndExpiring(t *testing.T) {
 func TestHandoffCodeAndPKCEBinding(t *testing.T) {
 	t.Parallel()
 	verifier := "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
-	if challenge := pkceChallenge(verifier); !validFlowValue(challenge) {
+	if challenge := pkceChallenge(verifier); !validOpaqueValue(challenge) {
 		t.Fatalf("PKCE challenge %q is not a valid S256 value", challenge)
 	}
 	id, secret, err := parseHandoffCode("42.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")

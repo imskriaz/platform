@@ -21,7 +21,9 @@ const initialPost = {
 };
 
 export default function ContentPage() {
-  const posts = usePosts();
+  const [offset, setOffset] = useState(0);
+  const limit = 30;
+  const posts = usePosts({ limit, offset });
   const session = useAuthSession();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [postInput, setPostInput] = useState(initialPost);
@@ -29,6 +31,7 @@ export default function ContentPage() {
     onSuccess: () => {
       setIsCreateOpen(false);
       setPostInput(initialPost);
+      setOffset(0);
     },
   });
 
@@ -70,6 +73,7 @@ export default function ContentPage() {
                 Title
                 <Input
                   disabled={createPost.isPending}
+                  maxLength={300}
                   required
                   value={postInput.title}
                   onChange={(event) =>
@@ -85,6 +89,7 @@ export default function ContentPage() {
                 Slug
                 <Input
                   disabled={createPost.isPending}
+                  maxLength={180}
                   pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
                   required
                   value={postInput.slug}
@@ -100,6 +105,7 @@ export default function ContentPage() {
                 Post type
                 <Input
                   disabled={createPost.isPending}
+                  maxLength={60}
                   required
                   value={postInput.post_type}
                   onChange={(event) =>
@@ -115,6 +121,7 @@ export default function ContentPage() {
                 <textarea
                   className="min-h-32 rounded-md border border-slate-300 bg-white p-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                   disabled={createPost.isPending}
+                  maxLength={32_768}
                   required
                   value={postInput.body_markdown}
                   onChange={(event) =>
@@ -127,7 +134,7 @@ export default function ContentPage() {
               </label>
               {createPost.error && (
                 <p className="text-sm text-red-700" role="alert">
-                  {createPost.error.message}
+                  We could not publish this post. Check the details and try again.
                 </p>
               )}
               <div className="flex gap-2">
@@ -153,29 +160,59 @@ export default function ContentPage() {
         emptyDescription="Published posts will appear here."
         emptyTitle="No posts"
         error={posts.error}
-        isEmpty={(items) => items.length === 0}
+        isEmpty={(page) => page.items.length === 0}
         isLoading={posts.isLoading}
         onRetry={() => posts.refetch()}
       >
-        {(items) => (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {items.map((post) => (
-              <Card key={post.id} className="border-slate-200">
-                <CardHeader>
-                  <div className="flex justify-between gap-2">
-                    <Badge variant="outline">{post.post_type}</Badge>
-                    <Badge variant="secondary">{post.status}</Badge>
-                  </div>
-                  <CardTitle className="pt-3">{post.title}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="line-clamp-5 whitespace-pre-wrap text-sm text-slate-600">
-                    {post.body_markdown}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+        {(page) => (
+          <>
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {page.items.map((post) => (
+                <Card key={post.id} className="border-slate-200">
+                  <CardHeader>
+                    <div className="flex justify-between gap-2">
+                      <Badge variant="outline">{post.post_type}</Badge>
+                      <Badge variant="secondary">{post.status}</Badge>
+                    </div>
+                    <CardTitle className="pt-3">{post.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="line-clamp-5 whitespace-pre-wrap text-sm text-slate-600">
+                      {post.body_markdown}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <nav
+              aria-label="Post pagination"
+              className="mt-6 flex flex-wrap items-center justify-end gap-2 text-sm text-slate-600"
+            >
+              <span className="mr-1 w-full text-right sm:w-auto">
+                {page.page.offset + 1}–
+                {Math.min(page.page.offset + page.page.limit, page.page.total)} of{' '}
+                {page.page.total}
+              </span>
+              <Button
+                disabled={page.page.offset === 0 || posts.isFetching}
+                type="button"
+                variant="outline"
+                onClick={() => setOffset(Math.max(0, offset - limit))}
+              >
+                Previous
+              </Button>
+              <Button
+                disabled={
+                  page.page.offset + page.page.limit >= page.page.total || posts.isFetching
+                }
+                type="button"
+                variant="outline"
+                onClick={() => setOffset(offset + limit)}
+              >
+                Next
+              </Button>
+            </nav>
+          </>
         )}
       </RemoteDataContainer>
     </main>

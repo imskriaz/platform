@@ -3,6 +3,8 @@ package settings
 import (
 	"strings"
 	"testing"
+
+	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 )
 
 func TestNormalizePlatformURL(t *testing.T) {
@@ -22,9 +24,11 @@ func TestNormalizePlatformURL(t *testing.T) {
 		{name: "query", input: "https://new.alumnicommons.com?next=/admin", wantErr: true},
 		{name: "fragment", input: "https://new.alumnicommons.com/#admin", wantErr: true},
 		{name: "credentials", input: "https://admin:secret@new.alumnicommons.com", wantErr: true},
-		{name: "relative", input: "new.alumnicommons.com", wantErr: true},
+		{name: "public scheme inference", input: "new.alumnicommons.com", want: "https://new.alumnicommons.com"},
+		{name: "zero port", input: "https://new.alumnicommons.com:0", wantErr: true},
 		{name: "empty", input: "", wantErr: true},
-		{name: "too long", input: "https://" + strings.Repeat("a", maxPlatformURLLength), wantErr: true},
+		{name: "scheme inference", input: "localhost:30", want: "http://localhost:30"},
+		{name: "too long", input: "https://" + strings.Repeat("a", tenancy.MaxSiteURLLength), wantErr: true},
 	}
 	for _, test := range tests {
 		test := test

@@ -3,11 +3,12 @@ package admin
 import (
 	"errors"
 	"fmt"
-	"net"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 )
 
 var ErrInvalidInput = errors.New("invalid input")
@@ -25,16 +26,20 @@ func normalizeCreateNetwork(input CreateNetwork) (CreateNetwork, error) {
 	if err := validateName(input.Name); err != nil {
 		return CreateNetwork{}, err
 	}
+	if err := validateLocale(input.DefaultLocale); err != nil {
+		return CreateNetwork{}, err
+	}
 	if _, err := time.LoadLocation(input.DefaultTimezone); err != nil {
 		return CreateNetwork{}, invalid("default_timezone is not recognized")
+	}
+	if len(input.DefaultTimezone) > 64 {
+		return CreateNetwork{}, invalid("default_timezone must contain at most 64 characters")
 	}
 	return input, nil
 }
 
 func normalizeCreateSite(input CreateSite) (CreateSite, error) {
 	input.Name = strings.TrimSpace(input.Name)
-	input.Hostname = normalizeHostname(input.Hostname)
-	input.PathPrefix = normalizePath(input.PathPrefix)
 	input.DefaultLocale = strings.TrimSpace(input.DefaultLocale)
 	if input.DefaultLocale == "" {
 		input.DefaultLocale = "en"
@@ -45,29 +50,31 @@ func normalizeCreateSite(input CreateSite) (CreateSite, error) {
 	if err := validateName(input.Name); err != nil {
 		return CreateSite{}, err
 	}
-	if err := validateHostname(input.Hostname); err != nil {
-		return CreateSite{}, err
+	siteURL, err := tenancy.NormalizeSiteURL(input.URL)
+	if err != nil {
+		return CreateSite{}, invalid("url must be a safe Site URL")
 	}
-	if err := validatePath(input.PathPrefix); err != nil {
+	input.URL = siteURL.URL
+	if err := validateLocale(input.DefaultLocale); err != nil {
 		return CreateSite{}, err
 	}
 	return input, nil
 }
 
 func normalizeUpdateSite(input UpdateSite) (UpdateSite, error) {
-	created, err := normalizeCreateSite(CreateSite{
-		NetworkID: input.NetworkID, Name: input.Name,
-		Hostname: input.Hostname, PathPrefix: input.PathPrefix,
-		DefaultLocale: input.DefaultLocale,
-	})
-	if err != nil {
+	input.Name = strings.TrimSpace(input.Name)
+	input.DefaultLocale = strings.TrimSpace(input.DefaultLocale)
+	if err := validateName(input.Name); err != nil {
 		return UpdateSite{}, err
 	}
-	input.NetworkID = created.NetworkID
-	input.Name = created.Name
-	input.Hostname = created.Hostname
-	input.PathPrefix = created.PathPrefix
-	input.DefaultLocale = created.DefaultLocale
+	siteURL, err := tenancy.NormalizeSiteURL(input.URL)
+	if err != nil {
+		return UpdateSite{}, invalid("url must be a safe Site URL")
+	}
+	input.URL = siteURL.URL
+	if err := validateLocale(input.DefaultLocale); err != nil {
+		return UpdateSite{}, err
+	}
 	input.Status = strings.TrimSpace(input.Status)
 	if input.Status != "active" && input.Status != "inactive" && input.Status != "archived" {
 		return UpdateSite{}, invalid("status must be active, inactive, or archived")
@@ -90,49 +97,20 @@ func validateName(name string) error {
 	return nil
 }
 
-func normalizeHostname(value string) string {
-	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
-}
-
-func validateHostname(value string) error {
-	if value == "localhost" || net.ParseIP(value) != nil {
-		return nil
-	}
-	if len(value) == 0 || len(value) > 253 || !strings.Contains(value, ".") {
-		return invalid("hostname must be a valid fully qualified hostname")
-	}
-	for _, label := range strings.Split(value, ".") {
-		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return invalid("hostname contains an invalid label")
-		}
-		for _, character := range label {
-			if (character >= 'a' && character <= 'z') ||
-				(character >= '0' && character <= '9') || character == '-' {
-				continue
-			}
-			return invalid("hostname contains an invalid character")
-		}
+func validateLocale(value string) error {
+	if value == "" || len(value) > 20 || containsControl(value) || strings.ContainsAny(value, " \t\r\n") {
+		return invalid("default_locale must contain 1 to 20 non-whitespace characters")
 	}
 	return nil
 }
 
-func normalizePath(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "/"
+func containsControl(value string) bool {
+	for _, character := range value {
+		if character < 0x20 || character == 0x7f {
+			return true
+		}
 	}
-	if value != "/" {
-		value = strings.TrimSuffix(value, "/")
-	}
-	return value
-}
-
-func validatePath(value string) error {
-	if len(value) > 2048 || !strings.HasPrefix(value, "/") ||
-		strings.Contains(value, "//") || strings.ContainsAny(value, "?#") {
-		return invalid("path_prefix must be a normalized absolute path")
-	}
-	return nil
+	return false
 }
 
 func invalid(message string) error {

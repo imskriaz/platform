@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
@@ -19,69 +18,61 @@ type browserHandoff struct {
 	MaxAttempts   int
 }
 
-func (r repository) globalSession(
-	ctx context.Context,
-	brokerTenant tenancy.TenantContext,
-	tokenHash string,
-) (User, bool, error) {
-	tx, err := r.transactionWithBroker(ctx, brokerTenant, true)
-	if err != nil {
-		return User{}, false, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `SELECT set_config('app.session_token_hash', $1, true)`, tokenHash); err != nil {
-		return User{}, false, err
-	}
-	var user User
-	err = tx.QueryRow(ctx, `
-		SELECT users.id::TEXT, users.email, users.display_name,
-		       users.is_platform_admin
-		FROM user_session AS session
-		JOIN users ON users.id = session.user_id
-		WHERE session.token_hash = $1
-		  AND session.expires_at > NOW()
-		  AND session.revoked_at IS NULL
-		  AND users.status = 'active'`, tokenHash).Scan(
-		&user.ID,
-		&user.Email,
-		&user.DisplayName,
-		&user.PlatformAdmin,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return User{}, false, nil
-	}
-	if err != nil {
-		return User{}, false, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return User{}, false, err
-	}
-	return user, true, nil
-}
-
 func (r repository) createBrowserHandoff(
 	ctx context.Context,
 	target tenancy.TenantContext,
 	userID string,
-	targetHostname string,
+	targetOrigin string,
 	codeHash string,
 	codeChallenge string,
 	expiresAt time.Time,
 ) (string, error) {
-	tx, err := r.transactionWithBroker(ctx, target, true)
+	tx, err := r.transactionWithAuthentication(ctx, target, true)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackTransaction(tx)
 	user, err := browserTargetUser(ctx, tx, target.NetworkID, userID)
 	if err != nil {
 		return "", err
+	}
+	if err := lockChallengeRequests(
+		ctx, tx, target, "session_handoff", "browser_redirect", NormalizeEmail(user.Email),
+	); err != nil {
+		return "", err
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM otp
+		WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+		  AND purpose = 'session_handoff' AND channel_type = 'browser_redirect'
+		  AND LOWER(recipient) = LOWER($3)
+		  AND created_at <= NOW() - INTERVAL '1 hour'`,
+		target.NetworkID, target.SiteID, user.Email); err != nil {
+		return "", err
+	}
+	var recentHandoffs int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM otp
+		WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+		  AND purpose = 'session_handoff' AND channel_type = 'browser_redirect'
+		  AND LOWER(recipient) = LOWER($3)
+		  AND created_at > NOW() - ($4 * INTERVAL '1 second')`,
+		target.NetworkID,
+		target.SiteID,
+		user.Email,
+		int(browserHandoffWindow.Seconds()),
+	).Scan(&recentHandoffs); err != nil {
+		return "", err
+	}
+	if recentHandoffs >= browserHandoffLimit {
+		return "", ErrBrowserFlowThrottled
 	}
 	var id string
 	err = tx.QueryRow(ctx, `
 		INSERT INTO otp (
 			network_id, site_id, purpose, channel_type, recipient, user_id,
-			target_hostname, code_hash, code_challenge, max_attempts, expires_at
+			target_origin, code_hash, code_challenge, max_attempts, expires_at
 		)
 		VALUES (
 			$1::BIGINT, $2::BIGINT, 'session_handoff', 'browser_redirect',
@@ -92,7 +83,7 @@ func (r repository) createBrowserHandoff(
 		target.SiteID,
 		user.Email,
 		user.ID,
-		targetHostname,
+		targetOrigin,
 		codeHash,
 		codeChallenge,
 		expiresAt,
@@ -111,7 +102,7 @@ func (r repository) lockBrowserHandoff(
 	tx pgx.Tx,
 	target tenancy.TenantContext,
 	handoffID string,
-	targetHostname string,
+	targetOrigin string,
 ) (browserHandoff, error) {
 	var handoff browserHandoff
 	err := tx.QueryRow(ctx, `
@@ -121,12 +112,12 @@ func (r repository) lockBrowserHandoff(
 		WHERE id = $1::BIGINT
 		  AND network_id = $2::BIGINT
 		  AND site_id = $3::BIGINT
-		  AND target_hostname = $4
+		  AND target_origin = $4
 		  AND purpose = 'session_handoff'
 		  AND channel_type = 'browser_redirect'
 		  AND consumed_at IS NULL
 		  AND attempts < max_attempts
-		FOR UPDATE`, handoffID, target.NetworkID, target.SiteID, targetHostname).Scan(
+		FOR UPDATE`, handoffID, target.NetworkID, target.SiteID, targetOrigin).Scan(
 		&handoff.ID,
 		&handoff.UserID,
 		&handoff.CodeHash,

@@ -414,7 +414,7 @@ export function DeleteRowsDialog({
               )
             }
             disabled={pending || primaryKeys.length === 0}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+            className="flex h-11 items-center gap-1.5 rounded-md bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 sm:h-9"
           >
             <Trash2 size={13} />
             {pending ? "Deleting…" : "Delete permanently"}
@@ -645,6 +645,8 @@ function DatabaseDrawer({
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const dialog = dialogRef.current;
     const focusableSelector =
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -675,6 +677,7 @@ function DatabaseDrawer({
     document.addEventListener("keydown", trapFocus);
     return () => {
       document.removeEventListener("keydown", trapFocus);
+      document.body.style.overflow = previousOverflow;
       previouslyFocused?.focus();
     };
   }, []);
@@ -687,6 +690,7 @@ function DatabaseDrawer({
         onClick={onClose}
         disabled={pending}
         aria-label="Close dialog"
+        tabIndex={-1}
       />
       <div
         ref={dialogRef}
@@ -710,7 +714,7 @@ function DatabaseDrawer({
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="ml-auto grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-40"
+            className="ml-auto grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-40 sm:h-9 sm:w-9"
             aria-label="Close"
           >
             <X size={16} />
@@ -815,4 +819,4 @@ function parseCSV(value: string) {
 }
 
 const fieldClass =
-  "min-h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 outline-none placeholder:font-sans placeholder:text-slate-400 focus:border-teal-500 disabled:bg-slate-100 disabled:text-slate-400";
+  "min-h-11 w-full rounded-md border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-800 outline-none placeholder:font-sans placeholder:text-slate-400 focus:border-teal-500 disabled:bg-slate-100 disabled:text-slate-400 sm:min-h-9";

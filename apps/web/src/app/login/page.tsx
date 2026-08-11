@@ -1,8 +1,14 @@
 'use client';
 
-import { useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { useRequestOtp, useVerifyOtp } from '@alumnicommons/api-client';
+import {
+  ApiError,
+  useAuthorizeBrowserAuth,
+  useAuthSession,
+  useExchangeBrowserAuth,
+  useRequestOtp,
+  useStartBrowserAuth,
+  useVerifyOtp,
+} from '@alumnicommons/api-client';
 import {
   Button,
   Card,
@@ -12,38 +18,223 @@ import {
   CardTitle,
   Input,
 } from '@alumnicommons/ui';
-import { BrowserSignIn } from '@/components/auth/BrowserSignIn';
+import { Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useSiteHref } from '@/components/SitePathProvider';
+import { trustedBrowserHandoffURL } from '@/lib/siteApplicationURL';
 import { safeLocalPath } from '@/lib/safeLocalPath';
 
+type LoginFlow =
+  | { kind: 'direct'; returnPath: string }
+  | { kind: 'start'; sourceURL: string; returnPath: string }
+  | {
+      kind: 'authorize';
+      targetURL: string;
+      state: string;
+      codeChallenge: string;
+      returnPath: string;
+    }
+  | { kind: 'exchange'; code: string; state: string; returnPath: string };
+
 export default function LoginPage() {
-  const searchParams = useSearchParams();
-  const returnPath = safeLocalPath(searchParams.get('next'));
+  const siteHref = useSiteHref();
+  const flow = useRef<LoginFlow | undefined>(undefined);
+  const actionStarted = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [showOtp, setShowOtp] = useState(false);
+  const [status, setStatus] = useState('Preparing sign-in…');
+  const [flowError, setFlowError] = useState('');
+
+  const session = useAuthSession({ retry: false });
+  const start = useStartBrowserAuth({
+    onSuccess: (result) => {
+      const current = flow.current;
+      if (current?.kind !== 'start') return;
+      const destination = trustedBrowserHandoffURL(
+        result.authorization_url,
+        current.sourceURL,
+        'authorize',
+      );
+      if (!destination) {
+        setFlowError('We could not continue sign-in. Please start again.');
+        return;
+      }
+      window.location.assign(destination);
+    },
+    onError: (error) => setFlowError(authErrorMessage(error)),
+  });
+  const authorize = useAuthorizeBrowserAuth({
+    onSuccess: (result) => {
+      const current = flow.current;
+      if (current?.kind !== 'authorize') return;
+      const destination = trustedBrowserHandoffURL(
+        result.redirect_url,
+        current.targetURL,
+        'exchange',
+      );
+      if (!destination) {
+        setFlowError('We could not continue sign-in. Please start again.');
+        return;
+      }
+      window.location.assign(destination);
+    },
+    onError: (error) => {
+      if (error.status === 401 || error.code === 'authentication_required') {
+        setFlowError('');
+        setShowOtp(true);
+        return;
+      }
+      setFlowError(authErrorMessage(error));
+    },
+  });
+  const exchange = useExchangeBrowserAuth({
+    onSuccess: (result) => {
+      window.location.replace(siteHref(safeLocalPath(result.return_path)));
+    },
+    onError: (error) => setFlowError(authErrorMessage(error)),
+  });
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const returnPath = safeLocalPath(query.get('next'));
+    const handoff = query.get('handoff');
+    let parsed: LoginFlow;
+
+    if (handoff === 'authorize') {
+      parsed = {
+        kind: 'authorize',
+        targetURL: query.get('target_url') ?? '',
+        state: query.get('state') ?? '',
+        codeChallenge: query.get('code_challenge') ?? '',
+        returnPath,
+      };
+    } else if (handoff === 'exchange') {
+      parsed = {
+        kind: 'exchange',
+        code: query.get('code') ?? '',
+        state: query.get('state') ?? '',
+        returnPath,
+      };
+    } else if (query.get('source_url')) {
+      parsed = {
+        kind: 'start',
+        sourceURL: query.get('source_url') ?? '',
+        returnPath,
+      };
+    } else {
+      parsed = { kind: 'direct', returnPath };
+    }
+
+    flow.current = parsed;
+    const cleanQuery = returnPath === '/' ? '' : `?next=${encodeURIComponent(returnPath)}`;
+    window.history.replaceState(window.history.state, '', siteHref(`/login${cleanQuery}`));
+    setReady(true);
+  }, [siteHref]);
+
+  useEffect(() => {
+    if (!ready || actionStarted.current) return;
+    const current = flow.current;
+    if (!current) return;
+
+    if (current.kind === 'exchange') {
+      actionStarted.current = true;
+      setStatus('Completing sign-in…');
+      exchange.mutate({ code: current.code, state: current.state });
+      return;
+    }
+    if (session.isLoading) return;
+    if (session.data?.authenticated) {
+      actionStarted.current = true;
+      if (current.kind === 'authorize') {
+        setStatus('Continuing to your Site…');
+        authorize.mutate({
+          target_url: current.targetURL,
+          state: current.state,
+          code_challenge: current.codeChallenge,
+        });
+      } else if (current.kind === 'start') {
+        window.location.replace(siteHref(current.returnPath));
+      } else {
+        window.location.replace(siteHref(current.returnPath));
+      }
+      return;
+    }
+    actionStarted.current = true;
+    if (current.kind === 'start') {
+      setStatus('Opening sign-in…');
+      start.mutate({ source_url: current.sourceURL, return_path: current.returnPath });
+    } else {
+      setShowOtp(true);
+    }
+  }, [authorize, exchange, ready, session.data?.authenticated, session.isLoading, siteHref, start]);
+
+  function retryFlow() {
+    const current = flow.current;
+    setFlowError('');
+    if (current?.kind === 'start') {
+      start.reset();
+      setStatus('Opening sign-in…');
+      start.mutate({ source_url: current.sourceURL, return_path: current.returnPath });
+    } else if (current?.kind === 'authorize') {
+      authorize.reset();
+      setStatus('Continuing to your Site…');
+      authorize.mutate({
+        target_url: current.targetURL,
+        state: current.state,
+        code_challenge: current.codeChallenge,
+      });
+    } else if (current?.kind === 'exchange') {
+      exchange.reset();
+      setStatus('Completing sign-in…');
+      exchange.mutate({ code: current.code, state: current.state });
+    }
+  }
+
+  if (showOtp) {
+    return (
+      <OtpLogin
+        onSignedIn={() => {
+          const current = flow.current;
+          if (current?.kind === 'authorize') {
+            setShowOtp(false);
+            setStatus('Continuing to your Site…');
+            authorize.mutate({
+              target_url: current.targetURL,
+              state: current.state,
+              code_challenge: current.codeChallenge,
+            });
+            return;
+          }
+          window.location.replace(siteHref(current?.returnPath ?? '/'));
+        }}
+      />
+    );
+  }
 
   return (
-    <BrowserSignIn
-      returnPath={returnPath}
-      brokerContent={<BrokerOtpLogin returnPath={returnPath} />}
+    <AuthStatusCard
+      message={flowError ? 'We could not complete sign-in.' : status}
+      error={flowError}
+      onRetry={flowError ? retryFlow : undefined}
+      onRestart={flowError ? () => window.location.replace(siteHref('/login')) : undefined}
     />
   );
 }
 
-function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
-  const siteHref = useSiteHref();
+function OtpLogin({ onSignedIn }: { onSignedIn: () => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [developmentCode, setDevelopmentCode] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
-
   const requestOtp = useRequestOtp({
     onSuccess: (result) => {
+      setEmail(result.email);
       setDevelopmentCode(result.dev_code ?? '');
+      setCode(result.dev_code ?? '');
       setStep('code');
     },
   });
-  const verifyOtp = useVerifyOtp({
-    onSuccess: () => window.location.replace(siteHref(returnPath)),
-  });
+  const verifyOtp = useVerifyOtp({ onSuccess: onSignedIn });
 
   function useAnotherEmail() {
     setStep('email');
@@ -58,7 +249,7 @@ function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
       <Card className="w-full max-w-md border-slate-200 shadow-xl">
         <CardHeader>
           <CardTitle>Sign in to AlumniCommons</CardTitle>
-          <CardDescription>Use the verified email for your user.</CardDescription>
+          <CardDescription>Use the email address connected to your account.</CardDescription>
         </CardHeader>
         <CardContent>
           {step === 'email' ? (
@@ -76,15 +267,19 @@ function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
                   autoFocus
                   className="mt-2"
                   disabled={requestOtp.isPending}
+                  inputMode="email"
                   required
-                  type="email"
+                  type="text"
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    requestOtp.reset();
+                  }}
                 />
               </label>
               {requestOtp.error && (
                 <p className="text-sm text-red-700" role="alert">
-                  {requestOtp.error.message}
+                  {authErrorMessage(requestOtp.error)}
                 </p>
               )}
               <Button className="w-full" disabled={requestOtp.isPending} type="submit">
@@ -100,11 +295,11 @@ function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
               }}
             >
               <p className="text-sm text-slate-600">
-                Code sent for <strong>{email}</strong>.
+                Enter the code sent to <strong>{email}</strong>.
               </p>
               {developmentCode && (
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                  Development code: <strong>{developmentCode}</strong>
+                  Test code: <strong>{developmentCode}</strong>
                 </p>
               )}
               <label className="block text-sm font-semibold text-slate-700">
@@ -120,12 +315,15 @@ function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
                   pattern="[0-9]{6}"
                   required
                   value={code}
-                  onChange={(event) => setCode(event.target.value)}
+                  onChange={(event) => {
+                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
+                    verifyOtp.reset();
+                  }}
                 />
               </label>
               {verifyOtp.error && (
                 <p className="text-sm text-red-700" role="alert">
-                  {verifyOtp.error.message}
+                  {authErrorMessage(verifyOtp.error)}
                 </p>
               )}
               <Button className="w-full" disabled={verifyOtp.isPending} type="submit">
@@ -146,4 +344,60 @@ function BrokerOtpLogin({ returnPath }: { returnPath: string }) {
       </Card>
     </main>
   );
+}
+
+function AuthStatusCard({
+  message,
+  error,
+  onRetry,
+  onRestart,
+}: {
+  message: string;
+  error?: string;
+  onRetry?: () => void;
+  onRestart?: () => void;
+}) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
+      <Card className="w-full max-w-md border-slate-200 shadow-xl">
+        <CardHeader>
+          <CardTitle>Sign in to AlumniCommons</CardTitle>
+          <CardDescription>{message}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {!error && (
+            <div className="flex items-center gap-3 text-sm text-slate-600" role="status">
+              <Loader2 aria-hidden="true" className="size-5 animate-spin text-[var(--teal-600)]" />
+              <span>Please wait.</span>
+            </div>
+          )}
+          {error && (
+            <p className="text-sm text-red-700" role="alert">
+              {error}
+            </p>
+          )}
+          {onRetry && (
+            <Button className="w-full" type="button" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+          {onRestart && (
+            <Button className="w-full" type="button" variant="outline" onClick={onRestart}>
+              Start again
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+function authErrorMessage(error: ApiError): string {
+  if (error.status === 429) return 'Please wait a moment, then try again.';
+  if (error.status === 403) return 'Your account does not have access to this Site.';
+  if (error.code === 'invalid_credentials' || error.code === 'invalid_browser_flow') {
+    return 'That sign-in has expired. Please start again.';
+  }
+  if (error.code === 'request_timeout') return 'Sign-in is taking too long. Please try again.';
+  return 'Sign-in is temporarily unavailable. Please try again.';
 }

@@ -5,22 +5,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 )
 
 func registerBrowserRoutes(group fiber.Router, service *Service) {
-	browser := group.Group("/browser", browserNoStore)
-	browser.Get("/config", func(c fiber.Ctx) error {
-		result, err := service.BrowserConfig(c.Context(), tenantContext(c))
-		if err != nil {
-			return browserAuthError(c, err)
-		}
-		return c.JSON(result)
-	})
+	browser := group.Group("/browser")
 	browser.Post("/start", func(c fiber.Ctx) error {
 		var input BrowserStartInput
-		if err := c.Bind().Body(&input); err != nil {
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return invalidRequest(c)
 		}
 		result, err := service.StartBrowserFlow(c.Context(), tenantContext(c), requestOrigin(c), input)
@@ -30,24 +24,26 @@ func registerBrowserRoutes(group fiber.Router, service *Service) {
 		setBrowserFlowCookie(c, result.FlowCookie, result.ExpiresAt)
 		return c.JSON(result.Result)
 	})
-	browser.Get("/authorize", func(c fiber.Ctx) error {
+	browser.Post("/authorize", func(c fiber.Ctx) error {
+		var input BrowserAuthorizeInput
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
+			return invalidRequest(c)
+		}
 		result, err := service.AuthorizeBrowserFlow(
 			c.Context(),
 			tenantContext(c),
 			strings.TrimSpace(c.Cookies(SessionCookieName)),
-			c.Query("target_url"),
-			c.Query("state"),
-			c.Query("code_challenge"),
+			input,
 		)
 		if err != nil {
 			return browserAuthError(c, err)
 		}
 		c.Set(fiber.HeaderReferrerPolicy, "no-referrer")
-		return c.Redirect().Status(fiber.StatusSeeOther).To(result.RedirectURL)
+		return c.JSON(result.Result)
 	})
 	browser.Post("/exchange", func(c fiber.Ctx) error {
 		var input BrowserExchangeInput
-		if err := c.Bind().Body(&input); err != nil {
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return invalidRequest(c)
 		}
 		tenant := tenantContext(c)
@@ -67,30 +63,25 @@ func registerBrowserRoutes(group fiber.Router, service *Service) {
 	})
 }
 
-func browserNoStore(c fiber.Ctx) error {
-	c.Set(fiber.HeaderCacheControl, "no-store")
-	c.Set(fiber.HeaderPragma, "no-cache")
-	return c.Next()
-}
-
 func requestOrigin(c fiber.Ctx) string {
 	tenant := tenantContext(c)
 	if headerOrigin := strings.TrimSpace(c.Get(fiber.HeaderOrigin)); headerOrigin != "" {
-		origin, hostname, err := tenancy.NormalizeRequestOrigin(headerOrigin, c.Host())
-		if err != nil || !tenant.Valid() || hostname != tenancy.NormalizeHost(tenant.Hostname) {
+		origin, err := tenancy.NormalizeRequestOrigin(headerOrigin, c.Scheme(), c.Host())
+		if err != nil || !tenant.Valid() || origin != tenant.Origin {
 			return ""
 		}
 		return origin
 	}
-	origin, hostname, err := tenancy.NormalizeRequestOrigin(c.Scheme()+"://"+c.Host(), c.Host())
-	if err != nil || !tenant.Valid() || hostname != tenancy.NormalizeHost(tenant.Hostname) {
+	origin, err := tenancy.NormalizeRequestOrigin(c.Scheme()+"://"+c.Host(), c.Scheme(), c.Host())
+	if err != nil || !tenant.Valid() || origin != tenant.Origin {
 		return ""
 	}
 	return origin
 }
 
 func secureBrowserRequest(c fiber.Ctx) bool {
-	return strings.EqualFold(c.Scheme(), "https") || !localDevelopmentHost(tenancy.NormalizeHost(c.Hostname()))
+	address, err := tenancy.ParseAbsoluteSiteURL(c.Scheme() + "://" + c.Host())
+	return err != nil || address.Scheme == "https"
 }
 
 func setBrowserFlowCookie(c fiber.Ctx, value string, expiresAt time.Time) {
@@ -128,6 +119,17 @@ func browserAuthError(c fiber.Ctx, err error) error {
 	if errors.Is(err, ErrBrowserAccessDenied) {
 		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": fiber.Map{
 			"code": "browser_access_denied", "message": "This user cannot access the requested Site.",
+		}})
+	}
+	if errors.Is(err, ErrBrowserAuthenticationRequired) {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": fiber.Map{
+			"code": "authentication_required", "message": "Sign in to continue.",
+		}})
+	}
+	if errors.Is(err, ErrBrowserFlowThrottled) {
+		c.Set(fiber.HeaderRetryAfter, "60")
+		return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{"error": fiber.Map{
+			"code": "browser_flow_throttled", "message": "Please wait a moment, then try again.",
 		}})
 	}
 	return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{

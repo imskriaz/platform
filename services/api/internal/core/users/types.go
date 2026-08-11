@@ -5,7 +5,6 @@ import "github.com/alumnicommons/platform/services/api/internal/core/pagination"
 type User struct {
 	ID          string `json:"id"`
 	NetworkID   string `json:"network_id"`
-	Email       string `json:"email"`
 	DisplayName string `json:"display_name"`
 	MemberSlug  string `json:"member_slug"`
 	Role        string `json:"role"`

@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
-import { apiLaunchEnvironment, discoverStaticPageRoutes, parseCommand, parseEnv } from './platform.mjs';
+import {
+  apiHealthReady,
+  apiLaunchEnvironment,
+  discoverStaticPageRoutes,
+  parseCommand,
+  parseEnv,
+  rotateLog,
+} from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
 import { nextLaunchConfiguration } from '../apps/web/scripts/run-next.mjs';
 
@@ -60,6 +71,55 @@ test('API launch applies the constrained scheduler and heap targets', () => {
   assert.equal(launch.GOMEMLIMIT, '128MiB');
   assert.equal(launch.GOMAXPROCS, '2');
   assert.equal(launch.API_PORT, '8080');
+});
+
+test('proxy readiness requires the AlumniCommons API health contract', async () => {
+  let response = { status: 200, body: { status: 'ok', service: 'platform-api' } };
+  const server = createServer((_request, result) => {
+    result.writeHead(response.status, { 'Content-Type': 'application/json' });
+    result.end(JSON.stringify(response.body));
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const url = `http://127.0.0.1:${address.port}/health`;
+    assert.equal(await apiHealthReady(url), true);
+
+    response = { status: 404, body: { status: 'ok', service: 'platform-api' } };
+    assert.equal(await apiHealthReady(url), false);
+
+    response = { status: 200, body: { status: 'ok', service: 'another-service' } };
+    assert.equal(await apiHealthReady(url), false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('runtime log rotation retains two bounded generations', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-log-'));
+  const logPath = path.join(directory, 'api.log');
+  try {
+    writeFileSync(logPath, 'current-data');
+    writeFileSync(`${logPath}.1`, 'previous-data');
+    writeFileSync(`${logPath}.2`, 'expired-data');
+
+    assert.equal(rotateLog(logPath, 8, 2), true);
+    assert.equal(readFileSync(`${logPath}.1`, 'utf8'), 'ent-data');
+    assert.equal(readFileSync(`${logPath}.2`, 'utf8'), 'ous-data');
+    assert.equal(rotateLog(logPath, 1024, 2), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('runtime log rotation rejects unbounded configuration', () => {
+  assert.throws(() => rotateLog('unused.log', 0, 2), /maxBytes/u);
+  assert.throws(() => rotateLog('unused.log', 1024, 0), /retainedGenerations/u);
 });
 
 test('development route preparation derives static pages from the App Router', () => {

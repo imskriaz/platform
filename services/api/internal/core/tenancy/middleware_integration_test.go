@@ -2,36 +2,40 @@ package tenancy
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestResolveByAddressUsesCanonicalSiteAddresses(t *testing.T) {
+func TestResolveByURLUsesCanonicalSiteURLs(t *testing.T) {
 	pool := testPool(t)
 
 	tests := []struct {
-		hostname string
-		surface  SiteSurface
-		siteID   string
+		origin  string
+		surface SiteSurface
+		siteID  string
 	}{
-		{hostname: "myn.tecnaa.org", surface: SiteSurfaceMember, siteID: "11"},
-		{hostname: "new.tecnaa.org", surface: SiteSurfaceWebsite, siteID: "12"},
-		{hostname: "localhost", surface: SiteSurfaceMember, siteID: "31"},
-		{hostname: "site-11.alumnicommons.localhost", surface: SiteSurfaceMember, siteID: "11"},
+		{origin: "https://myn.tecnaa.org", surface: SiteSurfaceMember, siteID: "11"},
+		{origin: "https://new.tecnaa.org", surface: SiteSurfaceWebsite, siteID: "12"},
+		{origin: "http://localhost", surface: SiteSurfaceMember, siteID: "31"},
+		{origin: "http://site-11.alumnicommons.localhost", surface: SiteSurfaceMember, siteID: "11"},
 	}
 
 	for _, test := range tests {
-		resolved, err := ResolveByAddress(context.Background(), pool, test.hostname, "/")
+		resolved, err := ResolveByURL(context.Background(), pool, test.origin, "/")
 		if err != nil {
-			t.Fatalf("resolve %s: %v", test.hostname, err)
+			t.Fatalf("resolve %s: %v", test.origin, err)
 		}
 		if resolved.Surface != test.surface || resolved.SiteID != test.siteID {
 			t.Fatalf(
 				"resolve %s = site %s surface %q, want site %s surface %q",
-				test.hostname,
+				test.origin,
 				resolved.SiteID,
 				resolved.Surface,
 				test.siteID,
@@ -41,11 +45,41 @@ func TestResolveByAddressUsesCanonicalSiteAddresses(t *testing.T) {
 	}
 }
 
-func TestResolveByAddressRejectsUnknownHostname(t *testing.T) {
+func TestResolveByURLRejectsUnknownURL(t *testing.T) {
 	pool := testPool(t)
-	_, err := ResolveByAddress(context.Background(), pool, "not-mapped.invalid", "/")
-	if !errors.Is(err, ErrUnknownAddress) {
-		t.Fatalf("error = %v, want ErrUnknownAddress", err)
+	_, err := ResolveByURL(context.Background(), pool, "https://not-mapped.invalid", "/")
+	if !errors.Is(err, ErrUnknownSiteURL) {
+		t.Fatalf("error = %v, want ErrUnknownSiteURL", err)
+	}
+}
+
+func TestMiddlewareIgnoresClientTenantURLHeader(t *testing.T) {
+	pool := testPool(t)
+	app := fiber.New(fiber.Config{
+		TrustProxy:       true,
+		TrustProxyConfig: fiber.TrustProxyConfig{Proxies: []string{"0.0.0.0"}},
+	})
+	app.Use(Middleware(pool))
+	app.Get("/api/v1/info", func(c fiber.Ctx) error {
+		return c.JSON(c.Locals(LocalKey))
+	})
+	request := httptest.NewRequest(http.MethodGet, "http://myn.atebd.com/api/v1/info", nil)
+	request.Header.Set("X-Forwarded-Proto", "https")
+	request.Header.Set("X-Tenant-Domain", "myn.tecnaa.org")
+	response, err := app.Test(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != fiber.StatusOK {
+		t.Fatalf("status = %d, want %d", response.StatusCode, fiber.StatusOK)
+	}
+	var tenant TenantContext
+	if err := json.NewDecoder(response.Body).Decode(&tenant); err != nil {
+		t.Fatal(err)
+	}
+	if tenant.URL != "https://myn.atebd.com" || tenant.NetworkID != "2" || tenant.SiteID != "21" {
+		t.Fatalf("client header selected tenant: %+v", tenant)
 	}
 }
 

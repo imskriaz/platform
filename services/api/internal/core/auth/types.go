@@ -43,17 +43,23 @@ type Session struct {
 	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
 }
 
-type BrowserAuthConfig struct {
-	BrokerOrigin string `json:"broker_origin"`
-	IsBroker     bool   `json:"is_broker"`
-}
-
 type BrowserStartInput struct {
+	SourceURL  string `json:"source_url"`
 	ReturnPath string `json:"return_path"`
 }
 
 type BrowserStartResult struct {
 	AuthorizationURL string `json:"authorization_url"`
+}
+
+type BrowserAuthorizeInput struct {
+	TargetURL     string `json:"target_url"`
+	State         string `json:"state"`
+	CodeChallenge string `json:"code_challenge"`
+}
+
+type BrowserAuthorizeResult struct {
+	RedirectURL string `json:"redirect_url"`
 }
 
 type BrowserExchangeInput struct {

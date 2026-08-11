@@ -3,7 +3,10 @@ package settings
 import (
 	"context"
 	"fmt"
+	"time"
 )
+
+const operationTimeout = 3 * time.Second
 
 type store interface {
 	GetPlatformURL(context.Context) (*string, error)
@@ -19,6 +22,8 @@ func NewService(store store) *Service {
 }
 
 func (s *Service) Get(ctx context.Context) (PlatformSettings, error) {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
 	storedURL, err := s.store.GetPlatformURL(ctx)
 	if err != nil {
 		return PlatformSettings{}, err
@@ -31,23 +36,15 @@ func (s *Service) Get(ctx context.Context) (PlatformSettings, error) {
 	if err != nil {
 		return PlatformSettings{}, fmt.Errorf("invalid stored platform_url: %w", err)
 	}
+	if platformURL != *storedURL {
+		return PlatformSettings{}, fmt.Errorf("invalid stored platform_url: value is not canonical")
+	}
 	return PlatformSettings{PlatformURL: &platformURL}, nil
 }
 
-// PlatformURL returns the canonical Platform URL for core services that need
-// the same runtime authority as the administration API.
-func (s *Service) PlatformURL(ctx context.Context) (string, error) {
-	value, err := s.Get(ctx)
-	if err != nil {
-		return "", err
-	}
-	if value.PlatformURL == nil {
-		return "", fmt.Errorf("platform_url is not configured")
-	}
-	return *value.PlatformURL, nil
-}
-
 func (s *Service) Update(ctx context.Context, input UpdatePlatformSettings) (PlatformSettings, error) {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
 	platformURL, err := NormalizePlatformURL(input.PlatformURL)
 	if err != nil {
 		return PlatformSettings{}, err

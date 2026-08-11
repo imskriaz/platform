@@ -139,7 +139,7 @@ type QueryInput struct {
 type QueryResult struct {
 	Columns     []string         `json:"columns"`
 	Rows        []map[string]any `json:"rows"`
-	RowCount    int              `json:"row_count"`
+	RowCount    int64            `json:"row_count"`
 	Command     string           `json:"command"`
 	DurationMS  int64            `json:"duration_ms"`
 	Truncated   bool             `json:"truncated"`

@@ -12,7 +12,7 @@ The current web surface supports passwordless login, the authenticated home, a u
 
 Authentication begins with a generic `otp` challenge. Successful verification creates a new `user_session` rather than replacing another device session. Browser clients receive a Secure, host-only, HttpOnly, SameSite cookie; mobile clients receive the same opaque session token for secure device storage and send it as a Bearer token.
 
-Because unrelated Site domains cannot share cookies, tenant login is coordinated by the Platform URL stored in the platform-scoped `setting.platform_url` row. A target Site creates signed state and a PKCE verifier locally, the broker confirms the destination membership and issues a target-scoped authorization code through `otp`, and the target consumes it once before minting its own cookie session. The flow never moves an existing session token between domains.
+Because unrelated Site domains cannot share cookies, a target Site creates signed state and a PKCE verifier locally, the authenticated source Site confirms destination access and issues a target-scoped authorization code through `otp`, and the target consumes it once before minting its own cookie session. Every visible step remains on a participating Site `/login` route; the Platform URL is not part of login. The flow never moves an existing session token between domains.
 
 ## Next modules
 

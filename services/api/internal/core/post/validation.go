@@ -9,6 +9,11 @@ import (
 
 var ErrInvalidInput = errors.New("invalid post input")
 
+const (
+	maxExcerptCharacters = 1000
+	maxBodyCharacters    = 32768
+)
+
 func normalizeCreateInput(input CreateInput) (CreateInput, error) {
 	input.PostType = strings.ToLower(strings.TrimSpace(input.PostType))
 	input.Title = strings.TrimSpace(input.Title)
@@ -25,6 +30,12 @@ func normalizeCreateInput(input CreateInput) (CreateInput, error) {
 	}
 	if !validKey(input.Slug, 180) {
 		return CreateInput{}, invalid("slug must use lowercase letters, numbers, and internal hyphens")
+	}
+	if utf8.RuneCountInString(input.Excerpt) > maxExcerptCharacters {
+		return CreateInput{}, invalid("excerpt must contain at most 1000 characters")
+	}
+	if utf8.RuneCountInString(input.BodyMarkdown) > maxBodyCharacters {
+		return CreateInput{}, invalid("body_markdown must contain at most 32768 characters")
 	}
 	return input, nil
 }

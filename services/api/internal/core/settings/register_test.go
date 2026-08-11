@@ -79,6 +79,21 @@ func TestPlatformSettingsRouteRejectsUnknownInput(t *testing.T) {
 	}
 }
 
+func TestPlatformSettingsRouteRejectsTrailingJSON(t *testing.T) {
+	t.Parallel()
+	app := platformAdminApp(&memoryStore{})
+	body := bytes.NewBufferString(`{"platform_url":"https://new.alumnicommons.com"} {}`)
+	request := httptest.NewRequest(http.MethodPut, "/api/v1/admin/platform/settings", body)
+	request.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	response, err := app.Test(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != fiber.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", response.StatusCode, fiber.StatusBadRequest)
+	}
+}
+
 func platformAdminApp(store store) *fiber.App {
 	app := fiber.New()
 	app.Use(func(c fiber.Ctx) error {

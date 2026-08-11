@@ -26,12 +26,12 @@ AS $$
     SELECT COALESCE(NULLIF(current_setting('app.is_platform_admin', true), '')::BOOLEAN, FALSE)
 $$;
 
-CREATE OR REPLACE FUNCTION app_is_auth_broker()
+CREATE OR REPLACE FUNCTION app_is_authentication()
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT COALESCE(NULLIF(current_setting('app.is_auth_broker', true), '')::BOOLEAN, FALSE)
+    SELECT COALESCE(NULLIF(current_setting('app.is_authentication', true), '')::BOOLEAN, FALSE)
 $$;
 
 CREATE OR REPLACE FUNCTION app_network_matches(candidate_network_id BIGINT)
@@ -89,21 +89,221 @@ AS $$
     END
 $$;
 
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION site_host_is_valid(candidate_host TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+AS $$
+BEGIN
+    IF candidate_host <> LOWER(candidate_host)
+       OR LENGTH(candidate_host) NOT BETWEEN 1 AND 253 THEN
+        RETURN FALSE;
+    END IF;
+    RETURN NOT EXISTS (
+        SELECT 1
+        FROM UNNEST(STRING_TO_ARRAY(candidate_host, '.')) AS label
+        WHERE LENGTH(label) NOT BETWEEN 1 AND 63
+           OR label !~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
+    );
+END
+$$;
+-- +goose StatementEnd
+
+CREATE OR REPLACE FUNCTION site_path_is_valid(candidate_path TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+    SELECT LENGTH(candidate_path) BETWEEN 1 AND 2048
+       AND candidate_path LIKE '/%'
+       AND candidate_path NOT LIKE '%//%'
+       AND candidate_path NOT LIKE '%?%'
+       AND candidate_path NOT LIKE '%#%'
+       AND POSITION(E'\\' IN candidate_path) = 0
+       AND POSITION('%' IN candidate_path) = 0
+       AND candidate_path !~ '[[:cntrl:]]'
+       AND (candidate_path = '/' OR candidate_path NOT LIKE '%/')
+       AND NOT EXISTS (
+           SELECT 1
+           FROM UNNEST(STRING_TO_ARRAY(candidate_path, '/')) AS segment
+           WHERE segment IN ('.', '..')
+       )
+$$;
+
+CREATE OR REPLACE FUNCTION site_url_host(candidate_url TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+    SELECT TRIM(BOTH '[]' FROM SUBSTRING(
+        candidate_url FROM '^https?://(\[[^]]+\]|[^/:]+)'
+    ))
+$$;
+
+CREATE OR REPLACE FUNCTION site_url_authority(candidate_url TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+    SELECT SUBSTRING(candidate_url FROM '^https?://([^/]+)')
+$$;
+
+CREATE OR REPLACE FUNCTION site_url_origin(candidate_url TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+    SELECT SUBSTRING(candidate_url FROM '^(https?://[^/]+)')
+$$;
+
+CREATE OR REPLACE FUNCTION site_url_path_prefix(candidate_url TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+    SELECT COALESCE(SUBSTRING(candidate_url FROM '^https?://[^/]+(/.*)$'), '/')
+$$;
+
+CREATE OR REPLACE FUNCTION site_ip_allows_http(candidate_ip INET)
+RETURNS BOOLEAN
+LANGUAGE sql
+IMMUTABLE
+STRICT
+AS $$
+    SELECT candidate_ip <<= '127.0.0.0/8'::CIDR
+        OR candidate_ip <<= '10.0.0.0/8'::CIDR
+        OR candidate_ip <<= '172.16.0.0/12'::CIDR
+        OR candidate_ip <<= '192.168.0.0/16'::CIDR
+        OR candidate_ip <<= '169.254.0.0/16'::CIDR
+        OR candidate_ip <<= '::1/128'::CIDR
+        OR candidate_ip <<= 'fc00::/7'::CIDR
+        OR candidate_ip <<= 'fe80::/10'::CIDR
+$$;
+
+-- +goose StatementBegin
+CREATE OR REPLACE FUNCTION site_url_is_valid(candidate_url TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+AS $$
+DECLARE
+    parts TEXT[];
+    candidate_scheme TEXT;
+    candidate_host TEXT;
+    candidate_port INTEGER;
+    candidate_path TEXT;
+    parsed_ip INET;
+    host_is_ip BOOLEAN := FALSE;
+BEGIN
+    IF LENGTH(candidate_url) NOT BETWEEN 1 AND 2300
+       OR OCTET_LENGTH(candidate_url) <> LENGTH(candidate_url)
+       OR candidate_url <> BTRIM(candidate_url)
+       OR candidate_url ~ '[[:cntrl:]]'
+       OR STRPOS(candidate_url, '%') > 0
+       OR STRPOS(candidate_url, '?') > 0
+       OR STRPOS(candidate_url, '#') > 0
+       OR STRPOS(candidate_url, '@') > 0
+       OR POSITION(E'\\' IN candidate_url) > 0 THEN
+        RETURN FALSE;
+    END IF;
+
+    parts := REGEXP_MATCH(
+        candidate_url,
+        '^(https?)://(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:([0-9]{1,5}))?(/.*)?$'
+    );
+    IF parts IS NULL THEN
+        RETURN FALSE;
+    END IF;
+    candidate_scheme := parts[1];
+    candidate_host := parts[2];
+    candidate_path := parts[5];
+
+    IF parts[4] IS NOT NULL THEN
+        candidate_port := parts[4]::INTEGER;
+        IF parts[4] <> candidate_port::TEXT
+           OR candidate_port NOT BETWEEN 1 AND 65535
+           OR (candidate_scheme = 'http' AND candidate_port = 80)
+           OR (candidate_scheme = 'https' AND candidate_port = 443) THEN
+            RETURN FALSE;
+        END IF;
+    END IF;
+
+    BEGIN
+        IF candidate_host LIKE '[%]' THEN
+            parsed_ip := SUBSTRING(candidate_host FROM 2 FOR LENGTH(candidate_host) - 2)::INET;
+            IF FAMILY(parsed_ip) <> 6
+               OR parsed_ip <<= '::ffff:0.0.0.0/96'::CIDR
+               OR HOST(parsed_ip) <> SUBSTRING(candidate_host FROM 2 FOR LENGTH(candidate_host) - 2) THEN
+                RETURN FALSE;
+            END IF;
+            host_is_ip := TRUE;
+        ELSE
+            parsed_ip := candidate_host::INET;
+            IF FAMILY(parsed_ip) <> 4 OR HOST(parsed_ip) <> candidate_host THEN
+                RETURN FALSE;
+            END IF;
+            host_is_ip := TRUE;
+        END IF;
+    EXCEPTION WHEN invalid_text_representation THEN
+        IF candidate_host LIKE '[%]' OR candidate_host ~ '^[0-9.]+$' THEN
+            RETURN FALSE;
+        END IF;
+        parsed_ip := NULL;
+        host_is_ip := FALSE;
+    END;
+
+    IF NOT host_is_ip AND NOT site_host_is_valid(candidate_host) THEN
+        RETURN FALSE;
+    END IF;
+    IF candidate_scheme = 'http'
+       AND NOT (
+           candidate_host = 'localhost'
+           OR candidate_host LIKE '%.localhost'
+           OR (host_is_ip AND site_ip_allows_http(parsed_ip))
+       ) THEN
+        RETURN FALSE;
+    END IF;
+    IF candidate_path IS NOT NULL
+       AND (candidate_path = '/' OR NOT site_path_is_valid(candidate_path)) THEN
+        RETURN FALSE;
+    END IF;
+    RETURN TRUE;
+END
+$$;
+-- +goose StatementEnd
+
 -- Deployment creates a LOGIN role and grants it membership in this least-
 -- privilege runtime role. The migration login remains the schema owner.
 -- +goose StatementBegin
 DO $$
+DECLARE
+    runtime_role RECORD;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_runtime') THEN
+    SELECT * INTO runtime_role FROM pg_roles WHERE rolname = 'app_runtime';
+    IF NOT FOUND THEN
         CREATE ROLE app_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+            NOINHERIT NOREPLICATION NOBYPASSRLS;
+    ELSIF runtime_role.rolcanlogin
+       OR runtime_role.rolsuper
+       OR runtime_role.rolcreatedb
+       OR runtime_role.rolcreaterole
+       OR runtime_role.rolinherit
+       OR runtime_role.rolreplication
+       OR runtime_role.rolbypassrls THEN
+        ALTER ROLE app_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
             NOINHERIT NOREPLICATION NOBYPASSRLS;
     END IF;
 END
 $$;
 -- +goose StatementEnd
-
-ALTER ROLE app_runtime NOSUPERUSER NOCREATEDB NOCREATEROLE
-    NOINHERIT NOREPLICATION NOBYPASSRLS;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO app_runtime;
 
@@ -148,25 +348,26 @@ CREATE TABLE sites (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     network_id BIGINT NOT NULL REFERENCES networks(id) ON DELETE CASCADE ON UPDATE CASCADE,
     name VARCHAR(160) NOT NULL,
-    hostname VARCHAR(253) NOT NULL,
-    path_prefix VARCHAR(2048) NOT NULL DEFAULT '/',
+    url VARCHAR(2300) NOT NULL,
     is_primary BOOLEAN NOT NULL DEFAULT FALSE,
     status VARCHAR(30) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'inactive', 'archived')),
     default_locale VARCHAR(20) NOT NULL DEFAULT 'en',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT sites_path_normalized CHECK (
-        path_prefix LIKE '/%'
-        AND path_prefix NOT LIKE '%//%'
-        AND path_prefix NOT LIKE '%?%'
-        AND path_prefix NOT LIKE '%#%'
-        AND (path_prefix = '/' OR path_prefix NOT LIKE '%/')
-    ),
+    CONSTRAINT sites_url_valid CHECK (site_url_is_valid(url)),
+    CONSTRAINT sites_primary_active CHECK (NOT is_primary OR status = 'active'),
     CONSTRAINT sites_network_id_unique UNIQUE (network_id, id)
 );
-CREATE UNIQUE INDEX sites_address_unique
-    ON sites (LOWER(hostname) text_pattern_ops, path_prefix);
+CREATE UNIQUE INDEX sites_url_unique ON sites (url);
+CREATE INDEX sites_resolution_idx ON sites (
+    site_url_origin(url),
+    (LENGTH(site_url_path_prefix(url))) DESC,
+    site_url_path_prefix(url),
+    id
+);
+CREATE INDEX sites_host_search_idx
+    ON sites (LOWER(site_url_host(url)) text_pattern_ops, id);
 CREATE INDEX sites_name_search_idx ON sites (LOWER(name) text_pattern_ops, id);
 CREATE UNIQUE INDEX sites_one_primary_per_network ON sites (network_id) WHERE is_primary;
 CREATE INDEX sites_network_name_idx ON sites (network_id, name, id);
@@ -193,39 +394,57 @@ CREATE TABLE site_meta (
         value_kind, value_text, value_integer, value_decimal,
         value_boolean, value_timestamp, value_json
     )),
+    CONSTRAINT site_meta_url_alias_valid CHECK (
+        LEFT(meta_key, 15) <> 'hostname_alias.'
+        AND (
+            LEFT(meta_key, 10) <> 'url_alias.'
+            OR (
+                LENGTH(meta_key) > 10
+                AND value_kind = 'text'
+                AND site_url_is_valid(value_text)
+            )
+        )
+    ),
     CONSTRAINT site_meta_key_unique UNIQUE (site_id, meta_key)
 );
-CREATE INDEX site_meta_lookup_idx ON site_meta (network_id, site_id, meta_key);
-CREATE UNIQUE INDEX site_meta_hostname_alias_unique
-    ON site_meta (LOWER(value_text))
-    WHERE meta_key LIKE 'hostname_alias.%' AND value_kind = 'text';
+CREATE UNIQUE INDEX site_meta_url_alias_unique
+    ON site_meta (value_text)
+    WHERE LEFT(meta_key, 10) = 'url_alias.' AND value_kind = 'text';
+CREATE INDEX site_meta_url_alias_resolution_idx ON site_meta (
+    site_url_origin(value_text),
+    (LENGTH(site_url_path_prefix(value_text))) DESC,
+    site_url_path_prefix(value_text),
+    site_id
+)
+WHERE LEFT(meta_key, 10) = 'url_alias.' AND value_kind = 'text';
 CREATE TRIGGER site_meta_updated_at BEFORE UPDATE ON site_meta
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
 -- +goose StatementBegin
-CREATE FUNCTION reject_site_address_collision() RETURNS TRIGGER
+CREATE FUNCTION reject_site_url_collision() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 BEGIN
+    -- Cross-table uniqueness cannot be expressed as one PostgreSQL index.
+    -- Serialize changes for the same normalized address before checking the
+    -- other address authority so concurrent writes cannot create ambiguity.
     IF TG_TABLE_NAME = 'sites' THEN
+        PERFORM PG_ADVISORY_XACT_LOCK(HASHTEXTEXTENDED(NEW.url, 0));
         IF EXISTS (
             SELECT 1
             FROM site_meta
-            WHERE meta_key LIKE 'hostname_alias.%'
+            WHERE LEFT(meta_key, 10) = 'url_alias.'
               AND value_kind = 'text'
-              AND LOWER(value_text) = LOWER(NEW.hostname)
+              AND value_text = NEW.url
         ) THEN
-            RAISE EXCEPTION 'site hostname conflicts with a hostname alias'
+            RAISE EXCEPTION 'Site URL conflicts with a URL alias'
                 USING ERRCODE = 'unique_violation';
         END IF;
-    ELSIF NEW.meta_key LIKE 'hostname_alias.%' AND NEW.value_kind = 'text' THEN
-        IF NEW.value_text IS NULL OR NEW.value_text !~ '^[A-Za-z0-9.-]+$' THEN
-            RAISE EXCEPTION 'hostname alias is invalid'
-                USING ERRCODE = 'check_violation';
-        END IF;
+    ELSIF LEFT(NEW.meta_key, 10) = 'url_alias.' AND NEW.value_kind = 'text' THEN
+        PERFORM PG_ADVISORY_XACT_LOCK(HASHTEXTEXTENDED(NEW.value_text, 0));
         IF EXISTS (
-            SELECT 1 FROM sites WHERE LOWER(hostname) = LOWER(NEW.value_text)
+            SELECT 1 FROM sites WHERE url = NEW.value_text
         ) THEN
-            RAISE EXCEPTION 'hostname alias conflicts with a site hostname'
+            RAISE EXCEPTION 'URL alias conflicts with a Site URL'
                 USING ERRCODE = 'unique_violation';
         END IF;
     END IF;
@@ -233,18 +452,18 @@ BEGIN
 END;
 $$;
 -- +goose StatementEnd
-CREATE TRIGGER sites_address_collision
-    BEFORE INSERT OR UPDATE OF hostname ON sites
-    FOR EACH ROW EXECUTE FUNCTION reject_site_address_collision();
-CREATE TRIGGER site_meta_address_collision
+CREATE TRIGGER sites_url_collision
+    BEFORE INSERT OR UPDATE OF url ON sites
+    FOR EACH ROW EXECUTE FUNCTION reject_site_url_collision();
+CREATE TRIGGER site_meta_url_collision
     BEFORE INSERT OR UPDATE OF meta_key, value_kind, value_text ON site_meta
-    FOR EACH ROW EXECUTE FUNCTION reject_site_address_collision();
+    FOR EACH ROW EXECUTE FUNCTION reject_site_url_collision();
 
 -- 2. Global users and Network-owned user data.
 CREATE TABLE users (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
     email VARCHAR(255) NOT NULL,
-    phone VARCHAR(50),
+    phone VARCHAR(16),
     display_name VARCHAR(160) NOT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'inactive', 'blocked')),
@@ -253,11 +472,32 @@ CREATE TABLE users (
     is_platform_admin BOOLEAN NOT NULL DEFAULT FALSE,
     email_verified_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT users_phone_valid CHECK (
+        phone IS NULL OR phone ~ '^\+[1-9][0-9]{1,14}$'
+    )
 );
 CREATE UNIQUE INDEX users_email_unique ON users (LOWER(email));
+CREATE UNIQUE INDEX users_phone_unique ON users (phone) WHERE phone IS NOT NULL;
 CREATE TRIGGER users_updated_at BEFORE UPDATE ON users
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- +goose StatementBegin
+CREATE FUNCTION protect_users_platform_admin() RETURNS TRIGGER
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.is_platform_admin IS DISTINCT FROM OLD.is_platform_admin
+       AND NOT app_is_platform_admin() THEN
+        RAISE EXCEPTION 'only a Platform administrator may change is_platform_admin'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER users_platform_admin_guard
+    BEFORE UPDATE OF is_platform_admin ON users
+    FOR EACH ROW EXECUTE FUNCTION protect_users_platform_admin();
 
 CREATE TABLE user_session (
     id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
@@ -267,7 +507,11 @@ CREATE TABLE user_session (
     expires_at TIMESTAMPTZ NOT NULL,
     revoked_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT user_session_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$')
+    CONSTRAINT user_session_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT user_session_time_valid CHECK (
+        expires_at > created_at
+        AND (revoked_at IS NULL OR revoked_at >= created_at)
+    )
 );
 CREATE UNIQUE INDEX user_session_token_unique ON user_session (token_hash);
 CREATE INDEX user_session_user_active_idx
@@ -282,7 +526,7 @@ CREATE TABLE otp (
     channel_type VARCHAR(60) NOT NULL,
     recipient VARCHAR(255) NOT NULL,
     user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
-    target_hostname VARCHAR(253),
+    target_origin VARCHAR(267),
     code_hash VARCHAR(64) NOT NULL,
     code_challenge VARCHAR(43),
     attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
@@ -298,6 +542,10 @@ CREATE TABLE otp (
         OR network_id IS NOT NULL
     ),
     CONSTRAINT otp_code_hash_check CHECK (code_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT otp_time_valid CHECK (
+        expires_at > created_at
+        AND (consumed_at IS NULL OR consumed_at >= created_at)
+    ),
     CONSTRAINT otp_handoff_shape_check CHECK (
         (
             purpose = 'session_handoff'
@@ -305,7 +553,9 @@ CREATE TABLE otp (
             AND network_id IS NOT NULL
             AND site_id IS NOT NULL
             AND user_id IS NOT NULL
-            AND target_hostname IS NOT NULL
+            AND target_origin IS NOT NULL
+            AND target_origin = site_url_origin(target_origin)
+            AND site_url_is_valid(target_origin)
             AND code_challenge ~ '^[A-Za-z0-9_-]{43}$'
             AND max_attempts = 1
             AND expires_at > created_at
@@ -313,7 +563,7 @@ CREATE TABLE otp (
         )
         OR (
             purpose <> 'session_handoff'
-            AND target_hostname IS NULL
+            AND target_origin IS NULL
             AND code_challenge IS NULL
         )
     )
@@ -602,7 +852,6 @@ CREATE TABLE field_meta (
     )),
     CONSTRAINT field_meta_key_unique UNIQUE (field_id, meta_key)
 );
-CREATE INDEX field_meta_lookup_idx ON field_meta (network_id, field_id, meta_key);
 CREATE TRIGGER field_meta_updated_at BEFORE UPDATE ON field_meta
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -677,6 +926,12 @@ CREATE TABLE post (
     CONSTRAINT post_author_fk FOREIGN KEY (network_id, author_user_id)
         REFERENCES user_data(network_id, membership_user_id) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT post_site_slug_unique UNIQUE (site_id, slug),
+    CONSTRAINT post_excerpt_bounded CHECK (
+        excerpt IS NULL OR CHAR_LENGTH(excerpt) <= 1000
+    ),
+    CONSTRAINT post_body_markdown_bounded CHECK (
+        CHAR_LENGTH(body_markdown) <= 32768
+    ),
     CONSTRAINT post_id_network_site_unique UNIQUE (id, network_id, site_id),
     CONSTRAINT post_id_network_unique UNIQUE (id, network_id),
     CONSTRAINT post_parent_fk FOREIGN KEY (parent_post_id, network_id, site_id)
@@ -712,7 +967,6 @@ CREATE TABLE post_meta (
     )),
     CONSTRAINT post_meta_key_unique UNIQUE (post_id, meta_key)
 );
-CREATE INDEX post_meta_lookup_idx ON post_meta (network_id, site_id, post_id, meta_key);
 CREATE TRIGGER post_meta_updated_at BEFORE UPDATE ON post_meta
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -783,7 +1037,6 @@ CREATE TABLE term_meta (
     )),
     CONSTRAINT term_meta_key_unique UNIQUE (term_id, meta_key)
 );
-CREATE INDEX term_meta_lookup_idx ON term_meta (network_id, term_id, meta_key);
 CREATE TRIGGER term_meta_updated_at BEFORE UPDATE ON term_meta
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -800,8 +1053,6 @@ CREATE TABLE term_relationship (
 );
 CREATE INDEX term_relationship_post_idx
     ON term_relationship (network_id, post_id, term_id);
-CREATE INDEX term_relationship_term_idx
-    ON term_relationship (network_id, term_id, post_id);
 
 -- 6. Scoped settings.
 CREATE TABLE setting (
@@ -904,7 +1155,6 @@ CREATE TABLE form_meta (
     )),
     CONSTRAINT form_meta_key_unique UNIQUE (form_id, meta_key)
 );
-CREATE INDEX form_meta_lookup_idx ON form_meta (network_id, site_id, form_id, meta_key);
 CREATE TRIGGER form_meta_updated_at BEFORE UPDATE ON form_meta
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -983,12 +1233,20 @@ ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY users_read ON users FOR SELECT
     USING (
         app_is_platform_admin()
-        OR app_is_auth_broker()
-        OR is_platform_admin
+        OR app_is_authentication()
         OR app_user_matches(id)
+        OR EXISTS (
+            SELECT 1
+            FROM user_session AS matched_session
+            WHERE matched_session.user_id = users.id
+              AND app_session_token_matches(matched_session.token_hash)
+              AND matched_session.expires_at > NOW()
+              AND matched_session.revoked_at IS NULL
+        )
         OR EXISTS (
             SELECT 1 FROM user_data
             WHERE user_data.membership_user_id = users.id
+              AND user_data.status = 'active'
               AND app_network_matches(user_data.network_id)
         )
     );
@@ -1034,12 +1292,12 @@ ALTER TABLE otp ENABLE ROW LEVEL SECURITY;
 CREATE POLICY otp_access ON otp FOR ALL
     USING (
         app_is_platform_admin()
-        OR app_is_auth_broker()
+        OR app_is_authentication()
         OR (network_id IS NOT NULL AND app_network_matches(network_id))
     )
     WITH CHECK (
         app_is_platform_admin()
-        OR app_is_auth_broker()
+        OR app_is_authentication()
         OR (network_id IS NOT NULL AND app_network_matches(network_id))
     );
 
@@ -1183,13 +1441,14 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 
--- Host resolution is available before tenant context exists. Primary addresses
--- live on sites; optional aliases live once in site_meta.
+-- URL resolution is available before tenant context exists. Primary URLs live
+-- on sites; optional full canonical URL aliases live once in site_meta.
 CREATE VIEW active_site_resolution
 WITH (security_barrier = TRUE)
 AS
-SELECT LOWER(site.hostname) AS hostname,
-       site.path_prefix,
+SELECT site.url,
+       site_url_origin(site.url) AS origin,
+       site_url_path_prefix(site.url) AS path_prefix,
        site.network_id::TEXT AS network_id,
        site.id::TEXT AS site_id,
        network.name AS network_name,
@@ -1199,8 +1458,9 @@ FROM sites AS site
 JOIN networks AS network ON network.id = site.network_id
 WHERE site.status = 'active' AND network.status = 'active'
 UNION ALL
-SELECT LOWER(alias.value_text) AS hostname,
-       site.path_prefix,
+SELECT alias.value_text AS url,
+       site_url_origin(alias.value_text) AS origin,
+       site_url_path_prefix(alias.value_text) AS path_prefix,
        site.network_id::TEXT AS network_id,
        site.id::TEXT AS site_id,
        network.name AS network_name,
@@ -1209,7 +1469,7 @@ SELECT LOWER(alias.value_text) AS hostname,
 FROM site_meta AS alias
 JOIN sites AS site ON site.id = alias.site_id AND site.network_id = alias.network_id
 JOIN networks AS network ON network.id = site.network_id
-WHERE alias.meta_key LIKE 'hostname_alias.%'
+WHERE LEFT(alias.meta_key, 10) = 'url_alias.'
   AND alias.value_kind = 'text'
   AND site.status = 'active'
   AND network.status = 'active';

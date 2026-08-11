@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
+	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
 	"github.com/alumnicommons/platform/services/api/internal/core/pagination"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
@@ -30,7 +31,7 @@ func Register(app *fiber.App, repository *Repository) {
 	})
 	app.Post("/api/v1/posts", auth.RequireNetworkAdmin, func(c fiber.Ctx) error {
 		var input CreateInput
-		if err := c.Bind().Body(&input); err != nil {
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_request", "message": "The request body is invalid."}})
 		}
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
@@ -38,7 +39,7 @@ func Register(app *fiber.App, repository *Repository) {
 		item, err := repository.Create(c.Context(), tenant, user.ID, input)
 		if err != nil {
 			if errors.Is(err, ErrInvalidInput) {
-				return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_input", "message": err.Error()}})
+				return c.Status(400).JSON(fiber.Map{"error": fiber.Map{"code": "invalid_input", "message": "Check the post details and try again."}})
 			}
 			var databaseError *pgconn.PgError
 			if errors.As(err, &databaseError) && databaseError.Code == "23505" {

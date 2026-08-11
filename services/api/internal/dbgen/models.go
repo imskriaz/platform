@@ -58,7 +58,8 @@ func (ns NullMetaValueKind) Value() (driver.Value, error) {
 }
 
 type ActiveSiteResolution struct {
-	Hostname    string `db:"hostname" json:"hostname"`
+	Url         string `db:"url" json:"url"`
+	Origin      string `db:"origin" json:"origin"`
 	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
 	NetworkID   string `db:"network_id" json:"network_id"`
 	SiteID      string `db:"site_id" json:"site_id"`
@@ -272,21 +273,21 @@ type NotificationMetum struct {
 }
 
 type Otp struct {
-	ID             int64              `db:"id" json:"id"`
-	NetworkID      *int64             `db:"network_id" json:"network_id"`
-	SiteID         *int64             `db:"site_id" json:"site_id"`
-	Purpose        string             `db:"purpose" json:"purpose"`
-	ChannelType    string             `db:"channel_type" json:"channel_type"`
-	Recipient      string             `db:"recipient" json:"recipient"`
-	UserID         *int64             `db:"user_id" json:"user_id"`
-	TargetHostname *string            `db:"target_hostname" json:"target_hostname"`
-	CodeHash       string             `db:"code_hash" json:"code_hash"`
-	CodeChallenge  *string            `db:"code_challenge" json:"code_challenge"`
-	Attempts       int32              `db:"attempts" json:"attempts"`
-	MaxAttempts    int32              `db:"max_attempts" json:"max_attempts"`
-	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
-	ConsumedAt     pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
-	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	ID            int64              `db:"id" json:"id"`
+	NetworkID     *int64             `db:"network_id" json:"network_id"`
+	SiteID        *int64             `db:"site_id" json:"site_id"`
+	Purpose       string             `db:"purpose" json:"purpose"`
+	ChannelType   string             `db:"channel_type" json:"channel_type"`
+	Recipient     string             `db:"recipient" json:"recipient"`
+	UserID        *int64             `db:"user_id" json:"user_id"`
+	TargetOrigin  *string            `db:"target_origin" json:"target_origin"`
+	CodeHash      string             `db:"code_hash" json:"code_hash"`
+	CodeChallenge *string            `db:"code_challenge" json:"code_challenge"`
+	Attempts      int32              `db:"attempts" json:"attempts"`
+	MaxAttempts   int32              `db:"max_attempts" json:"max_attempts"`
+	ExpiresAt     pgtype.Timestamptz `db:"expires_at" json:"expires_at"`
+	ConsumedAt    pgtype.Timestamptz `db:"consumed_at" json:"consumed_at"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 }
 
 type Package struct {
@@ -367,8 +368,7 @@ type Site struct {
 	ID            int64              `db:"id" json:"id"`
 	NetworkID     int64              `db:"network_id" json:"network_id"`
 	Name          string             `db:"name" json:"name"`
-	Hostname      string             `db:"hostname" json:"hostname"`
-	PathPrefix    string             `db:"path_prefix" json:"path_prefix"`
+	Url           string             `db:"url" json:"url"`
 	IsPrimary     bool               `db:"is_primary" json:"is_primary"`
 	Status        string             `db:"status" json:"status"`
 	DefaultLocale string             `db:"default_locale" json:"default_locale"`

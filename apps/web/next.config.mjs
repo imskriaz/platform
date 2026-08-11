@@ -19,7 +19,7 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: '/:sitePath*/auth/callback',
+        source: '/:sitePath*/login',
         headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
       },
     ];

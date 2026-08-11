@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -15,14 +14,20 @@ type repository struct {
 	pool *pgxpool.Pool
 }
 
-func (r repository) transaction(ctx context.Context, tenant tenancy.TenantContext) (pgx.Tx, error) {
-	return r.transactionWithBroker(ctx, tenant, false)
+func rollbackTransaction(tx pgx.Tx) {
+	rollbackCtx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = tx.Rollback(rollbackCtx)
 }
 
-func (r repository) transactionWithBroker(
+func (r repository) transaction(ctx context.Context, tenant tenancy.TenantContext) (pgx.Tx, error) {
+	return r.transactionWithAuthentication(ctx, tenant, false)
+}
+
+func (r repository) transactionWithAuthentication(
 	ctx context.Context,
 	tenant tenancy.TenantContext,
-	authBroker bool,
+	authentication bool,
 ) (pgx.Tx, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -30,16 +35,16 @@ func (r repository) transactionWithBroker(
 	}
 	tenant.UserID = ""
 	if err := tenancy.SetTransactionContext(ctx, tx, tenant, false); err != nil {
-		_ = tx.Rollback(ctx)
+		rollbackTransaction(tx)
 		return nil, err
 	}
 	if _, err := tx.Exec(
 		ctx,
-		`SELECT set_config('app.is_auth_broker', $1, true)`,
-		fmt.Sprintf("%t", authBroker),
+		`SELECT set_config('app.is_authentication', $1, true)`,
+		fmt.Sprintf("%t", authentication),
 	); err != nil {
-		_ = tx.Rollback(ctx)
-		return nil, fmt.Errorf("set authentication broker transaction context: %w", err)
+		rollbackTransaction(tx)
+		return nil, fmt.Errorf("set authentication transaction context: %w", err)
 	}
 	return tx, nil
 }
@@ -49,7 +54,6 @@ func (r repository) userByEmail(
 	tx pgx.Tx,
 	tenant tenancy.TenantContext,
 	email string,
-	global bool,
 ) (User, error) {
 	var user User
 	err := tx.QueryRow(ctx, `
@@ -63,11 +67,7 @@ func (r repository) userByEmail(
 		 AND membership.record_type = 'membership'
 		 AND membership.status = 'active'
 		WHERE LOWER(users.email) = LOWER($1) AND users.status = 'active'
-		  AND (
-		      $3::BOOLEAN
-		      OR users.is_platform_admin
-		      OR membership.id IS NOT NULL
-		  )`, email, tenant.NetworkID, global).Scan(
+		  AND (users.is_platform_admin OR membership.id IS NOT NULL)`, email, tenant.NetworkID).Scan(
 		&user.ID, &user.Email, &user.DisplayName, &user.PlatformAdmin,
 		&user.NetworkRole, &user.NetworkMember,
 	)
@@ -75,6 +75,19 @@ func (r repository) userByEmail(
 }
 
 func (r repository) storeOTP(ctx context.Context, tx pgx.Tx, tenant tenancy.TenantContext, recipient, hash string, expiresAt time.Time) error {
+	normalizedRecipient := NormalizeEmail(recipient)
+	if err := lockChallengeRequests(ctx, tx, tenant, "login", "email", normalizedRecipient); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM otp
+		WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+		  AND purpose = 'login' AND channel_type = 'email'
+		  AND LOWER(recipient) = LOWER($3)
+		  AND created_at <= NOW() - ($4 * INTERVAL '1 second')`,
+		tenant.NetworkID, tenant.SiteID, recipient, int(otpRequestWindow.Seconds())); err != nil {
+		return err
+	}
 	var throttled bool
 	if err := tx.QueryRow(ctx, `
 		SELECT EXISTS (
@@ -123,12 +136,31 @@ func (r repository) storeOTP(ctx context.Context, tx pgx.Tx, tenant tenancy.Tena
 	return err
 }
 
+func lockChallengeRequests(
+	ctx context.Context,
+	tx pgx.Tx,
+	tenant tenancy.TenantContext,
+	purpose string,
+	channel string,
+	recipient string,
+) error {
+	lockKey := fmt.Sprintf(
+		"%d:%s%d:%s%d:%s%d:%s%d:%s",
+		len(tenant.NetworkID), tenant.NetworkID,
+		len(tenant.SiteID), tenant.SiteID,
+		len(purpose), purpose,
+		len(channel), channel,
+		len(recipient), recipient,
+	)
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockKey)
+	return err
+}
+
 func (r repository) verifyState(
 	ctx context.Context,
 	tx pgx.Tx,
 	tenant tenancy.TenantContext,
 	email string,
-	global bool,
 ) (User, string, string, time.Time, int, int, error) {
 	var user User
 	var challengeID string
@@ -159,12 +191,8 @@ func (r repository) verifyState(
 			FOR UPDATE
 		) AS challenge ON TRUE
 		WHERE LOWER(users.email) = LOWER($1) AND users.status = 'active'
-		  AND (
-		      $4::BOOLEAN
-		      OR users.is_platform_admin
-		      OR membership.id IS NOT NULL
-		  )`,
-		email, tenant.NetworkID, tenant.SiteID, global).Scan(
+		  AND (users.is_platform_admin OR membership.id IS NOT NULL)`,
+		email, tenant.NetworkID, tenant.SiteID).Scan(
 		&user.ID, &user.Email, &user.DisplayName, &user.PlatformAdmin,
 		&user.NetworkRole, &user.NetworkMember,
 		&challengeID, &hash, &expires, &attempts, &maxAttempts,
@@ -208,7 +236,7 @@ func (r repository) sessionByHash(ctx context.Context, tenant tenancy.TenantCont
 	if err != nil {
 		return User{}, time.Time{}, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackTransaction(tx)
 	if _, err := tx.Exec(ctx, `SELECT set_config('app.session_token_hash', $1, true)`, tokenHash); err != nil {
 		return User{}, time.Time{}, err
 	}
@@ -244,18 +272,15 @@ func (r repository) revoke(ctx context.Context, tenant tenancy.TenantContext, to
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackTransaction(tx)
 	if _, err := tx.Exec(ctx, `SELECT set_config('app.session_token_hash', $1, true)`, tokenHash); err != nil {
 		return err
 	}
-	command, err := tx.Exec(ctx, `
+	_, err = tx.Exec(ctx, `
 		UPDATE user_session SET revoked_at = NOW()
 		WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash)
 	if err != nil {
 		return err
-	}
-	if command.RowsAffected() == 0 {
-		return errors.New("session not found")
 	}
 	return tx.Commit(ctx)
 }

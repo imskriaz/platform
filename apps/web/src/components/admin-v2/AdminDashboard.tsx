@@ -16,7 +16,7 @@ export function AdminDashboard() {
   if (dashboard.error) {
     return (
       <main id="admin-main" className="p-5 sm:p-6">
-        <ErrorState title="Dashboard unavailable" error={dashboard.error} onRetry={() => dashboard.refetch()} />
+        <ErrorState title="Dashboard unavailable" onRetry={() => dashboard.refetch()} />
       </main>
     );
   }

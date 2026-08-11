@@ -33,15 +33,6 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
-  /auth/browser/config:
-    get:
-      operationId: getBrowserAuthConfig
-      responses:
-        '200':
-          description: Server-derived browser authentication broker configuration for the resolved Site.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/BrowserAuthConfig'}
   /auth/browser/start:
     post:
       operationId: startBrowserAuth
@@ -59,28 +50,24 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /auth/browser/authorize:
-    get:
+    post:
       operationId: authorizeBrowserAuth
-      parameters:
-        - name: target_url
-          in: query
-          required: true
-          schema: {type: string, format: uri, maxLength: 2300}
-        - name: state
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
-        - name: code_challenge
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      security: [{sessionCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BrowserAuthAuthorize'}
       responses:
-        '303':
-          description: Redirects to broker login or to the exact target Site `/auth/callback` with a one-time handoff code and state.
-          headers:
-            Location: {schema: {type: string, format: uri}}
+        '200':
+          description: A source-session-authorized redirect URL on the target Site `/login`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BrowserAuthAuthorizeResult'}
         '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /auth/browser/exchange:
     post:
@@ -174,7 +161,9 @@ paths:
     get:
       operationId: listPosts
       parameters:
-        - {$ref: '#/components/parameters/Limit'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
         - {$ref: '#/components/parameters/Offset'}
       responses:
         '200':
@@ -322,6 +311,9 @@ paths:
         - {$ref: '#/components/parameters/Limit'}
         - {$ref: '#/components/parameters/Offset'}
         - {$ref: '#/components/parameters/Search'}
+        - name: network_id
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
         '200':
           description: Bounded platform site list.
@@ -451,15 +443,14 @@ components:
             message: {type: string}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, hostname, path_prefix, scope, surface]
+      required: [network_id, network_name, site_id, site_name, url, scope, surface]
       properties:
         network_id: {type: string}
         network_name: {type: string}
         site_id: {type: string}
         site_name: {type: string}
         user_id: {type: string}
-        hostname: {type: string}
-        path_prefix: {type: string}
+        url: {type: string, format: uri, maxLength: 2300}
         scope: {type: string}
         surface: {type: string, enum: [member, website]}
     AuthUser:
@@ -474,6 +465,7 @@ components:
         network_member: {type: boolean}
     OtpRequest:
       type: object
+      additionalProperties: false
       required: [email]
       properties:
         email: {type: string, format: email}
@@ -486,29 +478,40 @@ components:
         dev_code: {type: string, pattern: '^[0-9]{6}$'}
     OtpVerify:
       type: object
+      additionalProperties: false
       required: [email, code, client_type]
       properties:
         email: {type: string, format: email}
         code: {type: string, pattern: '^[0-9]{6}$'}
         client_type: {type: string, enum: [web, mobile]}
-    BrowserAuthConfig:
-      type: object
-      required: [broker_origin, is_broker]
-      properties:
-        broker_origin: {type: string, format: uri}
-        is_broker: {type: boolean}
     BrowserAuthStart:
       type: object
-      required: [return_path]
+      additionalProperties: false
+      required: [source_url, return_path]
       properties:
-        return_path: {type: string, maxLength: 2048, description: Safe local path on the initiating Site.}
+        source_url: {type: string, format: uri, maxLength: 2300, description: Exact active Site URL holding the current browser session.}
+        return_path: {type: string, maxLength: 2048, description: Safe local path on the target Site.}
     BrowserAuthStartResult:
       type: object
       required: [authorization_url]
       properties:
         authorization_url: {type: string, format: uri}
+    BrowserAuthAuthorize:
+      type: object
+      additionalProperties: false
+      required: [target_url, state, code_challenge]
+      properties:
+        target_url: {type: string, format: uri, maxLength: 2300}
+        state: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        code_challenge: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    BrowserAuthAuthorizeResult:
+      type: object
+      required: [redirect_url]
+      properties:
+        redirect_url: {type: string, format: uri}
     BrowserAuthExchange:
       type: object
+      additionalProperties: false
       required: [code, state]
       properties:
         code: {type: string, pattern: '^[1-9][0-9]*\\.[A-Za-z0-9_-]{43}$'}
@@ -528,11 +531,10 @@ components:
         expires_at: {type: string, format: date-time}
     User:
       type: object
-      required: [id, network_id, email, display_name, member_slug, role, status]
+      required: [id, network_id, display_name, member_slug, role, status]
       properties:
         id: {type: string}
         network_id: {type: string}
-        email: {type: string, format: email}
         display_name: {type: string}
         member_slug: {type: string}
         role: {type: string}
@@ -550,8 +552,7 @@ components:
         id: {type: string}
         name: {type: string}
         primary_site_name: {type: string}
-        hostname: {type: string}
-        path_prefix: {type: string}
+        url: {type: string, format: uri, maxLength: 2300}
     NetworkAccessPage:
       type: object
       required: [items, page]
@@ -594,11 +595,11 @@ components:
         id: {type: string}
         network_id: {type: string}
         site_id: {type: string}
-        post_type: {type: string}
-        title: {type: string}
-        slug: {type: string}
-        excerpt: {type: string}
-        body_markdown: {type: string}
+        post_type: {type: string, maxLength: 60}
+        title: {type: string, maxLength: 300}
+        slug: {type: string, maxLength: 180}
+        excerpt: {type: string, maxLength: 1000}
+        body_markdown: {type: string, maxLength: 32768}
         status: {type: string}
         published_at: {type: string, format: date-time}
         created_at: {type: string, format: date-time}
@@ -611,13 +612,14 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     CreatePost:
       type: object
+      additionalProperties: false
       required: [post_type, title, slug, body_markdown]
       properties:
-        post_type: {type: string}
-        title: {type: string}
-        slug: {type: string}
-        excerpt: {type: string}
-        body_markdown: {type: string}
+        post_type: {type: string, maxLength: 60}
+        title: {type: string, maxLength: 300}
+        slug: {type: string, maxLength: 180}
+        excerpt: {type: string, maxLength: 1000}
+        body_markdown: {type: string, maxLength: 32768}
     Package:
       type: object
       required: [id, scope_type, package_key, package_type, status]
@@ -658,7 +660,7 @@ components:
         platform_url:
           type: [string, 'null']
           format: uri
-          description: Canonical platform and browser authentication broker origin.
+          description: Canonical Platform landing and navigation URL.
     UpdatePlatformSettings:
       type: object
       additionalProperties: false
@@ -668,7 +670,7 @@ components:
           type: string
           format: uri
           maxLength: 2300
-          description: Root HTTPS URL; HTTP is accepted only for localhost development.
+          description: Root HTTPS URL; HTTP is accepted for localhost and non-global development IPs.
     PageInfo:
       type: object
       required: [limit, offset, total]
@@ -687,22 +689,20 @@ components:
         default_timezone: {type: string}
         primary_site_id: {type: string}
         primary_site_name: {type: string}
-        primary_hostname: {type: string}
-        primary_path_prefix: {type: string}
+        primary_url: {type: string, format: uri, maxLength: 2300}
         site_count: {type: integer, format: int64}
         active_user_count: {type: integer, format: int64}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
     PlatformSite:
       type: object
-      required: [id, network_id, network_name, name, hostname, path_prefix, primary, status, default_locale, created_at, updated_at]
+      required: [id, network_id, network_name, name, url, primary, status, default_locale, created_at, updated_at]
       properties:
         id: {type: string}
         network_id: {type: string}
         network_name: {type: string}
         name: {type: string}
-        hostname: {type: string}
-        path_prefix: {type: string}
+        url: {type: string, format: uri, maxLength: 2300}
         primary: {type: boolean}
         status: {type: string}
         default_locale: {type: string}
@@ -722,6 +722,7 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     CreateNetwork:
       type: object
+      additionalProperties: false
       required: [name, default_locale, default_timezone]
       properties:
         name: {type: string}
@@ -729,29 +730,29 @@ components:
         default_timezone: {type: string}
     CreateSite:
       type: object
-      required: [network_id, name, hostname, path_prefix, default_locale, primary]
+      additionalProperties: false
+      required: [network_id, name, url, default_locale, primary]
       properties:
         network_id: {type: string}
         name: {type: string}
-        hostname: {type: string}
-        path_prefix: {type: string}
+        url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
         default_locale: {type: string}
         primary: {type: boolean}
     UpdateSite:
       type: object
-      required: [network_id, name, hostname, path_prefix, status, default_locale]
+      additionalProperties: false
+      required: [name, url, status, default_locale]
       properties:
-        network_id: {type: string}
         name: {type: string}
-        hostname: {type: string}
-        path_prefix: {type: string}
+        url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
         status: {type: string}
         default_locale: {type: string}
     PrimarySite:
       type: object
+      additionalProperties: false
       required: [site_id]
       properties:
-        site_id: {type: string}
+        site_id: {type: string, pattern: '^[1-9][0-9]*$'}
     Resource:
       type: object
       required: [id]
@@ -865,6 +866,7 @@ components:
             has_more: {type: boolean}
     DatabaseQueryInput:
       type: object
+      additionalProperties: false
       required: [sql]
       properties:
         sql: {type: string, maxLength: 102400}
@@ -874,7 +876,7 @@ components:
       properties:
         columns: {type: array, items: {type: string}}
         rows: {type: array, items: {type: object, additionalProperties: true}}
-        row_count: {type: integer}
+        row_count: {type: integer, format: int64}
         command: {type: string}
         duration_ms: {type: integer, format: int64}
         truncated: {type: boolean}

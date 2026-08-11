@@ -28,7 +28,7 @@ export function AdminEntry({ destination = 'dashboard' }: { destination?: AdminD
   if (context.error || !context.data) {
     return (
       <div className="p-8">
-        <ErrorState title="Administration unavailable" error={context.error} onRetry={() => context.refetch()} />
+        <ErrorState title="Administration unavailable" onRetry={() => context.refetch()} />
       </div>
     );
   }

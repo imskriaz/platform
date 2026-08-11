@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,7 +56,6 @@ func main() {
 		TrustProxy:   true,
 		TrustProxyConfig: fiber.TrustProxyConfig{
 			Loopback: true,
-			Private:  true,
 		},
 	})
 	app.Use(recover.New(), requestid.New(requestid.Config{Header: "X-Request-ID"}), observability.FiberMiddleware("alumnicommons-api/http"), logger.New(), tenancy.DatabaseCORS(pool))
@@ -62,7 +63,9 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ok", "service": "platform-api"})
 	})
 	app.Get("/ready", func(c fiber.Ctx) error {
-		if err := pool.Ping(c.Context()); err != nil {
+		readyCtx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
+		defer cancel()
+		if err := pool.Ping(readyCtx); err != nil {
 			return c.Status(503).JSON(fiber.Map{"status": "not_ready"})
 		}
 		return c.JSON(fiber.Map{"status": "ready"})
@@ -73,7 +76,6 @@ func main() {
 		pool,
 		os.Getenv("AUTH_OTP_DEV_ECHO") == "true",
 		os.Getenv("AUTH_OTP_PEPPER"),
-		settingsService,
 	)
 	if err != nil {
 		log.Fatalf("configure authentication: %v", err)
@@ -117,16 +119,48 @@ func main() {
 }
 
 func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
-	if databaseURL == "" {
-		return nil, errors.New("DATABASE_URL is required")
-	}
-	pool, err := pgxpool.New(ctx, databaseURL)
+	config, err := databasePoolConfig(databaseURL)
 	if err != nil {
 		return nil, err
 	}
-	if err := pool.Ping(ctx); err != nil {
+	connectCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.NewWithConfig(connectCtx, config)
+	if err != nil {
+		return nil, err
+	}
+	if err := pool.Ping(connectCtx); err != nil {
 		pool.Close()
 		return nil, err
 	}
 	return pool, nil
+}
+
+func databasePoolConfig(databaseURL string) (*pgxpool.Config, error) {
+	if databaseURL == "" {
+		return nil, errors.New("DATABASE_URL is required")
+	}
+	config, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	if !poolMaxConnsExplicit(databaseURL) {
+		config.MaxConns = 8
+	}
+	return config, nil
+}
+
+func poolMaxConnsExplicit(databaseURL string) bool {
+	if parsed, err := url.Parse(databaseURL); err == nil && parsed.Scheme != "" {
+		if _, present := parsed.Query()["pool_max_conns"]; present {
+			return true
+		}
+	}
+	for _, field := range strings.Fields(databaseURL) {
+		key, _, found := strings.Cut(field, "=")
+		if found && key == "pool_max_conns" {
+			return true
+		}
+	}
+	return false
 }

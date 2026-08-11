@@ -33,8 +33,36 @@ export function PlatformSettingsWorkspace() {
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
+    const confirmInternalNavigation = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
+      if (!anchor || anchor.download || anchor.target === '_blank') {
+        return;
+      }
+      const destination = new URL(anchor.href, window.location.href);
+      if (destination.origin !== window.location.origin) {
+        return;
+      }
+      if (!window.confirm('Discard unsaved Platform URL changes?')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
     window.addEventListener('beforeunload', warnBeforeLeaving);
-    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+    document.addEventListener('click', confirmInternalNavigation, true);
+    return () => {
+      window.removeEventListener('beforeunload', warnBeforeLeaving);
+      document.removeEventListener('click', confirmInternalNavigation, true);
+    };
   }, [dirty]);
 
   if (settings.isLoading) {
@@ -71,7 +99,6 @@ export function PlatformSettingsWorkspace() {
         <div className="max-w-2xl">
           <ErrorState
             title="Settings unavailable"
-            error={settings.error}
             onRetry={() => settings.refetch()}
           />
         </div>
@@ -192,7 +219,7 @@ export function PlatformSettingsWorkspace() {
 
           {updateSettings.error && !savePermissionDenied && !conflict && (
             <p className="mt-4 border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">
-              <strong>Could not save settings.</strong> {updateSettings.error.message}
+              <strong>Could not save settings.</strong> Check the URL and try again.
             </p>
           )}
 

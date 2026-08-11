@@ -16,59 +16,76 @@ func TestRequestOriginUsesRequestSchemeAndHost(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		url        string
-		origin     string
-		tenantHost string
-		want       string
+		name           string
+		url            string
+		origin         string
+		tenantURL      string
+		forwardedProto string
+		want           string
 	}{
 		{name: "local request scheme", url: "http://localhost/", want: "http://localhost"},
 		{
-			name:   "validated public browser origin behind TLS terminator",
-			url:    "http://myn.atebd.com/",
-			origin: "https://myn.atebd.com",
-			want:   "https://myn.atebd.com",
+			name:           "validated public browser origin behind TLS terminator",
+			url:            "https://myn.atebd.com/",
+			origin:         "https://myn.atebd.com",
+			forwardedProto: "https",
+			want:           "https://myn.atebd.com",
 		},
 		{
-			name:   "cross-host origin rejected",
-			url:    "http://myn.atebd.com/",
-			origin: "https://attacker.example",
-			want:   "",
+			name:           "cross-host origin rejected",
+			url:            "https://myn.atebd.com/",
+			origin:         "https://attacker.example",
+			forwardedProto: "https",
+			want:           "",
 		},
 		{
-			name:   "insecure public origin rejected",
-			url:    "http://myn.atebd.com/",
-			origin: "http://myn.atebd.com",
-			want:   "",
+			name:           "insecure public origin rejected",
+			url:            "https://myn.atebd.com/",
+			origin:         "http://myn.atebd.com",
+			forwardedProto: "https",
+			want:           "",
 		},
 		{
-			name:       "origin mismatched with resolved tenant rejected",
-			url:        "http://myn.atebd.com/",
-			origin:     "https://myn.atebd.com",
-			tenantHost: "new.atebd.com",
-			want:       "",
+			name:           "origin mismatched with resolved tenant rejected",
+			url:            "https://myn.atebd.com/",
+			origin:         "https://myn.atebd.com",
+			tenantURL:      "https://new.atebd.com",
+			forwardedProto: "https",
+			want:           "",
 		},
 		{
-			name:   "alternate port rejected when request authority differs",
-			url:    "http://myn.atebd.com/",
-			origin: "https://myn.atebd.com:8443",
-			want:   "",
+			name:           "alternate port rejected when request authority differs",
+			url:            "https://myn.atebd.com/",
+			origin:         "https://myn.atebd.com:8443",
+			forwardedProto: "https",
+			want:           "",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			app := fiber.New()
+			app := fiber.New(fiber.Config{
+				TrustProxy:       true,
+				TrustProxyConfig: fiber.TrustProxyConfig{Proxies: []string{"0.0.0.0"}},
+			})
 			app.Get("/", func(c fiber.Ctx) error {
-				tenantHost := test.tenantHost
-				if tenantHost == "" {
-					tenantHost = tenancy.NormalizeHost(c.Hostname())
+				tenantURL := test.tenantURL
+				if tenantURL == "" {
+					tenantURL = test.url
+				}
+				address, err := tenancy.ParseAbsoluteSiteURL(tenantURL)
+				if err != nil {
+					return err
 				}
 				c.Locals(tenancy.LocalKey, tenancy.TenantContext{
-					NetworkID: "2", SiteID: "21", Hostname: tenantHost, PathPrefix: "/",
+					NetworkID: "2", SiteID: "21", URL: address.URL,
+					Origin: address.Origin, PathPrefix: address.PathPrefix,
 				})
 				return c.SendString(requestOrigin(c))
 			})
 			request := httptest.NewRequest(http.MethodGet, test.url, nil)
+			if test.forwardedProto != "" {
+				request.Header.Set(fiber.HeaderXForwardedProto, test.forwardedProto)
+			}
 			if test.origin != "" {
 				request.Header.Set(fiber.HeaderOrigin, test.origin)
 			}
@@ -142,5 +159,22 @@ func TestBrowserCookiesUseCanonicalHostSecurity(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestBrowserThrottleErrorIsRetryable(t *testing.T) {
+	t.Parallel()
+	app := fiber.New()
+	app.Get("/", func(c fiber.Ctx) error { return browserAuthError(c, ErrBrowserFlowThrottled) })
+	response, err := app.Test(httptest.NewRequest(http.MethodGet, "http://localhost/", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != fiber.StatusTooManyRequests {
+		t.Fatalf("status = %d, want %d", response.StatusCode, fiber.StatusTooManyRequests)
+	}
+	if response.Header.Get(fiber.HeaderRetryAfter) != "60" {
+		t.Fatalf("Retry-After = %q, want 60", response.Header.Get(fiber.HeaderRetryAfter))
 	}
 }

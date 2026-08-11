@@ -36,22 +36,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/browser/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBrowserAuthConfig"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/browser/start": {
         parameters: {
             query?: never;
@@ -75,9 +59,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["authorizeBrowserAuth"];
+        get?: never;
         put?: never;
-        post?: never;
+        post: operations["authorizeBrowserAuth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -408,8 +392,8 @@ export interface components {
             site_id: string;
             site_name: string;
             user_id?: string;
-            hostname: string;
-            path_prefix: string;
+            /** Format: uri */
+            url: string;
             scope: string;
             /** @enum {string} */
             surface: "member" | "website";
@@ -440,18 +424,28 @@ export interface components {
             /** @enum {string} */
             client_type: "web" | "mobile";
         };
-        BrowserAuthConfig: {
-            /** Format: uri */
-            broker_origin: string;
-            is_broker: boolean;
-        };
         BrowserAuthStart: {
-            /** @description Safe local path on the initiating Site. */
+            /**
+             * Format: uri
+             * @description Exact active Site URL holding the current browser session.
+             */
+            source_url: string;
+            /** @description Safe local path on the target Site. */
             return_path: string;
         };
         BrowserAuthStartResult: {
             /** Format: uri */
             authorization_url: string;
+        };
+        BrowserAuthAuthorize: {
+            /** Format: uri */
+            target_url: string;
+            state: string;
+            code_challenge: string;
+        };
+        BrowserAuthAuthorizeResult: {
+            /** Format: uri */
+            redirect_url: string;
         };
         BrowserAuthExchange: {
             code: string;
@@ -471,8 +465,6 @@ export interface components {
         User: {
             id: string;
             network_id: string;
-            /** Format: email */
-            email: string;
             display_name: string;
             member_slug: string;
             role: string;
@@ -486,8 +478,8 @@ export interface components {
             id: string;
             name: string;
             primary_site_name?: string;
-            hostname?: string;
-            path_prefix?: string;
+            /** Format: uri */
+            url?: string;
         };
         NetworkAccessPage: {
             items: components["schemas"]["NetworkAccess"][];
@@ -579,14 +571,14 @@ export interface components {
         PlatformSettings: {
             /**
              * Format: uri
-             * @description Canonical platform and browser authentication broker origin.
+             * @description Canonical Platform landing and navigation URL.
              */
             platform_url: string | null;
         };
         UpdatePlatformSettings: {
             /**
              * Format: uri
-             * @description Root HTTPS URL; HTTP is accepted only for localhost development.
+             * @description Root HTTPS URL; HTTP is accepted for localhost and non-global development IPs.
              */
             platform_url: string;
         };
@@ -604,8 +596,8 @@ export interface components {
             default_timezone: string;
             primary_site_id?: string;
             primary_site_name?: string;
-            primary_hostname?: string;
-            primary_path_prefix?: string;
+            /** Format: uri */
+            primary_url?: string;
             /** Format: int64 */
             site_count: number;
             /** Format: int64 */
@@ -620,8 +612,8 @@ export interface components {
             network_id: string;
             network_name: string;
             name: string;
-            hostname: string;
-            path_prefix: string;
+            /** Format: uri */
+            url: string;
             primary: boolean;
             status: string;
             default_locale: string;
@@ -646,16 +638,15 @@ export interface components {
         CreateSite: {
             network_id: string;
             name: string;
-            hostname: string;
-            path_prefix: string;
+            /** @description Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API. */
+            url: string;
             default_locale: string;
             primary: boolean;
         };
         UpdateSite: {
-            network_id: string;
             name: string;
-            hostname: string;
-            path_prefix: string;
+            /** @description Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API. */
+            url: string;
             status: string;
             default_locale: string;
         };
@@ -769,6 +760,7 @@ export interface components {
             rows: {
                 [key: string]: unknown;
             }[];
+            /** Format: int64 */
             row_count: number;
             command: string;
             /** Format: int64 */
@@ -848,26 +840,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    getBrowserAuthConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Server-derived browser authentication broker configuration for the resolved Site. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrowserAuthConfig"];
-                };
-            };
-        };
-    };
     startBrowserAuth: {
         parameters: {
             query?: never;
@@ -896,27 +868,30 @@ export interface operations {
     };
     authorizeBrowserAuth: {
         parameters: {
-            query: {
-                target_url: string;
-                state: string;
-                code_challenge: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserAuthAuthorize"];
+            };
+        };
         responses: {
-            /** @description Redirects to broker login or to the exact target Site `/auth/callback` with a one-time handoff code and state. */
-            303: {
+            /** @description A source-session-authorized redirect URL on the target Site `/login`. */
+            200: {
                 headers: {
-                    Location?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["BrowserAuthAuthorizeResult"];
+                };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -1084,7 +1059,7 @@ export interface operations {
     listPosts: {
         parameters: {
             query?: {
-                limit?: components["parameters"]["Limit"];
+                limit?: number;
                 offset?: components["parameters"]["Offset"];
             };
             header?: never;
@@ -1349,6 +1324,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
                 search?: components["parameters"]["Search"];
+                network_id?: string;
             };
             header?: never;
             path?: never;

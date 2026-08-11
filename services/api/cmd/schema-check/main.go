@@ -13,19 +13,30 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 )
 
-const shadowDatabaseName = "alumnicommons_schema_check"
+const shadowDatabasePrefix = "alumnicommons_schema_check_"
+
+var canonicalTables = []string{
+	"assets", "channel_meta", "channels", "field_groups", "field_meta", "fields",
+	"form", "form_data", "form_meta", "network_meta", "networks", "notification_meta",
+	"notifications", "otp", "packages", "page_block", "post", "post_meta", "setting",
+	"site_meta", "sites", "term", "term_meta", "term_relationship", "user_data",
+	"user_meta", "user_session", "users",
+}
 
 var createTablePattern = regexp.MustCompile(`(?m)^CREATE TABLE ([a-z_]+) \(`)
 
 var executionTimePattern = regexp.MustCompile(`Execution Time: ([0-9.]+ ms)`)
 
 func main() {
-	if err := run(context.Background()); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	if err := run(ctx); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -35,7 +46,8 @@ func run(ctx context.Context) error {
 	if migrationURL == "" {
 		return fmt.Errorf("MIGRATION_DATABASE_URL is required")
 	}
-	maintenanceURL, shadowURL, err := databaseURLs(migrationURL)
+	shadowDatabaseName := fmt.Sprintf("%s%d", shadowDatabasePrefix, os.Getpid())
+	maintenanceURL, shadowURL, err := databaseURLs(migrationURL, shadowDatabaseName)
 	if err != nil {
 		return err
 	}
@@ -47,7 +59,7 @@ func run(ctx context.Context) error {
 	if err := maintenance.PingContext(ctx); err != nil {
 		return fmt.Errorf("connect maintenance database: %w", err)
 	}
-	if err := recreateShadow(ctx, maintenance); err != nil {
+	if err := recreateShadow(ctx, maintenance, shadowDatabaseName); err != nil {
 		return err
 	}
 	defer func() {
@@ -67,8 +79,19 @@ func run(ctx context.Context) error {
 	if err := goose.SetDialect("postgres"); err != nil {
 		return fmt.Errorf("configure migration dialect: %w", err)
 	}
+	roleLock, err := maintenance.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("reserve migration role lock connection: %w", err)
+	}
+	defer roleLock.Close()
+	if _, err := roleLock.ExecContext(ctx, `SELECT PG_ADVISORY_LOCK(HASHTEXTEXTENDED('alumnicommons.app_runtime.role', 0))`); err != nil {
+		return fmt.Errorf("lock cluster-global migration role: %w", err)
+	}
 	if err := goose.UpContext(ctx, shadow, "db/migrations"); err != nil {
 		return fmt.Errorf("migrate shadow database: %w", err)
+	}
+	if _, err := roleLock.ExecContext(ctx, `SELECT PG_ADVISORY_UNLOCK(HASHTEXTEXTENDED('alumnicommons.app_runtime.role', 0))`); err != nil {
+		return fmt.Errorf("unlock cluster-global migration role: %w", err)
 	}
 	seed, err := os.ReadFile("db/seeds/seed.sql")
 	if err != nil {
@@ -77,14 +100,28 @@ func run(ctx context.Context) error {
 	if _, err := shadow.ExecContext(ctx, string(seed)); err != nil {
 		return fmt.Errorf("seed shadow database: %w", err)
 	}
+	seedVersion, err := deterministicSeedVersion(ctx, shadow)
+	if err != nil {
+		return err
+	}
 	if _, err := shadow.ExecContext(ctx, string(seed)); err != nil {
 		return fmt.Errorf("reapply deterministic seed: %w", err)
+	}
+	reappliedSeedVersion, err := deterministicSeedVersion(ctx, shadow)
+	if err != nil {
+		return err
+	}
+	if reappliedSeedVersion != seedVersion {
+		return fmt.Errorf("deterministic seed rewrote canonical rows on reapplication")
 	}
 	expectedTables, err := migrationTables("db/migrations/00001_schema.sql")
 	if err != nil {
 		return err
 	}
-	if err := verifyTables(ctx, shadow, expectedTables); err != nil {
+	if !slices.Equal(expectedTables, canonicalTables) {
+		return fmt.Errorf("baseline table authority differs: expected %s; declared %s", strings.Join(canonicalTables, ", "), strings.Join(expectedTables, ", "))
+	}
+	if err := verifyTables(ctx, shadow, canonicalTables); err != nil {
 		return err
 	}
 	if err := verifyEnglishPackage(ctx, shadow); err != nil {
@@ -96,13 +133,28 @@ func run(ctx context.Context) error {
 	if err := verifyLocalSiteAliases(ctx, shadow); err != nil {
 		return err
 	}
+	if err := verifyURLContract(ctx, shadow); err != nil {
+		return err
+	}
+	if err := verifySeedSequences(ctx, shadow); err != nil {
+		return err
+	}
 	if err := verifySessionRevocation(ctx, shadow); err != nil {
+		return err
+	}
+	if err := verifySessionUserVisibility(ctx, shadow); err != nil {
+		return err
+	}
+	if err := verifyTenantIsolation(ctx, shadow); err != nil {
+		return err
+	}
+	if err := verifyIntegrityConstraints(ctx, shadow); err != nil {
 		return err
 	}
 	if err := verifyCriticalQueryPlans(ctx, shadow); err != nil {
 		return err
 	}
-	fmt.Printf("Schema check passed: %d application tables, forced RLS, deterministic seed.\n", len(expectedTables))
+	fmt.Printf("Schema check passed: %d application tables, forced RLS, tenant isolation, deterministic seed.\n", len(canonicalTables))
 	return nil
 }
 
@@ -110,7 +162,7 @@ func verifyLocalSiteAliases(ctx context.Context, database *sql.DB) error {
 	rows, err := database.QueryContext(ctx, `
 		SELECT site_id::TEXT, value_text
 		FROM site_meta
-		WHERE meta_key = 'hostname_alias.local'
+		WHERE meta_key = 'url_alias.local'
 		ORDER BY site_id`)
 	if err != nil {
 		return fmt.Errorf("read deterministic local Site aliases: %w", err)
@@ -119,21 +171,21 @@ func verifyLocalSiteAliases(ctx context.Context, database *sql.DB) error {
 	actual := []string{}
 	for rows.Next() {
 		var siteID string
-		var hostname string
-		if err := rows.Scan(&siteID, &hostname); err != nil {
+		var aliasURL string
+		if err := rows.Scan(&siteID, &aliasURL); err != nil {
 			return fmt.Errorf("scan deterministic local Site alias: %w", err)
 		}
-		actual = append(actual, siteID+"="+hostname)
+		actual = append(actual, siteID+"="+aliasURL)
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("iterate deterministic local Site aliases: %w", err)
 	}
 	expected := []string{
-		"11=site-11.alumnicommons.localhost",
-		"12=site-12.alumnicommons.localhost",
-		"21=site-21.alumnicommons.localhost",
-		"22=site-22.alumnicommons.localhost",
-		"31=localhost",
+		"11=http://site-11.alumnicommons.localhost",
+		"12=http://site-12.alumnicommons.localhost",
+		"21=http://site-21.alumnicommons.localhost",
+		"22=http://site-22.alumnicommons.localhost",
+		"31=http://localhost",
 	}
 	if !slices.Equal(actual, expected) {
 		return fmt.Errorf("local Site aliases = %v, want %v", actual, expected)
@@ -141,7 +193,57 @@ func verifyLocalSiteAliases(ctx context.Context, database *sql.DB) error {
 	return nil
 }
 
-func databaseURLs(raw string) (string, string, error) {
+func verifyURLContract(ctx context.Context, database *sql.DB) error {
+	var host, authority, origin, pathPrefix, rootPath string
+	if err := database.QueryRowContext(ctx, `
+		SELECT site_url_host('http://[fd00::1]:8080/community'),
+		       site_url_authority('http://[fd00::1]:8080/community'),
+		       site_url_origin('http://[fd00::1]:8080/community'),
+		       site_url_path_prefix('http://[fd00::1]:8080/community'),
+		       site_url_path_prefix('https://new.alumnicommons.com')`).Scan(
+		&host, &authority, &origin, &pathPrefix, &rootPath,
+	); err != nil {
+		return fmt.Errorf("verify canonical URL extractors: %w", err)
+	}
+	if host != "fd00::1" || authority != "[fd00::1]:8080" ||
+		origin != "http://[fd00::1]:8080" || pathPrefix != "/community" || rootPath != "/" {
+		return fmt.Errorf("canonical URL extractors returned host=%q authority=%q origin=%q path=%q root=%q", host, authority, origin, pathPrefix, rootPath)
+	}
+	var invalidRows int
+	if err := database.QueryRowContext(ctx, `
+		SELECT
+		    (SELECT COUNT(*) FROM sites WHERE NOT site_url_is_valid(url))
+		  + (SELECT COUNT(*) FROM site_meta
+		     WHERE LEFT(meta_key, 10) = 'url_alias.'
+		       AND (value_kind <> 'text' OR NOT site_url_is_valid(value_text)))
+		  + (SELECT COUNT(*) FROM site_meta WHERE LEFT(meta_key, 15) = 'hostname_alias.')`).Scan(&invalidRows); err != nil {
+		return fmt.Errorf("verify canonical Site and alias URLs: %w", err)
+	}
+	if invalidRows != 0 {
+		return fmt.Errorf("found %d invalid or legacy Site URL rows", invalidRows)
+	}
+	return nil
+}
+
+func verifySeedSequences(ctx context.Context, database *sql.DB) error {
+	var emptyTableNextID int64
+	if err := database.QueryRowContext(ctx, `SELECT NEXTVAL(PG_GET_SERIAL_SEQUENCE('assets', 'id'))`).Scan(&emptyTableNextID); err != nil {
+		return fmt.Errorf("verify empty-table seed sequence: %w", err)
+	}
+	if emptyTableNextID != 1 {
+		return fmt.Errorf("empty assets sequence returned %d, want 1", emptyTableNextID)
+	}
+	var seededTableNextID int64
+	if err := database.QueryRowContext(ctx, `SELECT NEXTVAL(PG_GET_SERIAL_SEQUENCE('networks', 'id'))`).Scan(&seededTableNextID); err != nil {
+		return fmt.Errorf("verify populated-table seed sequence: %w", err)
+	}
+	if seededTableNextID != 4 {
+		return fmt.Errorf("seeded networks sequence returned %d, want 4", seededTableNextID)
+	}
+	return nil
+}
+
+func databaseURLs(raw, shadowDatabaseName string) (string, string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return "", "", fmt.Errorf("parse MIGRATION_DATABASE_URL: %w", err)
@@ -156,7 +258,7 @@ func databaseURLs(raw string) (string, string, error) {
 	return maintenance.String(), shadow.String(), nil
 }
 
-func recreateShadow(ctx context.Context, database *sql.DB) error {
+func recreateShadow(ctx context.Context, database *sql.DB, shadowDatabaseName string) error {
 	if _, err := database.ExecContext(ctx, "DROP DATABASE IF EXISTS "+shadowDatabaseName+" WITH (FORCE)"); err != nil {
 		return fmt.Errorf("drop previous shadow database: %w", err)
 	}
@@ -181,6 +283,33 @@ func migrationTables(path string) ([]string, error) {
 		return nil, fmt.Errorf("baseline migration declares no application tables")
 	}
 	return tables, nil
+}
+
+func deterministicSeedVersion(ctx context.Context, database *sql.DB) (string, error) {
+	var version string
+	err := database.QueryRowContext(ctx, `
+		WITH seeded_row AS (
+			SELECT 'networks:' || id AS row_key, xmin::TEXT AS row_version FROM networks WHERE id IN (1, 2, 3)
+			UNION ALL SELECT 'sites:' || id, xmin::TEXT FROM sites WHERE id IN (11, 12, 21, 22, 31)
+			UNION ALL SELECT 'site_meta:' || site_id || ':' || meta_key, xmin::TEXT FROM site_meta WHERE meta_key = 'url_alias.local'
+			UNION ALL SELECT 'users:' || id, xmin::TEXT FROM users WHERE id IN (101, 111, 112, 121, 122)
+			UNION ALL SELECT 'user_data:' || id, xmin::TEXT FROM user_data WHERE id IN (1, 2, 3, 4)
+			UNION ALL SELECT 'post:' || id, xmin::TEXT FROM post WHERE id IN (301, 302, 303, 311, 321, 331)
+			UNION ALL SELECT 'page_block:' || id, xmin::TEXT FROM page_block WHERE id IN (1, 2, 3, 4, 5)
+			UNION ALL SELECT 'term:' || id, xmin::TEXT FROM term WHERE id IN (1, 2, 3)
+			UNION ALL SELECT 'term_relationship:' || term_id || ':' || post_id, xmin::TEXT FROM term_relationship
+				WHERE (term_id, post_id) IN ((1, 301), (2, 303), (3, 302))
+			UNION ALL SELECT 'setting:' || COALESCE(network_id::TEXT, 'platform') || ':' || setting_key, xmin::TEXT FROM setting
+				WHERE setting_key IN ('platform_url', 'users.directory_enabled')
+			UNION ALL SELECT 'packages:' || package_key, xmin::TEXT FROM packages
+				WHERE network_id IS NULL AND site_id IS NULL AND package_key = 'english'
+		)
+		SELECT MD5(STRING_AGG(row_key || ':' || row_version, '|' ORDER BY row_key))
+		FROM seeded_row`).Scan(&version)
+	if err != nil {
+		return "", fmt.Errorf("fingerprint deterministic seed: %w", err)
+	}
+	return version, nil
 }
 
 func verifyTables(ctx context.Context, database *sql.DB, expected []string) error {
@@ -224,12 +353,31 @@ func verifyTables(ctx context.Context, database *sql.DB, expected []string) erro
 	if incomplete != 0 {
 		return fmt.Errorf("%d application tables do not force RLS", incomplete)
 	}
+	var missingPolicies string
+	if err := database.QueryRowContext(ctx, `
+		SELECT COALESCE(STRING_AGG(table_class.relname, ', ' ORDER BY table_class.relname), '')
+		FROM pg_catalog.pg_class AS table_class
+		JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = table_class.relnamespace
+		WHERE namespace.nspname = 'public'
+		  AND table_class.relname = ANY($1)
+		  AND NOT EXISTS (
+		      SELECT 1 FROM pg_catalog.pg_policy AS policy
+		      WHERE policy.polrelid = table_class.oid
+		  )`, expected).Scan(&missingPolicies); err != nil {
+		return fmt.Errorf("verify shadow RLS policies: %w", err)
+	}
+	if missingPolicies != "" {
+		return fmt.Errorf("application tables lack an RLS policy: %s", missingPolicies)
+	}
 	var removedColumns string
 	if err := database.QueryRowContext(ctx, `
 		WITH removed(table_name, column_name) AS (
 			VALUES
 				('networks', 'slug'),
 				('sites', 'slug'),
+				('sites', 'hostname'),
+				('sites', 'path_prefix'),
+				('otp', 'target_hostname'),
 				('users', 'username'),
 				('users', 'last_login_at'),
 				('user_data', 'headline'),
@@ -250,6 +398,35 @@ func verifyTables(ctx context.Context, database *sql.DB, expected []string) erro
 	if removedColumns != "" {
 		return fmt.Errorf("schema retains removed columns: %s", removedColumns)
 	}
+	var siteURLColumns int
+	if err := database.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM information_schema.columns
+		WHERE table_schema = 'public'
+		  AND table_name = 'sites'
+		  AND column_name = 'url'
+		  AND is_nullable = 'NO'`).Scan(&siteURLColumns); err != nil {
+		return fmt.Errorf("verify canonical sites.url: %w", err)
+	}
+	if siteURLColumns != 1 {
+		return fmt.Errorf("canonical non-null sites.url column is missing")
+	}
+	var redundantIndexes string
+	if err := database.QueryRowContext(ctx, `
+		SELECT COALESCE(STRING_AGG(index_class.relname, ', ' ORDER BY index_class.relname), '')
+		FROM pg_catalog.pg_class AS index_class
+		WHERE index_class.relnamespace = 'public'::REGNAMESPACE
+		  AND index_class.relkind = 'i'
+		  AND index_class.relname = ANY($1)`, []string{
+		"site_meta_lookup_idx", "field_meta_lookup_idx", "post_meta_lookup_idx",
+		"term_meta_lookup_idx", "form_meta_lookup_idx", "term_relationship_term_idx",
+		"sites_address_unique", "site_meta_hostname_alias_unique",
+	}).Scan(&redundantIndexes); err != nil {
+		return fmt.Errorf("verify removed redundant indexes: %w", err)
+	}
+	if redundantIndexes != "" {
+		return fmt.Errorf("schema retains redundant indexes: %s", redundantIndexes)
+	}
 	var phoneIdentityColumns int
 	if err := database.QueryRowContext(ctx, `
 		SELECT COUNT(*)
@@ -261,6 +438,17 @@ func verifyTables(ctx context.Context, database *sql.DB, expected []string) erro
 	}
 	if phoneIdentityColumns != 1 {
 		return fmt.Errorf("global users.phone identity column is missing")
+	}
+	var phoneIndexValid bool
+	if err := database.QueryRowContext(ctx, `
+		SELECT index_row.indisunique
+		   AND PG_GET_EXPR(index_row.indpred, index_row.indrelid) = '(phone IS NOT NULL)'
+		FROM pg_index AS index_row
+		WHERE index_row.indexrelid = 'users_phone_unique'::REGCLASS`).Scan(&phoneIndexValid); err != nil {
+		return fmt.Errorf("verify global users.phone uniqueness: %w", err)
+	}
+	if !phoneIndexValid {
+		return fmt.Errorf("global users.phone identity is not uniquely indexed")
 	}
 	var relationshipPrimaryKey string
 	if err := database.QueryRowContext(ctx, `
@@ -332,8 +520,8 @@ func verifyPlatformURL(ctx context.Context, database *sql.DB) error {
 		  AND EXISTS (
 			SELECT 1
 			FROM sites
-			WHERE hostname = 'new.alumnicommons.com'
-			  AND path_prefix = '/'
+			WHERE url = setting.value_text
+			  AND site_url_path_prefix(url) = '/'
 			  AND status = 'active'
 		  )`).Scan(&value)
 	if err != nil {
@@ -383,6 +571,213 @@ func verifySessionRevocation(ctx context.Context, database *sql.DB) error {
 	return nil
 }
 
+func verifySessionUserVisibility(ctx context.Context, database *sql.DB) error {
+	const validTokenHash = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	const expiredTokenHash = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+	const revokedTokenHash = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin session user visibility check: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO users (id, email, display_name, is_platform_admin)
+		VALUES (9101, 'unrelated-platform-admin@example.test', 'Unrelated Platform Admin', TRUE)`); err != nil {
+		return fmt.Errorf("seed unrelated Platform administrator: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO user_session (user_id, token_hash, client_type, expires_at, revoked_at, created_at)
+		VALUES
+		    (101, $1, 'mobile', NOW() + INTERVAL '1 hour', NULL, NOW()),
+		    (101, $2, 'mobile', NOW() - INTERVAL '1 hour', NULL, NOW() - INTERVAL '2 hours'),
+		    (101, $3, 'mobile', NOW() + INTERVAL '1 hour', NOW(), NOW())`, validTokenHash, expiredTokenHash, revokedTokenHash); err != nil {
+		return fmt.Errorf("seed session user visibility cases: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SET LOCAL ROLE app_runtime`); err != nil {
+		return fmt.Errorf("assume runtime role for session user visibility: %w", err)
+	}
+	for _, key := range []string{"app.is_platform_admin", "app.is_authentication", "app.network_id", "app.user_id"} {
+		if _, err := tx.ExecContext(ctx, `SELECT set_config($1, '', true)`, key); err != nil {
+			return fmt.Errorf("clear session user visibility context %s: %w", key, err)
+		}
+	}
+	assertVisibleUser := func(tokenHash string, expectedCount int, expectedID int64) error {
+		if _, err := tx.ExecContext(ctx, `SELECT set_config('app.session_token_hash', $1, true)`, tokenHash); err != nil {
+			return fmt.Errorf("set session user visibility token: %w", err)
+		}
+		var count int
+		var id int64
+		if err := tx.QueryRowContext(ctx, `
+			SELECT COUNT(*), COALESCE(MAX(id), 0)
+			FROM users`).Scan(&count, &id); err != nil {
+			return fmt.Errorf("read session-visible users: %w", err)
+		}
+		if count != expectedCount || id != expectedID {
+			return fmt.Errorf("session token exposed count=%d max_id=%d, want count=%d max_id=%d", count, id, expectedCount, expectedID)
+		}
+		return nil
+	}
+	if err := assertVisibleUser(validTokenHash, 1, 101); err != nil {
+		return err
+	}
+	if err := assertVisibleUser(expiredTokenHash, 0, 0); err != nil {
+		return err
+	}
+	if err := assertVisibleUser(revokedTokenHash, 0, 0); err != nil {
+		return err
+	}
+	return nil
+}
+
+func verifyTenantIsolation(ctx context.Context, database *sql.DB) error {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tenant isolation check: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO users (id, email, display_name) VALUES (9113, 'inactive-member@example.test', 'Inactive member');
+		INSERT INTO user_data (id, network_id, user_id, record_type, member_slug, role, status, joined_at)
+		VALUES (9013, 1, 9113, 'membership', 'inactive-member', 'member', 'inactive', NOW())`); err != nil {
+		return fmt.Errorf("seed tenant isolation edge case: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SET LOCAL ROLE app_runtime`); err != nil {
+		return fmt.Errorf("assume runtime role for tenant isolation: %w", err)
+	}
+	for _, key := range []string{"app.is_platform_admin", "app.is_authentication", "app.network_id", "app.user_id", "app.session_token_hash"} {
+		if _, err := tx.ExecContext(ctx, `SELECT set_config($1, '', true)`, key); err != nil {
+			return fmt.Errorf("clear tenant isolation context %s: %w", key, err)
+		}
+	}
+	var visible int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&visible); err != nil {
+		return fmt.Errorf("read users without trusted context: %w", err)
+	}
+	if visible != 0 {
+		return fmt.Errorf("runtime role exposed %d users without trusted context", visible)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.network_id', '1', true), set_config('app.user_id', '112', true)`); err != nil {
+		return fmt.Errorf("set member tenant isolation context: %w", err)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&visible); err != nil {
+		return fmt.Errorf("read same-Network users: %w", err)
+	}
+	if visible != 2 {
+		return fmt.Errorf("member saw %d users, want exactly 2 same-Network users", visible)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM user_data WHERE network_id = 2`).Scan(&visible); err != nil {
+		return fmt.Errorf("read cross-Network user data: %w", err)
+	}
+	if visible != 0 {
+		return fmt.Errorf("member saw %d cross-Network user_data rows", visible)
+	}
+	if _, err := tx.ExecContext(ctx, `SAVEPOINT reject_privilege_escalation`); err != nil {
+		return fmt.Errorf("create privilege-escalation savepoint: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET is_platform_admin = TRUE WHERE id = 112`); err == nil {
+		return fmt.Errorf("member promoted itself to Platform administrator")
+	}
+	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT reject_privilege_escalation`); err != nil {
+		return fmt.Errorf("recover privilege-escalation check: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.user_id', '101', true), set_config('app.network_id', '', true)`); err != nil {
+		return fmt.Errorf("set Platform-administrator self-update context: %w", err)
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE users SET email_verified_at = NOW() WHERE id = 101`)
+	if err != nil {
+		return fmt.Errorf("Platform administrator could not update its own verification state: %w", err)
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("read Platform-administrator self-update result: %w", err)
+	}
+	if updated != 1 {
+		return fmt.Errorf("Platform-administrator self-update affected %d users, want 1", updated)
+	}
+	return nil
+}
+
+func verifyIntegrityConstraints(ctx context.Context, database *sql.DB) error {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin integrity check: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.is_platform_admin', 'true', true)`); err != nil {
+		return fmt.Errorf("set integrity-check context: %w", err)
+	}
+	mustReject := func(name, query string, args ...any) error {
+		if _, err := tx.ExecContext(ctx, `SAVEPOINT expected_integrity_failure`); err != nil {
+			return fmt.Errorf("create %s savepoint: %w", name, err)
+		}
+		_, rejected := tx.ExecContext(ctx, query, args...)
+		if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT expected_integrity_failure`); err != nil {
+			return fmt.Errorf("recover %s check: %w", name, err)
+		}
+		if _, err := tx.ExecContext(ctx, `RELEASE SAVEPOINT expected_integrity_failure`); err != nil {
+			return fmt.Errorf("release %s savepoint: %w", name, err)
+		}
+		if rejected == nil {
+			return fmt.Errorf("schema accepted %s", name)
+		}
+		return nil
+	}
+	checks := []struct {
+		name  string
+		query string
+	}{
+		{"a Site URL without a scheme", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Missing scheme', 'missing.example.test')`},
+		{"an uppercase Site URL host", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Uppercase host', 'https://Invalid.Example')`},
+		{"an invalid IP Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Invalid IP', 'https://[2001:::1]')`},
+		{"an unbracketed IPv6 Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Unbracketed IPv6', 'https://2001:db8::1')`},
+		{"a noncanonical IPv4-mapped IPv6 Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'IPv4-mapped IPv6', 'https://[::ffff:192.168.1.1]')`},
+		{"a noncanonical IPv4 Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Noncanonical IPv4', 'https://127.1')`},
+		{"a public DNS HTTP Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Public HTTP', 'http://public.example.test')`},
+		{"a globally routable IPv4 HTTP Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Public IPv4 HTTP', 'http://8.8.8.8')`},
+		{"a globally routable IPv6 HTTP Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Public IPv6 HTTP', 'http://[2606:4700:4700::1111]')`},
+		{"a scheme-default HTTPS port", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Default HTTPS port', 'https://default-port.example.test:443')`},
+		{"a scheme-default HTTP port", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Default HTTP port', 'http://localhost:80')`},
+		{"a leading-zero URL port", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Leading-zero port', 'http://localhost:08080')`},
+		{"an inactive primary Site", `INSERT INTO sites (network_id, name, url, is_primary, status) VALUES (1, 'Inactive primary', 'https://inactive.example.test', TRUE, 'inactive')`},
+		{"a Site URL path containing a backslash", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Backslash path', E'https://backslash.example.test/admin\\users')`},
+		{"a Site URL path containing percent encoding", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Percent path', 'https://percent.example.test/admin%2Fusers')`},
+		{"a Site URL path containing a control character", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Control path', 'https://control.example.test/admin/' || CHR(1))`},
+		{"a Site URL path containing a dot segment", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Dot path', 'https://dot.example.test/admin/../users')`},
+		{"a non-ASCII Site URL", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Non-ASCII path', 'https://unicode.example.test/সদস্য')`},
+		{"a root Site URL with a trailing slash", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Trailing root slash', 'https://trailing.example.test/')`},
+		{"a Site URL over 2,300 characters", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Oversized URL', 'https://length.example.test/' || REPEAT('a', 2300))`},
+		{"a Site URL colliding with an alias", `INSERT INTO sites (network_id, name, url) VALUES (1, 'Alias collision', 'http://localhost')`},
+		{"a URL alias colliding with a Site", `INSERT INTO site_meta (network_id, site_id, meta_key, value_kind, value_text) VALUES (1, 11, 'url_alias.collision', 'text', 'https://new.alumnicommons.com')`},
+		{"an empty URL alias key", `INSERT INTO site_meta (network_id, site_id, meta_key, value_kind, value_text) VALUES (1, 11, 'url_alias.', 'text', 'https://empty-alias.example.test')`},
+		{"a legacy hostname alias key", `INSERT INTO site_meta (network_id, site_id, meta_key, value_kind, value_text) VALUES (1, 11, 'hostname_alias.local', 'text', 'legacy.example.test')`},
+		{"a non-E.164 global phone identity", `INSERT INTO users (email, phone, display_name) VALUES ('invalid-phone@example.test', '01700000000', 'Invalid phone')`},
+		{"an already-expired session", `INSERT INTO user_session (user_id, token_hash, client_type, expires_at) VALUES (101, REPEAT('a', 64), 'mobile', NOW() - INTERVAL '1 second')`},
+		{"an already-expired OTP", `INSERT INTO otp (purpose, channel_type, recipient, code_hash, expires_at) VALUES ('login', 'email', 'expired@example.test', REPEAT('b', 64), NOW() - INTERVAL '1 second')`},
+		{"a Post excerpt over 1,000 characters", `INSERT INTO post (network_id, site_id, title, slug, excerpt) VALUES (1, 12, 'Oversized excerpt', 'oversized-excerpt', REPEAT('x', 1001))`},
+		{"a Post body over 32,768 characters", `INSERT INTO post (network_id, site_id, title, slug, body_markdown) VALUES (1, 12, 'Oversized body', 'oversized-body', REPEAT('x', 32769))`},
+	}
+	for _, check := range checks {
+		if err := mustReject(check.name, check.query); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO sites (network_id, name, url) VALUES
+		(1, 'Public HTTPS Site', 'https://public.example.test:8443/community'),
+		(1, 'Localhost HTTP Site', 'http://localhost:8080/community'),
+		(1, 'Private IPv4 HTTP Site', 'http://192.168.10.20:8080/community'),
+		(1, 'Unique-local IPv6 HTTP Site', 'http://[fd00::1]:8080/community')`); err != nil {
+		return fmt.Errorf("insert canonical Site URL variants: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO users (id, email, phone, display_name) VALUES (9001, 'phone-one@example.test', '+8801700000000', 'Phone one')`); err != nil {
+		return fmt.Errorf("insert valid global phone identity: %w", err)
+	}
+	if err := mustReject("a duplicate global phone identity", `INSERT INTO users (id, email, phone, display_name) VALUES (9002, 'phone-two@example.test', '+8801700000000', 'Phone two')`); err != nil {
+		return err
+	}
+	return nil
+}
+
 type criticalQueryPlan struct {
 	name          string
 	expectedIndex string
@@ -396,13 +791,20 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		       'Plan Network ' || LPAD(value::TEXT, 5, '0')
 		FROM generate_series(1, 4096) AS value;
 
-		INSERT INTO sites (id, network_id, name, hostname, path_prefix, is_primary)
+		INSERT INTO sites (id, network_id, name, url, is_primary)
 		SELECT 20000 + value,
 		       10000 + value,
 		       'Plan Site ' || LPAD(value::TEXT, 5, '0'),
-		       'plan-' || LPAD(value::TEXT, 5, '0') || '.example.test',
-		       '/',
+		       'https://plan-' || LPAD(value::TEXT, 5, '0') || '.example.test/community',
 		       TRUE
+		FROM generate_series(1, 4096) AS value;
+
+		INSERT INTO site_meta (network_id, site_id, meta_key, value_kind, value_text)
+		SELECT 10000 + value,
+		       20000 + value,
+		       'url_alias.plan',
+		       'text',
+		       'https://alias-' || LPAD(value::TEXT, 5, '0') || '.example.test/members'
 		FROM generate_series(1, 4096) AS value;
 
 		INSERT INTO user_session (user_id, token_hash, client_type, expires_at)
@@ -443,6 +845,7 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 
 		ANALYZE networks;
 		ANALYZE sites;
+		ANALYZE site_meta;
 		ANALYZE user_session;
 		ANALYZE otp;
 		ANALYZE packages;
@@ -459,17 +862,40 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 				ORDER BY name, id LIMIT 50`,
 		},
 		{
-			name:          "tenant hostname and path resolution",
-			expectedIndex: "sites_address_unique",
-			query: `SELECT id FROM sites
-				WHERE LOWER(hostname) = 'plan-04096.example.test' AND path_prefix = '/'`,
+			name:          "canonical tenant URL and path resolution",
+			expectedIndex: "sites_resolution_idx",
+			query: `SELECT site_id FROM active_site_resolution
+				WHERE origin = 'https://plan-04096.example.test'
+				  AND (path_prefix = '/' OR '/community/admin' = path_prefix OR '/community/admin' LIKE path_prefix || '/%')
+				ORDER BY LENGTH(path_prefix) DESC LIMIT 1`,
+		},
+		{
+			name:          "alias tenant URL and path resolution",
+			expectedIndex: "site_meta_url_alias_resolution_idx",
+			query: `SELECT site_id FROM active_site_resolution
+				WHERE origin = 'https://alias-04096.example.test'
+				  AND (path_prefix = '/' OR '/members/admin' = path_prefix OR '/members/admin' LIKE path_prefix || '/%')
+				ORDER BY LENGTH(path_prefix) DESC LIMIT 1`,
+		},
+		{
+			name:          "Site metadata parent lookup",
+			expectedIndex: "site_meta_key_unique",
+			query: `SELECT value_text FROM site_meta
+				WHERE network_id = 14096 AND site_id = 24096
+				  AND meta_key = 'url_alias.plan'`,
 		},
 		{
 			name:          "admin Site hostname prefix search",
-			expectedIndex: "sites_address_unique",
+			expectedIndex: "sites_host_search_idx",
 			query: `SELECT id FROM sites
-				WHERE LOWER(hostname) LIKE 'plan-04096%'
+				WHERE LOWER(site_url_host(url)) LIKE 'plan-04096%'
 				ORDER BY id LIMIT 50`,
+		},
+		{
+			name:          "exact canonical Site URL lookup",
+			expectedIndex: "sites_url_unique",
+			query: `SELECT id FROM sites
+				WHERE url = 'https://plan-04096.example.test/community'`,
 		},
 		{
 			name:          "opaque session resolution",

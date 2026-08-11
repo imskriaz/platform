@@ -1,12 +1,10 @@
 package settings
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"io"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
+	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -18,7 +16,7 @@ func Register(app *fiber.App, service *Service) {
 	})
 	platform.Put("/settings", func(c fiber.Ctx) error {
 		var input UpdatePlatformSettings
-		if err := decodeRequest(c.Body(), &input); err != nil {
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return settingsBadRequest(c, "invalid_request", "The request body is invalid.")
 		}
 		value, err := service.Update(c.Context(), input)
@@ -26,24 +24,12 @@ func Register(app *fiber.App, service *Service) {
 	})
 }
 
-func decodeRequest(body []byte, target any) error {
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		return err
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return errors.New("request body must contain one JSON value")
-	}
-	return nil
-}
-
 func settingsResult(c fiber.Ctx, value PlatformSettings, err error) error {
 	if err == nil {
 		return c.JSON(value)
 	}
 	if errors.Is(err, ErrInvalidInput) {
-		return settingsBadRequest(c, "invalid_input", err.Error())
+		return settingsBadRequest(c, "invalid_input", "Enter an active root Site URL.")
 	}
 	return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{
 		"code": "settings_unavailable", "message": "Settings are temporarily unavailable.",

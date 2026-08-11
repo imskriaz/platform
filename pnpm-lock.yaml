@@ -53,9 +53,6 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.62.0
         version: 5.101.4(react@19.2.8)
-      clsx:
-        specifier: ^2.1.1
-        version: 2.1.1
       lucide-react:
         specifier: ^1.28.0
         version: 1.28.0(react@19.2.8)
@@ -68,9 +65,6 @@ importers:
       react-dom:
         specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
-      tailwind-merge:
-        specifier: ^2.5.5
-        version: 2.6.1
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.0.0
@@ -130,9 +124,6 @@ importers:
 
   packages/ui:
     dependencies:
-      '@alumnicommons/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
       '@radix-ui/react-dialog':
         specifier: 1.1.23
         version: 1.1.23(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

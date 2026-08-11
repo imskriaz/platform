@@ -13,6 +13,8 @@ import (
 
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -89,7 +91,7 @@ func (s *Service) GetTable(ctx context.Context, tenant tenancy.TenantContext, ta
 	if err != nil {
 		return TableData{}, fmt.Errorf("%w: read table rows: %v", ErrUnavailable, err)
 	}
-	items, _, hasMore, _, err := collectQueryResult(rows, limit)
+	items, _, hasMore, _, _, err := collectQueryResult(rows, limit)
 	if err != nil {
 		return TableData{}, fmt.Errorf("%w: decode table rows: %v", ErrUnavailable, err)
 	}
@@ -264,7 +266,12 @@ func (s *Service) Execute(ctx context.Context, tenant tenancy.TenantContext, inp
 		return QueryResult{}, err
 	}
 	started := time.Now()
-	tx, err := s.pool.Begin(ctx)
+	connection, err := s.pool.Acquire(ctx)
+	if err != nil {
+		return QueryResult{}, fmt.Errorf("%w: acquire isolated query connection: %v", ErrUnavailable, err)
+	}
+	defer closeManagedConnection(connection)
+	tx, err := connection.Begin(ctx)
 	if err != nil {
 		return QueryResult{}, fmt.Errorf("%w: begin query: %v", ErrUnavailable, err)
 	}
@@ -283,7 +290,7 @@ func (s *Service) Execute(ctx context.Context, tenant tenancy.TenantContext, inp
 	if err != nil {
 		return QueryResult{}, fmt.Errorf("%w: %v", ErrInvalidInput, err)
 	}
-	items, columns, truncated, command, err := collectQueryResult(rows, maxManagedRows)
+	items, columns, truncated, command, affectedRows, err := collectQueryResult(rows, maxManagedRows)
 	if err != nil {
 		return QueryResult{}, fmt.Errorf("%w: %v", ErrInvalidInput, err)
 	}
@@ -292,14 +299,31 @@ func (s *Service) Execute(ctx context.Context, tenant tenancy.TenantContext, inp
 	}
 	hash := sha256.Sum256([]byte(statement))
 	executionID := hex.EncodeToString(hash[:8])
+	rowCount := int64(len(items))
+	if len(columns) == 0 {
+		rowCount = affectedRows
+	}
 	result := QueryResult{
-		Columns: columns, Rows: items, RowCount: len(items), Command: command,
+		Columns: columns, Rows: items, RowCount: rowCount, Command: command,
 		DurationMS: time.Since(started).Milliseconds(), Truncated: truncated, ExecutionID: executionID,
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return QueryResult{}, fmt.Errorf("%w: commit database query: %v", ErrUnavailable, err)
 	}
 	return result, nil
+}
+
+// Manual SQL may invoke session-level PostgreSQL functions even when its first
+// statement is allowed. The physical connection is therefore never returned
+// to the application pool after user-controlled SQL has run.
+func closeManagedConnection(connection *pgxpool.Conn) {
+	if connection == nil {
+		return
+	}
+	physical := connection.Hijack()
+	closeContext, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = physical.Close(closeContext)
 }
 
 func validateManagementScope(service *Service, tenant tenancy.TenantContext) error {
@@ -313,25 +337,173 @@ func validateManagementScope(service *Service, tenant tenancy.TenantContext) err
 }
 
 func validateManagedStatement(statement string) error {
-	fields := strings.Fields(statement)
-	if len(fields) == 0 {
-		return fmt.Errorf("%w: sql is required", ErrInvalidInput)
+	if err := rejectAdditionalStatements(statement); err != nil {
+		return err
 	}
-	first := strings.ToUpper(fields[0])
+	first, err := managedStatementKeyword(statement)
+	if err != nil {
+		return err
+	}
 	switch first {
-	case "BEGIN", "START", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE", "COPY", "PREPARE", "EXECUTE", "DEALLOCATE", "VACUUM":
-		return fmt.Errorf("%w: transaction control, COPY, prepared statements, and VACUUM are not supported", ErrInvalidInput)
-	default:
+	case "SELECT", "WITH", "VALUES", "SHOW", "EXPLAIN", "ANALYZE", "INSERT", "UPDATE", "DELETE", "MERGE":
 		return nil
+	default:
+		return fmt.Errorf(
+			"%w: statement type %s is not supported; use a query, bounded data change, EXPLAIN, or ANALYZE",
+			ErrInvalidInput,
+			first,
+		)
 	}
 }
 
-func collectQueryResult(rows pgx.Rows, limit int) ([]map[string]any, []string, bool, string, error) {
-	fields := rows.FieldDescriptions()
-	columns := make([]string, len(fields))
-	for index, field := range fields {
-		columns[index] = field.Name
+func rejectAdditionalStatements(statement string) error {
+	for index := 0; index < len(statement); index++ {
+		switch statement[index] {
+		case '\'':
+			index = skipSQLQuoted(statement, index, '\'')
+		case '"':
+			index = skipSQLQuoted(statement, index, '"')
+		case '-':
+			if index+1 < len(statement) && statement[index+1] == '-' {
+				index = skipSQLLineComment(statement, index+2)
+			}
+		case '/':
+			if index+1 < len(statement) && statement[index+1] == '*' {
+				end, ok := skipSQLBlockComment(statement, index)
+				if !ok {
+					return fmt.Errorf("%w: unterminated SQL comment", ErrInvalidInput)
+				}
+				index = end
+			}
+		case '$':
+			if delimiter, ok := dollarQuoteDelimiter(statement[index:]); ok {
+				closing := strings.Index(statement[index+len(delimiter):], delimiter)
+				if closing < 0 {
+					return fmt.Errorf("%w: unterminated dollar-quoted value", ErrInvalidInput)
+				}
+				index += len(delimiter) + closing + len(delimiter) - 1
+			}
+		case ';':
+			if !onlySQLTrivia(statement[index+1:]) {
+				return fmt.Errorf("%w: exactly one SQL statement is allowed", ErrInvalidInput)
+			}
+			return nil
+		}
 	}
+	return nil
+}
+
+func skipSQLQuoted(statement string, start int, quote byte) int {
+	for index := start + 1; index < len(statement); index++ {
+		if statement[index] == '\\' && quote == '\'' && index+1 < len(statement) {
+			index++
+			continue
+		}
+		if statement[index] != quote {
+			continue
+		}
+		if index+1 < len(statement) && statement[index+1] == quote {
+			index++
+			continue
+		}
+		return index
+	}
+	return len(statement) - 1
+}
+
+func skipSQLLineComment(statement string, start int) int {
+	if newline := strings.IndexByte(statement[start:], '\n'); newline >= 0 {
+		return start + newline
+	}
+	return len(statement) - 1
+}
+
+func skipSQLBlockComment(statement string, start int) (int, bool) {
+	depth := 1
+	for index := start + 2; index+1 < len(statement); index++ {
+		switch statement[index : index+2] {
+		case "/*":
+			depth++
+			index++
+		case "*/":
+			depth--
+			if depth == 0 {
+				return index + 1, true
+			}
+			index++
+		}
+	}
+	return len(statement) - 1, false
+}
+
+func dollarQuoteDelimiter(value string) (string, bool) {
+	if len(value) < 2 || value[0] != '$' {
+		return "", false
+	}
+	end := strings.IndexByte(value[1:], '$')
+	if end < 0 {
+		return "", false
+	}
+	end++
+	tag := value[1:end]
+	for index, character := range tag {
+		if !(character == '_' || character >= 'a' && character <= 'z' ||
+			character >= 'A' && character <= 'Z' || index > 0 && character >= '0' && character <= '9') {
+			return "", false
+		}
+	}
+	return value[:end+1], true
+}
+
+func onlySQLTrivia(value string) bool {
+	for index := 0; index < len(value); {
+		switch {
+		case value[index] == ' ' || value[index] == '\t' || value[index] == '\r' || value[index] == '\n':
+			index++
+		case index+1 < len(value) && value[index:index+2] == "--":
+			index = skipSQLLineComment(value, index+2) + 1
+		case index+1 < len(value) && value[index:index+2] == "/*":
+			end, ok := skipSQLBlockComment(value, index)
+			if !ok {
+				return false
+			}
+			index = end + 1
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func managedStatementKeyword(statement string) (string, error) {
+	remaining := strings.TrimSpace(statement)
+	for {
+		switch {
+		case strings.HasPrefix(remaining, "--"):
+			newline := strings.IndexByte(remaining, '\n')
+			if newline < 0 {
+				return "", fmt.Errorf("%w: sql is required", ErrInvalidInput)
+			}
+			remaining = strings.TrimSpace(remaining[newline+1:])
+		case strings.HasPrefix(remaining, "/*"):
+			end := strings.Index(remaining[2:], "*/")
+			if end < 0 {
+				return "", fmt.Errorf("%w: unterminated leading SQL comment", ErrInvalidInput)
+			}
+			remaining = strings.TrimSpace(remaining[end+4:])
+		default:
+			fields := strings.Fields(remaining)
+			if len(fields) == 0 {
+				return "", fmt.Errorf("%w: sql is required", ErrInvalidInput)
+			}
+			return strings.ToUpper(strings.Trim(fields[0], ";")), nil
+		}
+	}
+}
+
+func collectQueryResult(rows pgx.Rows, limit int) ([]map[string]any, []string, bool, string, int64, error) {
+	fields := rows.FieldDescriptions()
+	columns := uniqueColumnNames(fields)
 	items := []map[string]any{}
 	truncated := false
 	for rows.Next() {
@@ -341,7 +513,7 @@ func collectQueryResult(rows pgx.Rows, limit int) ([]map[string]any, []string, b
 		}
 		values, err := rows.Values()
 		if err != nil {
-			return nil, nil, false, "", err
+			return nil, nil, false, "", 0, err
 		}
 		item := make(map[string]any, len(columns))
 		for index, column := range columns {
@@ -351,10 +523,29 @@ func collectQueryResult(rows pgx.Rows, limit int) ([]map[string]any, []string, b
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
-		return nil, nil, false, "", err
+		return nil, nil, false, "", 0, err
 	}
 	rows.Close()
-	return items, columns, truncated, rows.CommandTag().String(), nil
+	commandTag := rows.CommandTag()
+	return items, columns, truncated, commandTag.String(), commandTag.RowsAffected(), nil
+}
+
+func uniqueColumnNames(fields []pgconn.FieldDescription) []string {
+	columns := make([]string, len(fields))
+	used := make(map[string]struct{}, len(fields))
+	for index, field := range fields {
+		base := field.Name
+		candidate := base
+		for suffix := 2; ; suffix++ {
+			if _, exists := used[candidate]; !exists {
+				break
+			}
+			candidate = fmt.Sprintf("%s_%d", base, suffix)
+		}
+		columns[index] = candidate
+		used[candidate] = struct{}{}
+	}
+	return columns
 }
 
 func databaseJSONValue(value any) any {

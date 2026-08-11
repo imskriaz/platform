@@ -25,3 +25,41 @@ func TestUserContractUsesCanonicalIdentityFields(t *testing.T) {
 		t.Fatalf("authentication user exposes removed username: %s", value)
 	}
 }
+
+func TestCredentialValidationIsBounded(t *testing.T) {
+	t.Parallel()
+	for _, value := range []string{
+		"member@example.com",
+		"member+mobile@example.com",
+	} {
+		if !validEmail(value) {
+			t.Fatalf("validEmail(%q) = false", value)
+		}
+	}
+	for _, value := range []string{
+		"",
+		"missing-at.example.com",
+		"@example.com",
+		"member@",
+		"member@@example.com",
+		"member\x00@example.com",
+		strings.Repeat("a", 250) + "@example.com",
+	} {
+		if validEmail(value) {
+			t.Fatalf("validEmail(%q) = true", value)
+		}
+	}
+
+	token, err := generateToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !validOpaqueValue(token) {
+		t.Fatalf("generated token is not valid: %q", token)
+	}
+	for _, value := range []string{"", "short", token + "x", strings.Repeat("!", 43)} {
+		if validOpaqueValue(value) {
+			t.Fatalf("validOpaqueValue(%q) = true", value)
+		}
+	}
+}

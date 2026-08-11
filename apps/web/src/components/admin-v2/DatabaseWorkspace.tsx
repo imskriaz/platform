@@ -97,7 +97,6 @@ export function DatabaseWorkspace() {
       <main id="admin-main" className="grid h-full place-items-center p-6">
         <ErrorState
           title="Database unavailable"
-          error={report.error ?? access.error}
           onRetry={() => {
             report.refetch();
             access.refetch();
@@ -168,7 +167,7 @@ export function DatabaseWorkspace() {
             type="button"
             onClick={() => report.refetch()}
             disabled={report.isFetching}
-            className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+            className="grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 sm:h-9 sm:w-9"
             aria-label="Refresh database status"
           >
             <RefreshCw
@@ -208,20 +207,20 @@ export function DatabaseWorkspace() {
               <div className="relative">
                 <Search
                   size={13}
-                  className="absolute left-2.5 top-2.5 text-slate-500"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
                 />
                 <input
                   value={tableSearch}
                   onChange={(event) => setTableSearch(event.target.value)}
                   placeholder="Find a table…"
                   aria-label="Find a table"
-                  className="h-8 w-full rounded-md border border-slate-700 bg-slate-900 pl-8 pr-8 text-xs text-white outline-none placeholder:text-slate-500 focus:border-teal-500"
+                  className="h-11 w-full rounded-md border border-slate-700 bg-slate-900 pl-8 pr-11 text-xs text-white outline-none placeholder:text-slate-500 focus:border-teal-500 sm:h-9"
                 />
                 {tableSearch && (
                   <button
                     type="button"
                     onClick={() => setTableSearch("")}
-                    className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center text-slate-500 hover:text-white"
+                    className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-slate-500 hover:text-white sm:h-9 sm:w-9"
                     aria-label="Clear table search"
                   >
                     <X size={12} />
@@ -236,7 +235,7 @@ export function DatabaseWorkspace() {
                   type="button"
                   onClick={() => selectTable(item.table_name)}
                   className={cn(
-                    "flex h-8 w-full items-center justify-between rounded-md px-2.5 text-left font-mono text-[11px]",
+                    "flex h-11 w-full items-center justify-between rounded-md px-2.5 text-left font-mono text-[11px] md:h-8",
                     selectedTable === item.table_name &&
                       workspaceTab === "table"
                       ? "bg-teal-700 text-white"
@@ -278,7 +277,7 @@ export function DatabaseWorkspace() {
                 sql={sql}
                 setSQL={setSQL}
                 pending={execute.isPending}
-                error={execute.error?.message}
+                error={execute.error ? 'The query could not be completed. Check the statement and try again.' : undefined}
                 onRun={(statement) => execute.mutate({ sql: statement })}
                 result={execute.data}
               />
@@ -388,7 +387,7 @@ function TableWorkspace({
                   mutateRow.reset();
                   setDialog({ type: "create" });
                 }}
-                className="flex h-8 items-center gap-1.5 rounded-md bg-teal-600 px-2.5 text-[11px] font-semibold text-white hover:bg-teal-700"
+                className="flex h-11 items-center gap-1.5 rounded-md bg-teal-600 px-2.5 text-[11px] font-semibold text-white hover:bg-teal-700 sm:h-9"
               >
                 <Plus size={13} />
                 Add row
@@ -399,7 +398,7 @@ function TableWorkspace({
                   mutateRow.reset();
                   setDialog({ type: "import" });
                 }}
-                className="hidden h-8 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 sm:flex"
+                className="hidden h-9 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 sm:flex"
               >
                 <FileUp size={13} />
                 Import
@@ -409,7 +408,7 @@ function TableWorkspace({
           <button
             type="button"
             onClick={onOpenSQL}
-            className="hidden h-8 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 lg:flex"
+            className="hidden h-9 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 lg:flex"
           >
             <Code2 size={13} />
             Query
@@ -418,7 +417,7 @@ function TableWorkspace({
             type="button"
             onClick={() => table.refetch()}
             disabled={table.isFetching}
-            className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+            className="grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-50 sm:h-9 sm:w-9"
             aria-label={`Refresh ${selectedTable}`}
           >
             <RefreshCw
@@ -432,7 +431,7 @@ function TableWorkspace({
                 value={pageSize}
                 onChange={(event) => setPageSize(Number(event.target.value))}
                 aria-label="Rows per page"
-                className="h-7 rounded border border-slate-200 bg-white px-1 text-[10px]"
+                className="h-11 rounded border border-slate-200 bg-white px-1 text-[10px] sm:h-9"
               >
                 {PAGE_SIZES.map((size) => (
                   <option key={size} value={size}>
@@ -448,7 +447,7 @@ function TableWorkspace({
                 type="button"
                 onClick={() => setOffset(Math.max(0, offset - pageSize))}
                 disabled={offset === 0 || table.isFetching}
-                className="grid h-7 w-7 place-items-center rounded hover:bg-slate-100 disabled:opacity-30"
+                className="grid h-11 w-11 place-items-center rounded hover:bg-slate-100 disabled:opacity-30 sm:h-9 sm:w-9"
                 aria-label="Previous page"
               >
                 <ChevronLeft size={14} />
@@ -457,7 +456,7 @@ function TableWorkspace({
                 type="button"
                 onClick={() => setOffset(offset + pageSize)}
                 disabled={!hasNextPage || table.isFetching}
-                className="grid h-7 w-7 place-items-center rounded hover:bg-slate-100 disabled:opacity-30"
+                className="grid h-11 w-11 place-items-center rounded hover:bg-slate-100 disabled:opacity-30 sm:h-9 sm:w-9"
                 aria-label="Next page"
               >
                 <ChevronRight size={14} />
@@ -474,7 +473,6 @@ function TableWorkspace({
         {table.error && (
           <ErrorState
             title="Table unavailable"
-            error={table.error}
             onRetry={() => table.refetch()}
           />
         )}
@@ -541,7 +539,7 @@ function TableWorkspace({
               columns={table.data.columns}
               row={"row" in dialog ? dialog.row : undefined}
               pending={mutateRow.isPending}
-              error={mutateRow.error?.message}
+              error={mutateRow.error ? 'The change could not be saved. Check the values and try again.' : undefined}
               onClose={() => {
                 if (!mutateRow.isPending) setDialog(undefined);
               }}
@@ -554,7 +552,7 @@ function TableWorkspace({
               columns={table.data.columns}
               rows={dialog.rows}
               pending={mutateRow.isPending}
-              error={mutateRow.error?.message}
+              error={mutateRow.error ? 'The change could not be saved. Check the values and try again.' : undefined}
               onClose={() => {
                 if (!mutateRow.isPending) setDialog(undefined);
               }}
@@ -567,7 +565,7 @@ function TableWorkspace({
               columns={table.data.columns}
               rows={dialog.rows}
               pending={mutateRow.isPending}
-              error={mutateRow.error?.message}
+              error={mutateRow.error ? 'The change could not be saved. Check the values and try again.' : undefined}
               onClose={() => {
                 if (!mutateRow.isPending) setDialog(undefined);
               }}
@@ -579,7 +577,7 @@ function TableWorkspace({
               tableName={selectedTable}
               columns={table.data.columns}
               pending={mutateRow.isPending}
-              error={mutateRow.error?.message}
+              error={mutateRow.error ? 'The change could not be saved. Check the values and try again.' : undefined}
               onClose={() => {
                 if (!mutateRow.isPending) setDialog(undefined);
               }}
@@ -675,13 +673,13 @@ function DatabaseManagement({
               <div className="relative ml-auto w-52">
                 <Search
                   size={12}
-                  className="absolute left-2.5 top-2 text-slate-400"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
                   value={tableSearch}
                   onChange={(event) => setTableSearch(event.target.value)}
                   placeholder="Find table…"
-                  className="h-7 w-full rounded border border-slate-200 pl-7 pr-2 text-[10px] outline-none focus:border-teal-500"
+                  className="h-11 w-full rounded border border-slate-200 pl-7 pr-2 text-[10px] outline-none focus:border-teal-500 sm:h-9"
                   aria-label="Find database object"
                 />
               </div>
@@ -782,7 +780,7 @@ function DatabaseManagement({
                   )}
                   {maintenance.error && (
                     <p className="mt-2 text-[10px] text-red-700">
-                      {maintenance.error.message}
+                      We could not complete maintenance. Please try again.
                     </p>
                   )}
                 </div>
@@ -867,7 +865,7 @@ function SQLWorkspace({
               type="button"
               onClick={() => setSQL("")}
               disabled={!sql || pending}
-              className="h-8 rounded-md px-2.5 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40"
+              className="h-11 rounded-md px-2.5 text-[11px] font-medium text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-40 sm:h-9"
             >
               Clear
             </button>
@@ -1169,7 +1167,7 @@ function WorkspaceTabButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold",
+        "flex h-11 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold sm:h-9",
         active
           ? "bg-slate-900 text-white"
           : "text-slate-500 hover:bg-slate-100 hover:text-slate-900",

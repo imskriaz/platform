@@ -1,5 +1,6 @@
--- name: ResolveActiveSiteByAddress :one
-SELECT hostname,
+-- name: ResolveActiveSiteByURL :one
+SELECT url,
+       origin,
        path_prefix,
        network_id,
        site_id,
@@ -7,7 +8,7 @@ SELECT hostname,
        site_name,
        site_surface
 FROM active_site_resolution
-WHERE hostname = LOWER(sqlc.arg(hostname))
+WHERE origin = sqlc.arg(request_origin)::TEXT
   AND (
       path_prefix = '/'
       OR sqlc.arg(request_path)::TEXT = path_prefix
@@ -16,8 +17,9 @@ WHERE hostname = LOWER(sqlc.arg(hostname))
 ORDER BY LENGTH(path_prefix) DESC
 LIMIT 1;
 
--- name: ActiveSiteHostnameExists :one
+-- name: ActiveSiteOriginExists :one
 SELECT EXISTS (
-    SELECT 1 FROM active_site_resolution
-    WHERE hostname = LOWER(sqlc.arg(hostname))
+    SELECT 1
+    FROM active_site_resolution
+    WHERE origin = sqlc.arg(request_origin)::TEXT
 )::BOOLEAN;

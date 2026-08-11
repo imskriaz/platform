@@ -2,24 +2,24 @@
   "name": "web",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "node scripts/run-next.mjs dev",
     "build": "next build",
     "start": "node scripts/run-next.mjs start",
     "lint": "eslint .",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "node --test src/lib/*.test.mts"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/design-tokens": "workspace:*",
     "@alumnicommons/ui": "workspace:*",
     "@tanstack/react-query": "^5.62.0",
-    "clsx": "^2.1.1",
     "lucide-react": "^1.28.0",
     "next": "16.3.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "tailwind-merge": "^2.5.5"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

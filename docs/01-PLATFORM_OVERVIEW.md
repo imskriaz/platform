@@ -6,7 +6,7 @@ status: implemented
 
 # Platform Overview
 
-AlumniCommons is a multi-network, multi-site platform. A request resolves its Site and parent Network from the verified hostname and path. The API then applies tenant context before reading or writing tenant data.
+AlumniCommons is a multi-network, multi-site platform. A request resolves its Site and parent Network from the verified scheme, authority, and path of one canonical Site URL. The API then applies tenant context before reading or writing tenant data.
 
 `users` is the single identity authority. A user can hold several independently revocable `user_session` records, allowing simultaneous browser and mobile sessions. Authorization always comes from the resolved tenant, authenticated user, and current server-side session; request parameters are never authorization evidence.
 
@@ -30,11 +30,11 @@ The web application and future mobile application consume the same versioned Ope
 
 ## Browser acceptance domains
 
-The following production domains are the canonical browser acceptance targets. On 2026-08-11, every root route returned HTTP 200 and `/api/v1/info` resolved the exact expected Network, Site, hostname, and root path. Browser status remains separate because HTTP routing evidence does not prove the interactive experience.
+The following production URLs are the canonical browser acceptance targets. On 2026-08-11, every root route returned HTTP 200 and `/api/v1/info` resolved the exact expected Network, Site, and canonical URL. Browser status remains separate because HTTP routing evidence does not prove the interactive experience.
 
 | Domain | Network | Site role | Routing | Browser |
 | --- | --- | --- | --- | --- |
-| `new.alumnicommons.com` | AlumniCommons | Platform landing page and authentication broker | verified | OTP broker verified |
+| `new.alumnicommons.com` | AlumniCommons | Platform landing page | verified | landing verified |
 | `new.atebd.com` | ATEB | Landing page | verified | target |
 | `myn.atebd.com` | ATEB | Root Site and LinkedIn-style member experience | verified | cross-domain handoff and admin verified |
 | `new.tecnaa.org` | TECNAA | Landing page | verified | target |

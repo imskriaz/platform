@@ -6,8 +6,7 @@ type Network struct {
 	ID              string `json:"id"`
 	Name            string `json:"name"`
 	PrimarySiteName string `json:"primary_site_name,omitempty"`
-	Hostname        string `json:"hostname,omitempty"`
-	PathPrefix      string `json:"path_prefix,omitempty"`
+	URL             string `json:"url,omitempty"`
 }
 
 type Page struct {

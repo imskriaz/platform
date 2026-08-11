@@ -26,6 +26,7 @@ const (
 	otpRequestLimit  = 5
 	otpRequestWindow = time.Hour
 	sessionTTL       = 7 * 24 * time.Hour
+	authTimeout      = 5 * time.Second
 )
 
 var (
@@ -37,17 +38,12 @@ var (
 )
 
 type Service struct {
-	repository          repository
-	devEcho             bool
-	otpPepper           []byte
-	platformURLProvider platformURLProvider
+	repository repository
+	devEcho    bool
+	otpPepper  []byte
 }
 
-type platformURLProvider interface {
-	PlatformURL(context.Context) (string, error)
-}
-
-func NewService(pool *pgxpool.Pool, devEcho bool, configuredPepper string, provider platformURLProvider) (*Service, error) {
+func NewService(pool *pgxpool.Pool, devEcho bool, configuredPepper string) (*Service, error) {
 	pepper := []byte(configuredPepper)
 	if len(pepper) < 32 {
 		if !devEcho {
@@ -58,14 +54,10 @@ func NewService(pool *pgxpool.Pool, devEcho bool, configuredPepper string, provi
 			return nil, fmt.Errorf("generate development OTP pepper: %w", err)
 		}
 	}
-	if provider == nil {
-		return nil, errors.New("platform URL provider is required")
-	}
 	return &Service{
-		repository:          repository{pool: pool},
-		devEcho:             devEcho,
-		otpPepper:           pepper,
-		platformURLProvider: provider,
+		repository: repository{pool: pool},
+		devEcho:    devEcho,
+		otpPepper:  pepper,
 	}, nil
 }
 
@@ -89,24 +81,21 @@ func (s *Service) RequestOTP(
 	tenant tenancy.TenantContext,
 	email string,
 ) (OTPResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
 	email = NormalizeEmail(email)
-	if email == "" || !strings.Contains(email, "@") {
+	if !validEmail(email) {
 		return OTPResult{}, ErrInvalidCredentials
 	}
 	if !s.devEcho {
 		return OTPResult{}, ErrOTPDeliveryUnavailable
 	}
-	brokerOrigin, err := s.platformURLProvider.PlatformURL(ctx)
+	tx, err := s.repository.transactionWithAuthentication(ctx, tenant, true)
 	if err != nil {
 		return OTPResult{}, err
 	}
-	global := isBrokerTenant(tenant, brokerOrigin)
-	tx, err := s.repository.transactionWithBroker(ctx, tenant, global)
-	if err != nil {
-		return OTPResult{}, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	_, err = s.repository.userByEmail(ctx, tx, tenant, email, global)
+	defer rollbackTransaction(tx)
+	_, err = s.repository.userByEmail(ctx, tx, tenant, email)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return OTPResult{Email: email, ExpiresIn: int(otpTTL.Seconds())}, nil
@@ -135,23 +124,20 @@ func (s *Service) VerifyOTP(
 	tenant tenancy.TenantContext,
 	input OTPVerify,
 ) (Session, error) {
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
 	email := NormalizeEmail(input.Email)
 	code := strings.TrimSpace(input.Code)
-	if email == "" || len(code) != 6 || (input.ClientType != ClientTypeWeb && input.ClientType != ClientTypeMobile) {
+	if !validEmail(email) || len(code) != 6 || (input.ClientType != ClientTypeWeb && input.ClientType != ClientTypeMobile) {
 		return Session{}, ErrInvalidCredentials
 	}
-	brokerOrigin, err := s.platformURLProvider.PlatformURL(ctx)
+	tx, err := s.repository.transactionWithAuthentication(ctx, tenant, true)
 	if err != nil {
 		return Session{}, err
 	}
-	global := isBrokerTenant(tenant, brokerOrigin)
-	tx, err := s.repository.transactionWithBroker(ctx, tenant, global)
-	if err != nil {
-		return Session{}, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer rollbackTransaction(tx)
 	user, challengeID, expectedHash, expiresAt, attempts, maxAttempts, err :=
-		s.repository.verifyState(ctx, tx, tenant, email, global)
+		s.repository.verifyState(ctx, tx, tenant, email)
 	if err != nil {
 		return Session{}, ErrInvalidCredentials
 	}
@@ -187,12 +173,11 @@ func (s *Service) VerifyOTP(
 	return Session{Authenticated: true, AccessToken: token, User: &user, ExpiresAt: &sessionExpires}, nil
 }
 
-func isBrokerTenant(tenant tenancy.TenantContext, brokerOrigin string) bool {
-	return tenant.PathPrefix == "/" && tenant.Hostname == originHostname(brokerOrigin)
-}
-
 func (s *Service) Session(ctx context.Context, tenant tenancy.TenantContext, token string) (Session, error) {
-	if strings.TrimSpace(token) == "" {
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
+	token = strings.TrimSpace(token)
+	if !validOpaqueValue(token) {
 		return Session{Authenticated: false}, nil
 	}
 	user, expiresAt, err := s.repository.sessionByHash(ctx, tenant, HashToken(token))
@@ -206,10 +191,21 @@ func (s *Service) Session(ctx context.Context, tenant tenancy.TenantContext, tok
 }
 
 func (s *Service) Logout(ctx context.Context, tenant tenancy.TenantContext, token string) error {
-	if strings.TrimSpace(token) == "" {
+	ctx, cancel := context.WithTimeout(ctx, authTimeout)
+	defer cancel()
+	token = strings.TrimSpace(token)
+	if !validOpaqueValue(token) {
 		return nil
 	}
 	return s.repository.revoke(ctx, tenant, HashToken(token))
+}
+
+func validEmail(value string) bool {
+	if value == "" || len(value) > 254 || strings.Count(value, "@") != 1 || containsASCIIControl(value) {
+		return false
+	}
+	at := strings.IndexByte(value, '@')
+	return at > 0 && at < len(value)-1
 }
 
 func generateOTP() (string, error) {

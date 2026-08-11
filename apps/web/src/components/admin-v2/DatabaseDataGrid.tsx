@@ -179,7 +179,7 @@ export function DatabaseDataGrid({
           <button
             type="button"
             onClick={() => setSelectedKeys([])}
-            className="ml-auto grid h-7 w-7 place-items-center rounded text-slate-500 hover:bg-white"
+            className="ml-auto grid h-11 w-11 place-items-center rounded text-slate-500 hover:bg-white sm:h-9 sm:w-9"
             aria-label="Clear row selection"
           >
             <X size={13} />
@@ -190,20 +190,20 @@ export function DatabaseDataGrid({
           <div className="relative min-w-44 flex-1 sm:max-w-72">
             <Search
               size={13}
-              className="absolute left-2.5 top-2 text-slate-400"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search loaded rows…"
               aria-label="Search loaded rows"
-              className="h-7 w-full rounded border border-slate-200 bg-white pl-8 pr-7 text-[11px] outline-none focus:border-teal-500"
+              className="h-11 w-full rounded border border-slate-200 bg-white pl-8 pr-11 text-[11px] outline-none focus:border-teal-500 sm:h-9"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center text-slate-400 hover:text-slate-700"
+                className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-slate-400 hover:text-slate-700 sm:h-9 sm:w-9"
                 aria-label="Clear row search"
               >
                 <X size={11} />
@@ -236,7 +236,7 @@ export function DatabaseDataGrid({
               <ChevronDown size={10} />
             </button>
             {columnsOpen && (
-              <div className="absolute right-0 top-8 z-30 max-h-72 w-52 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl">
+              <div className="absolute right-0 top-11 z-30 max-h-72 w-52 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl sm:top-9">
                 {columns.map((column) => {
                   const visible = !hiddenColumns.includes(column);
                   return (
@@ -251,7 +251,7 @@ export function DatabaseDataGrid({
                         )
                       }
                       disabled={visible && visibleColumns.length === 1}
-                      className="flex h-8 w-full items-center gap-2 rounded px-2 text-left font-mono text-[10px] text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                      className="flex h-11 w-full items-center gap-2 rounded px-2 text-left font-mono text-[10px] text-slate-700 hover:bg-slate-50 disabled:opacity-40 sm:h-9"
                     >
                       <span className="grid h-4 w-4 place-items-center rounded border border-slate-300">
                         {visible && <Check size={10} />}
@@ -277,7 +277,7 @@ export function DatabaseDataGrid({
             <button
               type="button"
               onClick={clearFilters}
-              className="h-7 px-2 text-[10px] font-medium text-slate-500 hover:text-slate-900"
+              className="h-11 px-2 text-[10px] font-medium text-slate-500 hover:text-slate-900 sm:h-9"
             >
               Reset
             </button>
@@ -319,7 +319,7 @@ export function DatabaseDataGrid({
                     <button
                       type="button"
                       onClick={() => toggleSort(column)}
-                      className="flex h-8 w-full items-center justify-between gap-2 font-mono hover:text-slate-900"
+                      className="flex h-11 w-full items-center justify-between gap-2 font-mono hover:text-slate-900 sm:h-9"
                     >
                       <span>{column}</span>
                       <SortMark
@@ -352,7 +352,7 @@ export function DatabaseDataGrid({
                         }
                         placeholder="Filter…"
                         aria-label={`Filter ${column}`}
-                        className="h-7 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500"
+                        className="h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
                       />
                     </th>
                   ))}
@@ -512,8 +512,8 @@ function SortMark({ state }: { state?: "asc" | "desc" }) {
 }
 
 const toolbarButtonClass =
-  "flex h-7 items-center gap-1.5 rounded border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 disabled:opacity-40";
+  "flex h-11 items-center gap-1.5 rounded border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-600 hover:border-slate-300 hover:text-slate-900 disabled:opacity-40 sm:h-9";
 const selectionButtonClass =
-  "flex h-7 items-center gap-1.5 rounded border border-teal-200 bg-white px-2 text-[10px] font-semibold text-teal-800 hover:bg-teal-100";
+  "flex h-11 items-center gap-1.5 rounded border border-teal-200 bg-white px-2 text-[10px] font-semibold text-teal-800 hover:bg-teal-100 sm:h-9";
 const rowActionClass =
-  "grid h-7 w-7 place-items-center rounded text-slate-400 opacity-70 hover:bg-slate-100 hover:text-teal-700 group-hover:opacity-100";
+  "grid h-11 w-11 place-items-center rounded text-slate-400 opacity-70 hover:bg-slate-100 hover:text-teal-700 group-hover:opacity-100 sm:h-9 sm:w-9";

@@ -19,7 +19,7 @@ export default function HomePage() {
   const info = useApiInfo();
   const session = useAuthSession();
   const logout = useLogout();
-  const posts = usePosts();
+  const posts = usePosts({ limit: 6, offset: 0 });
 
   const networkName = info.data?.network_name ?? '';
   const siteName = info.data?.site_name ?? '';
@@ -34,7 +34,6 @@ export default function HomePage() {
       <div className="min-h-screen bg-slate-50 p-6">
         <ErrorState
           title="Site unavailable"
-          error={info.error}
           onRetry={() => info.refetch()}
         />
       </div>
@@ -50,6 +49,7 @@ export default function HomePage() {
         userDisplayName={user?.display_name}
         onLogout={() => logout.mutate()}
         logoutPending={logout.isPending}
+        logoutFailed={Boolean(logout.error)}
       />
     );
   }
@@ -80,13 +80,22 @@ export default function HomePage() {
                 </Button>
               </>
             ) : (
-              <Link href="/login">
-                <Button size="sm">Sign in</Button>
-              </Link>
+              <Button asChild size="sm">
+                <Link href="/login">Sign in</Link>
+              </Button>
             )}
           </div>
         </div>
       </header>
+
+      {logout.error && (
+        <p
+          className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-6xl rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          role="alert"
+        >
+          We could not sign you out. Please try again.
+        </p>
+      )}
 
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 via-teal-950 to-teal-700 p-8 text-white shadow-sm sm:p-10">
@@ -96,16 +105,16 @@ export default function HomePage() {
             The member home for {networkName}: people and content for this network.
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
-            <Link href="/directory">
-              <Button size="sm" className="bg-white text-slate-900 hover:bg-teal-50">
+            <Button asChild size="sm" className="bg-white text-slate-900 hover:bg-teal-50">
+              <Link href="/directory">
                 <Users size={14} className="mr-1.5" />Browse the directory
-              </Button>
-            </Link>
-            <Link href="/content">
-              <Button size="sm" variant="outline" className="border-teal-300/40 text-teal-50 hover:bg-teal-900/40">
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline" className="border-teal-300/40 text-teal-50 hover:bg-teal-900/40">
+              <Link href="/content">
                 Network content<ArrowRight size={14} className="ml-1.5" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </section>
 
@@ -121,14 +130,14 @@ export default function HomePage() {
             isLoading={posts.isLoading}
             error={posts.error}
             data={posts.data}
-            isEmpty={(data) => data.length === 0}
+            isEmpty={(data) => data.items.length === 0}
             emptyTitle="Nothing published yet"
             emptyDescription="Content published on this site will appear here."
             onRetry={() => posts.refetch()}
           >
             {(data) => (
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {data.map((post) => (
+                {data.items.map((post) => (
                   <Card key={post.id} className="flex h-full flex-col justify-between border-slate-200 shadow-xs">
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between gap-2">
@@ -162,6 +171,7 @@ function WebsiteHome({
   userDisplayName,
   onLogout,
   logoutPending,
+  logoutFailed,
 }: {
   networkName: string;
   siteName: string;
@@ -169,6 +179,7 @@ function WebsiteHome({
   userDisplayName?: string;
   onLogout: () => void;
   logoutPending: boolean;
+  logoutFailed: boolean;
 }) {
   return (
     <div className="min-h-screen bg-white text-slate-950">
@@ -193,9 +204,9 @@ function WebsiteHome({
               Sign out
             </Button>
           ) : (
-            <Link href="/login">
-              <Button size="sm">Member sign in</Button>
-            </Link>
+            <Button asChild size="sm">
+              <Link href="/login">Member sign in</Link>
+            </Button>
           )}
         </div>
       </header>
@@ -211,18 +222,18 @@ function WebsiteHome({
                 Knowledge, events, and community in one public home.
               </h1>
               <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600">
-                Explore public news, resources, and directory information published by {siteName}.
+                Explore public news and resources published by {siteName}, then sign in for the member directory.
               </p>
               <div className="mt-8 flex gap-3">
-                <Link href="/content">
-                  <Button>
+                <Button asChild>
+                  <Link href="/content">
                     Read latest news
                     <ArrowRight size={15} className="ml-2" />
-                  </Button>
-                </Link>
-                <Link href="/directory">
-                  <Button variant="outline">Public directory</Button>
-                </Link>
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link href="/directory">Member directory</Link>
+                </Button>
               </div>
             </div>
             <aside className="rounded-2xl bg-teal-950 p-7 text-white">
@@ -246,14 +257,14 @@ function WebsiteHome({
             isLoading={posts.isLoading}
             error={posts.error}
             data={posts.data}
-            isEmpty={(data) => data.length === 0}
+            isEmpty={(data) => data.items.length === 0}
             emptyTitle="No public stories yet"
             emptyDescription="Published news and blog posts will appear here."
             onRetry={() => posts.refetch()}
           >
             {(data) => (
               <div className="grid gap-5 md:grid-cols-3">
-                {data.slice(0, 6).map((post) => (
+                {data.items.map((post) => (
                   <article key={post.id} className="rounded-xl border border-slate-200 p-5">
                     <Badge variant="outline" className="capitalize">
                       {post.post_type}
@@ -269,6 +280,14 @@ function WebsiteHome({
           </RemoteDataContainer>
         </section>
       </main>
+      {logoutFailed && (
+        <p
+          className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 shadow-lg"
+          role="alert"
+        >
+          We could not sign you out. Please try again.
+        </p>
+      )}
       <footer className="border-t border-slate-200 bg-slate-950 px-4 py-8 text-center text-xs text-slate-400">
         {siteName} · Powered by AlumniCommons
       </footer>

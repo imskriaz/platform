@@ -1,24 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-
-/**
- * Global error boundary (Next.js App Router).
- * Catches errors in the root layout itself and must render its own <html>/<body>.
- * Kept dependency-free (no @alumnicommons/ui) since the root layout may have failed.
- * Closes audit gap C14/C15 — no global error boundary existed.
- */
 export default function GlobalError({
-  error,
   reset,
 }: {
-  error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    console.error('AlumniCommons global error:', error);
-  }, [error]);
-
   return (
     <html lang="en">
       <body
@@ -41,11 +27,10 @@ export default function GlobalError({
           }}
         >
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>
-            AlumniCommons Platform encountered an error
+            We could not open AlumniCommons
           </h1>
           <p style={{ marginTop: '0.5rem', color: '#475569', maxWidth: '28rem' }}>
-            An unexpected error occurred while loading the application. Please try
-            again.
+            Please try again. If the problem continues, come back in a few minutes.
           </p>
           <button
             onClick={reset}

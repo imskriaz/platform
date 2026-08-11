@@ -8,7 +8,9 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  readSync,
   readdirSync,
+  renameSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -33,6 +35,8 @@ const statePath = path.join(stateRoot, 'processes.json');
 const fingerprintPath = path.join(stateRoot, 'go-build.fingerprint');
 const webFingerprintPath = path.join(stateRoot, 'web-build.fingerprint');
 const startLockPath = path.join(stateRoot, 'start.lock');
+const runtimeLogMaxBytes = 4 * 1024 * 1024;
+const runtimeLogRetainedGenerations = 2;
 
 function ensureStateDirectories() {
   mkdirSync(binDirectory, { recursive: true });
@@ -134,6 +138,44 @@ function processLogPaths(name) {
   };
 }
 
+export function rotateLog(logPath, maxBytes = runtimeLogMaxBytes, retainedGenerations = runtimeLogRetainedGenerations) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new Error('maxBytes must be a positive integer');
+  if (!Number.isSafeInteger(retainedGenerations) || retainedGenerations < 1) {
+    throw new Error('retainedGenerations must be a positive integer');
+  }
+  if (!existsSync(logPath) || statSync(logPath).size < maxBytes) return false;
+
+  for (let generation = retainedGenerations; generation >= 1; generation -= 1) {
+    const source = generation === 1 ? logPath : `${logPath}.${generation - 1}`;
+    const destination = `${logPath}.${generation}`;
+    if (existsSync(destination)) unlinkSync(destination);
+    if (existsSync(source)) {
+      trimLogFile(source, maxBytes);
+      renameSync(source, destination);
+    }
+  }
+  return true;
+}
+
+function trimLogFile(logPath, maxBytes) {
+  const size = statSync(logPath).size;
+  if (size <= maxBytes) return;
+
+  const input = openSync(logPath, 'r');
+  const tail = Buffer.allocUnsafe(maxBytes);
+  let bytesRead = 0;
+  try {
+    while (bytesRead < maxBytes) {
+      const count = readSync(input, tail, bytesRead, maxBytes - bytesRead, size - maxBytes + bytesRead);
+      if (count === 0) break;
+      bytesRead += count;
+    }
+  } finally {
+    closeSync(input);
+  }
+  writeFileSync(logPath, tail.subarray(0, bytesRead));
+}
+
 function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot, identity = '') {
   const existing = state.processes[name];
   if (existing && pidIsRunning(existing.pid) && (!identity || existing.identity === identity)) return existing;
@@ -141,6 +183,8 @@ function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot
 
   ensureStateDirectories();
   const logs = processLogPaths(name);
+  rotateLog(logs.stdout);
+  rotateLog(logs.stderr);
   appendFileSync(logs.stdout, `\n[${new Date().toISOString()}] starting ${name}\n`, 'utf8');
   const stdout = openSync(logs.stdout, 'a');
   const stderr = openSync(logs.stderr, 'a');
@@ -214,6 +258,17 @@ async function httpReady(url, acceptedStatuses = [200], timeoutMs = 5000) {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
     return acceptedStatuses.includes(response.status);
+  } catch {
+    return false;
+  }
+}
+
+export async function apiHealthReady(url, timeoutMs = 5000) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
+    if (response.status !== 200) return false;
+    const payload = await response.json();
+    return payload?.status === 'ok' && payload?.service === 'platform-api';
   } catch {
     return false;
   }
@@ -412,7 +467,6 @@ function apiProcessIdentity(env, profile, fingerprint) {
       env.DATABASE_URL,
       env.AUTH_OTP_DEV_ECHO,
       env.AUTH_OTP_PEPPER,
-      env.TRUST_TENANT_HEADER,
       env.OTEL_EXPORTER_OTLP_ENDPOINT,
     ]))
     .digest('hex')
@@ -445,7 +499,7 @@ async function ensureProxy(state, env, dockerAvailable) {
   const identity = ['proxy', env.PROXY_ADDRESS, env.API_UPSTREAM, env.WEB_UPSTREAM, configHash].join(':');
   stopOwnedProcessWhenIdentityChanges(state, 'proxy', identity);
   const proxyUrl = `http://127.0.0.1:${env.PROXY_PORT}/health`;
-  if (await httpReady(proxyUrl, [200, 301, 302, 307, 308, 404])) return;
+  if (await apiHealthReady(proxyUrl)) return;
   if (dockerAvailable) {
     const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
     run('docker', [...compose, 'up', '-d', 'proxy'], { env });
@@ -454,7 +508,7 @@ async function ensureProxy(state, env, dockerAvailable) {
     if (!existsSync(caddy)) throw new Error(`Caddy executable not found at ${caddy}`);
     startOwnedProcess(state, 'proxy', caddy, ['run', '--config', configPath], env, repositoryRoot, identity);
   }
-  await waitFor('Caddy proxy', () => httpReady(proxyUrl, [200, 301, 302, 307, 308, 404]));
+  await waitFor('Caddy proxy', () => apiHealthReady(proxyUrl));
 }
 
 function installUserCommands(env) {
@@ -545,7 +599,7 @@ async function status() {
     ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
     ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
     ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
-    ['Proxy', await httpReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
+    ['Proxy', await apiHealthReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
   ];
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {

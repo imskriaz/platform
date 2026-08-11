@@ -1,9 +1,5 @@
 import { SiteLink as Link } from '@/components/SitePathProvider';
 
-/**
- * Global 404 page (Next.js App Router).
- * Closes audit gap C18 — no "not found" UX existed.
- */
 export default function NotFound() {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">

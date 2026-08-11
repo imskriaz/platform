@@ -1,31 +1,37 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { request as httpRequest } from 'node:http';
+import type { ApiInfo } from '@alumnicommons/api-client';
+import { resolveTrustedRequestScheme } from '@/lib/requestScheme';
+import { parseCanonicalSiteURL } from '@/lib/siteApplicationURL';
 
 const apiInternalUrl = process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`;
 
 export async function proxy(request: NextRequest) {
-  const inheritedSite = request.headers.get('x-alumnicommons-site-context');
-  if (inheritedSite) {
-    const inheritedBasePath = request.headers.get('x-alumnicommons-site-base-path') || '/';
-    const response = NextResponse.next({ request: { headers: request.headers } });
-    response.headers.set('X-AlumniCommons-Site-Base-Path', inheritedBasePath);
-    return response;
-  }
   const originalPath = request.nextUrl.pathname;
   const requestHeaders = new Headers(request.headers);
-  let siteBasePath = '/';
+  requestHeaders.delete('x-alumnicommons-site-context');
+  requestHeaders.delete('x-alumnicommons-site-base-path');
+  let siteBasePath: string;
 
   try {
-    const resolved = await resolveSite(request.headers.get('host') ?? 'localhost', originalPath);
-    if (resolved.status < 200 || resolved.status >= 300) {
-      return new NextResponse('This Site address is invalid, inactive, or temporarily unavailable.', {
+    const scheme = resolveTrustedRequestScheme(
+      request.headers.get('x-forwarded-proto'),
+      request.nextUrl.protocol,
+    );
+    const resolved = await resolveSite(
+      request.headers.get('host') ?? 'localhost',
+      originalPath,
+      scheme,
+    );
+    if (resolved.status < 200 || resolved.status >= 300 || !resolved.site) {
+      return new NextResponse('This domain is invalid or inactive.', {
         status: resolved.status,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
     }
     const site = resolved.site;
-    if (site.path_prefix?.startsWith('/')) siteBasePath = site.path_prefix;
+    siteBasePath = parseCanonicalSiteURL(site.url)?.pathname.replace(/\/$/, '') || '/';
     requestHeaders.set('x-alumnicommons-site-context', encodeURIComponent(JSON.stringify(site)));
   } catch {
     return new NextResponse('Site resolution is temporarily unavailable.', {
@@ -41,20 +47,20 @@ export async function proxy(request: NextRequest) {
   if (siteBasePath !== '/' && (originalPath === siteBasePath || originalPath.startsWith(`${siteBasePath}/`))) {
     const destination = request.nextUrl.clone();
     destination.pathname = applicationPath;
-    const response = NextResponse.rewrite(destination, { request: { headers: requestHeaders } });
-    response.headers.set('X-AlumniCommons-Site-Base-Path', siteBasePath);
-    return response;
+    return NextResponse.rewrite(destination, { request: { headers: requestHeaders } });
   }
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
-  response.headers.set('X-AlumniCommons-Site-Base-Path', siteBasePath);
-  return response;
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
-function resolveSite(host: string, path: string): Promise<{ status: number; site: { path_prefix?: string } }> {
+function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Promise<{ status: number; site?: ApiInfo }> {
   return new Promise((resolve, reject) => {
     const upstream = httpRequest(`${apiInternalUrl}/api/v1/info`, {
       method: 'GET',
-      headers: { host, 'X-AlumniCommons-Site-Path': path },
+      headers: {
+        host,
+        'X-AlumniCommons-Site-Path': path,
+        'X-Forwarded-Proto': scheme,
+      },
       signal: AbortSignal.timeout(2_000),
     }, (response) => {
       const chunks: Buffer[] = [];
@@ -69,9 +75,19 @@ function resolveSite(host: string, path: string): Promise<{ status: number; site
       });
       response.on('end', () => {
         try {
+          const status = response.statusCode ?? 503;
+          if (status < 200 || status >= 300) {
+            resolve({ status });
+            return;
+          }
+          const site: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          if (!isApiInfo(site)) {
+            reject(new Error('Site response was incomplete.'));
+            return;
+          }
           resolve({
-            status: response.statusCode ?? 503,
-            site: JSON.parse(Buffer.concat(chunks).toString('utf8')) as { path_prefix?: string },
+            status,
+            site,
           });
         } catch (error) {
           reject(error);
@@ -82,6 +98,23 @@ function resolveSite(host: string, path: string): Promise<{ status: number; site
     upstream.on('error', reject);
     upstream.end();
   });
+}
+
+function isApiInfo(value: unknown): value is ApiInfo {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const site = value as Record<string, unknown>;
+  const siteURL = typeof site.url === 'string' ? parseCanonicalSiteURL(site.url) : undefined;
+  return (
+    typeof site.network_id === 'string' &&
+    typeof site.network_name === 'string' &&
+    typeof site.site_id === 'string' &&
+    typeof site.site_name === 'string' &&
+    siteURL !== undefined &&
+    typeof site.scope === 'string' &&
+    (site.surface === 'member' || site.surface === 'website')
+  );
 }
 
 export const config = {

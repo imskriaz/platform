@@ -1,7 +1,12 @@
 'use client';
 
 import type { AuthUser } from '@alumnicommons/api-client';
-import { useAccessibleNetworks, useLogout } from '@alumnicommons/api-client';
+import {
+  useAccessibleNetworks,
+  useApiInfo,
+  useLogout,
+  usePlatformSettings,
+} from '@alumnicommons/api-client';
 import {
   Building2,
   ChevronLeft,
@@ -21,6 +26,7 @@ import {
   SiteLink as Link,
   useSiteHref,
 } from '@/components/SitePathProvider';
+import { crossSiteLoginURL, siteApplicationURL } from '@/lib/siteApplicationURL';
 
 export type AdminDestination = 'dashboard' | 'networks' | 'sites' | 'database' | 'settings';
 
@@ -49,10 +55,13 @@ export function AdminShell({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [networksMenuOpened, setNetworksMenuOpened] = useState(false);
   const mobileNavigationRef = useRef<HTMLElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const siteHref = useSiteHref();
-  const accessibleNetworks = useAccessibleNetworks();
+  const site = useApiInfo();
+  const platformSettings = usePlatformSettings({ retry: false });
+  const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
@@ -115,7 +124,9 @@ export function AdminShell({
                 aria-current={active ? 'page' : undefined}
                 title={!mobile && collapsed ? label : undefined}
                 onClick={() => setMobileOpen(false)}
-                className={`relative flex min-h-9 items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
+                className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
+                  mobile ? 'min-h-11' : 'min-h-9'
+                } ${
                   !mobile && collapsed
                     ? 'justify-center px-0'
                     : mobile
@@ -187,19 +198,22 @@ export function AdminShell({
         >
           <Menu size={20} />
         </button>
-        <Link
-          href="/admin"
+        <a
+          href={platformSettings.data?.platform_url ?? siteHref('/admin')}
           className="flex h-11 items-center gap-2 px-3 text-sm font-semibold hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
         >
           <span className="grid size-6 place-items-center rounded-sm bg-[var(--teal-600)] text-[11px] font-bold text-white">
             AC
           </span>
           <span className="hidden sm:inline">AlumniCommons</span>
-        </Link>
+        </a>
         <details
           className="group relative h-11 sm:h-8"
           name="admin-toolbar-menu"
           onKeyDown={closeDetailsOnEscape}
+          onToggle={(event) => {
+            if (event.currentTarget.open) setNetworksMenuOpened(true);
+          }}
         >
           <summary
             aria-label="Networks you can access"
@@ -230,15 +244,19 @@ export function AdminShell({
             ) : (
               <div className="max-h-80 overflow-y-auto">
                 {accessibleNetworks.data?.items.map((network) =>
-                  network.hostname ? (
+                  network.url ? (
                     <a
                       key={network.id}
-                      href={networkURL(network.hostname, network.path_prefix)}
+                      href={
+                        site.data?.url && site.data.url !== network.url
+                          ? crossSiteLoginURL(network.url, site.data.url, '/admin')
+                          : siteApplicationURL(network.url, '/admin')
+                      }
                       className="block px-3 py-2 hover:bg-[#1d2327] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)]"
                     >
                       <span className="block truncate text-xs font-semibold">{network.name}</span>
                       <span className="block truncate text-[11px] text-[#a7aaad]">
-                        {network.primary_site_name || network.hostname}
+                        {network.primary_site_name || network.url}
                       </span>
                     </a>
                   ) : (
@@ -335,12 +353,14 @@ export function AdminShell({
               ref={mobileNavigationRef}
               id="mobile-admin-navigation"
               aria-label="Mobile administration"
+              aria-modal="true"
+              role="dialog"
               className="relative h-full w-64 shadow-2xl"
             >
               <button
                 type="button"
                 aria-label="Close navigation"
-                className="absolute right-2 top-2 z-10 rounded-sm p-1 text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white"
+                className="absolute right-1 top-1 z-10 grid h-11 w-11 place-items-center rounded-sm text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white"
                 onClick={() => setMobileOpen(false)}
               >
                 <X size={19} />
@@ -383,14 +403,6 @@ function UserAvatar({ name, large = false }: { name: string; large?: boolean }) 
       {initials}
     </span>
   );
-}
-
-function networkURL(hostname: string, pathPrefix?: string): string {
-  const normalizedPath = pathPrefix?.startsWith('/') && pathPrefix !== '/'
-    ? pathPrefix.replace(/\/$/, '')
-    : '';
-  const protocol = hostname === 'localhost' || hostname.endsWith('.localhost') ? 'http:' : 'https:';
-  return `${protocol}//${hostname}${normalizedPath}/admin`;
 }
 
 function closeDetailsOnEscape(event: React.KeyboardEvent<HTMLDetailsElement>) {

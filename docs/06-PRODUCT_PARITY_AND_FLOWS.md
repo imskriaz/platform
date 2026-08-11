@@ -12,7 +12,7 @@ This document separates verified foundation flows from later product targets. It
 
 ### Resolve and authenticate
 
-1. Resolve Site and Network from the hostname and path.
+1. Resolve Site and Network from the effective request URL.
 2. Create an `otp` challenge for a typed purpose, recipient, and channel.
 3. Verify expiry and bounded attempts, then consume the challenge once.
 4. Create an independent `user_session` and return the transport appropriate to the client: Secure, HttpOnly cookie for web or opaque Bearer token for mobile.
@@ -21,9 +21,9 @@ This document separates verified foundation flows from later product targets. It
 ### Continue a browser session on another Site domain
 
 1. The destination Site validates a local return path and stores signed state plus a PKCE verifier in a short-lived host-only HttpOnly cookie.
-2. The browser visits the Platform URL declared in `setting.platform_url`; if needed, that broker performs the same OTP login.
-3. The broker resolves the exact active destination Site and reauthorizes the user for its Network.
-4. The broker creates a target-scoped `session_handoff` row in `otp` with a hash-only code, one attempt, and at most sixty seconds of lifetime.
+2. The destination sends the browser to the source Site `/login` route; the Platform URL is never shown during authentication.
+3. If needed, the source Site performs the same common OTP login, then resolves the exact active destination and reauthorizes the user for its Network.
+4. The source creates a target-scoped `session_handoff` row in `otp` with a hash-only code, one attempt, and at most sixty seconds of lifetime.
 5. The destination verifies state, target scope, and the PKCE binding, atomically consumes the challenge, creates a fresh `user_session`, removes the code from the browser URL, and returns only to the validated local path.
 
 ### Publish content

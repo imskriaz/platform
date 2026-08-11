@@ -8,23 +8,28 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 )
 
 const (
 	browserFlowCookieName = "alumnicommons_auth_flow"
 	browserFlowTTL        = 5 * time.Minute
 	browserHandoffTTL     = 60 * time.Second
-	browserCallbackPath   = "/auth/callback"
+	browserHandoffLimit   = 10
+	browserHandoffWindow  = time.Minute
+	browserLoginPath      = "/login"
 )
 
 var (
-	ErrInvalidBrowserFlow  = errors.New("invalid browser authentication flow")
-	ErrBrowserAccessDenied = errors.New("browser authentication target is not available to this user")
+	ErrInvalidBrowserFlow            = errors.New("invalid browser authentication flow")
+	ErrBrowserAuthenticationRequired = errors.New("sign in on the source Site to continue")
+	ErrBrowserAccessDenied           = errors.New("browser authentication target is not available to this user")
+	ErrBrowserFlowThrottled          = errors.New("too many browser sign-in attempts; try again shortly")
 )
 
 type browserFlow struct {
@@ -33,6 +38,7 @@ type browserFlow struct {
 	State        string `json:"state"`
 	Verifier     string `json:"verifier"`
 	ReturnPath   string `json:"return_path"`
+	SourceURL    string `json:"source_url"`
 	TargetURL    string `json:"target_url"`
 	TargetOrigin string `json:"target_origin"`
 	NetworkID    string `json:"network_id"`
@@ -40,60 +46,23 @@ type browserFlow struct {
 }
 
 func normalizeOrigin(raw string) (string, error) {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return "", errors.New("must be an absolute origin")
+	address, err := tenancy.ParseAbsoluteSiteURL(raw)
+	if err != nil || address.URL != address.Origin || address.PathPrefix != "/" {
+		return "", errors.New("must be an absolute canonical origin")
 	}
-	if parsed.User != nil || parsed.Path != "" || parsed.RawPath != "" ||
-		parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("must not contain credentials, a path, query, or fragment")
-	}
-	scheme := strings.ToLower(parsed.Scheme)
-	hostname := strings.ToLower(parsed.Hostname())
-	if hostname == "" {
-		return "", errors.New("must contain a hostname")
-	}
-	if scheme != "https" && !(scheme == "http" && localDevelopmentHost(hostname)) {
-		return "", errors.New("must use HTTPS except for localhost development")
-	}
-	host := hostname
-	if port := parsed.Port(); port != "" {
-		if _, err := strconv.ParseUint(port, 10, 16); err != nil {
-			return "", errors.New("contains an invalid port")
-		}
-		host = net.JoinHostPort(hostname, port)
-	}
-	return scheme + "://" + host, nil
-}
-
-func localDevelopmentHost(hostname string) bool {
-	return hostname == "localhost" || strings.HasSuffix(hostname, ".localhost")
+	return address.Origin, nil
 }
 
 func normalizeTargetURL(raw string) (string, string, string, error) {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+	value := strings.TrimSpace(raw)
+	if value == "" || len(value) > tenancy.MaxSiteURLLength {
 		return "", "", "", ErrInvalidBrowserFlow
 	}
-	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+	address, err := tenancy.ParseAbsoluteSiteURL(value)
+	if err != nil || address.URL != value {
 		return "", "", "", ErrInvalidBrowserFlow
 	}
-	origin, err := normalizeOrigin(parsed.Scheme + "://" + parsed.Host)
-	if err != nil {
-		return "", "", "", ErrInvalidBrowserFlow
-	}
-	path := normalizeSiteBasePath(parsed.EscapedPath())
-	if parsed.EscapedPath() != path {
-		return "", "", "", ErrInvalidBrowserFlow
-	}
-	return origin + path, origin, path, nil
-}
-
-func normalizeSiteBasePath(raw string) string {
-	if raw == "" || raw == "/" {
-		return "/"
-	}
-	return strings.TrimSuffix(raw, "/")
+	return address.URL, address.Origin, address.PathPrefix, nil
 }
 
 func sitePath(basePath, suffix string) string {
@@ -133,7 +102,7 @@ func pkceChallenge(verifier string) string {
 	return base64.RawURLEncoding.EncodeToString(digest[:])
 }
 
-func validFlowValue(value string) bool {
+func validOpaqueValue(value string) bool {
 	if len(value) != 43 {
 		return false
 	}
@@ -164,10 +133,18 @@ func verifyBrowserFlow(value string, key []byte, now time.Time) (browserFlow, er
 		return browserFlow{}, ErrInvalidBrowserFlow
 	}
 	if flow.Version != 1 || flow.ExpiresAt <= now.Unix() ||
-		!validFlowValue(flow.State) || !validFlowValue(flow.Verifier) {
+		!validOpaqueValue(flow.State) || !validOpaqueValue(flow.Verifier) {
 		return browserFlow{}, ErrInvalidBrowserFlow
 	}
 	if _, err := safeLocalReturnPath(flow.ReturnPath); err != nil {
+		return browserFlow{}, ErrInvalidBrowserFlow
+	}
+	targetURL, targetOrigin, _, err := normalizeTargetURL(flow.TargetURL)
+	if err != nil || targetURL != flow.TargetURL || targetOrigin != flow.TargetOrigin ||
+		flow.NetworkID == "" || flow.SiteID == "" {
+		return browserFlow{}, ErrInvalidBrowserFlow
+	}
+	if sourceURL, _, _, sourceErr := normalizeTargetURL(flow.SourceURL); sourceErr != nil || sourceURL != flow.SourceURL {
 		return browserFlow{}, ErrInvalidBrowserFlow
 	}
 	return flow, nil
@@ -182,7 +159,7 @@ func flowSignature(payload string, key []byte) string {
 
 func parseHandoffCode(value string) (string, string, error) {
 	id, secret, found := strings.Cut(strings.TrimSpace(value), ".")
-	if !found || !validFlowValue(secret) {
+	if !found || !validOpaqueValue(secret) {
 		return "", "", ErrInvalidBrowserFlow
 	}
 	parsed, err := strconv.ParseInt(id, 10, 64)

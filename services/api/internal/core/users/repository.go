@@ -27,7 +27,7 @@ func (r *Repository) List(ctx context.Context, tenant tenancy.TenantContext, inp
 		return Page{}, err
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT user_row.id::TEXT, data.network_id::TEXT, user_row.email,
+		SELECT user_row.id::TEXT, data.network_id::TEXT,
 		       user_row.display_name, data.member_slug, data.role, data.status
 		FROM user_data AS data
 		JOIN users AS user_row ON user_row.id = data.user_id
@@ -42,7 +42,7 @@ func (r *Repository) List(ctx context.Context, tenant tenancy.TenantContext, inp
 	items := []User{}
 	for rows.Next() {
 		var item User
-		if err := rows.Scan(&item.ID, &item.NetworkID, &item.Email, &item.DisplayName,
+		if err := rows.Scan(&item.ID, &item.NetworkID, &item.DisplayName,
 			&item.MemberSlug, &item.Role, &item.Status); err != nil {
 			return Page{}, err
 		}

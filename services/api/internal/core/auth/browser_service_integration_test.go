@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/url"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -13,378 +12,219 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type staticPlatformURL string
-
-func (value staticPlatformURL) PlatformURL(context.Context) (string, error) {
-	return string(value), nil
-}
-
-func TestBrowserHandoffSecurityContract(t *testing.T) {
+func TestSourceSiteHandoffSecurityContract(t *testing.T) {
 	pool := authTestPool(t)
-	service, err := NewService(
-		pool,
-		true,
-		"0123456789abcdef0123456789abcdef",
-		staticPlatformURL("http://localhost"),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	service := newAuthTestService(t, pool)
 	ctx := context.Background()
-	broker := tenancy.TenantContext{
-		NetworkID: "3", SiteID: "31", Hostname: "localhost", PathPrefix: "/", Scope: "site",
-	}
-	ateb := tenancy.TenantContext{
-		NetworkID: "2", SiteID: "21", Hostname: "myn.atebd.com", PathPrefix: "/", Scope: "site",
-	}
-	tecnaa := tenancy.TenantContext{
-		NetworkID: "1", SiteID: "11", Hostname: "myn.tecnaa.org", PathPrefix: "/", Scope: "site",
-	}
-	atebBrokerToken := createTestSession(t, service, broker, "121")
-	tecnaaBrokerToken := createTestSession(t, service, broker, "111")
-	createdSessionTokens := []string{atebBrokerToken, tecnaaBrokerToken}
+	source := testTenant("2", "21", "https://myn.atebd.com")
+	target := testTenant("1", "11", "https://myn.tecnaa.org")
+	sourceToken := createTestSession(t, service, source, "101")
+	createdTokens := []string{sourceToken}
 	t.Cleanup(func() {
-		cleanupBrowserTestRows(t, service, broker, []string{"111", "121"}, createdSessionTokens)
+		cleanupBrowserTestRows(t, service, target, []string{"101"}, createdTokens)
 	})
 
-	start, err := service.StartBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
-		BrowserStartInput{ReturnPath: "/admin"},
-	)
+	start, authorizeInput := startTestFlow(t, service, ctx, source, target, "/admin")
+	if _, err := service.AuthorizeBrowserFlow(ctx, source, "", authorizeInput); !errors.Is(err, ErrBrowserAuthenticationRequired) {
+		t.Fatalf("missing source session error = %v, want ErrBrowserAuthenticationRequired", err)
+	}
+
+	authorization, err := service.AuthorizeBrowserFlow(ctx, source, sourceToken, authorizeInput)
 	if err != nil {
 		t.Fatal(err)
 	}
-	authorizationURL := mustURL(t, start.Result.AuthorizationURL)
-	targetURL := authorizationURL.Query().Get("target_url")
-	state := authorizationURL.Query().Get("state")
-	challenge := authorizationURL.Query().Get("code_challenge")
-	if targetURL != "https://myn.atebd.com/" || !validFlowValue(state) || !validFlowValue(challenge) {
-		t.Fatalf(
-			"start binding target=%q state_valid=%t challenge_valid=%t",
-			targetURL,
-			validFlowValue(state),
-			validFlowValue(challenge),
-		)
+	callback := mustURL(t, authorization.Result.RedirectURL)
+	if urlOrigin(callback) != target.Origin || callback.Path != "/login" || callback.Query().Get("handoff") != "exchange" {
+		t.Fatalf("callback = %s, want target Site /login", callback.String())
 	}
-	resolvedTarget, err := tenancy.ResolveByAddress(ctx, pool, "myn.atebd.com", "/")
-	if err != nil || resolvedTarget.NetworkID != "2" || resolvedTarget.SiteID != "21" {
-		t.Fatalf("resolve ATEB target = %+v, %v", resolvedTarget, err)
+	input := BrowserExchangeInput{
+		Code:  callback.Query().Get("code"),
+		State: callback.Query().Get("state"),
 	}
-
-	withoutSession, err := service.AuthorizeBrowserFlow(
-		ctx, broker, "", targetURL, state, challenge,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	loginURL := mustURL(t, withoutSession.RedirectURL)
-	if loginURL.Scheme != "http" || loginURL.Host != "localhost" || loginURL.Path != "/login" {
-		t.Fatalf("broker login redirect = %s", withoutSession.RedirectURL)
-	}
-	next := loginURL.Query().Get("next")
-	if !strings.HasPrefix(next, "/api/v1/auth/browser/authorize?") || strings.HasPrefix(next, "//") {
-		t.Fatalf("broker login next is not a safe relative authorize path: %q", next)
-	}
-
-	_, err = service.AuthorizeBrowserFlow(
+	if _, err := service.ExchangeBrowserFlow(
 		ctx,
-		broker,
-		tecnaaBrokerToken,
-		targetURL,
-		state,
-		challenge,
-	)
-	if !errors.Is(err, ErrBrowserAccessDenied) {
-		t.Fatalf("unauthorized target error = %v, want ErrBrowserAccessDenied", err)
-	}
-	_, err = service.AuthorizeBrowserFlow(
-		ctx,
-		broker,
-		atebBrokerToken,
-		"https://unknown.invalid/",
-		state,
-		challenge,
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("unknown target error = %v, want ErrInvalidBrowserFlow", err)
-	}
-
-	authorization, err := service.AuthorizeBrowserFlow(
-		ctx, broker, atebBrokerToken, targetURL, state, challenge,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	callback := mustURL(t, authorization.RedirectURL)
-	if callback.Scheme != "https" || callback.Host != "myn.atebd.com" || callback.Path != browserCallbackPath {
-		t.Fatalf("target callback redirect = %s", authorization.RedirectURL)
-	}
-	code := callback.Query().Get("code")
-
-	wrongState := strings.Repeat("C", 43)
-	_, err = service.ExchangeBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
+		target,
+		target.Origin,
 		start.FlowCookie,
-		BrowserExchangeInput{Code: code, State: wrongState},
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("wrong state error = %v, want ErrInvalidBrowserFlow", err)
+		BrowserExchangeInput{Code: input.Code, State: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+	); !errors.Is(err, ErrInvalidBrowserFlow) {
+		t.Fatalf("wrong-state error = %v, want ErrInvalidBrowserFlow", err)
 	}
-	_, err = service.ExchangeBrowserFlow(
-		ctx,
-		tecnaa,
-		"https://myn.tecnaa.org",
-		start.FlowCookie,
-		BrowserExchangeInput{Code: code, State: state},
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("wrong target error = %v, want ErrInvalidBrowserFlow", err)
-	}
-
-	flow, err := verifyBrowserFlow(start.FlowCookie, service.otpPepper, time.Now().UTC())
+	exchange, err := service.ExchangeBrowserFlow(ctx, target, target.Origin, start.FlowCookie, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	flow.Verifier = strings.Repeat("D", 43)
-	wrongVerifierCookie, err := signBrowserFlow(flow, service.otpPepper)
-	if err != nil {
-		t.Fatal(err)
+	createdTokens = append(createdTokens, exchange.SessionToken)
+	if exchange.Result.ReturnPath != "/admin" {
+		t.Fatalf("return path = %q, want /admin", exchange.Result.ReturnPath)
 	}
-	_, err = service.ExchangeBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
-		wrongVerifierCookie,
-		BrowserExchangeInput{Code: code, State: state},
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("wrong verifier error = %v, want ErrInvalidBrowserFlow", err)
+	resolved, err := service.Session(ctx, target, exchange.SessionToken)
+	if err != nil || !resolved.Authenticated || resolved.User == nil || !resolved.User.PlatformAdmin {
+		t.Fatalf("target session = %+v, %v; want Platform administrator", resolved, err)
 	}
-	_, err = service.ExchangeBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
-		start.FlowCookie,
-		BrowserExchangeInput{Code: code, State: state},
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("exhausted one-attempt handoff error = %v, want ErrInvalidBrowserFlow", err)
-	}
-
-	expiredStart, expiredState, expiredCode := createAuthorizedTestHandoff(
-		t, service, ctx, broker, ateb, atebBrokerToken,
-	)
-	expiredID, _, err := parseHandoffCode(expiredCode)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expireBrowserHandoff(t, service, broker, expiredID)
-	_, err = service.ExchangeBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
-		expiredStart.FlowCookie,
-		BrowserExchangeInput{Code: expiredCode, State: expiredState},
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("expired handoff error = %v, want ErrInvalidBrowserFlow", err)
-	}
-
-	successStart, successState, successCode := createAuthorizedTestHandoff(
-		t, service, ctx, broker, ateb, atebBrokerToken,
-	)
-	exchanged, err := service.ExchangeBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
-		successStart.FlowCookie,
-		BrowserExchangeInput{Code: successCode, State: successState},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	createdSessionTokens = append(createdSessionTokens, exchanged.SessionToken)
-	if exchanged.Result.ReturnPath != "/admin" || exchanged.SessionToken == "" {
-		t.Fatalf("exchange result = %+v", exchanged)
-	}
-	_, err = service.ExchangeBrowserFlow(
-		ctx,
-		ateb,
-		"https://myn.atebd.com",
-		successStart.FlowCookie,
-		BrowserExchangeInput{Code: successCode, State: successState},
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
+	if _, err := service.ExchangeBrowserFlow(ctx, target, target.Origin, start.FlowCookie, input); !errors.Is(err, ErrInvalidBrowserFlow) {
 		t.Fatalf("replay error = %v, want ErrInvalidBrowserFlow", err)
 	}
 }
 
-func TestVerifyOTPReturnsResolvedMembership(t *testing.T) {
+func TestSourceSiteHandoffRejectsWrongSourceAndTargetAccess(t *testing.T) {
 	pool := authTestPool(t)
-	service, err := NewService(
-		pool,
-		true,
-		"abcdef0123456789abcdef0123456789",
-		staticPlatformURL("http://localhost"),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tenant := tenancy.TenantContext{
-		NetworkID: "2", SiteID: "21", Hostname: "myn.atebd.com", PathPrefix: "/", Scope: "site",
-	}
-	result, err := service.RequestOTP(
-		context.Background(), tenant, "admin@atebd.com",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := service.VerifyOTP(
-		context.Background(),
-		tenant,
-		OTPVerify{Email: result.Email, Code: result.DevCode, ClientType: ClientTypeMobile},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if session.User == nil || !session.User.NetworkMember || session.User.NetworkRole != "administrator" {
-		t.Fatalf("VerifyOTP user = %+v, want active administrator membership", session.User)
-	}
+	service := newAuthTestService(t, pool)
+	ctx := context.Background()
+	source := testTenant("2", "21", "https://myn.atebd.com")
+	wrongSource := testTenant("1", "11", "https://myn.tecnaa.org")
+	target := testTenant("1", "12", "https://new.tecnaa.org")
+	memberToken := createTestSession(t, service, source, "121")
 	t.Cleanup(func() {
-		cleanupBrowserTestRows(t, service, tenant, []string{"121"}, []string{session.AccessToken})
+		cleanupBrowserTestRows(t, service, target, []string{"121"}, []string{memberToken})
 	})
+
+	_, input := startTestFlow(t, service, ctx, source, target, "/")
+	if _, err := service.AuthorizeBrowserFlow(ctx, wrongSource, memberToken, input); !errors.Is(err, ErrBrowserAuthenticationRequired) {
+		t.Fatalf("wrong-source session error = %v, want ErrBrowserAuthenticationRequired", err)
+	}
+	if _, err := service.AuthorizeBrowserFlow(ctx, source, memberToken, input); !errors.Is(err, ErrBrowserAccessDenied) {
+		t.Fatalf("target membership error = %v, want ErrBrowserAccessDenied", err)
+	}
 }
 
-func TestBrokerOTPAuthenticatesActiveGlobalUser(t *testing.T) {
+func TestSourceSiteHandoffBindsVerifierExpiryAndTarget(t *testing.T) {
 	pool := authTestPool(t)
-	service, err := NewService(
-		pool,
-		true,
-		"fedcba9876543210fedcba9876543210",
-		staticPlatformURL("http://localhost"),
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	broker := tenancy.TenantContext{
-		NetworkID: "3", SiteID: "31", Hostname: "localhost", PathPrefix: "/", Scope: "site",
-	}
-	result, err := service.RequestOTP(
-		context.Background(), broker, "admin@tecnaa.org",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := service.VerifyOTP(
-		context.Background(),
-		broker,
-		OTPVerify{Email: result.Email, Code: result.DevCode, ClientType: ClientTypeWeb},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if session.User == nil || session.User.ID != "111" || session.User.NetworkMember ||
-		session.User.NetworkRole != "" {
-		t.Fatalf("broker VerifyOTP user = %+v, want global user without broker-Network membership", session.User)
-	}
+	service := newAuthTestService(t, pool)
+	ctx := context.Background()
+	source := testTenant("2", "21", "https://myn.atebd.com")
+	target := testTenant("1", "11", "https://myn.tecnaa.org")
+	wrongTarget := testTenant("2", "21", "https://myn.atebd.com")
+	token := createTestSession(t, service, source, "101")
 	t.Cleanup(func() {
-		cleanupBrowserTestRows(t, service, broker, []string{"111"}, []string{session.AccessToken})
+		cleanupBrowserTestRows(t, service, target, []string{"101"}, []string{token})
 	})
+
+	start, input := startTestFlow(t, service, ctx, source, target, "/")
+	authorization, err := service.AuthorizeBrowserFlow(ctx, source, token, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callback := mustURL(t, authorization.Result.RedirectURL)
+	exchangeInput := BrowserExchangeInput{Code: callback.Query().Get("code"), State: callback.Query().Get("state")}
+	if _, err := service.ExchangeBrowserFlow(ctx, wrongTarget, wrongTarget.Origin, start.FlowCookie, exchangeInput); !errors.Is(err, ErrInvalidBrowserFlow) {
+		t.Fatalf("wrong-target error = %v, want ErrInvalidBrowserFlow", err)
+	}
+	handoffID, _, err := parseHandoffCode(exchangeInput.Code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expireBrowserHandoff(t, service, target, handoffID)
+	if _, err := service.ExchangeBrowserFlow(ctx, target, target.Origin, start.FlowCookie, exchangeInput); !errors.Is(err, ErrInvalidBrowserFlow) {
+		t.Fatalf("expired error = %v, want ErrInvalidBrowserFlow", err)
+	}
+
+	start, input = startTestFlow(t, service, ctx, source, target, "/")
+	authorization, err = service.AuthorizeBrowserFlow(ctx, source, token, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callback = mustURL(t, authorization.Result.RedirectURL)
+	flow, err := verifyBrowserFlow(start.FlowCookie, service.otpPepper, time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	flow.Verifier = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+	tamperedVerifierCookie, err := signBrowserFlow(flow, service.otpPepper)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ExchangeBrowserFlow(
+		ctx,
+		target,
+		target.Origin,
+		tamperedVerifierCookie,
+		BrowserExchangeInput{Code: callback.Query().Get("code"), State: callback.Query().Get("state")},
+	); !errors.Is(err, ErrInvalidBrowserFlow) {
+		t.Fatalf("wrong-verifier error = %v, want ErrInvalidBrowserFlow", err)
+	}
 }
 
-func TestBrokerAuthorityRejectsSameOriginNonRootSiteContext(t *testing.T) {
+func TestCommonOTPSessionWorksForMemberAndPlatformAdmin(t *testing.T) {
 	pool := authTestPool(t)
-	service, err := NewService(
-		pool,
-		true,
-		"00112233445566778899aabbccddeeff",
-		staticPlatformURL("http://localhost"),
-	)
-	if err != nil {
-		t.Fatal(err)
+	service := newAuthTestService(t, pool)
+	tenant := testTenant("2", "21", "https://myn.atebd.com")
+	tests := []struct {
+		name          string
+		email         string
+		userID        string
+		platformAdmin bool
+		clientType    ClientType
+	}{
+		{name: "Network administrator web", email: "admin@atebd.com", userID: "121", clientType: ClientTypeWeb},
+		{name: "Platform administrator web", email: "skriaz@live.com", userID: "101", platformAdmin: true, clientType: ClientTypeWeb},
+		{name: "Network administrator mobile", email: "admin@atebd.com", userID: "121", clientType: ClientTypeMobile},
 	}
-	broker := tenancy.TenantContext{
-		NetworkID: "3", SiteID: "31", Hostname: "localhost", PathPrefix: "/", Scope: "site",
-	}
-	config, err := service.BrowserConfig(context.Background(), broker)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !config.IsBroker {
-		t.Fatal("exact root Site context was not identified as the broker")
-	}
-	nonRoot := tenancy.TenantContext{
-		NetworkID:  "3",
-		SiteID:     "31",
-		Hostname:   "localhost",
-		PathPrefix: "/shadow",
-		Scope:      "site",
-	}
-	config, err = service.BrowserConfig(context.Background(), nonRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if config.IsBroker {
-		t.Fatal("same-origin non-root Site context was identified as the broker")
-	}
-	result, err := service.RequestOTP(
-		context.Background(), nonRoot, "admin@tecnaa.org",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.DevCode != "" {
-		t.Fatal("same-origin non-root Site received global broker OTP authority")
-	}
-	_, err = service.AuthorizeBrowserFlow(
-		context.Background(),
-		nonRoot,
-		"",
-		"https://myn.tecnaa.org/",
-		strings.Repeat("A", 43),
-		strings.Repeat("B", 43),
-	)
-	if !errors.Is(err, ErrInvalidBrowserFlow) {
-		t.Fatalf("same-origin non-root authorize error = %v, want ErrInvalidBrowserFlow", err)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			deleteLoginOTPs(t, service, tenant, test.email)
+			result, err := service.RequestOTP(context.Background(), tenant, test.email)
+			if err != nil {
+				t.Fatal(err)
+			}
+			session, err := service.VerifyOTP(
+				context.Background(),
+				tenant,
+				OTPVerify{Email: result.Email, Code: result.DevCode, ClientType: test.clientType},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resolved, err := service.Session(context.Background(), tenant, session.AccessToken)
+			if err != nil || !resolved.Authenticated || resolved.User == nil ||
+				resolved.User.ID != test.userID || resolved.User.PlatformAdmin != test.platformAdmin {
+				t.Fatalf("resolved session = %+v, %v", resolved, err)
+			}
+			t.Cleanup(func() {
+				cleanupBrowserTestRows(t, service, tenant, []string{test.userID}, []string{session.AccessToken})
+				deleteLoginOTPs(t, service, tenant, test.email)
+			})
+		})
 	}
 }
 
-func createAuthorizedTestHandoff(
+func startTestFlow(
 	t *testing.T,
 	service *Service,
 	ctx context.Context,
-	broker tenancy.TenantContext,
+	source tenancy.TenantContext,
 	target tenancy.TenantContext,
-	brokerToken string,
-) (browserStart, string, string) {
+	returnPath string,
+) (browserStart, BrowserAuthorizeInput) {
 	t.Helper()
 	start, err := service.StartBrowserFlow(
 		ctx,
 		target,
-		"https://myn.atebd.com",
-		BrowserStartInput{ReturnPath: "/admin"},
+		target.Origin,
+		BrowserStartInput{SourceURL: source.URL, ReturnPath: returnPath},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	authorizationURL := mustURL(t, start.Result.AuthorizationURL)
-	result, err := service.AuthorizeBrowserFlow(
-		ctx,
-		broker,
-		brokerToken,
-		authorizationURL.Query().Get("target_url"),
-		authorizationURL.Query().Get("state"),
-		authorizationURL.Query().Get("code_challenge"),
-	)
+	if urlOrigin(authorizationURL) != source.Origin || authorizationURL.Path != "/login" ||
+		authorizationURL.Query().Get("handoff") != "authorize" {
+		t.Fatalf("authorization URL = %s, want source Site /login", authorizationURL.String())
+	}
+	return start, BrowserAuthorizeInput{
+		TargetURL:     authorizationURL.Query().Get("target_url"),
+		State:         authorizationURL.Query().Get("state"),
+		CodeChallenge: authorizationURL.Query().Get("code_challenge"),
+	}
+}
+
+func newAuthTestService(t *testing.T, pool *pgxpool.Pool) *Service {
+	t.Helper()
+	service, err := NewService(pool, true, "0123456789abcdef0123456789abcdef")
 	if err != nil {
 		t.Fatal(err)
 	}
-	callback := mustURL(t, result.RedirectURL)
-	return start, callback.Query().Get("state"), callback.Query().Get("code")
+	return service
 }
 
 func createTestSession(t *testing.T, service *Service, tenant tenancy.TenantContext, userID string) string {
@@ -393,7 +233,7 @@ func createTestSession(t *testing.T, service *Service, tenant tenancy.TenantCont
 	if err != nil {
 		t.Fatal(err)
 	}
-	tx, err := service.repository.transactionWithBroker(context.Background(), tenant, true)
+	tx, err := service.repository.transactionWithAuthentication(context.Background(), tenant, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +258,7 @@ func cleanupBrowserTestRows(
 ) {
 	t.Helper()
 	ctx := context.Background()
-	tx, err := service.repository.transactionWithBroker(ctx, tenant, true)
+	tx, err := service.repository.transactionWithAuthentication(ctx, tenant, true)
 	if err != nil {
 		t.Errorf("cleanup transaction: %v", err)
 		return
@@ -445,27 +285,60 @@ func cleanupBrowserTestRows(
 	}
 }
 
+func deleteLoginOTPs(t *testing.T, service *Service, tenant tenancy.TenantContext, email string) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := service.repository.transactionWithAuthentication(ctx, tenant, true)
+	if err != nil {
+		t.Errorf("open OTP cleanup transaction: %v", err)
+		return
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM otp
+		WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+		  AND purpose = 'login' AND channel_type = 'email'
+		  AND LOWER(recipient) = LOWER($3)`, tenant.NetworkID, tenant.SiteID, email); err != nil {
+		t.Errorf("delete login OTPs: %v", err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Errorf("commit OTP cleanup: %v", err)
+	}
+}
+
 func expireBrowserHandoff(t *testing.T, service *Service, tenant tenancy.TenantContext, handoffID string) {
 	t.Helper()
 	ctx := context.Background()
-	tx, err := service.repository.transactionWithBroker(ctx, tenant, true)
+	tx, err := service.repository.transactionWithAuthentication(ctx, tenant, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	command, err := tx.Exec(ctx, `
+	if _, err := tx.Exec(ctx, `
 		UPDATE otp
 		SET created_at = NOW() - INTERVAL '2 minutes',
 		    expires_at = NOW() - INTERVAL '1 minute'
-		WHERE id = $1::BIGINT`, handoffID)
-	if err != nil {
+		WHERE id = $1::BIGINT`, handoffID); err != nil {
 		t.Fatal(err)
-	}
-	if command.RowsAffected() != 1 {
-		t.Fatalf("expire handoff %s updated %d rows", handoffID, command.RowsAffected())
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func testTenant(networkID, siteID, siteURL string) tenancy.TenantContext {
+	parsed, err := tenancy.ParseAbsoluteSiteURL(siteURL)
+	if err != nil {
+		panic(err)
+	}
+	return tenancy.TenantContext{
+		NetworkID:  networkID,
+		SiteID:     siteID,
+		URL:        parsed.URL,
+		Origin:     parsed.Origin,
+		PathPrefix: parsed.PathPrefix,
+		Scope:      "site",
 	}
 }
 
@@ -476,6 +349,10 @@ func mustURL(t *testing.T, value string) *url.URL {
 		t.Fatal(err)
 	}
 	return parsed
+}
+
+func urlOrigin(value *url.URL) string {
+	return value.Scheme + "://" + value.Host
 }
 
 func authTestPool(t *testing.T) *pgxpool.Pool {

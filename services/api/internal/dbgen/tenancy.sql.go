@@ -9,22 +9,24 @@ import (
 	"context"
 )
 
-const activeSiteHostnameExists = `-- name: ActiveSiteHostnameExists :one
+const activeSiteOriginExists = `-- name: ActiveSiteOriginExists :one
 SELECT EXISTS (
-    SELECT 1 FROM active_site_resolution
-    WHERE hostname = LOWER($1)
+    SELECT 1
+    FROM active_site_resolution
+    WHERE origin = $1::TEXT
 )::BOOLEAN
 `
 
-func (q *Queries) ActiveSiteHostnameExists(ctx context.Context, hostname string) (bool, error) {
-	row := q.db.QueryRow(ctx, activeSiteHostnameExists, hostname)
+func (q *Queries) ActiveSiteOriginExists(ctx context.Context, requestOrigin string) (bool, error) {
+	row := q.db.QueryRow(ctx, activeSiteOriginExists, requestOrigin)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
 }
 
-const resolveActiveSiteByAddress = `-- name: ResolveActiveSiteByAddress :one
-SELECT hostname,
+const resolveActiveSiteByURL = `-- name: ResolveActiveSiteByURL :one
+SELECT url,
+       origin,
        path_prefix,
        network_id,
        site_id,
@@ -32,7 +34,7 @@ SELECT hostname,
        site_name,
        site_surface
 FROM active_site_resolution
-WHERE hostname = LOWER($1)
+WHERE origin = $1::TEXT
   AND (
       path_prefix = '/'
       OR $2::TEXT = path_prefix
@@ -42,16 +44,17 @@ ORDER BY LENGTH(path_prefix) DESC
 LIMIT 1
 `
 
-type ResolveActiveSiteByAddressParams struct {
-	Hostname    string `db:"hostname" json:"hostname"`
-	RequestPath string `db:"request_path" json:"request_path"`
+type ResolveActiveSiteByURLParams struct {
+	RequestOrigin string `db:"request_origin" json:"request_origin"`
+	RequestPath   string `db:"request_path" json:"request_path"`
 }
 
-func (q *Queries) ResolveActiveSiteByAddress(ctx context.Context, arg ResolveActiveSiteByAddressParams) (ActiveSiteResolution, error) {
-	row := q.db.QueryRow(ctx, resolveActiveSiteByAddress, arg.Hostname, arg.RequestPath)
+func (q *Queries) ResolveActiveSiteByURL(ctx context.Context, arg ResolveActiveSiteByURLParams) (ActiveSiteResolution, error) {
+	row := q.db.QueryRow(ctx, resolveActiveSiteByURL, arg.RequestOrigin, arg.RequestPath)
 	var i ActiveSiteResolution
 	err := row.Scan(
-		&i.Hostname,
+		&i.Url,
+		&i.Origin,
 		&i.PathPrefix,
 		&i.NetworkID,
 		&i.SiteID,
