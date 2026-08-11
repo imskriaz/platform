@@ -245,7 +245,7 @@ export function DatabaseWorkspace() {
                 >
                   <span className="truncate">{item.table_name}</span>
                   <span className="ml-2 tabular-nums opacity-55">
-                    {compactNumber(item.estimated_rows)}
+                    {formatRowCount(item.row_count)}
                   </span>
                 </button>
               ))}
@@ -313,7 +313,7 @@ function TableWorkspace({
 }) {
   const mutateRow = useExecutePlatformDatabaseQuery();
   const [dialog, setDialog] = useState<TableDialog>();
-  const estimatedTotal = table.data?.page.estimated_total ?? 0;
+  const total = table.data?.page.total ?? 0;
   const lastRow = table.data ? offset + table.data.rows.length : offset;
   const firstRow = table.data && table.data.rows.length > 0 ? offset + 1 : 0;
   const hasNextPage = table.data?.page.has_more ?? false;
@@ -343,9 +343,7 @@ function TableWorkspace({
           </h2>
           {table.data && (
             <span className="hidden text-[11px] text-slate-400 lg:inline">
-              {estimatedTotal >= lastRow && estimatedTotal > 0
-                ? `≈ ${compactNumber(estimatedTotal)} rows`
-                : `${lastRow}${hasNextPage ? "+" : ""} loaded`}
+              {formatRowCount(total)} rows
             </span>
           )}
         </div>
@@ -444,11 +442,7 @@ function TableWorkspace({
               </select>
               <span className="hidden tabular-nums xl:inline">
                 {firstRow}–{lastRow}
-                {estimatedTotal >= lastRow && estimatedTotal > 0
-                  ? ` of ≈${compactNumber(estimatedTotal)}`
-                  : hasNextPage
-                    ? "+"
-                    : ""}
+                {` of ${formatRowCount(total)}`}
               </span>
               <button
                 type="button"
@@ -713,7 +707,7 @@ function DatabaseManagement({
                         {item.table_name}
                       </td>
                       <td className="px-3 py-2 tabular-nums text-slate-500">
-                        ≈{compactNumber(item.estimated_rows)}
+                        {formatRowCount(item.row_count)}
                       </td>
                       <td className="px-3 py-2 tabular-nums text-slate-500">
                         {formatBytes(item.estimated_bytes)}
@@ -1210,11 +1204,8 @@ function InlineTab({
     </button>
   );
 }
-function compactNumber(value: number) {
-  return new Intl.NumberFormat("en", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  }).format(Math.max(0, value));
+function formatRowCount(value: number) {
+  return new Intl.NumberFormat("en").format(value);
 }
 function formatBytes(value: number) {
   if (value < 1024) return `${value} B`;

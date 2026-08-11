@@ -54,7 +54,11 @@ func (s *Service) GetTable(ctx context.Context, tenant tenancy.TenantContext, ta
 		return TableData{}, fmt.Errorf("%w: set table timeout: %v", ErrUnavailable, err)
 	}
 
-	columns, estimatedTotal, err := readTableStructure(ctx, tx, tableName)
+	columns, err := readTableStructure(ctx, tx, tableName)
+	if err != nil {
+		return TableData{}, err
+	}
+	total, err := readTableRowCount(ctx, tx, tableName)
 	if err != nil {
 		return TableData{}, err
 	}
@@ -99,21 +103,21 @@ func (s *Service) GetTable(ctx context.Context, tenant tenancy.TenantContext, ta
 		Constraints: constraints,
 		Policies:    policies,
 		Rows:        items,
-		Page:        TablePage{Limit: limit, Offset: offset, EstimatedTotal: estimatedTotal, HasMore: hasMore},
+		Page:        TablePage{Limit: limit, Offset: offset, Total: total, HasMore: hasMore},
 	}, nil
 }
 
-func readTableStructure(ctx context.Context, tx pgx.Tx, tableName string) ([]TableColumn, int64, error) {
-	var estimatedTotal int64
+func readTableStructure(ctx context.Context, tx pgx.Tx, tableName string) ([]TableColumn, error) {
+	var exists bool
 	if err := tx.QueryRow(ctx, `
-		SELECT c.reltuples::BIGINT
+		SELECT TRUE
 		FROM pg_catalog.pg_class c
 		JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = 'public' AND c.relname = $1 AND c.relkind = 'r'`, tableName).Scan(&estimatedTotal); err != nil {
+		WHERE n.nspname = 'public' AND c.relname = $1 AND c.relkind = 'r'`, tableName).Scan(&exists); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, 0, fmt.Errorf("%w: table does not exist", ErrInvalidInput)
+			return nil, fmt.Errorf("%w: table does not exist", ErrInvalidInput)
 		}
-		return nil, 0, fmt.Errorf("%w: read table catalogue: %v", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: read table catalogue: %v", ErrUnavailable, err)
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT a.attname,
@@ -131,21 +135,30 @@ func readTableStructure(ctx context.Context, tx pgx.Tx, tableName string) ([]Tab
 		WHERE n.nspname = 'public' AND c.relname = $1 AND a.attnum > 0 AND NOT a.attisdropped
 		ORDER BY a.attnum`, tableName)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%w: read table columns: %v", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: read table columns: %v", ErrUnavailable, err)
 	}
 	defer rows.Close()
 	columns := []TableColumn{}
 	for rows.Next() {
 		var column TableColumn
 		if err := rows.Scan(&column.Name, &column.DataType, &column.Nullable, &column.PrimaryKey, &column.Default); err != nil {
-			return nil, 0, err
+			return nil, err
 		}
 		columns = append(columns, column)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return columns, estimatedTotal, nil
+	return columns, nil
+}
+
+func readTableRowCount(ctx context.Context, tx pgx.Tx, tableName string) (int64, error) {
+	query := fmt.Sprintf("SELECT COUNT(*)::BIGINT FROM %s", pgx.Identifier{"public", tableName}.Sanitize())
+	var total int64
+	if err := tx.QueryRow(ctx, query).Scan(&total); err != nil {
+		return 0, fmt.Errorf("%w: count table rows: %v", ErrUnavailable, err)
+	}
+	return total, nil
 }
 
 func readTableIndexes(ctx context.Context, tx pgx.Tx, tableName string) ([]TableIndex, error) {

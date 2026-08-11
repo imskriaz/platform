@@ -627,13 +627,13 @@ components:
         id: {type: string}
     DatabaseTableSummary:
       type: object
-      required: [table_name, rls_enabled, rls_forced, policy_count, estimated_rows, estimated_bytes]
+      required: [table_name, rls_enabled, rls_forced, policy_count, row_count, estimated_bytes]
       properties:
         table_name: {type: string}
         rls_enabled: {type: boolean}
         rls_forced: {type: boolean}
         policy_count: {type: integer, format: int64}
-        estimated_rows: {type: integer, format: int64}
+        row_count: {type: integer, format: int64, minimum: 0}
         estimated_bytes: {type: integer, format: int64}
     PlatformDatabaseReport:
       type: object
@@ -725,11 +725,11 @@ components:
         rows: {type: array, items: {type: object, additionalProperties: true}}
         page:
           type: object
-          required: [limit, offset, estimated_total, has_more]
+          required: [limit, offset, total, has_more]
           properties:
             limit: {type: integer}
             offset: {type: integer}
-            estimated_total: {type: integer, format: int64}
+            total: {type: integer, format: int64, minimum: 0}
             has_more: {type: boolean}
     DatabaseQueryInput:
       type: object

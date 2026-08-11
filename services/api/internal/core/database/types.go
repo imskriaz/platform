@@ -57,7 +57,7 @@ type TableSummary struct {
 	RLSEnabled     bool   `json:"rls_enabled"`
 	RLSForced      bool   `json:"rls_forced"`
 	PolicyCount    int64  `json:"policy_count"`
-	EstimatedRows  int64  `json:"estimated_rows"`
+	RowCount       int64  `json:"row_count"`
 	EstimatedBytes int64  `json:"estimated_bytes"`
 }
 
@@ -126,10 +126,10 @@ type TablePolicy struct {
 }
 
 type TablePage struct {
-	Limit          int   `json:"limit"`
-	Offset         int   `json:"offset"`
-	EstimatedTotal int64 `json:"estimated_total"`
-	HasMore        bool  `json:"has_more"`
+	Limit   int   `json:"limit"`
+	Offset  int   `json:"offset"`
+	Total   int64 `json:"total"`
+	HasMore bool  `json:"has_more"`
 }
 
 type QueryInput struct {

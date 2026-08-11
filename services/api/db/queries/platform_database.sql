@@ -41,7 +41,6 @@ SELECT table_class.relname::TEXT AS table_name,
        table_class.relrowsecurity AS rls_enabled,
        table_class.relforcerowsecurity AS rls_forced,
        COUNT(policy.oid)::BIGINT AS policy_count,
-       GREATEST(table_class.reltuples, 0)::BIGINT AS estimated_rows,
        (table_class.relpages::BIGINT * current_setting('block_size')::BIGINT)::BIGINT AS estimated_bytes
 FROM pg_catalog.pg_class AS table_class
 JOIN pg_catalog.pg_namespace AS table_namespace
@@ -52,6 +51,6 @@ WHERE table_namespace.nspname = 'public'
   AND table_class.relkind IN ('r', 'p')
   AND table_class.relname <> 'goose_db_version'
 GROUP BY table_class.oid, table_class.relname, table_class.relrowsecurity,
-         table_class.relforcerowsecurity, table_class.reltuples, table_class.relpages
+         table_class.relforcerowsecurity, table_class.relpages
 ORDER BY table_class.relname
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);

@@ -2,6 +2,7 @@ package database
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/alumnicommons/platform/services/api/internal/dbgen"
@@ -45,9 +46,32 @@ func TestValidateManagedStatementAllowsPlatformAdministrationQueries(t *testing.
 func TestTableSummariesPreserveTypedCatalogValues(t *testing.T) {
 	items := tableSummaries([]dbgen.ListPlatformTenantTablesRow{{
 		TableName: "user_data", RlsEnabled: true, RlsForced: true,
-		PolicyCount: 2, EstimatedRows: 800, EstimatedBytes: 65536,
-	}})
-	if len(items) != 1 || items[0].TableName != "user_data" || !items[0].RLSForced || items[0].EstimatedBytes != 65536 {
+		PolicyCount: 2, EstimatedBytes: 65536,
+	}}, map[string]int64{"user_data": 800})
+	if len(items) != 1 || items[0].TableName != "user_data" || !items[0].RLSForced || items[0].RowCount != 800 || items[0].EstimatedBytes != 65536 {
 		t.Fatalf("table summaries = %+v", items)
+	}
+}
+
+func TestTableRowCountQueryUsesParametersAndQuotedIdentifiers(t *testing.T) {
+	query, arguments := tableRowCountQuery([]dbgen.ListPlatformTenantTablesRow{
+		{TableName: "users"},
+		{TableName: `table"name`},
+	})
+	if len(arguments) != 2 || arguments[0] != "users" || arguments[1] != `table"name` {
+		t.Fatalf("arguments = %#v", arguments)
+	}
+	if !strings.Contains(query, `FROM "public"."users"`) || !strings.Contains(query, `FROM "public"."table""name"`) {
+		t.Fatalf("query does not quote identifiers safely: %s", query)
+	}
+	if strings.Contains(query, `'users'`) || strings.Contains(query, `'table"name'`) {
+		t.Fatalf("query interpolates table-name values: %s", query)
+	}
+}
+
+func TestTableRowCountQueryHandlesEmptyPage(t *testing.T) {
+	query, arguments := tableRowCountQuery(nil)
+	if query != "" || len(arguments) != 0 {
+		t.Fatalf("query = %q, arguments = %#v", query, arguments)
 	}
 }

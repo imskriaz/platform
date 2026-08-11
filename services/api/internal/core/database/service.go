@@ -2,7 +2,9 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
@@ -41,13 +43,16 @@ func (s *Service) GetReport(ctx context.Context, tenant tenancy.TenantContext, i
 	}
 
 	page := normalizeInput(input)
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead})
 	if err != nil {
 		return Report{}, fmt.Errorf("%w: begin read-only transaction: %v", ErrUnavailable, err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = '1s'`); err != nil {
+	if err := tenancy.SetTransactionContext(ctx, tx, tenant, true); err != nil {
+		return Report{}, fmt.Errorf("%w: set Platform database context: %v", ErrUnavailable, err)
+	}
+	if _, err := tx.Exec(ctx, `SET LOCAL statement_timeout = '5s'`); err != nil {
 		return Report{}, fmt.Errorf("%w: set query timeout: %v", ErrUnavailable, err)
 	}
 
@@ -71,6 +76,10 @@ func (s *Service) GetReport(ctx context.Context, tenant tenancy.TenantContext, i
 	if err != nil {
 		return Report{}, fmt.Errorf("%w: read table summaries: %v", ErrUnavailable, err)
 	}
+	rowCounts, err := readTableRowCounts(ctx, tx, tables)
+	if err != nil {
+		return Report{}, fmt.Errorf("%w: read table row counts: %v", ErrUnavailable, err)
+	}
 
 	report := Report{
 		PostgresVersion: core.PostgresVersion,
@@ -89,7 +98,7 @@ func (s *Service) GetReport(ctx context.Context, tenant tenancy.TenantContext, i
 			TenantTableCount: rlsCoverage.TenantTableCount,
 			ForcedTableCount: rlsCoverage.ForcedTableCount,
 			Complete:         rlsCoverage.TenantTableCount == rlsCoverage.ForcedTableCount,
-			Items:            tableSummaries(tables),
+			Items:            tableSummaries(tables, rowCounts),
 			Page: Page{
 				Limit:  int(page.TableLimit),
 				Offset: int(page.TableOffset),
@@ -132,7 +141,57 @@ func readMigrations(ctx context.Context, tx pgx.Tx, page normalizedInput) (Migra
 	return result, nil
 }
 
-func tableSummaries(rows []dbgen.ListPlatformTenantTablesRow) []TableSummary {
+func readTableRowCounts(
+	ctx context.Context,
+	tx pgx.Tx,
+	tables []dbgen.ListPlatformTenantTablesRow,
+) (map[string]int64, error) {
+	counts := make(map[string]int64, len(tables))
+	if len(tables) == 0 {
+		return counts, nil
+	}
+
+	query, arguments := tableRowCountQuery(tables)
+	rows, err := tx.Query(ctx, query, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var tableName string
+		var rowCount int64
+		if err := rows.Scan(&tableName, &rowCount); err != nil {
+			return nil, err
+		}
+		if _, exists := counts[tableName]; exists {
+			return nil, fmt.Errorf("duplicate count for table %q", tableName)
+		}
+		counts[tableName] = rowCount
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(counts) != len(tables) {
+		return nil, errors.New("incomplete table row counts")
+	}
+	return counts, nil
+}
+
+func tableRowCountQuery(tables []dbgen.ListPlatformTenantTablesRow) (string, []any) {
+	statements := make([]string, 0, len(tables))
+	arguments := make([]any, 0, len(tables))
+	for index, table := range tables {
+		statements = append(statements, fmt.Sprintf(
+			"SELECT $%d::TEXT AS table_name, COUNT(*)::BIGINT AS row_count FROM %s",
+			index+1,
+			pgx.Identifier{"public", table.TableName}.Sanitize(),
+		))
+		arguments = append(arguments, table.TableName)
+	}
+	return strings.Join(statements, " UNION ALL "), arguments
+}
+
+func tableSummaries(rows []dbgen.ListPlatformTenantTablesRow, rowCounts map[string]int64) []TableSummary {
 	result := make([]TableSummary, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, TableSummary{
@@ -140,7 +199,7 @@ func tableSummaries(rows []dbgen.ListPlatformTenantTablesRow) []TableSummary {
 			RLSEnabled:     row.RlsEnabled,
 			RLSForced:      row.RlsForced,
 			PolicyCount:    row.PolicyCount,
-			EstimatedRows:  row.EstimatedRows,
+			RowCount:       rowCounts[row.TableName],
 			EstimatedBytes: row.EstimatedBytes,
 		})
 	}

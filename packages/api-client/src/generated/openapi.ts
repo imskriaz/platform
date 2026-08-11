@@ -565,7 +565,7 @@ export interface components {
             /** Format: int64 */
             policy_count: number;
             /** Format: int64 */
-            estimated_rows: number;
+            row_count: number;
             /** Format: int64 */
             estimated_bytes: number;
         };
@@ -650,7 +650,7 @@ export interface components {
                 limit: number;
                 offset: number;
                 /** Format: int64 */
-                estimated_total: number;
+                total: number;
                 has_more: boolean;
             };
         };
