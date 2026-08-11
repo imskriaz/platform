@@ -41,10 +41,10 @@ This document separates verified foundation flows from later product targets. It
 3. Store only non-queryable provider extensions in `notification_meta`.
 4. Update delivery and read state on the authoritative notification.
 
-## Approved next modules
+## Approved next capabilities
 
-- Profile: shared field schema, values in `user_data`
-- Forms: shared field schema, definitions in `form`/`form_meta`, submissions in `form_data`
+- Profile core capability: shared field schema, values in `user_data`
+- Forms module: shared field schema, definitions in `form`/`form_meta`, submissions in `form_data`
 - Package-managed presentation and localization using `packages` types `theme` and `language`
 
 Mobile is a client of the same API, not a separate backend. Future capabilities must extend the shared contract and generic primitives without compatibility aliases or parallel schemas.

@@ -189,7 +189,7 @@ export function PlatformSettingsWorkspace() {
             }}
           />
           <p id={helpId} className="mt-2 text-sm leading-5 text-[var(--text-secondary)]">
-            The canonical Platform address used for sign-in across all Sites. Enter the root HTTPS URL without a path, query, or fragment.
+            The canonical Platform address used for landing pages and Platform navigation. Enter the root HTTPS URL without a path, query, or fragment.
           </p>
 
           {conflict && (
@@ -254,10 +254,10 @@ export function PlatformSettingsWorkspace() {
 function SettingsMain({ children }: { children: React.ReactNode }) {
   return (
     <main id="admin-main" className="p-5 sm:p-6">
-      <AdminScreenMeta help="Set the single canonical Platform address used by browser sign-in. Changes apply to all Networks and Sites." />
+      <AdminScreenMeta help="Set the single canonical Platform address used for landing pages and Platform navigation. Sign-in remains on each participating Site." />
       <AdminPageHeader
         title="Settings"
-        description="Configure the canonical address shared across the Platform."
+        description="Configure the Platform landing and navigation address."
       />
       {children}
     </main>

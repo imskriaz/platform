@@ -35,6 +35,8 @@ During the 2026-08-11 constrained-profile release check, a 30-second, eight-clie
 
 The complete stack peaked at 544.9 MiB of private memory during that load: API 54.8 MiB, Next.js 243.3 MiB, Caddy 63.4 MiB, and all PostgreSQL processes 183.4 MiB. After cooldown, three samples stabilized at 373.5, 373.9, and 374.0 MiB; the final sample was API 53.6 MiB, Next.js 97.8 MiB, Caddy 61.7 MiB, and PostgreSQL 160.9 MiB. Build and generation processes are intentionally excluded. Aggregate PostgreSQL working set is not used because its processes share mapped buffers.
 
+After exercising both scoped module-management workspaces, a warm conservative sample was 387.1 MiB of private memory: 212.7 MiB for the launcher-owned API, Next.js, and Caddy processes plus 174.3 MiB across all local PostgreSQL processes. This remains well inside the deployment envelope and deliberately over-counts PostgreSQL activity not attributable to one tenant.
+
 ## Database boundary
 
 - A bootstrap credential owns schema and migrations; the API uses a non-superuser runtime role without `BYPASSRLS`.
@@ -54,7 +56,9 @@ The isolated schema checker loads 4,096 representative Networks, Sites, sessions
 | Exact canonical Site URL | `sites_url_unique` | 0.049 ms |
 | Opaque session resolution | `user_session_token_unique` | 0.055 ms |
 | Active OTP resolution | `otp_active_lookup_idx` | 0.036 ms |
-| Site-scoped package resolution | `packages_scope_status_idx` | 0.141 ms |
+| Site-scoped package resolution | `packages_scope_status_idx` | 0.084 ms |
+| Package lifecycle ancestor resolution | `packages_scope_status_idx` | 0.074 ms |
+| Package lifecycle descendant resolution | `packages_scope_status_idx` | 0.046 ms |
 | Site-scoped setting resolution | `setting_key_unique` | 0.031 ms |
 | Platform URL resolution | `setting_key_unique` | 0.030 ms |
 
@@ -62,9 +66,19 @@ The isolated schema checker loads 4,096 representative Networks, Sites, sessions
 
 Web sessions use Secure, HttpOnly, SameSite cookies. Mobile sessions use the same opaque token as a Bearer credential in secure device storage. Only hashes are persisted. Each `user_session` is independently revocable. OTP attempts, expiry, and consumption are enforced from typed `otp` columns.
 
-The platform-scoped `setting` row with key `platform_url` is the single Platform landing and navigation URL authority. It is managed from Platform Admin → Settings. Public DNS names and globally routable IPs require HTTPS. Plain HTTP is accepted only for localhost names and loopback, private, unique-local, or link-local IP development URLs. Explicit non-default ports and normalized Site path prefixes are supported. The Platform URL must resolve to an active root Site. Every unrelated Site origin keeps its own host-only session cookie. Cross-origin continuity goes directly from the target Site `/login` route to the authenticated source Site `/login` route and back, using a signed target flow and a PKCE-bound `otp` authorization code that expires within sixty seconds, is consumed once, and creates a new target session. Existing session tokens are never placed in redirects, and redirect targets are derived only from active Sites.
+The platform-scoped `setting` row with key `platform_url` is the single Platform landing and navigation URL authority. Platform administrators manage it from Network Admin → Settings at `/admin/network/settings`. Public DNS names and globally routable IPs require HTTPS. Plain HTTP is accepted only for localhost names and loopback, private, unique-local, or link-local IP development URLs. Explicit non-default ports and normalized Site path prefixes are supported. The Platform URL must resolve to an active root Site. Every unrelated Site origin keeps its own host-only session cookie. Cross-origin continuity goes directly from the target Site `/login` route to the authenticated source Site `/login` route and back, using a signed target flow and a PKCE-bound `otp` authorization code that expires within sixty seconds, is consumed once, and creates a new target session. Existing session tokens are never placed in redirects, and redirect targets are derived only from active Sites.
 
 There is no parallel SSO ticket table and no outbox worker in the current core.
+
+## Package operations
+
+Package implementations are release artifacts compiled into the API binary. Deployment does not scan directories, download remote packages, execute install scripts, or load tenant-specific code. Operators deploy a new binary to change code availability; authorized administrators use the shared OpenAPI lifecycle operations only to choose scoped state for catalog entries already present in that binary. `/admin/modules` operates on the current Site resolved from its domain. `/admin/network/modules` owns Network-level package controls. Network lifecycle is available only when the module manifest permits it, while Platform scope is limited to suitable package implementations such as explicitly Platform-capable themes or languages rather than normal module activation.
+
+Before listening, the module host validates every manifest, package key and type, host-contract version, dependency edge, dependency cycle, and route registration. A catalog error fails startup with protected diagnostics instead of exposing a partially registered host. A database row for code absent from the catalog never makes that code executable; package routes fail closed, while unrelated core and module requests remain available after a package-specific runtime failure.
+
+Lifecycle commands are transactionally idempotent and revisioned. The service serializes the rare write for one package and scope with a PostgreSQL transaction advisory lock, rechecks authorization, compatibility, dependencies, dependents, Network governance, and the expected revision inside the transaction, and then upserts `enabled`/`disabled` or deletes the exact row for `inherit`. Replaying an already-applied desired state returns its current representation; a conflicting stale edit returns a bounded conflict response. Network enablement forces the module active across all Sites in that Network; while it applies, Site lifecycle writes are rejected and no Site row is honored as an override. Deactivation never cascades: active dependents cause rejection. Any validation or persistence failure rolls the whole command back.
+
+Request-time activation uses the indexed `packages` scope lookup. For modules, Network `enabled` wins and forces activation; otherwise an allowed Site state applies. Themes and languages may use nearest manifest-permitted Site, Network, then Platform state. The host does not create one process per tenant, poll the database, or retain an unbounded activation cache. List and detail responses are bounded. Lifecycle, concurrency, query-plan, failure-isolation, and constrained-memory checks cover these behaviors.
 
 ## Release gate
 
@@ -72,8 +86,10 @@ There is no parallel SSO ticket table and no outbox worker in the current core.
 2. Regenerate sqlc and OpenAPI artifacts and confirm no drift.
 3. Apply the migration to a clean database and seed development data.
 4. Verify the exact application table inventory, RLS, constraints, and query plans.
-5. Smoke-test login, authenticated UI, posts, directory, admin, and database surfaces through SmartOfficeChrome on desktop and mobile states.
-6. Confirm no runtime artifacts, stale generated files, or compatibility code remain.
-7. Commit and push only after all gates pass.
+5. For module-host changes, verify boot rejection, scope precedence, authorization, idempotent replay, revision conflict, dependency rejection, transaction rollback, unavailable code, and route gating.
+6. Smoke-test login, authenticated UI, posts, directory, admin, database, and affected package-management surfaces through SmartOfficeChrome on desktop and mobile states.
+7. Measure representative warm runtime and reject unbounded package caches, per-tenant processes, or regressions beyond the 1–2 GiB deployment envelope.
+8. Confirm no runtime artifacts, stale generated files, duplicate package authorities, or compatibility code remain.
+9. Commit and push only after all gates pass.
 
 Production backup, restore, provider delivery, mobile release, and scaling runbooks remain targets until those deployment surfaces are implemented and verified.

@@ -16,7 +16,7 @@ AlumniCommons is a multi-network, multi-site platform. A request resolves its Si
 - Users, sessions, generic OTP challenges, user metadata, and user-owned field data
 - Posts, page blocks, taxonomy, assets, and field definitions
 - Generic notification channels and notification delivery records
-- A package registry with exactly three types: `module`, `theme`, and `language`
+- A `packages` lifecycle registry with exactly three types: `module`, `theme`, and `language`
 - One enabled English language package
 - Generic form definitions and submission storage, without a product form module yet
 
@@ -24,7 +24,9 @@ Navigation does not have its own database tables. Menus and links are derived by
 
 ## Product layering
 
-Core packages own durable reusable primitives. Product capabilities compose those primitives as modules. Profiles and forms are later code modules: both use `field_groups`, `fields`, and `field_meta`; profiles store values in `user_data`, while non-profile form submissions store values in `form_data`.
+Core packages own durable reusable primitives and core capabilities. Product capabilities that require independent lifecycle compose those primitives as modules. The generic module-management host, immutable compiled catalog, scoped lifecycle API, and administrator workspaces are implemented. Profile is a future core capability under `internal/core/profile`; it composes `field_groups`, `fields`, and `field_meta` and stores values only in `user_data`. Forms remains a future module using the same field engine and storing non-profile submissions only in `form_data`.
+
+Administration follows WordPress scope separation: `/admin` manages the current Site resolved from its domain, while `/admin/network` manages the current Network. Site package controls are at `/admin/modules`; Network package controls are at `/admin/network/modules`. A Network-enabled module is active on every Site in that Network and cannot be disabled by an individual Site. When it is not Network-enabled, a Site may activate it only if its code manifest permits Site scope.
 
 The web application and future mobile application consume the same versioned OpenAPI contract and the same business rules. Client-specific API variants are not part of the architecture.
 

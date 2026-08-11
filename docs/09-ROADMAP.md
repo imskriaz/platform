@@ -13,22 +13,34 @@ status: target
 - Verify multi-session cookie/Bearer authentication and generic OTP behavior.
 - Verify admin, login, directory, posts, and database UI on desktop and mobile breakpoints.
 
-## 2. Profile module
+## 2. Generic module-management foundation — completed
 
-- Register a focused profile code module.
+- Define and boot-validate the immutable compiled package catalog and minimal registration contract.
+- Keep scoped lifecycle state only in `packages`, with inherited state, manifest-permitted scopes, forced Network enablement for modules, and no new table.
+- Establish `/admin` as current-Site administration and `/admin/network` as the home for Networks, Sites, Network Settings, and Network-level package controls.
+- Expose Site activation only for Site-capable modules and Network activation only for Network-capable modules; a Network-enabled module must be active on every Site without a Site override.
+- Add dependency-safe, revisioned, retry-safe activation management and indexed request-time route gating.
+- Publish the shared web/mobile OpenAPI operations and implement WordPress-quality Site and Network module-management controls at their scope-specific admin destinations.
+- Verify authorization, tenant isolation, concurrency, rollback, unavailable-code handling, query plans, builds, browser behavior, and the constrained runtime envelope.
+
+This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile and Forms functionality remain separate later stages.
+
+## 3. Profile core capability
+
+- Implement the focused `internal/core/profile` capability without package lifecycle state.
 - Render definitions from `field_groups`, `fields`, and `field_meta`.
 - Save profile values only in `user_data`.
 - Extend the existing OpenAPI contract for both web and mobile.
 
-## 3. Form module
+## 4. Form module
 
-- Register a focused form code module using the same field renderer and validator.
+- Register a focused Forms module using the same field renderer and validator.
 - Store definitions in `form` and `form_meta` and submissions in `form_data`.
 - Add retry-safe submission semantics and notification integration.
 
-## 4. Packages and clients
+## 5. Themes, languages, and clients
 
-- Expand module and theme lifecycle through `packages`.
+- Extend the verified package host to built-in themes without creating a parallel registry.
 - Add language packages after the initial English package.
 - Build the Expo mobile client from the same generated API types and authentication contract.
 

@@ -9,16 +9,23 @@ import {
 } from '@alumnicommons/api-client';
 import {
   Building2,
+  Boxes,
   ChevronLeft,
   ChevronRight,
   Database,
   ExternalLink,
+  FileText,
+  Files,
+  Images,
   LayoutDashboard,
   LogOut,
   Menu,
   Network,
   Plus,
+  ShieldCheck,
   Settings as SettingsIcon,
+  UserRoundCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -27,31 +34,40 @@ import {
   useSiteHref,
 } from '@/components/SitePathProvider';
 import { crossSiteLoginURL, siteApplicationURL } from '@/lib/siteApplicationURL';
+import {
+  type AdminArea,
+  type AdminDestination,
+  networkAdminNavigation,
+  siteAdminNavigation,
+} from './adminNavigation';
 
-export type AdminDestination = 'dashboard' | 'networks' | 'sites' | 'database' | 'settings';
-
-const navigation: Array<{
-  destination: AdminDestination;
-  label: string;
-  href: string;
-  icon: typeof LayoutDashboard;
-  separator?: boolean;
-}> = [
-  { destination: 'dashboard', label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { destination: 'networks', label: 'Networks', href: '/admin/networks', icon: Network, separator: true },
-  { destination: 'sites', label: 'Sites', href: '/admin/sites', icon: Building2 },
-  { destination: 'database', label: 'Database', href: '/admin/database', icon: Database, separator: true },
-  { destination: 'settings', label: 'Settings', href: '/admin/settings', icon: SettingsIcon },
-];
+const navigationIcons = {
+  dashboard: LayoutDashboard,
+  posts: FileText,
+  pages: Files,
+  media: Images,
+  users: Users,
+  modules: Boxes,
+  settings: SettingsIcon,
+  networks: Network,
+  sites: Building2,
+  membership: UserRoundCheck,
+  roles: ShieldCheck,
+  database: Database,
+};
 
 export function AdminShell({
   children,
   destination,
+  area,
   user,
+  platformAdmin,
 }: {
   children: React.ReactNode;
   destination: AdminDestination;
+  area: AdminArea;
   user: AuthUser;
+  platformAdmin: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -65,6 +81,7 @@ export function AdminShell({
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
+  const navigation = area === 'network' ? networkAdminNavigation : siteAdminNavigation;
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -114,11 +131,17 @@ export function AdminShell({
 
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
-      <nav className="flex-1 py-3" aria-label="Administration">
-        {navigation.map(({ destination: item, label, href, icon: Icon, separator }) => {
+      <nav className="flex-1 py-3" aria-label={`${area === 'network' ? 'Network' : 'Site'} administration`}>
+        {navigation.map(({ destination: item, label, href, icon, section }) => {
+          const Icon = navigationIcons[icon];
           const active = item === destination;
           return (
-            <div key={href} className={separator ? 'mt-3 border-t border-white/10 pt-3' : ''}>
+            <div key={href} className={section ? 'mt-3 border-t border-white/10 pt-2' : ''}>
+              {section && (!collapsed || mobile) && (
+                <p className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#8c8f94] ${mobile ? '' : 'hidden lg:block'}`}>
+                  {section}
+                </p>
+              )}
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
@@ -156,6 +179,11 @@ export function AdminShell({
             </div>
           );
         })}
+        {area === 'site' && (!collapsed || mobile) && (
+          <div className="mt-3 border-t border-white/10 px-3 pt-3 text-[11px] leading-4 text-[#8c8f94]">
+            <p className={mobile ? '' : 'hidden lg:block'}>Activated module menus will appear here.</p>
+          </div>
+        )}
       </nav>
       <button
         type="button"
@@ -268,11 +296,11 @@ export function AdminShell({
               </div>
             )}
             <div className="mt-2 flex items-center gap-4 border-t border-white/10 px-3 pt-2">
-              <Link href="/admin/networks" className="text-xs text-[var(--teal-200)] hover:underline">
-                Network Admin
-              </Link>
-              <Link href="/admin/sites" className="text-xs text-[var(--teal-200)] hover:underline">
+              <Link href="/admin" className="text-xs text-[var(--teal-200)] hover:underline">
                 Site Admin
+              </Link>
+              <Link href="/admin/network" className="text-xs text-[var(--teal-200)] hover:underline">
+                Network Admin
               </Link>
             </div>
           </div>
@@ -309,7 +337,9 @@ export function AdminShell({
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{user.display_name}</p>
                 <p className="truncate text-xs text-[#c3c4c7]">{user.email}</p>
-                <p className="mt-1 text-xs text-[var(--teal-200)]">Platform administrator</p>
+                <p className="mt-1 text-xs text-[var(--teal-200)]">
+                  {platformAdmin ? 'Platform administrator' : 'Network administrator'}
+                </p>
               </div>
             </div>
             <div className="mt-3 border-t border-white/10 pt-2">

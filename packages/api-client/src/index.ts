@@ -5,7 +5,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
 } from '@tanstack/react-query';
-import type { components } from './generated/openapi';
+import type { components, operations } from './generated/openapi';
 
 type Schemas = components['schemas'];
 
@@ -23,7 +23,12 @@ export type User = Schemas['User'];
 export type UserPage = Schemas['UserPage'];
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type PostPage = Schemas['PostPage'];
-export type Package = Schemas['Package'];
+export type AdminPackage = Schemas['AdminPackage'];
+export type AdminPackagePage = Schemas['AdminPackagePage'];
+export type PackageScope = Schemas['PackageScope'];
+export type UpdateAdminPackageStateInput = Schemas['UpdateAdminPackageState'];
+export type AdminPackageListQuery = operations['listAdminPackages']['parameters']['query'];
+export type AdminPackageScopeQuery = operations['getAdminPackage']['parameters']['query'];
 export type AdminContext = Schemas['AdminContext'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type PlatformSettings = Schemas['PlatformSettings'];
@@ -162,6 +167,30 @@ export const queryKeys = {
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
   admin: ['api', 'admin'] as const,
+  adminPackages: ['api', 'admin', 'packages'] as const,
+  adminPackageList: (query: AdminPackageListQuery) =>
+    [
+      'api',
+      'admin',
+      'packages',
+      'list',
+      query.scope_type,
+      query.type ?? '',
+      query.state ?? '',
+      query.availability ?? '',
+      query.search?.trim() ?? '',
+      query.limit ?? 50,
+      query.offset ?? 0,
+    ] as const,
+  adminPackage: (packageKey: string, scope: AdminPackageScopeQuery) =>
+    [
+      'api',
+      'admin',
+      'packages',
+      'detail',
+      packageKey,
+      scope.scope_type,
+    ] as const,
   dashboard: ['api', 'admin', 'dashboard'] as const,
   settings: ['api', 'admin', 'settings'] as const,
   networks: ['api', 'admin', 'networks'] as const,
@@ -371,6 +400,83 @@ export function useAdminContext() {
     queryFn: () => browserApi.request<AdminContext>('/api/v1/admin/context'),
     retry: false,
   });
+}
+
+export function useAdminPackages(
+  query: AdminPackageListQuery,
+  options?: Omit<UseQueryOptions<AdminPackagePage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const normalizedQuery = { ...query, search: query.search?.trim() };
+  return useQuery({
+    queryKey: queryKeys.adminPackageList(normalizedQuery),
+    queryFn: () =>
+      browserApi.request<AdminPackagePage>(
+        `/api/v1/admin/packages?${adminPackageQuery(normalizedQuery)}`,
+      ),
+    ...options,
+  });
+}
+
+export function useAdminPackage(
+  packageKey: string,
+  scope: AdminPackageScopeQuery,
+  options?: Omit<UseQueryOptions<AdminPackage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPackage(packageKey, scope),
+    queryFn: () =>
+      browserApi.request<AdminPackage>(
+        `/api/v1/admin/packages/${encodeURIComponent(packageKey)}?${adminPackageScopeQuery(scope)}`,
+      ),
+    enabled: packageKey !== '',
+    ...options,
+  });
+}
+
+export function useUpdateAdminPackageState(
+  options?: UseMutationOptions<
+    AdminPackage,
+    ApiError,
+    { packageKey: string; input: UpdateAdminPackageStateInput }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ packageKey, input }) =>
+      browserApi.request<AdminPackage>(
+        `/api/v1/admin/packages/${encodeURIComponent(packageKey)}/state`,
+        { method: 'PUT', body: JSON.stringify(input) },
+      ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(
+        queryKeys.adminPackage(variables.packageKey, scopeToQuery(data.selected_scope)),
+        data,
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPackages });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+function adminPackageQuery(query: AdminPackageListQuery): URLSearchParams {
+  const parameters = adminPackageScopeQuery(query);
+  if (query.type) parameters.set('type', query.type);
+  if (query.state) parameters.set('state', query.state);
+  if (query.availability) parameters.set('availability', query.availability);
+  if (query.search) parameters.set('search', query.search);
+  if (query.limit !== undefined) parameters.set('limit', String(query.limit));
+  if (query.offset !== undefined) parameters.set('offset', String(query.offset));
+  return parameters;
+}
+
+function adminPackageScopeQuery(scope: AdminPackageScopeQuery): URLSearchParams {
+  return new URLSearchParams({ scope_type: scope.scope_type });
+}
+
+function scopeToQuery(scope: PackageScope): AdminPackageScopeQuery {
+  return { scope_type: scope.scope_type };
 }
 
 export function usePlatformDashboard() {

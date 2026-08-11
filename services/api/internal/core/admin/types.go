@@ -52,7 +52,6 @@ type Dashboard struct {
 	SiteCount           int64 `json:"site_count"`
 	ActiveUserCount     int64 `json:"active_user_count"`
 	PublishedPostCount  int64 `json:"published_post_count"`
-	EnabledPackageCount int64 `json:"enabled_package_count"`
 }
 type CreateNetwork struct {
 	Name            string `json:"name"`

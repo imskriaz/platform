@@ -11,10 +11,11 @@ This bundle describes the current compact core and clearly labels later product 
 - [Platform overview](01-PLATFORM_OVERVIEW.md)
 - [Architecture](02-ARCHITECTURE.md)
 - [Data model](03-DATA_MODEL.md)
-- [Admin system](04-ADMIN_SYSTEM.md)
 - [Technology stack](07-TECH_STACK.md)
 - [Repository structure](08-REPOSITORY.md)
 - [Operations](10-OPERATIONS.md)
+- [Module system](11-MODULE_SYSTEM.md)
+- [Admin system](04-ADMIN_SYSTEM.md)
 
 ## Product targets
 
@@ -22,5 +23,7 @@ This bundle describes the current compact core and clearly labels later product 
 - [Product flows](06-PRODUCT_PARITY_AND_FLOWS.md)
 - [Roadmap](09-ROADMAP.md)
 - [UI experience rules](15-UI_EXPERIENCE_RULESET.md)
+
+The generic module-management foundation is implemented and verified. Package-contributed navigation is deliberately not implemented; current Site and Network destination lists are explicit code-defined shell contracts.
 
 Historical audits, phase reports, project logs, and the duplicated engineering rules were removed because they described a retired entity/membership/outbox implementation. Repository-wide implementation rules live only in [`AGENTS.md`](../AGENTS.md).

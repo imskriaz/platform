@@ -17,7 +17,7 @@ services/api/db/migrations/       Executable schema authority
 services/api/db/queries/          sqlc query authority
 services/api/db/seeds/            Development seed data
 services/api/internal/core/       Reusable durable primitives
-services/api/internal/modules/    Product modules as they are implemented
+services/api/internal/modules/    Product module implementations as they are added
 services/api/openapi/             Shared web/mobile HTTP contract
 infrastructure/                   Local and deployment infrastructure
 tools/                            Repository task launcher
@@ -30,7 +30,11 @@ The mobile application is a target and does not yet have an `apps/mobile` packag
 
 Core packages own tenancy, authentication, users, fields, posts, taxonomy, assets, settings, notification channels, notifications, packages, administration, and database operations. Modules may compose these packages but do not redefine their types, repositories, tables, or routes.
 
-Profiles and forms will each live in a focused module directory with separate registration, routes, service, repository, validation, types, and tests where applicable. They share the core field engine.
+The generic module foundation keeps catalog, manifest validation, dependency resolution, lifecycle service, and request gating in the reusable package host under `internal/core/packages`. Concrete backend modules belong only under `services/api/internal/modules/<module>/`. Each module exposes a small registration entry point and separates routes, service, repository, validation, types, and tests where those responsibilities apply; registration does not become an implementation catch-all.
+
+The catalog is an immutable code-level registration set compiled into the API binary. The repository must not contain runtime package scanning, remote installers, uploaded executables, generated per-tenant module code, or compatibility adapters.
+
+Profile is a future core capability under `services/api/internal/core/profile/`, with focused routes, service, repository, validation, types, and tests as applicable. It composes the existing field engine and `user_data` authority but has no package manifest or activation lifecycle. Forms remains a future focused module under `services/api/internal/modules/forms/` and shares the core field engine.
 
 ## Generated authorities
 

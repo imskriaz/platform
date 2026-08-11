@@ -1090,7 +1090,7 @@ CREATE TABLE packages (
     package_key VARCHAR(160) NOT NULL,
     package_type VARCHAR(30) NOT NULL CHECK (package_type IN ('module', 'theme', 'language')),
     status VARCHAR(30) NOT NULL DEFAULT 'disabled'
-        CHECK (status IN ('disabled', 'enabled', 'archived')),
+        CHECK (status IN ('disabled', 'enabled')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT packages_scope_valid CHECK (site_id IS NULL OR network_id IS NOT NULL),

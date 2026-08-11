@@ -34,7 +34,7 @@ func (r *Repository) Dashboard(ctx context.Context, tenant tenancy.TenantContext
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var value Dashboard
-	err = tx.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM networks),(SELECT COUNT(*) FROM sites),(SELECT COUNT(*) FROM user_data WHERE record_type='membership' AND status='active'),(SELECT COUNT(*) FROM post WHERE status='published'),(SELECT COUNT(*) FROM packages WHERE status='enabled')`).Scan(&value.NetworkCount, &value.SiteCount, &value.ActiveUserCount, &value.PublishedPostCount, &value.EnabledPackageCount)
+	err = tx.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM networks),(SELECT COUNT(*) FROM sites),(SELECT COUNT(*) FROM user_data WHERE record_type='membership' AND status='active'),(SELECT COUNT(*) FROM post WHERE status='published')`).Scan(&value.NetworkCount, &value.SiteCount, &value.ActiveUserCount, &value.PublishedPostCount)
 	if err != nil {
 		return Dashboard{}, err
 	}

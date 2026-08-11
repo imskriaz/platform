@@ -13,7 +13,7 @@ The current foundation is intentionally compact. It has one 28-table baseline, o
 - `otp`, `channels`, `notifications`, and their metadata tables are generic core authorities. Delivery APIs remain future module work.
 - Web authentication uses host-only HttpOnly cookies. Navigation across unrelated Site domains uses participating Site `/login` routes and a PKCE-bound, target-scoped, single-use `otp` handoff that creates a fresh destination session without exposing the Platform URL. Mobile clients use the same opaque session authority through a Bearer token. Only hashes are persisted, and sessions are independently revocable.
 
-Profiles and forms are later modules. Both will consume the shared field engine; profiles save answers in `user_data`, while non-profile submissions save typed answers in `form_data`.
+Profile is a later core capability, not a module. Profile and the future Forms module will consume the shared field engine; Profile saves answers in `user_data`, while non-profile Forms submissions save typed answers in `form_data`.
 
 ## Technology
 

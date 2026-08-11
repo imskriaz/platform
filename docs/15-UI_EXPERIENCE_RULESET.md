@@ -89,7 +89,7 @@ The system must:
 
 - Show no more than seven primary destinations at once for a role/scope; group the rest under clear expandable sections.
 - Order destinations by work frequency: Overview, primary records, people/content, appearance/configuration, reports, then settings/tools.
-- Platform, Network, and Site menus must not mix scope-specific actions.
+- `/admin` is the current-Site administration surface and `/admin/network` is the Network administration surface. Their menus must not mix Site- and Network-specific actions.
 - Keep the current destination, active scope, and parent location visible.
 - Provide command search for experienced users without making it necessary for basic navigation.
 - Badges appear only for actionable counts such as pending review, failed jobs, or unread items—not decorative metrics.

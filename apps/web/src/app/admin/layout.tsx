@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'AlumniCommons Admin',
-  description: 'Network, Site, content, and database administration.',
+  description: 'Network, Site, module, content, and database administration.',
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -32,7 +32,13 @@ The executable baseline migration and generated sqlc contracts are the only sche
 - `field_groups`, `fields`, and `field_meta` are the only structured-input schema definition model.
 - Profile values belong only in `user_data`; non-profile form answers belong only in `form_data`.
 - `post`, `post_meta`, `page_block`, terms, and code rules supply dynamic navigation. There are no navigation tables.
-- `packages.package_type` is constrained to `module`, `theme`, or `language`.
+- `packages` is the only database lifecycle authority for modules, themes, and languages; `packages.package_type` is constrained to `module`, `theme`, or `language`. The module foundation keeps the 28-table count unchanged and removes `archived` from package lifecycle, leaving only `enabled` and `disabled` rows.
 - The platform-scoped `setting` row keyed by `platform_url` is the single Platform landing and navigation URL authority. The seeded value is `https://new.alumnicommons.com`, which must resolve to an active root-path Site. Authentication remains on the participating Site URLs.
+
+## Scoped package lifecycle
+
+Package implementation facts do not belong in PostgreSQL. An immutable code catalog owns the manifest, implementation version, host-contract compatibility, dependencies, allowed scopes, and registration function. A `packages` row owns only one explicit desired state at a manifest-permitted Platform, Network, or Site scope. Module manifests normally allow Site scope and may allow Network scope or be Network-only; Platform scope is reserved for package types and implementations, such as appropriate themes or languages, whose manifest explicitly permits it.
+
+An absent row means inherit; it is not a fourth persisted status. Generic theme and language resolution chooses the nearest manifest-permitted explicit row in the order Site, Network, Platform. Modules use WordPress Network semantics instead: an `enabled` Network row forces the module active for every Site in that Network, regardless of any Site row. If the module is not Network-enabled, a Site row may activate it only when its manifest permits Site scope; Network-only modules remain inactive until Network-enabled. Setting desired state to `inherit` deletes the exact-scope row, while `enabled` or `disabled` upserts that row. No plugin, extension, module-status, manifest, activation, dependency, or installation table is added.
 
 Queryable scope, status, ownership, ordering, recipient, channel, expiry, attempt, and lifecycle facts use typed columns. Metadata stores only extension values that are not used as relational facts. Critical access paths require indexes verified with `EXPLAIN (ANALYZE, BUFFERS)`, and every tenant-owned table is protected by forced RLS.

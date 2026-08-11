@@ -753,6 +753,7 @@ func verifyIntegrityConstraints(ctx context.Context, database *sql.DB) error {
 		{"a non-E.164 global phone identity", `INSERT INTO users (email, phone, display_name) VALUES ('invalid-phone@example.test', '01700000000', 'Invalid phone')`},
 		{"an already-expired session", `INSERT INTO user_session (user_id, token_hash, client_type, expires_at) VALUES (101, REPEAT('a', 64), 'mobile', NOW() - INTERVAL '1 second')`},
 		{"an already-expired OTP", `INSERT INTO otp (purpose, channel_type, recipient, code_hash, expires_at) VALUES ('login', 'email', 'expired@example.test', REPEAT('b', 64), NOW() - INTERVAL '1 second')`},
+		{"an archived package lifecycle state", `INSERT INTO packages (package_key, package_type, status) VALUES ('archived-package', 'module', 'archived')`},
 		{"a Post excerpt over 1,000 characters", `INSERT INTO post (network_id, site_id, title, slug, excerpt) VALUES (1, 12, 'Oversized excerpt', 'oversized-excerpt', REPEAT('x', 1001))`},
 		{"a Post body over 32,768 characters", `INSERT INTO post (network_id, site_id, title, slug, body_markdown) VALUES (1, 12, 'Oversized body', 'oversized-body', REPEAT('x', 32769))`},
 	}
@@ -921,6 +922,27 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 				WHERE network_id = 14096 AND site_id = 24096
 				  AND package_type = 'module' AND status = 'enabled'
 				ORDER BY id LIMIT 50`,
+		},
+		{
+			name:          "package lifecycle ancestor resolution",
+			expectedIndex: "packages_scope_status_idx",
+			query: `SELECT package_key, status FROM packages
+				WHERE (network_id IS NULL AND site_id IS NULL)
+				   OR (network_id = 14096 AND site_id IS NULL)
+				   OR (network_id = 14096 AND site_id = 24096)
+				ORDER BY package_key,
+				         CASE WHEN site_id IS NOT NULL THEN 2 WHEN network_id IS NOT NULL THEN 1 ELSE 0 END`,
+		},
+		{
+			name:          "package lifecycle descendant resolution",
+			expectedIndex: "packages_scope_status_idx",
+			query: `SELECT EXISTS (
+				SELECT 1 FROM packages
+				WHERE status = 'enabled'
+				  AND package_key = ANY(ARRAY['plan-module-4096']::TEXT[])
+				  AND network_id = 14096
+				  AND site_id IS NOT NULL
+			)`,
 		},
 		{
 			name:          "Site-scoped setting resolution",

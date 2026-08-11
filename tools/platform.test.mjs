@@ -125,6 +125,6 @@ test('runtime log rotation rejects unbounded configuration', () => {
 test('development route preparation derives static pages from the App Router', () => {
   const routes = discoverStaticPageRoutes();
   assert.ok(routes.includes('/'));
-  assert.ok(routes.includes('/admin/database'));
+  assert.ok(routes.includes('/admin/network/database'));
   assert.ok(!routes.some((route) => route.includes('[')));
 });

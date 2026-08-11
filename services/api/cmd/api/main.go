@@ -82,6 +82,11 @@ func main() {
 	}
 	app.Use(auth.Optional(authService))
 	auth.Register(app, authService)
+	packageCatalog, err := corepackages.NewCatalog(corepackages.EnglishLanguage())
+	if err != nil {
+		log.Fatalf("configure package catalog: %v", err)
+	}
+	packageService := corepackages.NewService(packageCatalog, corepackages.NewRepository(pool))
 	app.Get("/api/v1/info", func(c fiber.Ctx) error {
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		return c.JSON(tenant)
@@ -90,7 +95,7 @@ func main() {
 	networks.Register(app, networks.NewRepository(pool))
 	fields.Register(app, fields.NewRepository(pool))
 	post.Register(app, post.NewRepository(pool))
-	corepackages.Register(app, corepackages.NewRepository(pool))
+	corepackages.Register(app, packageService, packageCatalog)
 	settings.Register(app, settingsService)
 	admin.Register(app, admin.NewRepository(pool), database.NewService(pool))
 

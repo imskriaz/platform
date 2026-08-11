@@ -14,9 +14,9 @@ Authentication begins with a generic `otp` challenge. Successful verification cr
 
 Because unrelated Site domains cannot share cookies, a target Site creates signed state and a PKCE verifier locally, the authenticated source Site confirms destination access and issues a target-scoped authorization code through `otp`, and the target consumes it once before minting its own cookie session. Every visible step remains on a participating Site `/login` route; the Platform URL is not part of login. The flow never moves an existing session token between domains.
 
-## Next modules
+## Next capabilities
 
-Profiles and forms are targets, not current profile/form APIs. The profile module will render `field_groups` and `fields`, saving user-owned values only to `user_data`. The form module will reuse the same renderer and validation engine, saving non-profile submissions only to `form_data`.
+Profiles and forms are targets, not current profile/form APIs. The core Profile capability will live under `internal/core/profile`, render `field_groups` and `fields`, and save user-owned values only to `user_data`. The Forms module will reuse the same renderer and validation engine, saving non-profile submissions only to `form_data`.
 
 Notifications will use `channels`, `channel_meta`, `notifications`, and `notification_meta`. Future email, WhatsApp, SMS, push, and in-app delivery must use this shared contract.
 

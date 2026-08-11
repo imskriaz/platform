@@ -27,13 +27,12 @@ export function AdminDashboard() {
         { label: 'Sites', value: dashboard.data.site_count },
         { label: 'Active users', value: dashboard.data.active_user_count },
         { label: 'Published posts', value: dashboard.data.published_post_count },
-        { label: 'Enabled packages', value: dashboard.data.enabled_package_count },
       ]
     : [];
 
   return (
     <main id="admin-main" className="p-5 sm:p-6">
-      <AdminScreenMeta help="The dashboard summarizes durable records in the compact core. Use the left menu to manage Networks, Sites, or the database." />
+      <AdminScreenMeta help="The dashboard summarizes durable records in the compact core. Use the left menu to manage Networks, Sites, modules, or the database." />
       <AdminPageHeader
         title="Dashboard"
         description="A concise view of the AlumniCommons core."

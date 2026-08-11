@@ -196,22 +196,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/packages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPackages"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/context": {
         parameters: {
             query?: never;
@@ -221,6 +205,56 @@ export interface paths {
         };
         get: operations["getAdminContext"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a deterministic, bounded package catalog for the selected administration scope, ordered by type and key. Network and Site identity are derived from the resolved request domain. */
+        get: operations["listAdminPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/packages/{packageKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/packages/{packageKey}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Idempotently replaces exact lifecycle state when the supplied opaque revision still matches. */
+        put: operations["updateAdminPackageState"];
         post?: never;
         delete?: never;
         options?: never;
@@ -536,18 +570,68 @@ export interface components {
             excerpt?: string;
             body_markdown: string;
         };
-        Package: {
-            id: string;
-            /** @enum {string} */
-            scope_type: "platform" | "network" | "site";
-            package_key: string;
-            /** @enum {string} */
-            package_type: "module" | "theme" | "language";
-            status: string;
+        PackageKey: string;
+        /** @enum {string} */
+        PackageType: "module" | "theme" | "language";
+        /** @enum {string} */
+        PackageScopeType: "platform" | "network" | "site";
+        PackageScope: {
+            /** @constant */
+            scope_type: "platform";
+        } | {
+            /** @constant */
+            scope_type: "network";
+            network_id: string;
+        } | {
+            /** @constant */
+            scope_type: "site";
+            network_id: string;
+            site_id: string;
         };
-        PackagePage: {
-            items: components["schemas"]["Package"][];
+        PackageScopeSelection: {
+            scope_type: components["schemas"]["PackageScopeType"];
+        };
+        /** @enum {string} */
+        PackageDesiredState: "inherit" | "enabled" | "disabled";
+        /** @enum {string} */
+        PackageEffectiveState: "enabled" | "disabled";
+        PackageDependency: {
+            key: components["schemas"]["PackageKey"];
+            /** @description Version constraint declared by the dependent code manifest. */
+            version: string;
+        };
+        PackageBlocker: {
+            code: string;
+            message: string;
+            package_key?: components["schemas"]["PackageKey"];
+        };
+        AdminPackage: {
+            key: components["schemas"]["PackageKey"];
+            type: components["schemas"]["PackageType"];
+            name: string;
+            summary: string;
+            /** @description Empty only when compiled package code is unavailable. */
+            version: string;
+            /** @description Zero only when compiled package code is unavailable. */
+            host_api: number;
+            allowed_scopes: components["schemas"]["PackageScopeType"][];
+            dependencies: components["schemas"]["PackageDependency"][];
+            available: boolean;
+            selected_scope: components["schemas"]["PackageScope"];
+            exact_state: components["schemas"]["PackageDesiredState"];
+            effective_state: components["schemas"]["PackageEffectiveState"];
+            effective_source_scope: components["schemas"]["PackageScope"] | null;
+            revision: string;
+            blockers: components["schemas"]["PackageBlocker"][];
+        } & unknown;
+        AdminPackagePage: {
+            items: components["schemas"]["AdminPackage"][];
             page: components["schemas"]["PageInfo"];
+        };
+        UpdateAdminPackageState: {
+            scope: components["schemas"]["PackageScopeSelection"];
+            desired_state: components["schemas"]["PackageDesiredState"];
+            revision: string;
         };
         AdminContext: {
             user: components["schemas"]["AuthUser"];
@@ -565,8 +649,6 @@ export interface components {
             active_user_count: number;
             /** Format: int64 */
             published_post_count: number;
-            /** Format: int64 */
-            enabled_package_count: number;
         };
         PlatformSettings: {
             /**
@@ -786,6 +868,9 @@ export interface components {
         Limit: number;
         Offset: number;
         Search: string;
+        PackageKey: components["schemas"]["PackageKey"];
+        /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
+        PackageScopeType: components["schemas"]["PackageScopeType"];
     };
     requestBodies: never;
     headers: never;
@@ -1104,29 +1189,6 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
-    listPackages: {
-        parameters: {
-            query?: {
-                limit?: components["parameters"]["Limit"];
-                offset?: components["parameters"]["Offset"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Enabled packages visible to the resolved tenant. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackagePage"];
-                };
-            };
-        };
-    };
     getAdminContext: {
         parameters: {
             query?: never;
@@ -1146,6 +1208,102 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listAdminPackages: {
+        parameters: {
+            query: {
+                /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
+                scope_type: components["parameters"]["PackageScopeType"];
+                type?: components["schemas"]["PackageType"];
+                state?: components["schemas"]["PackageEffectiveState"];
+                availability?: "available" | "unavailable";
+                search?: components["parameters"]["Search"];
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packages available to the selected administration scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackagePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminPackage: {
+        parameters: {
+            query: {
+                /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
+                scope_type: components["parameters"]["PackageScopeType"];
+            };
+            header?: never;
+            path: {
+                packageKey: components["parameters"]["PackageKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Manifest metadata and lifecycle state for the package at the selected scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminPackageState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                packageKey: components["parameters"]["PackageKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminPackageState"];
+            };
+        };
+        responses: {
+            /** @description Updated manifest metadata and lifecycle state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPackage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getPlatformDashboard: {
