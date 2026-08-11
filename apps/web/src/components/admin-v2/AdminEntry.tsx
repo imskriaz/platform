@@ -2,13 +2,13 @@
 
 import { ApiError, useAdminContext } from '@alumnicommons/api-client';
 import { ErrorState } from '@alumnicommons/ui';
-import { LoginRedirect } from '@/components/LoginRedirect';
+import { WebsiteNotFound } from '@/components/WebsiteNotFound';
+import { canAccessAdminArea } from '@/lib/adminAccess';
 import { AdminPermissionWorkspace, AdminPlaceholderWorkspace } from './AdminPlaceholderWorkspace';
 import { AdminDashboard } from './AdminDashboard';
 import {
   type AdminArea,
   type AdminDestination,
-  adminPath,
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
@@ -26,7 +26,6 @@ export function AdminEntry({
   destination?: AdminDestination;
 }) {
   const context = useAdminContext();
-  const next = adminPath(area, destination);
 
   if (context.isLoading) {
     return (
@@ -36,8 +35,11 @@ export function AdminEntry({
     );
   }
 
-  if (context.error instanceof ApiError && context.error.status === 401) {
-    return <LoginRedirect next={next} />;
+  if (
+    context.error instanceof ApiError
+    && [401, 403, 404].includes(context.error.status)
+  ) {
+    return <WebsiteNotFound />;
   }
 
   if (context.error || !context.data) {
@@ -48,23 +50,8 @@ export function AdminEntry({
     );
   }
 
-  const canAccess = area === 'platform'
-    ? context.data.platform_admin && context.data.platform_site
-    : context.data.platform_admin || context.data.network_admin;
-
-  if (!canAccess) {
-    return (
-      <div className="grid min-h-screen place-items-center p-6 text-center">
-        <div>
-          <h1 className="text-xl font-bold">Administration access required</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            {area === 'platform'
-              ? 'Platform administration is available only to a Platform administrator on the configured Platform URL.'
-              : 'This account cannot manage this Network.'}
-          </p>
-        </div>
-      </div>
-    );
+  if (!canAccessAdminArea(context.data, area)) {
+    return <WebsiteNotFound />;
   }
 
   const content = area === 'platform'

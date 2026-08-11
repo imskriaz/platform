@@ -20,6 +20,11 @@
 }
 
 {$PROXY_ADDRESS} {
+	# Cloudflared preserves the browser scheme in X-Forwarded-Proto. Upgrade
+	# plaintext public requests before Site resolution, API routing, or auth.
+	@insecure header X-Forwarded-Proto http
+	redir @insecure https://{host}{uri} 308
+
 	# API calls go straight to the host API process (same-origin from the
 	# browser's perspective => no CORS preflight).
 	@api path /api/* /health /ready

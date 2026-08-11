@@ -1,29 +1,35 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { request as httpRequest } from 'node:http';
-import type { ApiInfo } from '@alumnicommons/api-client';
+import type { AdminContext, ApiInfo } from '@alumnicommons/api-client';
+import {
+  adminAreaFromPath,
+  canAccessAdminArea,
+  isAdminContext,
+  isAdminPath,
+} from '@/lib/adminAccess';
 import { resolveTrustedRequestScheme } from '@/lib/requestScheme';
 import { parseCanonicalSiteURL } from '@/lib/siteApplicationURL';
 
 const apiInternalUrl = process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`;
+const webInternalUrl = `http://127.0.0.1:${process.env.PORT || process.env.WEB_PORT || '3000'}`;
 
 export async function proxy(request: NextRequest) {
   const originalPath = request.nextUrl.pathname;
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete('x-alumnicommons-site-context');
   requestHeaders.delete('x-alumnicommons-site-base-path');
+  requestHeaders.delete('x-alumnicommons-admin-context');
   let siteBasePath: string;
+  let scheme: 'http' | 'https';
+  const host = request.headers.get('host') ?? 'localhost';
 
   try {
-    const scheme = resolveTrustedRequestScheme(
+    scheme = resolveTrustedRequestScheme(
       request.headers.get('x-forwarded-proto'),
       request.nextUrl.protocol,
     );
-    const resolved = await resolveSite(
-      request.headers.get('host') ?? 'localhost',
-      originalPath,
-      scheme,
-    );
+    const resolved = await resolveSite(host, originalPath, scheme);
     if (resolved.status < 200 || resolved.status >= 300 || !resolved.site) {
       return new NextResponse('This domain is invalid or inactive.', {
         status: resolved.status,
@@ -44,23 +50,92 @@ export async function proxy(request: NextRequest) {
   const applicationPath = siteBasePath !== '/' && (originalPath === siteBasePath || originalPath.startsWith(`${siteBasePath}/`))
     ? originalPath.slice(siteBasePath.length) || '/'
     : originalPath;
+
+  const adminRequest = isAdminPath(applicationPath);
+  if (adminRequest) {
+    let resolved: { status: number; context?: AdminContext };
+    try {
+      resolved = await resolveAdminContext(
+        host,
+        originalPath,
+        scheme,
+        request.headers.get('cookie'),
+      );
+    } catch {
+      return unavailableResponse();
+    }
+    const denied = [401, 403, 404].includes(resolved.status)
+      || (resolved.status >= 200
+        && resolved.status < 300
+        && (!resolved.context
+          || !canAccessAdminArea(resolved.context, adminAreaFromPath(applicationPath))));
+    if (denied) {
+      return websiteNotFoundResponse(requestHeaders);
+    } else if (resolved.status < 200 || resolved.status >= 300) {
+      return unavailableResponse();
+    } else if (resolved.context) {
+      requestHeaders.set(
+        'x-alumnicommons-admin-context',
+        encodeURIComponent(JSON.stringify(resolved.context)),
+      );
+    }
+  }
+
+  let response: NextResponse;
   if (siteBasePath !== '/' && (originalPath === siteBasePath || originalPath.startsWith(`${siteBasePath}/`))) {
     const destination = request.nextUrl.clone();
     destination.pathname = applicationPath;
-    return NextResponse.rewrite(destination, { request: { headers: requestHeaders } });
+    response = NextResponse.rewrite(destination, { request: { headers: requestHeaders } });
+  } else {
+    response = NextResponse.next({ request: { headers: requestHeaders } });
   }
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  if (adminRequest) preventSharedCaching(response);
+  return response;
 }
 
 function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Promise<{ status: number; site?: ApiInfo }> {
+  return resolveInternal(
+    '/api/v1/info',
+    {
+      host,
+      'X-AlumniCommons-Site-Path': path,
+      'X-Forwarded-Proto': scheme,
+    },
+    isApiInfo,
+    'Site',
+  ).then(({ status, value }) => ({ status, site: value }));
+}
+
+function resolveAdminContext(
+  host: string,
+  path: string,
+  scheme: 'http' | 'https',
+  cookie: string | null,
+): Promise<{ status: number; context?: AdminContext }> {
+  const headers: Record<string, string> = {
+    host,
+    'X-AlumniCommons-Site-Path': path,
+    'X-Forwarded-Proto': scheme,
+  };
+  if (cookie) headers.cookie = cookie;
+  return resolveInternal(
+    '/api/v1/admin/context',
+    headers,
+    isAdminContext,
+    'Admin context',
+  ).then(({ status, value }) => ({ status, context: value }));
+}
+
+function resolveInternal<T>(
+  endpoint: string,
+  headers: Record<string, string>,
+  isValue: (value: unknown) => value is T,
+  resource: string,
+): Promise<{ status: number; value?: T }> {
   return new Promise((resolve, reject) => {
-    const upstream = httpRequest(`${apiInternalUrl}/api/v1/info`, {
+    const upstream = httpRequest(`${apiInternalUrl}${endpoint}`, {
       method: 'GET',
-      headers: {
-        host,
-        'X-AlumniCommons-Site-Path': path,
-        'X-Forwarded-Proto': scheme,
-      },
+      headers,
       signal: AbortSignal.timeout(2_000),
     }, (response) => {
       const chunks: Buffer[] = [];
@@ -68,7 +143,7 @@ function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Prom
       response.on('data', (chunk: Buffer) => {
         size += chunk.length;
         if (size > 16 * 1024) {
-          response.destroy(new Error('Site response exceeded 16 KiB.'));
+          response.destroy(new Error(`${resource} response exceeded 16 KiB.`));
           return;
         }
         chunks.push(chunk);
@@ -80,15 +155,12 @@ function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Prom
             resolve({ status });
             return;
           }
-          const site: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          if (!isApiInfo(site)) {
-            reject(new Error('Site response was incomplete.'));
+          const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          if (!isValue(value)) {
+            reject(new Error(`${resource} response was incomplete.`));
             return;
           }
-          resolve({
-            status,
-            site,
-          });
+          resolve({ status, value });
         } catch (error) {
           reject(error);
         }
@@ -98,6 +170,34 @@ function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Prom
     upstream.on('error', reject);
     upstream.end();
   });
+}
+
+function unavailableResponse(): NextResponse {
+  return new NextResponse('This website is temporarily unavailable.', {
+    status: 503,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Retry-After': '1',
+    },
+  });
+}
+
+function websiteNotFoundResponse(requestHeaders: Headers): NextResponse {
+  const response = NextResponse.rewrite(
+    new URL('/__protected-resource-not-found', webInternalUrl),
+    {
+      status: 404,
+      request: { headers: requestHeaders },
+    },
+  );
+  preventSharedCaching(response);
+  return response;
+}
+
+function preventSharedCaching(response: NextResponse): void {
+  response.headers.set('Cache-Control', 'private, no-store');
+  response.headers.set('Vary', 'Cookie');
 }
 
 function isApiInfo(value: unknown): value is ApiInfo {
@@ -118,5 +218,5 @@ function isApiInfo(value: unknown): value is ApiInfo {
 }
 
 export const config = {
-  matcher: ['/((?!api/|_next/|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
+  matcher: ['/((?!api/|_next/|__protected-resource-not-found|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
 };
