@@ -12,6 +12,7 @@ import {
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
+import { MediaWorkspace } from './MediaWorkspace';
 import { ModulesWorkspace } from './ModulesWorkspace';
 import { PlatformNetworksWorkspace } from './PlatformWorkspaces';
 import { PlatformSettingsWorkspace } from './PlatformSettingsWorkspace';
@@ -81,11 +82,13 @@ function siteContent(destination: AdminDestination, roleKey?: string) {
   if (destination === 'roles') {
     return <RolesWorkspace area="site" roleKey={roleKey} />;
   }
+  if (destination === 'media') {
+    return <MediaWorkspace />;
+  }
   const copies: Partial<Record<AdminDestination, readonly [string, string]>> = {
     dashboard: ['Site Dashboard', 'Manage publishing, people, appearance, and Site capabilities.'],
     posts: ['Posts', 'Create and manage news, stories, and other dated Site content.'],
     pages: ['Pages', 'Manage the permanent pages and navigation content for this Site.'],
-    media: ['Media', 'Manage the images and files available to Site content.'],
     settings: ['Site Settings', 'Configure the presentation and behavior of the current Site.'],
   };
   const copy = copies[destination];

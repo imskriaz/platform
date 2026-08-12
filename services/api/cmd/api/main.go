@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/admin"
+	"github.com/alumnicommons/platform/services/api/internal/core/assets"
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
 	"github.com/alumnicommons/platform/services/api/internal/core/database"
 	"github.com/alumnicommons/platform/services/api/internal/core/fields"
@@ -50,7 +51,7 @@ func main() {
 	app := fiber.New(fiber.Config{
 		AppName:      "AlumniCommons Core API",
 		ServerHeader: "AlumniCommons-Core",
-		BodyLimit:    2 * 1024 * 1024,
+		BodyLimit:    12 * 1024 * 1024,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -93,6 +94,11 @@ func main() {
 		log.Fatalf("configure role capability registry: %v", err)
 	}
 	roleService := roles.NewService(roleRegistry, roles.NewRepository(pool))
+	assetObjects, err := assets.NewFileStore(os.Getenv("ASSET_STORAGE_ROOT"))
+	if err != nil {
+		log.Fatalf("configure asset storage: %v", err)
+	}
+	assetService := assets.NewService(assets.NewRepository(pool), assetObjects)
 	app.Get("/api/v1/info", func(c fiber.Ctx) error {
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		return c.JSON(tenant)
@@ -101,6 +107,7 @@ func main() {
 	networks.Register(app, networks.NewRepository(pool))
 	fields.Register(app, fields.NewRepository(pool))
 	post.Register(app, post.NewRepository(pool))
+	assets.Register(app, assetService, roleService)
 	corepackages.Register(app, packageService, packageCatalog)
 	roles.Register(app, roleService, settingsService)
 	settings.Register(app, settingsService)

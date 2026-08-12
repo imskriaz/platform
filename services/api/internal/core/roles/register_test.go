@@ -41,7 +41,7 @@ func TestRoleRoutesDoNotExposeHiddenAuthorityRoles(t *testing.T) {
 		NetworkID: "1", SiteID: "11", URL: "https://network.example.test",
 	})
 	Register(app, service, nil)
-	for _, roleKey := range []string{"platform", "network"} {
+	for _, roleKey := range []string{"platform_admin", "network_admin"} {
 		response, err := app.Test(httptest.NewRequest(
 			http.MethodGet,
 			"/api/v1/admin/roles/"+roleKey+"?scope_type=network",

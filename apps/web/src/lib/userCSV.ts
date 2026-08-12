@@ -12,7 +12,7 @@ export function buildPlatformUserCSV(users: PlatformUserSummary[]): string {
     users.map((user) => [
       user.display_name,
       user.email,
-      user.platform_admin ? 'Platform' : 'User',
+      user.platform_admin ? 'Platform Admin' : 'User',
       user.membership_count,
       user.status,
       user.created_at,
@@ -27,7 +27,7 @@ export function buildNetworkUserCSV(users: NetworkAdminUserSummary[]): string {
       user.display_name,
       user.member_slug,
       user.email,
-      user.role,
+      user.role === 'network_admin' ? 'Network Admin' : 'User',
       user.status,
       user.joined_at,
     ]),

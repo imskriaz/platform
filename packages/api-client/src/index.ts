@@ -37,6 +37,14 @@ export type RoleOverrideState = Schemas['RoleOverrideState'];
 export type RoleCapabilityUpdate = Schemas['RoleCapabilityUpdate'];
 export type UpdateAdminRoleInput = Schemas['UpdateAdminRole'];
 export type AdminRoleScopeQuery = operations['getAdminRole']['parameters']['query'];
+export type AdminAsset = Schemas['AdminAsset'];
+export type AdminAssetPage = Schemas['AdminAssetPage'];
+export type AssetKind = Schemas['AssetKind'];
+export type AssetStatus = Schemas['AssetStatus'];
+export type UpdateAdminAssetInput = Schemas['UpdateAdminAsset'];
+export type UpdateAdminAssetStateInput = Schemas['UpdateAdminAssetState'];
+export type AdminAssetListQuery = NonNullable<operations['listAdminAssets']['parameters']['query']>;
+export type AdminAssetKindFilter = NonNullable<AdminAssetListQuery['kind']>;
 export type AdminContext = Schemas['AdminContext'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type PlatformSettings = Schemas['PlatformSettings'];
@@ -90,7 +98,8 @@ export class ApiClient {
 
   async request<T>(path: string, options?: RequestInit): Promise<T> {
     const headers = new Headers(options?.headers);
-    if (options?.body !== undefined) {
+    const isFormData = typeof FormData !== 'undefined' && options?.body instanceof FormData;
+    if (options?.body !== undefined && !isFormData && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
     const sitePath = this.options.sitePath?.();
@@ -210,6 +219,12 @@ export const queryKeys = {
     ['api', 'admin', 'roles', 'list', scope.scope_type] as const,
   adminRole: (roleKey: RoleKey, scope: AdminRoleScopeQuery) =>
     ['api', 'admin', 'roles', 'detail', roleKey, scope.scope_type] as const,
+  adminAssets: ['api', 'admin', 'assets'] as const,
+  adminAssetList: (query: AdminAssetListQuery) =>
+    [
+      'api', 'admin', 'assets', 'list', query.kind ?? 'all', query.status ?? 'active',
+      query.search?.trim() ?? '', query.limit ?? 50, query.offset ?? 0,
+    ] as const,
   dashboard: ['api', 'admin', 'dashboard'] as const,
   settings: ['api', 'admin', 'settings'] as const,
   networks: ['api', 'admin', 'networks'] as const,
@@ -536,6 +551,95 @@ export function useUpdateAdminRole(
   });
 }
 
+export function useAdminAssets(
+  query: AdminAssetListQuery,
+  options?: Omit<UseQueryOptions<AdminAssetPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const normalizedQuery = { ...query, search: query.search?.trim() };
+  return useQuery({
+    queryKey: queryKeys.adminAssetList(normalizedQuery),
+    queryFn: () =>
+      browserApi.request<AdminAssetPage>(
+        `/api/v1/admin/assets?${adminAssetQuery(normalizedQuery)}`,
+      ),
+    ...options,
+  });
+}
+
+export function useUploadAdminAsset(
+  options?: UseMutationOptions<AdminAsset, ApiError, { file: File; altText?: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file, altText = '' }) => {
+      const body = new FormData();
+      body.set('file', file);
+      if (altText.trim()) body.set('alt_text', altText.trim());
+      return browserApi.request<AdminAsset>('/api/v1/admin/assets', {
+        method: 'POST',
+        body,
+        headers: { Accept: 'application/json' },
+      });
+    },
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminAssets });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useUpdateAdminAsset(
+  options?: UseMutationOptions<AdminAsset, ApiError, { assetId: string; input: UpdateAdminAssetInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ assetId, input }) =>
+      browserApi.request<AdminAsset>(`/api/v1/admin/assets/${encodeURIComponent(assetId)}`, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminAssets });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useUpdateAdminAssetState(
+  options?: UseMutationOptions<Schemas['AdminAssetStateResult'], ApiError, UpdateAdminAssetStateInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<Schemas['AdminAssetStateResult']>('/api/v1/admin/assets/state', {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminAssets });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteAdminAsset(
+  options?: UseMutationOptions<void, ApiError, { assetId: string; revision: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ assetId, revision }) =>
+      browserApi.request<void>(`/api/v1/admin/assets/${encodeURIComponent(assetId)}`, {
+        method: 'DELETE', body: JSON.stringify({ revision }),
+      }),
+    ...options,
+    onSuccess: (...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminAssets });
+      options?.onSuccess?.(...arguments_);
+    },
+  });
+}
+
 function adminPackageQuery(query: AdminPackageListQuery): URLSearchParams {
   const parameters = adminPackageScopeQuery(query);
   if (query.type) parameters.set('type', query.type);
@@ -553,6 +657,16 @@ function adminPackageScopeQuery(scope: AdminPackageScopeQuery): URLSearchParams 
 
 function adminRoleScopeQuery(scope: AdminRoleScopeQuery): URLSearchParams {
   return new URLSearchParams({ scope_type: scope.scope_type });
+}
+
+function adminAssetQuery(query: AdminAssetListQuery): URLSearchParams {
+  const parameters = new URLSearchParams();
+  if (query.kind) parameters.set('kind', query.kind);
+  if (query.status) parameters.set('status', query.status);
+  if (query.search) parameters.set('search', query.search);
+  if (query.limit !== undefined) parameters.set('limit', String(query.limit));
+  if (query.offset !== undefined) parameters.set('offset', String(query.offset));
+  return parameters;
 }
 
 function scopeToQuery(scope: PackageScope): AdminPackageScopeQuery {

@@ -19,11 +19,11 @@ type Scope struct {
 type RoleKey string
 
 const (
-	RolePlatform RoleKey = "platform"
-	RoleNetwork  RoleKey = "network"
-	RoleAdmin    RoleKey = "admin"
-	RoleUser     RoleKey = "user"
-	RoleGuest    RoleKey = "guest"
+	RolePlatformAdmin RoleKey = "platform_admin"
+	RoleNetworkAdmin  RoleKey = "network_admin"
+	RoleAdmin         RoleKey = "admin"
+	RoleUser          RoleKey = "user"
+	RoleGuest         RoleKey = "guest"
 )
 
 type Action string

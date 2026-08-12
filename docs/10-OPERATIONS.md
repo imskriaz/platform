@@ -21,6 +21,8 @@ The repository launcher is the local startup authority. Caddy sends page routes 
 
 Runtime binaries, logs, caches, and local secrets live outside the repository.
 
+`ASSET_STORAGE_ROOT` is required by the API and is the durable byte store for the core Media Library. It must resolve to persistent host storage writable only by the application service account. PostgreSQL remains the asset metadata authority; operational backup and restore must keep the database and this directory in the same recovery set. Uploads are written through a same-directory temporary file, checksum-verified, synchronized, and atomically renamed before metadata is committed. A metadata failure removes the unreferenced object, and permanent deletion commits metadata first so an object-cleanup failure cannot restore a deleted item to the UI; cleanup failures are recorded in protected API logs.
+
 ## Memory envelope
 
 The production stack is designed to remain inside a 1–2 GiB application memory envelope. The launcher selects one canonical resource profile from `tools/resource-profile.mjs`:

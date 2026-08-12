@@ -639,13 +639,17 @@ func verifyTenantIsolation(ctx context.Context, database *sql.DB) error {
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO users (id, email, display_name) VALUES (9113, 'inactive-member@example.test', 'Inactive member');
 		INSERT INTO user_data (id, network_id, user_id, record_type, member_slug, role, status, joined_at)
-		VALUES (9013, 1, 9113, 'membership', 'inactive-member', 'member', 'inactive', NOW())`); err != nil {
+		VALUES (9013, 1, 9113, 'membership', 'inactive-member', 'member', 'inactive', NOW());
+		INSERT INTO assets (network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256)
+		VALUES
+			(1, 11, 101, 'isolation/site-11', 'site-11.pdf', 'application/pdf', 1, REPEAT('a', 64)),
+			(1, 12, 101, 'isolation/site-12', 'site-12.pdf', 'application/pdf', 1, REPEAT('b', 64))`); err != nil {
 		return fmt.Errorf("seed tenant isolation edge case: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `SET LOCAL ROLE app_runtime`); err != nil {
 		return fmt.Errorf("assume runtime role for tenant isolation: %w", err)
 	}
-	for _, key := range []string{"app.is_platform_admin", "app.is_network_admin", "app.is_authentication", "app.network_id", "app.user_id", "app.session_token_hash"} {
+	for _, key := range []string{"app.is_platform_admin", "app.is_network_admin", "app.is_authentication", "app.network_id", "app.site_id", "app.user_id", "app.session_token_hash"} {
 		if _, err := tx.ExecContext(ctx, `SELECT set_config($1, '', true)`, key); err != nil {
 			return fmt.Errorf("clear tenant isolation context %s: %w", key, err)
 		}
@@ -665,6 +669,21 @@ func verifyTenantIsolation(ctx context.Context, database *sql.DB) error {
 	}
 	if visible != 2 {
 		return fmt.Errorf("member saw %d users, want exactly 2 same-Network users", visible)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM assets`).Scan(&visible); err != nil {
+		return fmt.Errorf("read assets without a resolved Site: %w", err)
+	}
+	if visible != 0 {
+		return fmt.Errorf("member saw %d assets without a resolved Site", visible)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.site_id', '11', true)`); err != nil {
+		return fmt.Errorf("set Site tenant isolation context: %w", err)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM assets`).Scan(&visible); err != nil {
+		return fmt.Errorf("read current-Site assets: %w", err)
+	}
+	if visible != 1 {
+		return fmt.Errorf("member saw %d assets, want exactly 1 current-Site asset", visible)
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM user_data WHERE network_id = 2`).Scan(&visible); err != nil {
 		return fmt.Errorf("read cross-Network user data: %w", err)
@@ -764,6 +783,7 @@ func verifyIntegrityConstraints(ctx context.Context, database *sql.DB) error {
 		{"an already-expired session", `INSERT INTO user_session (user_id, token_hash, client_type, expires_at) VALUES (101, REPEAT('a', 64), 'mobile', NOW() - INTERVAL '1 second')`},
 		{"an already-expired OTP", `INSERT INTO otp (purpose, channel_type, recipient, code_hash, expires_at) VALUES ('login', 'email', 'expired@example.test', REPEAT('b', 64), NOW() - INTERVAL '1 second')`},
 		{"an archived package lifecycle state", `INSERT INTO packages (package_key, package_type, status) VALUES ('archived-package', 'module', 'archived')`},
+		{"an asset with oversized alternative text", `INSERT INTO assets (network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256, alt_text) VALUES (1, 12, 101, 'oversized-alt', 'photo.png', 'image/png', 1, REPEAT('a', 64), REPEAT('x', 501))`},
 		{"a reserved authority role override", `INSERT INTO roles (scope_type, role_key) VALUES ('platform', 'platform')`},
 		{"a Network role without a Network", `INSERT INTO roles (scope_type, role_key) VALUES ('network', 'user')`},
 		{"a Site role without a Site", `INSERT INTO roles (scope_type, network_id, role_key) VALUES ('site', 1, 'user')`},
@@ -878,6 +898,20 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		       TRUE
 		FROM generate_series(1, 4096) AS value;
 
+		INSERT INTO assets (
+			id, network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256
+		)
+		SELECT 70000 + value,
+		       1,
+		       12,
+		       101,
+		       'plans/' || value,
+		       'plan-file-' || LPAD(value::TEXT, 5, '0') || '.pdf',
+		       'application/pdf',
+		       1024,
+		       REPEAT('a', 64)
+		FROM generate_series(1, 4096) AS value;
+
 		INSERT INTO roles (id, scope_type, network_id, role_key)
 		SELECT 50000 + value,
 		       'network',
@@ -904,6 +938,7 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		ANALYZE otp;
 		ANALYZE packages;
 		ANALYZE setting;
+		ANALYZE assets;
 		ANALYZE roles;
 		ANALYZE role_capabilities;`); err != nil {
 		return fmt.Errorf("seed representative query-plan data: %w", err)
@@ -1028,6 +1063,15 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 			query: `SELECT value_text FROM setting
 				WHERE network_id IS NULL AND site_id IS NULL
 				  AND setting_key = 'platform_url'`,
+		},
+		{
+			name:          "Site Media Library prefix search",
+			expectedIndex: "assets_file_name_search_idx",
+			query: `SELECT id FROM assets
+				WHERE network_id = 1 AND site_id = 12
+				  AND status = 'active'
+				  AND LOWER(file_name) LIKE 'plan-file-04096%'
+				ORDER BY id DESC LIMIT 50`,
 		},
 		{
 			name:          "role policy ancestor resolution",

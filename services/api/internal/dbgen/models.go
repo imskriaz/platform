@@ -72,7 +72,7 @@ type Asset struct {
 	ID               int64              `db:"id" json:"id"`
 	NetworkID        int64              `db:"network_id" json:"network_id"`
 	SiteID           *int64             `db:"site_id" json:"site_id"`
-	UploadedByUserID *int64             `db:"uploaded_by_user_id" json:"uploaded_by_user_id"`
+	UploadedByUserID int64              `db:"uploaded_by_user_id" json:"uploaded_by_user_id"`
 	ObjectKey        string             `db:"object_key" json:"object_key"`
 	FileName         string             `db:"file_name" json:"file_name"`
 	MimeType         string             `db:"mime_type" json:"mime_type"`
@@ -275,7 +275,7 @@ type NotificationMetum struct {
 type Otp struct {
 	ID            int64              `db:"id" json:"id"`
 	NetworkID     *int64             `db:"network_id" json:"network_id"`
-	SiteID        *int64             `db:"site_id" json:"site_id"`
+	SiteID        int64              `db:"site_id" json:"site_id"`
 	Purpose       string             `db:"purpose" json:"purpose"`
 	ChannelType   string             `db:"channel_type" json:"channel_type"`
 	Recipient     string             `db:"recipient" json:"recipient"`

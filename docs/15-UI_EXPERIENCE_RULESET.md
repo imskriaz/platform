@@ -122,9 +122,9 @@ The system must:
 
 ## Scoped roles and exposure
 
-- The canonical surface-role vocabulary is `platform`, `network`, `admin`, `user`, and `guest`.
+- The canonical internal role vocabulary is `platform_admin`, `network_admin`, `admin`, `user`, and `guest`, in descending cumulative authority order.
 - Role definitions, groups, capability keys, supported scopes, core defaults, and the actions `read`, `write`, `edit`, and `delete` come only from the compiled core registry. A module extends the same registry through its package hook; it does not create another permission system.
-- `platform`, `network`, and `admin` are reserved and immutable. Role-management contracts and interfaces omit `platform` and `network` completely. `admin` may appear only as a protected, read-only role; configurable overrides apply only to `user` and `guest`.
+- `platform_admin`, `network_admin`, and `admin` are reserved and immutable. Role-management contracts and interfaces omit `platform_admin` and `network_admin` completely. `admin` may appear only as a protected, read-only role; configurable overrides apply only to `user` and `guest`. Each higher role always retains all access granted to every lower role.
 - Role labels disclose only the authority relevant to the current surface. Platform administration may show `platform`; Network administration projects any higher authority as `network`; Site administration projects it as `admin`; ordinary signed-in UI shows `user`. A lower surface never reveals that a principal has higher-scope access.
 - Core role definitions provide the built-in defaults. Platform may override them, a Network may store an explicit override only when that capability supports Network policy, and a Site override exists only when explicitly supported. Effective resolution is Core default, then Platform override, then Network override, then Site override, with the winning source visible to administrators.
 - Complex grouped capability editing uses a dedicated page, not a modal. Every action shows its current effective result and source before editing; a write requires a review step, uses an opaque revision, and preserves the draft when a concurrent change wins.

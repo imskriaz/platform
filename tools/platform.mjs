@@ -74,7 +74,16 @@ function runtimeEnvironment() {
   env.WEB_UPSTREAM ||= `${env.WEB_HOST}:${env.WEB_PORT}`;
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
-  env.PATH = `${binDirectory}${path.delimiter}${env.PATH || ''}`;
+  const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
+  const inheritedPath = pathKey ? env[pathKey] : '';
+  if (isWindows) {
+    for (const key of Object.keys(env)) {
+      if (key.toLowerCase() === 'path') delete env[key];
+    }
+    env.Path = `${binDirectory}${path.delimiter}${inheritedPath}`;
+  } else {
+    env.PATH = `${binDirectory}${path.delimiter}${inheritedPath}`;
+  }
   return env;
 }
 
@@ -516,10 +525,11 @@ function installUserCommands(env) {
   if (isWindows) {
     const platformShim = `@echo off\r\nnode "${scriptPath}" %*\r\n`;
     const pnpmShim = '@echo off\r\ncorepack pnpm %*\r\n';
+    const registryExecutable = path.join(env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows', 'System32', 'reg.exe');
     writeFileSync(path.join(binDirectory, 'platform.cmd'), platformShim, 'utf8');
     writeFileSync(path.join(binDirectory, 'pnpm.cmd'), pnpmShim, 'utf8');
 
-    const query = spawnSync('reg.exe', ['query', 'HKCU\\Environment', '/v', 'Path'], {
+    const query = spawnSync(registryExecutable, ['query', 'HKCU\\Environment', '/v', 'Path'], {
       env,
       encoding: 'utf8',
       windowsHide: true,
@@ -529,7 +539,7 @@ function installUserCommands(env) {
     const entries = current.split(';').filter(Boolean);
     if (!entries.some((entry) => entry.toLowerCase() === binDirectory.toLowerCase())) {
       const updated = [...entries, binDirectory].join(';');
-      run('reg.exe', ['add', 'HKCU\\Environment', '/v', 'Path', '/t', 'REG_EXPAND_SZ', '/d', updated, '/f'], {
+      run(registryExecutable, ['add', 'HKCU\\Environment', '/v', 'Path', '/t', 'REG_EXPAND_SZ', '/d', updated, '/f'], {
         env,
         quiet: true,
       });

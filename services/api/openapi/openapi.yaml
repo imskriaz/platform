@@ -214,6 +214,133 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/assets:
+    get:
+      operationId: listAdminAssets
+      description: Lists bounded Media Library items for the Site resolved from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: kind, in: query, schema: {type: string, enum: [all, image, file], default: all}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/AssetStatus'}}
+        - {name: search, in: query, schema: {type: string, maxLength: 120}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: Site Media Library page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAssetPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: uploadAdminAsset
+      description: Uploads one bounded, validated Site image or document.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file: {type: string, format: binary}
+                alt_text: {type: string, maxLength: 500}
+      responses:
+        '201':
+          description: Uploaded Media Library item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAsset'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/assets/state:
+    put:
+      operationId: updateAdminAssetState
+      description: Atomically moves up to 100 current-Site items to Trash or restores them.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateAdminAssetState'}
+      responses:
+        '200':
+          description: Updated item count.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAssetStateResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/assets/{assetId}:
+    patch:
+      operationId: updateAdminAsset
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/AssetId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateAdminAsset'}
+      responses:
+        '200':
+          description: Updated Media Library item.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminAsset'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminAsset
+      description: Permanently deletes one item that is already in Trash.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/AssetId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeleteAdminAsset'}
+      responses:
+        '204': {description: Permanently deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /assets/{assetId}/content:
+    get:
+      operationId: getAssetContent
+      description: Returns one active Site asset using its validated stored media type.
+      parameters:
+        - {$ref: '#/components/parameters/AssetId'}
+      responses:
+        '200':
+          description: Active asset bytes for the resolved Site.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            X-Content-Type-Options: {schema: {type: string, enum: [nosniff]}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '404': {description: Asset not found.}
+        '503': {description: Asset content temporarily unavailable.}
   /admin/roles/{roleKey}:
     get:
       operationId: getAdminRole
@@ -626,6 +753,11 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/RoleKey'}
+    AssetId:
+      name: assetId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
     PackageScopeType:
       name: scope_type
       in: query
@@ -966,6 +1098,77 @@ components:
       type: string
       enum: [admin, user, guest]
       description: Platform and Network authority roles are intentionally absent from the management contract.
+    AssetKind:
+      type: string
+      enum: [image, file]
+    AssetStatus:
+      type: string
+      enum: [active, deleted]
+      default: active
+    AdminAsset:
+      type: object
+      additionalProperties: false
+      required: [id, file_name, mime_type, kind, size_bytes, alt_text, status, content_url, revision, created_at, updated_at]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        file_name: {type: string, minLength: 1, maxLength: 255}
+        mime_type: {type: string, minLength: 1, maxLength: 160}
+        kind: {$ref: '#/components/schemas/AssetKind'}
+        size_bytes: {type: integer, format: int64, minimum: 1, maximum: 10485760}
+        alt_text: {type: string, maxLength: 500}
+        status: {$ref: '#/components/schemas/AssetStatus'}
+        content_url: {type: string, pattern: '^/api/v1/assets/[1-9][0-9]*/content$'}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    AdminAssetPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/AdminAsset'}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    UpdateAdminAsset:
+      type: object
+      additionalProperties: false
+      required: [file_name, alt_text, revision]
+      properties:
+        file_name: {type: string, minLength: 1, maxLength: 255}
+        alt_text: {type: string, maxLength: 500}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AdminAssetStateItem:
+      type: object
+      additionalProperties: false
+      required: [id, revision]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+    UpdateAdminAssetState:
+      type: object
+      additionalProperties: false
+      required: [status, items]
+      properties:
+        status: {$ref: '#/components/schemas/AssetStatus'}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/AdminAssetStateItem'}
+    AdminAssetStateResult:
+      type: object
+      additionalProperties: false
+      required: [updated]
+      properties:
+        updated: {type: integer, minimum: 1, maximum: 100}
+    DeleteAdminAsset:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
     RoleOverrideState:
       type: string
       enum: [inherit, allow, deny]
@@ -1184,7 +1387,7 @@ components:
         network_id: {type: string}
         network_name: {type: string}
         member_slug: {type: string}
-        role: {type: string, enum: [user, network]}
+        role: {type: string, enum: [user, network_admin]}
         status: {type: string, enum: [active, inactive, blocked]}
         joined_at: {type: string, format: date-time}
     PlatformUser:
@@ -1222,7 +1425,7 @@ components:
         display_name: {type: string}
         email: {type: string, format: email}
         member_slug: {type: string}
-        role: {type: string, enum: [user, network]}
+        role: {type: string, enum: [user, network_admin]}
         status: {type: string, enum: [active, inactive, blocked]}
         joined_at: {type: string, format: date-time}
     NetworkAdminUser:
@@ -1239,7 +1442,7 @@ components:
         timezone: {type: string}
         email_verified_at: {type: [string, 'null'], format: date-time}
         member_slug: {type: string}
-        role: {type: string, enum: [user, network]}
+        role: {type: string, enum: [user, network_admin]}
         status: {type: string, enum: [active, inactive, blocked]}
         joined_at: {type: string, format: date-time}
     NetworkAdminUserPage:

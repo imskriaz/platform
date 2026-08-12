@@ -52,12 +52,44 @@ func TestListHidesHigherAuthorityRoles(t *testing.T) {
 		t.Fatalf("visible roles = %d, want 3", len(page.Items))
 	}
 	for _, item := range page.Items {
-		if item.Key == RolePlatform || item.Key == RoleNetwork {
+		if item.Key == RolePlatformAdmin || item.Key == RoleNetworkAdmin {
 			t.Fatalf("hidden authority role %q was exposed", item.Key)
 		}
 	}
-	if _, err := service.Get(context.Background(), Actor{UserID: "1", PlatformAdmin: true}, Scope{ScopeType: ScopePlatform}, RolePlatform); !errors.Is(err, ErrRoleNotFound) {
+	if _, err := service.Get(context.Background(), Actor{UserID: "1", PlatformAdmin: true}, Scope{ScopeType: ScopePlatform}, RolePlatformAdmin); !errors.Is(err, ErrRoleNotFound) {
 		t.Fatalf("Platform role lookup error = %v", err)
+	}
+}
+
+func TestHigherRolesAlwaysIncludeLowerRoleAccess(t *testing.T) {
+	registry, err := NewRegistry(Contribution{
+		Owner:  "guest-feature",
+		Groups: []GroupDefinition{{Key: "guest-feature.access", Name: "Guest access", Description: "Temporary access.", Order: 400}},
+		Capabilities: []CapabilityDefinition{{
+			Key: "guest-feature.view", GroupKey: "guest-feature.access", Name: "View", Description: "View temporary content.",
+			Scopes: []ScopeType{ScopeSite}, Defaults: map[RoleKey][]Action{RoleGuest: {ActionRead}},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &memoryStore{rows: []OverrideRow{{
+		Scope: Scope{ScopeType: ScopeSite, NetworkID: "2", SiteID: "3"}, RoleKey: RoleUser,
+		CapabilityKey: "guest-feature.view", Action: ActionRead, Effect: false, HasCapability: true,
+	}}}
+	service := NewService(registry, store)
+	scope := Scope{ScopeType: ScopeSite, NetworkID: "2", SiteID: "3"}
+	detail, err := service.Get(context.Background(), Actor{UserID: "1", PlatformAdmin: true}, scope, RoleUser)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := findCapability(t, detail, "guest-feature.view").Actions.Read
+	if !state.Effective || state.ExactState != StateDeny {
+		t.Fatalf("User must retain Guest access despite its direct deny: %#v", state)
+	}
+	allowed, err := service.Allowed(context.Background(), Actor{UserID: "8", NetworkID: "2"}, scope, "guest-feature.view", ActionRead)
+	if err != nil || !allowed {
+		t.Fatalf("User did not inherit Guest access: allowed=%t error=%v", allowed, err)
 	}
 }
 

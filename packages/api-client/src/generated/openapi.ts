@@ -229,6 +229,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists bounded Media Library items for the Site resolved from the request URL. */
+        get: operations["listAdminAssets"];
+        put?: never;
+        /** @description Uploads one bounded, validated Site image or document. */
+        post: operations["uploadAdminAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/assets/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Atomically moves up to 100 current-Site items to Trash or restores them. */
+        put: operations["updateAdminAssetState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Permanently deletes one item that is already in Trash. */
+        delete: operations["deleteAdminAsset"];
+        options?: never;
+        head?: never;
+        patch: operations["updateAdminAsset"];
+        trace?: never;
+    };
+    "/assets/{assetId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns one active Site asset using its validated stored media type. */
+        get: operations["getAssetContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/roles/{roleKey}": {
         parameters: {
             query?: never;
@@ -743,6 +812,52 @@ export interface components {
          */
         RoleKey: "admin" | "user" | "guest";
         /** @enum {string} */
+        AssetKind: "image" | "file";
+        /**
+         * @default active
+         * @enum {string}
+         */
+        AssetStatus: "active" | "deleted";
+        AdminAsset: {
+            id: string;
+            file_name: string;
+            mime_type: string;
+            kind: components["schemas"]["AssetKind"];
+            /** Format: int64 */
+            size_bytes: number;
+            alt_text: string;
+            status: components["schemas"]["AssetStatus"];
+            content_url: string;
+            revision: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AdminAssetPage: {
+            items: components["schemas"]["AdminAsset"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        UpdateAdminAsset: {
+            file_name: string;
+            alt_text: string;
+            revision: string;
+        };
+        AdminAssetStateItem: {
+            id: string;
+            revision: string;
+        };
+        UpdateAdminAssetState: {
+            status: components["schemas"]["AssetStatus"];
+            items: components["schemas"]["AdminAssetStateItem"][];
+        };
+        AdminAssetStateResult: {
+            updated: number;
+        };
+        DeleteAdminAsset: {
+            revision: string;
+        };
+        /** @enum {string} */
         RoleOverrideState: "inherit" | "allow" | "deny";
         RolePermissionState: {
             effective: boolean;
@@ -913,7 +1028,7 @@ export interface components {
             network_name: string;
             member_slug: string;
             /** @enum {string} */
-            role: "user" | "network";
+            role: "user" | "network_admin";
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
             /** Format: date-time */
@@ -949,7 +1064,7 @@ export interface components {
             email: string;
             member_slug: string;
             /** @enum {string} */
-            role: "user" | "network";
+            role: "user" | "network_admin";
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
             /** Format: date-time */
@@ -969,7 +1084,7 @@ export interface components {
             email_verified_at: string | null;
             member_slug: string;
             /** @enum {string} */
-            role: "user" | "network";
+            role: "user" | "network_admin";
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
             /** Format: date-time */
@@ -1138,6 +1253,7 @@ export interface components {
         Search: string;
         PackageKey: components["schemas"]["PackageKey"];
         RoleKey: components["schemas"]["RoleKey"];
+        AssetId: string;
         /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
         PackageScopeType: components["schemas"]["PackageScopeType"];
     };
@@ -1504,6 +1620,198 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listAdminAssets: {
+        parameters: {
+            query?: {
+                kind?: "all" | "image" | "file";
+                status?: components["schemas"]["AssetStatus"];
+                search?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Site Media Library page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAssetPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    uploadAdminAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    alt_text?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded Media Library item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAsset"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminAssetState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminAssetState"];
+            };
+        };
+        responses: {
+            /** @description Updated item count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAssetStateResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAdminAsset"];
+            };
+        };
+        responses: {
+            /** @description Permanently deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminAsset"];
+            };
+        };
+        responses: {
+            /** @description Updated Media Library item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAsset"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAssetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: components["parameters"]["AssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active asset bytes for the resolved Site. */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Asset not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Asset content temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getAdminRole: {

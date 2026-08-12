@@ -175,10 +175,20 @@ func (r *Registry) Default(role RoleKey, capability string, action Action) bool 
 	return false
 }
 
+func roleLineage(role RoleKey) []RoleKey {
+	hierarchy := []RoleKey{RolePlatformAdmin, RoleNetworkAdmin, RoleAdmin, RoleUser, RoleGuest}
+	for index, candidate := range hierarchy {
+		if candidate == role {
+			return append([]RoleKey(nil), hierarchy[index:]...)
+		}
+	}
+	return nil
+}
+
 func coreRoleDefinitions() []RoleDefinition {
 	return []RoleDefinition{
-		{Key: RolePlatform, Name: "Platform", Description: "Reserved Platform authority.", Reserved: true, Hidden: true},
-		{Key: RoleNetwork, Name: "Network", Description: "Reserved Network authority.", Reserved: true, Hidden: true},
+		{Key: RolePlatformAdmin, Name: "Platform Admin", Description: "Reserved Platform administration authority.", Reserved: true, Hidden: true},
+		{Key: RoleNetworkAdmin, Name: "Network Admin", Description: "Reserved Network administration authority.", Reserved: true, Hidden: true},
 		{Key: RoleAdmin, Name: "Administrator", Description: "Full administration authority for the current surface.", Reserved: true},
 		{Key: RoleUser, Name: "User", Description: "Standard signed-in access.", Reserved: false},
 		{Key: RoleGuest, Name: "Guest", Description: "Default policy for temporary Site access; guest sessions are not enabled yet.", Reserved: false},
@@ -196,7 +206,7 @@ func CoreContribution() Contribution {
 		Capabilities: []CapabilityDefinition{
 			capability("core.posts", "core.content", "Posts", "Create and manage posts.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
 			capability("core.pages", "core.content", "Pages", "Create and manage pages.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
-			capability("core.media", "core.content", "Media", "Upload and manage media.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
+			capability("core.assets", "core.content", "Media and files", "Upload and manage Site images and files.", []ScopeType{ScopeSite}, nil),
 			capability("core.directory", "core.people", "Member directory", "View and manage the member directory.", []ScopeType{ScopeNetwork, ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
 			capability("core.profile", "core.people", "Profiles", "View and maintain personal profiles.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead, ActionEdit}}),
 			capability("core.modules", "core.system", "Modules", "Manage built-in capabilities.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, nil),

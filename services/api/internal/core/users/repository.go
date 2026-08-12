@@ -163,7 +163,7 @@ func (r *Repository) GetPlatform(ctx context.Context, userID string) (PlatformUs
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT d.network_id::TEXT, n.name, d.member_slug,
-		       CASE WHEN d.role = 'administrator' THEN 'network' ELSE 'user' END,
+		       CASE WHEN d.role = 'administrator' THEN 'network_admin' ELSE 'user' END,
 		       d.status, d.joined_at
 		FROM user_data d
 		JOIN networks n ON n.id = d.network_id
@@ -225,7 +225,7 @@ func (r *Repository) ListNetworkAdmin(ctx context.Context, tenant tenancy.Tenant
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT u.id::TEXT, u.display_name, u.email, d.member_slug,
-		       CASE WHEN u.is_platform_admin OR d.role = 'administrator' THEN 'network' ELSE 'user' END,
+		       CASE WHEN u.is_platform_admin OR d.role = 'administrator' THEN 'network_admin' ELSE 'user' END,
 		       d.status, d.joined_at
 		FROM user_data d
 		JOIN users u ON u.id = d.membership_user_id
@@ -283,7 +283,7 @@ func (r *Repository) GetNetworkAdmin(ctx context.Context, tenant tenancy.TenantC
 	err = tx.QueryRow(ctx, `
 		SELECT u.id::TEXT, u.display_name, u.email, u.phone, u.status,
 		       u.locale, u.timezone, u.email_verified_at, d.member_slug,
-		       CASE WHEN u.is_platform_admin OR d.role = 'administrator' THEN 'network' ELSE 'user' END,
+		       CASE WHEN u.is_platform_admin OR d.role = 'administrator' THEN 'network_admin' ELSE 'user' END,
 		       d.status, d.joined_at
 		FROM user_data d
 		JOIN users u ON u.id = d.membership_user_id

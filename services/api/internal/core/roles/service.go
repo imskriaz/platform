@@ -63,7 +63,7 @@ func (s *Service) Get(ctx context.Context, actor Actor, scope Scope, key RoleKey
 	if !exists || definition.Hidden {
 		return RoleDetail{}, ErrRoleNotFound
 	}
-	rows, err := s.store.Read(ctx, actor, scope, []RoleKey{key})
+	rows, err := s.store.Read(ctx, actor, scope, roleLineage(key))
 	if err != nil {
 		return RoleDetail{}, err
 	}
@@ -85,7 +85,7 @@ func (s *Service) Update(ctx context.Context, actor Actor, key RoleKey, input Up
 	if err != nil {
 		return RoleDetail{}, err
 	}
-	rows, err := s.store.Replace(ctx, actor, input.Scope, key, desired, func(current []OverrideRow) (bool, error) {
+	_, err = s.store.Replace(ctx, actor, input.Scope, key, desired, func(current []OverrideRow) (bool, error) {
 		currentDetail := s.detail(input.Scope, definition, current)
 		if exactRowsEqual(current, desired, input.Scope, key) {
 			return false, nil
@@ -95,6 +95,10 @@ func (s *Service) Update(ctx context.Context, actor Actor, key RoleKey, input Up
 		}
 		return true, nil
 	})
+	if err != nil {
+		return RoleDetail{}, err
+	}
+	rows, err := s.store.Read(ctx, actor, input.Scope, roleLineage(key))
 	if err != nil {
 		return RoleDetail{}, err
 	}
@@ -112,7 +116,7 @@ func (s *Service) Allowed(ctx context.Context, actor Actor, scope Scope, capabil
 	if !exists || !capabilitySupports(capability, scope.ScopeType) {
 		return false, nil
 	}
-	rows, err := s.store.Read(ctx, actor, scope, []RoleKey{RoleUser})
+	rows, err := s.store.Read(ctx, actor, scope, roleLineage(RoleUser))
 	if err != nil {
 		return false, err
 	}
@@ -219,6 +223,26 @@ func (s *Service) detail(scope Scope, definition RoleDefinition, rows []Override
 }
 
 func (s *Service) resolve(scope Scope, role RoleKey, capability string, action Action, rows []OverrideRow) PermissionState {
+	lineage := roleLineage(role)
+	if len(lineage) == 0 {
+		return PermissionState{ExactState: StateInherit}
+	}
+	state := s.resolveDirect(scope, lineage[0], capability, action, rows)
+	for _, inheritedRole := range lineage[1:] {
+		inherited := s.resolveDirect(scope, inheritedRole, capability, action, rows)
+		if inherited.Effective && !state.Effective {
+			state.Effective = true
+			state.Source = inherited.Source
+		}
+		if inherited.InheritedEffective && !state.InheritedEffective {
+			state.InheritedEffective = true
+			state.InheritedSource = inherited.InheritedSource
+		}
+	}
+	return state
+}
+
+func (s *Service) resolveDirect(scope Scope, role RoleKey, capability string, action Action, rows []OverrideRow) PermissionState {
 	state := PermissionState{
 		Effective: s.registry.Default(role, capability, action), ExactState: StateInherit, Source: "core",
 		InheritedEffective: s.registry.Default(role, capability, action), InheritedSource: "core",

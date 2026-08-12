@@ -16,7 +16,7 @@ test('exports the visible Platform user fields', () => {
       },
     ]),
     '"Name","Email","Role","Networks","Status","Registered"\r\n' +
-      '"Amina Rahman","amina@example.com","Platform","2","active","2026-08-01T10:00:00Z"\r\n',
+      '"Amina Rahman","amina@example.com","Platform Admin","2","active","2026-08-01T10:00:00Z"\r\n',
   );
 });
 
@@ -28,12 +28,12 @@ test('exports only the Network-projected role', () => {
         display_name: 'Network Operator',
         email: 'operator@example.com',
         member_slug: 'operator',
-        role: 'network',
+        role: 'network_admin',
         status: 'active',
         joined_at: '2026-08-01T10:00:00Z',
       },
     ]),
     '"Name","Username","Email","Role","Status","Joined"\r\n' +
-      '"Network Operator","operator","operator@example.com","network","active","2026-08-01T10:00:00Z"\r\n',
+      '"Network Operator","operator","operator@example.com","Network Admin","active","2026-08-01T10:00:00Z"\r\n',
   );
 });

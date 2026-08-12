@@ -454,7 +454,7 @@ function PlatformUserDetails({ user }: { user: PlatformUser }) {
         status={user.status}
         locale={user.locale}
         timezone={user.timezone}
-        accessLabel={user.platform_admin ? 'Platform' : 'User'}
+        accessLabel={user.platform_admin ? 'Platform Admin' : 'User'}
         verifiedAt={user.email_verified_at}
       />
       <section>
@@ -472,7 +472,7 @@ function PlatformUserDetails({ user }: { user: PlatformUser }) {
                   <tr key={membership.network_id} className="border-t border-[var(--border)]">
                     <td className="px-2 py-2 font-medium">{membership.network_name}</td>
                     <td className="px-2 py-2">@{membership.member_slug}</td>
-                    <td className="px-2 py-2 capitalize">{membership.role}</td>
+                    <td className="px-2 py-2">{displayRole(membership.role)}</td>
                     <td className="px-2 py-2"><StatusBadge value={membership.status} /></td>
                     <td className="px-2 py-2">{formatDate(membership.joined_at)}</td>
                   </tr>
@@ -499,14 +499,14 @@ function NetworkUserDetails({ user }: { user: NetworkAdminUser }) {
         status={user.global_status}
         locale={user.locale}
         timezone={user.timezone}
-        accessLabel={capitalize(user.role)}
+        accessLabel={displayRole(user.role)}
         verifiedAt={user.email_verified_at}
       />
       <section className="border-t border-[var(--border)] pt-3">
         <h3 className="text-sm font-semibold text-[var(--text-primary)]">Current Network membership</h3>
         <dl className="mt-2 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
           <Detail label="Username" value={`@${user.member_slug}`} />
-          <Detail label="Role" value={capitalize(user.role)} />
+          <Detail label="Role" value={displayRole(user.role)} />
           <Detail label="Membership status" value={capitalize(user.status)} />
           <Detail label="Joined" value={formatDate(user.joined_at)} />
         </dl>
@@ -604,7 +604,7 @@ function platformRow(user: PlatformUserSummary): UserRow {
     id: user.id,
     name: user.display_name,
     email: user.email,
-    role: user.platform_admin ? 'Platform' : 'User',
+    role: user.platform_admin ? 'Platform Admin' : 'User',
     status: user.status,
     count: user.membership_count,
     date: user.created_at,
@@ -617,10 +617,18 @@ function networkRow(user: NetworkAdminUserSummary): UserRow {
     name: user.display_name,
     email: user.email,
     username: user.member_slug,
-    role: user.role,
+    role: displayRole(user.role),
     status: user.status,
     date: user.joined_at,
   };
+}
+
+function displayRole(role: string): string {
+  if (role === 'platform_admin') return 'Platform Admin';
+  if (role === 'network_admin') return 'Network Admin';
+  if (role === 'admin') return 'Admin';
+  if (role === 'guest') return 'Guest';
+  return 'User';
 }
 
 function downloadCSV(csv: string, name: string) {
