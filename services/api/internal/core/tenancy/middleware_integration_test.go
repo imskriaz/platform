@@ -59,7 +59,7 @@ func TestMiddlewareIgnoresClientTenantURLHeader(t *testing.T) {
 		TrustProxy:       true,
 		TrustProxyConfig: fiber.TrustProxyConfig{Proxies: []string{"0.0.0.0"}},
 	})
-	app.Use(Middleware(pool))
+	app.Use(Middleware(NewResolver(pool, nil)))
 	app.Get("/api/v1/info", func(c fiber.Ctx) error {
 		return c.JSON(c.Locals(LocalKey))
 	})

@@ -7,7 +7,7 @@ import {
   type AdminPackageScopeQuery,
   useAdminPackage,
   useAdminPackages,
-  useApiInfo,
+  useAdminEnvironment,
   useUpdateAdminPackageState,
 } from '@alumnicommons/api-client';
 import {
@@ -26,7 +26,12 @@ import {
 import { AlertTriangle, CheckCircle2, CircleOff, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
-import { AdminListEmpty } from './AdminList';
+import {
+  AdminListEmpty,
+  AdminListTable,
+  AdminListTableHead,
+  AdminListTableRow,
+} from './AdminList';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { moduleLifecycleAction } from './moduleLifecycleUI';
 
@@ -52,7 +57,7 @@ export function ModulesWorkspace({
   scopeType: PackageScopeType;
   workspaceKind?: PackageWorkspaceKind;
 }) {
-  const info = useApiInfo();
+  const environment = useAdminEnvironment();
   const [packageType, setPackageType] = useState<PackageType>('module');
   const [filter, setFilter] = useState<PackageFilter>('all');
   const [searchInput, setSearchInput] = useState('');
@@ -95,10 +100,10 @@ export function ModulesWorkspace({
   });
 
   const scopeLabel = scopeType === 'platform'
-    ? 'AlumniCommons Platform'
+    ? environment.data?.site_name || 'Platform'
     : scopeType === 'network'
-      ? info.data?.network_name || 'Current Network'
-      : info.data?.site_name || 'Current Site';
+      ? environment.data?.network_name || 'Current Network'
+      : environment.data?.site_name || 'Current Site';
   const total = packages.data?.page.total ?? 0;
   const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
@@ -142,7 +147,7 @@ export function ModulesWorkspace({
   }
 
   return (
-    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
+    <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta
         help={scopeType === 'platform'
           ? 'Platform settings provide the default package state. A narrower scope may override only when the package contract allows it.'
@@ -262,7 +267,7 @@ export function ModulesWorkspace({
       ) : packages.data?.items.length === 0 ? (
         <AdminListEmpty
           title={emptyTitle(packageType, filter, search)}
-          description="Availability comes from the built-in code deployed with AlumniCommons. There is no upload or marketplace step."
+          description="Availability comes from the built-in code deployed for this Platform. There is no upload or marketplace step."
         />
       ) : (
         <>
@@ -277,19 +282,18 @@ export function ModulesWorkspace({
               />
             ))}
           </div>
-          <div className="hidden overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm md:block">
-            <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+          <AdminListTable className="min-w-[760px]" desktopOnly>
               <caption className="sr-only">
                 {packageTypeLabel(packageType)} and activation state for {scopeLabel}
               </caption>
-              <thead className="border-b border-[var(--border-strong)] text-xs font-semibold text-[var(--text-secondary)]">
+              <AdminListTableHead>
                 <tr>
                   <th className="w-[42%] px-4 py-2" scope="col">Package</th>
                   <th className="w-[18%] px-3 py-2" scope="col">State</th>
                   <th className="w-[22%] px-3 py-2" scope="col">Applied from</th>
                   <th className="w-[18%] px-3 py-2 text-right" scope="col">Action</th>
                 </tr>
-              </thead>
+              </AdminListTableHead>
               <tbody>
                 {packages.data?.items.map((item) => (
                   <PackageRow
@@ -301,8 +305,7 @@ export function ModulesWorkspace({
                   />
                 ))}
               </tbody>
-            </table>
-          </div>
+          </AdminListTable>
         </>
       )}
 
@@ -386,7 +389,7 @@ function PackageRow({
   onDetails: () => void;
 }) {
   return (
-    <tr className="border-t border-[var(--border)] align-top even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
+    <AdminListTableRow className="align-top">
       <td className="px-4 py-3">
         <strong className="text-[var(--text-primary)]">{item.name}</strong>
         <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.summary}</p>
@@ -397,7 +400,7 @@ function PackageRow({
       <td className="px-3 py-3"><StateBadge item={item} /></td>
       <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">{sourceLabel(item, scopeType)}</td>
       <td className="px-3 py-3 text-right"><PackageActions item={item} scopeType={scopeType} onChange={onChange} /></td>
-    </tr>
+    </AdminListTableRow>
   );
 }
 

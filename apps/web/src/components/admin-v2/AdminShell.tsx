@@ -1,11 +1,9 @@
 'use client';
 
-import type { AuthUser } from '@alumnicommons/api-client';
+import type { AdminEnvironment } from '@alumnicommons/api-client';
 import {
   useAccessibleNetworks,
-  useApiInfo,
   useLogout,
-  usePlatformSettings,
 } from '@alumnicommons/api-client';
 import {
   Building2,
@@ -61,14 +59,12 @@ export function AdminShell({
   children,
   destination,
   area,
-  user,
-  platformAdmin,
+  environment,
 }: {
   children: React.ReactNode;
   destination: AdminDestination;
   area: AdminArea;
-  user: AuthUser;
-  platformAdmin: boolean;
+  environment: AdminEnvironment;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -76,8 +72,6 @@ export function AdminShell({
   const mobileNavigationRef = useRef<HTMLElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const siteHref = useSiteHref();
-  const site = useApiInfo();
-  const platformSettings = usePlatformSettings({ retry: false });
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
@@ -87,12 +81,28 @@ export function AdminShell({
     : area === 'network'
       ? networkAdminNavigation
       : siteAdminNavigation;
-  const platformURL = platformSettings.data?.platform_url;
+  const platformURL = environment.platform_url;
   const platformAdminHref = platformURL
-    ? site.data?.url && site.data.url !== platformURL
-      ? crossSiteLoginURL(platformURL, site.data.url, '/admin/platform')
+    ? environment.site_url !== platformURL
+      ? crossSiteLoginURL(platformURL, environment.site_url, '/admin/platform')
       : siteApplicationURL(platformURL, '/admin/platform')
     : '';
+  const surfaceName = area === 'platform'
+    ? `Platform Admin: ${environment.site_name}`
+    : area === 'network'
+      ? `Network Admin: ${environment.network_name}`
+      : environment.site_name;
+  const surfaceHref = area === 'platform'
+    ? '/admin/platform'
+    : area === 'network'
+      ? '/admin/network'
+      : '/admin';
+  const destinationLabel = navigation.find((item) => item.destination === destination)?.label
+    ?? 'Administration';
+
+  useEffect(() => {
+    document.title = `${destinationLabel} ‹ ${surfaceName}`;
+  }, [destinationLabel, surfaceName]);
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -238,13 +248,13 @@ export function AdminShell({
           <Menu size={20} />
         </button>
         <a
-          href={platformSettings.data?.platform_url ?? siteHref('/admin')}
+          href={siteHref(surfaceHref)}
           className="flex h-11 items-center gap-2 px-3 text-sm font-semibold hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
         >
           <span className="grid size-6 place-items-center rounded-sm bg-[var(--teal-600)] text-[11px] font-bold text-white">
-            AC
+            {initials(environment.site_name)}
           </span>
-          <span className="hidden sm:inline">AlumniCommons</span>
+          <span className="hidden max-w-72 truncate sm:inline">{surfaceName}</span>
         </a>
         <details
           className="group relative h-11 sm:h-8"
@@ -287,8 +297,8 @@ export function AdminShell({
                     <a
                       key={network.id}
                       href={
-                        site.data?.url && site.data.url !== network.url
-                          ? crossSiteLoginURL(network.url, site.data.url, '/admin')
+                        environment.site_url !== network.url
+                          ? crossSiteLoginURL(network.url, environment.site_url, '/admin')
                           : siteApplicationURL(network.url, '/admin')
                       }
                       className="block px-3 py-2 hover:bg-[#1d2327] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)]"
@@ -313,7 +323,7 @@ export function AdminShell({
               <Link href="/admin/network" className="text-xs text-[var(--teal-200)] hover:underline">
                 Network Admin
               </Link>
-              {platformAdmin && platformAdminHref && (
+              {environment.platform_admin && platformAdminHref && (
                 <a href={platformAdminHref} className="text-xs text-[var(--teal-200)] hover:underline">
                   Platform Admin
                 </a>
@@ -343,18 +353,18 @@ export function AdminShell({
         >
           <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 [&::-webkit-details-marker]:hidden">
             <span className="hidden max-w-44 truncate sm:inline">
-              Howdy, <strong>{user.display_name}</strong>
+              Howdy, <strong>{environment.user.display_name}</strong>
             </span>
-            <UserAvatar name={user.display_name} />
+            <UserAvatar name={environment.user.display_name} />
           </summary>
           <div className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
             <div className="flex gap-3">
-              <UserAvatar name={user.display_name} large />
+              <UserAvatar name={environment.user.display_name} large />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{user.display_name}</p>
-                <p className="truncate text-xs text-[#c3c4c7]">{user.email}</p>
+                <p className="truncate text-sm font-semibold">{environment.user.display_name}</p>
+                <p className="truncate text-xs text-[#c3c4c7]">{environment.user.email}</p>
                 <p className="mt-1 text-xs text-[var(--teal-200)]">
-                  {area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Admin'}
+                  {area === 'platform' ? 'Platform administrator' : area === 'network' ? 'Network administrator' : 'Administrator'}
                 </p>
               </div>
             </div>
@@ -422,7 +432,7 @@ export function AdminShell({
             role="contentinfo"
             className="mt-auto px-5 py-3 text-xs text-[var(--text-secondary)]"
           >
-            <p>Thank you for creating with AlumniCommons.</p>
+            <p>Thank you for creating with {environment.site_name}.</p>
           </footer>
         </div>
       </div>
@@ -431,12 +441,7 @@ export function AdminShell({
 }
 
 function UserAvatar({ name, large = false }: { name: string; large?: boolean }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('') || 'U';
+  const value = initials(name);
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-sm bg-[var(--teal-600)] font-bold text-white ${
@@ -445,9 +450,18 @@ function UserAvatar({ name, large = false }: { name: string; large?: boolean }) 
       aria-label={`${name} avatar`}
       role="img"
     >
-      {initials}
+      {value}
     </span>
   );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'S';
 }
 
 function closeDetailsOnEscape(event: React.KeyboardEvent<HTMLDetailsElement>) {

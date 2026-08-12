@@ -220,7 +220,12 @@ func startTestFlow(
 
 func newAuthTestService(t *testing.T, pool *pgxpool.Pool) *Service {
 	t.Helper()
-	service, err := NewService(pool, true, "0123456789abcdef0123456789abcdef")
+	service, err := NewService(
+		pool,
+		tenancy.NewResolver(pool, nil),
+		true,
+		"0123456789abcdef0123456789abcdef",
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -118,7 +118,8 @@ The system must:
 - Use a separate full-width table toolbar directly below the header: bulk actions anchor left and the item count anchors right. Never group bulk actions beneath search on the right.
 - Let the table use the full available work-surface width. Keep the table within 8px of its header band and keep pagination within 8px of the table edge.
 - Preserve 40–44px compact rows, 36px or larger desktop controls, and 44px mobile targets. Do not stretch sparse rows merely to fill viewport height; unused space belongs after the completed list, not between related controls.
-- Reuse the shared admin list header, table controls, and pagination composition for new list screens instead of recreating page-local spacing rules.
+- Reuse `AdminWorkspace`, `AdminPageHeader`, and the `AdminList` search, toolbar, table, header, row, empty-state, and pagination primitives for every new admin list. Feature code owns columns and real actions; it must not recreate borders, density, responsive visibility, hover/focus feedback, or page-local spacing rules.
+- Screen Options and Help occupy the toolbar-edge overlay on desktop and must not reserve an empty row above a closed page header. An open panel re-enters layout flow, and mobile retains the required 44px target without overlapping the title.
 
 ## Scoped roles and exposure
 

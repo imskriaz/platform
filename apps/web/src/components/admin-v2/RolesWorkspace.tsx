@@ -26,6 +26,7 @@ import {
 import { ArrowLeft, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { SiteLink } from '@/components/SitePathProvider';
+import { AdminListTable, AdminListTableHead, AdminListTableRow } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 import { adminPath, type AdminArea } from './adminNavigation';
 
@@ -81,20 +82,19 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       {roles.isLoading && <LoadingState message="Loading roles…" />}
       {roles.error && <ErrorState title="Roles unavailable" onRetry={() => roles.refetch()} />}
       {roles.data && (
-        <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
-          <table className="w-full min-w-[680px] table-fixed text-left text-sm">
+        <AdminListTable className="min-w-[680px]">
             <caption className="sr-only">Roles available at the {scopeLabel(area)} level</caption>
-            <thead className="border-b border-[var(--border-strong)] text-xs text-[var(--text-secondary)]">
+            <AdminListTableHead>
               <tr>
                 <th className="h-9 w-[34%] px-3" scope="col">Role</th>
                 <th className="h-9 w-[22%] px-3" scope="col">Capabilities</th>
                 <th className="h-9 w-[22%] px-3" scope="col">Allowed actions</th>
                 <th className="h-9 w-[22%] px-3" scope="col">Policy source</th>
               </tr>
-            </thead>
+            </AdminListTableHead>
             <tbody>
               {roles.data.items.map((role) => (
-                <tr key={role.key} className="min-h-10 border-t border-[var(--border)] even:bg-slate-50/60">
+                <AdminListTableRow key={role.key}>
                   <td className="px-3 py-2 align-top">
                     <SiteLink
                       href={`${basePath}/${role.key}`}
@@ -112,11 +112,10 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
                       {roleSourceLabel(role.source)}
                     </span>
                   </td>
-                </tr>
+                </AdminListTableRow>
               ))}
             </tbody>
-          </table>
-        </div>
+        </AdminListTable>
       )}
       <p className="mt-2 text-xs leading-4 text-[var(--text-secondary)]">
         Only roles configurable at this administration level are listed. Higher authority is not disclosed here.
@@ -243,18 +242,17 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
                   <h2 id={`role-group-${group.key.replaceAll('.', '-')}`} className="text-sm font-semibold">{group.name}</h2>
                   {group.description && <p className="text-xs leading-4 text-[var(--text-secondary)]">{group.description}</p>}
                 </div>
-                <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
-                  <table className="w-full min-w-[780px] table-fixed text-left text-sm">
+                <AdminListTable className="min-w-[780px]">
                     <caption className="sr-only">{group.name} capability policy</caption>
-                    <thead className="border-b border-[var(--border-strong)] text-xs text-[var(--text-secondary)]">
+                    <AdminListTableHead>
                       <tr>
                         <th className="h-9 w-[36%] px-3" scope="col">Capability</th>
                         {actions.map((action) => <th key={action.key} className="h-9 w-[16%] px-2" scope="col">{action.label}</th>)}
                       </tr>
-                    </thead>
+                    </AdminListTableHead>
                     <tbody>
                       {group.capabilities.map((capability) => (
-                        <tr key={capability.key} className="border-t border-[var(--border)] even:bg-slate-50/60">
+                        <AdminListTableRow key={capability.key}>
                           <th className="px-3 py-2 align-top font-medium" scope="row">
                             {capability.name}
                             <span className="mt-0.5 block text-xs font-normal leading-4 text-[var(--text-secondary)]">{capability.description}</span>
@@ -295,11 +293,10 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
                               </td>
                             );
                           })}
-                        </tr>
+                        </AdminListTableRow>
                       ))}
                     </tbody>
-                  </table>
-                </div>
+                </AdminListTable>
               </section>
             ))}
           </div>

@@ -1,4 +1,58 @@
-import { Button, Input } from '@alumnicommons/ui';
+import type { ComponentPropsWithoutRef } from 'react';
+import { Button, Input, cn } from '@alumnicommons/ui';
+
+// This is the canonical WordPress-density list frame for every administration
+// scope. Feature work owns its columns and actions; these primitives own table
+// borders, typography, row feedback, desktop/mobile visibility, and spacing.
+export function AdminListTable({
+  className,
+  desktopOnly = false,
+  ...properties
+}: ComponentPropsWithoutRef<'table'> & { desktopOnly?: boolean }) {
+  return (
+    <div
+      className={cn(
+        'overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm',
+        desktopOnly && 'hidden md:block',
+      )}
+    >
+      <table
+        className={cn('w-full table-fixed border-collapse text-left text-sm', className)}
+        {...properties}
+      />
+    </div>
+  );
+}
+
+export function AdminListTableHead({
+  className,
+  ...properties
+}: ComponentPropsWithoutRef<'thead'>) {
+  return (
+    <thead
+      className={cn(
+        'border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]',
+        className,
+      )}
+      {...properties}
+    />
+  );
+}
+
+export function AdminListTableRow({
+  className,
+  ...properties
+}: ComponentPropsWithoutRef<'tr'>) {
+  return (
+    <tr
+      className={cn(
+        'group border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)] focus-within:bg-[var(--accent-subtle)]',
+        className,
+      )}
+      {...properties}
+    />
+  );
+}
 
 export function AdminListSearch({
   label,

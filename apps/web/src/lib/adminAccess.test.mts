@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AdminContext } from '@alumnicommons/api-client';
+import type { AdminEnvironment } from '@alumnicommons/api-client';
 import {
   adminAreaFromPath,
   canAccessAdminArea,
   isAdminPath,
-  parseAdminContext,
+  parseAdminEnvironment,
 } from './adminAccess.ts';
 
-const standardContext = context();
-const networkContext = context({ network_admin: true });
-const platformContext = context({ platform_admin: true, platform_site: true });
+const standardEnvironment = environment();
+const networkEnvironment = environment({ network_admin: true });
+const platformEnvironment = environment({ platform_admin: true, platform_site: true });
 
 test('recognizes only the admin route boundary', () => {
   assert.equal(isAdminPath('/admin'), true);
@@ -28,22 +28,22 @@ test('derives the narrowest administration area from the path', () => {
 });
 
 test('fails closed at each administration boundary', () => {
-  assert.equal(canAccessAdminArea(standardContext, 'site'), false);
-  assert.equal(canAccessAdminArea(networkContext, 'site'), true);
-  assert.equal(canAccessAdminArea(networkContext, 'network'), true);
-  assert.equal(canAccessAdminArea(networkContext, 'platform'), false);
-  assert.equal(canAccessAdminArea(context({ platform_admin: true }), 'platform'), false);
-  assert.equal(canAccessAdminArea(platformContext, 'platform'), true);
+  assert.equal(canAccessAdminArea(standardEnvironment, 'site'), false);
+  assert.equal(canAccessAdminArea(networkEnvironment, 'site'), true);
+  assert.equal(canAccessAdminArea(networkEnvironment, 'network'), true);
+  assert.equal(canAccessAdminArea(networkEnvironment, 'platform'), false);
+  assert.equal(canAccessAdminArea(environment({ platform_admin: true }), 'platform'), false);
+  assert.equal(canAccessAdminArea(platformEnvironment, 'platform'), true);
 });
 
-test('accepts only a complete encoded admin context', () => {
-  const encoded = encodeURIComponent(JSON.stringify(platformContext));
-  assert.deepEqual(parseAdminContext(encoded), platformContext);
-  assert.equal(parseAdminContext('%7Bbroken'), undefined);
-  assert.equal(parseAdminContext(encodeURIComponent(JSON.stringify({ platform_admin: true }))), undefined);
+test('accepts only a complete encoded admin environment', () => {
+  const encoded = encodeURIComponent(JSON.stringify(platformEnvironment));
+  assert.deepEqual(parseAdminEnvironment(encoded), platformEnvironment);
+  assert.equal(parseAdminEnvironment('%7Bbroken'), undefined);
+  assert.equal(parseAdminEnvironment(encodeURIComponent(JSON.stringify({ platform_admin: true }))), undefined);
 });
 
-function context(overrides: Partial<AdminContext> = {}): AdminContext {
+function environment(overrides: Partial<AdminEnvironment> = {}): AdminEnvironment {
   return {
     user: {
       id: '1',
@@ -53,7 +53,11 @@ function context(overrides: Partial<AdminContext> = {}): AdminContext {
       network_member: true,
     },
     network_id: '1',
+    network_name: 'Example Network',
     site_id: '1',
+    site_name: 'Example Site',
+    site_url: 'https://example.test',
+    platform_url: 'https://example.test',
     platform_admin: false,
     network_admin: false,
     platform_site: false,

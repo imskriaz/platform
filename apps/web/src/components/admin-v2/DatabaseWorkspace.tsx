@@ -24,7 +24,7 @@ import {
   type DatabaseQueryResult,
   type DatabaseTableData,
   type PlatformDatabaseReport,
-  useAdminContext,
+  useAdminEnvironment,
   useExecutePlatformDatabaseQuery,
   usePlatformDatabaseReport,
   usePlatformDatabaseTable,
@@ -53,7 +53,7 @@ const PAGE_SIZES = [25, 50, 100, 250, 500];
 
 export function DatabaseWorkspace() {
   const report = usePlatformDatabaseReport();
-  const access = useAdminContext();
+  const access = useAdminEnvironment();
   const canManage = access.data?.platform_admin ?? false;
   const [tableSearch, setTableSearch] = useState("");
   const [selectedTable, setSelectedTable] = useState("");

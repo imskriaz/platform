@@ -6,7 +6,7 @@ export default function Loading() {
       className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8"
       aria-busy="true"
     >
-      <LoadingState message="Loading AlumniCommons Platform…" />
+      <LoadingState message="Loading website…" />
     </div>
   );
 }

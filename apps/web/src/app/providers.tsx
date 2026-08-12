@@ -2,18 +2,18 @@
 
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { queryKeys, type AdminContext, type ApiInfo } from '@alumnicommons/api-client';
+import { queryKeys, type AdminEnvironment, type ApiInfo } from '@alumnicommons/api-client';
 import { SitePathProvider } from '@/components/SitePathProvider';
 
 export function Providers({
   siteBasePath,
   initialSite,
-  initialAdminContext,
+  initialAdminEnvironment,
   children,
 }: {
   siteBasePath: string;
   initialSite?: ApiInfo;
-  initialAdminContext?: AdminContext;
+  initialAdminEnvironment?: AdminEnvironment;
   children: React.ReactNode;
 }) {
   const [queryClient] = React.useState(
@@ -28,7 +28,9 @@ export function Providers({
         },
       });
       if (initialSite) client.setQueryData(queryKeys.info, initialSite);
-      if (initialAdminContext) client.setQueryData(queryKeys.admin, initialAdminContext);
+      if (initialAdminEnvironment) {
+        client.setQueryData(queryKeys.adminEnvironment, initialAdminEnvironment);
+      }
       return client;
     }
   );

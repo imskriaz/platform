@@ -186,16 +186,16 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Post'}
         '403': {$ref: '#/components/responses/Error'}
-  /admin/context:
+  /admin/environment:
     get:
-      operationId: getAdminContext
+      operationId: getAdminEnvironment
       security: [{sessionCookie: []}, {bearerAuth: []}]
       responses:
         '200':
-          description: Current administration authority.
+          description: Immutable request-derived administration identity and authority.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AdminContext'}
+              schema: {$ref: '#/components/schemas/AdminEnvironment'}
         '401': {$ref: '#/components/responses/Error'}
   /admin/roles:
     get:
@@ -1281,13 +1281,17 @@ components:
           type: array
           maxItems: 500
           items: {$ref: '#/components/schemas/RoleCapabilityUpdate'}
-    AdminContext:
+    AdminEnvironment:
       type: object
-      required: [user, network_id, site_id, platform_admin, network_admin, platform_site]
+      required: [user, network_id, network_name, site_id, site_name, site_url, platform_url, platform_admin, network_admin, platform_site]
       properties:
         user: {$ref: '#/components/schemas/AuthUser'}
         network_id: {type: string}
+        network_name: {type: string}
         site_id: {type: string}
+        site_name: {type: string}
+        site_url: {type: string, format: uri}
+        platform_url: {type: [string, 'null'], format: uri}
         platform_admin: {type: boolean}
         network_admin: {type: boolean}
         platform_site: {type: boolean}

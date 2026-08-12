@@ -12,8 +12,12 @@ export function AdminScreenMeta({
 }) {
   const [panel, setPanel] = useState<'help' | 'options' | null>(null);
   return (
-    <div className="-mx-4 -mt-4 mb-2 sm:-mx-5 sm:-mt-5">
-      <div className="flex justify-end">
+    <div
+      className={panel
+        ? '-mx-4 -mt-4 mb-2 sm:-mx-5 sm:-mt-5'
+        : '-mx-4 -mt-4 h-11 sm:-mx-5 sm:-mt-5 sm:h-0'}
+    >
+      <div className="absolute right-0 top-0 z-10 flex justify-end">
         {options && (
           <ScreenMetaButton
             expanded={panel === 'options'}
@@ -31,7 +35,7 @@ export function AdminScreenMeta({
       </div>
       {panel && (
         <section
-          className="border-b border-[var(--border-strong)] bg-white px-4 py-3 text-sm text-[var(--text-secondary)] shadow-sm sm:px-5"
+          className="relative z-[5] border-b border-[var(--border-strong)] bg-white px-4 pb-3 pt-14 text-sm text-[var(--text-secondary)] shadow-sm sm:px-5 sm:pb-3 sm:pt-12"
           aria-label={panel === 'help' ? 'Help' : 'Screen options'}
         >
           <div className="max-w-4xl">{panel === 'help' ? help : options}</div>

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alumnicommons/platform/services/api/internal/dbgen"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -75,7 +74,7 @@ func NormalizeRequestPath(raw string) (string, error) {
 
 // Middleware resolves effective scheme+authority+path -> Site -> Network.
 // Client-supplied headers never select an origin.
-func Middleware(pool *pgxpool.Pool) fiber.Handler {
+func Middleware(resolver *Resolver) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		if resolved, ok := c.Locals(LocalKey).(TenantContext); ok && resolved.Valid() {
 			return c.Next()
@@ -91,7 +90,7 @@ func Middleware(pool *pgxpool.Pool) fiber.Handler {
 			requestPath = forwardedPath
 			c.Append(fiber.HeaderVary, SitePathHeader)
 		}
-		tenant, err := ResolveByURL(c.Context(), pool, requestOrigin, requestPath)
+		tenant, err := resolver.ResolveByURL(c.Context(), requestOrigin, requestPath)
 		if err != nil {
 			return tenantResolutionError(c, err)
 		}
@@ -115,40 +114,7 @@ func tenantResolutionError(c fiber.Ctx, err error) error {
 }
 
 func ResolveByURL(ctx context.Context, pool *pgxpool.Pool, rawOrigin, rawPath string) (TenantContext, error) {
-	if pool == nil {
-		return TenantContext{}, ErrDatabaseUnavailable
-	}
-	origin, err := ParseAbsoluteSiteURL(rawOrigin)
-	if err != nil || origin.PathPrefix != "/" || origin.URL != origin.Origin {
-		return TenantContext{}, ErrUnknownSiteURL
-	}
-	requestPath, err := NormalizeRequestPath(rawPath)
-	if err != nil {
-		return TenantContext{}, err
-	}
-	queryContext, cancel := context.WithTimeout(ctx, resolutionTimeout)
-	defer cancel()
-	row, err := dbgen.New(pool).ResolveActiveSiteByURL(queryContext, dbgen.ResolveActiveSiteByURLParams{
-		RequestOrigin: origin.Origin,
-		RequestPath:   requestPath,
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return TenantContext{}, ErrUnknownSiteURL
-		}
-		return TenantContext{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
-	}
-	stored, err := ParseAbsoluteSiteURL(row.Url)
-	if err != nil || stored.URL != row.Url || stored.Origin != row.Origin ||
-		stored.PathPrefix != row.PathPrefix || stored.Origin != origin.Origin {
-		return TenantContext{}, ErrDatabaseUnavailable
-	}
-	return TenantContext{
-		NetworkID: row.NetworkID, NetworkName: row.NetworkName,
-		SiteID: row.SiteID, SiteName: row.SiteName,
-		URL: row.Url, Origin: row.Origin, PathPrefix: row.PathPrefix,
-		Scope: "site", Surface: SiteSurface(row.SiteSurface),
-	}, nil
+	return NewResolver(pool, nil).ResolveByURL(ctx, rawOrigin, rawPath)
 }
 
 // SetTransactionContext attaches the tenant GUCs to an open transaction.

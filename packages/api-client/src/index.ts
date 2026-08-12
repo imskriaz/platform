@@ -45,7 +45,7 @@ export type UpdateAdminAssetInput = Schemas['UpdateAdminAsset'];
 export type UpdateAdminAssetStateInput = Schemas['UpdateAdminAssetState'];
 export type AdminAssetListQuery = NonNullable<operations['listAdminAssets']['parameters']['query']>;
 export type AdminAssetKindFilter = NonNullable<AdminAssetListQuery['kind']>;
-export type AdminContext = Schemas['AdminContext'];
+export type AdminEnvironment = Schemas['AdminEnvironment'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type PlatformSettings = Schemas['PlatformSettings'];
 export type UpdatePlatformSettingsInput = Schemas['UpdatePlatformSettings'];
@@ -189,7 +189,7 @@ export const queryKeys = {
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
-  admin: ['api', 'admin'] as const,
+  adminEnvironment: ['api', 'admin', 'environment'] as const,
   adminPackages: ['api', 'admin', 'packages'] as const,
   adminPackageList: (query: AdminPackageListQuery) =>
     [
@@ -432,11 +432,12 @@ export function useCreatePost(
 }
 
 
-export function useAdminContext() {
+export function useAdminEnvironment() {
   return useQuery({
-    queryKey: queryKeys.admin,
-    queryFn: () => browserApi.request<AdminContext>('/api/v1/admin/context'),
+    queryKey: queryKeys.adminEnvironment,
+    queryFn: () => browserApi.request<AdminEnvironment>('/api/v1/admin/environment'),
     retry: false,
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -825,6 +826,7 @@ function invalidatePlatform(queryClient: ReturnType<typeof useQueryClient>) {
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
     queryClient.invalidateQueries({ queryKey: queryKeys.networks });
     queryClient.invalidateQueries({ queryKey: queryKeys.sites });
+    queryClient.invalidateQueries({ queryKey: queryKeys.adminEnvironment });
   };
 }
 

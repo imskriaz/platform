@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/pagination"
 	"github.com/alumnicommons/platform/services/api/internal/core/settings"
@@ -11,9 +12,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Repository struct{ pool *pgxpool.Pool }
+type Repository struct {
+	pool     *pgxpool.Pool
+	resolver *tenancy.Resolver
+}
 
-func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
+func NewRepository(pool *pgxpool.Pool, resolver *tenancy.Resolver) *Repository {
+	return &Repository{pool: pool, resolver: resolver}
+}
 
 func (r *Repository) transaction(ctx context.Context, tenant tenancy.TenantContext) (pgx.Tx, error) {
 	tx, err := r.pool.Begin(ctx)
@@ -216,6 +222,7 @@ func (r *Repository) CreateNetwork(ctx context.Context, tenant tenancy.TenantCon
 	if err := tx.Commit(ctx); err != nil {
 		return Resource{}, err
 	}
+	r.invalidateTenantCache(ctx)
 	return result, nil
 }
 
@@ -253,6 +260,7 @@ func (r *Repository) CreateSite(ctx context.Context, tenant tenancy.TenantContex
 	if err := tx.Commit(ctx); err != nil {
 		return Resource{}, err
 	}
+	r.invalidateTenantCache(ctx)
 	return result, nil
 }
 
@@ -315,7 +323,20 @@ func (r *Repository) UpdateSite(ctx context.Context, tenant tenancy.TenantContex
 	if command.RowsAffected() != 1 {
 		return pgx.ErrNoRows
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	r.invalidateTenantCache(ctx)
+	return nil
+}
+
+func (r *Repository) invalidateTenantCache(ctx context.Context) {
+	if r.resolver == nil {
+		return
+	}
+	invalidationContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	_ = r.resolver.Invalidate(invalidationContext)
 }
 
 func platformURLReferencesSite(platformURL, siteURL string) bool {

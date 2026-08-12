@@ -1,4 +1,4 @@
-import type { AdminContext } from '@alumnicommons/api-client';
+import type { AdminEnvironment } from '@alumnicommons/api-client';
 import type { AdminArea } from '@/components/admin-v2/adminNavigation';
 
 export function isAdminPath(pathname: string): boolean {
@@ -15,23 +15,27 @@ export function adminAreaFromPath(pathname: string): AdminArea {
   return 'site';
 }
 
-export function canAccessAdminArea(context: AdminContext, area: AdminArea): boolean {
+export function canAccessAdminArea(environment: AdminEnvironment, area: AdminArea): boolean {
   if (area === 'platform') {
-    return context.platform_admin && context.platform_site;
+    return environment.platform_admin && environment.platform_site;
   }
-  return context.platform_admin || context.network_admin;
+  return environment.platform_admin || environment.network_admin;
 }
 
-export function isAdminContext(value: unknown): value is AdminContext {
+export function isAdminEnvironment(value: unknown): value is AdminEnvironment {
   if (!value || typeof value !== 'object') return false;
-  const context = value as Record<string, unknown>;
-  const user = context.user;
+  const environment = value as Record<string, unknown>;
+  const user = environment.user;
   return (
-    typeof context.network_id === 'string'
-    && typeof context.site_id === 'string'
-    && typeof context.platform_admin === 'boolean'
-    && typeof context.network_admin === 'boolean'
-    && typeof context.platform_site === 'boolean'
+    typeof environment.network_id === 'string'
+    && typeof environment.network_name === 'string'
+    && typeof environment.site_id === 'string'
+    && typeof environment.site_name === 'string'
+    && typeof environment.site_url === 'string'
+    && (typeof environment.platform_url === 'string' || environment.platform_url === null)
+    && typeof environment.platform_admin === 'boolean'
+    && typeof environment.network_admin === 'boolean'
+    && typeof environment.platform_site === 'boolean'
     && Boolean(user)
     && typeof user === 'object'
     && typeof (user as Record<string, unknown>).id === 'string'
@@ -40,11 +44,11 @@ export function isAdminContext(value: unknown): value is AdminContext {
   );
 }
 
-export function parseAdminContext(value: string | null): AdminContext | undefined {
+export function parseAdminEnvironment(value: string | null): AdminEnvironment | undefined {
   if (!value) return undefined;
   try {
     const parsed: unknown = JSON.parse(decodeURIComponent(value));
-    return isAdminContext(parsed) ? parsed : undefined;
+    return isAdminEnvironment(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }

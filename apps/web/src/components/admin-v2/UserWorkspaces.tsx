@@ -25,7 +25,15 @@ import {
 } from '@alumnicommons/ui';
 import { useRef, useState } from 'react';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
-import { AdminListEmpty, AdminListPagination, AdminListSearch, AdminListToolbar } from './AdminList';
+import {
+  AdminListEmpty,
+  AdminListPagination,
+  AdminListSearch,
+  AdminListTable,
+  AdminListTableHead,
+  AdminListTableRow,
+  AdminListToolbar,
+} from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 
 const pageSize = 50;
@@ -271,12 +279,11 @@ function UserTable({
   const allSelected = rows.length > 0 && selectedOnPage.length === rows.length;
   const someSelected = selectedOnPage.length > 0 && !allSelected;
   return (
-    <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
-      <table className="w-full min-w-[360px] table-fixed text-left text-sm md:min-w-[780px]">
+    <AdminListTable className="min-w-[360px] md:min-w-[780px]">
         <caption className="sr-only">
           {kind === 'platform' ? 'Platform users' : 'Users in the current Network'}
         </caption>
-        <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+        <AdminListTableHead>
           <tr>
             <th className="w-10 px-1" scope="col">
               <label className="grid min-h-11 place-items-center sm:min-h-9">
@@ -303,12 +310,11 @@ function UserTable({
               {kind === 'platform' ? 'Status' : 'Joined'}
             </th>
           </tr>
-        </thead>
+        </AdminListTableHead>
         <tbody>
           {rows.map((row) => (
-            <tr
+            <AdminListTableRow
               key={row.id}
-              className="group border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)] focus-within:bg-[var(--accent-subtle)]"
             >
               <td className="px-1 align-middle">
                 <label className="grid min-h-11 place-items-center sm:min-h-10">
@@ -359,11 +365,10 @@ function UserTable({
               <td className="hidden px-2 py-1.5 align-middle lg:table-cell">
                 {kind === 'platform' ? <StatusBadge value={row.status} /> : formatDate(row.date)}
               </td>
-            </tr>
+            </AdminListTableRow>
           ))}
         </tbody>
-      </table>
-    </div>
+    </AdminListTable>
   );
 }
 

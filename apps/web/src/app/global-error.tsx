@@ -27,7 +27,7 @@ export default function GlobalError({
           }}
         >
           <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>
-            We could not open AlumniCommons
+            We could not open this website
           </h1>
           <p style={{ marginTop: '0.5rem', color: '#475569', maxWidth: '28rem' }}>
             Please try again. If the problem continues, come back in a few minutes.

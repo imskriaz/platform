@@ -12,7 +12,7 @@ export function WebsiteNotFound() {
         href="/"
         className="mt-6 inline-flex h-10 items-center justify-center rounded-md bg-teal-600 px-4 text-sm font-medium text-white transition-colors hover:bg-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
       >
-        Return to AlumniCommons Platform
+        Return to website
       </Link>
     </div>
   );

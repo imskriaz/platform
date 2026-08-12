@@ -1,6 +1,6 @@
 'use client';
 
-import { usePlatformDashboard } from '@alumnicommons/api-client';
+import { useAdminEnvironment, usePlatformDashboard } from '@alumnicommons/api-client';
 import { ErrorState } from '@alumnicommons/ui';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
@@ -12,10 +12,11 @@ type DashboardValue = {
 
 export function AdminDashboard() {
   const dashboard = usePlatformDashboard();
+	const environment = useAdminEnvironment();
 
   if (dashboard.error) {
     return (
-      <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
+      <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
         <ErrorState title="Dashboard unavailable" onRetry={() => dashboard.refetch()} />
       </main>
     );
@@ -31,11 +32,11 @@ export function AdminDashboard() {
     : [];
 
   return (
-    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
+    <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help="The dashboard summarizes durable records in the compact core. Use the left menu to manage Networks, Sites, modules, or the database." />
       <AdminPageHeader
         title="Dashboard"
-        description="A concise view of the AlumniCommons core."
+        description={`A concise view of ${environment.data?.site_name || 'this Platform'}.`}
       />
       {dashboard.isLoading ? (
         <p className="border-l-4 border-[var(--teal-600)] bg-white p-3 text-sm text-[var(--text-secondary)]" aria-live="polite">

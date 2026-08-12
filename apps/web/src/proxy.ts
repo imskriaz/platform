@@ -1,11 +1,11 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { request as httpRequest } from 'node:http';
-import type { AdminContext, ApiInfo } from '@alumnicommons/api-client';
+import type { AdminEnvironment, ApiInfo } from '@alumnicommons/api-client';
 import {
   adminAreaFromPath,
   canAccessAdminArea,
-  isAdminContext,
+  isAdminEnvironment,
   isAdminPath,
 } from '@/lib/adminAccess';
 import { resolveTrustedRequestScheme } from '@/lib/requestScheme';
@@ -19,7 +19,7 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete('x-alumnicommons-site-context');
   requestHeaders.delete('x-alumnicommons-site-base-path');
-  requestHeaders.delete('x-alumnicommons-admin-context');
+  requestHeaders.delete('x-alumnicommons-admin-environment');
   let siteBasePath: string;
   let scheme: 'http' | 'https';
   const host = request.headers.get('host') ?? 'localhost';
@@ -53,9 +53,9 @@ export async function proxy(request: NextRequest) {
 
   const adminRequest = isAdminPath(applicationPath);
   if (adminRequest) {
-    let resolved: { status: number; context?: AdminContext };
+    let resolved: { status: number; environment?: AdminEnvironment };
     try {
-      resolved = await resolveAdminContext(
+      resolved = await resolveAdminEnvironment(
         host,
         originalPath,
         scheme,
@@ -67,16 +67,16 @@ export async function proxy(request: NextRequest) {
     const denied = [401, 403, 404].includes(resolved.status)
       || (resolved.status >= 200
         && resolved.status < 300
-        && (!resolved.context
-          || !canAccessAdminArea(resolved.context, adminAreaFromPath(applicationPath))));
+        && (!resolved.environment
+          || !canAccessAdminArea(resolved.environment, adminAreaFromPath(applicationPath))));
     if (denied) {
       return websiteNotFoundResponse(requestHeaders);
     } else if (resolved.status < 200 || resolved.status >= 300) {
       return unavailableResponse();
-    } else if (resolved.context) {
+    } else if (resolved.environment) {
       requestHeaders.set(
-        'x-alumnicommons-admin-context',
-        encodeURIComponent(JSON.stringify(resolved.context)),
+        'x-alumnicommons-admin-environment',
+        encodeURIComponent(JSON.stringify(resolved.environment)),
       );
     }
   }
@@ -106,12 +106,12 @@ function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Prom
   ).then(({ status, value }) => ({ status, site: value }));
 }
 
-function resolveAdminContext(
+function resolveAdminEnvironment(
   host: string,
   path: string,
   scheme: 'http' | 'https',
   cookie: string | null,
-): Promise<{ status: number; context?: AdminContext }> {
+): Promise<{ status: number; environment?: AdminEnvironment }> {
   const headers: Record<string, string> = {
     host,
     'X-AlumniCommons-Site-Path': path,
@@ -119,11 +119,11 @@ function resolveAdminContext(
   };
   if (cookie) headers.cookie = cookie;
   return resolveInternal(
-    '/api/v1/admin/context',
+    '/api/v1/admin/environment',
     headers,
-    isAdminContext,
-    'Admin context',
-  ).then(({ status, value }) => ({ status, context: value }));
+    isAdminEnvironment,
+    'Admin environment',
+  ).then(({ status, value }) => ({ status, environment: value }));
 }
 
 function resolveInternal<T>(

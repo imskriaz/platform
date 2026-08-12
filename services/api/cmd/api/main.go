@@ -14,6 +14,7 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/core/admin"
 	"github.com/alumnicommons/platform/services/api/internal/core/assets"
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
+	corecache "github.com/alumnicommons/platform/services/api/internal/core/cache"
 	"github.com/alumnicommons/platform/services/api/internal/core/database"
 	"github.com/alumnicommons/platform/services/api/internal/core/fields"
 	"github.com/alumnicommons/platform/services/api/internal/core/networks"
@@ -38,6 +39,8 @@ func main() {
 		log.Fatalf("connect database: %v", err)
 	}
 	defer pool.Close()
+	tenantResolver, closeTenantCache := openTenantResolver(ctx, pool, os.Getenv("VALKEY_URL"))
+	defer closeTenantCache()
 	shutdownTelemetry, err := observability.Init(ctx, "alumnicommons-api")
 	if err != nil {
 		log.Fatalf("initialize telemetry: %v", err)
@@ -60,7 +63,7 @@ func main() {
 			Loopback: true,
 		},
 	})
-	app.Use(recover.New(), requestid.New(requestid.Config{Header: "X-Request-ID"}), observability.FiberMiddleware("alumnicommons-api/http"), logger.New(), tenancy.DatabaseCORS(pool))
+	app.Use(recover.New(), requestid.New(requestid.Config{Header: "X-Request-ID"}), observability.FiberMiddleware("alumnicommons-api/http"), logger.New(), tenancy.DatabaseCORS(tenantResolver))
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok", "service": "platform-api"})
 	})
@@ -72,10 +75,11 @@ func main() {
 		}
 		return c.JSON(fiber.Map{"status": "ready"})
 	})
-	app.Use(tenancy.Middleware(pool))
+	app.Use(tenancy.Middleware(tenantResolver))
 	settingsService := settings.NewService(settings.NewRepository(pool))
 	authService, err := auth.NewService(
 		pool,
+		tenantResolver,
 		os.Getenv("AUTH_OTP_DEV_ECHO") == "true",
 		os.Getenv("AUTH_OTP_PEPPER"),
 	)
@@ -111,7 +115,7 @@ func main() {
 	corepackages.Register(app, packageService, packageCatalog)
 	roles.Register(app, roleService, settingsService)
 	settings.Register(app, settingsService)
-	admin.Register(app, admin.NewRepository(pool), database.NewService(pool), settingsService)
+	admin.Register(app, admin.NewRepository(pool, tenantResolver), database.NewService(pool), settingsService)
 
 	host := os.Getenv("API_HOST")
 	if host == "" {
@@ -135,6 +139,46 @@ func main() {
 		defer cancel()
 		_ = app.ShutdownWithContext(shutdownCtx)
 	}
+}
+
+func openTenantResolver(
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	valkeyURL string,
+) (*tenancy.Resolver, func()) {
+	var remote corecache.Remote
+	var valkeyClient *corecache.Valkey
+	if strings.TrimSpace(valkeyURL) != "" {
+		client, err := corecache.NewValkey(valkeyURL)
+		if err != nil {
+			log.Printf("Valkey tenant cache disabled: %v", err)
+		} else {
+			pingContext, cancel := context.WithTimeout(ctx, 2*time.Second)
+			err = client.Ping(pingContext)
+			cancel()
+			if err != nil {
+				client.Close()
+				log.Printf("Valkey tenant cache unavailable; using process cache: %v", err)
+			} else {
+				valkeyClient = client
+				remote = client
+			}
+		}
+	}
+	resolutionCache := corecache.NewLayered[tenancy.TenantContext](
+		"tenant-resolution",
+		2048,
+		time.Second,
+		5*time.Minute,
+		remote,
+	)
+	closeCache := func() {
+		resolutionCache.Close()
+		if valkeyClient != nil {
+			valkeyClient.Close()
+		}
+	}
+	return tenancy.NewResolver(pool, resolutionCache), closeCache
 }
 
 func openDatabase(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {

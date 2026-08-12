@@ -53,7 +53,7 @@ func (s *Service) StartBrowserFlow(
 	if err != nil || sourceURL == targetURL {
 		return browserStart{}, ErrInvalidBrowserFlow
 	}
-	source, err := tenancy.ResolveByURL(ctx, s.repository.pool, sourceOrigin, sourcePath)
+	source, err := s.resolver.ResolveByURL(ctx, sourceOrigin, sourcePath)
 	if err != nil || source.URL != sourceURL || source.Origin != sourceOrigin ||
 		source.PathPrefix != sourcePath {
 		return browserStart{}, ErrInvalidBrowserFlow
@@ -115,7 +115,7 @@ func (s *Service) AuthorizeBrowserFlow(
 	if err != nil {
 		return browserAuthorization{}, err
 	}
-	target, err := tenancy.ResolveByURL(ctx, s.repository.pool, targetOrigin, targetPath)
+	target, err := s.resolver.ResolveByURL(ctx, targetOrigin, targetPath)
 	if err != nil || target.URL != targetURL || target.Origin != targetOrigin ||
 		target.PathPrefix != targetPath {
 		return browserAuthorization{}, ErrInvalidBrowserFlow

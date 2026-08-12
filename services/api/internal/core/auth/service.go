@@ -39,11 +39,17 @@ var (
 
 type Service struct {
 	repository repository
+	resolver   *tenancy.Resolver
 	devEcho    bool
 	otpPepper  []byte
 }
 
-func NewService(pool *pgxpool.Pool, devEcho bool, configuredPepper string) (*Service, error) {
+func NewService(
+	pool *pgxpool.Pool,
+	resolver *tenancy.Resolver,
+	devEcho bool,
+	configuredPepper string,
+) (*Service, error) {
 	pepper := []byte(configuredPepper)
 	if len(pepper) < 32 {
 		if !devEcho {
@@ -56,6 +62,7 @@ func NewService(pool *pgxpool.Pool, devEcho bool, configuredPepper string) (*Ser
 	}
 	return &Service{
 		repository: repository{pool: pool},
+		resolver:   resolver,
 		devEcho:    devEcho,
 		otpPepper:  pepper,
 	}, nil

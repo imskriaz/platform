@@ -46,6 +46,28 @@ services:
       timeout: 5s
       retries: 5
 
+  valkey:
+    image: valkey/valkey:9.1.1-alpine
+    container_name: alumnicommons-valkey
+    restart: always
+    ports:
+      - "6379:6379"
+    command:
+      - valkey-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 32mb
+      - --maxmemory-policy
+      - allkeys-lru
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   proxy:
     image: caddy:2-alpine
     container_name: alumnicommons-proxy

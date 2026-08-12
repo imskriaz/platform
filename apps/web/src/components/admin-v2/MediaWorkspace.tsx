@@ -26,7 +26,15 @@ import {
 import { File, Image as ImageIcon, Upload } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { AdminListEmpty, AdminListPagination, AdminListSearch, AdminListToolbar } from './AdminList';
+import {
+  AdminListEmpty,
+  AdminListPagination,
+  AdminListSearch,
+  AdminListTable,
+  AdminListTableHead,
+  AdminListTableRow,
+  AdminListToolbar,
+} from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 
 const allowedFileTypes = '.jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.md,.csv,.zip,.docx,.xlsx,.pptx';
@@ -201,10 +209,9 @@ export function MediaWorkspace() {
         />
       )}
       {list.data && list.data.items.length > 0 && (
-        <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
-          <table className="w-full min-w-[760px] table-fixed text-left text-sm">
+        <AdminListTable className="min-w-[760px]">
             <caption className="sr-only">Media Library items</caption>
-            <thead className="border-b border-[var(--border-strong)] text-xs text-[var(--text-secondary)]">
+            <AdminListTableHead>
               <tr>
                 <th className="h-10 w-10 px-3" scope="col">
                   <label className="grid h-10 place-items-center">
@@ -222,10 +229,10 @@ export function MediaWorkspace() {
                 <th className="h-10 w-[14%] px-3" scope="col">Size</th>
                 <th className="h-10 w-[18%] px-3" scope="col">Uploaded</th>
               </tr>
-            </thead>
+            </AdminListTableHead>
             <tbody>
               {list.data.items.map((asset) => (
-                <tr key={asset.id} className="group border-t border-[var(--border)] even:bg-slate-50/60">
+                <AdminListTableRow key={asset.id}>
                   <td className="px-3 py-2 align-top">
                     <label className="grid min-h-10 place-items-center">
                       <span className="sr-only">Select {asset.file_name}</span>
@@ -308,11 +315,10 @@ export function MediaWorkspace() {
                   <td className="px-3 py-2 align-top">{assetTypeLabel(asset.mime_type)}</td>
                   <td className="px-3 py-2 align-top tabular-nums">{formatBytes(asset.size_bytes)}</td>
                   <td className="px-3 py-2 align-top">{formatDate(asset.created_at)}</td>
-                </tr>
+                </AdminListTableRow>
               ))}
             </tbody>
-          </table>
-        </div>
+        </AdminListTable>
       )}
       {list.data && (
         <AdminListPagination label="Media" limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(value) => { setOffset(value); setSelected([]); }} />

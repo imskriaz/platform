@@ -72,6 +72,7 @@ function runtimeEnvironment() {
   env.PROXY_ADDRESS ||= `:${env.PROXY_PORT}`;
   env.API_UPSTREAM ||= `${env.API_HOST}:${env.API_PORT}`;
   env.WEB_UPSTREAM ||= `${env.WEB_HOST}:${env.WEB_PORT}`;
+  env.VALKEY_URL ||= 'valkey://127.0.0.1:6379/0';
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
@@ -474,6 +475,7 @@ function apiProcessIdentity(env, profile, fingerprint) {
       env.API_HOST,
       env.API_PORT,
       env.DATABASE_URL,
+      env.VALKEY_URL,
       env.AUTH_OTP_DEV_ECHO,
       env.AUTH_OTP_PEPPER,
       env.OTEL_EXPORTER_OTLP_ENDPOINT,
@@ -488,9 +490,13 @@ function nativeTool(env, directory, executable) {
   return path.join(env.PLATFORM_TOOLS_ROOT, directory, `${executable}${suffix}`);
 }
 
-async function startNativeInfrastructure() {
+async function startNativeInfrastructure(env) {
   if (!(await tcpReady('127.0.0.1', 5432))) {
     throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
+  }
+  const endpoint = valkeyEndpoint(env);
+  if (!(await tcpReady(endpoint.host, endpoint.port))) {
+    throw new Error(`Valkey is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured local service or install Docker.`);
   }
 }
 
@@ -498,8 +504,28 @@ async function startDockerInfrastructure(env) {
   const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
   const missing = [];
   if (!(await tcpReady('127.0.0.1', 5432))) missing.push('postgres');
+  const endpoint = valkeyEndpoint(env);
+  if (isLocalInfrastructureHost(endpoint.host) && !(await tcpReady(endpoint.host, endpoint.port))) missing.push('valkey');
   if (missing.length > 0) run('docker', [...compose, 'up', '-d', ...missing], { env });
   await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
+  await waitFor('Valkey', () => tcpReady(endpoint.host, endpoint.port));
+}
+
+function valkeyEndpoint(env) {
+  let parsed;
+  try {
+    parsed = new URL(env.VALKEY_URL);
+  } catch {
+    throw new Error('VALKEY_URL must be an absolute valkey:// or valkeys:// URL.');
+  }
+  if (!['valkey:', 'valkeys:'].includes(parsed.protocol) || !parsed.hostname) {
+    throw new Error('VALKEY_URL must be an absolute valkey:// or valkeys:// URL.');
+  }
+  return { host: parsed.hostname, port: Number(parsed.port || 6379) };
+}
+
+function isLocalInfrastructureHost(host) {
+  return ['127.0.0.1', 'localhost', '::1'].includes(host);
 }
 
 async function ensureProxy(state, env, dockerAvailable) {
@@ -576,7 +602,7 @@ async function start(command = 'start') {
   if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed local services'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
-  else await startNativeInfrastructure();
+  else await startNativeInfrastructure(env);
 
   const apiIdentity = apiProcessIdentity(env, profile, apiFingerprint);
   stopOwnedProcessWhenIdentityChanges(state, 'api', apiIdentity);
@@ -605,8 +631,10 @@ async function start(command = 'start') {
 async function status() {
   const env = runtimeEnvironment();
   const state = loadState();
+  const endpoint = valkeyEndpoint(env);
   const checks = [
     ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
+    ['Valkey', await tcpReady(endpoint.host, endpoint.port)],
     ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
     ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
     ['Proxy', await apiHealthReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
@@ -625,7 +653,7 @@ function stop() {
     delete state.processes[name];
   }
   saveState(state);
-  console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL was left running.');
+  console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL and Valkey services were left running.');
 }
 
 function logs() {
@@ -639,6 +667,7 @@ function logs() {
 
 async function doctor() {
   const env = runtimeEnvironment();
+  const endpoint = valkeyEndpoint(env);
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const availableMemoryMB = Math.round(os.freemem() / 1024 ** 2);
   const checks = [
@@ -647,6 +676,7 @@ async function doctor() {
     ['Go', commandExists('go', env), 'required for API builds'],
     ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
     ['PostgreSQL', await tcpReady('127.0.0.1', 5432), '127.0.0.1:5432'],
+    ['Valkey', await tcpReady(endpoint.host, endpoint.port), `${endpoint.host}:${endpoint.port}`],
     ['Caddy binary', existsSync(nativeTool(env, 'caddy', 'caddy')), nativeTool(env, 'caddy', 'caddy')],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
     ['Resource profile', true, `${profile.name}; ${profile.goBuildParallelism} Go build job(s); ${profile.apiMemoryMB} MB API target; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],

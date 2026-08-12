@@ -21,6 +21,14 @@ The repository launcher is the local startup authority. Caddy sends page routes 
 
 Runtime binaries, logs, caches, and local secrets live outside the repository.
 
+## Derived-data cache
+
+PostgreSQL is the sole tenant and Site identity authority. The API accelerates canonical URL resolution through one bounded layered cache: a 2,048-entry process-local LRU with a one-second TTL backed by Valkey through the canonical `VALKEY_URL`, with a five-minute shared TTL. Concurrent misses for the same canonical origin and path are coalesced into one PostgreSQL query. Site and Network identity mutations clear the local and shared namespace and publish invalidation to every API process; the resolver serializes in-flight lookup completion with invalidation so an older lookup cannot repopulate the cache after a committed mutation.
+
+Valkey stores only rebuildable derived values. A Valkey connection, read, write, or invalidation failure is rate-limited in protected logs and falls back to PostgreSQL plus the bounded process cache. Valkey therefore improves latency across API processes without becoming an authorization, session, or availability authority. User sessions, OTP challenges, roles, capabilities, and authorization decisions are never cached. The web client separately uses singleton React Query entries for `ApiInfo` and `AdminEnvironment`; Site mutations explicitly invalidate the browser environment entry.
+
+Compose runs the pinned official `valkey/valkey:9.1.1-alpine` image with a 32 MiB `allkeys-lru` ceiling and persistence disabled because every entry is rebuildable. `platform status` and `platform doctor` check the configured Valkey endpoint. The supported cache operations are `get`, `set`, exact-key delete, bounded namespace delete, and cross-process invalidation; no Redis package, URL alias, or compatibility path is retained.
+
 `ASSET_STORAGE_ROOT` is required by the API and is the durable byte store for the core Media Library. It must resolve to persistent host storage writable only by the application service account. PostgreSQL remains the asset metadata authority; operational backup and restore must keep the database and this directory in the same recovery set. Uploads are written through a same-directory temporary file, checksum-verified, synchronized, and atomically renamed before metadata is committed. A metadata failure removes the unreferenced object, and permanent deletion commits metadata first so an object-cleanup failure cannot restore a deleted item to the UI; cleanup failures are recorded in protected API logs.
 
 ## Memory envelope
@@ -31,7 +39,7 @@ The production stack is designed to remain inside a 1–2 GiB application memory
 - `balanced` targets a 256 MiB Go heap and a 768 MiB Next.js production heap. It is intended for larger hosts while keeping the application stack below 2 GiB.
 - Builds run sequentially and use low Go concurrency on constrained machines, but they are not rejected based on a free-memory estimate. Build peaks are not part of the steady-state runtime envelope.
 
-The API connection URL limits its PostgreSQL pool to eight idle-on-demand connections. Compose PostgreSQL uses 64 MiB shared buffers, bounded per-operation memory, 40 server connections, and limited parallel workers. Next.js keeps a 16 MiB in-memory cache. These are baseline limits, not substitutes for measuring production request concurrency and query latency.
+The API connection URL limits its PostgreSQL pool to eight idle-on-demand connections. Compose PostgreSQL uses 64 MiB shared buffers, bounded per-operation memory, 40 server connections, and limited parallel workers. Valkey has a 32 MiB eviction ceiling, the API tenant resolver holds at most 2,048 local entries, and Next.js keeps a 16 MiB in-memory cache. These are baseline limits, not substitutes for measuring production request concurrency and query latency.
 
 During the 2026-08-11 constrained-profile release check, a 30-second, eight-client, single-tenant workload completed 4,351 requests at 145.0 requests per second with zero errors. Overall p50/p95/p99 latency was 43.19/139.42/191.01 ms; individual API p95 latency remained between 59.62 and 80.75 ms. The API pool reached its configured ceiling of eight connections without exceeding it.
 

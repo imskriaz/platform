@@ -21,7 +21,7 @@ export function AdminWorkspace({
   children: React.ReactNode;
 }) {
   return (
-    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
+    <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help={help ?? description} options={screenOptions} />
       <AdminPageHeader
         title={title}

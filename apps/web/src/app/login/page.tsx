@@ -5,6 +5,7 @@ import {
   useAuthorizeBrowserAuth,
   useAuthSession,
   useExchangeBrowserAuth,
+  useApiInfo,
   useRequestOtp,
   useStartBrowserAuth,
   useVerifyOtp,
@@ -38,6 +39,8 @@ type LoginFlow =
 
 export default function LoginPage() {
   const siteHref = useSiteHref();
+	const site = useApiInfo();
+	const siteName = site.data?.site_name || 'this Site';
   const flow = useRef<LoginFlow | undefined>(undefined);
   const actionStarted = useRef(false);
   const [ready, setReady] = useState(false);
@@ -193,6 +196,7 @@ export default function LoginPage() {
   if (showOtp) {
     return (
       <OtpLogin
+        siteName={siteName}
         onSignedIn={() => {
           const current = flow.current;
           if (current?.kind === 'authorize') {
@@ -213,6 +217,7 @@ export default function LoginPage() {
 
   return (
     <AuthStatusCard
+      siteName={siteName}
       message={flowError ? 'We could not complete sign-in.' : status}
       error={flowError}
       onRetry={flowError ? retryFlow : undefined}
@@ -221,7 +226,7 @@ export default function LoginPage() {
   );
 }
 
-function OtpLogin({ onSignedIn }: { onSignedIn: () => void }) {
+function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedIn: () => void }) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [developmentCode, setDevelopmentCode] = useState('');
@@ -248,7 +253,7 @@ function OtpLogin({ onSignedIn }: { onSignedIn: () => void }) {
     <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
       <Card className="w-full max-w-md border-slate-200 shadow-xl">
         <CardHeader>
-          <CardTitle>Sign in to AlumniCommons</CardTitle>
+          <CardTitle>Sign in to {siteName}</CardTitle>
           <CardDescription>Use the email address connected to your account.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -347,11 +352,13 @@ function OtpLogin({ onSignedIn }: { onSignedIn: () => void }) {
 }
 
 function AuthStatusCard({
+  siteName,
   message,
   error,
   onRetry,
   onRestart,
 }: {
+  siteName: string;
   message: string;
   error?: string;
   onRetry?: () => void;
@@ -361,7 +368,7 @@ function AuthStatusCard({
     <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
       <Card className="w-full max-w-md border-slate-200 shadow-xl">
         <CardHeader>
-          <CardTitle>Sign in to AlumniCommons</CardTitle>
+          <CardTitle>Sign in to {siteName}</CardTitle>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

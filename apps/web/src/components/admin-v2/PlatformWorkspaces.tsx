@@ -26,7 +26,15 @@ import {
 } from '@alumnicommons/ui';
 import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
-import { AdminListEmpty, AdminListPagination, AdminListSearch, AdminListToolbar } from './AdminList';
+import {
+  AdminListEmpty,
+  AdminListPagination,
+  AdminListSearch,
+  AdminListTable,
+  AdminListTableHead,
+  AdminListTableRow,
+  AdminListToolbar,
+} from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 
 const initialNetworkInput = {
@@ -321,10 +329,9 @@ export function PlatformNetworksWorkspace() {
           }
         />
       ) : (
-        <div className="overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm">
-          <table className="w-full min-w-[360px] table-fixed text-left text-sm md:min-w-[760px]">
+        <AdminListTable className="min-w-[360px] md:min-w-[760px]">
             <caption className="sr-only">Networks and their primary Sites</caption>
-            <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+            <AdminListTableHead>
               <tr>
                 <th className="w-10 px-1" scope="col">
                   <label className="grid min-h-11 place-items-center sm:min-h-9">
@@ -362,14 +369,13 @@ export function PlatformNetworksWorkspace() {
                   Members
                 </th>
               </tr>
-            </thead>
+            </AdminListTableHead>
             <tbody>
               {networks.data?.items.map((network) => {
                 const address = primarySiteAddress(network.primary_url);
                 return (
-                  <tr
+                  <AdminListTableRow
                     key={network.id}
-                    className="group border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)] focus-within:bg-[var(--accent-subtle)]"
                   >
                     <td className="px-1 align-middle">
                       <label className="grid min-h-11 place-items-center sm:min-h-10">
@@ -439,12 +445,11 @@ export function PlatformNetworksWorkspace() {
                     <td className="hidden px-2 py-1.5 text-center align-middle sm:table-cell">
                       {network.active_user_count}
                     </td>
-                  </tr>
+                  </AdminListTableRow>
                 );
               })}
             </tbody>
-          </table>
-        </div>
+        </AdminListTable>
       )}
       {networks.data && (
         <AdminListPagination
@@ -1025,10 +1030,9 @@ export function PlatformSitesWorkspace() {
               </article>
             ))}
           </div>
-          <div className="hidden overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm md:block">
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <AdminListTable className="min-w-[760px]" desktopOnly>
             <caption className="sr-only">Sites, Network ownership, URLs, and status</caption>
-            <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+            <AdminListTableHead>
               <tr>
                 <th className="px-3 py-2" scope="col">Site</th>
                 <th className="px-3 py-2" scope="col">Network</th>
@@ -1036,10 +1040,10 @@ export function PlatformSitesWorkspace() {
                 <th className="px-3 py-2" scope="col">Surface</th>
                 <th className="px-3 py-2" scope="col">Status</th>
               </tr>
-            </thead>
+            </AdminListTableHead>
             <tbody>
               {sites.data?.items.map((site) => (
-                <tr key={site.id} className="border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)]">
+                <AdminListTableRow key={site.id}>
                   <td className="px-4 py-3">
                     <strong className="text-slate-900">{site.name}</strong>
                     <div className="mt-1 flex gap-2 text-xs">
@@ -1061,11 +1065,10 @@ export function PlatformSitesWorkspace() {
                   </td>
                   <td className="px-4 py-3">{site.primary ? 'Member' : 'Website'}</td>
                   <td className="px-4 py-3 capitalize">{site.status}</td>
-                </tr>
+                </AdminListTableRow>
               ))}
             </tbody>
-          </table>
-          </div>
+          </AdminListTable>
         </>
       )}
       {sites.data && (

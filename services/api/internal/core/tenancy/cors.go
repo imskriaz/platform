@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -21,7 +20,7 @@ var allowedRequestHeaders = map[string]bool{
 
 // DatabaseCORS accepts only exact same-origin browser requests whose effective
 // URL resolves to an active Site. No hostname-only comparison is sufficient.
-func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
+func DatabaseCORS(resolver *Resolver) fiber.Handler {
 	return func(c fiber.Ctx) error {
 		rawOrigin := strings.TrimSpace(c.Get(fiber.HeaderOrigin))
 		if rawOrigin == "" {
@@ -40,7 +39,7 @@ func DatabaseCORS(pool *pgxpool.Pool) fiber.Handler {
 		} else {
 			c.Append(fiber.HeaderVary, SitePathHeader)
 		}
-		target, err := ResolveByURL(c.Context(), pool, origin, requestPath)
+		target, err := resolver.ResolveByURL(c.Context(), origin, requestPath)
 		if err != nil {
 			if errors.Is(err, ErrDatabaseUnavailable) {
 				return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{

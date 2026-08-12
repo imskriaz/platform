@@ -196,14 +196,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/context": {
+    "/admin/environment": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getAdminContext"];
+        get: operations["getAdminEnvironment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -930,10 +930,16 @@ export interface components {
             revision: string;
             capabilities: components["schemas"]["RoleCapabilityUpdate"][];
         };
-        AdminContext: {
+        AdminEnvironment: {
             user: components["schemas"]["AuthUser"];
             network_id: string;
+            network_name: string;
             site_id: string;
+            site_name: string;
+            /** Format: uri */
+            site_url: string;
+            /** Format: uri */
+            platform_url: string | null;
             platform_admin: boolean;
             network_admin: boolean;
             platform_site: boolean;
@@ -1574,7 +1580,7 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
-    getAdminContext: {
+    getAdminEnvironment: {
         parameters: {
             query?: never;
             header?: never;
@@ -1583,13 +1589,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Current administration authority. */
+            /** @description Immutable request-derived administration identity and authority. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminContext"];
+                    "application/json": components["schemas"]["AdminEnvironment"];
                 };
             };
             401: components["responses"]["Error"];

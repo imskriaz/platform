@@ -14,6 +14,7 @@ func TestAuthRoutesRejectNonCanonicalJSON(t *testing.T) {
 	t.Parallel()
 	service, err := NewService(
 		nil,
+		nil,
 		true,
 		"0123456789abcdef0123456789abcdef",
 	)
@@ -55,6 +56,7 @@ func TestAuthRoutesRejectNonCanonicalJSON(t *testing.T) {
 func TestAuthSessionResponseIsNeverCacheable(t *testing.T) {
 	t.Parallel()
 	service, err := NewService(
+		nil,
 		nil,
 		true,
 		"0123456789abcdef0123456789abcdef",

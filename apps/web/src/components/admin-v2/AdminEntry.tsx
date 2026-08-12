@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, useAdminContext } from '@alumnicommons/api-client';
+import { ApiError, useAdminEnvironment } from '@alumnicommons/api-client';
 import { ErrorState } from '@alumnicommons/ui';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { canAccessAdminArea } from '@/lib/adminAccess';
@@ -28,9 +28,9 @@ export function AdminEntry({
   destination?: AdminDestination;
   roleKey?: string;
 }) {
-  const context = useAdminContext();
+  const environment = useAdminEnvironment();
 
-  if (context.isLoading) {
+  if (environment.isLoading) {
     return (
       <div className="grid min-h-screen place-items-center text-sm text-slate-500">
         Loading administration…
@@ -39,21 +39,21 @@ export function AdminEntry({
   }
 
   if (
-    context.error instanceof ApiError
-    && [401, 403, 404].includes(context.error.status)
+    environment.error instanceof ApiError
+    && [401, 403, 404].includes(environment.error.status)
   ) {
     return <WebsiteNotFound />;
   }
 
-  if (context.error || !context.data) {
+  if (environment.error || !environment.data) {
     return (
       <div className="p-8">
-        <ErrorState title="Administration unavailable" onRetry={() => context.refetch()} />
+        <ErrorState title="Administration unavailable" onRetry={() => environment.refetch()} />
       </div>
     );
   }
 
-  if (!canAccessAdminArea(context.data, area)) {
+  if (!canAccessAdminArea(environment.data, area)) {
     return <WebsiteNotFound />;
   }
 
@@ -67,8 +67,7 @@ export function AdminEntry({
     <AdminShell
       area={area}
       destination={destination}
-      user={context.data.user}
-      platformAdmin={context.data.platform_admin}
+      environment={environment.data}
     >
       {content}
     </AdminShell>

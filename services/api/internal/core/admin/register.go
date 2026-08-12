@@ -16,7 +16,7 @@ import (
 )
 
 func Register(app *fiber.App, repository *Repository, databaseService *database.Service, settingsService *settings.Service) {
-	app.Get("/api/v1/admin/context", auth.RequireAuthenticated, func(c fiber.Ctx) error {
+	app.Get("/api/v1/admin/environment", auth.RequireAuthenticated, func(c fiber.Ctx) error {
 		user, _ := auth.UserFromContext(c)
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		platformSettings, err := settingsService.Get(c.Context())
@@ -24,7 +24,18 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 			return result(c, nil, err)
 		}
 		platformSite := platformSettings.PlatformURL != nil && *platformSettings.PlatformURL == tenant.URL
-		return c.JSON(fiber.Map{"user": user, "network_id": tenant.NetworkID, "site_id": tenant.SiteID, "platform_admin": user.PlatformAdmin, "network_admin": user.NetworkRole == "administrator", "platform_site": platformSite})
+		return c.JSON(fiber.Map{
+			"user": user,
+			"network_id": tenant.NetworkID,
+			"network_name": tenant.NetworkName,
+			"site_id": tenant.SiteID,
+			"site_name": tenant.SiteName,
+			"site_url": tenant.URL,
+			"platform_url": platformSettings.PlatformURL,
+			"platform_admin": user.PlatformAdmin,
+			"network_admin": user.NetworkRole == "administrator",
+			"platform_site": platformSite,
+		})
 	})
 	platform := app.Group("/api/v1/admin/platform", auth.RequirePlatformAdmin)
 	platform.Get("/dashboard", func(c fiber.Ctx) error {
