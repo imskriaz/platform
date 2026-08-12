@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,9 +18,16 @@ import (
 const cacheWarningInterval = 30 * time.Second
 
 type ResolutionCache interface {
-	Get(context.Context, string) (TenantContext, bool, error)
-	Set(context.Context, string, TenantContext) error
+	Get(context.Context, string) (RouteIndex, bool, error)
+	Set(context.Context, string, RouteIndex) error
 	Clear(context.Context) error
+}
+
+// RouteIndex is the bounded cache unit for one canonical Site origin. Its
+// routes are ordered longest-prefix-first so one cache key serves every path
+// without allowing request paths to create attacker-controlled key counts.
+type RouteIndex struct {
+	Routes []TenantContext `json:"routes"`
 }
 
 // Resolver is the single tenant lookup path for middleware, CORS, and browser
@@ -29,7 +37,6 @@ type Resolver struct {
 	pool             *pgxpool.Pool
 	cache            ResolutionCache
 	group            singleflight.Group
-	resolutionMu     sync.RWMutex
 	warningMu        sync.Mutex
 	lastCacheWarning time.Time
 }
@@ -42,25 +49,26 @@ func (r *Resolver) ResolveByURL(ctx context.Context, rawOrigin, rawPath string) 
 	if r == nil || r.pool == nil {
 		return TenantContext{}, ErrDatabaseUnavailable
 	}
-	r.resolutionMu.RLock()
-	defer r.resolutionMu.RUnlock()
-	origin, requestPath, key, err := normalizeResolutionInput(rawOrigin, rawPath)
+	origin, requestPath, err := normalizeResolutionInput(rawOrigin, rawPath)
 	if err != nil {
 		return TenantContext{}, err
 	}
-	if cached, found := r.cached(ctx, key); found {
-		return cached, nil
+	if cached, found := r.cached(ctx, origin); found {
+		if resolved, resolveErr := cached.resolve(requestPath); resolveErr == nil {
+			return resolved, nil
+		}
+		return r.resolveExactDatabase(ctx, origin, requestPath)
 	}
-	value, err, _ := r.group.Do(key, func() (any, error) {
-		if cached, found := r.cached(ctx, key); found {
+	value, err, _ := r.group.Do(origin, func() (any, error) {
+		if cached, found := r.cached(ctx, origin); found {
 			return cached, nil
 		}
-		resolved, resolveErr := r.resolveDatabase(ctx, origin, requestPath)
+		resolved, resolveErr := r.resolveDatabase(ctx, origin)
 		if resolveErr != nil {
 			return TenantContext{}, resolveErr
 		}
 		if r.cache != nil {
-			if cacheErr := r.cache.Set(ctx, key, resolved); cacheErr != nil {
+			if cacheErr := r.cache.Set(ctx, origin, resolved); cacheErr != nil {
 				r.warnCacheFailure("set", cacheErr)
 			}
 		}
@@ -69,11 +77,14 @@ func (r *Resolver) ResolveByURL(ctx context.Context, rawOrigin, rawPath string) 
 	if err != nil {
 		return TenantContext{}, err
 	}
-	resolved, ok := value.(TenantContext)
+	resolved, ok := value.(RouteIndex)
 	if !ok {
 		return TenantContext{}, ErrDatabaseUnavailable
 	}
-	return resolved, nil
+	if tenant, resolveErr := resolved.resolve(requestPath); resolveErr == nil {
+		return tenant, nil
+	}
+	return r.resolveExactDatabase(ctx, origin, requestPath)
 }
 
 // Invalidate removes every derived tenant mapping after a Site address, name,
@@ -83,8 +94,6 @@ func (r *Resolver) Invalidate(ctx context.Context) error {
 	if r == nil || r.cache == nil {
 		return nil
 	}
-	r.resolutionMu.Lock()
-	defer r.resolutionMu.Unlock()
 	if err := r.cache.Clear(ctx); err != nil {
 		r.warnCacheFailure("invalidate", err)
 		return err
@@ -92,25 +101,46 @@ func (r *Resolver) Invalidate(ctx context.Context) error {
 	return nil
 }
 
-func (r *Resolver) cached(ctx context.Context, key string) (TenantContext, bool) {
+func (r *Resolver) cached(ctx context.Context, key string) (RouteIndex, bool) {
 	if r == nil || r.cache == nil {
-		return TenantContext{}, false
+		return RouteIndex{}, false
 	}
 	value, found, err := r.cache.Get(ctx, key)
 	if err != nil {
 		r.warnCacheFailure("get", err)
-		return TenantContext{}, false
+		return RouteIndex{}, false
 	}
 	if !found || !value.Valid() {
-		return TenantContext{}, false
+		return RouteIndex{}, false
 	}
 	return value, true
 }
 
-func (r *Resolver) resolveDatabase(ctx context.Context, origin, requestPath string) (TenantContext, error) {
+func (r *Resolver) resolveDatabase(ctx context.Context, origin string) (RouteIndex, error) {
 	if r == nil || r.pool == nil {
-		return TenantContext{}, ErrDatabaseUnavailable
+		return RouteIndex{}, ErrDatabaseUnavailable
 	}
+	queryContext, cancel := context.WithTimeout(ctx, resolutionTimeout)
+	defer cancel()
+	rows, err := dbgen.New(r.pool).ListActiveSiteRoutesByOrigin(queryContext, origin)
+	if err != nil {
+		return RouteIndex{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
+	}
+	if len(rows) == 0 {
+		return RouteIndex{}, ErrUnknownSiteURL
+	}
+	index := RouteIndex{Routes: make([]TenantContext, 0, len(rows))}
+	for _, row := range rows {
+		tenant, tenantErr := tenantFromResolution(row, origin)
+		if tenantErr != nil {
+			return RouteIndex{}, tenantErr
+		}
+		index.Routes = append(index.Routes, tenant)
+	}
+	return index, nil
+}
+
+func (r *Resolver) resolveExactDatabase(ctx context.Context, origin, requestPath string) (TenantContext, error) {
 	queryContext, cancel := context.WithTimeout(ctx, resolutionTimeout)
 	defer cancel()
 	row, err := dbgen.New(r.pool).ResolveActiveSiteByURL(queryContext, dbgen.ResolveActiveSiteByURLParams{
@@ -123,6 +153,10 @@ func (r *Resolver) resolveDatabase(ctx context.Context, origin, requestPath stri
 		}
 		return TenantContext{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
 	}
+	return tenantFromResolution(row, origin)
+}
+
+func tenantFromResolution(row dbgen.ActiveSiteResolution, origin string) (TenantContext, error) {
 	stored, err := ParseAbsoluteSiteURL(row.Url)
 	if err != nil || stored.URL != row.Url || stored.Origin != row.Origin ||
 		stored.PathPrefix != row.PathPrefix || stored.Origin != origin {
@@ -134,6 +168,28 @@ func (r *Resolver) resolveDatabase(ctx context.Context, origin, requestPath stri
 		URL: row.Url, Origin: row.Origin, PathPrefix: row.PathPrefix,
 		Scope: "site", Surface: SiteSurface(row.SiteSurface),
 	}, nil
+}
+
+func (i RouteIndex) Valid() bool {
+	if len(i.Routes) == 0 {
+		return false
+	}
+	for _, route := range i.Routes {
+		if !route.Valid() {
+			return false
+		}
+	}
+	return true
+}
+
+func (i RouteIndex) resolve(requestPath string) (TenantContext, error) {
+	for _, route := range i.Routes {
+		if route.PathPrefix == "/" || requestPath == route.PathPrefix ||
+			strings.HasPrefix(requestPath, route.PathPrefix+"/") {
+			return route, nil
+		}
+	}
+	return TenantContext{}, ErrUnknownSiteURL
 }
 
 func (r *Resolver) warnCacheFailure(operation string, err error) {
@@ -150,14 +206,14 @@ func (r *Resolver) warnCacheFailure(operation string, err error) {
 	log.Printf("tenant cache %s failed; using PostgreSQL: %v", operation, err)
 }
 
-func normalizeResolutionInput(rawOrigin, rawPath string) (string, string, string, error) {
+func normalizeResolutionInput(rawOrigin, rawPath string) (string, string, error) {
 	origin, err := ParseAbsoluteSiteURL(rawOrigin)
 	if err != nil || origin.PathPrefix != "/" || origin.URL != origin.Origin {
-		return "", "", "", ErrUnknownSiteURL
+		return "", "", ErrUnknownSiteURL
 	}
 	requestPath, err := NormalizeRequestPath(rawPath)
 	if err != nil {
-		return "", "", "", err
+		return "", "", err
 	}
-	return origin.Origin, requestPath, origin.Origin + "\n" + requestPath, nil
+	return origin.Origin, requestPath, nil
 }

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestValkeyGetSetDeleteAndPrefixInvalidation(t *testing.T) {
+func TestValkeyGetSetDeleteAndGenerationIncrement(t *testing.T) {
 	valkeyURL := os.Getenv("TEST_VALKEY_URL")
 	if valkeyURL == "" {
 		t.Skip("TEST_VALKEY_URL is not configured")
@@ -28,7 +28,12 @@ func TestValkeyGetSetDeleteAndPrefixInvalidation(t *testing.T) {
 	prefix := fmt.Sprintf("alumnicommons:test:%d:", time.Now().UnixNano())
 	firstKey := prefix + "first"
 	secondKey := prefix + "second"
-	defer func() { _ = client.DeletePrefix(context.Background(), prefix) }()
+	generationKey := prefix + "generation"
+	defer func() {
+		_ = client.Delete(context.Background(), firstKey)
+		_ = client.Delete(context.Background(), secondKey)
+		_ = client.Delete(context.Background(), generationKey)
+	}()
 
 	if err := client.Set(ctx, firstKey, []byte("one"), time.Minute); err != nil {
 		t.Fatalf("set value: %v", err)
@@ -44,18 +49,12 @@ func TestValkeyGetSetDeleteAndPrefixInvalidation(t *testing.T) {
 		t.Fatalf("deleted value found=%t err=%v", found, err)
 	}
 
-	if err := client.Set(ctx, firstKey, []byte("one"), time.Minute); err != nil {
-		t.Fatal(err)
+	firstGeneration, err := client.Increment(ctx, generationKey)
+	if err != nil || firstGeneration != 1 {
+		t.Fatalf("first generation = %d, %v", firstGeneration, err)
 	}
-	if err := client.Set(ctx, secondKey, []byte("two"), time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	if err := client.DeletePrefix(ctx, prefix); err != nil {
-		t.Fatalf("delete prefix: %v", err)
-	}
-	for _, key := range []string{firstKey, secondKey} {
-		if _, found, err := client.Get(ctx, key); err != nil || found {
-			t.Fatalf("prefix-deleted key %q found=%t err=%v", key, found, err)
-		}
+	secondGeneration, err := client.Increment(ctx, generationKey)
+	if err != nil || secondGeneration != 2 {
+		t.Fatalf("second generation = %d, %v", secondGeneration, err)
 	}
 }

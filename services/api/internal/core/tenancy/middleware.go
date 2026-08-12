@@ -10,7 +10,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -111,10 +110,6 @@ func tenantResolutionError(c fiber.Ctx, err error) error {
 	return c.Status(status).JSON(fiber.Map{
 		"error": fiber.Map{"code": code, "message": message},
 	})
-}
-
-func ResolveByURL(ctx context.Context, pool *pgxpool.Pool, rawOrigin, rawPath string) (TenantContext, error) {
-	return NewResolver(pool, nil).ResolveByURL(ctx, rawOrigin, rawPath)
 }
 
 // SetTransactionContext attaches the tenant GUCs to an open transaction.

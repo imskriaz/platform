@@ -12,12 +12,12 @@ export function AdminListTable({
   return (
     <div
       className={cn(
-        'overflow-x-auto border border-[var(--border-strong)] bg-white shadow-sm',
+        'overflow-x-auto border border-[var(--border-strong)] bg-white',
         desktopOnly && 'hidden md:block',
       )}
     >
       <table
-        className={cn('w-full table-fixed border-collapse text-left text-sm', className)}
+        className={cn('w-full table-fixed border-collapse text-left text-sm sm:text-[13px]', className)}
         {...properties}
       />
     </div>
@@ -32,6 +32,21 @@ export function AdminListTableHead({
     <thead
       className={cn(
         'border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]',
+        className,
+      )}
+      {...properties}
+    />
+  );
+}
+
+export function AdminListTableFoot({
+  className,
+  ...properties
+}: ComponentPropsWithoutRef<'tfoot'>) {
+  return (
+    <tfoot
+      className={cn(
+        'border-t border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]',
         className,
       )}
       {...properties}
@@ -80,13 +95,13 @@ export function AdminListSearch({
       </label>
       <Input
         id={inputId}
-        className="h-11 min-w-0 flex-1 rounded-none sm:h-9 sm:w-56 sm:flex-none"
+        className="h-11 min-w-0 flex-1 rounded-none sm:h-8 sm:w-44 sm:flex-none"
         maxLength={100}
         placeholder={`Search ${label}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
-      <Button className="h-11 rounded-none px-3 sm:h-9" type="submit" variant="outline">
+      <Button className="h-11 rounded-none px-3 sm:h-8" type="submit" variant="outline">
         Search {label}
       </Button>
     </form>
@@ -103,7 +118,7 @@ export function AdminListToolbar({
   total?: number;
 }) {
   return (
-    <div className="mb-1.5 flex min-h-9 items-center justify-between gap-2">
+    <div className="mb-1.5 flex min-h-11 items-center justify-between gap-2 sm:min-h-8">
       {actions ?? <span />}
       <p
         className="shrink-0 text-right text-xs text-[var(--text-secondary)]"
@@ -123,18 +138,23 @@ export function AdminListPagination({
   offset,
   total,
   onOffsetChange,
+  embedded = false,
 }: {
   label: string;
   limit: number;
   offset: number;
   total: number;
   onOffsetChange: (offset: number) => void;
+  embedded?: boolean;
 }) {
   const first = total === 0 ? 0 : offset + 1;
   const last = Math.min(offset + limit, total);
   return (
     <nav
-      className="mt-1.5 flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]"
+      className={cn(
+        'flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]',
+        !embedded && 'mt-1.5',
+      )}
       aria-label={`${label} pagination`}
     >
       <span>
@@ -142,7 +162,7 @@ export function AdminListPagination({
       </span>
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
         disabled={offset === 0}
         onClick={() => onOffsetChange(Math.max(0, offset - limit))}
       >
@@ -150,13 +170,28 @@ export function AdminListPagination({
       </button>
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
         disabled={offset + limit >= total}
         onClick={() => onOffsetChange(offset + limit)}
       >
         Next
       </button>
     </nav>
+  );
+}
+
+export function AdminListBottomControls({
+  actions,
+  children,
+}: {
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-1.5 flex flex-wrap items-start justify-between gap-2">
+      <div>{actions}</div>
+      <div>{children}</div>
+    </div>
   );
 }
 

@@ -61,7 +61,7 @@ services:
       - --maxmemory
       - 32mb
       - --maxmemory-policy
-      - allkeys-lru
+      - volatile-lru
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s

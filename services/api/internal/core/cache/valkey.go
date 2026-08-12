@@ -9,8 +9,6 @@ import (
 	valkey "github.com/valkey-io/valkey-go"
 )
 
-const maxPrefixDeletionKeys = 10_000
-
 type Valkey struct {
 	client valkey.Client
 }
@@ -56,28 +54,12 @@ func (v *Valkey) Delete(ctx context.Context, key string) error {
 	return v.client.Do(ctx, v.client.B().Del().Key(key).Build()).Error()
 }
 
-func (v *Valkey) DeletePrefix(ctx context.Context, prefix string) error {
-	var cursor uint64
-	deleted := 0
-	for {
-		entry, err := v.client.Do(ctx, v.client.B().Scan().Cursor(cursor).Match(prefix+"*").Count(100).Build()).AsScanEntry()
-		if err != nil {
-			return err
-		}
-		if len(entry.Elements) > 0 {
-			deleted += len(entry.Elements)
-			if deleted > maxPrefixDeletionKeys {
-				return fmt.Errorf("Valkey cache prefix exceeds %d keys", maxPrefixDeletionKeys)
-			}
-			if err := v.client.Do(ctx, v.client.B().Del().Key(entry.Elements...).Build()).Error(); err != nil {
-				return err
-			}
-		}
-		cursor = entry.Cursor
-		if cursor == 0 {
-			return nil
-		}
+func (v *Valkey) Increment(ctx context.Context, key string) (uint64, error) {
+	value, err := v.client.Do(ctx, v.client.B().Incr().Key(key).Build()).AsUint64()
+	if err != nil {
+		return 0, err
 	}
+	return value, nil
 }
 
 func (v *Valkey) Publish(ctx context.Context, channel, message string) error {

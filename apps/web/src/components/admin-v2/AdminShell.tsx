@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
-  ExternalLink,
   FileText,
   Files,
   Images,
@@ -81,12 +80,6 @@ export function AdminShell({
     : area === 'network'
       ? networkAdminNavigation
       : siteAdminNavigation;
-  const platformURL = environment.platform_url;
-  const platformAdminHref = platformURL
-    ? environment.site_url !== platformURL
-      ? crossSiteLoginURL(platformURL, environment.site_url, '/admin/platform')
-      : siteApplicationURL(platformURL, '/admin/platform')
-    : '';
   const surfaceName = area === 'platform'
     ? `Platform Admin: ${environment.site_name}`
     : area === 'network'
@@ -153,16 +146,11 @@ export function AdminShell({
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
       <nav className="flex-1 overflow-y-auto py-2" aria-label={`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`}>
-        {navigation.map(({ destination: item, label, href, icon, section }) => {
+        {navigation.map(({ destination: item, label, href, icon, section, submenu }) => {
           const Icon = navigationIcons[icon];
           const active = item === destination;
           return (
             <div key={href} className={section ? 'mt-2 border-t border-white/10 pt-2' : ''}>
-              {section && (!collapsed || mobile) && (
-                <p className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#8c8f94] ${mobile ? '' : 'hidden lg:block'}`}>
-                  {section}
-                </p>
-              )}
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
@@ -194,35 +182,44 @@ export function AdminShell({
                     !mobile && collapsed ? 'sr-only' : mobile ? '' : 'hidden lg:inline'
                   }
                 >
-                  {label}
+                {label}
                 </span>
               </Link>
+              {active && submenu && (!collapsed || mobile) && (
+                <div className={mobile ? '' : 'hidden lg:block'}>
+                  {submenu.map((child) => (
+                    <Link
+                      key={child.href}
+                      href={child.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs font-medium text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)]"
+                    >
+                      {child.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
-        {area === 'site' && (!collapsed || mobile) && (
-          <div className="mt-2 border-t border-white/10 px-3 pt-2 text-[11px] leading-4 text-[#8c8f94]">
-            <p className={mobile ? '' : 'hidden lg:block'}>Activated module menus will appear here.</p>
-          </div>
-        )}
+        <button
+          type="button"
+          className={`mt-2 hidden min-h-9 w-full items-center gap-2.5 border-t border-white/10 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white lg:flex ${
+            collapsed ? 'justify-center px-0' : 'px-3'
+          }`}
+          onClick={() => setCollapsed((current) => !current)}
+          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+          {!collapsed && <span>Collapse menu</span>}
+        </button>
       </nav>
-      <button
-        type="button"
-        className={`hidden min-h-10 items-center gap-2.5 border-t border-white/10 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white lg:flex ${
-          collapsed ? 'justify-center px-0' : 'px-3'
-        }`}
-        onClick={() => setCollapsed((current) => !current)}
-        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        aria-expanded={!collapsed}
-      >
-        {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-        {!collapsed && <span>Collapse menu</span>}
-      </button>
     </div>
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
+    <div className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
       <a
         href="#admin-main"
         className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
@@ -247,15 +244,6 @@ export function AdminShell({
         >
           <Menu size={20} />
         </button>
-        <a
-          href={siteHref(surfaceHref)}
-          className="flex h-11 items-center gap-2 px-3 text-sm font-semibold hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
-        >
-          <span className="grid size-6 place-items-center rounded-sm bg-[var(--teal-600)] text-[11px] font-bold text-white">
-            {initials(environment.site_name)}
-          </span>
-          <span className="hidden max-w-72 truncate sm:inline">{surfaceName}</span>
-        </a>
         <details
           className="group relative h-11 sm:h-8"
           name="admin-toolbar-menu"
@@ -323,27 +311,31 @@ export function AdminShell({
               <Link href="/admin/network" className="text-xs text-[var(--teal-200)] hover:underline">
                 Network Admin
               </Link>
-              {environment.platform_admin && platformAdminHref && (
-                <a href={platformAdminHref} className="text-xs text-[var(--teal-200)] hover:underline">
-                  Platform Admin
-                </a>
-              )}
             </div>
           </div>
         </details>
-        <Link
-          href="/"
-          className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:flex"
+        {environment.network_admin && area !== 'site' && (
+          <Link
+            href="/admin/network/sites"
+            className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:flex"
+          >
+            <Building2 size={15} />
+            My Sites
+          </Link>
+        )}
+        <a
+          href={siteHref(surfaceHref)}
+          className="hidden h-8 min-w-0 items-center gap-1.5 px-3 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:flex"
         >
-          <ExternalLink size={14} />
-          View Site
-        </Link>
+          <Building2 size={15} className="shrink-0" />
+          <span className="max-w-72 truncate">{surfaceName}</span>
+        </a>
         <Link
           href="/content"
           className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white md:flex"
         >
           <Plus size={15} />
-          New post
+          New
         </Link>
 
         <details
@@ -445,7 +437,7 @@ function UserAvatar({ name, large = false }: { name: string; large?: boolean }) 
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-sm bg-[var(--teal-600)] font-bold text-white ${
-        large ? 'size-12 text-sm' : 'size-7 text-[10px]'
+        large ? 'size-12 text-sm' : 'size-5 text-[9px]'
       }`}
       aria-label={`${name} avatar`}
       role="img"

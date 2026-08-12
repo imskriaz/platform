@@ -15,7 +15,7 @@ export function AdminScreenMeta({
     <div
       className={panel
         ? '-mx-4 -mt-4 mb-2 sm:-mx-5 sm:-mt-5'
-        : '-mx-4 -mt-4 h-11 sm:-mx-5 sm:-mt-5 sm:h-0'}
+        : '-mx-4 -mt-4 h-11 sm:-mx-5 sm:-mt-5 sm:h-8'}
     >
       <div className="absolute right-0 top-0 z-10 flex justify-end">
         {options && (
@@ -58,7 +58,7 @@ function ScreenMetaButton({
     <button
       type="button"
       aria-expanded={expanded}
-      className="flex min-h-11 items-center gap-1 border-x border-b border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--teal-700)] sm:min-h-9"
+      className="flex min-h-11 items-center gap-1 border-x border-b border-[var(--border-strong)] bg-white px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--teal-700)] sm:min-h-8"
       onClick={onClick}
     >
       {children}

@@ -20,6 +20,18 @@ body {
   color: var(--text-primary);
 }
 
+.admin-shell {
+  --surface-2: #f0f0f1;
+  --border: #dcdcde;
+  --border-strong: #c3c4c7;
+  --teal-700: #2271b1;
+  --teal-600: #2271b1;
+  --teal-500: #72aee6;
+  --accent-subtle: #f0f6fc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans,
+    Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

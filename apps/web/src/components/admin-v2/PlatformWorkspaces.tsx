@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   type PlatformNetwork,
   type PlatformSite,
@@ -28,9 +28,11 @@ import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
 import {
   AdminListEmpty,
+  AdminListBottomControls,
   AdminListPagination,
   AdminListSearch,
   AdminListTable,
+  AdminListTableFoot,
   AdminListTableHead,
   AdminListTableRow,
   AdminListToolbar,
@@ -99,6 +101,16 @@ export function PlatformNetworksWorkspace() {
   const createTriggerRef = useRef<HTMLButtonElement>(null);
   const primaryTriggerRef = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('action') !== 'add') return;
+    setNetworkInput(initialNetworkInput);
+    createNetwork.reset();
+    setIsCreateOpen(true);
+    url.searchParams.delete('action');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [createNetwork]);
+
   const pageNetworkIds = networks.data?.items.map((network) => network.id) ?? [];
   const selectedOnPage = pageNetworkIds.filter((id) => selectedNetworkIds.includes(id));
   const allOnPageSelected =
@@ -106,6 +118,15 @@ export function PlatformNetworksWorkspace() {
   const someOnPageSelected = selectedOnPage.length > 0 && !allOnPageSelected;
   const selectedNetworks =
     networks.data?.items.filter((network) => selectedNetworkIds.includes(network.id)) ?? [];
+
+  const applyBulkAction = () => {
+    downloadNetworkCSV(selectedNetworks);
+    setNotice(
+      `${selectedNetworks.length} ${selectedNetworks.length === 1 ? 'Network' : 'Networks'} exported.`,
+    );
+    setBulkAction('');
+    setSelectedNetworkIds([]);
+  };
 
   const closeCreateDialog = () => {
     if (createNetwork.isPending) return;
@@ -164,14 +185,7 @@ export function PlatformNetworksWorkspace() {
               action={bulkAction}
               selectedCount={selectedOnPage.length}
               onActionChange={setBulkAction}
-              onApply={() => {
-                downloadNetworkCSV(selectedNetworks);
-                setNotice(
-                  `${selectedNetworks.length} ${selectedNetworks.length === 1 ? 'Network' : 'Networks'} exported.`,
-                );
-                setBulkAction('');
-                setSelectedNetworkIds([]);
-              }}
+              onApply={applyBulkAction}
             />
           }
           label="Networks"
@@ -181,7 +195,7 @@ export function PlatformNetworksWorkspace() {
       action={
         <Button
           ref={createTriggerRef}
-          className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] hover:text-[var(--teal-700)]"
+          className="h-11 rounded-none border-[var(--teal-600)] text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] hover:text-[var(--teal-700)] sm:h-8"
           size="sm"
           variant="outline"
           onClick={() => {
@@ -332,43 +346,11 @@ export function PlatformNetworksWorkspace() {
         <AdminListTable className="min-w-[360px] md:min-w-[760px]">
             <caption className="sr-only">Networks and their primary Sites</caption>
             <AdminListTableHead>
-              <tr>
-                <th className="w-10 px-1" scope="col">
-                  <label className="grid min-h-11 place-items-center sm:min-h-9">
-                    <span className="sr-only">Select all Networks on this page</span>
-                    <input
-                      ref={(input) => {
-                        if (input) input.indeterminate = someOnPageSelected;
-                      }}
-                      aria-label="Select all Networks on this page"
-                      checked={allOnPageSelected}
-                      className="size-4 accent-[var(--teal-600)]"
-                      type="checkbox"
-                      onChange={(event) =>
-                        setSelectedNetworkIds(event.target.checked ? pageNetworkIds : [])
-                      }
-                    />
-                  </label>
-                </th>
-                <th className="w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[40%]" scope="col">
-                  Network Title
-                </th>
-                <th className="hidden w-[22%] px-2 py-1.5 md:table-cell" scope="col">
-                  Domain
-                </th>
-                <th className="hidden w-[10%] px-2 py-1.5 lg:table-cell" scope="col">
-                  Path
-                </th>
-                <th className="w-[18%] px-2 py-1.5 text-center sm:w-[10%]" scope="col">
-                  Sites
-                </th>
-                <th
-                  className="hidden w-[12%] px-2 py-1.5 text-center sm:table-cell"
-                  scope="col"
-                >
-                  Members
-                </th>
-              </tr>
+              <NetworkTableColumns
+                allSelected={allOnPageSelected}
+                partiallySelected={someOnPageSelected}
+                onSelectAll={(selected) => setSelectedNetworkIds(selected ? pageNetworkIds : [])}
+              />
             </AdminListTableHead>
             <tbody>
               {networks.data?.items.map((network) => {
@@ -395,36 +377,44 @@ export function PlatformNetworksWorkspace() {
                         />
                       </label>
                     </td>
-                    <td className="px-2 py-1.5 align-middle sm:relative sm:pr-16">
-                      <div className="flex min-h-8 flex-col justify-center sm:min-h-7">
-                        <strong className="break-words font-semibold text-[var(--text-primary)]">
-                          {network.name}
-                        </strong>
-                        <div className="flex min-h-11 items-center gap-x-2 text-xs sm:absolute sm:right-2 sm:top-1/2 sm:min-h-9 sm:-translate-y-1/2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                          <button
-                            type="button"
-                            aria-label={`Change primary Site for ${network.name}`}
-                            className="min-h-11 whitespace-nowrap text-[var(--teal-700)] hover:underline sm:min-h-9"
-                            onClick={(event) => {
-                              primaryTriggerRef.current = event.currentTarget;
-                              setPrimaryNetwork(network);
-                            }}
-                          >
-                            Change
-                          </button>
-                          {network.primary_url ? (
+                    <td className="px-2 py-2 align-middle">
+                      <button
+                        type="button"
+                        className="block break-words text-left font-semibold text-[var(--teal-700)] hover:underline"
+                        onClick={(event) => {
+                          primaryTriggerRef.current = event.currentTarget;
+                          setPrimaryNetwork(network);
+                        }}
+                      >
+                        {network.name}
+                      </button>
+                      <div className="flex min-h-5 items-center gap-x-1 text-xs sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                        <button
+                          type="button"
+                          aria-label={`Change primary Site for ${network.name}`}
+                          className="text-[var(--teal-700)] hover:underline"
+                          onClick={(event) => {
+                            primaryTriggerRef.current = event.currentTarget;
+                            setPrimaryNetwork(network);
+                          }}
+                        >
+                          Change primary Site
+                        </button>
+                        {network.primary_url ? (
+                          <>
+                            <span aria-hidden="true">|</span>
                             <a
                               href={network.primary_url}
                               aria-label={`Visit ${network.name}`}
-                              className="grid min-h-11 place-items-center whitespace-nowrap text-[var(--teal-700)] hover:underline sm:hidden"
+                              className="text-[var(--teal-700)] hover:underline"
                             >
                               Visit
                             </a>
-                          ) : null}
-                        </div>
+                          </>
+                        ) : null}
                       </div>
                     </td>
-                    <td className="hidden break-words px-2 py-1.5 align-middle md:table-cell">
+                    <td className="hidden break-words px-2 py-2 align-middle md:table-cell">
                       {network.primary_url ? (
                         <a
                           href={network.primary_url}
@@ -436,34 +426,105 @@ export function PlatformNetworksWorkspace() {
                         <span className="text-[var(--text-muted)]">No primary Site</span>
                       )}
                     </td>
-                    <td className="hidden break-words px-2 py-1.5 align-middle lg:table-cell">
+                    <td className="hidden break-words px-2 py-2 align-middle lg:table-cell">
                       {address.path}
                     </td>
-                    <td className="px-2 py-1.5 text-center align-middle text-[var(--text-primary)]">
+                    <td className="px-2 py-2 text-center align-middle text-[var(--text-primary)]">
                       {network.site_count}
                     </td>
-                    <td className="hidden px-2 py-1.5 text-center align-middle sm:table-cell">
+                    <td className="hidden px-2 py-2 text-center align-middle sm:table-cell">
                       {network.active_user_count}
                     </td>
                   </AdminListTableRow>
                 );
               })}
             </tbody>
+            <AdminListTableFoot>
+              <NetworkTableColumns
+                allSelected={allOnPageSelected}
+                partiallySelected={someOnPageSelected}
+                onSelectAll={(selected) => setSelectedNetworkIds(selected ? pageNetworkIds : [])}
+              />
+            </AdminListTableFoot>
         </AdminListTable>
       )}
       {networks.data && (
-        <AdminListPagination
-          label="Networks"
-          limit={networks.data.page.limit}
-          offset={networks.data.page.offset}
-          total={networks.data.page.total}
-          onOffsetChange={(value) => {
-            setOffset(value);
-            setSelectedNetworkIds([]);
-          }}
-        />
+        <AdminListBottomControls
+          actions={
+            networks.data.items.length > 0 ? (
+              <NetworkBulkActions
+                action={bulkAction}
+                selectedCount={selectedOnPage.length}
+                onActionChange={setBulkAction}
+                onApply={applyBulkAction}
+              />
+            ) : undefined
+          }
+        >
+          <AdminListPagination
+            label="Networks"
+            embedded
+            limit={networks.data.page.limit}
+            offset={networks.data.page.offset}
+            total={networks.data.page.total}
+            onOffsetChange={(value) => {
+              setOffset(value);
+              setSelectedNetworkIds([]);
+            }}
+          />
+        </AdminListBottomControls>
       )}
     </AdminWorkspace>
+  );
+}
+
+function NetworkTableColumns({
+  allSelected = false,
+  partiallySelected = false,
+  onSelectAll,
+}: {
+  allSelected?: boolean;
+  partiallySelected?: boolean;
+  onSelectAll?: (selected: boolean) => void;
+}) {
+  const selectable = Boolean(onSelectAll);
+  return (
+    <tr>
+                <th className="w-10 px-1" scope="col">
+                  <label className="grid min-h-11 place-items-center sm:min-h-9">
+                    <span className="sr-only">Select all Networks on this page</span>
+                    <input
+                      ref={(input) => {
+                        if (input) input.indeterminate = partiallySelected;
+                      }}
+                      aria-label="Select all Networks on this page"
+                      checked={allSelected}
+                      className="size-4 accent-[var(--teal-600)]"
+                      disabled={!selectable}
+                      type="checkbox"
+                      onChange={(event) => onSelectAll?.(event.target.checked)}
+                    />
+                  </label>
+                </th>
+                <th className="w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[40%]" scope="col">
+                  Network Title
+                </th>
+                <th className="hidden w-[22%] px-2 py-1.5 md:table-cell" scope="col">
+                  Domain
+                </th>
+                <th className="hidden w-[10%] px-2 py-1.5 lg:table-cell" scope="col">
+                  Path
+                </th>
+                <th className="w-[18%] px-2 py-1.5 text-center sm:w-[10%]" scope="col">
+                  Sites
+                </th>
+                <th
+                  className="hidden w-[12%] px-2 py-1.5 text-center sm:table-cell"
+                  scope="col"
+                >
+                  Members
+                </th>
+    </tr>
   );
 }
 
@@ -1252,14 +1313,15 @@ function NetworkBulkActions({
   onActionChange: (value: string) => void;
   onApply: () => void;
 }) {
+  const selectId = useId();
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <label className="sr-only" htmlFor="network-bulk-action">
+      <label className="sr-only" htmlFor={selectId}>
         Bulk action
       </label>
       <select
-        id="network-bulk-action"
-        className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-44"
+        id={selectId}
+        className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-8 sm:w-32"
         value={action}
         onChange={(event) => onActionChange(event.target.value)}
       >
@@ -1267,7 +1329,7 @@ function NetworkBulkActions({
         <option value="export">Export selected</option>
       </select>
       <Button
-        className="h-11 rounded-none px-3 sm:h-9"
+        className="h-11 rounded-none px-3 sm:h-8"
         disabled={action !== 'export' || selectedCount === 0}
         type="button"
         variant="outline"

@@ -9,19 +9,48 @@ import (
 	"context"
 )
 
-const activeSiteOriginExists = `-- name: ActiveSiteOriginExists :one
-SELECT EXISTS (
-    SELECT 1
-    FROM active_site_resolution
-    WHERE origin = $1::TEXT
-)::BOOLEAN
+const listActiveSiteRoutesByOrigin = `-- name: ListActiveSiteRoutesByOrigin :many
+SELECT url,
+       origin,
+       path_prefix,
+       network_id,
+       site_id,
+       network_name,
+       site_name,
+       site_surface
+FROM active_site_resolution
+WHERE origin = $1::TEXT
+ORDER BY LENGTH(path_prefix) DESC
+LIMIT 16
 `
 
-func (q *Queries) ActiveSiteOriginExists(ctx context.Context, requestOrigin string) (bool, error) {
-	row := q.db.QueryRow(ctx, activeSiteOriginExists, requestOrigin)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
+func (q *Queries) ListActiveSiteRoutesByOrigin(ctx context.Context, requestOrigin string) ([]ActiveSiteResolution, error) {
+	rows, err := q.db.Query(ctx, listActiveSiteRoutesByOrigin, requestOrigin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveSiteResolution{}
+	for rows.Next() {
+		var i ActiveSiteResolution
+		if err := rows.Scan(
+			&i.Url,
+			&i.Origin,
+			&i.PathPrefix,
+			&i.NetworkID,
+			&i.SiteID,
+			&i.NetworkName,
+			&i.SiteName,
+			&i.SiteSurface,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const resolveActiveSiteByURL = `-- name: ResolveActiveSiteByURL :one

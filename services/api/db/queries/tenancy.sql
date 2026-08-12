@@ -1,3 +1,17 @@
+-- name: ListActiveSiteRoutesByOrigin :many
+SELECT url,
+       origin,
+       path_prefix,
+       network_id,
+       site_id,
+       network_name,
+       site_name,
+       site_surface
+FROM active_site_resolution
+WHERE origin = sqlc.arg(request_origin)::TEXT
+ORDER BY LENGTH(path_prefix) DESC
+LIMIT 16;
+
 -- name: ResolveActiveSiteByURL :one
 SELECT url,
        origin,
@@ -16,10 +30,3 @@ WHERE origin = sqlc.arg(request_origin)::TEXT
   )
 ORDER BY LENGTH(path_prefix) DESC
 LIMIT 1;
-
--- name: ActiveSiteOriginExists :one
-SELECT EXISTS (
-    SELECT 1
-    FROM active_site_resolution
-    WHERE origin = sqlc.arg(request_origin)::TEXT
-)::BOOLEAN;

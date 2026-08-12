@@ -15,6 +15,7 @@ import (
 
 func TestResolveByURLUsesCanonicalSiteURLs(t *testing.T) {
 	pool := testPool(t)
+	resolver := NewResolver(pool, nil)
 
 	tests := []struct {
 		origin  string
@@ -28,7 +29,7 @@ func TestResolveByURLUsesCanonicalSiteURLs(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		resolved, err := ResolveByURL(context.Background(), pool, test.origin, "/")
+		resolved, err := resolver.ResolveByURL(context.Background(), test.origin, "/")
 		if err != nil {
 			t.Fatalf("resolve %s: %v", test.origin, err)
 		}
@@ -47,7 +48,8 @@ func TestResolveByURLUsesCanonicalSiteURLs(t *testing.T) {
 
 func TestResolveByURLRejectsUnknownURL(t *testing.T) {
 	pool := testPool(t)
-	_, err := ResolveByURL(context.Background(), pool, "https://not-mapped.invalid", "/")
+	resolver := NewResolver(pool, nil)
+	_, err := resolver.ResolveByURL(context.Background(), "https://not-mapped.invalid", "/")
 	if !errors.Is(err, ErrUnknownSiteURL) {
 		t.Fatalf("error = %v, want ErrUnknownSiteURL", err)
 	}

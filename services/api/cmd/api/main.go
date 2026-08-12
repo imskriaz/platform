@@ -165,7 +165,7 @@ func openTenantResolver(
 			}
 		}
 	}
-	resolutionCache := corecache.NewLayered[tenancy.TenantContext](
+	resolutionCache := corecache.NewLayered[tenancy.RouteIndex](
 		"tenant-resolution",
 		2048,
 		time.Second,
