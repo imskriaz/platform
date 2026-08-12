@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const proxyURL = new URL('../proxy.ts', import.meta.url);
+const loginURL = new URL('../app/login/page.tsx', import.meta.url);
+
+test('completes successful browser handoffs as server redirects before rendering login', async () => {
+  const source = await readFile(proxyURL, 'utf8');
+
+  assert.match(source, /applicationPath === '\/login'/);
+  assert.match(source, /continueBrowserHandoff\(request, site, scheme\)/);
+  assert.match(source, /\/api\/v1\/auth\/browser\/start/);
+  assert.match(source, /\/api\/v1\/auth\/browser\/authorize/);
+  assert.match(source, /\/api\/v1\/auth\/browser\/exchange/);
+  assert.match(source, /NextResponse\.redirect\(destination, 303\)/);
+  assert.match(source, /response\.headers\.append\('Set-Cookie', cookie\)/);
+  assert.match(source, /AbortSignal\.timeout\(5_000\)/);
+});
+
+test('keeps automatic client fallback silent and avoids redundant session checks', async () => {
+  const source = await readFile(loginURL, 'utf8');
+
+  assert.match(source, /enabled: ready && flow\.current\?\.kind === 'direct'/);
+  assert.match(source, /if \(current\.kind === 'authorize'\)[\s\S]*authorize\.mutate/);
+  assert.match(source, /if \(!flowError\)[\s\S]*Opening your destination/);
+  assert.doesNotMatch(source, /Preparing sign-in|Opening sign-in|Continuing to your Site|Completing sign-in/);
+  assert.doesNotMatch(source, /Loader2/);
+  assert.doesNotMatch(source, /window\.location\.assign/);
+});

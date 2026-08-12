@@ -32,6 +32,7 @@ func (s *Service) StartBrowserFlow(
 	ctx context.Context,
 	tenant tenancy.TenantContext,
 	requestOrigin string,
+	sessionToken string,
 	input BrowserStartInput,
 ) (browserStart, error) {
 	ctx, cancel := context.WithTimeout(ctx, authTimeout)
@@ -57,6 +58,13 @@ func (s *Service) StartBrowserFlow(
 	if err != nil || source.URL != sourceURL || source.Origin != sourceOrigin ||
 		source.PathPrefix != sourcePath {
 		return browserStart{}, ErrInvalidBrowserFlow
+	}
+	session, err := s.Session(ctx, tenant, sessionToken)
+	if err != nil {
+		return browserStart{}, err
+	}
+	if session.Authenticated {
+		return browserStart{Result: BrowserStartResult{Authenticated: true}}, nil
 	}
 	state, err := generateToken()
 	if err != nil {
@@ -94,7 +102,10 @@ func (s *Service) StartBrowserFlow(
 	query.Set("handoff", "authorize")
 	authorizationURL.RawQuery = query.Encode()
 	return browserStart{
-		Result:     BrowserStartResult{AuthorizationURL: authorizationURL.String()},
+		Result: BrowserStartResult{
+			Authenticated:    false,
+			AuthorizationURL: authorizationURL.String(),
+		},
 		FlowCookie: flowCookie,
 		ExpiresAt:  expiresAt,
 	}, nil

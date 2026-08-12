@@ -19,7 +19,6 @@ import {
   CardTitle,
   Input,
 } from '@alumnicommons/ui';
-import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSiteHref } from '@/components/SitePathProvider';
 import { trustedBrowserHandoffURL } from '@/lib/siteApplicationURL';
@@ -45,14 +44,24 @@ export default function LoginPage() {
   const actionStarted = useRef(false);
   const [ready, setReady] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
-  const [status, setStatus] = useState('Preparing sign-in…');
   const [flowError, setFlowError] = useState('');
 
-  const session = useAuthSession({ retry: false });
+  const session = useAuthSession({
+    enabled: ready && flow.current?.kind === 'direct',
+    retry: false,
+  });
   const start = useStartBrowserAuth({
     onSuccess: (result) => {
       const current = flow.current;
       if (current?.kind !== 'start') return;
+      if (result.authenticated) {
+        window.location.replace(siteHref(current.returnPath));
+        return;
+      }
+      if (!result.authorization_url) {
+        setFlowError('We could not continue sign-in. Please start again.');
+        return;
+      }
       const destination = trustedBrowserHandoffURL(
         result.authorization_url,
         current.sourceURL,
@@ -62,7 +71,7 @@ export default function LoginPage() {
         setFlowError('We could not continue sign-in. Please start again.');
         return;
       }
-      window.location.assign(destination);
+      window.location.replace(destination);
     },
     onError: (error) => setFlowError(authErrorMessage(error)),
   });
@@ -79,7 +88,7 @@ export default function LoginPage() {
         setFlowError('We could not continue sign-in. Please start again.');
         return;
       }
-      window.location.assign(destination);
+      window.location.replace(destination);
     },
     onError: (error) => {
       if (error.status === 401 || error.code === 'authentication_required') {
@@ -141,34 +150,30 @@ export default function LoginPage() {
 
     if (current.kind === 'exchange') {
       actionStarted.current = true;
-      setStatus('Completing sign-in…');
       exchange.mutate({ code: current.code, state: current.state });
       return;
     }
-    if (session.isLoading) return;
-    if (session.data?.authenticated) {
+    if (current.kind === 'authorize') {
       actionStarted.current = true;
-      if (current.kind === 'authorize') {
-        setStatus('Continuing to your Site…');
-        authorize.mutate({
-          target_url: current.targetURL,
-          state: current.state,
-          code_challenge: current.codeChallenge,
-        });
-      } else if (current.kind === 'start') {
-        window.location.replace(siteHref(current.returnPath));
-      } else {
-        window.location.replace(siteHref(current.returnPath));
-      }
+      authorize.mutate({
+        target_url: current.targetURL,
+        state: current.state,
+        code_challenge: current.codeChallenge,
+      });
       return;
     }
-    actionStarted.current = true;
     if (current.kind === 'start') {
-      setStatus('Opening sign-in…');
+      actionStarted.current = true;
       start.mutate({ source_url: current.sourceURL, return_path: current.returnPath });
-    } else {
-      setShowOtp(true);
+      return;
     }
+    if (session.isLoading) return;
+    actionStarted.current = true;
+    if (session.data?.authenticated) {
+      window.location.replace(siteHref(current.returnPath));
+      return;
+    }
+    setShowOtp(true);
   }, [authorize, exchange, ready, session.data?.authenticated, session.isLoading, siteHref, start]);
 
   function retryFlow() {
@@ -176,11 +181,9 @@ export default function LoginPage() {
     setFlowError('');
     if (current?.kind === 'start') {
       start.reset();
-      setStatus('Opening sign-in…');
       start.mutate({ source_url: current.sourceURL, return_path: current.returnPath });
     } else if (current?.kind === 'authorize') {
       authorize.reset();
-      setStatus('Continuing to your Site…');
       authorize.mutate({
         target_url: current.targetURL,
         state: current.state,
@@ -188,7 +191,6 @@ export default function LoginPage() {
       });
     } else if (current?.kind === 'exchange') {
       exchange.reset();
-      setStatus('Completing sign-in…');
       exchange.mutate({ code: current.code, state: current.state });
     }
   }
@@ -201,7 +203,6 @@ export default function LoginPage() {
           const current = flow.current;
           if (current?.kind === 'authorize') {
             setShowOtp(false);
-            setStatus('Continuing to your Site…');
             authorize.mutate({
               target_url: current.targetURL,
               state: current.state,
@@ -215,13 +216,20 @@ export default function LoginPage() {
     );
   }
 
+  if (!flowError) {
+    return (
+      <main aria-busy="true" className="min-h-screen">
+        <p className="sr-only" role="status">Opening your destination…</p>
+      </main>
+    );
+  }
+
   return (
     <AuthStatusCard
       siteName={siteName}
-      message={flowError ? 'We could not complete sign-in.' : status}
       error={flowError}
-      onRetry={flowError ? retryFlow : undefined}
-      onRestart={flowError ? () => window.location.replace(siteHref('/login')) : undefined}
+      onRetry={retryFlow}
+      onRestart={() => window.location.replace(siteHref('/login'))}
     />
   );
 }
@@ -353,14 +361,12 @@ function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedIn: () =
 
 function AuthStatusCard({
   siteName,
-  message,
   error,
   onRetry,
   onRestart,
 }: {
   siteName: string;
-  message: string;
-  error?: string;
+  error: string;
   onRetry?: () => void;
   onRestart?: () => void;
 }) {
@@ -369,20 +375,12 @@ function AuthStatusCard({
       <Card className="w-full max-w-md border-slate-200 shadow-xl">
         <CardHeader>
           <CardTitle>Sign in to {siteName}</CardTitle>
-          <CardDescription>{message}</CardDescription>
+          <CardDescription>We could not complete sign-in.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {!error && (
-            <div className="flex items-center gap-3 text-sm text-slate-600" role="status">
-              <Loader2 aria-hidden="true" className="size-5 animate-spin text-[var(--teal-600)]" />
-              <span>Please wait.</span>
-            </div>
-          )}
-          {error && (
-            <p className="text-sm text-red-700" role="alert">
-              {error}
-            </p>
-          )}
+          <p className="text-sm text-red-700" role="alert">
+            {error}
+          </p>
           {onRetry && (
             <Button className="w-full" type="button" onClick={onRetry}>
               Try again

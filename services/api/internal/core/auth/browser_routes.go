@@ -17,11 +17,19 @@ func registerBrowserRoutes(group fiber.Router, service *Service) {
 		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return invalidRequest(c)
 		}
-		result, err := service.StartBrowserFlow(c.Context(), tenantContext(c), requestOrigin(c), input)
+		result, err := service.StartBrowserFlow(
+			c.Context(),
+			tenantContext(c),
+			requestOrigin(c),
+			strings.TrimSpace(c.Cookies(SessionCookieName)),
+			input,
+		)
 		if err != nil {
 			return browserAuthError(c, err)
 		}
-		setBrowserFlowCookie(c, result.FlowCookie, result.ExpiresAt)
+		if result.FlowCookie != "" {
+			setBrowserFlowCookie(c, result.FlowCookie, result.ExpiresAt)
+		}
 		return c.JSON(result.Result)
 	})
 	browser.Post("/authorize", func(c fiber.Ctx) error {

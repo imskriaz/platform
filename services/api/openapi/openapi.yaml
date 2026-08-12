@@ -835,9 +835,11 @@ components:
         return_path: {type: string, maxLength: 2048, description: Safe local path on the target Site.}
     BrowserAuthStartResult:
       type: object
-      required: [authorization_url]
+      additionalProperties: false
+      required: [authenticated]
       properties:
-        authorization_url: {type: string, format: uri}
+        authenticated: {type: boolean, description: The target Site already has an active browser session and may open the requested local path immediately.}
+        authorization_url: {type: string, format: uri, description: Present only when authorization must continue on the source Site.}
     BrowserAuthAuthorize:
       type: object
       additionalProperties: false

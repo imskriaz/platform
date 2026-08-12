@@ -67,6 +67,32 @@ func TestSourceSiteHandoffSecurityContract(t *testing.T) {
 	}
 }
 
+func TestBrowserFlowReturnsImmediatelyForAnExistingTargetSession(t *testing.T) {
+	pool := authTestPool(t)
+	service := newAuthTestService(t, pool)
+	ctx := context.Background()
+	source := testTenant("2", "21", "https://myn.atebd.com")
+	target := testTenant("1", "11", "https://myn.tecnaa.org")
+	targetToken := createTestSession(t, service, target, "101")
+	t.Cleanup(func() {
+		cleanupBrowserTestRows(t, service, target, []string{"101"}, []string{targetToken})
+	})
+
+	start, err := service.StartBrowserFlow(
+		ctx,
+		target,
+		target.Origin,
+		targetToken,
+		BrowserStartInput{SourceURL: source.URL, ReturnPath: "/admin"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !start.Result.Authenticated || start.Result.AuthorizationURL != "" || start.FlowCookie != "" {
+		t.Fatalf("start result = %+v, cookie = %q; want authenticated direct return", start.Result, start.FlowCookie)
+	}
+}
+
 func TestSourceSiteHandoffRejectsWrongSourceAndTargetAccess(t *testing.T) {
 	pool := authTestPool(t)
 	service := newAuthTestService(t, pool)
@@ -201,6 +227,7 @@ func startTestFlow(
 		ctx,
 		target,
 		target.Origin,
+		"",
 		BrowserStartInput{SourceURL: source.URL, ReturnPath: returnPath},
 	)
 	if err != nil {

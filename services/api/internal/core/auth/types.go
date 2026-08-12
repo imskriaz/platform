@@ -49,7 +49,8 @@ type BrowserStartInput struct {
 }
 
 type BrowserStartResult struct {
-	AuthorizationURL string `json:"authorization_url"`
+	Authenticated    bool   `json:"authenticated"`
+	AuthorizationURL string `json:"authorization_url,omitempty"`
 }
 
 type BrowserAuthorizeInput struct {

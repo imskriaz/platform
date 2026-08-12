@@ -640,8 +640,13 @@ export interface components {
             return_path: string;
         };
         BrowserAuthStartResult: {
-            /** Format: uri */
-            authorization_url: string;
+            /** @description The target Site already has an active browser session and may open the requested local path immediately. */
+            authenticated: boolean;
+            /**
+             * Format: uri
+             * @description Present only when authorization must continue on the source Site.
+             */
+            authorization_url?: string;
         };
         BrowserAuthAuthorize: {
             /** Format: uri */
