@@ -18,8 +18,10 @@ This document defines the implemented generic module-management foundation. Its 
 | Effective lifecycle state | Manifest-specific resolver; Network `enabled` governs modules before any Site state |
 | HTTP contract for web and mobile | `services/api/openapi/openapi.yaml` |
 | Durable feature primitives and values | Existing core tables and repositories |
+| Capability groups, keys, actions, supported scopes, and core defaults | Compiled core role registry |
+| Module capability contribution | Namespaced role contribution on the module package registration |
 
-`packages` is the only database registry for `module`, `theme`, and `language`. The foundation does not add a plugin, extension, module-status, manifest, activation, dependency, installation, or navigation table, so the exact baseline remains 28 application tables with forced RLS.
+`packages` is the only database registry for `module`, `theme`, and `language`. The module foundation does not add a plugin, extension, module-status, manifest, activation, dependency, installation, or navigation table. The separate core Roles capability brings the current baseline to 30 application tables with forced RLS.
 
 Code availability and database activation are deliberately separate. A catalog entry can be available but inactive for a tenant. A lifecycle row cannot make missing code available. Changing available code requires building and deploying the API; changing activation uses the scoped lifecycle API. There is no filesystem discovery, package upload, remote marketplace, install script, runtime download, or dynamic code loading.
 
@@ -35,7 +37,7 @@ The smallest manifest contains:
 - the allowed lifecycle scopes; and
 - explicit package dependencies with compatible version requirements.
 
-Implementation metadata stays in this manifest and is never copied into `packages`. A registration binds one manifest to one small registration function. Backend module code lives under `services/api/internal/modules/<module>/`, with routes, service, repository, validation, types, and tests separated wherever applicable. Core owns tenancy, authentication, fields, users, settings, packages, and other durable primitives; modules consume those contracts directly and do not wrap or duplicate them.
+Implementation metadata stays in this manifest and is never copied into `packages`. A registration binds one manifest to one small registration function. A module may also contribute bounded namespaced capability groups and capabilities through that same registration; boot rejects duplicate definitions, wrong ownership, unsupported scopes, or invalid defaults. Backend module code lives under `services/api/internal/modules/<module>/`, with routes, service, repository, validation, types, and tests separated wherever applicable. Core owns tenancy, authentication, fields, users, roles, settings, packages, and other durable primitives; modules consume those contracts directly and do not wrap or duplicate them.
 
 The catalog is constructed explicitly at compile time. Ordering is deterministic. Keys and route ownership are unique. Adding a module requires a reviewed code change, not a database row.
 

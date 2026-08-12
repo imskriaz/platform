@@ -35,7 +35,7 @@ Profile behavior is a future core capability under `internal/core/profile`, not 
 
 ## Module host
 
-The host uses one immutable catalog compiled into the API binary to declare which package implementations are available. The database does not discover code and does not store manifests, dependencies, implementation versions, routes, or installation artifacts. Its existing `packages` table remains the sole scoped lifecycle authority, so the exact 28-table baseline is unchanged.
+The host uses one immutable catalog compiled into the API binary to declare which package implementations are available. The database does not discover code and does not store manifests, dependencies, implementation versions, routes, or installation artifacts. Its existing `packages` table remains the sole scoped lifecycle authority. The separate core role-policy authority brings the current baseline to 30 application tables.
 
 Each backend module belongs under `services/api/internal/modules/<module>/`. Its small registration entry point wires independently separated routes, service, repository, validation, types, and tests where those responsibilities apply. Routes are registered once during boot and use an indexed request-time lifecycle gate. This avoids per-tenant module processes, dynamic loading, and an unbounded activation cache.
 

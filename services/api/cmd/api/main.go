@@ -19,6 +19,7 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/core/observability"
 	corepackages "github.com/alumnicommons/platform/services/api/internal/core/packages"
 	"github.com/alumnicommons/platform/services/api/internal/core/post"
+	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/alumnicommons/platform/services/api/internal/core/settings"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/alumnicommons/platform/services/api/internal/core/users"
@@ -87,15 +88,21 @@ func main() {
 		log.Fatalf("configure package catalog: %v", err)
 	}
 	packageService := corepackages.NewService(packageCatalog, corepackages.NewRepository(pool))
+	roleRegistry, err := roles.NewRegistry(packageCatalog.RoleContributions()...)
+	if err != nil {
+		log.Fatalf("configure role capability registry: %v", err)
+	}
+	roleService := roles.NewService(roleRegistry, roles.NewRepository(pool))
 	app.Get("/api/v1/info", func(c fiber.Ctx) error {
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		return c.JSON(tenant)
 	})
-	users.Register(app, users.NewRepository(pool))
+	users.Register(app, users.NewRepository(pool), roleService)
 	networks.Register(app, networks.NewRepository(pool))
 	fields.Register(app, fields.NewRepository(pool))
 	post.Register(app, post.NewRepository(pool))
 	corepackages.Register(app, packageService, packageCatalog)
+	roles.Register(app, roleService, settingsService)
 	settings.Register(app, settingsService)
 	admin.Register(app, admin.NewRepository(pool), database.NewService(pool), settingsService)
 

@@ -6,7 +6,7 @@ status: implemented
 
 # Data Model
 
-The executable baseline migration and generated sqlc contracts are the only schema authority. The current compact core has **28 application tables**.
+The executable baseline migration and generated sqlc contracts are the only schema authority. The current compact core has **30 application tables**.
 
 ## Tables
 
@@ -14,6 +14,7 @@ The executable baseline migration and generated sqlc contracts are the only sche
 |---|---|
 | Tenancy | `networks`, `network_meta`, `sites`, `site_meta` |
 | Identity and auth | `users`, `user_session`, `otp`, `user_data`, `user_meta` |
+| Authorization policy | `roles`, `role_capabilities` |
 | Notification transport | `channels`, `channel_meta` |
 | Notifications | `notifications`, `notification_meta` |
 | Field schema | `field_groups`, `fields`, `field_meta` |
@@ -32,10 +33,12 @@ The executable baseline migration and generated sqlc contracts are the only sche
 - `field_groups`, `fields`, and `field_meta` are the only structured-input schema definition model.
 - Profile values belong only in `user_data`; non-profile form answers belong only in `form_data`.
 - `post`, `post_meta`, `page_block`, terms, and code rules supply dynamic navigation. There are no navigation tables.
-- `packages` is the only database lifecycle authority for modules, themes, and languages; `packages.package_type` is constrained to `module`, `theme`, or `language`. The module foundation keeps the 28-table count unchanged and removes `archived` from package lifecycle, leaving only `enabled` and `disabled` rows.
+- `packages` is the only database lifecycle authority for modules, themes, and languages; `packages.package_type` is constrained to `module`, `theme`, or `language`. Package lifecycle contains only `enabled` and `disabled` rows.
+- The compiled core role registry owns role definitions, capability groups, namespaced capabilities, supported scopes, core defaults, and the actions `read`, `write`, `edit`, and `delete`. Modules extend that registry only through package registration. `roles` and `role_capabilities` store sparse explicit Platform, Network, or Site overrides; absence means inherit. Effective resolution is Core → Platform → Network → Site for each capability action.
+- The reserved `platform`, `network`, and `admin` roles are immutable. `platform` and `network` remain authorization-only and are never returned by role-management contracts; `admin` is visible only as protected. Configurable policy is limited to `user` and `guest`.
 - The platform-scoped `setting` row keyed by `platform_url` is the single Platform landing and navigation URL authority. The seeded value is `https://new.alumnicommons.com`, which must resolve to an active root-path Site. Authentication remains on the participating Site URLs.
 
-## Target identity and commerce authorities
+## Identity and commerce authorities
 
 - Surface roles use the canonical labels `platform`, `network`, `admin`, `user`, and `guest`. Existing global and Network authorization facts remain server-side inputs; lower-scope transports expose only their projected role and never reveal higher-scope authority.
 - A future guest is a separate Site-bound principal, not a `users` row. Queryable lifecycle and permission facts belong in typed guest, guest-access, and guest-session columns. `guest_meta` is reserved for non-queryable extension values. OTP remains the only one-time challenge authority.

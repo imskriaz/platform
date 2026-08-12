@@ -16,6 +16,7 @@ test('keeps Site administration in the Site namespace', () => {
       ['Pages', '/admin/pages'],
       ['Media', '/admin/media'],
       ['Modules', '/admin/modules'],
+      ['Roles', '/admin/roles'],
       ['Settings', '/admin/settings'],
     ],
   );

@@ -36,7 +36,7 @@ func TestAdminUserRoutesFailClosedAtTheirScope(t *testing.T) {
 				c.Locals(auth.PrincipalKey, test.principal)
 				return c.Next()
 			})
-			Register(app, nil)
+			Register(app, nil, nil)
 			response, err := app.Test(httptest.NewRequest(http.MethodGet, test.path, nil))
 			if err != nil {
 				t.Fatal(err)
@@ -54,7 +54,7 @@ func TestAdminUserRoutesRejectMalformedPagination(t *testing.T) {
 		c.Locals(auth.PrincipalKey, auth.User{ID: "7", PlatformAdmin: true})
 		return c.Next()
 	})
-	Register(app, nil)
+	Register(app, nil, nil)
 	for _, query := range []string{"limit=nope", "limit=201", "limit=0", "offset=-1"} {
 		response, err := app.Test(httptest.NewRequest(
 			http.MethodGet,

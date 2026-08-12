@@ -212,6 +212,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns visible roles at the selected administration scope. Reserved Platform and Network authority is never exposed. */
+        get: operations["listAdminRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/roles/{roleKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminRole"];
+        put: operations["updateAdminRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/packages": {
         parameters: {
             query?: never;
@@ -704,6 +737,84 @@ export interface components {
             desired_state: components["schemas"]["PackageDesiredState"];
             revision: string;
         };
+        /**
+         * @description Platform and Network authority roles are intentionally absent from the management contract.
+         * @enum {string}
+         */
+        RoleKey: "admin" | "user" | "guest";
+        /** @enum {string} */
+        RoleOverrideState: "inherit" | "allow" | "deny";
+        RolePermissionState: {
+            effective: boolean;
+            exact_state: components["schemas"]["RoleOverrideState"];
+            /** @enum {string} */
+            source: "core" | "platform" | "network" | "site" | "reserved";
+            inherited_effective: boolean;
+            /** @enum {string} */
+            inherited_source: "core" | "platform" | "network" | "reserved";
+        };
+        RoleCapabilityActions: {
+            read: components["schemas"]["RolePermissionState"];
+            write: components["schemas"]["RolePermissionState"];
+            edit: components["schemas"]["RolePermissionState"];
+            delete: components["schemas"]["RolePermissionState"];
+        };
+        RoleCapability: {
+            key: string;
+            name: string;
+            description: string;
+            actions: components["schemas"]["RoleCapabilityActions"];
+        };
+        RoleCapabilityGroup: {
+            key: string;
+            name: string;
+            description: string;
+            capabilities: components["schemas"]["RoleCapability"][];
+        };
+        AdminRoleSummary: {
+            key: components["schemas"]["RoleKey"];
+            name: string;
+            description: string;
+            reserved: boolean;
+            editable: boolean;
+            capability_count: number;
+            allowed_action_count: number;
+            /** @enum {string} */
+            source: "reserved" | "inherited" | "platform" | "network" | "site";
+            revision: string;
+        };
+        AdminRolePage: {
+            items: components["schemas"]["AdminRoleSummary"][];
+        };
+        AdminRole: {
+            key: components["schemas"]["RoleKey"];
+            name: string;
+            description: string;
+            reserved: boolean;
+            editable: boolean;
+            capability_count: number;
+            allowed_action_count: number;
+            /** @enum {string} */
+            source: "reserved" | "inherited" | "platform" | "network" | "site";
+            revision: string;
+            selected_scope: components["schemas"]["PackageScopeType"];
+            groups: components["schemas"]["RoleCapabilityGroup"][];
+        };
+        RoleActionOverrides: {
+            read: components["schemas"]["RoleOverrideState"];
+            write: components["schemas"]["RoleOverrideState"];
+            edit: components["schemas"]["RoleOverrideState"];
+            delete: components["schemas"]["RoleOverrideState"];
+        };
+        RoleCapabilityUpdate: {
+            key: string;
+            actions: components["schemas"]["RoleActionOverrides"];
+        };
+        UpdateAdminRole: {
+            scope_type: components["schemas"]["PackageScopeType"];
+            revision: string;
+            capabilities: components["schemas"]["RoleCapabilityUpdate"][];
+        };
         AdminContext: {
             user: components["schemas"]["AuthUser"];
             network_id: string;
@@ -1026,6 +1137,7 @@ export interface components {
         Offset: number;
         Search: string;
         PackageKey: components["schemas"]["PackageKey"];
+        RoleKey: components["schemas"]["RoleKey"];
         /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
         PackageScopeType: components["schemas"]["PackageScopeType"];
     };
@@ -1365,6 +1477,95 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listAdminRoles: {
+        parameters: {
+            query: {
+                /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
+                scope_type: components["parameters"]["PackageScopeType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible effective roles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRolePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminRole: {
+        parameters: {
+            query: {
+                /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
+                scope_type: components["parameters"]["PackageScopeType"];
+            };
+            header?: never;
+            path: {
+                roleKey: components["parameters"]["RoleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective grouped capability policy for one visible role. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRole"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roleKey: components["parameters"]["RoleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminRole"];
+            };
+        };
+        responses: {
+            /** @description Updated effective grouped capability policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRole"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listAdminPackages: {

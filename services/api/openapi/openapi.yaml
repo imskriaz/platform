@@ -197,6 +197,63 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminContext'}
         '401': {$ref: '#/components/responses/Error'}
+  /admin/roles:
+    get:
+      operationId: listAdminRoles
+      description: Returns visible roles at the selected administration scope. Reserved Platform and Network authority is never exposed.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PackageScopeType'}
+      responses:
+        '200':
+          description: Visible effective roles.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminRolePage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/roles/{roleKey}:
+    get:
+      operationId: getAdminRole
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/RoleKey'}
+        - {$ref: '#/components/parameters/PackageScopeType'}
+      responses:
+        '200':
+          description: Effective grouped capability policy for one visible role.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminRole'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateAdminRole
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/RoleKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateAdminRole'}
+      responses:
+        '200':
+          description: Updated effective grouped capability policy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminRole'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/packages:
     get:
       operationId: listAdminPackages
@@ -564,6 +621,11 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/PackageKey'}
+    RoleKey:
+      name: roleKey
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/RoleKey'}
     PackageScopeType:
       name: scope_type
       in: query
@@ -900,6 +962,122 @@ components:
         scope: {$ref: '#/components/schemas/PackageScopeSelection'}
         desired_state: {$ref: '#/components/schemas/PackageDesiredState'}
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+    RoleKey:
+      type: string
+      enum: [admin, user, guest]
+      description: Platform and Network authority roles are intentionally absent from the management contract.
+    RoleOverrideState:
+      type: string
+      enum: [inherit, allow, deny]
+    RolePermissionState:
+      type: object
+      additionalProperties: false
+      required: [effective, exact_state, source, inherited_effective, inherited_source]
+      properties:
+        effective: {type: boolean}
+        exact_state: {$ref: '#/components/schemas/RoleOverrideState'}
+        source: {type: string, enum: [core, platform, network, site, reserved]}
+        inherited_effective: {type: boolean}
+        inherited_source: {type: string, enum: [core, platform, network, reserved]}
+    RoleCapabilityActions:
+      type: object
+      additionalProperties: false
+      required: [read, write, edit, delete]
+      properties:
+        read: {$ref: '#/components/schemas/RolePermissionState'}
+        write: {$ref: '#/components/schemas/RolePermissionState'}
+        edit: {$ref: '#/components/schemas/RolePermissionState'}
+        delete: {$ref: '#/components/schemas/RolePermissionState'}
+    RoleCapability:
+      type: object
+      additionalProperties: false
+      required: [key, name, description, actions]
+      properties:
+        key: {type: string, minLength: 3, maxLength: 160, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        actions: {$ref: '#/components/schemas/RoleCapabilityActions'}
+    RoleCapabilityGroup:
+      type: object
+      additionalProperties: false
+      required: [key, name, description, capabilities]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 160}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        capabilities:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/RoleCapability'}
+    AdminRoleSummary:
+      type: object
+      additionalProperties: false
+      required: [key, name, description, reserved, editable, capability_count, allowed_action_count, source, revision]
+      properties:
+        key: {$ref: '#/components/schemas/RoleKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        reserved: {type: boolean}
+        editable: {type: boolean}
+        capability_count: {type: integer, minimum: 0, maximum: 500}
+        allowed_action_count: {type: integer, minimum: 0, maximum: 2000}
+        source: {type: string, enum: [reserved, inherited, platform, network, site]}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AdminRolePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 3
+          items: {$ref: '#/components/schemas/AdminRoleSummary'}
+    AdminRole:
+      type: object
+      additionalProperties: false
+      required: [key, name, description, reserved, editable, capability_count, allowed_action_count, source, revision, selected_scope, groups]
+      properties:
+        key: {$ref: '#/components/schemas/RoleKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        reserved: {type: boolean}
+        editable: {type: boolean}
+        capability_count: {type: integer, minimum: 0, maximum: 500}
+        allowed_action_count: {type: integer, minimum: 0, maximum: 2000}
+        source: {type: string, enum: [reserved, inherited, platform, network, site]}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+        selected_scope: {$ref: '#/components/schemas/PackageScopeType'}
+        groups:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/RoleCapabilityGroup'}
+    RoleActionOverrides:
+      type: object
+      additionalProperties: false
+      required: [read, write, edit, delete]
+      properties:
+        read: {$ref: '#/components/schemas/RoleOverrideState'}
+        write: {$ref: '#/components/schemas/RoleOverrideState'}
+        edit: {$ref: '#/components/schemas/RoleOverrideState'}
+        delete: {$ref: '#/components/schemas/RoleOverrideState'}
+    RoleCapabilityUpdate:
+      type: object
+      additionalProperties: false
+      required: [key, actions]
+      properties:
+        key: {type: string, minLength: 3, maxLength: 160, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$'}
+        actions: {$ref: '#/components/schemas/RoleActionOverrides'}
+    UpdateAdminRole:
+      type: object
+      additionalProperties: false
+      required: [scope_type, revision, capabilities]
+      properties:
+        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+        capabilities:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/RoleCapabilityUpdate'}
     AdminContext:
       type: object
       required: [user, network_id, site_id, platform_admin, network_admin, platform_site]

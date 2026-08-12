@@ -29,6 +29,14 @@ export type PackageScope = Schemas['PackageScope'];
 export type UpdateAdminPackageStateInput = Schemas['UpdateAdminPackageState'];
 export type AdminPackageListQuery = operations['listAdminPackages']['parameters']['query'];
 export type AdminPackageScopeQuery = operations['getAdminPackage']['parameters']['query'];
+export type AdminRoleSummary = Schemas['AdminRoleSummary'];
+export type AdminRolePage = Schemas['AdminRolePage'];
+export type AdminRole = Schemas['AdminRole'];
+export type RoleKey = Schemas['RoleKey'];
+export type RoleOverrideState = Schemas['RoleOverrideState'];
+export type RoleCapabilityUpdate = Schemas['RoleCapabilityUpdate'];
+export type UpdateAdminRoleInput = Schemas['UpdateAdminRole'];
+export type AdminRoleScopeQuery = operations['getAdminRole']['parameters']['query'];
 export type AdminContext = Schemas['AdminContext'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type PlatformSettings = Schemas['PlatformSettings'];
@@ -197,6 +205,11 @@ export const queryKeys = {
       packageKey,
       scope.scope_type,
     ] as const,
+  adminRoles: ['api', 'admin', 'roles'] as const,
+  adminRoleList: (scope: AdminRoleScopeQuery) =>
+    ['api', 'admin', 'roles', 'list', scope.scope_type] as const,
+  adminRole: (roleKey: RoleKey, scope: AdminRoleScopeQuery) =>
+    ['api', 'admin', 'roles', 'detail', roleKey, scope.scope_type] as const,
   dashboard: ['api', 'admin', 'dashboard'] as const,
   settings: ['api', 'admin', 'settings'] as const,
   networks: ['api', 'admin', 'networks'] as const,
@@ -470,6 +483,59 @@ export function useUpdateAdminPackageState(
   });
 }
 
+export function useAdminRoles(
+  scope: AdminRoleScopeQuery,
+  options?: Omit<UseQueryOptions<AdminRolePage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminRoleList(scope),
+    queryFn: () =>
+      browserApi.request<AdminRolePage>(
+        `/api/v1/admin/roles?${adminRoleScopeQuery(scope)}`,
+      ),
+    ...options,
+  });
+}
+
+export function useAdminRole(
+  roleKey: RoleKey,
+  scope: AdminRoleScopeQuery,
+  options?: Omit<UseQueryOptions<AdminRole, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminRole(roleKey, scope),
+    queryFn: () =>
+      browserApi.request<AdminRole>(
+        `/api/v1/admin/roles/${encodeURIComponent(roleKey)}?${adminRoleScopeQuery(scope)}`,
+      ),
+    ...options,
+  });
+}
+
+export function useUpdateAdminRole(
+  options?: UseMutationOptions<
+    AdminRole,
+    ApiError,
+    { roleKey: RoleKey; input: UpdateAdminRoleInput }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ roleKey, input }) =>
+      browserApi.request<AdminRole>(
+        `/api/v1/admin/roles/${encodeURIComponent(roleKey)}`,
+        { method: 'PUT', body: JSON.stringify(input) },
+      ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      const scope = { scope_type: data.selected_scope } satisfies AdminRoleScopeQuery;
+      queryClient.setQueryData(queryKeys.adminRole(variables.roleKey, scope), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminRoles });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
 function adminPackageQuery(query: AdminPackageListQuery): URLSearchParams {
   const parameters = adminPackageScopeQuery(query);
   if (query.type) parameters.set('type', query.type);
@@ -482,6 +548,10 @@ function adminPackageQuery(query: AdminPackageListQuery): URLSearchParams {
 }
 
 function adminPackageScopeQuery(scope: AdminPackageScopeQuery): URLSearchParams {
+  return new URLSearchParams({ scope_type: scope.scope_type });
+}
+
+function adminRoleScopeQuery(scope: AdminRoleScopeQuery): URLSearchParams {
   return new URLSearchParams({ scope_type: scope.scope_type });
 }
 

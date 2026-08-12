@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/coreos/go-semver/semver"
 	"github.com/gofiber/fiber/v3"
 )
@@ -15,9 +16,10 @@ var semanticVersionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]
 var routePrefixPattern = regexp.MustCompile(`^/api/v1/modules/[a-z0-9-]+(?:/[a-z0-9-]+)*$`)
 
 type Registration struct {
-	Manifest       Manifest
-	RoutePrefix    string
-	RegisterRoutes func(fiber.Router)
+	Manifest         Manifest
+	RoutePrefix      string
+	RegisterRoutes   func(fiber.Router)
+	RoleContribution roles.Contribution
 }
 
 type Catalog struct {
@@ -59,6 +61,15 @@ func NewCatalog(registrations ...Registration) (*Catalog, error) {
 		if manifest.Type != TypeModule && registration.RoutePrefix != "" {
 			return nil, fmt.Errorf("%s package %q cannot own module routes", manifest.Type, manifest.Key)
 		}
+		hasRoleContribution := registration.RoleContribution.Owner != "" ||
+			len(registration.RoleContribution.Groups) > 0 ||
+			len(registration.RoleContribution.Capabilities) > 0
+		if hasRoleContribution && manifest.Type != TypeModule {
+			return nil, fmt.Errorf("%s package %q cannot register role capabilities", manifest.Type, manifest.Key)
+		}
+		if hasRoleContribution && registration.RoleContribution.Owner != manifest.Key {
+			return nil, fmt.Errorf("module %q role contribution must use its package key as owner", manifest.Key)
+		}
 		catalog.registrations[manifest.Key] = registration
 		catalog.ordered = append(catalog.ordered, registration)
 	}
@@ -78,6 +89,18 @@ func NewCatalog(registrations ...Registration) (*Catalog, error) {
 	}
 	catalog.ordered = catalog.topologicalOrder()
 	return catalog, nil
+}
+
+func (c *Catalog) RoleContributions() []roles.Contribution {
+	contributions := []roles.Contribution{}
+	for _, registration := range c.ordered {
+		if registration.RoleContribution.Owner != "" ||
+			len(registration.RoleContribution.Groups) > 0 ||
+			len(registration.RoleContribution.Capabilities) > 0 {
+			contributions = append(contributions, registration.RoleContribution)
+		}
+	}
+	return contributions
 }
 
 func validRoutePrefix(prefix string) bool {

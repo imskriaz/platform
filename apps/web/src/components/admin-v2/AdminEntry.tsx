@@ -21,9 +21,11 @@ import { NetworkUsersWorkspace, PlatformUsersWorkspace } from './UserWorkspaces'
 export function AdminEntry({
   area = 'site',
   destination = 'dashboard',
+  roleKey,
 }: {
   area?: AdminArea;
   destination?: AdminDestination;
+  roleKey?: string;
 }) {
   const context = useAdminContext();
 
@@ -55,10 +57,10 @@ export function AdminEntry({
   }
 
   const content = area === 'platform'
-    ? platformContent(destination)
+    ? platformContent(destination, roleKey)
     : area === 'network'
-      ? networkContent(destination)
-      : siteContent(destination);
+      ? networkContent(destination, roleKey)
+      : siteContent(destination, roleKey);
 
   return (
     <AdminShell
@@ -72,9 +74,12 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination) {
+function siteContent(destination: AdminDestination, roleKey?: string) {
   if (destination === 'modules') {
     return <ModulesWorkspace scopeType="site" />;
+  }
+  if (destination === 'roles') {
+    return <RolesWorkspace area="site" roleKey={roleKey} />;
   }
   const copies: Partial<Record<AdminDestination, readonly [string, string]>> = {
     dashboard: ['Site Dashboard', 'Manage publishing, people, appearance, and Site capabilities.'],
@@ -90,7 +95,7 @@ function siteContent(destination: AdminDestination) {
   return <AdminPlaceholderWorkspace title={copy[0]} description={copy[1]} area="site" />;
 }
 
-function networkContent(destination: AdminDestination) {
+function networkContent(destination: AdminDestination, roleKey?: string) {
   if (destination === 'modules') {
     return <ModulesWorkspace scopeType="network" />;
   }
@@ -98,7 +103,7 @@ function networkContent(destination: AdminDestination) {
     return <NetworkUsersWorkspace />;
   }
   if (destination === 'roles') {
-    return <RolesWorkspace area="network" />;
+    return <RolesWorkspace area="network" roleKey={roleKey} />;
   }
   if (destination === 'dashboard') {
     return (
@@ -120,14 +125,14 @@ function networkContent(destination: AdminDestination) {
   return <AdminPlaceholderWorkspace title={copy[0]} description={copy[1]} area="network" />;
 }
 
-function platformContent(destination: AdminDestination) {
+function platformContent(destination: AdminDestination, roleKey?: string) {
   const workspaces: Partial<Record<AdminDestination, React.ReactNode>> = {
     dashboard: <AdminDashboard />,
     networks: <PlatformNetworksWorkspace />,
     users: <PlatformUsersWorkspace />,
     packages: <ModulesWorkspace scopeType="platform" workspaceKind="packages" />,
     modules: <ModulesWorkspace scopeType="platform" />,
-    roles: <RolesWorkspace area="platform" />,
+    roles: <RolesWorkspace area="platform" roleKey={roleKey} />,
     database: <DatabaseWorkspace />,
     settings: <PlatformSettingsWorkspace />,
   };

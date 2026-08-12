@@ -1,4 +1,4 @@
--- Deterministic development data for the twenty-eight-table core schema.
+-- Deterministic development data for the thirty-table core schema.
 BEGIN;
 SELECT set_config('app.is_platform_admin', 'true', true);
 

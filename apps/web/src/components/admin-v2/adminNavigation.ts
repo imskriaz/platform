@@ -6,6 +6,7 @@ export type SiteAdminDestination =
   | 'pages'
   | 'media'
   | 'modules'
+  | 'roles'
   | 'settings';
 
 export type NetworkAdminDestination =
@@ -42,6 +43,7 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
   { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
   { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
   { destination: 'modules', label: 'Modules', href: '/admin/modules', icon: 'modules', section: 'Site tools' },
+  { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles' },
   { destination: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings' },
 ];
 

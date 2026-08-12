@@ -2,11 +2,12 @@
 
 AlumniCommons is a multi-network, multi-site platform. A verified canonical Site URL resolves one Site and its parent Network; PostgreSQL row-level security then isolates every scoped operation.
 
-The current foundation is intentionally compact. It has one 28-table baseline, one versioned API shared by web and future mobile clients, and no compatibility layer for the retired prototype model.
+The current foundation is intentionally compact. It has one 30-table baseline, one versioned API shared by web and future mobile clients, and no compatibility layer for the retired prototype model.
 
 ## Current architecture
 
 - `users` is the global identity authority; `user_data` holds Network membership and typed user-owned field values.
+- The compiled core role registry defines roles, capability groups, capability keys, actions, supported scopes, and defaults; `roles` and `role_capabilities` store only sparse scoped overrides.
 - `field_groups`, `fields`, and `field_meta` define every reusable structured-input schema.
 - `post`, `post_meta`, `page_block`, terms, settings, and code rules supply publishing and derived navigation.
 - `packages` registers exactly three package types: `module`, `theme`, and `language`.

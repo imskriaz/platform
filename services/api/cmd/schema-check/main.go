@@ -24,7 +24,7 @@ const shadowDatabasePrefix = "alumnicommons_schema_check_"
 var canonicalTables = []string{
 	"assets", "channel_meta", "channels", "field_groups", "field_meta", "fields",
 	"form", "form_data", "form_meta", "network_meta", "networks", "notification_meta",
-	"notifications", "otp", "packages", "page_block", "post", "post_meta", "setting",
+	"notifications", "otp", "packages", "page_block", "post", "post_meta", "role_capabilities", "roles", "setting",
 	"site_meta", "sites", "term", "term_meta", "term_relationship", "user_data",
 	"user_meta", "user_session", "users",
 }
@@ -294,6 +294,7 @@ func deterministicSeedVersion(ctx context.Context, database *sql.DB) (string, er
 			UNION ALL SELECT 'site_meta:' || site_id || ':' || meta_key, xmin::TEXT FROM site_meta WHERE meta_key = 'url_alias.local'
 			UNION ALL SELECT 'users:' || id, xmin::TEXT FROM users WHERE id IN (101, 111, 112, 121, 122)
 			UNION ALL SELECT 'user_data:' || id, xmin::TEXT FROM user_data WHERE id IN (1, 2, 3, 4)
+			UNION ALL SELECT 'roles:' || id, xmin::TEXT FROM roles WHERE id IN (1, 2, 3, 4, 5)
 			UNION ALL SELECT 'post:' || id, xmin::TEXT FROM post WHERE id IN (301, 302, 303, 311, 321, 331)
 			UNION ALL SELECT 'page_block:' || id, xmin::TEXT FROM page_block WHERE id IN (1, 2, 3, 4, 5)
 			UNION ALL SELECT 'term:' || id, xmin::TEXT FROM term WHERE id IN (1, 2, 3)
@@ -644,7 +645,7 @@ func verifyTenantIsolation(ctx context.Context, database *sql.DB) error {
 	if _, err := tx.ExecContext(ctx, `SET LOCAL ROLE app_runtime`); err != nil {
 		return fmt.Errorf("assume runtime role for tenant isolation: %w", err)
 	}
-	for _, key := range []string{"app.is_platform_admin", "app.is_authentication", "app.network_id", "app.user_id", "app.session_token_hash"} {
+	for _, key := range []string{"app.is_platform_admin", "app.is_network_admin", "app.is_authentication", "app.network_id", "app.user_id", "app.session_token_hash"} {
 		if _, err := tx.ExecContext(ctx, `SELECT set_config($1, '', true)`, key); err != nil {
 			return fmt.Errorf("clear tenant isolation context %s: %w", key, err)
 		}
@@ -670,6 +671,15 @@ func verifyTenantIsolation(ctx context.Context, database *sql.DB) error {
 	}
 	if visible != 0 {
 		return fmt.Errorf("member saw %d cross-Network user_data rows", visible)
+	}
+	if _, err := tx.ExecContext(ctx, `SAVEPOINT reject_role_policy_write`); err != nil {
+		return fmt.Errorf("create role-policy write savepoint: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO roles (scope_type, network_id, role_key) VALUES ('network', 1, 'guest')`); err == nil {
+		return fmt.Errorf("standard member wrote Network role policy")
+	}
+	if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT reject_role_policy_write`); err != nil {
+		return fmt.Errorf("recover role-policy write check: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `SAVEPOINT reject_privilege_escalation`); err != nil {
 		return fmt.Errorf("create privilege-escalation savepoint: %w", err)
@@ -754,6 +764,11 @@ func verifyIntegrityConstraints(ctx context.Context, database *sql.DB) error {
 		{"an already-expired session", `INSERT INTO user_session (user_id, token_hash, client_type, expires_at) VALUES (101, REPEAT('a', 64), 'mobile', NOW() - INTERVAL '1 second')`},
 		{"an already-expired OTP", `INSERT INTO otp (purpose, channel_type, recipient, code_hash, expires_at) VALUES ('login', 'email', 'expired@example.test', REPEAT('b', 64), NOW() - INTERVAL '1 second')`},
 		{"an archived package lifecycle state", `INSERT INTO packages (package_key, package_type, status) VALUES ('archived-package', 'module', 'archived')`},
+		{"a reserved authority role override", `INSERT INTO roles (scope_type, role_key) VALUES ('platform', 'platform')`},
+		{"a Network role without a Network", `INSERT INTO roles (scope_type, role_key) VALUES ('network', 'user')`},
+		{"a Site role without a Site", `INSERT INTO roles (scope_type, network_id, role_key) VALUES ('site', 1, 'user')`},
+		{"an unnamespaced capability key", `INSERT INTO role_capabilities (role_id, capability_key, capability_action, effect) VALUES (1, 'posts', 'read', TRUE)`},
+		{"an unsupported capability action", `INSERT INTO role_capabilities (role_id, capability_key, capability_action, effect) VALUES (1, 'core.posts', 'publish', TRUE)`},
 		{"a Post excerpt over 1,000 characters", `INSERT INTO post (network_id, site_id, title, slug, excerpt) VALUES (1, 12, 'Oversized excerpt', 'oversized-excerpt', REPEAT('x', 1001))`},
 		{"a Post body over 32,768 characters", `INSERT INTO post (network_id, site_id, title, slug, body_markdown) VALUES (1, 12, 'Oversized body', 'oversized-body', REPEAT('x', 32769))`},
 	}
@@ -863,6 +878,23 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		       TRUE
 		FROM generate_series(1, 4096) AS value;
 
+		INSERT INTO roles (id, scope_type, network_id, role_key)
+		SELECT 50000 + value,
+		       'network',
+		       10000 + value,
+		       'user'
+		FROM generate_series(1, 4096) AS value;
+
+		INSERT INTO role_capabilities (
+			id, role_id, capability_key, capability_action, effect
+		)
+		SELECT 60000 + value,
+		       50000 + value,
+		       'core.directory',
+		       'read',
+		       (value % 2 = 0)
+		FROM generate_series(1, 4096) AS value;
+
 		ANALYZE networks;
 		ANALYZE sites;
 		ANALYZE site_meta;
@@ -871,7 +903,9 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 		ANALYZE user_data;
 		ANALYZE otp;
 		ANALYZE packages;
-		ANALYZE setting;`); err != nil {
+		ANALYZE setting;
+		ANALYZE roles;
+		ANALYZE role_capabilities;`); err != nil {
 		return fmt.Errorf("seed representative query-plan data: %w", err)
 	}
 
@@ -994,6 +1028,23 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 			query: `SELECT value_text FROM setting
 				WHERE network_id IS NULL AND site_id IS NULL
 				  AND setting_key = 'platform_url'`,
+		},
+		{
+			name:          "role policy ancestor resolution",
+			expectedIndex: "roles_resolution_idx",
+			query: `SELECT id FROM roles
+				WHERE role_key = 'user'
+				  AND (scope_type = 'platform'
+				       OR (scope_type = 'network' AND network_id = 14096 AND site_id IS NULL))
+				ORDER BY CASE scope_type WHEN 'platform' THEN 0 ELSE 1 END`,
+		},
+		{
+			name:          "role capability resolution",
+			expectedIndex: "role_capabilities_unique",
+			query: `SELECT effect FROM role_capabilities
+				WHERE role_id = 54096
+				  AND capability_key = 'core.directory'
+				  AND capability_action = 'read'`,
 		},
 	}
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -68,6 +69,35 @@ func TestCatalogRejectsDependencyCycle(t *testing.T) {
 	second := testModule("second", Dependency{Key: "first", Version: "1.2.0"})
 	if _, err := NewCatalog(first, second); err == nil || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("cycle error = %v", err)
+	}
+}
+
+func TestCatalogCollectsOwnedModuleRoleContributions(t *testing.T) {
+	t.Parallel()
+	module := testModule("forms")
+	module.RoleContribution = roles.Contribution{
+		Owner:  "forms",
+		Groups: []roles.GroupDefinition{{Key: "forms.forms", Name: "Forms", Description: "Form workflows."}},
+	}
+	catalog, err := NewCatalog(module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	contributions := catalog.RoleContributions()
+	if len(contributions) != 1 || contributions[0].Owner != "forms" {
+		t.Fatalf("role contributions = %#v", contributions)
+	}
+
+	wrongOwner := module
+	wrongOwner.RoleContribution.Owner = "another-module"
+	if _, err := NewCatalog(wrongOwner); err == nil || !strings.Contains(err.Error(), "role contribution must") {
+		t.Fatalf("wrong owner error = %v", err)
+	}
+
+	language := EnglishLanguage()
+	language.RoleContribution = roles.Contribution{Owner: language.Manifest.Key}
+	if _, err := NewCatalog(language); err == nil || !strings.Contains(err.Error(), "cannot register role capabilities") {
+		t.Fatalf("language role contribution error = %v", err)
 	}
 }
 

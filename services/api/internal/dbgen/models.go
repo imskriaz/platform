@@ -348,6 +348,26 @@ type PostMetum struct {
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
 
+type Role struct {
+	ID        int64              `db:"id" json:"id"`
+	ScopeType string             `db:"scope_type" json:"scope_type"`
+	NetworkID *int64             `db:"network_id" json:"network_id"`
+	SiteID    *int64             `db:"site_id" json:"site_id"`
+	RoleKey   string             `db:"role_key" json:"role_key"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type RoleCapability struct {
+	ID               int64              `db:"id" json:"id"`
+	RoleID           int64              `db:"role_id" json:"role_id"`
+	CapabilityKey    string             `db:"capability_key" json:"capability_key"`
+	CapabilityAction string             `db:"capability_action" json:"capability_action"`
+	Effect           bool               `db:"effect" json:"effect"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
 type Setting struct {
 	ID             int64              `db:"id" json:"id"`
 	NetworkID      *int64             `db:"network_id" json:"network_id"`

@@ -6,13 +6,14 @@ import (
 
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
 	"github.com/alumnicommons/platform/services/api/internal/core/pagination"
+	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5"
 )
 
-func Register(app *fiber.App, repository *Repository) {
-	app.Get("/api/v1/users", auth.RequireAuthenticated, func(c fiber.Ctx) error {
+func Register(app *fiber.App, repository *Repository, roleService *roles.Service) {
+	app.Get("/api/v1/users", auth.RequireAuthenticated, roles.RequireCapability(roleService, "core.directory", roles.ActionRead), func(c fiber.Ctx) error {
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		limit, _ := strconv.Atoi(c.Query("limit"))
 		offset, _ := strconv.Atoi(c.Query("offset"))
