@@ -15,7 +15,7 @@ export function AdminScreenMeta({
     <div
       className={panel
         ? '-mx-4 -mt-4 mb-2 sm:-mx-5 sm:-mt-5'
-        : '-mx-4 -mt-4 h-11 sm:-mx-5 sm:-mt-5 sm:h-8'}
+        : '-mx-4 -mt-4 h-12 sm:-mx-5 sm:-mt-5 sm:h-9'}
     >
       <div className="absolute right-0 top-0 z-10 flex justify-end">
         {options && (

@@ -28,14 +28,12 @@ const (
 
 type Action string
 
-const (
-	ActionRead   Action = "read"
-	ActionWrite  Action = "write"
-	ActionEdit   Action = "edit"
-	ActionDelete Action = "delete"
-)
-
-var Actions = []Action{ActionRead, ActionWrite, ActionEdit, ActionDelete}
+type ActionDefinition struct {
+	Key         Action
+	Name        string
+	Description string
+	Order       int
+}
 
 type OverrideState string
 
@@ -46,11 +44,16 @@ const (
 )
 
 type RoleDefinition struct {
-	Key         RoleKey
-	Name        string
-	Description string
-	Reserved    bool
-	Hidden      bool
+	Key             RoleKey
+	Name            string
+	Description     string
+	Reserved        bool
+	Hidden          bool
+	Custom          bool
+	Default         bool
+	BaseRoleKey     RoleKey
+	AssignmentCount int64
+	Lineage         []RoleKey
 }
 
 type GroupDefinition struct {
@@ -66,6 +69,7 @@ type CapabilityDefinition struct {
 	Name        string
 	Description string
 	Scopes      []ScopeType
+	Actions     []ActionDefinition
 	Defaults    map[RoleKey][]Action
 }
 
@@ -80,6 +84,24 @@ type Actor struct {
 	NetworkID     string
 	PlatformAdmin bool
 	NetworkAdmin  bool
+	SiteAdmin     bool
+	RoleKey       RoleKey
+}
+
+type DefinitionRow struct {
+	Scope               Scope
+	RoleKey             RoleKey
+	State               string
+	Name                string
+	Description         string
+	BaseRoleKey         RoleKey
+	Default             bool
+	UpdatedAt           time.Time
+	ExpectedName        string
+	ExpectedDescription string
+	ExpectedBaseRoleKey RoleKey
+	ExpectedDefault     bool
+	AssignmentCount     int64
 }
 
 type OverrideRow struct {
@@ -102,18 +124,18 @@ type PermissionState struct {
 	InheritedSource    string        `json:"inherited_source"`
 }
 
-type CapabilityActions struct {
-	Read   PermissionState `json:"read"`
-	Write  PermissionState `json:"write"`
-	Edit   PermissionState `json:"edit"`
-	Delete PermissionState `json:"delete"`
+type CapabilityAction struct {
+	Key         Action          `json:"key"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	State       PermissionState `json:"state"`
 }
 
 type CapabilityItem struct {
-	Key         string            `json:"key"`
-	Name        string            `json:"name"`
-	Description string            `json:"description"`
-	Actions     CapabilityActions `json:"actions"`
+	Key         string             `json:"key"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	Actions     []CapabilityAction `json:"actions"`
 }
 
 type CapabilityGroup struct {
@@ -124,15 +146,20 @@ type CapabilityGroup struct {
 }
 
 type RoleSummary struct {
-	Key                RoleKey `json:"key"`
-	Name               string  `json:"name"`
-	Description        string  `json:"description"`
-	Reserved           bool    `json:"reserved"`
-	Editable           bool    `json:"editable"`
-	CapabilityCount    int     `json:"capability_count"`
-	AllowedActionCount int     `json:"allowed_action_count"`
-	Source             string  `json:"source"`
-	Revision           string  `json:"revision"`
+	Key                RoleKey  `json:"key"`
+	Name               string   `json:"name"`
+	Description        string   `json:"description"`
+	Reserved           bool     `json:"reserved"`
+	Editable           bool     `json:"editable"`
+	CapabilityCount    int      `json:"capability_count"`
+	AllowedActionCount int      `json:"allowed_action_count"`
+	Source             string   `json:"source"`
+	Revision           string   `json:"revision"`
+	Custom             bool     `json:"custom"`
+	Deletable          bool     `json:"deletable"`
+	Default            bool     `json:"default"`
+	BaseRoleKey        *RoleKey `json:"base_role_key"`
+	AssignmentCount    int64    `json:"assignment_count"`
 }
 
 type RolePage struct {
@@ -145,20 +172,56 @@ type RoleDetail struct {
 	Groups        []CapabilityGroup `json:"groups"`
 }
 
-type ActionOverrides struct {
-	Read   OverrideState `json:"read"`
-	Write  OverrideState `json:"write"`
-	Edit   OverrideState `json:"edit"`
-	Delete OverrideState `json:"delete"`
+type ActionUpdate struct {
+	Key   Action        `json:"key"`
+	State OverrideState `json:"state"`
 }
 
 type CapabilityUpdate struct {
-	Key     string          `json:"key"`
-	Actions ActionOverrides `json:"actions"`
+	Key     string         `json:"key"`
+	Actions []ActionUpdate `json:"actions"`
 }
 
 type UpdateInput struct {
 	Scope        Scope              `json:"-"`
 	Revision     string             `json:"revision"`
 	Capabilities []CapabilityUpdate `json:"capabilities"`
+	Name         string             `json:"name"`
+	Description  string             `json:"description"`
+	BaseRoleKey  RoleKey            `json:"base_role_key"`
+	Default      bool               `json:"is_default"`
+}
+
+type CreateInput struct {
+	Scope       Scope   `json:"-"`
+	Key         RoleKey `json:"key"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	BaseRoleKey RoleKey `json:"base_role_key"`
+	Default     bool    `json:"is_default"`
+}
+
+type BulkDeleteInput struct {
+	Scope    Scope     `json:"-"`
+	RoleKeys []RoleKey `json:"role_keys"`
+}
+
+type BulkDeleteResult struct {
+	DeletedRoleKeys []RoleKey `json:"deleted_role_keys"`
+}
+
+type BulkAssignInput struct {
+	Scope   Scope    `json:"-"`
+	UserIDs []string `json:"user_ids"`
+	RoleKey RoleKey  `json:"role_key"`
+}
+
+type BulkAssignResult struct {
+	UpdatedUserIDs []string `json:"updated_user_ids"`
+	RoleKey        RoleKey  `json:"role_key"`
+}
+
+type RoleOption struct {
+	Key  RoleKey `json:"key"`
+	Name string  `json:"name"`
 }

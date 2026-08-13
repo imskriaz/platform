@@ -9,13 +9,17 @@
     "start": "node scripts/run-next.mjs start",
     "lint": "eslint .",
     "check-types": "tsc --noEmit",
-    "test": "node --test src/lib/*.test.mts src/components/admin-v2/*.test.mts"
+    "test": "node --test src/app/*.test.mts src/lib/*.test.mts src/components/admin-v2/*.test.mts"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/design-tokens": "workspace:*",
     "@alumnicommons/ui": "workspace:*",
     "@tanstack/react-query": "^5.62.0",
+    "@uppy/core": "5.2.0",
+    "@uppy/dashboard": "5.1.1",
+    "@uppy/image-editor": "4.2.0",
+    "@uppy/react": "5.2.0",
     "lucide-react": "^1.28.0",
     "next": "16.3.0",
     "react": "19.2.8",

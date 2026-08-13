@@ -122,6 +122,25 @@ func TestNetworkAdminScopeAuthorization(t *testing.T) {
 	}
 }
 
+func TestSiteCapabilityActorCannotEscapeSiteScope(t *testing.T) {
+	t.Parallel()
+	catalog, _ := NewCatalog(EnglishLanguage())
+	service := NewService(catalog, &memoryStore{})
+	actor := Actor{UserID: "42", NetworkID: "10", SiteAdmin: true}
+	if _, err := service.List(context.Background(), actor, ListInput{Scope: siteScope}); err != nil {
+		t.Fatalf("exact Site scope: %v", err)
+	}
+	for _, scope := range []Scope{
+		{ScopeType: ScopePlatform},
+		{ScopeType: ScopeNetwork, NetworkID: "10"},
+		{ScopeType: ScopeSite, NetworkID: "11", SiteID: "20"},
+	} {
+		if _, err := service.List(context.Background(), actor, ListInput{Scope: scope}); !errors.Is(err, ErrForbiddenScope) {
+			t.Fatalf("scope %#v error = %v, want forbidden", scope, err)
+		}
+	}
+}
+
 func TestLifecycleDependenciesAndIdempotentReplay(t *testing.T) {
 	t.Parallel()
 	base := testModule("base")

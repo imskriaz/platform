@@ -2,55 +2,70 @@ package settings
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 )
 
 const operationTimeout = 3 * time.Second
 
 type store interface {
-	GetPlatformURL(context.Context) (*string, error)
-	PutPlatformURL(context.Context, string) error
+	GetNetworkSettings(context.Context, tenancy.TenantContext) (NetworkSettings, error)
+	PutNetworkSettings(context.Context, tenancy.TenantContext, UpdateNetworkSettings) (NetworkSettings, error)
+	GetSiteSettings(context.Context, tenancy.TenantContext) (SiteSettings, error)
+	PutSiteSettings(context.Context, tenancy.TenantContext, UpdateSiteSettings) (SiteSettings, error)
+}
+
+func (s *Service) GetNetwork(ctx context.Context, tenant tenancy.TenantContext) (NetworkSettings, error) {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	if !tenant.Valid() {
+		return NetworkSettings{}, ErrInvalidInput
+	}
+	return s.store.GetNetworkSettings(ctx, tenant)
+}
+
+func (s *Service) UpdateNetwork(ctx context.Context, tenant tenancy.TenantContext, input UpdateNetworkSettings) (NetworkSettings, error) {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+	normalized, err := NormalizeNetworkSettings(input)
+	if err != nil || !tenant.Valid() {
+		return NetworkSettings{}, ErrInvalidInput
+	}
+	return s.store.PutNetworkSettings(ctx, tenant, normalized)
 }
 
 type Service struct {
-	store store
+	store       store
+	platformURL string
 }
 
-func NewService(store store) *Service {
-	return &Service{store: store}
+func NewService(store store, platformURL string) *Service {
+	return &Service{store: store, platformURL: platformURL}
 }
 
-func (s *Service) Get(ctx context.Context) (PlatformSettings, error) {
+func (s *Service) PlatformURL(ctx context.Context) (*string, error) {
+	return &s.platformURL, nil
+}
+
+func (s *Service) GetSite(ctx context.Context, tenant tenancy.TenantContext) (SiteSettings, error) {
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	storedURL, err := s.store.GetPlatformURL(ctx)
-	if err != nil {
-		return PlatformSettings{}, err
+	if !tenant.Valid() {
+		return SiteSettings{}, ErrInvalidInput
 	}
-	if storedURL == nil {
-		return PlatformSettings{}, nil
-	}
-
-	platformURL, err := NormalizePlatformURL(*storedURL)
-	if err != nil {
-		return PlatformSettings{}, fmt.Errorf("invalid stored platform_url: %w", err)
-	}
-	if platformURL != *storedURL {
-		return PlatformSettings{}, fmt.Errorf("invalid stored platform_url: value is not canonical")
-	}
-	return PlatformSettings{PlatformURL: &platformURL}, nil
+	return s.store.GetSiteSettings(ctx, tenant)
 }
 
-func (s *Service) Update(ctx context.Context, input UpdatePlatformSettings) (PlatformSettings, error) {
+func (s *Service) UpdateSite(ctx context.Context, tenant tenancy.TenantContext, input UpdateSiteSettings) (SiteSettings, error) {
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
-	platformURL, err := NormalizePlatformURL(input.PlatformURL)
+	normalized, err := NormalizeSiteSettings(input)
 	if err != nil {
-		return PlatformSettings{}, err
+		return SiteSettings{}, err
 	}
-	if err := s.store.PutPlatformURL(ctx, platformURL); err != nil {
-		return PlatformSettings{}, err
+	if !tenant.Valid() {
+		return SiteSettings{}, ErrInvalidInput
 	}
-	return PlatformSettings{PlatformURL: &platformURL}, nil
+	return s.store.PutSiteSettings(ctx, tenant, normalized)
 }

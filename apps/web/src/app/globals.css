@@ -2,6 +2,9 @@
 @source '../';
 @source '../../../../packages/ui/src';
 @import '@alumnicommons/design-tokens/tokens.css';
+@import '@uppy/core/css/style.min.css';
+@import '@uppy/dashboard/css/style.min.css';
+@import '@uppy/image-editor/css/style.min.css';
 
 @theme {
   --font-sans: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;
@@ -68,4 +71,35 @@ body {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Keep the shared asset picker focused; Uppy owns editing, not page layout. */
+.asset-picker-dashboard .uppy-Dashboard-inner {
+  border: 1px dashed var(--border-strong, #c3c4c7);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.asset-picker-dashboard .uppy-Dashboard-AddFiles {
+  border: 0;
+}
+
+.asset-picker-dashboard .uppy-Dashboard-AddFiles-title {
+  color: #1d2327;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.asset-picker-dashboard .uppy-Dashboard-browse {
+  color: var(--teal-700, #2271b1);
+  font-weight: 600;
+}
+
+.asset-picker-dashboard .uppy-Dashboard-note {
+  color: #646970;
+  font-size: 12px;
+}
+
+.asset-picker-dashboard--active .uppy-Dashboard-inner {
+  border-style: solid;
 }

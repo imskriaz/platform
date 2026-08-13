@@ -17,6 +17,7 @@ WHERE role.scope_type = $1
   AND role.network_id IS NOT DISTINCT FROM NULLIF($2::TEXT, '')::BIGINT
   AND role.site_id IS NOT DISTINCT FROM NULLIF($3::TEXT, '')::BIGINT
   AND role.role_key = $4
+  AND role.definition_state = 'inherit'
   AND NOT EXISTS (
       SELECT 1 FROM role_capabilities WHERE role_id = role.id
   )

@@ -131,7 +131,12 @@ func (r *Resolver) resolveDatabase(ctx context.Context, origin string) (RouteInd
 	}
 	index := RouteIndex{Routes: make([]TenantContext, 0, len(rows))}
 	for _, row := range rows {
-		tenant, tenantErr := tenantFromResolution(row, origin)
+		tenant, tenantErr := tenantFromResolution(siteResolution{
+			URL: row.Url, Origin: row.Origin, PathPrefix: row.PathPrefix,
+			NetworkID: row.NetworkID, SiteID: row.SiteID,
+			NetworkName: row.NetworkName, SiteName: row.SiteName,
+			SiteSurface: row.SiteSurface, IconURL: row.IconUrl,
+		}, origin)
 		if tenantErr != nil {
 			return RouteIndex{}, tenantErr
 		}
@@ -153,19 +158,33 @@ func (r *Resolver) resolveExactDatabase(ctx context.Context, origin, requestPath
 		}
 		return TenantContext{}, fmt.Errorf("%w: %v", ErrDatabaseUnavailable, err)
 	}
-	return tenantFromResolution(row, origin)
+	return tenantFromResolution(siteResolution{
+		URL: row.Url, Origin: row.Origin, PathPrefix: row.PathPrefix,
+		NetworkID: row.NetworkID, SiteID: row.SiteID,
+		NetworkName: row.NetworkName, SiteName: row.SiteName,
+		SiteSurface: row.SiteSurface, IconURL: row.IconUrl,
+	}, origin)
 }
 
-func tenantFromResolution(row dbgen.ActiveSiteResolution, origin string) (TenantContext, error) {
-	stored, err := ParseAbsoluteSiteURL(row.Url)
-	if err != nil || stored.URL != row.Url || stored.Origin != row.Origin ||
+type siteResolution struct {
+	URL, Origin, PathPrefix, NetworkID, SiteID, NetworkName, SiteName, SiteSurface, IconURL string
+}
+
+func tenantFromResolution(row siteResolution, origin string) (TenantContext, error) {
+	stored, err := ParseAbsoluteSiteURL(row.URL)
+	if err != nil || stored.URL != row.URL || stored.Origin != row.Origin ||
 		stored.PathPrefix != row.PathPrefix || stored.Origin != origin {
 		return TenantContext{}, ErrDatabaseUnavailable
+	}
+	var iconURL *string
+	if row.IconURL != "" {
+		iconURL = &row.IconURL
 	}
 	return TenantContext{
 		NetworkID: row.NetworkID, NetworkName: row.NetworkName,
 		SiteID: row.SiteID, SiteName: row.SiteName,
-		URL: row.Url, Origin: row.Origin, PathPrefix: row.PathPrefix,
+		SiteIconURL: iconURL,
+		URL:         row.URL, Origin: row.Origin, PathPrefix: row.PathPrefix,
 		Scope: "site", Surface: SiteSurface(row.SiteSurface),
 	}, nil
 }

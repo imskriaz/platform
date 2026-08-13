@@ -469,13 +469,14 @@ export function apiLaunchEnvironment(environment, profile) {
   };
 }
 
-function apiProcessIdentity(env, profile, fingerprint) {
+export function apiProcessIdentity(env, profile, fingerprint) {
   const configurationHash = createHash('sha256')
     .update(JSON.stringify([
       env.API_HOST,
       env.API_PORT,
       env.DATABASE_URL,
       env.VALKEY_URL,
+      env.PLATFORM_URL,
       env.AUTH_OTP_DEV_ECHO,
       env.AUTH_OTP_PEPPER,
       env.OTEL_EXPORTER_OTLP_ENDPOINT,

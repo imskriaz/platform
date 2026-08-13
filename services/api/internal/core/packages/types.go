@@ -97,4 +97,5 @@ type Actor struct {
 	NetworkID     string
 	PlatformAdmin bool
 	NetworkAdmin  bool
+	SiteAdmin     bool
 }

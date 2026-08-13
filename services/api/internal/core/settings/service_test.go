@@ -2,61 +2,38 @@ package settings
 
 import (
 	"context"
-	"errors"
-	"testing"
+
+	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 )
 
 type memoryStore struct {
-	platformURL *string
 	getErr      error
 	putErr      error
 }
 
-func (s *memoryStore) GetPlatformURL(context.Context) (*string, error) {
-	return s.platformURL, s.getErr
+func (s *memoryStore) GetNetworkSettings(context.Context, tenancy.TenantContext) (NetworkSettings, error) {
+	return NetworkSettings{NetworkName: "Example", Locale: "en", Timezone: "UTC"}, s.getErr
 }
 
-func (s *memoryStore) PutPlatformURL(_ context.Context, value string) error {
+func (s *memoryStore) PutNetworkSettings(_ context.Context, _ tenancy.TenantContext, input UpdateNetworkSettings) (NetworkSettings, error) {
 	if s.putErr != nil {
-		return s.putErr
+		return NetworkSettings{}, s.putErr
 	}
-	s.platformURL = &value
-	return nil
+	return NetworkSettings{NetworkName: input.NetworkName, Locale: input.Locale, Timezone: input.Timezone}, nil
 }
 
-func TestServiceUpdateNormalizesAndPersistsPlatformURL(t *testing.T) {
-	t.Parallel()
-	store := &memoryStore{}
-	service := NewService(store)
-
-	value, err := service.Update(context.Background(), UpdatePlatformSettings{
-		PlatformURL: "https://new.AlumniCommons.com/",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if value.PlatformURL == nil || *value.PlatformURL != "https://new.alumnicommons.com" {
-		t.Fatalf("unexpected response: %#v", value)
-	}
-	if store.platformURL == nil || *store.platformURL != "https://new.alumnicommons.com" {
-		t.Fatalf("unexpected stored value: %#v", store.platformURL)
-	}
+func (s *memoryStore) GetSiteSettings(context.Context, tenancy.TenantContext) (SiteSettings, error) {
+	return SiteSettings{}, s.getErr
 }
 
-func TestServiceGetRejectsInvalidStoredPlatformURL(t *testing.T) {
-	t.Parallel()
-	stored := "http://new.alumnicommons.com"
-	service := NewService(&memoryStore{platformURL: &stored})
-	if _, err := service.Get(context.Background()); err == nil {
-		t.Fatal("expected invalid stored URL to fail closed")
+func (s *memoryStore) PutSiteSettings(_ context.Context, _ tenancy.TenantContext, input UpdateSiteSettings) (SiteSettings, error) {
+	if s.putErr != nil {
+		return SiteSettings{}, s.putErr
 	}
-}
-
-func TestServiceDoesNotHideStoreFailure(t *testing.T) {
-	t.Parallel()
-	want := errors.New("database unavailable")
-	service := NewService(&memoryStore{getErr: want})
-	if _, err := service.Get(context.Background()); !errors.Is(err, want) {
-		t.Fatalf("Get error = %v, want %v", err, want)
-	}
+	return SiteSettings{
+		SiteTitle: input.SiteTitle, Tagline: input.Tagline,
+		AdministrationEmail: input.AdministrationEmail, Locale: input.Locale,
+		Timezone: input.Timezone, DateFormat: input.DateFormat,
+		IconAssetID: input.IconAssetID,
+	}, nil
 }

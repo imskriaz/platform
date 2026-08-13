@@ -8,6 +8,7 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
 	"github.com/alumnicommons/platform/services/api/internal/core/database"
 	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
+	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/alumnicommons/platform/services/api/internal/core/settings"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
@@ -15,30 +16,44 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-func Register(app *fiber.App, repository *Repository, databaseService *database.Service, settingsService *settings.Service) {
+func Register(app *fiber.App, repository *Repository, databaseService *database.Service, settingsService *settings.Service, roleService *roles.Service) {
 	app.Get("/api/v1/admin/environment", auth.RequireAuthenticated, func(c fiber.Ctx) error {
 		user, _ := auth.UserFromContext(c)
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
-		platformSettings, err := settingsService.Get(c.Context())
+		configuredPlatformURL, err := settingsService.PlatformURL(c.Context())
 		if err != nil {
 			return result(c, nil, err)
 		}
-		platformSite := platformSettings.PlatformURL != nil && *platformSettings.PlatformURL == tenant.URL
+		siteSettings, err := settingsService.GetSite(c.Context(), tenant)
+		if err != nil {
+			return result(c, nil, err)
+		}
+		platformSite := configuredPlatformURL != nil && *configuredPlatformURL == tenant.URL
+		siteAdmin, err := roleService.IsSiteAdministrator(c.Context(), roles.Actor{UserID: user.ID, NetworkID: tenant.NetworkID, PlatformAdmin: user.PlatformAdmin, NetworkAdmin: user.NetworkRole == "administrator"}, roles.Scope{ScopeType: roles.ScopeSite, NetworkID: tenant.NetworkID, SiteID: tenant.SiteID})
+		if err != nil {
+			return result(c, nil, err)
+		}
 		var platformURL *string
-		if user.PlatformAdmin && platformSite {
-			platformURL = platformSettings.PlatformURL
+		// Platform administrators need the canonical Platform Site while working
+		// on any authorized Site so the shared My Networks toolbar can place its
+		// Platform Admin child under the one owning Network. The value remains
+		// absent for every lower-authority principal.
+		if user.PlatformAdmin {
+			platformURL = configuredPlatformURL
 		}
 		return c.JSON(fiber.Map{
-			"user": user,
-			"network_id": tenant.NetworkID,
-			"network_name": tenant.NetworkName,
-			"site_id": tenant.SiteID,
-			"site_name": tenant.SiteName,
-			"site_url": tenant.URL,
-			"platform_url": platformURL,
+			"user":           user,
+			"network_id":     tenant.NetworkID,
+			"network_name":   tenant.NetworkName,
+			"site_id":        tenant.SiteID,
+			"site_name":      tenant.SiteName,
+			"site_url":       tenant.URL,
+			"site_icon_url":  siteSettings.IconURL,
+			"platform_url":   platformURL,
 			"platform_admin": user.PlatformAdmin,
-			"network_admin": user.PlatformAdmin || user.NetworkRole == "administrator",
-			"platform_site": user.PlatformAdmin && platformSite,
+			"network_admin":  user.PlatformAdmin || user.NetworkRole == "administrator",
+			"site_admin":     siteAdmin,
+			"platform_site":  user.PlatformAdmin && platformSite,
 		})
 	})
 	platform := app.Group("/api/v1/admin/platform", auth.RequirePlatformAdmin)
@@ -88,22 +103,49 @@ func Register(app *fiber.App, repository *Repository, databaseService *database.
 		}
 		return result(c, fiber.Map{"id": c.Params("siteId")}, repository.UpdateSite(c.Context(), platformTenant(c), c.Params("siteId"), input))
 	})
-	platform.Patch("/networks/:networkId/primary-site", func(c fiber.Ctx) error {
-		var input struct {
-			SiteID string `json:"site_id"`
+	platform.Delete("/sites/:siteId", func(c fiber.Ctx) error {
+		err := repository.DeleteSite(c.Context(), platformTenant(c), c.Params("siteId"), "")
+		if err != nil {
+			return result(c, Resource{}, err)
 		}
+		return c.SendStatus(fiber.StatusNoContent)
+	})
+	networkSites := app.Group("/api/v1/admin/network/sites", auth.RequireNetworkAdmin)
+	networkSites.Get("", func(c fiber.Ctx) error {
+		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		value, err := repository.NetworkSites(c.Context(), tenant, ListInput{
+			Limit: queryInt(c, "limit"), Offset: queryInt(c, "offset"), Search: c.Query("search"),
+		})
+		return result(c, value, err)
+	})
+	networkSites.Post("", func(c fiber.Ctx) error {
+		var input CreateNetworkSite
 		if httpinput.DecodeJSON(c.Body(), &input) != nil {
 			return badRequest(c)
 		}
-		if input.SiteID == "" {
+		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		value, err := repository.CreateNetworkSite(c.Context(), tenant, input)
+		if err != nil {
+			return result(c, value, err)
+		}
+		return c.Status(fiber.StatusCreated).JSON(value)
+	})
+	networkSites.Patch("/:siteId", func(c fiber.Ctx) error {
+		var input UpdateNetworkSite
+		if httpinput.DecodeJSON(c.Body(), &input) != nil {
 			return badRequest(c)
 		}
-		err := repository.SetPrimarySite(c.Context(), platformTenant(c), c.Params("networkId"), input.SiteID)
-		return result(c, fiber.Map{"network_id": c.Params("networkId"), "primary_site_id": input.SiteID}, err)
+		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		err := repository.UpdateNetworkSite(c.Context(), tenant, c.Params("siteId"), input)
+		return result(c, Resource{ID: c.Params("siteId")}, err)
 	})
-	platform.Delete("/networks/:networkId/primary-site", func(c fiber.Ctx) error {
-		err := repository.SetPrimarySite(c.Context(), platformTenant(c), c.Params("networkId"), "")
-		return result(c, fiber.Map{"network_id": c.Params("networkId")}, err)
+	networkSites.Delete("/:siteId", func(c fiber.Ctx) error {
+		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		err := repository.DeleteSite(c.Context(), tenant, c.Params("siteId"), tenant.NetworkID)
+		if err != nil {
+			return result(c, Resource{}, err)
+		}
+		return c.SendStatus(fiber.StatusNoContent)
 	})
 	platform.Get("/database", func(c fiber.Ctx) error {
 		value, err := databaseService.GetReport(c.Context(), platformTenant(c), database.Input{MigrationLimit: queryInt(c, "migration_limit"), MigrationOffset: queryInt(c, "migration_offset"), TableLimit: queryInt(c, "table_limit"), TableOffset: queryInt(c, "table_offset")})

@@ -149,23 +149,6 @@ WHERE (term_relationship.network_id, term_relationship.sort_order)
     IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.sort_order);
 
 INSERT INTO setting
-    (network_id, site_id, setting_key, value_kind, value_text)
-VALUES
-(NULL, NULL, 'platform_url', 'text', 'https://new.alumnicommons.com')
-ON CONFLICT (network_id, site_id, setting_key) DO UPDATE SET
-    value_kind = EXCLUDED.value_kind,
-    value_text = EXCLUDED.value_text,
-    value_integer = NULL,
-    value_decimal = NULL,
-    value_boolean = NULL,
-    value_timestamp = NULL,
-    value_json = NULL,
-    updated_at = NOW()
-WHERE (setting.value_kind, setting.value_text, setting.value_integer, setting.value_decimal,
-       setting.value_boolean, setting.value_timestamp, setting.value_json)
-    IS DISTINCT FROM (EXCLUDED.value_kind, EXCLUDED.value_text, NULL, NULL, NULL, NULL, NULL);
-
-INSERT INTO setting
     (network_id, site_id, setting_key, value_kind, value_boolean)
 VALUES
 (1, NULL, 'users.directory_enabled', 'boolean', TRUE),

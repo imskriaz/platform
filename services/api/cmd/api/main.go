@@ -34,11 +34,21 @@ import (
 
 func main() {
 	ctx := context.Background()
+	platformURL, err := configuredPlatformURL(os.Getenv("PLATFORM_URL"))
+	if err != nil {
+		log.Fatalf("configure Platform URL: %v", err)
+	}
 	pool, err := openDatabase(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatalf("connect database: %v", err)
 	}
 	defer pool.Close()
+	validationCtx, cancelValidation := context.WithTimeout(ctx, 3*time.Second)
+	err = validatePlatformSite(validationCtx, pool, platformURL)
+	cancelValidation()
+	if err != nil {
+		log.Fatalf("validate Platform URL: %v", err)
+	}
 	tenantResolver, closeTenantCache := openTenantResolver(ctx, pool, os.Getenv("VALKEY_URL"))
 	defer closeTenantCache()
 	shutdownTelemetry, err := observability.Init(ctx, "alumnicommons-api")
@@ -76,7 +86,7 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ready"})
 	})
 	app.Use(tenancy.Middleware(tenantResolver))
-	settingsService := settings.NewService(settings.NewRepository(pool))
+	settingsService := settings.NewService(settings.NewRepository(pool, tenantResolver), platformURL)
 	authService, err := auth.NewService(
 		pool,
 		tenantResolver,
@@ -110,12 +120,13 @@ func main() {
 	users.Register(app, users.NewRepository(pool), roleService)
 	networks.Register(app, networks.NewRepository(pool))
 	fields.Register(app, fields.NewRepository(pool))
-	post.Register(app, post.NewRepository(pool))
+	postRepository := post.NewRepository(pool)
+	post.Register(app, postRepository, post.NewService(postRepository, roleService))
 	assets.Register(app, assetService, roleService)
-	corepackages.Register(app, packageService, packageCatalog)
+	corepackages.Register(app, packageService, packageCatalog, roleService, settingsService)
 	roles.Register(app, roleService, settingsService)
-	settings.Register(app, settingsService)
-	admin.Register(app, admin.NewRepository(pool, tenantResolver), database.NewService(pool), settingsService)
+	settings.Register(app, settingsService, roleService)
+	admin.Register(app, admin.NewRepository(pool, tenantResolver, platformURL), database.NewService(pool), settingsService, roleService)
 
 	host := os.Getenv("API_HOST")
 	if host == "" {
@@ -139,6 +150,50 @@ func main() {
 		defer cancel()
 		_ = app.ShutdownWithContext(shutdownCtx)
 	}
+}
+
+func configuredPlatformURL(raw string) (string, error) {
+	if raw == "" {
+		return "", errors.New("PLATFORM_URL is required")
+	}
+	canonical, err := settings.NormalizePlatformURL(raw)
+	if err != nil {
+		return "", errors.New("PLATFORM_URL must be a valid root Site URL")
+	}
+	if canonical != raw {
+		return "", errors.New("PLATFORM_URL must be canonical")
+	}
+	return canonical, nil
+}
+
+func validatePlatformSite(ctx context.Context, pool *pgxpool.Pool, platformURL string) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := tenancy.SetTransactionContext(ctx, tx, tenancy.TenantContext{}, true); err != nil {
+		return err
+	}
+	var valid bool
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM sites
+			JOIN networks ON networks.id = sites.network_id
+			WHERE sites.url = $1
+			  AND sites.is_primary
+			  AND site_url_path_prefix(sites.url) = '/'
+			  AND sites.status = 'active'
+			  AND networks.status = 'active'
+		)`, platformURL).Scan(&valid)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		return errors.New("PLATFORM_URL must identify an active root Site in an active Network")
+	}
+	return tx.Commit(ctx)
 }
 
 func openTenantResolver(

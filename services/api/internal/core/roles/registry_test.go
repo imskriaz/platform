@@ -9,7 +9,8 @@ func TestRegistryAcceptsModuleCapabilityContribution(t *testing.T) {
 		Capabilities: []CapabilityDefinition{{
 			Key: "forms.submissions", GroupKey: "forms.forms", Name: "Submissions",
 			Description: "Manage form submissions.", Scopes: []ScopeType{ScopeNetwork, ScopeSite},
-			Defaults: map[RoleKey][]Action{RoleUser: {ActionWrite}},
+			Actions:  actions("view", "manage"),
+			Defaults: map[RoleKey][]Action{RoleUser: {Action("manage")}},
 		}},
 	})
 	if err != nil {
@@ -37,7 +38,8 @@ func TestRegistryRejectsDuplicateAndReservedDefaults(t *testing.T) {
 		Capabilities: []CapabilityDefinition{{
 			Key: "bad-module.manage", GroupKey: "bad-module.group", Name: "Bad",
 			Description: "Bad defaults.", Scopes: []ScopeType{ScopeSite},
-			Defaults: map[RoleKey][]Action{RoleAdmin: {ActionRead}},
+			Actions:  actions("view"),
+			Defaults: map[RoleKey][]Action{RoleAdmin: {Action("view")}},
 		}},
 	})
 	if err == nil {

@@ -31,7 +31,7 @@ func TestModuleRoutesAreRegisteredOnceAndGatedByEffectiveActivation(t *testing.T
 		})
 		return c.Next()
 	})
-	Register(app, service, catalog)
+	Register(app, service, catalog, nil, nil)
 
 	response, err := app.Test(httptest.NewRequest("GET", "/api/v1/modules/sample/ping", nil))
 	if err != nil {
@@ -74,7 +74,7 @@ func TestModuleGateRequiresEffectiveDependencyClosure(t *testing.T) {
 		})
 		return c.Next()
 	})
-	Register(app, service, catalog)
+	Register(app, service, catalog, nil, nil)
 	response, err := app.Test(httptest.NewRequest("GET", "/api/v1/modules/sample/ping", nil))
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,7 @@ func TestPackageAdminRoutesRequireAuthenticationAndValidateFilters(t *testing.T)
 		}
 		return c.Next()
 	})
-	Register(app, service, catalog)
+	Register(app, service, catalog, nil, nil)
 
 	request := httptest.NewRequest("GET", "/api/v1/admin/packages?scope_type=site", nil)
 	response, err := app.Test(request)

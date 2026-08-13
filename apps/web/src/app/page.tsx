@@ -1,7 +1,7 @@
 'use client';
 
 import { SiteLink as Link } from '@/components/SitePathProvider';
-import { ArrowRight, LogOut, Users } from 'lucide-react';
+import { ArrowRight, Users } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   RemoteDataContainer,
 } from '@alumnicommons/ui';
 import { useApiInfo, useAuthSession, useLogout, usePosts } from '@alumnicommons/api-client';
+import { PublicSiteHeader } from '@/components/PublicSiteChrome';
 
 export default function HomePage() {
   const info = useApiInfo();
@@ -56,37 +57,15 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2 font-bold text-slate-950">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-600 text-xs font-bold text-white">{initials(siteName)}</span>
-            <span className="hidden sm:inline">{siteName}</span>
-          </Link>
-          <nav className="ml-2 hidden items-center gap-1 md:flex" aria-label="Site navigation">
-            <Link href="/directory" className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">Members</Link>
-            <Link href="/content" className="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">Content</Link>
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            {user ? (
-              <>
-                <span className="flex items-center gap-2">
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-teal-600 text-xs font-bold text-white">
-                    {initials(user.display_name)}
-                  </span>
-                  <span className="hidden text-xs font-semibold text-slate-700 sm:inline">{user.display_name}</span>
-                </span>
-                <Button variant="outline" size="sm" onClick={() => logout.mutate()} disabled={logout.isPending}>
-                  <LogOut size={14} className="mr-1.5" />Sign out
-                </Button>
-              </>
-            ) : (
-              <Button asChild size="sm">
-                <Link href="/login">Sign in</Link>
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
+      <PublicSiteHeader
+        activePath="/"
+        networkName={networkName}
+        siteName={siteName}
+        surface="member"
+        userDisplayName={user?.display_name}
+        logoutPending={logout.isPending}
+        onLogout={() => logout.mutate()}
+      />
 
       {logout.error && (
         <p
@@ -110,7 +89,12 @@ export default function HomePage() {
                 <Users size={14} className="mr-1.5" />Browse the directory
               </Link>
             </Button>
-            <Button asChild size="sm" variant="outline" className="border-teal-300/40 text-teal-50 hover:bg-teal-900/40">
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="border-teal-300/50 bg-transparent text-white hover:bg-teal-900/50 hover:text-white"
+            >
               <Link href="/content">
                 Network content<ArrowRight size={14} className="ml-1.5" />
               </Link>
@@ -183,33 +167,15 @@ function WebsiteHome({
 }) {
   return (
     <div className="min-h-screen bg-white text-slate-950">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex min-h-20 max-w-7xl items-center gap-5 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-md bg-teal-700 text-xs font-bold text-white">
-              AC
-            </span>
-            <span>
-              <strong className="block text-sm">{siteName}</strong>
-              <span className="block text-[11px] text-slate-500">{networkName}</span>
-            </span>
-          </Link>
-          <nav className="ml-auto hidden items-center gap-1 md:flex" aria-label="Public website navigation">
-            <Link href="/" className="border-b-2 border-teal-700 px-3 py-7 text-xs font-semibold text-teal-800">Home</Link>
-            <Link href="/content" className="px-3 py-7 text-xs font-semibold text-slate-600 hover:text-teal-800">News &amp; stories</Link>
-            <Link href="/directory" className="px-3 py-7 text-xs font-semibold text-slate-600 hover:text-teal-800">Directory</Link>
-          </nav>
-          {userDisplayName ? (
-            <Button variant="outline" size="sm" onClick={onLogout} disabled={logoutPending}>
-              Sign out
-            </Button>
-          ) : (
-            <Button asChild size="sm">
-              <Link href="/login">Member sign in</Link>
-            </Button>
-          )}
-        </div>
-      </header>
+      <PublicSiteHeader
+        activePath="/"
+        networkName={networkName}
+        siteName={siteName}
+        surface="website"
+        userDisplayName={userDisplayName}
+        logoutPending={logoutPending}
+        onLogout={onLogout}
+      />
 
       <main>
         <section className="border-b border-slate-200 bg-slate-50">
@@ -293,15 +259,6 @@ function WebsiteHome({
       </footer>
     </div>
   );
-}
-
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('') || '?';
 }
 
 function formatDate(value: string): string {

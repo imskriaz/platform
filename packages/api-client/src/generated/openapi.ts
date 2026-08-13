@@ -189,8 +189,42 @@ export interface paths {
         };
         get: operations["listPosts"];
         put?: never;
-        post: operations["createPost"];
+        post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminPosts"];
+        put?: never;
+        post: operations["createAdminPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminPost"];
+        put: operations["updateAdminPost"];
+        post?: never;
+        delete: operations["deleteAdminPost"];
         options?: never;
         head?: never;
         patch?: never;
@@ -212,6 +246,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/site/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSiteSettings"];
+        put: operations["updateSiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetworkSettings"];
+        put: operations["updateNetworkSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/roles": {
         parameters: {
             query?: never;
@@ -222,6 +288,39 @@ export interface paths {
         /** @description Returns visible roles at the selected administration scope. Reserved Platform and Network authority is never exposed. */
         get: operations["listAdminRoles"];
         put?: never;
+        post: operations["createAdminRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/roles/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bulkDeleteAdminRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/roles/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Assigns one visible signed-in role to 1-100 active Network members at the current Network or Site scope. */
+        put: operations["bulkAssignAdminRole"];
         post?: never;
         delete?: never;
         options?: never;
@@ -308,7 +407,7 @@ export interface paths {
         get: operations["getAdminRole"];
         put: operations["updateAdminRole"];
         post?: never;
-        delete?: never;
+        delete: operations["deleteAdminRole"];
         options?: never;
         head?: never;
         patch?: never;
@@ -380,22 +479,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/platform/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPlatformSettings"];
-        put: operations["updatePlatformSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/platform/networks": {
         parameters: {
             query?: never;
@@ -410,24 +493,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/admin/platform/networks/{networkId}/primary-site": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                networkId: components["parameters"]["NetworkId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["clearNetworkPrimarySite"];
-        options?: never;
-        head?: never;
-        patch: operations["setNetworkPrimarySite"];
         trace?: never;
     };
     "/admin/platform/sites": {
@@ -458,10 +523,49 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Deletes a non-root Site. The root Site of a Network cannot be deleted. */
+        delete: operations["deletePlatformSite"];
         options?: never;
         head?: never;
         patch: operations["updatePlatformSite"];
+        trace?: never;
+    };
+    "/admin/network/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns only Sites in the Network resolved from the request URL. */
+        get: operations["listNetworkSites"];
+        put?: never;
+        /** @description Creates a Site in the Network resolved from the request URL. */
+        post: operations["createNetworkSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/sites/{siteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes a non-root Site only when it belongs to the Network resolved from the request URL. The root Site cannot be deleted. */
+        delete: operations["deleteNetworkSite"];
+        options?: never;
+        head?: never;
+        /** @description Updates a Site only when it belongs to the Network resolved from the request URL. */
+        patch: operations["updateNetworkSite"];
         trace?: never;
     };
     "/admin/platform/users": {
@@ -472,6 +576,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listPlatformUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/users/role-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists roles resolved for one selected Network or Site context. */
+        get: operations["listPlatformUserRoleOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -491,6 +612,85 @@ export interface paths {
         };
         get: operations["getPlatformUser"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Updates global identity fields. Platform authority itself is intentionally immutable through this contract. */
+        patch: operations["updatePlatformUser"];
+        trace?: never;
+    };
+    "/admin/platform/users/{userId}/memberships/{networkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updatePlatformUserMembership"];
+        trace?: never;
+    };
+    "/admin/platform/users/{userId}/memberships/{networkId}/member-slug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Generates a cryptographically random opaque member identifier. Replays with the same observed identifier return the first result. */
+        post: operations["regeneratePlatformUserMemberSlug"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/users/{userId}/memberships/{networkId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["assignPlatformUserNetworkRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/users/{userId}/memberships/{networkId}/sites/{siteId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["assignPlatformUserSiteRole"];
         post?: never;
         delete?: never;
         options?: never;
@@ -517,7 +717,9 @@ export interface paths {
     };
     "/admin/network/users/{userId}": {
         parameters: {
-            query?: never;
+            query?: {
+                scope_type?: "network" | "site";
+            };
             header?: never;
             path: {
                 userId: components["parameters"]["UserId"];
@@ -527,6 +729,100 @@ export interface paths {
         /** @description Returns one membership only when it belongs to the Network resolved from the request domain. */
         get: operations["getNetworkAdminUser"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Updates only the membership in the Network resolved from the request URL. */
+        patch: operations["updateNetworkUserMembership"];
+        trace?: never;
+    };
+    "/admin/network/users/{userId}/member-slug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["regenerateNetworkUserMemberSlug"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/users/{userId}/sites/{siteId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Assigns a Site role only for a real Site in the current Network. */
+        put: operations["assignNetworkUserSiteRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Projects current-Network memberships with roles resolved only for the Site derived from the request URL. */
+        get: operations["listSiteAdminUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        /** @description Returns the current-Network identity projected only at the Site derived from the request URL. */
+        get: operations["getSiteAdminUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/users/{userId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Assigns a role only for the Site derived from the request URL. */
+        put: operations["assignSiteAdminUserRole"];
         post?: never;
         delete?: never;
         options?: never;
@@ -597,6 +893,7 @@ export interface components {
             network_name: string;
             site_id: string;
             site_name: string;
+            site_icon_url: string | null;
             user_id?: string;
             /** Format: uri */
             url: string;
@@ -692,6 +989,15 @@ export interface components {
             primary_site_name?: string;
             /** Format: uri */
             url?: string;
+            can_administer: boolean;
+            sites: components["schemas"]["NetworkAccessSite"][];
+        };
+        NetworkAccessSite: {
+            id: string;
+            name: string;
+            /** Format: uri */
+            url: string;
+            icon_url?: string;
         };
         NetworkAccessPage: {
             items: components["schemas"]["NetworkAccess"][];
@@ -724,6 +1030,7 @@ export interface components {
             id: string;
             network_id: string;
             site_id: string;
+            author_user_id: string;
             post_type: string;
             title: string;
             slug: string;
@@ -736,17 +1043,48 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            revision: string;
         };
         PostPage: {
             items: components["schemas"]["Post"][];
             page: components["schemas"]["PageInfo"];
         };
-        CreatePost: {
+        PublishedPost: {
+            id: string;
             post_type: string;
             title: string;
             slug: string;
             excerpt?: string;
             body_markdown: string;
+            /** @constant */
+            status: "published";
+            /** Format: date-time */
+            published_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PublishedPostPage: {
+            items: components["schemas"]["PublishedPost"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        CreatePost: {
+            /** @enum {string} */
+            post_type: "post" | "page";
+            title: string;
+            slug: string;
+            excerpt?: string;
+            body_markdown: string;
+        };
+        UpdatePost: {
+            revision: string;
+            title: string;
+            slug: string;
+            excerpt?: string;
+            body_markdown: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
         };
         PackageKey: string;
         /** @enum {string} */
@@ -811,11 +1149,8 @@ export interface components {
             desired_state: components["schemas"]["PackageDesiredState"];
             revision: string;
         };
-        /**
-         * @description Platform and Network authority roles are intentionally absent from the management contract.
-         * @enum {string}
-         */
-        RoleKey: "admin" | "user" | "guest";
+        /** @description Platform and Network authority roles are intentionally absent from the management contract. */
+        RoleKey: string;
         /** @enum {string} */
         AssetKind: "image" | "file";
         /**
@@ -873,17 +1208,17 @@ export interface components {
             /** @enum {string} */
             inherited_source: "core" | "platform" | "network" | "reserved";
         };
-        RoleCapabilityActions: {
-            read: components["schemas"]["RolePermissionState"];
-            write: components["schemas"]["RolePermissionState"];
-            edit: components["schemas"]["RolePermissionState"];
-            delete: components["schemas"]["RolePermissionState"];
+        RoleCapabilityAction: {
+            key: string;
+            name: string;
+            description: string;
+            state: components["schemas"]["RolePermissionState"];
         };
         RoleCapability: {
             key: string;
             name: string;
             description: string;
-            actions: components["schemas"]["RoleCapabilityActions"];
+            actions: components["schemas"]["RoleCapabilityAction"][];
         };
         RoleCapabilityGroup: {
             key: string;
@@ -897,6 +1232,12 @@ export interface components {
             description: string;
             reserved: boolean;
             editable: boolean;
+            custom: boolean;
+            deletable: boolean;
+            default: boolean;
+            base_role_key: components["schemas"]["RoleKey"] | null;
+            /** Format: int64 */
+            assignment_count: number;
             capability_count: number;
             allowed_action_count: number;
             /** @enum {string} */
@@ -912,6 +1253,12 @@ export interface components {
             description: string;
             reserved: boolean;
             editable: boolean;
+            custom: boolean;
+            deletable: boolean;
+            default: boolean;
+            base_role_key: components["schemas"]["RoleKey"] | null;
+            /** Format: int64 */
+            assignment_count: number;
             capability_count: number;
             allowed_action_count: number;
             /** @enum {string} */
@@ -920,20 +1267,47 @@ export interface components {
             selected_scope: components["schemas"]["PackageScopeType"];
             groups: components["schemas"]["RoleCapabilityGroup"][];
         };
-        RoleActionOverrides: {
-            read: components["schemas"]["RoleOverrideState"];
-            write: components["schemas"]["RoleOverrideState"];
-            edit: components["schemas"]["RoleOverrideState"];
-            delete: components["schemas"]["RoleOverrideState"];
+        RoleActionUpdate: {
+            key: string;
+            state: components["schemas"]["RoleOverrideState"];
         };
         RoleCapabilityUpdate: {
             key: string;
-            actions: components["schemas"]["RoleActionOverrides"];
+            actions: components["schemas"]["RoleActionUpdate"][];
         };
         UpdateAdminRole: {
             scope_type: components["schemas"]["PackageScopeType"];
             revision: string;
+            name: string;
+            description: string;
+            base_role_key: components["schemas"]["RoleKey"] | null;
+            is_default: boolean;
             capabilities: components["schemas"]["RoleCapabilityUpdate"][];
+        };
+        CreateAdminRole: {
+            scope_type: components["schemas"]["PackageScopeType"];
+            key: components["schemas"]["RoleKey"];
+            name: string;
+            description: string;
+            base_role_key: components["schemas"]["RoleKey"];
+            is_default: boolean;
+        };
+        BulkDeleteAdminRoles: {
+            scope_type: components["schemas"]["PackageScopeType"];
+            role_keys: components["schemas"]["RoleKey"][];
+        };
+        BulkDeleteAdminRolesResult: {
+            deleted_role_keys: components["schemas"]["RoleKey"][];
+        };
+        BulkAssignAdminRole: {
+            /** @enum {string} */
+            scope_type: "network" | "site";
+            user_ids: string[];
+            role_key: components["schemas"]["RoleKey"];
+        };
+        BulkAssignAdminRoleResult: {
+            updated_user_ids: string[];
+            role_key: components["schemas"]["RoleKey"];
         };
         AdminEnvironment: {
             user: components["schemas"]["AuthUser"];
@@ -943,10 +1317,12 @@ export interface components {
             site_name: string;
             /** Format: uri */
             site_url: string;
+            site_icon_url: string | null;
             /** Format: uri */
             platform_url: string | null;
             platform_admin: boolean;
             network_admin: boolean;
+            site_admin: boolean;
             platform_site: boolean;
         };
         PlatformDashboard: {
@@ -959,19 +1335,34 @@ export interface components {
             /** Format: int64 */
             published_post_count: number;
         };
-        PlatformSettings: {
-            /**
-             * Format: uri
-             * @description Canonical Platform landing and navigation URL.
-             */
-            platform_url: string | null;
+        NetworkSettings: {
+            network_name: string;
+            locale: string;
+            timezone: string;
         };
-        UpdatePlatformSettings: {
-            /**
-             * Format: uri
-             * @description Root HTTPS URL; HTTP is accepted for localhost and non-global development IPs.
-             */
-            platform_url: string;
+        UpdateNetworkSettings: {
+            network_name: string;
+            locale: string;
+            timezone: string;
+        };
+        SiteSettings: {
+            site_title: string;
+            tagline: string;
+            administration_email: string;
+            locale: string;
+            timezone: string;
+            date_format: string;
+            icon_asset_id: string | null;
+            icon_url: string | null;
+        };
+        UpdateSiteSettings: {
+            site_title: string;
+            tagline: string;
+            administration_email: string;
+            locale: string;
+            timezone: string;
+            date_format: string;
+            icon_asset_id: string | null;
         };
         PageInfo: {
             limit: number;
@@ -1005,9 +1396,17 @@ export interface components {
             name: string;
             /** Format: uri */
             url: string;
+            url_aliases: string[];
             primary: boolean;
-            status: string;
-            default_locale: string;
+            /** @enum {string} */
+            status: "active" | "inactive" | "archived";
+            tagline: string;
+            administration_email: string;
+            locale: string;
+            timezone: string;
+            date_format: string;
+            icon_asset_id: string | null;
+            icon_url: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1020,6 +1419,26 @@ export interface components {
         PlatformSitePage: {
             items: components["schemas"]["PlatformSite"][];
             page: components["schemas"]["PageInfo"];
+        };
+        SiteConfiguration: {
+            name: string;
+            /** @description Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API. */
+            url: string;
+            url_aliases: string[];
+            tagline: string;
+            administration_email: string;
+            locale: string;
+            timezone: string;
+            date_format: string;
+            icon_asset_id: string | null;
+        };
+        CreateNetworkSite: components["schemas"]["SiteConfiguration"] & {
+            /** @enum {string} */
+            status: "active" | "inactive" | "archived";
+        };
+        UpdateNetworkSite: components["schemas"]["SiteConfiguration"] & {
+            /** @enum {string} */
+            status: "active" | "inactive" | "archived";
         };
         PlatformUserSummary: {
             id: string;
@@ -1038,12 +1457,20 @@ export interface components {
             network_id: string;
             network_name: string;
             member_slug: string;
-            /** @enum {string} */
-            role: "user" | "network_admin";
+            role: string;
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
             /** Format: date-time */
             joined_at: string;
+            role_editable: boolean;
+            sites: components["schemas"]["UserSiteAccess"][];
+        };
+        UserSiteAccess: {
+            site_id: string;
+            site_name: string;
+            /** Format: uri */
+            site_url: string;
+            role: string | null;
         };
         PlatformUser: {
             id: string;
@@ -1074,12 +1501,12 @@ export interface components {
             /** Format: email */
             email: string;
             member_slug: string;
-            /** @enum {string} */
-            role: "user" | "network_admin";
+            role: string;
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
             /** Format: date-time */
             joined_at: string;
+            role_editable: boolean;
         };
         NetworkAdminUser: {
             id: string;
@@ -1094,39 +1521,55 @@ export interface components {
             /** Format: date-time */
             email_verified_at: string | null;
             member_slug: string;
-            /** @enum {string} */
-            role: "user" | "network_admin";
+            role: string;
             /** @enum {string} */
             status: "active" | "inactive" | "blocked";
             /** Format: date-time */
             joined_at: string;
+            role_editable: boolean;
+            sites: components["schemas"]["UserSiteAccess"][];
         };
         NetworkAdminUserPage: {
             items: components["schemas"]["NetworkAdminUserSummary"][];
             page: components["schemas"]["PageInfo"];
         };
+        UpdatePlatformUser: {
+            display_name: string;
+            /** Format: email */
+            email: string;
+            phone: string | null;
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+            locale: string;
+            timezone: string;
+        };
+        UpdateUserMembership: {
+            /** @enum {string} */
+            status: "active" | "inactive" | "blocked";
+        };
+        RegenerateMemberSlug: {
+            expected_member_slug: string;
+        };
+        MemberSlugResult: {
+            member_slug: string;
+        };
+        AssignUserRole: {
+            role_key: components["schemas"]["RoleKey"];
+        };
         CreateNetwork: {
             name: string;
             default_locale: string;
             default_timezone: string;
+            root_site: components["schemas"]["SiteConfiguration"];
         };
-        CreateSite: {
+        CreateSite: components["schemas"]["SiteConfiguration"] & {
             network_id: string;
-            name: string;
-            /** @description Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API. */
-            url: string;
-            default_locale: string;
-            primary: boolean;
+            /** @enum {string} */
+            status: "active" | "inactive" | "archived";
         };
-        UpdateSite: {
-            name: string;
-            /** @description Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API. */
-            url: string;
-            status: string;
-            default_locale: string;
-        };
-        PrimarySite: {
-            site_id: string;
+        UpdateSite: components["schemas"]["SiteConfiguration"] & {
+            /** @enum {string} */
+            status: "active" | "inactive" | "archived";
         };
         Resource: {
             id: string;
@@ -1555,12 +1998,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PostPage"];
+                    "application/json": components["schemas"]["PublishedPostPage"];
                 };
             };
         };
     };
-    createPost: {
+    listAdminPosts: {
+        parameters: {
+            query: {
+                post_type: "post" | "page";
+                status?: "draft" | "published" | "archived";
+                search?: string;
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content visible to the current user for the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAdminPost: {
         parameters: {
             query?: never;
             header?: never;
@@ -1582,7 +2053,89 @@ export interface operations {
                     "application/json": components["schemas"]["Post"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAdminPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content detail visible to the current user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAdminPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePost"];
+            };
+        };
+        responses: {
+            /** @description Updated content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteAdminPost: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived content permanently deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getAdminEnvironment: {
@@ -1604,6 +2157,108 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    getSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description General settings for the Site resolved from the request URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSiteSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated Site settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getNetworkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description General defaults for the Network resolved from the request URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateNetworkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNetworkSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated Network settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listAdminRoles: {
@@ -1630,6 +2285,93 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAdminRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdminRole"];
+            };
+        };
+        responses: {
+            /** @description Created scoped custom role. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRole"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    bulkDeleteAdminRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteAdminRoles"];
+            };
+        };
+        responses: {
+            /** @description Roles deleted atomically. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteAdminRolesResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    bulkAssignAdminRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkAssignAdminRole"];
+            };
+        };
+        responses: {
+            /** @description Users assigned atomically. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignAdminRoleResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -1887,6 +2629,35 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    deleteAdminRole: {
+        parameters: {
+            query: {
+                /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
+                scope_type: components["parameters"]["PackageScopeType"];
+            };
+            header?: never;
+            path: {
+                roleKey: components["parameters"]["RoleKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listAdminPackages: {
         parameters: {
             query: {
@@ -2004,55 +2775,6 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
-    getPlatformSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current non-secret platform settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformSettings"];
-                };
-            };
-            403: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    updatePlatformSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePlatformSettings"];
-            };
-        };
-        responses: {
-            /** @description Platform settings replaced idempotently. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformSettings"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     listPlatformNetworks: {
         parameters: {
             query?: {
@@ -2097,58 +2819,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resource"];
-                };
-            };
-        };
-    };
-    clearNetworkPrimarySite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                networkId: components["parameters"]["NetworkId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Primary site cleared. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    setNetworkPrimarySite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                networkId: components["parameters"]["NetworkId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PrimarySite"];
-            };
-        };
-        responses: {
-            /** @description Primary site selected. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -2202,6 +2872,31 @@ export interface operations {
             };
         };
     };
+    deletePlatformSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Site deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     updatePlatformSite: {
         parameters: {
             query?: never;
@@ -2226,6 +2921,121 @@ export interface operations {
                     "application/json": components["schemas"]["Resource"];
                 };
             };
+        };
+    };
+    listNetworkSites: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                search?: components["parameters"]["Search"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded current-Network Site list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSitePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createNetworkSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNetworkSite"];
+            };
+        };
+        responses: {
+            /** @description Current-Network Site created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resource"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteNetworkSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current-Network Site deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateNetworkSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNetworkSite"];
+            };
+        };
+        responses: {
+            /** @description Current-Network Site updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resource"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listPlatformUsers: {
@@ -2255,6 +3065,34 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listPlatformUserRoleOptions: {
+        parameters: {
+            query: {
+                scope_type: "network" | "site";
+                network_id: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible roles in the selected assignment context. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRolePage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     getPlatformUser: {
         parameters: {
             query?: never;
@@ -2281,9 +3119,166 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    updatePlatformUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlatformUser"];
+            };
+        };
+        responses: {
+            /** @description Updated Platform user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformUser"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updatePlatformUserMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserMembership"];
+            };
+        };
+        responses: {
+            /** @description Membership updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resource"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    regeneratePlatformUserMemberSlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerateMemberSlug"];
+            };
+        };
+        responses: {
+            /** @description Current opaque member identifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberSlugResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    assignPlatformUserNetworkRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignUserRole"];
+            };
+        };
+        responses: {
+            /** @description Network-scoped role assigned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignAdminRoleResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    assignPlatformUserSiteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                networkId: components["parameters"]["NetworkId"];
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignUserRole"];
+            };
+        };
+        responses: {
+            /** @description Site-scoped role assigned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignAdminRoleResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listNetworkAdminUsers: {
         parameters: {
             query?: {
+                scope_type?: "network" | "site";
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
                 search?: components["parameters"]["Search"];
@@ -2310,7 +3305,9 @@ export interface operations {
     };
     getNetworkAdminUser: {
         parameters: {
-            query?: never;
+            query?: {
+                scope_type?: "network" | "site";
+            };
             header?: never;
             path: {
                 userId: components["parameters"]["UserId"];
@@ -2326,6 +3323,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NetworkAdminUser"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateNetworkUserMembership: {
+        parameters: {
+            query?: {
+                scope_type?: "network" | "site";
+            };
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserMembership"];
+            };
+        };
+        responses: {
+            /** @description Membership updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resource"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    regenerateNetworkUserMemberSlug: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerateMemberSlug"];
+            };
+        };
+        responses: {
+            /** @description Current opaque member identifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberSlugResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    assignNetworkUserSiteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                siteId: components["parameters"]["SiteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignUserRole"];
+            };
+        };
+        responses: {
+            /** @description Site-scoped role assigned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignAdminRoleResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listSiteAdminUsers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                search?: components["parameters"]["Search"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded Site administration user list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAdminUserPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getSiteAdminUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current-Site user access detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkAdminUser"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    assignSiteAdminUserRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignUserRole"];
+            };
+        };
+        responses: {
+            /** @description Current-Site role assigned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkAssignAdminRoleResult"];
                 };
             };
             400: components["responses"]["Error"];

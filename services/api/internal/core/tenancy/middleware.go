@@ -39,6 +39,7 @@ type TenantContext struct {
 	NetworkName string      `json:"network_name"`
 	SiteID      string      `json:"site_id"`
 	SiteName    string      `json:"site_name"`
+	SiteIconURL *string     `json:"site_icon_url"`
 	UserID      string      `json:"user_id,omitempty"`
 	URL         string      `json:"url"`
 	Origin      string      `json:"-"`

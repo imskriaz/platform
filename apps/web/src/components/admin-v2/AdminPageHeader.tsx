@@ -19,7 +19,7 @@ export function AdminPageHeader({
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-[22px] font-medium leading-7 text-[var(--text-primary)]">
+          <h1 className="text-[23px] font-medium leading-8 text-[var(--text-primary)]">
             {title}
           </h1>
           {action}

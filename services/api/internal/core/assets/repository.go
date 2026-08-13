@@ -18,6 +18,7 @@ type Actor struct {
 	UserID        string
 	PlatformAdmin bool
 	NetworkAdmin  bool
+	SiteAdmin     bool
 }
 
 type Repository struct{ pool *pgxpool.Pool }
@@ -250,6 +251,10 @@ func (repository *Repository) transaction(ctx context.Context, actor Actor, tena
 	if _, err := tx.Exec(ctx, `SELECT set_config('app.is_network_admin', $1, true)`, strconv.FormatBool(actor.NetworkAdmin)); err != nil {
 		_ = tx.Rollback(ctx)
 		return nil, fmt.Errorf("set asset authorization context: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.is_site_admin', $1, true)`, strconv.FormatBool(actor.SiteAdmin)); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, fmt.Errorf("set asset Site authorization context: %w", err)
 	}
 	return tx, nil
 }

@@ -8,24 +8,22 @@ import (
 	"testing"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
-	"github.com/alumnicommons/platform/services/api/internal/core/settings"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 )
 
 type platformURLStore struct{ value *string }
 
-func (store platformURLStore) GetPlatformURL(context.Context) (*string, error) {
+func (store platformURLStore) PlatformURL(context.Context) (*string, error) {
 	return store.value, nil
 }
-func (platformURLStore) PutPlatformURL(context.Context, string) error { return nil }
 
 func TestPlatformRoleScopeRequiresConfiguredPlatformSite(t *testing.T) {
 	configuredURL := "https://platform.example.test"
 	app := roleTestApp(auth.User{ID: "1", PlatformAdmin: true}, tenancy.TenantContext{
 		NetworkID: "1", SiteID: "11", URL: "https://another.example.test",
 	})
-	Register(app, nil, settings.NewService(platformURLStore{value: &configuredURL}))
+	Register(app, nil, platformURLStore{value: &configuredURL})
 	response, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/v1/admin/roles?scope_type=platform", nil))
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +72,61 @@ func TestAdministratorRoleCannotBeModified(t *testing.T) {
 	}
 	if response.StatusCode != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusForbidden)
+	}
+}
+
+func TestAssignedSiteAdministratorCanReachOnlySiteRoleManagement(t *testing.T) {
+	service, store := newTestService(t)
+	store.assignments["42"] = RoleAdmin
+	app := roleTestApp(auth.User{ID: "42"}, tenancy.TenantContext{
+		NetworkID: "1", SiteID: "11", URL: "https://site.example.test",
+	})
+	Register(app, service, nil)
+
+	siteResponse, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/v1/admin/roles?scope_type=site", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if siteResponse.StatusCode != http.StatusOK {
+		t.Fatalf("Site status = %d, want %d", siteResponse.StatusCode, http.StatusOK)
+	}
+
+	networkResponse, err := app.Test(httptest.NewRequest(http.MethodGet, "/api/v1/admin/roles?scope_type=network", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if networkResponse.StatusCode != http.StatusForbidden {
+		t.Fatalf("Network status = %d, want %d", networkResponse.StatusCode, http.StatusForbidden)
+	}
+}
+
+func TestScopeCapabilityMiddlewareUsesExactHostScope(t *testing.T) {
+	service, store := newTestService(t)
+	store.assignments["42"] = RoleAdmin
+	app := roleTestApp(auth.User{ID: "42"}, tenancy.TenantContext{
+		NetworkID: "1", SiteID: "11", URL: "https://site.example.test",
+	})
+	app.Get("/site", RequireScopeCapability(service, nil, ScopeSite, "core.posts", Action("publish")), func(c fiber.Ctx) error {
+		return c.SendStatus(http.StatusNoContent)
+	})
+	app.Get("/network", RequireScopeCapability(service, nil, ScopeNetwork, "core.packages", Action("manage")), func(c fiber.Ctx) error {
+		return c.SendStatus(http.StatusNoContent)
+	})
+
+	siteResponse, err := app.Test(httptest.NewRequest(http.MethodGet, "/site", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if siteResponse.StatusCode != http.StatusNoContent {
+		t.Fatalf("Site capability status = %d, want %d", siteResponse.StatusCode, http.StatusNoContent)
+	}
+
+	networkResponse, err := app.Test(httptest.NewRequest(http.MethodGet, "/network", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if networkResponse.StatusCode != http.StatusForbidden {
+		t.Fatalf("Network capability status = %d, want %d", networkResponse.StatusCode, http.StatusForbidden)
 	}
 }
 

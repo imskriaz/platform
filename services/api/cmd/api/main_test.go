@@ -35,3 +35,33 @@ func TestDatabasePoolConfigRequiresURL(t *testing.T) {
 		t.Fatal("empty DATABASE_URL was accepted")
 	}
 }
+
+func TestConfiguredPlatformURLRequiresCanonicalRootURL(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name  string
+		value string
+		want  string
+		valid bool
+	}{
+		{name: "public HTTPS", value: "https://platform.example.com", want: "https://platform.example.com", valid: true},
+		{name: "local HTTP", value: "http://localhost:3000", want: "http://localhost:3000", valid: true},
+		{name: "missing", value: ""},
+		{name: "normalizable slash", value: "https://platform.example.com/"},
+		{name: "normalizable host case", value: "https://Platform.Example.com"},
+		{name: "path", value: "https://platform.example.com/admin"},
+		{name: "public HTTP", value: "http://platform.example.com"},
+	} {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := configuredPlatformURL(test.value)
+			if (err == nil) != test.valid {
+				t.Fatalf("configuredPlatformURL(%q) error = %v, valid = %v", test.value, err, test.valid)
+			}
+			if got != test.want {
+				t.Fatalf("configuredPlatformURL(%q) = %q, want %q", test.value, got, test.want)
+			}
+		})
+	}
+}

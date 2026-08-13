@@ -28,6 +28,9 @@ export async function generateMetadata(): Promise<Metadata> {
     description: site
       ? `${site.site_name}, part of ${site.network_name}.`
       : 'Website temporarily unavailable.',
+    icons: site?.site_icon_url
+      ? { icon: site.site_icon_url, shortcut: site.site_icon_url }
+      : undefined,
   };
 }
 

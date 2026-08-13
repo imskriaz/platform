@@ -2,14 +2,16 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+  type CreateNetworkInput,
+  type CreateSiteInput,
   type PlatformNetwork,
   type PlatformSite,
   type UpdateSiteInput,
   useCreatePlatformNetwork,
   useCreatePlatformSite,
+  useDeletePlatformSite,
   usePlatformNetworks,
   usePlatformSites,
-  useSetNetworkPrimarySite,
   useUpdatePlatformSite,
 } from '@alumnicommons/api-client';
 import {
@@ -38,19 +40,22 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
+import {
+  initialSiteConfiguration,
+  SiteConfigurationFields,
+} from './SiteConfigurationFields';
 
-const initialNetworkInput = {
+const initialNetworkInput: CreateNetworkInput = {
   name: '',
   default_locale: 'en',
   default_timezone: 'UTC',
+  root_site: initialSiteConfiguration,
 };
 
-const initialSiteInput = {
+const initialSiteInput: CreateSiteInput = {
+  ...initialSiteConfiguration,
   network_id: '',
-  name: '',
-  url: '',
-  default_locale: 'en',
-  primary: false,
+  status: 'active',
 };
 
 function primarySiteAddress(value?: string): { domain: string; path: string } {
@@ -95,11 +100,9 @@ export function PlatformNetworksWorkspace() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [bulkAction, setBulkAction] = useState('');
   const [selectedNetworkIds, setSelectedNetworkIds] = useState<string[]>([]);
-  const [primaryNetwork, setPrimaryNetwork] = useState<PlatformNetwork>();
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
   const [notice, setNotice] = useState('');
   const createTriggerRef = useRef<HTMLButtonElement>(null);
-  const primaryTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -154,7 +157,7 @@ export function PlatformNetworksWorkspace() {
     <AdminWorkspace
       title="Networks"
       description="Manage network records and their primary sites."
-      help="Networks isolate users, Sites, content, and configuration. Select one primary Site for each Network; that Site is used by the toolbar Network switcher."
+      help="Networks isolate users, Sites, content, and configuration. Each Network is created with one permanent primary root Site used by the toolbar Network switcher."
       screenOptions={
         <PageSizeOption
           label="Networks per page"
@@ -216,6 +219,7 @@ export function PlatformNetworksWorkspace() {
         }}
       >
         <DialogContent
+          className="max-w-3xl"
           closeDisabled={createNetwork.isPending}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -239,12 +243,15 @@ export function PlatformNetworksWorkspace() {
             <DialogHeader>
               <DialogTitle>Create network</DialogTitle>
               <DialogDescription>
-                Add a Network and set its default timezone.
+                Configure the Network and its required root Site. Both are created together.
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid gap-4 sm:grid-cols-2">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)] sm:col-span-2">
+                Network configuration
+              </h3>
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Name
+                Network name
                 <Input
                   autoFocus
                   className="h-11 sm:h-10"
@@ -261,10 +268,27 @@ export function PlatformNetworksWorkspace() {
                 />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Timezone
+                Network language
                 <Input
                   className="h-11 sm:h-10"
                   disabled={createNetwork.isPending}
+                  maxLength={20}
+                  required
+                  value={networkInput.default_locale}
+                  onChange={(event) =>
+                    setNetworkInput((current) => ({
+                      ...current,
+                      default_locale: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                Network timezone
+                <Input
+                  className="h-11 sm:h-10"
+                  disabled={createNetwork.isPending}
+                  maxLength={64}
                   required
                   value={networkInput.default_timezone}
                   onChange={(event) =>
@@ -275,6 +299,18 @@ export function PlatformNetworksWorkspace() {
                   }
                 />
               </label>
+              <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Root Site</h3>
+                <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
+                  This active Site is the Network’s permanent root. It cannot be deleted. Its
+                  Site Icon represents the Network and is also the Site favicon.
+                </p>
+              </div>
+              <SiteConfigurationFields
+                disabled={createNetwork.isPending}
+                value={networkInput.root_site}
+                onChange={(root_site) => setNetworkInput((current) => ({ ...current, root_site }))}
+              />
               {createNetwork.error && (
                 <p
                   className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
@@ -305,18 +341,6 @@ export function PlatformNetworksWorkspace() {
           </form>
         </DialogContent>
       </Dialog>
-
-      {primaryNetwork && (
-        <PrimarySiteDialog
-          network={primaryNetwork}
-          triggerRef={primaryTriggerRef}
-          onClose={() => setPrimaryNetwork(undefined)}
-          onSaved={(message) => {
-            setNotice(message);
-            setPrimaryNetwork(undefined);
-          }}
-        />
-      )}
 
       {networks.isLoading ? (
         <LoadingState message="Loading networks…" />
@@ -378,31 +402,12 @@ export function PlatformNetworksWorkspace() {
                       </label>
                     </td>
                     <td className="px-2 py-2 align-middle">
-                      <button
-                        type="button"
-                        className="block break-words text-left font-semibold text-[var(--teal-700)] hover:underline"
-                        onClick={(event) => {
-                          primaryTriggerRef.current = event.currentTarget;
-                          setPrimaryNetwork(network);
-                        }}
-                      >
+                      <span className="block break-words font-semibold text-[var(--text-primary)]">
                         {network.name}
-                      </button>
+                      </span>
                       <div className="flex min-h-5 items-center gap-x-1 text-xs sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                        <button
-                          type="button"
-                          aria-label={`Change primary Site for ${network.name}`}
-                          className="text-[var(--teal-700)] hover:underline"
-                          onClick={(event) => {
-                            primaryTriggerRef.current = event.currentTarget;
-                            setPrimaryNetwork(network);
-                          }}
-                        >
-                          Change primary Site
-                        </button>
                         {network.primary_url ? (
                           <>
-                            <span aria-hidden="true">|</span>
                             <a
                               href={network.primary_url}
                               aria-label={`Visit ${network.name}`}
@@ -423,7 +428,7 @@ export function PlatformNetworksWorkspace() {
                           {address.domain}
                         </a>
                       ) : (
-                        <span className="text-[var(--text-muted)]">No primary Site</span>
+                        <span className="text-red-700">Root Site unavailable</span>
                       )}
                     </td>
                     <td className="hidden break-words px-2 py-2 align-middle lg:table-cell">
@@ -528,182 +533,6 @@ function NetworkTableColumns({
   );
 }
 
-function PrimarySiteDialog({
-  network,
-  triggerRef,
-  onClose,
-  onSaved,
-}: {
-  network: PlatformNetwork;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  onSaved: (message: string) => void;
-}) {
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [siteId, setSiteId] = useState(network.primary_site_id ?? '');
-  const [selectedSiteName, setSelectedSiteName] = useState(
-    network.primary_site_name ?? '',
-  );
-  const sites = usePlatformSites({
-    limit: 50,
-    offset: 0,
-    search,
-    networkId: network.id,
-  });
-  const setPrimarySite = useSetNetworkPrimarySite();
-
-  const activeSites = sites.data?.items.filter(
-    (site) => site.status === 'active' || site.id === network.primary_site_id,
-  );
-  const selectedSiteIsMissing =
-    siteId !== '' && !activeSites?.some((site) => site.id === siteId);
-  const dirty = siteId !== (network.primary_site_id ?? '');
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && !setPrimarySite.isPending && onClose()}>
-      <DialogContent
-        closeDisabled={setPrimarySite.isPending}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          triggerRef.current?.focus();
-        }}
-      >
-        <form
-          aria-busy={setPrimarySite.isPending}
-          className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!dirty || sites.isLoading || sites.error || setPrimarySite.isPending) {
-              return;
-            }
-            setPrimarySite.mutate(
-              { networkId: network.id, siteId: siteId || null },
-              { onSuccess: () => onSaved(`Primary Site updated for ${network.name}.`) },
-            );
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Change primary Site</DialogTitle>
-            <DialogDescription>
-              Choose the active member Site used for {network.name}.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="space-y-4">
-            <div
-              className="flex gap-2"
-              role="search"
-            >
-              <label className="sr-only" htmlFor="primary-site-search">
-                Search Sites
-              </label>
-              <Input
-                id="primary-site-search"
-                autoFocus
-                className="h-11 sm:h-10"
-                disabled={setPrimarySite.isPending}
-                maxLength={100}
-                placeholder="Search Sites"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    setSearch(searchInput.trim());
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={setPrimarySite.isPending}
-                onClick={() => setSearch(searchInput.trim())}
-              >
-                Search
-              </Button>
-            </div>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-              Primary Site
-              <select
-                className="h-11 w-full rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
-                disabled={sites.isLoading || setPrimarySite.isPending}
-                value={siteId}
-                onChange={(event) => {
-                  const selected = activeSites?.find(
-                    (site) => site.id === event.target.value,
-                  );
-                  setSiteId(event.target.value);
-                  setSelectedSiteName(selected?.name ?? '');
-                  setPrimarySite.reset();
-                }}
-              >
-                <option value="">None</option>
-                {selectedSiteIsMissing && (
-                  <option value={siteId}>{selectedSiteName || 'Selected Site'}</option>
-                )}
-                {activeSites?.map((site) => (
-                  <option key={site.id} value={site.id} disabled={site.status !== 'active'}>
-                    {site.name}{site.status === 'active' ? '' : ` (${site.status})`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {sites.isLoading && (
-              <p className="text-sm text-[var(--text-secondary)]" role="status">
-                Loading Sites…
-              </p>
-            )}
-            {sites.error && (
-              <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                We could not load the available Sites. Please try again.
-              </p>
-            )}
-            {!sites.isLoading &&
-              !sites.error &&
-              search &&
-              activeSites?.length === 0 &&
-              sites.data &&
-              sites.data.page.total <= sites.data.page.limit && (
-              <p className="text-sm text-[var(--text-secondary)]">No active Sites match this search.</p>
-            )}
-            {sites.data && sites.data.page.total > sites.data.page.limit && (
-              <p className="text-xs text-[var(--text-secondary)]">
-                Showing the first {sites.data.page.limit} matches. Refine the search to find another Site.
-              </p>
-            )}
-            {setPrimarySite.error && (
-              <p className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                We could not update the primary Site. Please try again.
-              </p>
-            )}
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={setPrimarySite.isPending}
-              onClick={onClose}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={
-                !dirty ||
-                sites.isLoading ||
-                Boolean(sites.error) ||
-                setPrimarySite.isPending
-              }
-            >
-              {setPrimarySite.isPending ? 'Saving…' : 'Save primary Site'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function PlatformSitesWorkspace() {
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
@@ -712,10 +541,12 @@ export function PlatformSitesWorkspace() {
   const sites = usePlatformSites({ limit: pageSize, offset, search });
   const createSite = useCreatePlatformSite();
   const updateSite = useUpdatePlatformSite();
+  const deleteSite = useDeletePlatformSite();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [siteInput, setSiteInput] = useState(initialSiteInput);
   const [editingSite, setEditingSite] = useState<PlatformSite>();
   const [editInput, setEditInput] = useState<UpdateSiteInput>();
+  const [deletingSite, setDeletingSite] = useState<PlatformSite>();
   const [notice, setNotice] = useState('');
   const dialogTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -731,6 +562,12 @@ export function PlatformSitesWorkspace() {
     setEditingSite(undefined);
     setEditInput(undefined);
     updateSite.reset();
+  };
+
+  const closeDeleteDialog = () => {
+    if (deleteSite.isPending) return;
+    setDeletingSite(undefined);
+    deleteSite.reset();
   };
 
   const openEditDialog = (site: PlatformSite, trigger: HTMLButtonElement) => {
@@ -760,7 +597,7 @@ export function PlatformSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Site URLs and Network ownership."
-      help="A Site uses one canonical URL. Primary Sites represent the member surface for their Network."
+      help="A Site uses one canonical URL. Each Network’s permanent primary root Site represents its member surface."
       screenOptions={
         <PageSizeOption
           label="Sites per page"
@@ -807,6 +644,7 @@ export function PlatformSitesWorkspace() {
         }}
       >
         <DialogContent
+          className="max-w-3xl"
           closeDisabled={createSite.isPending}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -830,52 +668,10 @@ export function PlatformSitesWorkspace() {
             <DialogHeader>
               <DialogTitle>Create site</DialogTitle>
               <DialogDescription>
-                Add a Site URL and assign it to a Network.
+                Configure the Site and assign it to a Network.
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid gap-3.5 sm:grid-cols-2">
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                Site name
-                <Input
-                  autoFocus
-                  className="h-11 sm:h-10"
-                  disabled={createSite.isPending}
-                  maxLength={160}
-                  required
-                  value={siteInput.name}
-                  onChange={(event) =>
-                    setSiteInput((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                Site URL
-                <Input
-                  aria-describedby="create-site-url-help"
-                  autoComplete="url"
-                  className="h-11 sm:h-10"
-                  disabled={createSite.isPending}
-                  placeholder="https://alumni.example.org/community"
-                  inputMode="url"
-                  maxLength={2300}
-                  required
-                  value={siteInput.url}
-                  onChange={(event) =>
-                    setSiteInput((current) => ({ ...current, url: event.target.value }))
-                  }
-                />
-                <span
-                  id="create-site-url-help"
-                  className="text-xs font-normal leading-5 text-[var(--text-secondary)]"
-                >
-                  Examples: https://alumni.example.org/community, http://localhost:30,
-                  http://192.168.1.10:8080, or http://[fd00::1]:8080/community. A Site
-                  path is optional.
-                </span>
-              </label>
               <NetworkPicker
                 disabled={createSite.isPending}
                 value={siteInput.network_id}
@@ -883,21 +679,28 @@ export function PlatformSitesWorkspace() {
                   setSiteInput((current) => ({ ...current, network_id: networkId }))
                 }
               />
-              <label className="flex min-h-11 items-center gap-2 self-end text-sm font-semibold text-slate-700 sm:min-h-10">
-                <input
-                  checked={siteInput.primary}
-                  className="h-4 w-4 accent-teal-700"
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                Status
+                <select
+                  className="h-11 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
                   disabled={createSite.isPending}
-                  type="checkbox"
-                  onChange={(event) =>
-                    setSiteInput((current) => ({
-                      ...current,
-                      primary: event.target.checked,
-                    }))
-                  }
-                />
-                Primary member site
+                  value={siteInput.status}
+                  onChange={(event) => setSiteInput((current) => ({
+                    ...current,
+                    status: event.target.value as CreateSiteInput['status'],
+                  }))}
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="archived">Archived</option>
+                </select>
               </label>
+              <SiteConfigurationFields
+                autoFocus
+                disabled={createSite.isPending}
+                value={siteInput}
+                onChange={(configuration) => setSiteInput((current) => ({ ...current, ...configuration }))}
+              />
               {createSite.error && (
                 <p
                   className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
@@ -937,6 +740,7 @@ export function PlatformSitesWorkspace() {
       >
         {editingSite && editInput && (
           <DialogContent
+            className="max-w-3xl"
             closeDisabled={updateSite.isPending}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -966,45 +770,61 @@ export function PlatformSitesWorkspace() {
               <DialogHeader>
                 <DialogTitle>Edit site</DialogTitle>
                 <DialogDescription>
-                  Update {editingSite.name}&apos;s Site URL or status.
+                  Update {editingSite.name}&apos;s complete Site configuration.
                 </DialogDescription>
               </DialogHeader>
               <DialogBody className="grid gap-3.5 sm:grid-cols-2">
-                <EditField
+                <SiteConfigurationFields
                   autoFocus
                   disabled={updateSite.isPending}
-                  fullWidth
-                  label="Site name"
-                  maxLength={160}
-                  value={editInput.name}
-                  onChange={(name) => setEditInput({ ...editInput, name })}
-                />
-                <EditField
-                  disabled={updateSite.isPending}
-                  fullWidth
-                  help="Examples: https://alumni.example.org/community, http://localhost:30, http://192.168.1.10:8080, or http://[fd00::1]:8080/community. A Site path is optional."
-                  label="Site URL"
-                  maxLength={2300}
-                  placeholder="https://alumni.example.org/community"
-                  url
-                  value={editInput.url}
-                  onChange={(url) => setEditInput({ ...editInput, url })}
+                  iconURL={editingSite.icon_url}
+                  value={editInput}
+                  onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
                 />
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Status
                   <select
                     className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
-                    disabled={updateSite.isPending}
+                    disabled={updateSite.isPending || editingSite.primary}
                     value={editInput.status}
                     onChange={(event) =>
-                      setEditInput({ ...editInput, status: event.target.value })
+                      setEditInput({
+                        ...editInput,
+                        status: event.target.value as UpdateSiteInput['status'],
+                      })
                     }
                   >
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                     <option value="archived">Archived</option>
                   </select>
+                  {editingSite.primary && (
+                    <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
+                      The permanent root Site must remain active.
+                    </span>
+                  )}
                 </label>
+                <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
+                  {editingSite.primary ? (
+                    <p className="text-sm leading-5 text-[var(--text-secondary)]">
+                      <strong className="text-[var(--text-primary)]">Root Site protected.</strong>{' '}
+                      Every Network must retain its root Site, so this Site cannot be deleted.
+                    </p>
+                  ) : (
+                    <Button
+                      className="h-11 text-red-700 sm:h-10"
+                      disabled={updateSite.isPending}
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        closeEditDialog();
+                        setDeletingSite(editingSite);
+                      }}
+                    >
+                      Delete Site…
+                    </Button>
+                  )}
+                </div>
                 {updateSite.error && (
                   <p
                     className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
@@ -1033,6 +853,44 @@ export function PlatformSitesWorkspace() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <Dialog open={Boolean(deletingSite)} onOpenChange={(open) => !open && closeDeleteDialog()}>
+        {deletingSite && (
+          <DialogContent closeDisabled={deleteSite.isPending}>
+            <DialogHeader>
+              <DialogTitle>Delete {deletingSite.name}?</DialogTitle>
+              <DialogDescription>
+                This permanently removes the Site and its configuration. This cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            {deleteSite.error && (
+              <DialogBody>
+                <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                  We could not delete this Site. Confirm it is not the Network root Site and try again.
+                </p>
+              </DialogBody>
+            )}
+            <DialogFooter>
+              <Button disabled={deleteSite.isPending} type="button" variant="outline" onClick={closeDeleteDialog}>
+                Cancel
+              </Button>
+              <Button
+                disabled={deleteSite.isPending}
+                type="button"
+                variant="destructive"
+                onClick={() => deleteSite.mutate(deletingSite.id, {
+                  onSuccess: () => {
+                    setNotice(`Site “${deletingSite.name}” deleted.`);
+                    setDeletingSite(undefined);
+                  },
+                })}
+              >
+                {deleteSite.isPending ? 'Deleting…' : 'Delete permanently'}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         )}
       </Dialog>
@@ -1072,7 +930,7 @@ export function PlatformSitesWorkspace() {
                 </p>
                 <div className="mt-3 flex items-center gap-2 text-xs">
                   <span className="border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1">
-                    {site.primary ? 'Member' : 'Website'}
+                    {site.primary ? 'Root Site · protected' : 'Website'}
                   </span>
                   <span className="capitalize text-[var(--text-secondary)]">{site.status}</span>
                 </div>
@@ -1084,6 +942,9 @@ export function PlatformSitesWorkspace() {
                   >
                     Edit
                   </button>
+                  {site.primary && (
+                    <span className="text-[var(--text-secondary)]">Cannot delete root Site</span>
+                  )}
                   <a href={site.url} className="text-[var(--teal-700)] hover:underline">
                     Visit Site
                   </a>
@@ -1124,7 +985,7 @@ export function PlatformSitesWorkspace() {
                   <td className="px-4 py-3 font-mono text-xs">
                     {site.url}
                   </td>
-                  <td className="px-4 py-3">{site.primary ? 'Member' : 'Website'}</td>
+                  <td className="px-4 py-3">{site.primary ? 'Root Site · protected' : 'Website'}</td>
                   <td className="px-4 py-3 capitalize">{site.status}</td>
                 </AdminListTableRow>
               ))}
@@ -1346,60 +1207,6 @@ function NetworkBulkActions({
   );
 }
 
-function EditField({
-  autoFocus = false,
-  disabled = false,
-  fullWidth = false,
-  help,
-  label,
-  maxLength,
-  placeholder,
-  url = false,
-  value,
-  onChange,
-}: {
-  autoFocus?: boolean;
-  disabled?: boolean;
-  fullWidth?: boolean;
-  help?: string;
-  label: string;
-  maxLength?: number;
-  placeholder?: string;
-  url?: boolean;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const helpId = useId();
-  return (
-    <label
-      className={`grid gap-1.5 text-sm font-semibold text-slate-700${fullWidth ? ' sm:col-span-2' : ''}`}
-    >
-      {label}
-      <Input
-        aria-describedby={help ? helpId : undefined}
-        autoFocus={autoFocus}
-        autoComplete={url ? 'url' : undefined}
-        className="h-11 sm:h-10"
-        disabled={disabled}
-        inputMode={url ? 'url' : undefined}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        required
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {help && (
-        <span
-          id={helpId}
-          className="text-xs font-normal leading-5 text-[var(--text-secondary)]"
-        >
-          {help}
-        </span>
-      )}
-    </label>
-  );
-}
-
 function startEditingSite(
   site: PlatformSite,
   setSite: React.Dispatch<React.SetStateAction<PlatformSite | undefined>>,
@@ -1409,7 +1216,13 @@ function startEditingSite(
   setInput({
     name: site.name,
     url: site.url,
+    url_aliases: site.url_aliases,
     status: site.status,
-    default_locale: site.default_locale,
+    tagline: site.tagline,
+    administration_email: site.administration_email,
+    locale: site.locale,
+    timezone: site.timezone,
+    date_format: site.date_format,
+    icon_asset_id: site.icon_asset_id,
   });
 }

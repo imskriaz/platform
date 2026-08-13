@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const workspaceURL = new URL('./PlatformWorkspaces.tsx', import.meta.url);
+
+test('creates a Network atomically with complete root Site configuration', async () => {
+  const source = await readFile(workspaceURL, 'utf8');
+
+  assert.match(source, /type CreateNetworkInput/);
+  assert.match(source, /root_site: initialSiteConfiguration/);
+  assert.match(source, /value=\{networkInput\.root_site\}/);
+  assert.match(source, /Both are created together/);
+  assert.match(source, /root Site.*cannot be deleted/is);
+});
+
+test('uses full generated Site configuration and protects the permanent root Site', async () => {
+  const source = await readFile(workspaceURL, 'utf8');
+
+  assert.match(source, /type CreateSiteInput/);
+  assert.match(source, /type UpdateSiteInput/);
+  assert.match(source, /useDeletePlatformSite\(\)/);
+  assert.match(source, /<SiteConfigurationFields/);
+  assert.match(source, /url_aliases: site\.url_aliases/);
+  assert.match(source, /Root Site protected/);
+  assert.match(source, /Cannot delete root Site/);
+  assert.match(source, /disabled=\{updateSite\.isPending \|\| editingSite\.primary\}/);
+  assert.match(source, /permanent root Site must remain active/);
+  assert.doesNotMatch(source, /Change primary Site/);
+  assert.doesNotMatch(source, /useSetNetworkPrimarySite/);
+});

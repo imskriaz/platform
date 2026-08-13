@@ -170,9 +170,36 @@ paths:
           description: Posts visible on the resolved site.
           content:
             application/json:
+              schema: {$ref: '#/components/schemas/PublishedPostPage'}
+  /admin/posts:
+    get:
+      operationId: listAdminPosts
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: post_type
+          in: query
+          required: true
+          schema: {type: string, enum: [post, page]}
+        - name: status
+          in: query
+          schema: {type: string, enum: [draft, published, archived]}
+        - name: search
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Content visible to the current user for the resolved Site.
+          content:
+            application/json:
               schema: {$ref: '#/components/schemas/PostPage'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
     post:
-      operationId: createPost
+      operationId: createAdminPost
       security: [{sessionCookie: []}, {bearerAuth: []}]
       requestBody:
         required: true
@@ -185,7 +212,58 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Post'}
+        '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/posts/{postId}:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    get:
+      operationId: getAdminPost
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Content detail visible to the current user.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateAdminPost
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePost'}
+      responses:
+        '200':
+          description: Updated content.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Post'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminPost
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      responses:
+        '204': {description: Archived content permanently deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /admin/environment:
     get:
       operationId: getAdminEnvironment
@@ -197,6 +275,68 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AdminEnvironment'}
         '401': {$ref: '#/components/responses/Error'}
+  /admin/site/settings:
+    get:
+      operationId: getSiteSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: General settings for the Site resolved from the request URL.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateSiteSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateSiteSettings'}
+      responses:
+        '200':
+          description: Updated Site settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/settings:
+    get:
+      operationId: getNetworkSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: General defaults for the Network resolved from the request URL.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateNetworkSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateNetworkSettings'}
+      responses:
+        '200':
+          description: Updated Network settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/roles:
     get:
       operationId: listAdminRoles
@@ -213,6 +353,56 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createAdminRole
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAdminRole'}
+      responses:
+        '201':
+          description: Created scoped custom role.
+          content: {application/json: {schema: {$ref: '#/components/schemas/AdminRole'}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/roles/bulk-delete:
+    post:
+      operationId: bulkDeleteAdminRoles
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BulkDeleteAdminRoles'}}}
+      responses:
+        '200':
+          description: Roles deleted atomically.
+          content: {application/json: {schema: {$ref: '#/components/schemas/BulkDeleteAdminRolesResult'}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/roles/assignments:
+    put:
+      operationId: bulkAssignAdminRole
+      description: Assigns one visible signed-in role to 1-100 active Network members at the current Network or Site scope.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BulkAssignAdminRole'}}}
+      responses:
+        '200':
+          description: Users assigned atomically.
+          content: {application/json: {schema: {$ref: '#/components/schemas/BulkAssignAdminRoleResult'}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /admin/assets:
     get:
@@ -381,6 +571,20 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminRole
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/RoleKey'}
+        - {$ref: '#/components/parameters/PackageScopeType'}
+      responses:
+        '204': {description: Role deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/packages:
     get:
       operationId: listAdminPackages
@@ -466,35 +670,6 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PlatformDashboard'}
         '403': {$ref: '#/components/responses/Error'}
-  /admin/platform/settings:
-    get:
-      operationId: getPlatformSettings
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      responses:
-        '200':
-          description: Current non-secret platform settings.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PlatformSettings'}
-        '403': {$ref: '#/components/responses/Error'}
-        '503': {$ref: '#/components/responses/Error'}
-    put:
-      operationId: updatePlatformSettings
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/UpdatePlatformSettings'}
-      responses:
-        '200':
-          description: Platform settings replaced idempotently.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PlatformSettings'}
-        '400': {$ref: '#/components/responses/Error'}
-        '403': {$ref: '#/components/responses/Error'}
-        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/networks:
     get:
       operationId: listPlatformNetworks
@@ -523,32 +698,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Resource'}
-  /admin/platform/networks/{networkId}/primary-site:
-    parameters:
-      - {$ref: '#/components/parameters/NetworkId'}
-    patch:
-      operationId: setNetworkPrimarySite
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/PrimarySite'}
-      responses:
-        '200':
-          description: Primary site selected.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-    delete:
-      operationId: clearNetworkPrimarySite
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      responses:
-        '200':
-          description: Primary site cleared.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
   /admin/platform/sites:
     get:
       operationId: listPlatformSites
@@ -597,6 +746,92 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Resource'}
+    delete:
+      operationId: deletePlatformSite
+      description: Deletes a non-root Site. The root Site of a Network cannot be deleted.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '204': {description: Site deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/sites:
+    get:
+      operationId: listNetworkSites
+      description: Returns only Sites in the Network resolved from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {$ref: '#/components/parameters/Search'}
+      responses:
+        '200':
+          description: Bounded current-Network Site list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformSitePage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createNetworkSite
+      description: Creates a Site in the Network resolved from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateNetworkSite'}
+      responses:
+        '201':
+          description: Current-Network Site created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Resource'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/sites/{siteId}:
+    parameters:
+      - {$ref: '#/components/parameters/SiteId'}
+    patch:
+      operationId: updateNetworkSite
+      description: Updates a Site only when it belongs to the Network resolved from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateNetworkSite'}
+      responses:
+        '200':
+          description: Current-Network Site updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Resource'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteNetworkSite
+      description: Deletes a non-root Site only when it belongs to the Network resolved from the request URL. The root Site cannot be deleted.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '204': {description: Current-Network Site deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/users:
     get:
       operationId: listPlatformUsers
@@ -614,6 +849,34 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/users/role-options:
+    get:
+      operationId: listPlatformUserRoleOptions
+      description: Lists roles resolved for one selected Network or Site context.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: scope_type
+          in: query
+          required: true
+          schema: {type: string, enum: [network, site]}
+        - name: network_id
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: site_id
+          in: query
+          required: false
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200':
+          description: Visible roles in the selected assignment context.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminRolePage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/users/{userId}:
     parameters:
       - {$ref: '#/components/parameters/UserId'}
@@ -630,12 +893,127 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+
+    patch:
+      operationId: updatePlatformUser
+      description: Updates global identity fields. Platform authority itself is intentionally immutable through this contract.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePlatformUser'}
+      responses:
+        '200':
+          description: Updated Platform user.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformUser'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/users/{userId}/memberships/{networkId}:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+      - {$ref: '#/components/parameters/NetworkId'}
+    patch:
+      operationId: updatePlatformUserMembership
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateUserMembership'}
+      responses:
+        '200':
+          description: Membership updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Resource'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/users/{userId}/memberships/{networkId}/member-slug:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+      - {$ref: '#/components/parameters/NetworkId'}
+    post:
+      operationId: regeneratePlatformUserMemberSlug
+      description: Generates a cryptographically random opaque member identifier. Replays with the same observed identifier return the first result.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegenerateMemberSlug'}
+      responses:
+        '200':
+          description: Current opaque member identifier.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberSlugResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/users/{userId}/memberships/{networkId}/role:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+      - {$ref: '#/components/parameters/NetworkId'}
+    put:
+      operationId: assignPlatformUserNetworkRole
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignUserRole'}
+      responses:
+        '200':
+          description: Network-scoped role assigned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkAssignAdminRoleResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/users/{userId}/memberships/{networkId}/sites/{siteId}/role:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+      - {$ref: '#/components/parameters/NetworkId'}
+      - {$ref: '#/components/parameters/SiteId'}
+    put:
+      operationId: assignPlatformUserSiteRole
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignUserRole'}
+      responses:
+        '200':
+          description: Site-scoped role assigned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkAssignAdminRoleResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/network/users:
     get:
       operationId: listNetworkAdminUsers
       description: Returns only memberships in the Network resolved from the request domain.
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
+        - name: scope_type
+          in: query
+          required: false
+          schema: {type: string, enum: [network, site], default: network}
         - {$ref: '#/components/parameters/Limit'}
         - {$ref: '#/components/parameters/Offset'}
         - {$ref: '#/components/parameters/Search'}
@@ -651,6 +1029,10 @@ paths:
   /admin/network/users/{userId}:
     parameters:
       - {$ref: '#/components/parameters/UserId'}
+      - name: scope_type
+        in: query
+        required: false
+        schema: {type: string, enum: [network, site], default: network}
     get:
       operationId: getNetworkAdminUser
       description: Returns one membership only when it belongs to the Network resolved from the request domain.
@@ -661,6 +1043,126 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NetworkAdminUser'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateNetworkUserMembership
+      description: Updates only the membership in the Network resolved from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateUserMembership'}
+      responses:
+        '200':
+          description: Membership updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Resource'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/users/{userId}/member-slug:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    post:
+      operationId: regenerateNetworkUserMemberSlug
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegenerateMemberSlug'}
+      responses:
+        '200':
+          description: Current opaque member identifier.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberSlugResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/users/{userId}/sites/{siteId}/role:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+      - {$ref: '#/components/parameters/SiteId'}
+    put:
+      operationId: assignNetworkUserSiteRole
+      description: Assigns a Site role only for a real Site in the current Network.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignUserRole'}
+      responses:
+        '200':
+          description: Site-scoped role assigned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkAssignAdminRoleResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/site/users:
+    get:
+      operationId: listSiteAdminUsers
+      description: Projects current-Network memberships with roles resolved only for the Site derived from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - {$ref: '#/components/parameters/Search'}
+      responses:
+        '200':
+          description: Bounded Site administration user list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkAdminUserPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/site/users/{userId}:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    get:
+      operationId: getSiteAdminUser
+      description: Returns the current-Network identity projected only at the Site derived from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Current-Site user access detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NetworkAdminUser'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/site/users/{userId}/role:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    put:
+      operationId: assignSiteAdminUserRole
+      description: Assigns a role only for the Site derived from the request URL.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignUserRole'}
+      responses:
+        '200':
+          description: Current-Site role assigned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BulkAssignAdminRoleResult'}
         '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -785,12 +1287,13 @@ components:
             message: {type: string}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, url, scope, surface]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, surface]
       properties:
         network_id: {type: string}
         network_name: {type: string}
         site_id: {type: string}
         site_name: {type: string}
+        site_icon_url: {type: [string, 'null']}
         user_id: {type: string}
         url: {type: string, format: uri, maxLength: 2300}
         scope: {type: string}
@@ -891,12 +1394,25 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     NetworkAccess:
       type: object
-      required: [id, name]
+      required: [id, name, can_administer, sites]
       properties:
         id: {type: string}
         name: {type: string}
         primary_site_name: {type: string}
         url: {type: string, format: uri, maxLength: 2300}
+        can_administer: {type: boolean}
+        sites:
+          type: array
+          maxItems: 5000
+          items: {$ref: '#/components/schemas/NetworkAccessSite'}
+    NetworkAccessSite:
+      type: object
+      required: [id, name, url]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        url: {type: string, format: uri, maxLength: 2300}
+        icon_url: {type: string}
     NetworkAccessPage:
       type: object
       required: [items, page]
@@ -934,11 +1450,12 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     Post:
       type: object
-      required: [id, network_id, site_id, post_type, title, slug, body_markdown, status, created_at, updated_at]
+      required: [id, network_id, site_id, author_user_id, post_type, title, slug, body_markdown, status, created_at, updated_at, revision]
       properties:
         id: {type: string}
         network_id: {type: string}
         site_id: {type: string}
+        author_user_id: {type: string}
         post_type: {type: string, maxLength: 60}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
@@ -948,22 +1465,54 @@ components:
         published_at: {type: string, format: date-time}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     PostPage:
       type: object
       required: [items, page]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Post'}}
         page: {$ref: '#/components/schemas/PageInfo'}
-    CreatePost:
+    PublishedPost:
       type: object
-      additionalProperties: false
-      required: [post_type, title, slug, body_markdown]
+      required: [id, post_type, title, slug, body_markdown, status, created_at, updated_at]
       properties:
+        id: {type: string}
         post_type: {type: string, maxLength: 60}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
         excerpt: {type: string, maxLength: 1000}
         body_markdown: {type: string, maxLength: 32768}
+        status: {type: string, const: published}
+        published_at: {type: string, format: date-time}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    PublishedPostPage:
+      type: object
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PublishedPost'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    CreatePost:
+      type: object
+      additionalProperties: false
+      required: [post_type, title, slug, body_markdown]
+      properties:
+        post_type: {type: string, enum: [post, page]}
+        title: {type: string, maxLength: 300}
+        slug: {type: string, maxLength: 180}
+        excerpt: {type: string, maxLength: 1000}
+        body_markdown: {type: string, maxLength: 32768}
+    UpdatePost:
+      type: object
+      additionalProperties: false
+      required: [revision, title, slug, body_markdown, status]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        title: {type: string, maxLength: 300}
+        slug: {type: string, maxLength: 180}
+        excerpt: {type: string, maxLength: 1000}
+        body_markdown: {type: string, maxLength: 32768}
+        status: {type: string, enum: [draft, published, archived]}
     PackageKey:
       type: string
       minLength: 1
@@ -1098,7 +1647,7 @@ components:
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
     RoleKey:
       type: string
-      enum: [admin, user, guest]
+      pattern: '^(admin|user|guest|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'
       description: Platform and Network authority roles are intentionally absent from the management contract.
     AssetKind:
       type: string
@@ -1184,15 +1733,15 @@ components:
         source: {type: string, enum: [core, platform, network, site, reserved]}
         inherited_effective: {type: boolean}
         inherited_source: {type: string, enum: [core, platform, network, reserved]}
-    RoleCapabilityActions:
+    RoleCapabilityAction:
       type: object
       additionalProperties: false
-      required: [read, write, edit, delete]
+      required: [key, name, description, state]
       properties:
-        read: {$ref: '#/components/schemas/RolePermissionState'}
-        write: {$ref: '#/components/schemas/RolePermissionState'}
-        edit: {$ref: '#/components/schemas/RolePermissionState'}
-        delete: {$ref: '#/components/schemas/RolePermissionState'}
+        key: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        state: {$ref: '#/components/schemas/RolePermissionState'}
     RoleCapability:
       type: object
       additionalProperties: false
@@ -1201,7 +1750,7 @@ components:
         key: {type: string, minLength: 3, maxLength: 160, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$'}
         name: {type: string, minLength: 1, maxLength: 120}
         description: {type: string, maxLength: 500}
-        actions: {$ref: '#/components/schemas/RoleCapabilityActions'}
+        actions: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/RoleCapabilityAction'}}
     RoleCapabilityGroup:
       type: object
       additionalProperties: false
@@ -1217,13 +1766,18 @@ components:
     AdminRoleSummary:
       type: object
       additionalProperties: false
-      required: [key, name, description, reserved, editable, capability_count, allowed_action_count, source, revision]
+      required: [key, name, description, reserved, editable, custom, deletable, default, base_role_key, assignment_count, capability_count, allowed_action_count, source, revision]
       properties:
         key: {$ref: '#/components/schemas/RoleKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         description: {type: string, maxLength: 500}
         reserved: {type: boolean}
         editable: {type: boolean}
+        custom: {type: boolean}
+        deletable: {type: boolean}
+        default: {type: boolean}
+        base_role_key: {oneOf: [{$ref: '#/components/schemas/RoleKey'}, {type: 'null'}]}
+        assignment_count: {type: integer, format: int64, minimum: 0}
         capability_count: {type: integer, minimum: 0, maximum: 500}
         allowed_action_count: {type: integer, minimum: 0, maximum: 2000}
         source: {type: string, enum: [reserved, inherited, platform, network, site]}
@@ -1235,18 +1789,23 @@ components:
       properties:
         items:
           type: array
-          maxItems: 3
+          maxItems: 500
           items: {$ref: '#/components/schemas/AdminRoleSummary'}
     AdminRole:
       type: object
       additionalProperties: false
-      required: [key, name, description, reserved, editable, capability_count, allowed_action_count, source, revision, selected_scope, groups]
+      required: [key, name, description, reserved, editable, custom, deletable, default, base_role_key, assignment_count, capability_count, allowed_action_count, source, revision, selected_scope, groups]
       properties:
         key: {$ref: '#/components/schemas/RoleKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         description: {type: string, maxLength: 500}
         reserved: {type: boolean}
         editable: {type: boolean}
+        custom: {type: boolean}
+        deletable: {type: boolean}
+        default: {type: boolean}
+        base_role_key: {oneOf: [{$ref: '#/components/schemas/RoleKey'}, {type: 'null'}]}
+        assignment_count: {type: integer, format: int64, minimum: 0}
         capability_count: {type: integer, minimum: 0, maximum: 500}
         allowed_action_count: {type: integer, minimum: 0, maximum: 2000}
         source: {type: string, enum: [reserved, inherited, platform, network, site]}
@@ -1256,36 +1815,77 @@ components:
           type: array
           maxItems: 100
           items: {$ref: '#/components/schemas/RoleCapabilityGroup'}
-    RoleActionOverrides:
+    RoleActionUpdate:
       type: object
       additionalProperties: false
-      required: [read, write, edit, delete]
+      required: [key, state]
       properties:
-        read: {$ref: '#/components/schemas/RoleOverrideState'}
-        write: {$ref: '#/components/schemas/RoleOverrideState'}
-        edit: {$ref: '#/components/schemas/RoleOverrideState'}
-        delete: {$ref: '#/components/schemas/RoleOverrideState'}
+        key: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$'}
+        state: {$ref: '#/components/schemas/RoleOverrideState'}
     RoleCapabilityUpdate:
       type: object
       additionalProperties: false
       required: [key, actions]
       properties:
         key: {type: string, minLength: 3, maxLength: 160, pattern: '^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$'}
-        actions: {$ref: '#/components/schemas/RoleActionOverrides'}
+        actions: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/RoleActionUpdate'}}
     UpdateAdminRole:
       type: object
       additionalProperties: false
-      required: [scope_type, revision, capabilities]
+      required: [scope_type, revision, name, description, base_role_key, is_default, capabilities]
       properties:
         scope_type: {$ref: '#/components/schemas/PackageScopeType'}
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        base_role_key: {oneOf: [{$ref: '#/components/schemas/RoleKey'}, {type: 'null'}]}
+        is_default: {type: boolean}
         capabilities:
           type: array
           maxItems: 500
           items: {$ref: '#/components/schemas/RoleCapabilityUpdate'}
+    CreateAdminRole:
+      type: object
+      additionalProperties: false
+      required: [scope_type, key, name, description, base_role_key, is_default]
+      properties:
+        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
+        key: {$ref: '#/components/schemas/RoleKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        base_role_key: {$ref: '#/components/schemas/RoleKey'}
+        is_default: {type: boolean}
+    BulkDeleteAdminRoles:
+      type: object
+      additionalProperties: false
+      required: [scope_type, role_keys]
+      properties:
+        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
+        role_keys: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {$ref: '#/components/schemas/RoleKey'}}
+    BulkDeleteAdminRolesResult:
+      type: object
+      additionalProperties: false
+      required: [deleted_role_keys]
+      properties:
+        deleted_role_keys: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/RoleKey'}}
+    BulkAssignAdminRole:
+      type: object
+      additionalProperties: false
+      required: [scope_type, user_ids, role_key]
+      properties:
+        scope_type: {type: string, enum: [network, site]}
+        user_ids: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, pattern: '^[1-9][0-9]*$'}}
+        role_key: {$ref: '#/components/schemas/RoleKey'}
+    BulkAssignAdminRoleResult:
+      type: object
+      additionalProperties: false
+      required: [updated_user_ids, role_key]
+      properties:
+        updated_user_ids: {type: array, maxItems: 100, items: {type: string, pattern: '^[1-9][0-9]*$'}}
+        role_key: {$ref: '#/components/schemas/RoleKey'}
     AdminEnvironment:
       type: object
-      required: [user, network_id, network_name, site_id, site_name, site_url, platform_url, platform_admin, network_admin, platform_site]
+      required: [user, network_id, network_name, site_id, site_name, site_url, site_icon_url, platform_url, platform_admin, network_admin, site_admin, platform_site]
       properties:
         user: {$ref: '#/components/schemas/AuthUser'}
         network_id: {type: string}
@@ -1293,9 +1893,11 @@ components:
         site_id: {type: string}
         site_name: {type: string}
         site_url: {type: string, format: uri}
+        site_icon_url: {type: [string, 'null']}
         platform_url: {type: [string, 'null'], format: uri}
         platform_admin: {type: boolean}
         network_admin: {type: boolean}
+        site_admin: {type: boolean}
         platform_site: {type: boolean}
     PlatformDashboard:
       type: object
@@ -1305,24 +1907,46 @@ components:
         site_count: {type: integer, format: int64}
         active_user_count: {type: integer, format: int64}
         published_post_count: {type: integer, format: int64}
-    PlatformSettings:
-      type: object
-      required: [platform_url]
-      properties:
-        platform_url:
-          type: [string, 'null']
-          format: uri
-          description: Canonical Platform landing and navigation URL.
-    UpdatePlatformSettings:
+    NetworkSettings:
       type: object
       additionalProperties: false
-      required: [platform_url]
+      required: [network_name, locale, timezone]
       properties:
-        platform_url:
-          type: string
-          format: uri
-          maxLength: 2300
-          description: Root HTTPS URL; HTTP is accepted for localhost and non-global development IPs.
+        network_name: {type: string, minLength: 1, maxLength: 160}
+        locale: {type: string, minLength: 1, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+    UpdateNetworkSettings:
+      type: object
+      additionalProperties: false
+      required: [network_name, locale, timezone]
+      properties:
+        network_name: {type: string, minLength: 1, maxLength: 160}
+        locale: {type: string, minLength: 1, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+    SiteSettings:
+      type: object
+      required: [site_title, tagline, administration_email, locale, timezone, date_format, icon_asset_id, icon_url]
+      properties:
+        site_title: {type: string, minLength: 1, maxLength: 160}
+        tagline: {type: string, maxLength: 240}
+        administration_email: {type: string, maxLength: 320}
+        locale: {type: string, minLength: 1, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+        date_format: {type: string, minLength: 1, maxLength: 40}
+        icon_asset_id: {type: [string, 'null']}
+        icon_url: {type: [string, 'null']}
+    UpdateSiteSettings:
+      type: object
+      additionalProperties: false
+      required: [site_title, tagline, administration_email, locale, timezone, date_format, icon_asset_id]
+      properties:
+        site_title: {type: string, minLength: 1, maxLength: 160}
+        tagline: {type: string, maxLength: 240}
+        administration_email: {type: string, maxLength: 320}
+        locale: {type: string, minLength: 1, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+        date_format: {type: string, minLength: 1, maxLength: 40}
+        icon_asset_id: {type: [string, 'null']}
     PageInfo:
       type: object
       additionalProperties: false
@@ -1349,16 +1973,27 @@ components:
         updated_at: {type: string, format: date-time}
     PlatformSite:
       type: object
-      required: [id, network_id, network_name, name, url, primary, status, default_locale, created_at, updated_at]
+      required: [id, network_id, network_name, name, url, url_aliases, primary, status, tagline, administration_email, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
       properties:
         id: {type: string}
         network_id: {type: string}
         network_name: {type: string}
-        name: {type: string}
+        name: {type: string, minLength: 1, maxLength: 160}
         url: {type: string, format: uri, maxLength: 2300}
+        url_aliases:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, format: uri, maxLength: 2300}
         primary: {type: boolean}
-        status: {type: string}
-        default_locale: {type: string}
+        status: {type: string, enum: [active, inactive, archived]}
+        tagline: {type: string, maxLength: 240}
+        administration_email: {type: string, maxLength: 320}
+        locale: {type: string, minLength: 1, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+        date_format: {type: string, minLength: 1, maxLength: 40}
+        icon_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        icon_url: {type: [string, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
     PlatformNetworkPage:
@@ -1373,6 +2008,37 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PlatformSite'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+    SiteConfiguration:
+      type: object
+      required: [name, url, url_aliases, tagline, administration_email, locale, timezone, date_format, icon_asset_id]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 160}
+        url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
+        url_aliases:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, maxLength: 2300, description: Full canonical URL alias; scheme-less input is normalized by the API.}
+        tagline: {type: string, maxLength: 240}
+        administration_email: {type: string, maxLength: 320}
+        locale: {type: string, minLength: 1, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+        date_format: {type: string, minLength: 1, maxLength: 40}
+        icon_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+    CreateNetworkSite:
+      allOf:
+        - {$ref: '#/components/schemas/SiteConfiguration'}
+        - type: object
+          required: [status]
+          properties:
+            status: {type: string, enum: [active, inactive, archived]}
+    UpdateNetworkSite:
+      allOf:
+        - {$ref: '#/components/schemas/SiteConfiguration'}
+        - type: object
+          required: [status]
+          properties:
+            status: {type: string, enum: [active, inactive, archived]}
     PlatformUserSummary:
       type: object
       additionalProperties: false
@@ -1388,14 +2054,29 @@ components:
     PlatformUserMembership:
       type: object
       additionalProperties: false
-      required: [network_id, network_name, member_slug, role, status, joined_at]
+      required: [network_id, network_name, member_slug, role, status, joined_at, role_editable, sites]
       properties:
         network_id: {type: string}
         network_name: {type: string}
         member_slug: {type: string}
-        role: {type: string, enum: [user, network_admin]}
+        role: {type: string, pattern: '^(user|admin|network_admin|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'}
         status: {type: string, enum: [active, inactive, blocked]}
         joined_at: {type: string, format: date-time}
+        role_editable: {type: boolean}
+        sites:
+          type: array
+          items: {$ref: '#/components/schemas/UserSiteAccess'}
+    UserSiteAccess:
+      type: object
+      additionalProperties: false
+      required: [site_id, site_name, site_url, role]
+      properties:
+        site_id: {type: string}
+        site_name: {type: string}
+        site_url: {type: string, format: uri}
+        role:
+          type: [string, 'null']
+          pattern: '^(user|admin|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'
     PlatformUser:
       type: object
       additionalProperties: false
@@ -1425,19 +2106,20 @@ components:
     NetworkAdminUserSummary:
       type: object
       additionalProperties: false
-      required: [id, display_name, email, member_slug, role, status, joined_at]
+      required: [id, display_name, email, member_slug, role, status, joined_at, role_editable]
       properties:
         id: {type: string}
         display_name: {type: string}
         email: {type: string, format: email}
         member_slug: {type: string}
-        role: {type: string, enum: [user, network_admin]}
+        role: {type: string, pattern: '^(user|admin|network_admin|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'}
         status: {type: string, enum: [active, inactive, blocked]}
         joined_at: {type: string, format: date-time}
+        role_editable: {type: boolean}
     NetworkAdminUser:
       type: object
       additionalProperties: false
-      required: [id, display_name, email, phone, global_status, locale, timezone, email_verified_at, member_slug, role, status, joined_at]
+      required: [id, display_name, email, phone, global_status, locale, timezone, email_verified_at, member_slug, role, status, joined_at, role_editable, sites]
       properties:
         id: {type: string}
         display_name: {type: string}
@@ -1448,9 +2130,13 @@ components:
         timezone: {type: string}
         email_verified_at: {type: [string, 'null'], format: date-time}
         member_slug: {type: string}
-        role: {type: string, enum: [user, network_admin]}
+        role: {type: string, pattern: '^(user|admin|network_admin|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$'}
         status: {type: string, enum: [active, inactive, blocked]}
         joined_at: {type: string, format: date-time}
+        role_editable: {type: boolean}
+        sites:
+          type: array
+          items: {$ref: '#/components/schemas/UserSiteAccess'}
     NetworkAdminUserPage:
       type: object
       additionalProperties: false
@@ -1458,39 +2144,65 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/NetworkAdminUserSummary'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+    UpdatePlatformUser:
+      type: object
+      additionalProperties: false
+      required: [display_name, email, phone, status, locale, timezone]
+      properties:
+        display_name: {type: string, minLength: 1, maxLength: 160}
+        email: {type: string, format: email, maxLength: 255}
+        phone: {type: [string, 'null'], pattern: '^\+[1-9][0-9]{1,14}$'}
+        status: {type: string, enum: [active, inactive, blocked]}
+        locale: {type: string, minLength: 2, maxLength: 20}
+        timezone: {type: string, minLength: 1, maxLength: 64}
+    UpdateUserMembership:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string, enum: [active, inactive, blocked]}
+    RegenerateMemberSlug:
+      type: object
+      additionalProperties: false
+      required: [expected_member_slug]
+      properties:
+        expected_member_slug: {type: string, minLength: 1, maxLength: 120}
+    MemberSlugResult:
+      type: object
+      additionalProperties: false
+      required: [member_slug]
+      properties:
+        member_slug: {type: string, pattern: '^[0-9a-f]{32}$'}
+    AssignUserRole:
+      type: object
+      additionalProperties: false
+      required: [role_key]
+      properties:
+        role_key: {$ref: '#/components/schemas/RoleKey'}
     CreateNetwork:
       type: object
       additionalProperties: false
-      required: [name, default_locale, default_timezone]
+      required: [name, default_locale, default_timezone, root_site]
       properties:
-        name: {type: string}
-        default_locale: {type: string}
-        default_timezone: {type: string}
+        name: {type: string, minLength: 1, maxLength: 160}
+        default_locale: {type: string, minLength: 1, maxLength: 20}
+        default_timezone: {type: string, minLength: 1, maxLength: 64}
+        root_site: {$ref: '#/components/schemas/SiteConfiguration'}
     CreateSite:
-      type: object
-      additionalProperties: false
-      required: [network_id, name, url, default_locale, primary]
-      properties:
-        network_id: {type: string}
-        name: {type: string}
-        url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
-        default_locale: {type: string}
-        primary: {type: boolean}
+      allOf:
+        - {$ref: '#/components/schemas/SiteConfiguration'}
+        - type: object
+          required: [network_id, status]
+          properties:
+            network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+            status: {type: string, enum: [active, inactive, archived]}
     UpdateSite:
-      type: object
-      additionalProperties: false
-      required: [name, url, status, default_locale]
-      properties:
-        name: {type: string}
-        url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
-        status: {type: string}
-        default_locale: {type: string}
-    PrimarySite:
-      type: object
-      additionalProperties: false
-      required: [site_id]
-      properties:
-        site_id: {type: string, pattern: '^[1-9][0-9]*$'}
+      allOf:
+        - {$ref: '#/components/schemas/SiteConfiguration'}
+        - type: object
+          required: [status]
+          properties:
+            status: {type: string, enum: [active, inactive, archived]}
     Resource:
       type: object
       required: [id]

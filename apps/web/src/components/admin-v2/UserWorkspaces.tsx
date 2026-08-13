@@ -1,29 +1,18 @@
 'use client';
 
 import type {
-  NetworkAdminUser,
   NetworkAdminUserSummary,
-  PlatformUser,
   PlatformUserSummary,
 } from '@alumnicommons/api-client';
 import {
-  useNetworkAdminUser,
+  useAdminRoles,
+  useBulkAssignAdminRole,
   useNetworkAdminUsers,
-  usePlatformUser,
   usePlatformUsers,
 } from '@alumnicommons/api-client';
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  ErrorState,
-} from '@alumnicommons/ui';
-import { useRef, useState } from 'react';
+import { Button, ErrorState } from '@alumnicommons/ui';
+import Link from 'next/link';
+import { useState } from 'react';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
 import {
   AdminListEmpty,
@@ -35,6 +24,13 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
+import {
+  assignableRoles,
+  roleAssignmentError,
+  roleAssignmentNotice,
+  selectedRole,
+  type AssignableRole,
+} from './userRoleBulkModel';
 
 const pageSize = 50;
 
@@ -56,10 +52,7 @@ export function PlatformUsersWorkspace() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
   const [notice, setNotice] = useState('');
-  const [detailId, setDetailId] = useState('');
-  const detailTriggerRef = useRef<HTMLButtonElement>(null);
   const users = usePlatformUsers({ limit: pageSize, offset, search });
-  const detail = usePlatformUser(detailId);
   const items = users.data?.items ?? [];
   const selectedUsers = items.filter((user) => selectedIds.includes(user.id));
 
@@ -115,13 +108,10 @@ export function PlatformUsersWorkspace() {
       ) : (
         <UserTable
           kind="platform"
+          editBase="/admin/platform/users"
           rows={items.map(platformRow)}
           selectedIds={selectedIds}
           onSelectedIdsChange={setSelectedIds}
-          onView={(userId, trigger) => {
-            detailTriggerRef.current = trigger;
-            setDetailId(userId);
-          }}
         />
       )}
       {users.data && users.data.page.total > 0 && (
@@ -136,44 +126,33 @@ export function PlatformUsersWorkspace() {
           }}
         />
       )}
-      <UserDetailsDialog
-        open={detailId !== ''}
-        title="User details"
-        description="Global identity and Network memberships."
-        triggerRef={detailTriggerRef}
-        onClose={() => setDetailId('')}
-      >
-        {detail.isLoading ? (
-          <LoadingState message="Loading user details…" />
-        ) : detail.error || !detail.data ? (
-          <ErrorState title="User details unavailable" onRetry={() => detail.refetch()} />
-        ) : (
-          <PlatformUserDetails user={detail.data} />
-        )}
-      </UserDetailsDialog>
     </AdminWorkspace>
   );
 }
 
-export function NetworkUsersWorkspace() {
+export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network' | 'site' } = {}) {
   const [offset, setOffset] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
   const [notice, setNotice] = useState('');
-  const [detailId, setDetailId] = useState('');
-  const detailTriggerRef = useRef<HTMLButtonElement>(null);
-  const users = useNetworkAdminUsers({ limit: pageSize, offset, search });
-  const detail = useNetworkAdminUser(detailId);
+  const users = useNetworkAdminUsers({ limit: pageSize, offset, search, scope_type: scope });
+  const roles = useAdminRoles({ scope_type: scope });
+  const assignRole = useBulkAssignAdminRole();
   const items = users.data?.items ?? [];
   const selectedUsers = items.filter((user) => selectedIds.includes(user.id));
+  const roleOptions = assignableRoles(roles.data?.items, scope);
 
   return (
     <AdminWorkspace
       title="Users"
-      description="Manage users who belong to this Network."
-      help="This list is limited to the Network resolved from the current domain. Open a user to inspect identity and membership details."
+      description={scope === 'site'
+        ? 'Manage roles for members of the Network that contains this Site.'
+        : 'Manage users who belong to this Network.'}
+      help={scope === 'site'
+        ? 'Site roles apply only on this Site. The user list is the current Network membership because Sites do not have a separate membership authority.'
+        : 'This list is limited to the Network resolved from the current domain. Open a user to inspect identity and membership details.'}
       action={null}
       searchControls={
         <AdminListSearch
@@ -195,10 +174,36 @@ export function NetworkUsersWorkspace() {
             <UserBulkActions
               action={bulkAction}
               selectedCount={selectedUsers.length}
+              roles={roleOptions}
+              pending={assignRole.isPending}
               onActionChange={setBulkAction}
-              onApply={() => {
-                downloadCSV(buildNetworkUserCSV(selectedUsers), 'network-users');
-                setNotice(exportNotice(selectedUsers.length));
+              onApply={async () => {
+                if (bulkAction === 'export') {
+                  downloadCSV(buildNetworkUserCSV(selectedUsers), 'network-users');
+                  setNotice(exportNotice(selectedUsers.length));
+                } else if (bulkAction.startsWith('role:')) {
+                  const role = selectedRole(bulkAction, roleOptions);
+                  if (!role) return;
+                  if (selectedUsers.some((user) => !user.role_editable)) {
+                    setNotice('Protected administrators cannot be reassigned at this level. Remove them from the selection and try again.');
+                    return;
+                  }
+                  if (selectedUsers.some((user) => user.status !== 'active')) {
+                    setNotice('Roles can be assigned only to active memberships. Remove inactive or blocked users and try again.');
+                    return;
+                  }
+                  try {
+                    await assignRole.mutateAsync({
+                      scope_type: scope,
+                      user_ids: selectedUsers.map((user) => user.id),
+                      role_key: role.key,
+                    });
+                    setNotice(roleAssignmentNotice(selectedUsers.length, role.name));
+                  } catch (error) {
+                    setNotice(roleAssignmentError(error));
+                    return;
+                  }
+                }
                 setBulkAction('');
                 setSelectedIds([]);
               }}
@@ -221,13 +226,10 @@ export function NetworkUsersWorkspace() {
       ) : (
         <UserTable
           kind="network"
-          rows={items.map(networkRow)}
+          editBase={scope === 'site' ? '/admin/users' : '/admin/network/users'}
+          rows={items.map((user) => networkRow(user, roleOptions))}
           selectedIds={selectedIds}
           onSelectedIdsChange={setSelectedIds}
-          onView={(userId, trigger) => {
-            detailTriggerRef.current = trigger;
-            setDetailId(userId);
-          }}
         />
       )}
       {users.data && users.data.page.total > 0 && (
@@ -242,37 +244,22 @@ export function NetworkUsersWorkspace() {
           }}
         />
       )}
-      <UserDetailsDialog
-        open={detailId !== ''}
-        title="Network user details"
-        description="Identity and membership in the current Network."
-        triggerRef={detailTriggerRef}
-        onClose={() => setDetailId('')}
-      >
-        {detail.isLoading ? (
-          <LoadingState message="Loading user details…" />
-        ) : detail.error || !detail.data ? (
-          <ErrorState title="User details unavailable" onRetry={() => detail.refetch()} />
-        ) : (
-          <NetworkUserDetails user={detail.data} />
-        )}
-      </UserDetailsDialog>
     </AdminWorkspace>
   );
 }
 
 function UserTable({
   kind,
+  editBase,
   rows,
   selectedIds,
   onSelectedIdsChange,
-  onView,
 }: {
   kind: 'network' | 'platform';
+  editBase: string;
   rows: UserRow[];
   selectedIds: string[];
   onSelectedIdsChange: (ids: string[]) => void;
-  onView: (userId: string, trigger: HTMLButtonElement) => void;
 }) {
   const pageIds = rows.map((row) => row.id);
   const selectedOnPage = pageIds.filter((id) => selectedIds.includes(id));
@@ -335,23 +322,21 @@ function UserTable({
                 </label>
               </td>
               <td className="px-2 py-1.5 align-middle sm:relative sm:pr-14">
-                <button
-                  type="button"
+                <Link
+                  href={`${editBase}/${encodeURIComponent(row.id)}`}
                   className="min-h-11 w-full min-w-0 overflow-hidden text-left font-semibold leading-5 text-[var(--teal-700)] hover:underline sm:min-h-9"
-                  onClick={(event) => onView(row.id, event.currentTarget)}
                 >
                   <span className="block">{row.name}</span>
                   <span className="block truncate text-xs font-normal text-[var(--text-secondary)] md:hidden">
-                    {row.username ? `@${row.username} · ` : ''}{row.email}
+                    {row.username ? `ID ${row.username} · ` : ''}{row.email}
                   </span>
-                </button>
-                <button
-                  type="button"
+                </Link>
+                <Link
+                  href={`${editBase}/${encodeURIComponent(row.id)}`}
                   className="hidden min-h-9 text-xs text-[var(--teal-700)] hover:underline sm:absolute sm:right-2 sm:top-1/2 sm:block sm:-translate-y-1/2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                  onClick={(event) => onView(row.id, event.currentTarget)}
                 >
-                  View
-                </button>
+                  Edit
+                </Link>
               </td>
               <td className="hidden truncate px-2 py-1.5 align-middle md:table-cell">
                 <a className="text-[var(--teal-700)] hover:underline" href={`mailto:${row.email}`}>
@@ -375,11 +360,15 @@ function UserTable({
 function UserBulkActions({
   action,
   selectedCount,
+  roles = [],
+  pending = false,
   onActionChange,
   onApply,
 }: {
   action: string;
   selectedCount: number;
+  roles?: AssignableRole[];
+  pending?: boolean;
   onActionChange: (value: string) => void;
   onApply: () => void;
 }) {
@@ -394,10 +383,17 @@ function UserBulkActions({
       >
         <option value="">Bulk actions</option>
         <option value="export">Export selected</option>
+        {roles.length > 0 && (
+          <optgroup label="Assign role">
+            {roles.map((role) => (
+              <option key={role.key} value={`role:${role.key}`}>{role.name}</option>
+            ))}
+          </optgroup>
+        )}
       </select>
       <Button
         className="h-11 rounded-none px-3 sm:h-9"
-        disabled={action !== 'export' || selectedCount === 0}
+        disabled={!action || selectedCount === 0 || pending}
         type="button"
         variant="outline"
         onClick={onApply}
@@ -409,159 +405,6 @@ function UserBulkActions({
           {selectedCount} selected
         </span>
       )}
-    </div>
-  );
-}
-
-function UserDetailsDialog({
-  open,
-  title,
-  description,
-  triggerRef,
-  onClose,
-  children,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onClose()}>
-      <DialogContent
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          triggerRef.current?.focus();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogBody className="max-h-[65vh] overflow-y-auto">{children}</DialogBody>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Close</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PlatformUserDetails({ user }: { user: PlatformUser }) {
-  return (
-    <div className="space-y-4">
-      <IdentityDetails
-        name={user.display_name}
-        email={user.email}
-        phone={user.phone}
-        status={user.status}
-        locale={user.locale}
-        timezone={user.timezone}
-        accessLabel={user.platform_admin ? 'Platform Admin' : 'User'}
-        verifiedAt={user.email_verified_at}
-      />
-      <section>
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">Network memberships</h3>
-        {user.memberships.length === 0 ? (
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">No Network memberships.</p>
-        ) : (
-          <div className="mt-2 overflow-x-auto border border-[var(--border)]">
-            <table className="w-full min-w-[520px] text-left text-xs">
-              <thead className="bg-slate-50 text-[var(--text-secondary)]">
-                <tr><th className="px-2 py-2">Network</th><th className="px-2 py-2">Username</th><th className="px-2 py-2">Role</th><th className="px-2 py-2">Status</th><th className="px-2 py-2">Joined</th></tr>
-              </thead>
-              <tbody>
-                {user.memberships.map((membership) => (
-                  <tr key={membership.network_id} className="border-t border-[var(--border)]">
-                    <td className="px-2 py-2 font-medium">{membership.network_name}</td>
-                    <td className="px-2 py-2">@{membership.member_slug}</td>
-                    <td className="px-2 py-2">{displayRole(membership.role)}</td>
-                    <td className="px-2 py-2"><StatusBadge value={membership.status} /></td>
-                    <td className="px-2 py-2">{formatDate(membership.joined_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      <p className="text-xs text-[var(--text-muted)]">
-        Registered {formatDate(user.created_at)} · Updated {formatDate(user.updated_at)}
-      </p>
-    </div>
-  );
-}
-
-function NetworkUserDetails({ user }: { user: NetworkAdminUser }) {
-  return (
-    <div className="space-y-4">
-      <IdentityDetails
-        name={user.display_name}
-        email={user.email}
-        phone={user.phone}
-        status={user.global_status}
-        locale={user.locale}
-        timezone={user.timezone}
-        accessLabel={displayRole(user.role)}
-        verifiedAt={user.email_verified_at}
-      />
-      <section className="border-t border-[var(--border)] pt-3">
-        <h3 className="text-sm font-semibold text-[var(--text-primary)]">Current Network membership</h3>
-        <dl className="mt-2 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
-          <Detail label="Username" value={`@${user.member_slug}`} />
-          <Detail label="Role" value={displayRole(user.role)} />
-          <Detail label="Membership status" value={capitalize(user.status)} />
-          <Detail label="Joined" value={formatDate(user.joined_at)} />
-        </dl>
-      </section>
-    </div>
-  );
-}
-
-function IdentityDetails({
-  name,
-  email,
-  phone,
-  status,
-  locale,
-  timezone,
-  accessLabel,
-  verifiedAt,
-}: {
-  name: string;
-  email: string;
-  phone: string | null;
-  status: string;
-  locale: string;
-  timezone: string;
-  accessLabel: string;
-  verifiedAt: string | null;
-}) {
-  return (
-    <section>
-      <h3 className="text-base font-semibold text-[var(--text-primary)]">{name}</h3>
-      <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
-        <Detail label="Email" value={email} href={`mailto:${email}`} />
-        <Detail label="Phone" value={phone ?? 'Not provided'} href={phone ? `tel:${phone}` : undefined} />
-        <Detail label="Account status" value={capitalize(status)} />
-        <Detail label="Role" value={accessLabel} />
-        <Detail label="Locale" value={locale} />
-        <Detail label="Timezone" value={timezone} />
-        <Detail label="Email verified" value={verifiedAt ? formatDate(verifiedAt) : 'Not verified'} />
-      </dl>
-    </section>
-  );
-}
-
-function Detail({ label, value, href }: { label: string; value: string; href?: string }) {
-  return (
-    <div>
-      <dt className="text-xs font-medium text-[var(--text-secondary)]">{label}</dt>
-      <dd className="mt-0.5 break-words text-[var(--text-primary)]">
-        {href ? <a className="text-[var(--teal-700)] hover:underline" href={href}>{value}</a> : value}
-      </dd>
     </div>
   );
 }
@@ -616,13 +459,13 @@ function platformRow(user: PlatformUserSummary): UserRow {
   };
 }
 
-function networkRow(user: NetworkAdminUserSummary): UserRow {
+function networkRow(user: NetworkAdminUserSummary, roles: AssignableRole[] = []): UserRow {
   return {
     id: user.id,
     name: user.display_name,
     email: user.email,
     username: user.member_slug,
-    role: displayRole(user.role),
+    role: roles.find((role) => role.key === user.role)?.name ?? displayRole(user.role),
     status: user.status,
     date: user.joined_at,
   };
@@ -631,11 +474,10 @@ function networkRow(user: NetworkAdminUserSummary): UserRow {
 function displayRole(role: string): string {
   if (role === 'platform_admin') return 'Platform Admin';
   if (role === 'network_admin') return 'Network Admin';
-  if (role === 'admin') return 'Admin';
+  if (role === 'admin') return 'Administrator';
   if (role === 'guest') return 'Guest';
-  return 'User';
+  return role === 'user' ? 'User' : role;
 }
-
 function downloadCSV(csv: string, name: string) {
   const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');

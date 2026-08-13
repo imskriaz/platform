@@ -6,7 +6,8 @@ SELECT url,
        site_id,
        network_name,
        site_name,
-       site_surface
+       site_surface,
+       icon_url::TEXT AS icon_url
 FROM active_site_resolution
 WHERE origin = sqlc.arg(request_origin)::TEXT
 ORDER BY LENGTH(path_prefix) DESC
@@ -20,7 +21,8 @@ SELECT url,
        site_id,
        network_name,
        site_name,
-       site_surface
+       site_surface,
+       icon_url::TEXT AS icon_url
 FROM active_site_resolution
 WHERE origin = sqlc.arg(request_origin)::TEXT
   AND (

@@ -33,8 +33,8 @@ func Register(app *fiber.App, service *Service, roleService *roles.Service) {
 		return c.Send(content)
 	})
 
-	admin := app.Group("/api/v1/admin/assets", auth.RequireAuthenticated, auth.RequireNetworkAdmin)
-	admin.Get("", roles.RequireCapability(roleService, "core.assets", roles.ActionRead), func(c fiber.Ctx) error {
+	admin := app.Group("/api/v1/admin/assets", auth.RequireAuthenticated)
+	admin.Get("", roles.RequireCapability(roleService, "core.assets", roles.Action("view")), func(c fiber.Ctx) error {
 		limit, _ := strconv.Atoi(c.Query("limit"))
 		offset, _ := strconv.Atoi(c.Query("offset"))
 		page, err := service.List(c.Context(), requestActor(c), requestTenant(c), ListInput{
@@ -46,7 +46,7 @@ func Register(app *fiber.App, service *Service, roleService *roles.Service) {
 		}
 		return c.JSON(page)
 	})
-	admin.Post("", roles.RequireCapability(roleService, "core.assets", roles.ActionWrite), func(c fiber.Ctx) error {
+	admin.Post("", roles.RequireCapability(roleService, "core.assets", roles.Action("upload")), func(c fiber.Ctx) error {
 		file, err := c.FormFile("file")
 		if err != nil {
 			return assetError(c, ErrInvalidInput)
@@ -65,7 +65,7 @@ func Register(app *fiber.App, service *Service, roleService *roles.Service) {
 		}
 		return c.Status(fiber.StatusCreated).JSON(item)
 	})
-	admin.Patch("/:assetId", roles.RequireCapability(roleService, "core.assets", roles.ActionEdit), func(c fiber.Ctx) error {
+	admin.Patch("/:assetId", roles.RequireCapability(roleService, "core.assets", roles.Action("edit")), func(c fiber.Ctx) error {
 		var input MetadataInput
 		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return assetError(c, ErrInvalidInput)
@@ -76,7 +76,7 @@ func Register(app *fiber.App, service *Service, roleService *roles.Service) {
 		}
 		return c.JSON(item)
 	})
-	admin.Put("/state", roles.RequireCapability(roleService, "core.assets", roles.ActionDelete), func(c fiber.Ctx) error {
+	admin.Put("/state", roles.RequireCapability(roleService, "core.assets", roles.Action("delete")), func(c fiber.Ctx) error {
 		var input StateInput
 		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return assetError(c, ErrInvalidInput)
@@ -87,7 +87,7 @@ func Register(app *fiber.App, service *Service, roleService *roles.Service) {
 		}
 		return c.JSON(result)
 	})
-	admin.Delete("/:assetId", roles.RequireCapability(roleService, "core.assets", roles.ActionDelete), func(c fiber.Ctx) error {
+	admin.Delete("/:assetId", roles.RequireCapability(roleService, "core.assets", roles.Action("delete")), func(c fiber.Ctx) error {
 		var input DeleteInput
 		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
 			return assetError(c, ErrInvalidInput)
@@ -106,7 +106,8 @@ func requestTenant(c fiber.Ctx) tenancy.TenantContext {
 
 func requestActor(c fiber.Ctx) Actor {
 	user, _ := auth.UserFromContext(c)
-	return Actor{UserID: user.ID, PlatformAdmin: user.PlatformAdmin, NetworkAdmin: user.NetworkRole == "administrator"}
+	scope, _ := c.Locals(roles.LocalAuthorizedScopeKey).(roles.Scope)
+	return Actor{UserID: user.ID, PlatformAdmin: user.PlatformAdmin, NetworkAdmin: user.NetworkRole == "administrator", SiteAdmin: scope.ScopeType == roles.ScopeSite}
 }
 
 func fileHeader(file *multipart.FileHeader, name string) string {

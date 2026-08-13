@@ -3,6 +3,7 @@ package packages
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
@@ -167,6 +168,14 @@ func (r *Repository) transaction(ctx context.Context, actor Actor, scope Scope) 
 		tenant.NetworkID = actor.NetworkID
 	}
 	if err := tenancy.SetTransactionContext(ctx, tx, tenant, actor.PlatformAdmin); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.is_network_admin', $1, true)`, strconv.FormatBool(actor.NetworkAdmin)); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.is_site_admin', $1, true)`, strconv.FormatBool(actor.SiteAdmin)); err != nil {
 		_ = tx.Rollback(ctx)
 		return nil, err
 	}

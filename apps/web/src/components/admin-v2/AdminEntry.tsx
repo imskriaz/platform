@@ -4,7 +4,7 @@ import { ApiError, useAdminEnvironment } from '@alumnicommons/api-client';
 import { ErrorState } from '@alumnicommons/ui';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { canAccessAdminArea } from '@/lib/adminAccess';
-import { AdminPermissionWorkspace, AdminPlaceholderWorkspace } from './AdminPlaceholderWorkspace';
+import { AdminPermissionWorkspace } from './AdminPermissionWorkspace';
 import { AdminDashboard } from './AdminDashboard';
 import {
   type AdminArea,
@@ -12,21 +12,35 @@ import {
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
+import { CustomiserWorkspace } from './CustomiserWorkspace';
 import { MediaWorkspace } from './MediaWorkspace';
-import { ModulesWorkspace } from './ModulesWorkspace';
+import { PackagesWorkspace } from './PackagesWorkspace';
 import { PlatformNetworksWorkspace } from './PlatformWorkspaces';
 import { PlatformSettingsWorkspace } from './PlatformSettingsWorkspace';
 import { RolesWorkspace } from './RolesWorkspace';
+import { SiteSettingsWorkspace } from './SiteSettingsWorkspace';
+import { SiteUsersWorkspace } from './SiteUsersWorkspace';
 import { NetworkUsersWorkspace, PlatformUsersWorkspace } from './UserWorkspaces';
+import { NetworkSitesWorkspace } from './NetworkSitesWorkspace';
+import { NetworkSettingsWorkspace } from './NetworkSettingsWorkspace';
+import { UserEditorWorkspace } from './UserEditorWorkspaces';
+import { ContentEditorWorkspace, ContentListWorkspace } from './ContentWorkspace';
+import { ScopedDashboard } from './ScopedDashboard';
 
 export function AdminEntry({
   area = 'site',
   destination = 'dashboard',
   roleKey,
+  userId,
+  contentId,
+  createContent = false,
 }: {
   area?: AdminArea;
   destination?: AdminDestination;
   roleKey?: string;
+  userId?: string;
+  contentId?: string;
+  createContent?: boolean;
 }) {
   const environment = useAdminEnvironment();
 
@@ -57,11 +71,19 @@ export function AdminEntry({
     return <WebsiteNotFound />;
   }
 
-  const content = area === 'platform'
+  // The Customiser is a full-viewport preview surface, matching the canonical
+  // WordPress interaction instead of nesting another shell around the iframe.
+  if (area === 'site' && destination === 'customiser') {
+    return <CustomiserWorkspace />;
+  }
+
+  const content = userId && destination === 'users'
+    ? <UserEditorWorkspace area={area} userId={userId} />
+    : area === 'platform'
     ? platformContent(destination, roleKey)
     : area === 'network'
       ? networkContent(destination, roleKey)
-      : siteContent(destination, roleKey);
+      : siteContent(destination, roleKey, contentId, createContent);
 
   return (
     <AdminShell
@@ -74,9 +96,18 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination, roleKey?: string) {
-  if (destination === 'modules') {
-    return <ModulesWorkspace scopeType="site" />;
+function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false) {
+  if (destination === 'posts' || destination === 'pages') {
+    const contentType = destination === 'pages' ? 'page' : 'post';
+    return contentId || createContent
+      ? <ContentEditorWorkspace contentType={contentType} postId={contentId} />
+      : <ContentListWorkspace contentType={contentType} />;
+  }
+  if (destination === 'dashboard') {
+    return <ScopedDashboard area="site" />;
+  }
+  if (destination === 'packages') {
+    return <PackagesWorkspace scopeType="site" />;
   }
   if (destination === 'roles') {
     return <RolesWorkspace area="site" roleKey={roleKey} />;
@@ -84,22 +115,21 @@ function siteContent(destination: AdminDestination, roleKey?: string) {
   if (destination === 'media') {
     return <MediaWorkspace />;
   }
-  const copies: Partial<Record<AdminDestination, readonly [string, string]>> = {
-    dashboard: ['Site Dashboard', 'Manage publishing, people, appearance, and Site capabilities.'],
-    posts: ['Posts', 'Create and manage news, stories, and other dated Site content.'],
-    pages: ['Pages', 'Manage the permanent pages and navigation content for this Site.'],
-    settings: ['Site Settings', 'Configure the presentation and behavior of the current Site.'],
-  };
-  const copy = copies[destination];
-  if (!copy) {
-    return <AdminPermissionWorkspace title="Site workspace unavailable" description="This destination does not belong to Site administration." />;
+  if (destination === 'users') {
+    return <SiteUsersWorkspace />;
   }
-  return <AdminPlaceholderWorkspace title={copy[0]} description={copy[1]} area="site" />;
+  if (destination === 'settings') {
+    return <SiteSettingsWorkspace />;
+  }
+  return <AdminPermissionWorkspace title="Site workspace unavailable" description="This destination does not belong to Site administration." />;
 }
 
 function networkContent(destination: AdminDestination, roleKey?: string) {
-  if (destination === 'modules') {
-    return <ModulesWorkspace scopeType="network" />;
+  if (destination === 'dashboard') {
+    return <ScopedDashboard area="network" />;
+  }
+  if (destination === 'packages') {
+    return <PackagesWorkspace scopeType="network" />;
   }
   if (destination === 'users') {
     return <NetworkUsersWorkspace />;
@@ -107,24 +137,13 @@ function networkContent(destination: AdminDestination, roleKey?: string) {
   if (destination === 'roles') {
     return <RolesWorkspace area="network" roleKey={roleKey} />;
   }
-  if (destination === 'dashboard') {
-    return (
-      <AdminPlaceholderWorkspace
-        title="Network Dashboard"
-        description="Manage shared Network capabilities, people, roles, Sites, and settings."
-        area="network"
-      />
-    );
+  if (destination === 'sites') {
+    return <NetworkSitesWorkspace />;
   }
-  const copies: Partial<Record<AdminDestination, readonly [string, string]>> = {
-    sites: ['Network Sites', 'Manage the Sites that belong to the current Network.'],
-    settings: ['Network Settings', 'Configure defaults and behavior for the current Network.'],
-  };
-  const copy = copies[destination];
-  if (!copy) {
-    return <AdminPermissionWorkspace title="Network workspace unavailable" description="This destination does not belong to Network administration." />;
+  if (destination === 'settings') {
+    return <NetworkSettingsWorkspace />;
   }
-  return <AdminPlaceholderWorkspace title={copy[0]} description={copy[1]} area="network" />;
+  return <AdminPermissionWorkspace title="Network workspace unavailable" description="This destination does not belong to Network administration." />;
 }
 
 function platformContent(destination: AdminDestination, roleKey?: string) {
@@ -132,8 +151,7 @@ function platformContent(destination: AdminDestination, roleKey?: string) {
     dashboard: <AdminDashboard />,
     networks: <PlatformNetworksWorkspace />,
     users: <PlatformUsersWorkspace />,
-    packages: <ModulesWorkspace scopeType="platform" workspaceKind="packages" />,
-    modules: <ModulesWorkspace scopeType="platform" />,
+    packages: <PackagesWorkspace scopeType="platform" />,
     roles: <RolesWorkspace area="platform" roleKey={roleKey} />,
     database: <DatabaseWorkspace />,
     settings: <PlatformSettingsWorkspace />,

@@ -1,6 +1,7 @@
 package packages
 
 import (
+	"context"
 	"errors"
 	"regexp"
 	"strconv"
@@ -9,20 +10,29 @@ import (
 
 	"github.com/alumnicommons/platform/services/api/internal/core/auth"
 	"github.com/alumnicommons/platform/services/api/internal/core/httpinput"
+	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/gofiber/fiber/v3"
 )
 
+type platformURLAuthority interface {
+	PlatformURL(context.Context) (*string, error)
+}
+
 var revisionPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
-func Register(app *fiber.App, service *Service, catalog *Catalog) {
-	admin := app.Group("/api/v1/admin/packages", auth.RequireAuthenticated, auth.RequireNetworkAdmin)
+func Register(app *fiber.App, service *Service, catalog *Catalog, roleService *roles.Service, platformSettings platformURLAuthority) {
+	admin := app.Group("/api/v1/admin/packages", auth.RequireAuthenticated)
 	admin.Get("", func(c fiber.Ctx) error {
 		input, err := listInput(c)
 		if err != nil {
 			return packageError(c, err)
 		}
-		value, err := service.List(c.Context(), requestActor(c), input)
+		actor, err := authorizePackageScope(c, roleService, platformSettings, input.Scope, roles.Action("view"))
+		if err != nil {
+			return packageError(c, err)
+		}
+		value, err := service.List(c.Context(), actor, input)
 		if err != nil {
 			return packageError(c, err)
 		}
@@ -33,7 +43,11 @@ func Register(app *fiber.App, service *Service, catalog *Catalog) {
 		if err != nil {
 			return packageError(c, err)
 		}
-		value, err := service.Get(c.Context(), requestActor(c), scope, c.Params("packageKey"))
+		actor, err := authorizePackageScope(c, roleService, platformSettings, scope, roles.Action("view"))
+		if err != nil {
+			return packageError(c, err)
+		}
+		value, err := service.Get(c.Context(), actor, scope, c.Params("packageKey"))
 		if err != nil {
 			return packageError(c, err)
 		}
@@ -52,8 +66,12 @@ func Register(app *fiber.App, service *Service, catalog *Catalog) {
 		if err != nil {
 			return packageError(c, err)
 		}
+		actor, err := authorizePackageScope(c, roleService, platformSettings, scope, roles.Action("manage"))
+		if err != nil {
+			return packageError(c, err)
+		}
 		input := UpdateStateInput{Scope: scope, DesiredState: request.DesiredState, Revision: request.Revision}
-		value, err := service.Update(c.Context(), requestActor(c), c.Params("packageKey"), input)
+		value, err := service.Update(c.Context(), actor, c.Params("packageKey"), input)
 		if err != nil {
 			return packageError(c, err)
 		}
@@ -67,6 +85,30 @@ func Register(app *fiber.App, service *Service, catalog *Catalog) {
 		module := app.Group(registration.RoutePrefix, moduleGate(service, registration.Manifest.Key))
 		registration.RegisterRoutes(module)
 	}
+}
+
+func authorizePackageScope(c fiber.Ctx, service *roles.Service, platformSettings platformURLAuthority, scope Scope, action roles.Action) (Actor, error) {
+	user, ok := auth.UserFromContext(c)
+	tenant, tenantOK := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+	if !ok || !tenantOK || !tenant.Valid() || service == nil {
+		return Actor{}, ErrForbiddenScope
+	}
+	roleScope := roles.Scope{ScopeType: roles.ScopeType(scope.ScopeType), NetworkID: scope.NetworkID, SiteID: scope.SiteID}
+	if scope.ScopeType == ScopePlatform {
+		if platformSettings == nil {
+			return Actor{}, ErrForbiddenScope
+		}
+		platformURL, err := platformSettings.PlatformURL(c.Context())
+		if err != nil || platformURL == nil || *platformURL != tenant.URL {
+			return Actor{}, ErrForbiddenScope
+		}
+	}
+	roleActor := roles.Actor{UserID: user.ID, NetworkID: tenant.NetworkID, PlatformAdmin: user.PlatformAdmin, NetworkAdmin: user.NetworkRole == "administrator"}
+	allowed, err := service.Allowed(c.Context(), roleActor, roleScope, "core.packages", action)
+	if err != nil || !allowed {
+		return Actor{}, ErrForbiddenScope
+	}
+	return Actor{UserID: user.ID, NetworkID: tenant.NetworkID, PlatformAdmin: user.PlatformAdmin, NetworkAdmin: user.NetworkRole == "administrator", SiteAdmin: !user.PlatformAdmin && user.NetworkRole != "administrator" && scope.ScopeType == ScopeSite}, nil
 }
 
 func moduleGate(service *Service, key string) fiber.Handler {

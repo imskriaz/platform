@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
+import { type CreatePostInput, useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
 import {
   Badge,
   Button,
@@ -12,9 +12,10 @@ import {
   Input,
   RemoteDataContainer,
 } from '@alumnicommons/ui';
+import { PublicPageChrome } from '@/components/PublicSiteChrome';
 
-const initialPost = {
-  post_type: 'article',
+const initialPost: CreatePostInput = {
+  post_type: 'post',
   title: '',
   slug: '',
   body_markdown: '',
@@ -45,7 +46,8 @@ export default function ContentPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl p-4 sm:p-8">
+    <PublicPageChrome activePath="/content">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <header className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-950">Posts</h1>
@@ -97,21 +99,6 @@ export default function ContentPage() {
                     setPostInput((current) => ({
                       ...current,
                       slug: event.target.value.toLowerCase(),
-                    }))
-                  }
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Post type
-                <Input
-                  disabled={createPost.isPending}
-                  maxLength={60}
-                  required
-                  value={postInput.post_type}
-                  onChange={(event) =>
-                    setPostInput((current) => ({
-                      ...current,
-                      post_type: event.target.value,
                     }))
                   }
                 />
@@ -186,9 +173,9 @@ export default function ContentPage() {
             </div>
             <nav
               aria-label="Post pagination"
-              className="mt-6 flex flex-wrap items-center justify-end gap-2 text-sm text-slate-600"
+              className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-sm text-slate-600"
             >
-              <span className="mr-1 w-full text-right sm:w-auto">
+              <span className="mr-1">
                 {page.page.offset + 1}–
                 {Math.min(page.page.offset + page.page.limit, page.page.total)} of{' '}
                 {page.page.total}
@@ -216,6 +203,7 @@ export default function ContentPage() {
         )}
       </RemoteDataContainer>
     </main>
+    </PublicPageChrome>
   );
 }
 

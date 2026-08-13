@@ -48,15 +48,7 @@ const packageTypes: Array<{ type: PackageType; label: string }> = [
 ];
 
 type PackageScopeType = 'site' | 'network' | 'platform';
-type PackageWorkspaceKind = 'modules' | 'packages';
-
-export function ModulesWorkspace({
-  scopeType,
-  workspaceKind = 'modules',
-}: {
-  scopeType: PackageScopeType;
-  workspaceKind?: PackageWorkspaceKind;
-}) {
+export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }) {
   const environment = useAdminEnvironment();
   const [packageType, setPackageType] = useState<PackageType>('module');
   const [filter, setFilter] = useState<PackageFilter>('all');
@@ -71,9 +63,7 @@ export function ModulesWorkspace({
   const [notice, setNotice] = useState('');
 
   const [changeError, setChangeError] = useState('');
-  const visiblePackageTypes = workspaceKind === 'packages'
-    ? packageTypes
-    : packageTypes.filter((item) => item.type === 'module');
+  const visiblePackageTypes = packageTypes;
   const scopeQuery = useMemo<AdminPackageScopeQuery>(() => ({ scope_type: scopeType }), [scopeType]);
   const query = useMemo<AdminPackageListQuery>(
     () => ({
@@ -152,8 +142,8 @@ export function ModulesWorkspace({
         help={scopeType === 'platform'
           ? 'Platform settings provide the default package state. A narrower scope may override only when the package contract allows it.'
           : scopeType === 'network'
-            ? 'Network activation makes a module active on every Site in this Network. Sites cannot override it.'
-            : 'Site activation applies only to this Site. Network-activated and Network-only modules are managed in Network Admin.'}
+            ? 'Network package state applies across this Network when the compiled package supports Network scope.'
+            : 'Site package state applies only to this Site. Network-managed packages remain controlled in Network Admin.'}
         options={
           <p>
             Technical package details are available from each row. General member pages never show
@@ -162,16 +152,8 @@ export function ModulesWorkspace({
         }
       />
       <AdminPageHeader
-        title={workspaceKind === 'packages'
-          ? 'Platform Packages'
-          : scopeType === 'platform'
-            ? 'Platform Modules'
-            : scopeType === 'network'
-              ? 'Network Modules'
-              : 'Site Modules'}
-        description={workspaceKind === 'packages'
-          ? `Manage the compiled package registry and Platform defaults for ${scopeLabel}.`
-          : `Manage built-in capabilities for ${scopeLabel}.`}
+        title={`${scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'} Packages`}
+        description={`Manage Modules, Themes, and Languages available to ${scopeLabel}.`}
       />
 
       <section
@@ -263,7 +245,7 @@ export function ModulesWorkspace({
       {packages.isLoading ? (
         <LoadingState message={`Loading ${packageTypeLabel(packageType).toLowerCase()}…`} />
       ) : packages.error ? (
-        <ErrorState title="Modules unavailable" onRetry={() => packages.refetch()} />
+        <ErrorState title="Packages unavailable" onRetry={() => packages.refetch()} />
       ) : packages.data?.items.length === 0 ? (
         <AdminListEmpty
           title={emptyTitle(packageType, filter, search)}

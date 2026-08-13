@@ -5,14 +5,16 @@ export type SiteAdminDestination =
   | 'posts'
   | 'pages'
   | 'media'
-  | 'modules'
+  | 'users'
+  | 'customiser'
+  | 'packages'
   | 'roles'
   | 'settings';
 
 export type NetworkAdminDestination =
   | 'dashboard'
   | 'sites'
-  | 'modules'
+  | 'packages'
   | 'users'
   | 'roles'
   | 'settings';
@@ -22,7 +24,6 @@ export type PlatformAdminDestination =
   | 'networks'
   | 'users'
   | 'packages'
-  | 'modules'
   | 'roles'
   | 'database'
   | 'settings';
@@ -33,39 +34,40 @@ export type AdminNavigationItem = {
   destination: AdminDestination;
   label: string;
   href: string;
-  icon: 'dashboard' | 'posts' | 'pages' | 'media' | 'users' | 'packages' | 'modules' | 'settings' | 'networks' | 'sites' | 'roles' | 'database';
+  icon: 'dashboard' | 'posts' | 'pages' | 'media' | 'users' | 'customiser' | 'packages' | 'settings' | 'networks' | 'sites' | 'roles' | 'database';
   section?: string;
   submenu?: ReadonlyArray<{ label: string; href: string }>;
 };
 
 export const siteAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin', icon: 'dashboard' },
-  { destination: 'posts', label: 'Posts', href: '/admin/posts', icon: 'posts', section: 'Content', submenu: [{ label: 'All Posts', href: '/admin/posts' }] },
-  { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages', submenu: [{ label: 'All Pages', href: '/admin/pages' }] },
-  { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media', submenu: [{ label: 'Library', href: '/admin/media' }] },
-  { destination: 'modules', label: 'Modules', href: '/admin/modules', icon: 'modules', section: 'Site tools', submenu: [{ label: 'Installed Modules', href: '/admin/modules' }] },
-  { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles', submenu: [{ label: 'All Roles', href: '/admin/roles' }] },
-  { destination: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings', submenu: [{ label: 'General', href: '/admin/settings' }] },
+  { destination: 'posts', label: 'Posts', href: '/admin/posts', icon: 'posts', section: 'Content' },
+  { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
+  { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
+  { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
+  { destination: 'customiser', label: 'Customiser', href: '/admin/customiser', icon: 'customiser', section: 'Appearance' },
+  { destination: 'packages', label: 'Packages', href: '/admin/packages', icon: 'packages', section: 'Site tools' },
+  { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles' },
+  { destination: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings' },
 ];
 
 export const networkAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/network', icon: 'dashboard' },
-  { destination: 'sites', label: 'Sites', href: '/admin/network/sites', icon: 'sites', section: 'Network', submenu: [{ label: 'All Sites', href: '/admin/network/sites' }] },
-  { destination: 'modules', label: 'Modules', href: '/admin/network/modules', icon: 'modules', submenu: [{ label: 'Network Modules', href: '/admin/network/modules' }] },
-  { destination: 'users', label: 'Users', href: '/admin/network/users', icon: 'users', section: 'People', submenu: [{ label: 'All Users', href: '/admin/network/users' }] },
-  { destination: 'roles', label: 'Roles', href: '/admin/network/roles', icon: 'roles', submenu: [{ label: 'All Roles', href: '/admin/network/roles' }] },
-  { destination: 'settings', label: 'Settings', href: '/admin/network/settings', icon: 'settings', section: 'Tools', submenu: [{ label: 'General', href: '/admin/network/settings' }] },
+  { destination: 'sites', label: 'Sites', href: '/admin/network/sites', icon: 'sites', section: 'Network' },
+  { destination: 'packages', label: 'Packages', href: '/admin/network/packages', icon: 'packages' },
+  { destination: 'users', label: 'Users', href: '/admin/network/users', icon: 'users', section: 'People' },
+  { destination: 'roles', label: 'Roles', href: '/admin/network/roles', icon: 'roles' },
+  { destination: 'settings', label: 'Settings', href: '/admin/network/settings', icon: 'settings', section: 'Tools' },
 ];
 
 export const platformAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/platform', icon: 'dashboard' },
-  { destination: 'networks', label: 'Networks', href: '/admin/platform/networks', icon: 'networks', section: 'Platform', submenu: [{ label: 'All Networks', href: '/admin/platform/networks' }, { label: 'Add Network', href: '/admin/platform/networks?action=add' }] },
-  { destination: 'users', label: 'Users', href: '/admin/platform/users', icon: 'users', submenu: [{ label: 'All Users', href: '/admin/platform/users' }] },
-  { destination: 'packages', label: 'Packages', href: '/admin/platform/packages', icon: 'packages', submenu: [{ label: 'All Packages', href: '/admin/platform/packages' }] },
-  { destination: 'modules', label: 'Modules', href: '/admin/platform/modules', icon: 'modules', section: 'Configuration', submenu: [{ label: 'Default Modules', href: '/admin/platform/modules' }] },
-  { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles', submenu: [{ label: 'Default Roles', href: '/admin/platform/roles' }] },
-  { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Tools', submenu: [{ label: 'Database', href: '/admin/platform/database' }] },
-  { destination: 'settings', label: 'Settings', href: '/admin/platform/settings', icon: 'settings', submenu: [{ label: 'General', href: '/admin/platform/settings' }] },
+  { destination: 'networks', label: 'Networks', href: '/admin/platform/networks', icon: 'networks', section: 'Platform', submenu: [{ label: 'Add Network', href: '/admin/platform/networks?action=add' }] },
+  { destination: 'users', label: 'Users', href: '/admin/platform/users', icon: 'users' },
+  { destination: 'packages', label: 'Packages', href: '/admin/platform/packages', icon: 'packages' },
+  { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles' },
+  { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Tools' },
+  { destination: 'settings', label: 'Settings', href: '/admin/platform/settings', icon: 'settings' },
 ];
 
 export function adminPath(area: AdminArea, destination: AdminDestination): string {

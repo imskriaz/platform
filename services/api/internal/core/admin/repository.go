@@ -2,23 +2,24 @@ package admin
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/pagination"
-	"github.com/alumnicommons/platform/services/api/internal/core/settings"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Repository struct {
-	pool     *pgxpool.Pool
-	resolver *tenancy.Resolver
+	pool        *pgxpool.Pool
+	resolver    *tenancy.Resolver
+	platformURL string
 }
 
-func NewRepository(pool *pgxpool.Pool, resolver *tenancy.Resolver) *Repository {
-	return &Repository{pool: pool, resolver: resolver}
+func NewRepository(pool *pgxpool.Pool, resolver *tenancy.Resolver, platformURL string) *Repository {
+	return &Repository{pool: pool, resolver: resolver, platformURL: platformURL}
 }
 
 func (r *Repository) transaction(ctx context.Context, tenant tenancy.TenantContext) (pgx.Tx, error) {
@@ -26,7 +27,7 @@ func (r *Repository) transaction(ctx context.Context, tenant tenancy.TenantConte
 	if err != nil {
 		return nil, err
 	}
-	if err := tenancy.SetTransactionContext(ctx, tx, tenant, true); err != nil {
+	if err := tenancy.SetTransactionContext(ctx, tx, tenant, tenant.Scope == "platform"); err != nil {
 		_ = tx.Rollback(ctx)
 		return nil, err
 	}
@@ -142,10 +143,24 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT s.id::TEXT, s.network_id::TEXT, n.name, s.name, s.url,
+		       CASE WHEN s.icon_asset_id IS NULL THEN ''
+		            ELSE '/api/v1/assets/' || s.icon_asset_id::TEXT || '/content'
+		       END,
+		       ARRAY(SELECT meta.value_text FROM site_meta meta
+		             WHERE meta.site_id=s.id AND LEFT(meta.meta_key,10)='url_alias.'
+		             ORDER BY meta.meta_key),
 		       s.is_primary, s.status, s.default_locale,
+		       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='timezone'), n.default_timezone),
+		       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='tagline'), ''),
+		       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='administration_email'), ''),
+		       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='date_format'), 'F j, Y'),
+		       s.icon_asset_id::TEXT,
 		       s.created_at, s.updated_at
 		FROM sites s
 		JOIN networks n ON n.id = s.network_id
+		LEFT JOIN setting ON setting.site_id=s.id AND setting.network_id=s.network_id
+		 AND setting.value_kind='text'
+		 AND setting.setting_key IN ('timezone','tagline','administration_email','date_format')
 		WHERE ($1 = '' OR s.network_id = $1::BIGINT)
 		  AND (
 		      $2 = ''
@@ -153,6 +168,7 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 			      OR LOWER(site_url_host(s.url)) LIKE LOWER($2) || '%' ESCAPE E'\\'
 			      OR LOWER(n.name) LIKE LOWER($2) || '%' ESCAPE E'\\'
 		  )
+		GROUP BY s.id, n.id
 		ORDER BY n.name, s.name, s.id
 		LIMIT $3 OFFSET $4`, input.NetworkID, input.Search, input.Limit, input.Offset)
 	if err != nil {
@@ -168,9 +184,16 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 			&item.NetworkName,
 			&item.Name,
 			&item.URL,
+			&item.IconURL,
+			&item.URLAliases,
 			&item.Primary,
 			&item.Status,
-			&item.DefaultLocale,
+			&item.Locale,
+			&item.Timezone,
+			&item.Tagline,
+			&item.AdministrationEmail,
+			&item.DateFormat,
+			&item.IconAssetID,
 			&item.CreatedAt,
 			&item.UpdatedAt,
 		); err != nil {
@@ -185,6 +208,15 @@ func (r *Repository) Sites(ctx context.Context, tenant tenancy.TenantContext, in
 		return SitePage{}, err
 	}
 	return SitePage{Items: items, Page: Page{Limit: input.Limit, Offset: input.Offset, Total: total}}, nil
+}
+
+func (r *Repository) NetworkSites(
+	ctx context.Context,
+	tenant tenancy.TenantContext,
+	input ListInput,
+) (SitePage, error) {
+	input.NetworkID = tenant.NetworkID
+	return r.Sites(ctx, tenant, input)
 }
 
 func normalizeListInput(input ListInput) ListInput {
@@ -219,6 +251,9 @@ func (r *Repository) CreateNetwork(ctx context.Context, tenant tenancy.TenantCon
 	if err != nil {
 		return Resource{}, err
 	}
+	if _, err := createSiteInTransaction(ctx, tx, result.ID, input.RootSite, "active", true); err != nil {
+		return Resource{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return Resource{}, err
 	}
@@ -236,24 +271,7 @@ func (r *Repository) CreateSite(ctx context.Context, tenant tenancy.TenantContex
 		return Resource{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if input.Primary {
-		if _, err := tx.Exec(ctx, `UPDATE sites SET is_primary=FALSE WHERE network_id=$1::BIGINT`, input.NetworkID); err != nil {
-			return Resource{}, err
-		}
-	}
-	var result Resource
-	err = tx.QueryRow(ctx, `
-		INSERT INTO sites (
-			network_id, name, url, is_primary, default_locale
-		)
-		VALUES ($1::BIGINT, $2, $3, $4, $5)
-		RETURNING id::TEXT`,
-		input.NetworkID,
-		input.Name,
-		input.URL,
-		input.Primary,
-		input.DefaultLocale,
-	).Scan(&result.ID)
+	result, err := createSiteInTransaction(ctx, tx, input.NetworkID, input.SiteConfiguration, input.Status, false)
 	if err != nil {
 		return Resource{}, err
 	}
@@ -262,6 +280,18 @@ func (r *Repository) CreateSite(ctx context.Context, tenant tenancy.TenantContex
 	}
 	r.invalidateTenantCache(ctx)
 	return result, nil
+}
+
+func (r *Repository) CreateNetworkSite(
+	ctx context.Context,
+	tenant tenancy.TenantContext,
+	input CreateNetworkSite,
+) (Resource, error) {
+	normalized, err := normalizeCreateNetworkSite(tenant.NetworkID, input)
+	if err != nil {
+		return Resource{}, err
+	}
+	return r.CreateSite(ctx, tenant, normalized)
 }
 
 func (r *Repository) UpdateSite(ctx context.Context, tenant tenancy.TenantContext, siteID string, input UpdateSite) error {
@@ -277,46 +307,202 @@ func (r *Repository) UpdateSite(ctx context.Context, tenant tenancy.TenantContex
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := settings.LockPlatformURL(ctx, tx); err != nil {
-		return err
-	}
 	var primary bool
-	var siteURL, platformURL string
+	var siteURL string
 	if err := tx.QueryRow(ctx, `
-		SELECT s.is_primary, s.url,
-		       COALESCE((
-		           SELECT value_text
-		           FROM setting
-		           WHERE network_id IS NULL
-		             AND site_id IS NULL
-		             AND setting_key = 'platform_url'
-		             AND value_kind = 'text'
-		       ), '')
+		SELECT s.is_primary, s.url
 		FROM sites s
 		WHERE s.id = $1::BIGINT
-		FOR UPDATE OF s`, siteID).Scan(&primary, &siteURL, &platformURL); err != nil {
+		FOR UPDATE OF s`, siteID).Scan(&primary, &siteURL); err != nil {
 		return err
 	}
 	if primary && input.Status != "active" {
-		return invalid("a primary Site must remain active; select another primary Site first")
+		return invalid("the root Site must remain active")
 	}
-	if platformURLReferencesSite(platformURL, siteURL) &&
+	if platformURLReferencesSite(r.platformURL, siteURL) &&
 		(input.URL != siteURL || input.Status != "active") {
-		return invalid("the Platform URL Site must remain active at its configured root address; update platform_url first")
+		return invalid("the Platform Site must remain active at the configured Platform URL")
+	}
+	if err := updateSiteInTransaction(ctx, tx, siteID, "", input.SiteConfiguration, input.Status); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	r.invalidateTenantCache(ctx)
+	return nil
+}
+
+func (r *Repository) UpdateNetworkSite(
+	ctx context.Context,
+	tenant tenancy.TenantContext,
+	siteID string,
+	input UpdateNetworkSite,
+) error {
+	if err := validatePositiveID(tenant.NetworkID, "network_id"); err != nil {
+		return err
+	}
+	if err := validatePositiveID(siteID, "site_id"); err != nil {
+		return err
+	}
+	input, err := normalizeUpdateNetworkSite(input)
+	if err != nil {
+		return err
+	}
+	tx, err := r.transaction(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var primary bool
+	var siteURL string
+	if err := tx.QueryRow(ctx, `SELECT is_primary,url FROM sites WHERE id=$1::BIGINT AND network_id=$2::BIGINT FOR UPDATE`, siteID, tenant.NetworkID).Scan(&primary, &siteURL); err != nil {
+		return err
+	}
+	if primary && input.Status != "active" {
+		return invalid("the root Site must remain active")
+	}
+	if platformURLReferencesSite(r.platformURL, siteURL) &&
+		(input.URL != siteURL || input.Status != "active") {
+		return invalid("the Platform Site must remain active at the configured Platform URL")
+	}
+	if err := updateSiteInTransaction(ctx, tx, siteID, tenant.NetworkID, input.SiteConfiguration, input.Status); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	r.invalidateTenantCache(ctx)
+	return nil
+}
+
+func createSiteInTransaction(
+	ctx context.Context,
+	tx pgx.Tx,
+	networkID string,
+	configuration SiteConfiguration,
+	status string,
+	primary bool,
+) (Resource, error) {
+	if configuration.IconAssetID != nil {
+		return Resource{}, invalid("icon_asset_id cannot be set until the Site has been created")
+	}
+	var result Resource
+	err := tx.QueryRow(ctx, `
+		INSERT INTO sites (network_id, name, url, is_primary, status, default_locale)
+		VALUES ($1::BIGINT, $2, $3, $4, $5, $6)
+		RETURNING id::TEXT`, networkID, configuration.Name, configuration.URL,
+		primary, status, configuration.Locale).Scan(&result.ID)
+	if err != nil {
+		return Resource{}, err
+	}
+	if err := replaceSiteConfiguration(ctx, tx, networkID, result.ID, configuration); err != nil {
+		return Resource{}, err
+	}
+	return result, nil
+}
+
+func updateSiteInTransaction(
+	ctx context.Context,
+	tx pgx.Tx,
+	siteID string,
+	networkID string,
+	configuration SiteConfiguration,
+	status string,
+) error {
+	if configuration.IconAssetID != nil {
+		var valid bool
+		err := tx.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM assets
+				WHERE id=$1::BIGINT AND site_id=$2::BIGINT
+				  AND status='active' AND mime_type LIKE 'image/%'
+			)`, *configuration.IconAssetID, siteID).Scan(&valid)
+		if err != nil {
+			return err
+		}
+		if !valid {
+			return invalid("icon_asset_id must identify an active image owned by the Site")
+		}
 	}
 	command, err := tx.Exec(ctx, `
-		UPDATE sites
-		SET name = $2,
-		    url = $3,
-		    status = $4,
-		    default_locale = $5
-		WHERE id = $1::BIGINT`,
-		siteID,
-		input.Name,
-		input.URL,
-		input.Status,
-		input.DefaultLocale,
-	)
+		UPDATE sites SET name=$2, url=$3, status=$4, default_locale=$5,
+		                 icon_asset_id=$6::BIGINT
+		WHERE id=$1::BIGINT AND ($7='' OR network_id=$7::BIGINT)`,
+		siteID, configuration.Name, configuration.URL, status,
+		configuration.Locale, configuration.IconAssetID, networkID)
+	if err != nil {
+		return err
+	}
+	if command.RowsAffected() != 1 {
+		return pgx.ErrNoRows
+	}
+	var ownerNetworkID string
+	if err := tx.QueryRow(ctx, `SELECT network_id::TEXT FROM sites WHERE id=$1::BIGINT`, siteID).Scan(&ownerNetworkID); err != nil {
+		return err
+	}
+	return replaceSiteConfiguration(ctx, tx, ownerNetworkID, siteID, configuration)
+}
+
+func replaceSiteConfiguration(ctx context.Context, tx pgx.Tx, networkID, siteID string, configuration SiteConfiguration) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM site_meta WHERE site_id=$1::BIGINT AND LEFT(meta_key,10)='url_alias.'`, siteID); err != nil {
+		return err
+	}
+	for index, alias := range configuration.URLAliases {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO site_meta (network_id, site_id, meta_key, value_kind, value_text)
+			VALUES ($1::BIGINT,$2::BIGINT,$3,'text',$4)`,
+			networkID, siteID, fmt.Sprintf("url_alias.%03d", index+1), alias); err != nil {
+			return err
+		}
+	}
+	settings := []struct{ key, value string }{
+		{"tagline", configuration.Tagline},
+		{"administration_email", configuration.AdministrationEmail},
+		{"timezone", configuration.Timezone},
+		{"date_format", configuration.DateFormat},
+	}
+	for _, setting := range settings {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO setting (network_id,site_id,setting_key,value_kind,value_text)
+			VALUES ($1::BIGINT,$2::BIGINT,$3,'text',$4)
+			ON CONFLICT (network_id,site_id,setting_key) DO UPDATE
+			SET value_kind='text',value_text=EXCLUDED.value_text,value_integer=NULL,
+			    value_decimal=NULL,value_boolean=NULL,value_timestamp=NULL,value_json=NULL`,
+			networkID, siteID, setting.key, setting.value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Repository) DeleteSite(ctx context.Context, tenant tenancy.TenantContext, siteID, networkID string) error {
+	if err := validatePositiveID(siteID, "site_id"); err != nil {
+		return err
+	}
+	if networkID != "" {
+		if err := validatePositiveID(networkID, "network_id"); err != nil {
+			return err
+		}
+	}
+	tx, err := r.transaction(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var primary bool
+	var canonicalURL string
+	err = tx.QueryRow(ctx, `SELECT is_primary,url FROM sites WHERE id=$1::BIGINT AND ($2='' OR network_id=$2::BIGINT) FOR UPDATE`, siteID, networkID).Scan(&primary, &canonicalURL)
+	if err != nil {
+		return err
+	}
+	if primary {
+		return invalid("the root Site cannot be deleted")
+	}
+	if platformURLReferencesSite(r.platformURL, canonicalURL) {
+		return invalid("the configured Platform Site cannot be deleted")
+	}
+	command, err := tx.Exec(ctx, `DELETE FROM sites WHERE id=$1::BIGINT AND ($2='' OR network_id=$2::BIGINT)`, siteID, networkID)
 	if err != nil {
 		return err
 	}
@@ -341,33 +527,4 @@ func (r *Repository) invalidateTenantCache(ctx context.Context) {
 
 func platformURLReferencesSite(platformURL, siteURL string) bool {
 	return platformURL != "" && platformURL == siteURL
-}
-
-func (r *Repository) SetPrimarySite(ctx context.Context, tenant tenancy.TenantContext, networkID, siteID string) error {
-	if err := validatePositiveID(networkID, "network_id"); err != nil {
-		return err
-	}
-	if siteID != "" {
-		if err := validatePositiveID(siteID, "site_id"); err != nil {
-			return err
-		}
-	}
-	tx, err := r.transaction(ctx, tenant)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `UPDATE sites SET is_primary=FALSE WHERE network_id=$1::BIGINT`, networkID); err != nil {
-		return err
-	}
-	if siteID != "" {
-		command, err := tx.Exec(ctx, `UPDATE sites SET is_primary=TRUE WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND status='active'`, siteID, networkID)
-		if err != nil {
-			return err
-		}
-		if command.RowsAffected() != 1 {
-			return pgx.ErrNoRows
-		}
-	}
-	return tx.Commit(ctx)
 }

@@ -17,22 +17,35 @@ SELECT url,
        site_id,
        network_name,
        site_name,
-       site_surface
+       site_surface,
+       icon_url::TEXT AS icon_url
 FROM active_site_resolution
 WHERE origin = $1::TEXT
 ORDER BY LENGTH(path_prefix) DESC
 LIMIT 16
 `
 
-func (q *Queries) ListActiveSiteRoutesByOrigin(ctx context.Context, requestOrigin string) ([]ActiveSiteResolution, error) {
+type ListActiveSiteRoutesByOriginRow struct {
+	Url         string `db:"url" json:"url"`
+	Origin      string `db:"origin" json:"origin"`
+	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
+	NetworkID   string `db:"network_id" json:"network_id"`
+	SiteID      string `db:"site_id" json:"site_id"`
+	NetworkName string `db:"network_name" json:"network_name"`
+	SiteName    string `db:"site_name" json:"site_name"`
+	SiteSurface string `db:"site_surface" json:"site_surface"`
+	IconUrl     string `db:"icon_url" json:"icon_url"`
+}
+
+func (q *Queries) ListActiveSiteRoutesByOrigin(ctx context.Context, requestOrigin string) ([]ListActiveSiteRoutesByOriginRow, error) {
 	rows, err := q.db.Query(ctx, listActiveSiteRoutesByOrigin, requestOrigin)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ActiveSiteResolution{}
+	items := []ListActiveSiteRoutesByOriginRow{}
 	for rows.Next() {
-		var i ActiveSiteResolution
+		var i ListActiveSiteRoutesByOriginRow
 		if err := rows.Scan(
 			&i.Url,
 			&i.Origin,
@@ -42,6 +55,7 @@ func (q *Queries) ListActiveSiteRoutesByOrigin(ctx context.Context, requestOrigi
 			&i.NetworkName,
 			&i.SiteName,
 			&i.SiteSurface,
+			&i.IconUrl,
 		); err != nil {
 			return nil, err
 		}
@@ -61,7 +75,8 @@ SELECT url,
        site_id,
        network_name,
        site_name,
-       site_surface
+       site_surface,
+       icon_url::TEXT AS icon_url
 FROM active_site_resolution
 WHERE origin = $1::TEXT
   AND (
@@ -78,9 +93,21 @@ type ResolveActiveSiteByURLParams struct {
 	RequestPath   string `db:"request_path" json:"request_path"`
 }
 
-func (q *Queries) ResolveActiveSiteByURL(ctx context.Context, arg ResolveActiveSiteByURLParams) (ActiveSiteResolution, error) {
+type ResolveActiveSiteByURLRow struct {
+	Url         string `db:"url" json:"url"`
+	Origin      string `db:"origin" json:"origin"`
+	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
+	NetworkID   string `db:"network_id" json:"network_id"`
+	SiteID      string `db:"site_id" json:"site_id"`
+	NetworkName string `db:"network_name" json:"network_name"`
+	SiteName    string `db:"site_name" json:"site_name"`
+	SiteSurface string `db:"site_surface" json:"site_surface"`
+	IconUrl     string `db:"icon_url" json:"icon_url"`
+}
+
+func (q *Queries) ResolveActiveSiteByURL(ctx context.Context, arg ResolveActiveSiteByURLParams) (ResolveActiveSiteByURLRow, error) {
 	row := q.db.QueryRow(ctx, resolveActiveSiteByURL, arg.RequestOrigin, arg.RequestPath)
-	var i ActiveSiteResolution
+	var i ResolveActiveSiteByURLRow
 	err := row.Scan(
 		&i.Url,
 		&i.Origin,
@@ -90,6 +117,7 @@ func (q *Queries) ResolveActiveSiteByURL(ctx context.Context, arg ResolveActiveS
 		&i.NetworkName,
 		&i.SiteName,
 		&i.SiteSurface,
+		&i.IconUrl,
 	)
 	return i, err
 }

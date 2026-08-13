@@ -58,14 +58,15 @@ func (ns NullMetaValueKind) Value() (driver.Value, error) {
 }
 
 type ActiveSiteResolution struct {
-	Url         string `db:"url" json:"url"`
-	Origin      string `db:"origin" json:"origin"`
-	PathPrefix  string `db:"path_prefix" json:"path_prefix"`
-	NetworkID   string `db:"network_id" json:"network_id"`
-	SiteID      string `db:"site_id" json:"site_id"`
-	NetworkName string `db:"network_name" json:"network_name"`
-	SiteName    string `db:"site_name" json:"site_name"`
-	SiteSurface string `db:"site_surface" json:"site_surface"`
+	Url         string      `db:"url" json:"url"`
+	Origin      string      `db:"origin" json:"origin"`
+	PathPrefix  string      `db:"path_prefix" json:"path_prefix"`
+	NetworkID   string      `db:"network_id" json:"network_id"`
+	SiteID      string      `db:"site_id" json:"site_id"`
+	NetworkName string      `db:"network_name" json:"network_name"`
+	SiteName    string      `db:"site_name" json:"site_name"`
+	SiteSurface string      `db:"site_surface" json:"site_surface"`
+	IconUrl     interface{} `db:"icon_url" json:"icon_url"`
 }
 
 type Asset struct {
@@ -349,11 +350,27 @@ type PostMetum struct {
 }
 
 type Role struct {
+	ID              int64              `db:"id" json:"id"`
+	ScopeType       string             `db:"scope_type" json:"scope_type"`
+	NetworkID       *int64             `db:"network_id" json:"network_id"`
+	SiteID          *int64             `db:"site_id" json:"site_id"`
+	RoleKey         string             `db:"role_key" json:"role_key"`
+	DefinitionState string             `db:"definition_state" json:"definition_state"`
+	Name            *string            `db:"name" json:"name"`
+	Description     *string            `db:"description" json:"description"`
+	BaseRoleKey     *string            `db:"base_role_key" json:"base_role_key"`
+	IsDefault       bool               `db:"is_default" json:"is_default"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+}
+
+type RoleAssignment struct {
 	ID        int64              `db:"id" json:"id"`
+	UserID    int64              `db:"user_id" json:"user_id"`
+	RoleID    int64              `db:"role_id" json:"role_id"`
 	ScopeType string             `db:"scope_type" json:"scope_type"`
 	NetworkID *int64             `db:"network_id" json:"network_id"`
 	SiteID    *int64             `db:"site_id" json:"site_id"`
-	RoleKey   string             `db:"role_key" json:"role_key"`
 	CreatedAt pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
 }
@@ -394,6 +411,7 @@ type Site struct {
 	DefaultLocale string             `db:"default_locale" json:"default_locale"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updated_at"`
+	IconAssetID   *int64             `db:"icon_asset_id" json:"icon_asset_id"`
 }
 
 type SiteMetum struct {

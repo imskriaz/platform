@@ -11,32 +11,33 @@ type NavigationItem = (typeof siteAdminNavigation)[number];
 
 const expectedSiteNavigation = [
   ['Dashboard', '/admin', []],
-  ['Posts', '/admin/posts', [['All Posts', '/admin/posts']]],
-  ['Pages', '/admin/pages', [['All Pages', '/admin/pages']]],
-  ['Media', '/admin/media', [['Library', '/admin/media']]],
-  ['Modules', '/admin/modules', [['Installed Modules', '/admin/modules']]],
-  ['Roles', '/admin/roles', [['All Roles', '/admin/roles']]],
-  ['Settings', '/admin/settings', [['General', '/admin/settings']]],
+  ['Posts', '/admin/posts', []],
+  ['Pages', '/admin/pages', []],
+  ['Media', '/admin/media', []],
+  ['Users', '/admin/users', []],
+  ['Customiser', '/admin/customiser', []],
+  ['Packages', '/admin/packages', []],
+  ['Roles', '/admin/roles', []],
+  ['Settings', '/admin/settings', []],
 ] as const;
 
 const expectedNetworkNavigation = [
   ['Dashboard', '/admin/network', []],
-  ['Sites', '/admin/network/sites', [['All Sites', '/admin/network/sites']]],
-  ['Modules', '/admin/network/modules', [['Network Modules', '/admin/network/modules']]],
-  ['Users', '/admin/network/users', [['All Users', '/admin/network/users']]],
-  ['Roles', '/admin/network/roles', [['All Roles', '/admin/network/roles']]],
-  ['Settings', '/admin/network/settings', [['General', '/admin/network/settings']]],
+  ['Sites', '/admin/network/sites', []],
+  ['Packages', '/admin/network/packages', []],
+  ['Users', '/admin/network/users', []],
+  ['Roles', '/admin/network/roles', []],
+  ['Settings', '/admin/network/settings', []],
 ] as const;
 
 const expectedPlatformNavigation = [
   ['Dashboard', '/admin/platform', []],
-  ['Networks', '/admin/platform/networks', [['All Networks', '/admin/platform/networks'], ['Add Network', '/admin/platform/networks?action=add']]],
-  ['Users', '/admin/platform/users', [['All Users', '/admin/platform/users']]],
-  ['Packages', '/admin/platform/packages', [['All Packages', '/admin/platform/packages']]],
-  ['Modules', '/admin/platform/modules', [['Default Modules', '/admin/platform/modules']]],
-  ['Roles', '/admin/platform/roles', [['Default Roles', '/admin/platform/roles']]],
-  ['Database', '/admin/platform/database', [['Database', '/admin/platform/database']]],
-  ['Settings', '/admin/platform/settings', [['General', '/admin/platform/settings']]],
+  ['Networks', '/admin/platform/networks', [['Add Network', '/admin/platform/networks?action=add']]],
+  ['Users', '/admin/platform/users', []],
+  ['Packages', '/admin/platform/packages', []],
+  ['Roles', '/admin/platform/roles', []],
+  ['Database', '/admin/platform/database', []],
+  ['Settings', '/admin/platform/settings', []],
 ] as const;
 
 function navigationContract(items: NavigationItem[]) {
@@ -54,12 +55,12 @@ function assertUniqueNavigation(items: NavigationItem[]) {
 
 test('keeps Site administration in the Site namespace', () => {
   assert.deepEqual(navigationContract(siteAdminNavigation), expectedSiteNavigation);
-  assert.equal(adminPath('site', 'modules'), '/admin/modules');
+  assert.equal(adminPath('site', 'packages'), '/admin/packages');
 });
 
 test('keeps Network administration in the Network namespace', () => {
   assert.deepEqual(navigationContract(networkAdminNavigation), expectedNetworkNavigation);
-  assert.equal(adminPath('network', 'modules'), '/admin/network/modules');
+  assert.equal(adminPath('network', 'packages'), '/admin/network/packages');
 });
 
 test('keeps Platform administration on the configured Platform namespace', () => {
@@ -67,29 +68,29 @@ test('keeps Platform administration on the configured Platform namespace', () =>
   assert.equal(adminPath('platform', 'users'), '/admin/platform/users');
 });
 
-test('declares connected active submenu items for every non-dashboard destination', () => {
+test('keeps submenus only when they contain a distinct connected destination', () => {
   for (const navigation of [siteAdminNavigation, networkAdminNavigation, platformAdminNavigation]) {
     assertUniqueNavigation(navigation);
 
     for (const item of navigation) {
-      if (item.destination === 'dashboard') {
-        assert.equal(item.submenu, undefined);
-        continue;
-      }
-
-      assert.ok(item.submenu?.length);
       for (const child of item.submenu ?? []) {
         assert.match(child.label, /\S/);
         assert.match(child.href, /^\/admin(?:\/|$)/);
+      }
+      if (item.submenu) {
+        assert.ok(item.submenu.some((child) => child.href !== item.href));
       }
     }
   }
 });
 
-test('does not expose Users or Platform-only tools in Site administration', () => {
+test('exposes current-Network Users in Site administration without leaking Platform-only tools', () => {
   const destinations = new Set(siteAdminNavigation.map((item) => item.destination));
 
-  for (const forbidden of ['users', 'networks', 'sites', 'packages', 'database']) {
+  assert.equal(destinations.has('users'), true);
+  assert.equal(destinations.has('customiser'), true);
+
+  for (const forbidden of ['networks', 'sites', 'database']) {
     assert.equal(destinations.has(forbidden), false, `${forbidden} leaked into Site navigation`);
   }
 
@@ -99,7 +100,7 @@ test('does not expose Users or Platform-only tools in Site administration', () =
 test('does not expose Platform-only tools or the Networks collection in Network administration', () => {
   const destinations = new Set(networkAdminNavigation.map((item) => item.destination));
 
-  for (const forbidden of ['networks', 'packages', 'database']) {
+  for (const forbidden of ['networks', 'database']) {
     assert.equal(destinations.has(forbidden), false, `${forbidden} leaked into Network navigation`);
   }
 

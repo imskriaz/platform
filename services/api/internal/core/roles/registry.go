@@ -8,6 +8,7 @@ import (
 )
 
 var registryKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)*$`)
+var actionKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$`)
 
 type Registry struct {
 	roles         map[RoleKey]RoleDefinition
@@ -102,6 +103,16 @@ func validateDefinition(key, name, description string) error {
 }
 
 func validateCapability(capability CapabilityDefinition) error {
+	if len(capability.Actions) == 0 || len(capability.Actions) > 100 {
+		return fmt.Errorf("capability %q requires one to 100 actions", capability.Key)
+	}
+	actionKeys := map[Action]bool{}
+	for _, action := range capability.Actions {
+		if len(action.Key) > 80 || !actionKeyPattern.MatchString(string(action.Key)) || actionKeys[action.Key] || action.Name == "" || action.Name != strings.TrimSpace(action.Name) || len([]rune(action.Name)) > 120 || action.Description != strings.TrimSpace(action.Description) || len([]rune(action.Description)) > 500 {
+			return fmt.Errorf("capability %q has invalid action %q", capability.Key, action.Key)
+		}
+		actionKeys[action.Key] = true
+	}
 	if len(capability.Scopes) == 0 || len(capability.Scopes) > 3 {
 		return fmt.Errorf("capability %q requires one to three scopes", capability.Key)
 	}
@@ -118,7 +129,7 @@ func validateCapability(capability CapabilityDefinition) error {
 		}
 		seenActions := map[Action]bool{}
 		for _, action := range actions {
-			if !validAction(action) || seenActions[action] {
+			if !actionKeys[action] || seenActions[action] {
 				return fmt.Errorf("capability %q has invalid or repeated action %q", capability.Key, action)
 			}
 			seenActions[action] = true
@@ -204,27 +215,38 @@ func CoreContribution() Contribution {
 			{Key: "core.system", Name: "Administration", Description: "Configuration and administration capabilities.", Order: 300},
 		},
 		Capabilities: []CapabilityDefinition{
-			capability("core.posts", "core.content", "Posts", "Create and manage posts.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
-			capability("core.pages", "core.content", "Pages", "Create and manage pages.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
-			capability("core.assets", "core.content", "Media and files", "Upload and manage Site images and files.", []ScopeType{ScopeSite}, nil),
-			capability("core.directory", "core.people", "Member directory", "View and manage the member directory.", []ScopeType{ScopeNetwork, ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead}}),
-			capability("core.profile", "core.people", "Profiles", "View and maintain personal profiles.", []ScopeType{ScopeSite}, map[RoleKey][]Action{RoleUser: {ActionRead, ActionEdit}}),
-			capability("core.modules", "core.system", "Modules", "Manage built-in capabilities.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, nil),
-			capability("core.settings", "core.system", "Settings", "Manage configuration for the current scope.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, nil),
-			capability("core.roles", "core.system", "Roles", "Manage role capability policy.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, nil),
-			capability("core.sites", "core.system", "Sites", "Manage Sites in the current Network.", []ScopeType{ScopeNetwork}, nil),
-			capability("core.networks", "core.system", "Networks", "Manage Networks across the Platform.", []ScopeType{ScopePlatform}, nil),
-			capability("core.packages", "core.system", "Packages", "Manage the compiled package registry.", []ScopeType{ScopePlatform}, nil),
-			capability("core.database", "core.system", "Database", "Inspect and manage Platform data.", []ScopeType{ScopePlatform}, nil),
+			capability("core.posts", "core.content", "Posts", "Create and manage posts.", []ScopeType{ScopeSite}, publishingActions(), map[RoleKey][]Action{RoleUser: {"read_own", "read_others"}}),
+			capability("core.pages", "core.content", "Pages", "Create and manage pages.", []ScopeType{ScopeSite}, publishingActions(), map[RoleKey][]Action{RoleUser: {"read_own", "read_others"}}),
+			capability("core.assets", "core.content", "Media and files", "Upload and manage Site images and files.", []ScopeType{ScopeSite}, actions("view", "upload", "edit", "delete"), nil),
+			capability("core.directory", "core.people", "Member directory", "View and manage the member directory.", []ScopeType{ScopeNetwork, ScopeSite}, actions("view", "manage"), map[RoleKey][]Action{RoleUser: {"view"}}),
+			capability("core.profile", "core.people", "Profiles", "View and maintain personal profiles.", []ScopeType{ScopeSite}, actions("view", "edit_own", "edit_others"), map[RoleKey][]Action{RoleUser: {"view", "edit_own"}}),
+			capability("core.settings", "core.system", "Settings", "Manage configuration for the current scope.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, actions("view", "manage"), nil),
+			capability("core.roles", "core.system", "Roles", "Manage role capability policy.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, actions("view", "manage"), nil),
+			capability("core.sites", "core.system", "Sites", "Manage Sites in the current Network.", []ScopeType{ScopeNetwork}, actions("view", "create", "edit", "delete"), nil),
+			capability("core.networks", "core.system", "Networks", "Manage Networks across the Platform.", []ScopeType{ScopePlatform}, actions("view", "create", "edit", "delete"), nil),
+			capability("core.packages", "core.system", "Packages", "Manage modules, themes, and languages for the current scope.", []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite}, actions("view", "manage"), nil),
+			capability("core.database", "core.system", "Database", "Inspect and manage Platform data.", []ScopeType{ScopePlatform}, actions("view", "query"), nil),
 		},
 	}
 }
 
-func capability(key, groupKey, name, description string, scopes []ScopeType, defaults map[RoleKey][]Action) CapabilityDefinition {
+func actions(keys ...Action) []ActionDefinition {
+	result := make([]ActionDefinition, 0, len(keys))
+	for index, key := range keys {
+		name := strings.ReplaceAll(strings.Title(strings.ReplaceAll(string(key), "_", " ")), "Own", "own")
+		result = append(result, ActionDefinition{Key: key, Name: name, Order: index})
+	}
+	return result
+}
+func publishingActions() []ActionDefinition {
+	return actions("read_own", "read_others", "read_private", "create", "edit_own", "edit_others", "delete_own", "delete_others", "publish")
+}
+
+func capability(key, groupKey, name, description string, scopes []ScopeType, actions []ActionDefinition, defaults map[RoleKey][]Action) CapabilityDefinition {
 	if defaults == nil {
 		defaults = map[RoleKey][]Action{}
 	}
-	return CapabilityDefinition{Key: key, GroupKey: groupKey, Name: name, Description: description, Scopes: scopes, Defaults: defaults}
+	return CapabilityDefinition{Key: key, GroupKey: groupKey, Name: name, Description: description, Scopes: scopes, Actions: actions, Defaults: defaults}
 }
 
 func capabilitySupports(capability CapabilityDefinition, scope ScopeType) bool {
@@ -235,7 +257,15 @@ func capabilitySupports(capability CapabilityDefinition, scope ScopeType) bool {
 	}
 	return false
 }
+func capabilitySupportsAction(capability CapabilityDefinition, action Action) bool {
+	for _, candidate := range capability.Actions {
+		if candidate.Key == action {
+			return true
+		}
+	}
+	return false
+}
 
 func validAction(action Action) bool {
-	return action == ActionRead || action == ActionWrite || action == ActionEdit || action == ActionDelete
+	return len(action) <= 80 && actionKeyPattern.MatchString(string(action))
 }

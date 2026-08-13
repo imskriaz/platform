@@ -80,6 +80,7 @@ WHERE role.scope_type = sqlc.arg(scope_type)
   AND role.network_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(network_id)::TEXT, '')::BIGINT
   AND role.site_id IS NOT DISTINCT FROM NULLIF(sqlc.arg(site_id)::TEXT, '')::BIGINT
   AND role.role_key = sqlc.arg(role_key)
+  AND role.definition_state = 'inherit'
   AND NOT EXISTS (
       SELECT 1 FROM role_capabilities WHERE role_id = role.id
   );

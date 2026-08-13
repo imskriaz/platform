@@ -19,10 +19,14 @@ export type BrowserAuthAuthorizeResult = Schemas['BrowserAuthAuthorizeResult'];
 export type BrowserAuthExchangeInput = Schemas['BrowserAuthExchange'];
 export type BrowserAuthExchangeResult = Schemas['BrowserAuthExchangeResult'];
 export type Post = Schemas['Post'];
+export type CreatePostInput = Schemas['CreatePost'];
+export type UpdatePostInput = Schemas['UpdatePost'];
+export type AdminPostListQuery = operations['listAdminPosts']['parameters']['query'];
 export type User = Schemas['User'];
 export type UserPage = Schemas['UserPage'];
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type PostPage = Schemas['PostPage'];
+export type PublishedPostPage = Schemas['PublishedPostPage'];
 export type AdminPackage = Schemas['AdminPackage'];
 export type AdminPackagePage = Schemas['AdminPackagePage'];
 export type PackageScope = Schemas['PackageScope'];
@@ -36,6 +40,11 @@ export type RoleKey = Schemas['RoleKey'];
 export type RoleOverrideState = Schemas['RoleOverrideState'];
 export type RoleCapabilityUpdate = Schemas['RoleCapabilityUpdate'];
 export type UpdateAdminRoleInput = Schemas['UpdateAdminRole'];
+export type CreateAdminRoleInput = Schemas['CreateAdminRole'];
+export type BulkDeleteAdminRolesInput = Schemas['BulkDeleteAdminRoles'];
+export type BulkDeleteAdminRolesResult = Schemas['BulkDeleteAdminRolesResult'];
+export type BulkAssignAdminRoleInput = Schemas['BulkAssignAdminRole'];
+export type BulkAssignAdminRoleResult = Schemas['BulkAssignAdminRoleResult'];
 export type AdminRoleScopeQuery = operations['getAdminRole']['parameters']['query'];
 export type AdminAsset = Schemas['AdminAsset'];
 export type AdminAssetPage = Schemas['AdminAssetPage'];
@@ -47,8 +56,10 @@ export type AdminAssetListQuery = NonNullable<operations['listAdminAssets']['par
 export type AdminAssetKindFilter = NonNullable<AdminAssetListQuery['kind']>;
 export type AdminEnvironment = Schemas['AdminEnvironment'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
-export type PlatformSettings = Schemas['PlatformSettings'];
-export type UpdatePlatformSettingsInput = Schemas['UpdatePlatformSettings'];
+export type NetworkSettings = Schemas['NetworkSettings'];
+export type UpdateNetworkSettingsInput = Schemas['UpdateNetworkSettings'];
+export type SiteSettings = Schemas['SiteSettings'];
+export type UpdateSiteSettingsInput = Schemas['UpdateSiteSettings'];
 export type PageInfo = Schemas['PageInfo'];
 export type PlatformNetwork = Schemas['PlatformNetwork'];
 export type PlatformSite = Schemas['PlatformSite'];
@@ -56,13 +67,27 @@ export type PlatformNetworkPage = Schemas['PlatformNetworkPage'];
 export type PlatformSitePage = Schemas['PlatformSitePage'];
 export type PlatformUserSummary = Schemas['PlatformUserSummary'];
 export type PlatformUser = Schemas['PlatformUser'];
+export type PlatformUserMembership = Schemas['PlatformUserMembership'];
+export type UserSiteAccess = Schemas['UserSiteAccess'];
 export type PlatformUserPage = Schemas['PlatformUserPage'];
 export type NetworkAdminUserSummary = Schemas['NetworkAdminUserSummary'];
 export type NetworkAdminUser = Schemas['NetworkAdminUser'];
 export type NetworkAdminUserPage = Schemas['NetworkAdminUserPage'];
+export type NetworkAdminUserListQuery = NonNullable<operations['listNetworkAdminUsers']['parameters']['query']>;
+export type NetworkAdminUserScopeQuery = NonNullable<operations['getNetworkAdminUser']['parameters']['query']>;
+export type UpdatePlatformUserInput = Schemas['UpdatePlatformUser'];
+export type UpdateUserMembershipInput = Schemas['UpdateUserMembership'];
+export type RegenerateMemberSlugInput = Schemas['RegenerateMemberSlug'];
+export type MemberSlugResult = Schemas['MemberSlugResult'];
+export type AssignUserRoleInput = Schemas['AssignUserRole'];
+export type PlatformUserRoleOptionsQuery = NonNullable<operations['listPlatformUserRoleOptions']['parameters']['query']>;
 export type CreateNetworkInput = Schemas['CreateNetwork'];
+export type SiteConfigurationInput = Schemas['SiteConfiguration'];
 export type CreateSiteInput = Schemas['CreateSite'];
+export type CreateNetworkSiteInput = Schemas['CreateNetworkSite'];
 export type UpdateSiteInput = Schemas['UpdateSite'];
+export type UpdateNetworkSiteInput = Schemas['UpdateNetworkSite'];
+export type NetworkSiteListQuery = NonNullable<operations['listNetworkSites']['parameters']['query']>;
 export type DatabaseTableColumn = Schemas['DatabaseTableColumn'];
 export type DatabaseTableIndex = Schemas['DatabaseTableIndex'];
 export type DatabaseTableConstraint = Schemas['DatabaseTableConstraint'];
@@ -189,6 +214,12 @@ export const queryKeys = {
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
+  adminPosts: ['api', 'admin', 'posts'] as const,
+  adminPostList: (query: AdminPostListQuery) => [
+    'api', 'admin', 'posts', 'list', query.post_type, query.status ?? '',
+    query.search?.trim() ?? '', query.limit ?? 50, query.offset ?? 0,
+  ] as const,
+  adminPost: (postId: string) => ['api', 'admin', 'posts', 'detail', postId] as const,
   adminEnvironment: ['api', 'admin', 'environment'] as const,
   adminPackages: ['api', 'admin', 'packages'] as const,
   adminPackageList: (query: AdminPackageListQuery) =>
@@ -226,11 +257,15 @@ export const queryKeys = {
       query.search?.trim() ?? '', query.limit ?? 50, query.offset ?? 0,
     ] as const,
   dashboard: ['api', 'admin', 'dashboard'] as const,
-  settings: ['api', 'admin', 'settings'] as const,
+  networkSettings: ['api', 'admin', 'network', 'settings'] as const,
+  siteSettings: ['api', 'admin', 'site', 'settings'] as const,
   networks: ['api', 'admin', 'networks'] as const,
   sites: ['api', 'admin', 'sites'] as const,
+  networkSites: ['api', 'admin', 'network', 'sites'] as const,
   platformUsers: ['api', 'admin', 'platform', 'users'] as const,
   platformUser: (userId: string) => ['api', 'admin', 'platform', 'users', userId] as const,
+  platformUserRoleOptions: (scope: PlatformUserRoleOptionsQuery) =>
+    ['api', 'admin', 'platform', 'users', 'role-options', scope.scope_type, scope.network_id, scope.site_id ?? ''] as const,
   networkAdminUsers: ['api', 'admin', 'network', 'users'] as const,
   networkAdminUser: (userId: string) => ['api', 'admin', 'network', 'users', userId] as const,
   database: ['api', 'admin', 'database'] as const,
@@ -401,6 +436,7 @@ export function useAccessibleNetworks({ enabled = true }: { enabled?: boolean } 
       } satisfies NetworkAccessPage;
     },
     enabled,
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -410,23 +446,90 @@ export function usePosts(
   return useQuery({
     queryKey: [...queryKeys.posts, page.limit, page.offset],
     queryFn: () =>
-      browserApi.request<PostPage>(
+      browserApi.request<PublishedPostPage>(
         `/api/v1/posts?limit=${page.limit}&offset=${page.offset}`,
       ),
   });
 }
 
 export function useCreatePost(
-  options?: UseMutationOptions<Post, ApiError, Schemas['CreatePost']>,
+  options?: UseMutationOptions<Post, ApiError, CreatePostInput>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input) =>
-      browserApi.request<Post>('/api/v1/posts', { method: 'POST', body: JSON.stringify(input) }),
+      browserApi.request<Post>('/api/v1/admin/posts', { method: 'POST', body: JSON.stringify(input) }),
     ...options,
     onSuccess: (...arguments_) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.posts });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
       options?.onSuccess?.(...arguments_);
+    },
+  });
+}
+
+export function useAdminPosts(
+  query: AdminPostListQuery,
+  options?: Omit<UseQueryOptions<PostPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const normalized = { ...query, search: query.search?.trim() };
+  const parameters = new URLSearchParams({ post_type: normalized.post_type });
+  if (normalized.status) parameters.set('status', normalized.status);
+  if (normalized.search) parameters.set('search', normalized.search);
+  parameters.set('limit', String(normalized.limit ?? 50));
+  parameters.set('offset', String(normalized.offset ?? 0));
+  return useQuery({
+    queryKey: queryKeys.adminPostList(normalized),
+    queryFn: () => browserApi.request<PostPage>(`/api/v1/admin/posts?${parameters}`),
+    ...options,
+  });
+}
+
+export function useAdminPost(
+  postId: string,
+  options?: Omit<UseQueryOptions<Post, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPost(postId),
+    queryFn: () => browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useUpdateAdminPost(
+  options?: UseMutationOptions<Post, ApiError, { postId: string; input: UpdatePostInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<Post>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminPost(data.id), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
+      queryClient.invalidateQueries({ queryKey: queryKeys.posts });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteAdminPost(
+  options?: UseMutationOptions<void, ApiError, { postId: string; revision: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, revision }) => browserApi.request<void>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}?revision=${encodeURIComponent(revision)}`,
+      { method: 'DELETE' },
+    ),
+    ...options,
+    onSuccess: (_data, variables, ...arguments_) => {
+      queryClient.removeQueries({ queryKey: queryKeys.adminPost(variables.postId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
+      queryClient.invalidateQueries({ queryKey: queryKeys.posts });
+      options?.onSuccess?.(_data, variables, ...arguments_);
     },
   });
 }
@@ -547,6 +650,64 @@ export function useUpdateAdminRole(
       const scope = { scope_type: data.selected_scope } satisfies AdminRoleScopeQuery;
       queryClient.setQueryData(queryKeys.adminRole(variables.roleKey, scope), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminRoles });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useCreateAdminRole(
+  options?: UseMutationOptions<AdminRole, ApiError, CreateAdminRoleInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<AdminRole>('/api/v1/admin/roles', { method: 'POST', body: JSON.stringify(input) }),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminRoles });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteAdminRole(
+  options?: UseMutationOptions<void, ApiError, { roleKey: RoleKey; scope: AdminRoleScopeQuery }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ roleKey, scope }) => browserApi.request<void>(`/api/v1/admin/roles/${encodeURIComponent(roleKey)}?${adminRoleScopeQuery(scope)}`, { method: 'DELETE' }),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.removeQueries({ queryKey: queryKeys.adminRole(variables.roleKey, variables.scope) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminRoles });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useBulkDeleteAdminRoles(
+  options?: UseMutationOptions<BulkDeleteAdminRolesResult, ApiError, BulkDeleteAdminRolesInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<BulkDeleteAdminRolesResult>('/api/v1/admin/roles/bulk-delete', { method: 'POST', body: JSON.stringify(input) }),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminRoles });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useBulkAssignAdminRole(
+  options?: UseMutationOptions<BulkAssignAdminRoleResult, ApiError, BulkAssignAdminRoleInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<BulkAssignAdminRoleResult>('/api/v1/admin/roles/assignments', { method: 'PUT', body: JSON.stringify(input) }),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminRoles });
+      queryClient.invalidateQueries({ queryKey: queryKeys.networkAdminUsers });
       options?.onSuccess?.(data, variables, ...arguments_);
     },
   });
@@ -681,30 +842,61 @@ export function usePlatformDashboard() {
   });
 }
 
-export function usePlatformSettings(
-  options?: Omit<UseQueryOptions<PlatformSettings, ApiError>, 'queryKey' | 'queryFn'>,
+export function useSiteSettings(
+  options?: Omit<UseQueryOptions<SiteSettings, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
   return useQuery({
-    queryKey: queryKeys.settings,
-    queryFn: () =>
-      browserApi.request<PlatformSettings>('/api/v1/admin/platform/settings'),
+    queryKey: queryKeys.siteSettings,
+    queryFn: () => browserApi.request<SiteSettings>('/api/v1/admin/site/settings'),
     ...options,
   });
 }
 
-export function useUpdatePlatformSettings(
-  options?: UseMutationOptions<PlatformSettings, ApiError, UpdatePlatformSettingsInput>,
+export function useNetworkSettings(
+  options?: Omit<UseQueryOptions<NetworkSettings, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.networkSettings,
+    queryFn: () => browserApi.request<NetworkSettings>('/api/v1/admin/network/settings'),
+    ...options,
+  });
+}
+
+export function useUpdateNetworkSettings(
+  options?: UseMutationOptions<NetworkSettings, ApiError, UpdateNetworkSettingsInput>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input) =>
-      browserApi.request<PlatformSettings>('/api/v1/admin/platform/settings', {
+      browserApi.request<NetworkSettings>('/api/v1/admin/network/settings', {
         method: 'PUT',
         body: JSON.stringify(input),
       }),
     ...options,
     onSuccess: (data, ...arguments_) => {
-      queryClient.setQueryData(queryKeys.settings, data);
+      queryClient.setQueryData(queryKeys.networkSettings, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminEnvironment });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accessibleNetworks });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useUpdateSiteSettings(
+  options?: UseMutationOptions<SiteSettings, ApiError, UpdateSiteSettingsInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<SiteSettings>('/api/v1/admin/site/settings', {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.siteSettings, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminEnvironment });
+      queryClient.invalidateQueries({ queryKey: queryKeys.accessibleNetworks });
       options?.onSuccess?.(data, ...arguments_);
     },
   });
@@ -744,6 +936,33 @@ export function usePlatformSites(
   });
 }
 
+// This current-Network contract is reusable by Network administration
+// workspaces, including per-user Site access views. Network identity always
+// comes from the resolved request URL and is intentionally not an argument.
+export function useNetworkSites(
+  page: NetworkSiteListQuery = { limit: 100, offset: 0 },
+  options?: Omit<UseQueryOptions<PlatformSitePage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const search = page.search?.trim() ?? '';
+  const query = new URLSearchParams({
+    limit: String(page.limit ?? 100),
+    offset: String(page.offset ?? 0),
+    search,
+  });
+  return useQuery({
+    queryKey: [
+      ...queryKeys.networkSites,
+      page.limit ?? 100,
+      page.offset ?? 0,
+      search,
+    ],
+    queryFn: () =>
+      browserApi.request<PlatformSitePage>(`/api/v1/admin/network/sites?${query}`),
+    staleTime: 5 * 60 * 1000,
+    ...options,
+  });
+}
+
 export function usePlatformUsers(
   page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
   options?: Omit<UseQueryOptions<PlatformUserPage, ApiError>, 'queryKey' | 'queryFn'>,
@@ -774,8 +993,22 @@ export function usePlatformUser(
   });
 }
 
+export function usePlatformUserRoleOptions(
+  scope: PlatformUserRoleOptionsQuery,
+  options?: Omit<UseQueryOptions<AdminRolePage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const query = new URLSearchParams({ scope_type: scope.scope_type, network_id: scope.network_id });
+  if (scope.site_id) query.set('site_id', scope.site_id);
+  return useQuery({
+    queryKey: queryKeys.platformUserRoleOptions(scope),
+    queryFn: () => browserApi.request<AdminRolePage>(`/api/v1/admin/platform/users/role-options?${query}`),
+    enabled: scope.network_id !== '' && (scope.scope_type === 'network' || Boolean(scope.site_id)),
+    ...options,
+  });
+}
+
 export function useNetworkAdminUsers(
-  page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
+	page: NetworkAdminUserListQuery = { limit: 100, offset: 0, scope_type: 'network' },
   options?: Omit<UseQueryOptions<NetworkAdminUserPage, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
   const search = page.search?.trim() ?? '';
@@ -783,24 +1016,126 @@ export function useNetworkAdminUsers(
     limit: String(page.limit),
     offset: String(page.offset),
     search,
+		scope_type: page.scope_type ?? 'network',
   });
+	const path = page.scope_type === 'site' ? '/api/v1/admin/site/users' : '/api/v1/admin/network/users';
   return useQuery({
-    queryKey: [...queryKeys.networkAdminUsers, page.limit, page.offset, search],
+		queryKey: [...queryKeys.networkAdminUsers, page.scope_type ?? 'network', page.limit, page.offset, search],
     queryFn: () =>
-      browserApi.request<NetworkAdminUserPage>(`/api/v1/admin/network/users?${query}`),
+      browserApi.request<NetworkAdminUserPage>(`${path}?${query}`),
     ...options,
   });
 }
 
 export function useNetworkAdminUser(
   userId: string,
+	scope: NetworkAdminUserScopeQuery = { scope_type: 'network' },
   options?: Omit<UseQueryOptions<NetworkAdminUser, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
+	const path = scope.scope_type === 'site' ? '/api/v1/admin/site/users' : '/api/v1/admin/network/users';
   return useQuery({
-    queryKey: queryKeys.networkAdminUser(userId),
-    queryFn: () => browserApi.request<NetworkAdminUser>(`/api/v1/admin/network/users/${userId}`),
+		queryKey: [...queryKeys.networkAdminUser(userId), scope.scope_type ?? 'network'],
+		queryFn: () => browserApi.request<NetworkAdminUser>(`${path}/${encodeURIComponent(userId)}?scope_type=${encodeURIComponent(scope.scope_type ?? 'network')}`),
     enabled: userId !== '',
     ...options,
+  });
+}
+
+function invalidatePlatformUsers(queryClient: ReturnType<typeof useQueryClient>) {
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.platformUsers });
+}
+
+function invalidateNetworkUsers(queryClient: ReturnType<typeof useQueryClient>) {
+  return () => queryClient.invalidateQueries({ queryKey: queryKeys.networkAdminUsers });
+}
+
+export function useUpdatePlatformUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, input }: { userId: string; input: UpdatePlatformUserInput }) =>
+      browserApi.request<PlatformUser>(`/api/v1/admin/platform/users/${encodeURIComponent(userId)}`, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidatePlatformUsers(queryClient),
+  });
+}
+
+export function useUpdatePlatformUserMembership() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, networkId, input }: { userId: string; networkId: string; input: UpdateUserMembershipInput }) =>
+      browserApi.request<Schemas['Resource']>(`/api/v1/admin/platform/users/${encodeURIComponent(userId)}/memberships/${encodeURIComponent(networkId)}`, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidatePlatformUsers(queryClient),
+  });
+}
+
+export function useRegeneratePlatformUserMemberSlug() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, networkId, input }: { userId: string; networkId: string; input: RegenerateMemberSlugInput }) =>
+      browserApi.request<MemberSlugResult>(`/api/v1/admin/platform/users/${encodeURIComponent(userId)}/memberships/${encodeURIComponent(networkId)}/member-slug`, {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidatePlatformUsers(queryClient),
+  });
+}
+
+export function useAssignPlatformUserNetworkRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, networkId, input }: { userId: string; networkId: string; input: AssignUserRoleInput }) =>
+      browserApi.request<BulkAssignAdminRoleResult>(`/api/v1/admin/platform/users/${encodeURIComponent(userId)}/memberships/${encodeURIComponent(networkId)}/role`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidatePlatformUsers(queryClient),
+  });
+}
+
+export function useAssignPlatformUserSiteRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, networkId, siteId, input }: { userId: string; networkId: string; siteId: string; input: AssignUserRoleInput }) =>
+      browserApi.request<BulkAssignAdminRoleResult>(`/api/v1/admin/platform/users/${encodeURIComponent(userId)}/memberships/${encodeURIComponent(networkId)}/sites/${encodeURIComponent(siteId)}/role`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidatePlatformUsers(queryClient),
+  });
+}
+
+export function useUpdateNetworkUserMembership() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, input }: { userId: string; input: UpdateUserMembershipInput }) =>
+      browserApi.request<Schemas['Resource']>(`/api/v1/admin/network/users/${encodeURIComponent(userId)}`, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidateNetworkUsers(queryClient),
+  });
+}
+
+export function useRegenerateNetworkUserMemberSlug() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, input }: { userId: string; input: RegenerateMemberSlugInput }) =>
+      browserApi.request<MemberSlugResult>(`/api/v1/admin/network/users/${encodeURIComponent(userId)}/member-slug`, {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidateNetworkUsers(queryClient),
+  });
+}
+
+export function useAssignUserSiteRole(area: 'network' | 'site') {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, siteId, input }: { userId: string; siteId: string; input: AssignUserRoleInput }) =>
+      browserApi.request<BulkAssignAdminRoleResult>(area === 'site'
+        ? `/api/v1/admin/site/users/${encodeURIComponent(userId)}/role`
+        : `/api/v1/admin/network/users/${encodeURIComponent(userId)}/sites/${encodeURIComponent(siteId)}/role`, {
+        method: 'PUT', body: JSON.stringify(input),
+      }),
+    onSuccess: invalidateNetworkUsers(queryClient),
   });
 }
 
@@ -827,6 +1162,7 @@ function invalidatePlatform(queryClient: ReturnType<typeof useQueryClient>) {
     queryClient.invalidateQueries({ queryKey: queryKeys.networks });
     queryClient.invalidateQueries({ queryKey: queryKeys.sites });
     queryClient.invalidateQueries({ queryKey: queryKeys.adminEnvironment });
+    queryClient.invalidateQueries({ queryKey: queryKeys.accessibleNetworks });
   };
 }
 
@@ -866,16 +1202,59 @@ export function useUpdatePlatformSite() {
   });
 }
 
-export function useSetNetworkPrimarySite() {
+export function useDeletePlatformSite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ networkId, siteId }: { networkId: string; siteId: string | null }) =>
-      browserApi.request(`/api/v1/admin/platform/networks/${networkId}/primary-site`,
-        siteId
-          ? { method: 'PATCH', body: JSON.stringify({ site_id: siteId }) }
-          : { method: 'DELETE' },
-      ),
+    mutationFn: (siteId: string) =>
+      browserApi.request<void>(`/api/v1/admin/platform/sites/${encodeURIComponent(siteId)}`, {
+        method: 'DELETE',
+      }),
     onSuccess: invalidatePlatform(queryClient),
+  });
+}
+
+function invalidateNetworkSites(queryClient: ReturnType<typeof useQueryClient>) {
+  return () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.networkSites });
+    queryClient.invalidateQueries({ queryKey: queryKeys.sites });
+    queryClient.invalidateQueries({ queryKey: queryKeys.accessibleNetworks });
+    queryClient.invalidateQueries({ queryKey: queryKeys.adminEnvironment });
+  };
+}
+
+export function useCreateNetworkSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateNetworkSiteInput) =>
+      browserApi.request<Schemas['Resource']>('/api/v1/admin/network/sites', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: invalidateNetworkSites(queryClient),
+  });
+}
+
+export function useUpdateNetworkSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ siteId, input }: { siteId: string; input: UpdateNetworkSiteInput }) =>
+      browserApi.request<Schemas['Resource']>(
+        `/api/v1/admin/network/sites/${encodeURIComponent(siteId)}`,
+        { method: 'PATCH', body: JSON.stringify(input) },
+      ),
+    onSuccess: invalidateNetworkSites(queryClient),
+  });
+}
+
+export function useDeleteNetworkSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (siteId: string) =>
+      browserApi.request<void>(
+        `/api/v1/admin/network/sites/${encodeURIComponent(siteId)}`,
+        { method: 'DELETE' },
+      ),
+    onSuccess: invalidateNetworkSites(queryClient),
   });
 }
 

@@ -8,19 +8,19 @@ status: target
 
 ## 1. Compact core
 
-- Verify the 30-table baseline, forced RLS, constraints, and critical query plans.
+- Verify the 31-table baseline, forced RLS, constraints, and critical query plans.
 - Complete the versioned OpenAPI contract and consume generated types in web code.
 - Verify multi-session cookie/Bearer authentication and generic OTP behavior.
 - Verify admin, login, directory, posts, and database UI on desktop and mobile breakpoints.
 
-## 2. Generic module-management foundation — completed
+## 2. Generic package-lifecycle foundation — completed
 
 - Define and boot-validate the immutable compiled package catalog and minimal registration contract.
 - Keep scoped lifecycle state only in `packages`, with inherited state, manifest-permitted scopes, forced Network enablement for modules, and no new table.
-- Establish `/admin` as current-Site administration and `/admin/network` as the home for Networks, Sites, Network Settings, and Network-level package controls.
+- Establish `/admin` as current-Site administration, `/admin/network` as current-Network administration for Sites, Packages, Users, Roles, and Settings, and `/admin/platform` as the only administration surface that owns Networks and Database.
 - Expose Site activation only for Site-capable modules and Network activation only for Network-capable modules; a Network-enabled module must be active on every Site without a Site override.
 - Add dependency-safe, revisioned, retry-safe activation management and indexed request-time route gating.
-- Publish the shared web/mobile OpenAPI operations and implement WordPress-quality Site and Network module-management controls at their scope-specific admin destinations.
+- Publish the shared web/mobile OpenAPI operations and implement WordPress-quality Site, Network, and Platform package-lifecycle controls at their canonical `/packages` destinations.
 - Verify authorization, tenant isolation, concurrency, rollback, unavailable-code handling, query plans, builds, browser behavior, and the constrained runtime envelope.
 
 This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile and Forms functionality remain separate later stages.

@@ -11,6 +11,7 @@ import {
   RemoteDataContainer,
 } from '@alumnicommons/ui';
 import { LoginRedirect } from '@/components/LoginRedirect';
+import { PublicPageChrome } from '@/components/PublicSiteChrome';
 
 export default function DirectoryPage() {
   const [offset, setOffset] = useState(0);
@@ -22,7 +23,8 @@ export default function DirectoryPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl p-4 sm:p-8">
+    <PublicPageChrome activePath="/directory">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <h1 className="text-3xl font-bold text-slate-950">Users</h1>
       <p className="mt-1 text-sm text-slate-500">Active users in this network.</p>
 
@@ -53,9 +55,9 @@ export default function DirectoryPage() {
               </div>
               <nav
                 aria-label="User directory pagination"
-                className="mt-6 flex flex-wrap items-center justify-end gap-2 text-sm text-slate-600"
+                className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-sm text-slate-600"
               >
-                <span className="mr-1 w-full text-right sm:w-auto">
+                <span className="mr-1">
                   {page.page.offset + 1}–
                   {Math.min(page.page.offset + page.page.limit, page.page.total)} of{' '}
                   {page.page.total}
@@ -84,5 +86,6 @@ export default function DirectoryPage() {
         </RemoteDataContainer>
       </div>
     </main>
+    </PublicPageChrome>
   );
 }

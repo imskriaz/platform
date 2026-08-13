@@ -36,12 +36,21 @@ type PlatformUserPage struct {
 }
 
 type PlatformUserMembership struct {
-	NetworkID   string    `json:"network_id"`
-	NetworkName string    `json:"network_name"`
-	MemberSlug  string    `json:"member_slug"`
-	Role        string    `json:"role"`
-	Status      string    `json:"status"`
-	JoinedAt    time.Time `json:"joined_at"`
+	NetworkID    string           `json:"network_id"`
+	NetworkName  string           `json:"network_name"`
+	MemberSlug   string           `json:"member_slug"`
+	Role         string           `json:"role"`
+	Status       string           `json:"status"`
+	JoinedAt     time.Time        `json:"joined_at"`
+	RoleEditable bool             `json:"role_editable"`
+	Sites        []UserSiteAccess `json:"sites"`
+}
+
+type UserSiteAccess struct {
+	SiteID   string  `json:"site_id"`
+	SiteName string  `json:"site_name"`
+	SiteURL  string  `json:"site_url"`
+	Role     *string `json:"role"`
 }
 
 type PlatformUser struct {
@@ -60,13 +69,14 @@ type PlatformUser struct {
 }
 
 type NetworkAdminUserSummary struct {
-	ID          string    `json:"id"`
-	DisplayName string    `json:"display_name"`
-	Email       string    `json:"email"`
-	MemberSlug  string    `json:"member_slug"`
-	Role        string    `json:"role"`
-	Status      string    `json:"status"`
-	JoinedAt    time.Time `json:"joined_at"`
+	ID           string    `json:"id"`
+	DisplayName  string    `json:"display_name"`
+	Email        string    `json:"email"`
+	MemberSlug   string    `json:"member_slug"`
+	Role         string    `json:"role"`
+	Status       string    `json:"status"`
+	JoinedAt     time.Time `json:"joined_at"`
+	RoleEditable bool      `json:"role_editable"`
 }
 
 type NetworkAdminUserPage struct {
@@ -75,16 +85,39 @@ type NetworkAdminUserPage struct {
 }
 
 type NetworkAdminUser struct {
-	ID              string     `json:"id"`
-	DisplayName     string     `json:"display_name"`
-	Email           string     `json:"email"`
-	Phone           *string    `json:"phone"`
-	GlobalStatus    string     `json:"global_status"`
-	Locale          string     `json:"locale"`
-	Timezone        string     `json:"timezone"`
-	EmailVerifiedAt *time.Time `json:"email_verified_at"`
-	MemberSlug      string     `json:"member_slug"`
-	Role            string     `json:"role"`
-	Status          string     `json:"status"`
-	JoinedAt        time.Time  `json:"joined_at"`
+	ID              string           `json:"id"`
+	DisplayName     string           `json:"display_name"`
+	Email           string           `json:"email"`
+	Phone           *string          `json:"phone"`
+	GlobalStatus    string           `json:"global_status"`
+	Locale          string           `json:"locale"`
+	Timezone        string           `json:"timezone"`
+	EmailVerifiedAt *time.Time       `json:"email_verified_at"`
+	MemberSlug      string           `json:"member_slug"`
+	Role            string           `json:"role"`
+	Status          string           `json:"status"`
+	JoinedAt        time.Time        `json:"joined_at"`
+	RoleEditable    bool             `json:"role_editable"`
+	Sites           []UserSiteAccess `json:"sites"`
+}
+
+type UpdatePlatformUser struct {
+	DisplayName string  `json:"display_name"`
+	Email       string  `json:"email"`
+	Phone       *string `json:"phone"`
+	Status      string  `json:"status"`
+	Locale      string  `json:"locale"`
+	Timezone    string  `json:"timezone"`
+}
+
+type UpdateMembership struct {
+	Status string `json:"status"`
+}
+
+type RegenerateMemberSlug struct {
+	ExpectedMemberSlug string `json:"expected_member_slug"`
+}
+
+type AssignUserRole struct {
+	RoleKey string `json:"role_key"`
 }

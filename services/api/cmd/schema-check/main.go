@@ -24,7 +24,7 @@ const shadowDatabasePrefix = "alumnicommons_schema_check_"
 var canonicalTables = []string{
 	"assets", "channel_meta", "channels", "field_groups", "field_meta", "fields",
 	"form", "form_data", "form_meta", "network_meta", "networks", "notification_meta",
-	"notifications", "otp", "packages", "page_block", "post", "post_meta", "role_capabilities", "roles", "setting",
+	"notifications", "otp", "packages", "page_block", "post", "post_meta", "role_assignments", "role_capabilities", "roles", "setting",
 	"site_meta", "sites", "term", "term_meta", "term_relationship", "user_data",
 	"user_meta", "user_session", "users",
 }
@@ -127,7 +127,7 @@ func run(ctx context.Context) error {
 	if err := verifyEnglishPackage(ctx, shadow); err != nil {
 		return err
 	}
-	if err := verifyPlatformURL(ctx, shadow); err != nil {
+	if err := verifyNetworkRootInvariants(ctx, shadow); err != nil {
 		return err
 	}
 	if err := verifyLocalSiteAliases(ctx, shadow); err != nil {
@@ -300,8 +300,8 @@ func deterministicSeedVersion(ctx context.Context, database *sql.DB) (string, er
 			UNION ALL SELECT 'term:' || id, xmin::TEXT FROM term WHERE id IN (1, 2, 3)
 			UNION ALL SELECT 'term_relationship:' || term_id || ':' || post_id, xmin::TEXT FROM term_relationship
 				WHERE (term_id, post_id) IN ((1, 301), (2, 303), (3, 302))
-			UNION ALL SELECT 'setting:' || COALESCE(network_id::TEXT, 'platform') || ':' || setting_key, xmin::TEXT FROM setting
-				WHERE setting_key IN ('platform_url', 'users.directory_enabled')
+			UNION ALL SELECT 'setting:' || network_id::TEXT || ':' || setting_key, xmin::TEXT FROM setting
+				WHERE setting_key = 'users.directory_enabled'
 			UNION ALL SELECT 'packages:' || package_key, xmin::TEXT FROM packages
 				WHERE network_id IS NULL AND site_id IS NULL AND package_key = 'english'
 		)
@@ -509,27 +509,68 @@ func verifyEnglishPackage(ctx context.Context, database *sql.DB) error {
 	return nil
 }
 
-func verifyPlatformURL(ctx context.Context, database *sql.DB) error {
-	var value string
-	err := database.QueryRowContext(ctx, `
-		SELECT value_text
-		FROM setting
-		WHERE network_id IS NULL
-		  AND site_id IS NULL
-		  AND setting_key = 'platform_url'
-		  AND value_kind = 'text'
-		  AND EXISTS (
-			SELECT 1
-			FROM sites
-			WHERE url = setting.value_text
-			  AND site_url_path_prefix(url) = '/'
-			  AND status = 'active'
-		  )`).Scan(&value)
-	if err != nil {
-		return fmt.Errorf("verify Platform URL: %w", err)
+func verifyNetworkRootInvariants(ctx context.Context, database *sql.DB) error {
+	var canonicalTriggerCount int
+	if err := database.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM pg_trigger
+		WHERE NOT tgisinternal
+		  AND tgname IN (
+			'networks_require_primary_root',
+			'sites_require_primary_root',
+			'sites_protect_primary_root'
+		  )`).Scan(&canonicalTriggerCount); err != nil {
+		return fmt.Errorf("verify canonical Network root triggers: %w", err)
 	}
-	if value != "https://new.alumnicommons.com" {
-		return fmt.Errorf("unexpected Platform URL %q", value)
+	if canonicalTriggerCount != 3 {
+		return fmt.Errorf("expected three canonical Network root triggers, found %d", canonicalTriggerCount)
+	}
+	var obsoleteObjectCount int
+	if err := database.QueryRowContext(ctx, `
+		SELECT
+			(SELECT COUNT(*) FROM pg_trigger
+			 WHERE NOT tgisinternal
+			   AND tgname IN ('sites_protect_network_root', 'networks_require_root_site'))
+			+
+			(SELECT COUNT(*) FROM pg_proc
+			 WHERE proname IN ('protect_network_root_site', 'require_network_root_site'))`).Scan(&obsoleteObjectCount); err != nil {
+		return fmt.Errorf("verify obsolete Network root objects: %w", err)
+	}
+	if obsoleteObjectCount != 0 {
+		return fmt.Errorf("found %d obsolete Network root trigger or function objects", obsoleteObjectCount)
+	}
+
+	for name, statement := range map[string]string{
+		"delete root Site":         `DELETE FROM sites WHERE id = 11`,
+		"clear root identity":      `UPDATE sites SET is_primary = FALSE WHERE id = 11`,
+		"move root across Network": `UPDATE sites SET network_id = 2 WHERE id = 11`,
+	} {
+		tx, err := database.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("begin %s check: %w", name, err)
+		}
+		_, _ = tx.ExecContext(ctx, `SELECT set_config('app.is_platform_admin', 'true', true)`)
+		_, operationErr := tx.ExecContext(ctx, statement)
+		_ = tx.Rollback()
+		if operationErr == nil {
+			return fmt.Errorf("schema accepted %s", name)
+		}
+	}
+
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin rootless Network check: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.is_platform_admin', 'true', true)`); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("set rootless Network context: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO networks (id, name) VALUES (999999999, 'Rootless Network')`); err != nil {
+		_ = tx.Rollback()
+		return fmt.Errorf("insert rootless Network candidate: %w", err)
+	}
+	if err := tx.Commit(); err == nil {
+		return fmt.Errorf("schema accepted a Network without an active root Site")
 	}
 	return nil
 }
@@ -788,7 +829,7 @@ func verifyIntegrityConstraints(ctx context.Context, database *sql.DB) error {
 		{"a Network role without a Network", `INSERT INTO roles (scope_type, role_key) VALUES ('network', 'user')`},
 		{"a Site role without a Site", `INSERT INTO roles (scope_type, network_id, role_key) VALUES ('site', 1, 'user')`},
 		{"an unnamespaced capability key", `INSERT INTO role_capabilities (role_id, capability_key, capability_action, effect) VALUES (1, 'posts', 'read', TRUE)`},
-		{"an unsupported capability action", `INSERT INTO role_capabilities (role_id, capability_key, capability_action, effect) VALUES (1, 'core.posts', 'publish', TRUE)`},
+		{"a malformed capability action", `INSERT INTO role_capabilities (role_id, capability_key, capability_action, effect) VALUES (1, 'core.posts', 'Publish!', TRUE)`},
 		{"a Post excerpt over 1,000 characters", `INSERT INTO post (network_id, site_id, title, slug, excerpt) VALUES (1, 12, 'Oversized excerpt', 'oversized-excerpt', REPEAT('x', 1001))`},
 		{"a Post body over 32,768 characters", `INSERT INTO post (network_id, site_id, title, slug, body_markdown) VALUES (1, 12, 'Oversized body', 'oversized-body', REPEAT('x', 32769))`},
 	}
@@ -1056,13 +1097,6 @@ func verifyCriticalQueryPlans(ctx context.Context, database *sql.DB) error {
 			query: `SELECT id FROM setting
 				WHERE network_id = 14096 AND site_id = 24096
 				  AND setting_key = 'plan.setting.4096'`,
-		},
-		{
-			name:          "Platform URL resolution",
-			expectedIndex: "setting_key_unique",
-			query: `SELECT value_text FROM setting
-				WHERE network_id IS NULL AND site_id IS NULL
-				  AND setting_key = 'platform_url'`,
 		},
 		{
 			name:          "Site Media Library prefix search",

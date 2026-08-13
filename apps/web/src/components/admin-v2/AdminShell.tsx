@@ -1,5 +1,7 @@
 'use client';
 
+/* eslint-disable @next/next/no-img-element -- Canonical Site icons can be served by any configured tenant host. */
+
 import type { AdminEnvironment } from '@alumnicommons/api-client';
 import {
   useAccessibleNetworks,
@@ -7,7 +9,6 @@ import {
 } from '@alumnicommons/api-client';
 import {
   Building2,
-  Boxes,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -19,18 +20,19 @@ import {
   Menu,
   Network,
   Package,
+  Palette,
   Plus,
+  Search,
   ShieldCheck,
   Settings as SettingsIcon,
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SiteLink as Link,
   useSiteHref,
 } from '@/components/SitePathProvider';
-import { crossSiteLoginURL, siteApplicationURL } from '@/lib/siteApplicationURL';
 import {
   type AdminArea,
   type AdminDestination,
@@ -38,14 +40,20 @@ import {
   platformAdminNavigation,
   siteAdminNavigation,
 } from './adminNavigation';
+import {
+  adminSiteTarget,
+  isPlatformNetwork,
+  rootSiteForNetwork,
+  siteIconTarget,
+} from './adminToolbarModel';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
   posts: FileText,
   pages: Files,
   media: Images,
+  customiser: Palette,
   users: Users,
-  modules: Boxes,
   settings: SettingsIcon,
   networks: Network,
   sites: Building2,
@@ -53,6 +61,8 @@ const navigationIcons = {
   roles: ShieldCheck,
   database: Database,
 };
+
+type ToolbarMenu = 'networks' | 'search' | 'account';
 
 export function AdminShell({
   children,
@@ -68,8 +78,14 @@ export function AdminShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [networksMenuOpened, setNetworksMenuOpened] = useState(false);
+  const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenu | null>(null);
+  const [activeNetworkID, setActiveNetworkID] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const mobileNavigationRef = useRef<HTMLElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const toolbarRef = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const toolbarCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const siteHref = useSiteHref();
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const logout = useLogout({
@@ -80,18 +96,77 @@ export function AdminShell({
     : area === 'network'
       ? networkAdminNavigation
       : siteAdminNavigation;
-  const surfaceName = area === 'platform'
-    ? `Platform Admin: ${environment.site_name}`
-    : area === 'network'
-      ? `Network Admin: ${environment.network_name}`
-      : environment.site_name;
+  const surfaceName = area === 'network'
+    ? environment.network_name
+    : environment.site_name;
   const surfaceHref = area === 'platform'
     ? '/admin/platform'
     : area === 'network'
       ? '/admin/network'
       : '/admin';
+  const toolbarSurfaceName = area === 'network'
+    ? environment.network_name
+    : environment.site_name;
   const destinationLabel = navigation.find((item) => item.destination === destination)?.label
     ?? 'Administration';
+  const toolbarNetworks = accessibleNetworks.data?.items;
+  const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
+  const searchDestinations = useMemo(() => {
+    const unique = new Map<string, { href: string; label: string }>();
+    for (const item of navigation) {
+      unique.set(item.href, { href: item.href, label: item.label });
+      for (const child of item.submenu ?? []) {
+        unique.set(child.href, { href: child.href, label: child.label });
+      }
+    }
+    const query = searchQuery.trim().toLocaleLowerCase();
+    return [...unique.values()].filter((item) => item.label.toLocaleLowerCase().includes(query));
+  }, [navigation, searchQuery]);
+
+  const cancelToolbarClose = () => {
+    if (toolbarCloseTimerRef.current) {
+      clearTimeout(toolbarCloseTimerRef.current);
+      toolbarCloseTimerRef.current = null;
+    }
+  };
+
+  const openToolbarMenu = (menu: ToolbarMenu) => {
+    cancelToolbarClose();
+    setToolbarMenu(menu);
+    if (menu === 'networks') {
+      setNetworksMenuOpened(true);
+    }
+  };
+
+  const closeToolbarMenu = () => {
+    cancelToolbarClose();
+    setToolbarMenu(null);
+    setActiveNetworkID(null);
+  };
+
+  const scheduleToolbarClose = () => {
+    cancelToolbarClose();
+    toolbarCloseTimerRef.current = setTimeout(closeToolbarMenu, 140);
+  };
+
+  const toolbarMenuEvents = (menu: ToolbarMenu) => ({
+    onMouseEnter: () => openToolbarMenu(menu),
+    onMouseLeave: scheduleToolbarClose,
+    onFocusCapture: () => openToolbarMenu(menu),
+    onBlurCapture: (event: React.FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        scheduleToolbarClose();
+      }
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      if (event.key !== 'Escape' || toolbarMenu !== menu) {
+        return;
+      }
+      event.preventDefault();
+      closeToolbarMenu();
+      event.currentTarget.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
+    },
+  });
 
   useEffect(() => {
     document.title = `${destinationLabel} ‹ ${surfaceName}`;
@@ -142,6 +217,36 @@ export function AdminShell({
       menuButton?.focus();
     };
   }, [mobileOpen]);
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (toolbarMenu && !toolbarRef.current?.contains(event.target as Node)) {
+        setToolbarMenu(null);
+        setActiveNetworkID(null);
+      }
+    };
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'k') {
+        event.preventDefault();
+        setToolbarMenu('search');
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleShortcut);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleShortcut);
+      if (toolbarCloseTimerRef.current) {
+        clearTimeout(toolbarCloseTimerRef.current);
+      }
+    };
+  }, [toolbarMenu]);
+
+  useEffect(() => {
+    if (toolbarMenu === 'search') {
+      searchInputRef.current?.focus();
+    }
+  }, [toolbarMenu]);
 
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
@@ -202,9 +307,11 @@ export function AdminShell({
             </div>
           );
         })}
+      </nav>
+      {!mobile && (
         <button
           type="button"
-          className={`mt-2 hidden min-h-9 w-full items-center gap-2.5 border-t border-white/10 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white lg:flex ${
+          className={`hidden min-h-9 w-full shrink-0 items-center gap-2.5 border-t border-white/10 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white lg:flex ${
             collapsed ? 'justify-center px-0' : 'px-3'
           }`}
           onClick={() => setCollapsed((current) => !current)}
@@ -214,7 +321,7 @@ export function AdminShell({
           {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
           {!collapsed && <span>Collapse menu</span>}
         </button>
-      </nav>
+      )}
     </div>
   );
 
@@ -232,39 +339,45 @@ export function AdminShell({
       >
         Skip to toolbar
       </a>
-      <header id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
+      <header ref={toolbarRef} id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
+        <a
+          href={siteHref(surfaceHref)}
+          className="flex h-11 min-w-0 max-w-56 items-center gap-1.5 px-2 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:max-w-72 sm:px-3"
+        >
+          {siteIconURL ? (
+            <img src={siteIconURL} alt="" className="size-4 shrink-0 object-cover" />
+          ) : (
+            <Building2 size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
+          )}
+          <span className="truncate max-sm:sr-only">{toolbarSurfaceName}</span>
+        </a>
         <button
           ref={mobileMenuButtonRef}
           type="button"
           aria-label="Open navigation"
           aria-controls="mobile-admin-navigation"
           aria-expanded={mobileOpen}
-          className="grid h-11 w-11 place-items-center hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 md:hidden"
+          className="grid h-11 w-11 shrink-0 place-items-center hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 md:hidden"
           onClick={() => setMobileOpen(true)}
         >
           <Menu size={20} />
         </button>
-        <details
-          className="group relative h-11 sm:h-8"
-          name="admin-toolbar-menu"
-          onKeyDown={closeDetailsOnEscape}
-          onToggle={(event) => {
-            if (event.currentTarget.open) setNetworksMenuOpened(true);
-          }}
-        >
-          <summary
-            aria-label="Networks you can access"
-            className="flex h-11 cursor-pointer list-none items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3 [&::-webkit-details-marker]:hidden"
+        <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('networks')}>
+          <button
+            type="button"
+            aria-label="My Networks"
+            aria-haspopup="menu"
+            aria-expanded={toolbarMenu === 'networks'}
+            className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
+            onClick={() => toolbarMenu === 'networks' ? closeToolbarMenu() : openToolbarMenu('networks')}
           >
-            <Network size={15} />
+            <Network size={16} aria-hidden="true" />
             <span className="hidden sm:inline">My Networks</span>
-          </summary>
-          <div className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-2 text-[#f0f0f1] shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-80">
-            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[#a7aaad]">
-              Networks you can access
-            </p>
+          </button>
+          {toolbarMenu === 'networks' && (
+          <div role="menu" aria-label="My Networks" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
             {accessibleNetworks.isLoading ? (
-              <p className="px-3 py-2 text-xs text-[#c3c4c7]">Loading Networks…</p>
+              <p className="px-3 py-2 text-xs text-[#c3c4c7]" role="status">Loading Networks…</p>
             ) : accessibleNetworks.error ? (
               <div className="px-3 py-2">
                 <p className="text-xs text-red-300">Networks unavailable.</p>
@@ -279,85 +392,172 @@ export function AdminShell({
             ) : accessibleNetworks.data?.items.length === 0 ? (
               <p className="px-3 py-2 text-xs text-[#c3c4c7]">No active Networks.</p>
             ) : (
-              <div className="max-h-80 overflow-y-auto">
-                {accessibleNetworks.data?.items.map((network) =>
-                  network.url ? (
-                    <a
+              <div className="py-1">
+                {toolbarNetworks?.map((network) => {
+                  const sites = network.sites;
+                  const networkAdminSite = network.url ?? sites[0]?.url;
+                  const rootSite = rootSiteForNetwork(sites, network.url);
+                  const active = activeNetworkID === network.id;
+                  return (
+                    <div
                       key={network.id}
-                      href={
-                        environment.site_url !== network.url
-                          ? crossSiteLoginURL(network.url, environment.site_url, '/admin')
-                          : siteApplicationURL(network.url, '/admin')
-                      }
-                      className="block px-3 py-2 hover:bg-[#1d2327] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)]"
+                      role="none"
+                      className="group/network relative"
+                      onMouseEnter={() => setActiveNetworkID(network.id)}
+                      onFocusCapture={() => setActiveNetworkID(network.id)}
                     >
-                      <span className="block truncate text-xs font-semibold">{network.name}</span>
-                      <span className="block truncate text-[11px] text-[#a7aaad]">
-                        {network.primary_site_name || network.url}
-                      </span>
-                    </a>
-                  ) : (
-                    <span key={network.id} className="block px-3 py-2 text-xs text-[#a7aaad]">
-                      {network.name} · no active primary Site
-                    </span>
-                  ),
-                )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        aria-haspopup="menu"
+                        aria-expanded={active}
+                        className="flex h-8 w-full items-center gap-2 px-3 text-left text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                        onClick={() => setActiveNetworkID(active ? null : network.id)}
+                      >
+                        {rootSite?.icon_url ? (
+                          <img
+                            src={siteIconTarget(rootSite.url, rootSite.icon_url)}
+                            alt=""
+                            className="size-4 shrink-0 object-cover"
+                          />
+                        ) : (
+                          <Network size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate">{network.name}</span>
+                        <ChevronRight size={13} className="shrink-0" aria-hidden="true" />
+                      </button>
+                      {active && (
+                        <div role="menu" aria-label={`${network.name} Sites`} className="border-y border-[#3c434a] bg-[#32373c] py-1 shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-full sm:top-0 sm:w-40 sm:border">
+                          {sites.length > 0 ? sites.map((site) => (
+                            <a
+                              key={site.id}
+                              role="menuitem"
+                              href={adminSiteTarget(site.url, environment.site_url, '/admin')}
+                              className="flex h-8 items-center gap-2 px-3 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                              onClick={closeToolbarMenu}
+                            >
+                              {site.icon_url ? (
+                                <img src={siteIconTarget(site.url, site.icon_url)} alt="" className="size-4 shrink-0 object-cover" />
+                              ) : (
+                                <Building2 size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
+                              )}
+                              <span className="truncate">{site.name}</span>
+                            </a>
+                          )) : (
+                            <p className="px-3 py-2 text-xs text-[#a7aaad]">No active Sites.</p>
+                          )}
+                          {network.can_administer && networkAdminSite && (
+                            <a
+                              role="menuitem"
+                              href={adminSiteTarget(networkAdminSite, environment.site_url, '/admin/network')}
+                              className="mt-1 flex h-8 items-center gap-2 border-t border-white/10 px-3 pt-1 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                              onClick={closeToolbarMenu}
+                            >
+                              <SettingsIcon size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
+                              Network Admin
+                            </a>
+                          )}
+                          {environment.platform_admin
+                            && isPlatformNetwork(sites, environment.platform_url)
+                            && environment.platform_url && (
+                            <a
+                              role="menuitem"
+                              href={adminSiteTarget(
+                                environment.platform_url,
+                                environment.site_url,
+                                '/admin/platform',
+                              )}
+                              className="flex h-8 items-center gap-2 px-3 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                              onClick={closeToolbarMenu}
+                            >
+                              <ShieldCheck size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
+                              Platform Admin
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
-            <div className="mt-2 flex items-center gap-4 border-t border-white/10 px-3 pt-2">
-              <Link href="/admin" className="text-xs text-[var(--teal-200)] hover:underline">
-                Site Admin
-              </Link>
-              <Link href="/admin/network" className="text-xs text-[var(--teal-200)] hover:underline">
-                Network Admin
-              </Link>
-            </div>
           </div>
-        </details>
-        {environment.network_admin && area !== 'site' && (
-          <Link
-            href="/admin/network/sites"
-            className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:flex"
-          >
-            <Building2 size={15} />
-            My Sites
-          </Link>
-        )}
-        <a
-          href={siteHref(surfaceHref)}
-          className="hidden h-8 min-w-0 items-center gap-1.5 px-3 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:flex"
-        >
-          <Building2 size={15} className="shrink-0" />
-          <span className="max-w-72 truncate">{surfaceName}</span>
-        </a>
+          )}
+        </div>
         <Link
           href="/content"
-          className="hidden h-8 items-center gap-1.5 px-3 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white md:flex"
+          className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:h-8 sm:px-3"
         >
-          <Plus size={15} />
-          New
+          <Plus size={16} aria-hidden="true" />
+          <span className="hidden sm:inline">New</span>
         </Link>
+        <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('search')}>
+          <button
+            type="button"
+            aria-label="Search administration"
+            aria-haspopup="menu"
+            aria-expanded={toolbarMenu === 'search'}
+            className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
+            onClick={() => toolbarMenu === 'search' ? closeToolbarMenu() : openToolbarMenu('search')}
+          >
+            <Search size={16} aria-hidden="true" />
+            <span className="hidden md:inline">Search</span>
+            <kbd className="hidden font-sans text-[11px] text-[#a7aaad] lg:inline">Ctrl+K</kbd>
+          </button>
+          {toolbarMenu === 'search' && (
+            <div role="menu" aria-label="Search administration" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] p-2 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
+              <label className="sr-only" htmlFor="admin-toolbar-search">Search administration</label>
+              <div className="relative">
+                <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#646970]" aria-hidden="true" />
+                <input
+                  ref={searchInputRef}
+                  id="admin-toolbar-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search administration"
+                  className="h-8 w-full border border-[#8c8f94] bg-white pl-8 pr-2 text-xs text-[#1d2327] outline-none focus:border-[var(--teal-600)] focus:ring-1 focus:ring-[var(--teal-600)]"
+                />
+              </div>
+              <div className="mt-1 max-h-64 overflow-y-auto py-1">
+                {searchDestinations.length > 0 ? searchDestinations.map((item) => (
+                  <Link
+                    key={item.href}
+                    role="menuitem"
+                    href={item.href}
+                    className="flex h-8 items-center px-2 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                    onClick={closeToolbarMenu}
+                  >
+                    {item.label}
+                  </Link>
+                )) : (
+                  <p className="px-2 py-2 text-xs text-[#a7aaad]">No matching admin page.</p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
-        <details
-          className="group relative ml-auto h-11 sm:h-8"
-          name="admin-toolbar-menu"
-          onKeyDown={closeDetailsOnEscape}
-        >
-          <summary className="flex h-11 cursor-pointer list-none items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 [&::-webkit-details-marker]:hidden">
+        <div className="relative ml-auto h-11 sm:h-8" {...toolbarMenuEvents('account')}>
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={toolbarMenu === 'account'}
+            className="flex h-11 items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
+            onClick={() => toolbarMenu === 'account' ? closeToolbarMenu() : openToolbarMenu('account')}
+          >
             <span className="hidden max-w-44 truncate sm:inline">
               Howdy, <strong>{environment.user.display_name}</strong>
             </span>
             <UserAvatar name={environment.user.display_name} />
-          </summary>
+          </button>
+          {toolbarMenu === 'account' && (
           <div className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
             <div className="flex gap-3">
               <UserAvatar name={environment.user.display_name} large />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{environment.user.display_name}</p>
                 <p className="truncate text-xs text-[#c3c4c7]">{environment.user.email}</p>
-                <p className="mt-1 text-xs text-[var(--teal-200)]">
-                  {area === 'platform' ? 'Platform administrator' : area === 'network' ? 'Network administrator' : 'Administrator'}
-                </p>
               </div>
             </div>
             <div className="mt-3 border-t border-white/10 pt-2">
@@ -377,7 +577,8 @@ export function AdminShell({
               )}
             </div>
           </div>
-        </details>
+          )}
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -454,13 +655,4 @@ function initials(name: string): string {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('') || 'S';
-}
-
-function closeDetailsOnEscape(event: React.KeyboardEvent<HTMLDetailsElement>) {
-  if (event.key !== 'Escape' || !event.currentTarget.open) {
-    return;
-  }
-  event.preventDefault();
-  event.currentTarget.open = false;
-  event.currentTarget.querySelector<HTMLElement>('summary')?.focus();
 }

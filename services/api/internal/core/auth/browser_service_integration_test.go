@@ -201,7 +201,11 @@ func TestCommonOTPSessionWorksForMemberAndPlatformAdmin(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resolved, err := service.Session(context.Background(), tenant, session.AccessToken)
+			// A process restart creates a fresh Service while the opaque session remains
+			// authoritative in PostgreSQL. Resolve through the fresh instance so this
+			// regression test fails if session validity ever depends on process memory.
+			restartedService := newAuthTestService(t, pool)
+			resolved, err := restartedService.Session(context.Background(), tenant, session.AccessToken)
 			if err != nil || !resolved.Authenticated || resolved.User == nil ||
 				resolved.User.ID != test.userID || resolved.User.PlatformAdmin != test.platformAdmin {
 				t.Fatalf("resolved session = %+v, %v", resolved, err)

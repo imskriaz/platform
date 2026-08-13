@@ -300,7 +300,7 @@ func (s *Service) items(scope Scope, rows []LifecycleRow) []AdminItem {
 }
 
 func validateActorScope(actor Actor, scope Scope) error {
-	if !actor.PlatformAdmin && !actor.NetworkAdmin {
+	if !actor.PlatformAdmin && !actor.NetworkAdmin && !actor.SiteAdmin {
 		return ErrForbiddenScope
 	}
 	switch scope.ScopeType {
@@ -315,7 +315,7 @@ func validateActorScope(actor Actor, scope Scope) error {
 		if !positiveID(scope.NetworkID) || scope.SiteID != "" {
 			return ErrInvalidScope
 		}
-		if !actor.PlatformAdmin && scope.NetworkID != actor.NetworkID {
+		if actor.SiteAdmin || !actor.PlatformAdmin && scope.NetworkID != actor.NetworkID {
 			return ErrForbiddenScope
 		}
 	case ScopeSite:

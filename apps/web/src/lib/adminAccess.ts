@@ -19,7 +19,8 @@ export function canAccessAdminArea(environment: AdminEnvironment, area: AdminAre
   if (area === 'platform') {
     return environment.platform_admin && environment.platform_site;
   }
-  return environment.platform_admin || environment.network_admin;
+	if (area === 'network') return environment.platform_admin || environment.network_admin;
+	return environment.platform_admin || environment.network_admin || environment.site_admin;
 }
 
 export function isAdminEnvironment(value: unknown): value is AdminEnvironment {
@@ -32,9 +33,11 @@ export function isAdminEnvironment(value: unknown): value is AdminEnvironment {
     && typeof environment.site_id === 'string'
     && typeof environment.site_name === 'string'
     && typeof environment.site_url === 'string'
+    && (typeof environment.site_icon_url === 'string' || environment.site_icon_url === null)
     && (typeof environment.platform_url === 'string' || environment.platform_url === null)
     && typeof environment.platform_admin === 'boolean'
     && typeof environment.network_admin === 'boolean'
+		&& typeof environment.site_admin === 'boolean'
     && typeof environment.platform_site === 'boolean'
     && Boolean(user)
     && typeof user === 'object'
