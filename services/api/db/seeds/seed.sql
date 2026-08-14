@@ -16,11 +16,11 @@ WHERE (networks.name, networks.status)
 INSERT INTO sites
     (id, network_id, name, url, is_primary, status)
 VALUES
-(11, 1, 'TECNAA Member Area', 'https://myn.tecnaa.org', TRUE, 'active'),
-(12, 1, 'TECNAA Public Site', 'https://new.tecnaa.org', FALSE, 'active'),
-(21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'active'),
-(22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'active'),
-(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'active')
+(11, 1, 'TECNAA Member Area', 'http://myn.tecnaa.localhost', TRUE, 'active'),
+(12, 1, 'TECNAA Public Site', 'http://new.tecnaa.localhost', FALSE, 'active'),
+(21, 2, 'ATEB Member Area', 'http://myn.atebd.localhost', TRUE, 'active'),
+(22, 2, 'ATEB Public Site', 'http://new.atebd.localhost', FALSE, 'active'),
+(31, 3, 'AlumniCommons Platform', 'http://platform.alumnicommons.localhost', TRUE, 'active')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,

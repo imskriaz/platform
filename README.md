@@ -2,7 +2,7 @@
 
 AlumniCommons is a multi-network, multi-site platform. A verified canonical Site URL resolves one Site and its parent Network; PostgreSQL row-level security then isolates every scoped operation.
 
-The current foundation is intentionally compact. It has one 30-table baseline, one versioned API shared by web and future mobile clients, and no compatibility layer for the retired prototype model.
+The current foundation is intentionally compact. It has one 32-table baseline, one versioned API shared by web and future mobile clients, and no compatibility layer for the retired prototype model.
 
 ## Current architecture
 
@@ -26,15 +26,19 @@ Profile is a later core capability, not a module. Profile and the future Forms m
 
 ## Quick start
 
-```bash
-cp .env.example .env
+```powershell
+git clone https://github.com/imskriaz/platform.git
+Set-Location platform
+Copy-Item .env.example .env
+corepack enable
 corepack pnpm install --frozen-lockfile
-npm start
+node tools/platform.mjs doctor
 ```
 
-Development and operations:
+Initialize a new development database as described in the [installation and transfer guide](docs/16-INSTALLATION.md), then start the stack:
 
-```bash
+```powershell
+npm start
 npm run dev
 platform status
 platform logs
@@ -42,7 +46,9 @@ platform stop
 platform doctor
 ```
 
-The repository launcher starts PostgreSQL, compiles the API, builds or starts Next.js, starts Caddy, and waits for readiness. It binds development listeners to loopback and preserves the request Host for Site resolution.
+The repository launcher starts missing Docker infrastructure when Docker is available, or reuses installed PostgreSQL and Valkey/Redis-compatible services. It compiles the API, builds or starts Next.js, starts Caddy, and waits for readiness. It binds development listeners to loopback and preserves the request Host for Site resolution.
+
+Windows prerequisites, local domains, fresh database initialization, secure export/restore, and migration to another PC are documented in the [installation and transfer guide](docs/16-INSTALLATION.md). Database dumps and `.env` files contain private data or secrets and must never be committed.
 
 ## Repository
 

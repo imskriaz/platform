@@ -14,6 +14,7 @@ This bundle describes the current compact core and clearly labels later product 
 - [Technology stack](07-TECH_STACK.md)
 - [Repository structure](08-REPOSITORY.md)
 - [Operations](10-OPERATIONS.md)
+- [Installation and PC transfer](16-INSTALLATION.md)
 - [Module system](11-MODULE_SYSTEM.md)
 - [Admin system](04-ADMIN_SYSTEM.md)
 

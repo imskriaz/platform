@@ -1,5 +1,5 @@
 -- +goose Up
--- AlumniCommons clean baseline. These thirty application tables are the
+-- AlumniCommons clean baseline. These thirty-two application tables are the
 -- complete schema authority; Goose owns its separate migration-history table.
 
 CREATE TYPE meta_value_kind AS ENUM (
@@ -284,19 +284,19 @@ BEGIN
         host_is_ip := FALSE;
     END;
 
-    IF NOT host_is_ip AND NOT site_host_is_valid(candidate_host) THEN
+    IF NOT host_is_ip AND NOT public.site_host_is_valid(candidate_host) THEN
         RETURN FALSE;
     END IF;
     IF candidate_scheme = 'http'
        AND NOT (
            candidate_host = 'localhost'
            OR candidate_host LIKE '%.localhost'
-           OR (host_is_ip AND site_ip_allows_http(parsed_ip))
+           OR (host_is_ip AND public.site_ip_allows_http(parsed_ip))
        ) THEN
         RETURN FALSE;
     END IF;
     IF candidate_path IS NOT NULL
-       AND (candidate_path = '/' OR NOT site_path_is_valid(candidate_path)) THEN
+       AND (candidate_path = '/' OR NOT public.site_path_is_valid(candidate_path)) THEN
         RETURN FALSE;
     END IF;
     RETURN TRUE;

@@ -21,7 +21,7 @@ This document defines the implemented generic module-management foundation. Its 
 | Capability groups, keys, actions, supported scopes, and core defaults | Compiled core role registry |
 | Module capability contribution | Namespaced role contribution on the module package registration |
 
-`packages` is the only database registry for `module`, `theme`, and `language`. The module foundation does not add a plugin, extension, module-status, manifest, activation, dependency, installation, or navigation table. The separate core Roles capability brings the current baseline to 31 application tables with forced RLS.
+`packages` is the only database registry for `module`, `theme`, and `language`. The module foundation does not add a plugin, extension, module-status, manifest, activation, dependency, installation, or navigation table. The current baseline contains 32 application tables with forced RLS.
 
 Code availability and database activation are deliberately separate. A catalog entry can be available but inactive for a tenant. A lifecycle row cannot make missing code available. Changing available code requires building and deploying the API; changing activation uses the scoped lifecycle API. There is no filesystem discovery, package upload, remote marketplace, install script, runtime download, or dynamic code loading.
 

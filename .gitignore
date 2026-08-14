@@ -87,6 +87,9 @@ coverage/
 *.sqlite
 *.sqlite3
 *.db-journal
+*.dump
+*.dump.sha256
+*.backup
 
 # ──────────────────────────────────────────────
 # OS files
