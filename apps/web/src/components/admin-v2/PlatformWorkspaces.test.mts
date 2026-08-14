@@ -23,7 +23,7 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.match(source, /<SiteConfigurationFields/);
   assert.match(source, /url_aliases: site\.url_aliases/);
   assert.match(source, /Root Site protected/);
-  assert.match(source, /Cannot delete root Site/);
+  assert.match(source, /root Site, so this Site cannot be deleted/);
   assert.match(source, /disabled=\{updateSite\.isPending \|\| editingSite\.primary\}/);
   assert.match(source, /permanent root Site must remain active/);
   assert.doesNotMatch(source, /Change primary Site/);

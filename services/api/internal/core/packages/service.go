@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/alumnicommons/platform/services/api/internal/core/pagination"
+	"github.com/alumnicommons/platform/services/api/internal/core/post"
 )
 
 var (
@@ -208,6 +209,57 @@ func (s *Service) Active(ctx context.Context, actor Actor, scope Scope, key stri
 		}
 	}
 	return true, nil
+}
+
+// ActiveLanguages returns the bounded compiled language choices effective for
+// a resolved Site. It is a read contract for authenticated content workflows,
+// not a package-administration operation.
+func (s *Service) ActiveLanguages(ctx context.Context, actor Actor, scope Scope) ([]ActiveLanguage, error) {
+	if scope.ScopeType != ScopeSite || !positiveID(scope.NetworkID) || !positiveID(scope.SiteID) ||
+		actor.NetworkID != scope.NetworkID {
+		return nil, ErrInvalidScope
+	}
+	keys := make([]string, 0, len(s.catalog.ordered))
+	for _, registration := range s.catalog.All() {
+		if registration.Manifest.Type == TypeLanguage {
+			keys = append(keys, registration.Manifest.Key)
+		}
+	}
+	rows, err := s.store.ReadKeys(ctx, actor, scope, keys)
+	if err != nil {
+		return nil, err
+	}
+	languages := make([]ActiveLanguage, 0, len(keys))
+	for _, registration := range s.catalog.All() {
+		manifest := registration.Manifest
+		if manifest.Type != TypeLanguage || manifest.Language == nil ||
+			resolveEffective(rows, scope, manifest).state != StateEnabled {
+			continue
+		}
+		languages = append(languages, ActiveLanguage{
+			PackageKey:  manifest.Key,
+			Name:        manifest.Name,
+			Locale:      manifest.Language.Locale,
+			PathSegment: manifest.Language.PathSegment,
+		})
+	}
+	return languages, nil
+}
+
+func (s *Service) ActivePostLanguages(ctx context.Context, actor post.LanguageActor, scope post.LanguageScope) ([]post.LanguageOption, error) {
+	languages, err := s.ActiveLanguages(ctx, Actor{
+		UserID: actor.UserID, NetworkID: actor.NetworkID, PlatformAdmin: actor.PlatformAdmin, NetworkAdmin: actor.NetworkAdmin,
+	}, Scope{ScopeType: ScopeSite, NetworkID: scope.NetworkID, SiteID: scope.SiteID})
+	if err != nil {
+		return nil, err
+	}
+	result := make([]post.LanguageOption, 0, len(languages))
+	for _, language := range languages {
+		result = append(result, post.LanguageOption{
+			PackageKey: language.PackageKey, Name: language.Name, Locale: language.Locale, PathSegment: language.PathSegment,
+		})
+	}
+	return result, nil
 }
 
 func (s *Service) catalogKeys() []string {

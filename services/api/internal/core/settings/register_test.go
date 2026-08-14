@@ -49,7 +49,7 @@ func TestSiteSettingsRouteUpdatesResolvedSite(t *testing.T) {
 		return c.Next()
 	})
 	Register(app, NewService(&memoryStore{}, "https://platform.example.com"), nil)
-	body := bytes.NewBufferString(`{"site_title":"Example","tagline":"Connect","administration_email":"admin@example.com","locale":"en","timezone":"UTC","date_format":"Y-m-d","icon_asset_id":null}`)
+	body := bytes.NewBufferString(`{"site_title":"Example","tagline":"Connect","administration_email":"admin@example.com","primary_locale":"en","timezone":"UTC","date_format":"Y-m-d","icon_asset_id":null}`)
 	request := httptest.NewRequest(http.MethodPut, "/api/v1/admin/site/settings", body)
 	request.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
 	response, err := app.Test(request)

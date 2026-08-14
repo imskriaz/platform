@@ -11,14 +11,21 @@ type NavigationItem = (typeof siteAdminNavigation)[number];
 
 const expectedSiteNavigation = [
   ['Dashboard', '/admin', []],
-  ['Posts', '/admin/posts', []],
+  ['Posts', '/admin/posts', [
+    ['Add New', '/admin/posts/new'],
+    ['Categories', '/admin/posts/categories'],
+    ['Tags', '/admin/posts/tags'],
+  ]],
   ['Pages', '/admin/pages', []],
   ['Media', '/admin/media', []],
   ['Users', '/admin/users', []],
   ['Customiser', '/admin/customiser', []],
   ['Packages', '/admin/packages', []],
   ['Roles', '/admin/roles', []],
-  ['Settings', '/admin/settings', []],
+  ['Settings', '/admin/settings', [
+    ['General', '/admin/settings'],
+    ['Permalinks', '/admin/settings/permalinks'],
+  ]],
 ] as const;
 
 const expectedNetworkNavigation = [

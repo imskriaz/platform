@@ -217,6 +217,7 @@ func CoreContribution() Contribution {
 		Capabilities: []CapabilityDefinition{
 			capability("core.posts", "core.content", "Posts", "Create and manage posts.", []ScopeType{ScopeSite}, publishingActions(), map[RoleKey][]Action{RoleUser: {"read_own", "read_others"}}),
 			capability("core.pages", "core.content", "Pages", "Create and manage pages.", []ScopeType{ScopeSite}, publishingActions(), map[RoleKey][]Action{RoleUser: {"read_own", "read_others"}}),
+			capability("core.taxonomy", "core.content", "Categories and tags", "Organize posts with Network categories and tags.", []ScopeType{ScopeSite}, actions("view", "manage"), map[RoleKey][]Action{RoleUser: {"view"}}),
 			capability("core.assets", "core.content", "Media and files", "Upload and manage Site images and files.", []ScopeType{ScopeSite}, actions("view", "upload", "edit", "delete"), nil),
 			capability("core.directory", "core.people", "Member directory", "View and manage the member directory.", []ScopeType{ScopeNetwork, ScopeSite}, actions("view", "manage"), map[RoleKey][]Action{RoleUser: {"view"}}),
 			capability("core.profile", "core.people", "Profiles", "View and maintain personal profiles.", []ScopeType{ScopeSite}, actions("view", "edit_own", "edit_others"), map[RoleKey][]Action{RoleUser: {"view", "edit_own"}}),

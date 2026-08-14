@@ -1,25 +1,145 @@
-import type { ComponentPropsWithoutRef } from 'react';
+'use client';
+
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentPropsWithoutRef,
+} from 'react';
 import { Button, Input, cn } from '@alumnicommons/ui';
+import { List, Table2 } from 'lucide-react';
+
+type AdminListView = 'table' | 'list';
+
+type AdminListViewContextValue = {
+  enabled: boolean;
+  view: AdminListView;
+  setView: (view: AdminListView) => void;
+};
+
+const AdminListViewContext = createContext<AdminListViewContextValue>({
+  enabled: false,
+  view: 'table',
+  setView: () => undefined,
+});
+
+const listViewPreferenceKey = 'alumnicommons.admin.list-view';
+
+export function useAdminListView() {
+  return useContext(AdminListViewContext);
+}
+
+export function AdminListViewProvider({
+  children,
+  enabled = true,
+}: {
+  children: React.ReactNode;
+  enabled?: boolean;
+}) {
+  const [view, setViewState] = useState<AdminListView>('table');
+
+  useEffect(() => {
+    if (!enabled) return;
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(listViewPreferenceKey);
+    } catch {
+      // Storage may be unavailable in privacy-restricted browser contexts.
+    }
+    if (stored === 'table' || stored === 'list') {
+      setViewState(stored);
+      return;
+    }
+    setViewState(window.matchMedia('(max-width: 767px)').matches ? 'list' : 'table');
+  }, [enabled]);
+
+  const value = useMemo<AdminListViewContextValue>(() => ({
+    enabled,
+    view: enabled ? view : 'table',
+    setView: (nextView) => {
+      setViewState(nextView);
+      try {
+        window.localStorage.setItem(listViewPreferenceKey, nextView);
+      } catch {
+        // The in-memory preference remains usable when persistence is unavailable.
+      }
+    },
+  }), [enabled, view]);
+
+  return <AdminListViewContext.Provider value={value}>{children}</AdminListViewContext.Provider>;
+}
 
 // This is the canonical WordPress-density list frame for every administration
 // scope. Feature work owns its columns and actions; these primitives own table
 // borders, typography, row feedback, desktop/mobile visibility, and spacing.
 export function AdminListTable({
   className,
-  desktopOnly = false,
+  children,
   ...properties
-}: ComponentPropsWithoutRef<'table'> & { desktopOnly?: boolean }) {
+}: ComponentPropsWithoutRef<'table'>) {
+  const { enabled, view } = useAdminListView();
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const activeView = enabled ? view : 'table';
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || activeView !== 'list') return;
+
+    const headings = Array.from(wrapper.querySelectorAll('thead th')).map((heading) =>
+      heading.textContent?.trim() ?? '',
+    );
+    for (const row of wrapper.querySelectorAll('tbody tr')) {
+      const cells = Array.from(row.children).filter(
+        (cell): cell is HTMLElement => cell instanceof HTMLElement,
+      );
+      const selectionCell = cells.find((cell) => cell.querySelector('input[type="checkbox"]'));
+      const primaryCell = cells.find((cell) => cell !== selectionCell);
+
+      for (const [index, cell] of cells.entries()) {
+        cell.removeAttribute('data-label');
+        cell.removeAttribute('data-primary');
+        cell.removeAttribute('data-selection');
+        if (cell === selectionCell) {
+          cell.setAttribute('data-selection', '');
+        } else if (cell === primaryCell) {
+          cell.setAttribute('data-primary', '');
+        } else if (headings[index]) {
+          cell.setAttribute('data-label', headings[index]);
+        }
+      }
+    }
+  }, [activeView, children]);
+
+  const tableChildren = Children.toArray(children);
+  const header = tableChildren.find(
+    (child) => isValidElement(child) && child.type === AdminListTableHead,
+  );
+  const hasFooter = tableChildren.some(
+    (child) => isValidElement(child) && child.type === AdminListTableFoot,
+  );
+
   return (
     <div
+      ref={wrapperRef}
+      data-view={activeView}
       className={cn(
-        'overflow-x-auto border border-[var(--border-strong)] bg-white',
-        desktopOnly && 'hidden md:block',
+        'admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-white',
       )}
     >
       <table
         className={cn('w-full table-fixed border-collapse text-left text-sm sm:text-[13px]', className)}
         {...properties}
-      />
+      >
+        {tableChildren}
+        {isValidElement<{ children?: React.ReactNode }>(header) && !hasFooter && (
+          <AdminListTableFoot>{header.props.children}</AdminListTableFoot>
+        )}
+      </table>
     </div>
   );
 }
@@ -83,14 +203,14 @@ export function AdminListSearch({
   const inputId = `${label.toLowerCase()}-search`;
   return (
     <form
-      className="flex items-center gap-2 lg:justify-end"
+      className="flex flex-wrap items-center gap-2 lg:justify-end"
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
         onSearch();
       }}
     >
-      <label className="sr-only" htmlFor={inputId}>
+      <label className="w-full text-[13px] text-[var(--text-secondary)] sm:sr-only" htmlFor={inputId}>
         Search {label}
       </label>
       <Input
@@ -108,27 +228,101 @@ export function AdminListSearch({
   );
 }
 
+export function AdminListFilters({
+  children,
+  label,
+}: {
+  children: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <nav
+      className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
+      aria-label={label}
+    >
+      {children}
+    </nav>
+  );
+}
+
 export function AdminListToolbar({
   actions,
+  extensions,
   label,
   total,
 }: {
   actions?: React.ReactNode;
+  extensions?: React.ReactNode;
   label: string;
   total?: number;
 }) {
+  const { enabled } = useAdminListView();
   return (
-    <div className="mb-1.5 flex min-h-11 items-center justify-between gap-2 sm:min-h-8">
+    <div className="mb-1.5 flex min-h-11 flex-wrap items-start justify-between gap-2 sm:min-h-8 sm:items-center">
       {actions ?? <span />}
-      <p
-        className="shrink-0 text-right text-xs text-[var(--text-secondary)]"
-        aria-live="polite"
-      >
-        {total === undefined
-          ? `Loading ${label.toLowerCase()}…`
-          : `${total} ${total === 1 ? 'item' : 'items'}`}
-      </p>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {extensions}
+        <p
+          className="text-right text-xs text-[var(--text-secondary)]"
+          aria-live="polite"
+        >
+          {total === undefined
+            ? `Loading ${label.toLowerCase()}…`
+            : `${total} ${total === 1 ? 'item' : 'items'}`}
+        </p>
+        {enabled && <AdminListViewSwitcher />}
+      </div>
     </div>
+  );
+}
+
+export function AdminListViewSwitcher() {
+  const { enabled, setView, view } = useAdminListView();
+  if (!enabled) return null;
+
+  return (
+    <div
+      className="inline-flex overflow-hidden border border-[var(--border-strong)] bg-white"
+      aria-label="View"
+      role="group"
+    >
+      <ViewButton active={view === 'table'} label="Table" onClick={() => setView('table')}>
+        <Table2 aria-hidden="true" size={14} strokeWidth={1.8} />
+      </ViewButton>
+      <ViewButton active={view === 'list'} label="List" onClick={() => setView('list')}>
+        <List aria-hidden="true" size={14} strokeWidth={1.8} />
+      </ViewButton>
+    </div>
+  );
+}
+
+function ViewButton({
+  active,
+  children,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`${label} view`}
+      aria-pressed={active}
+      title={`${label} view`}
+      className={cn(
+        '-ml-px inline-flex min-h-11 min-w-11 items-center justify-center border-l border-[var(--border-strong)] first:ml-0 first:border-l-0 sm:min-h-8 sm:min-w-8',
+        active
+          ? 'bg-[var(--accent-subtle)] font-semibold text-[var(--teal-700)]'
+          : 'text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--teal-700)]',
+      )}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 

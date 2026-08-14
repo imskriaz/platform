@@ -28,6 +28,7 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import {
   AdminListEmpty,
+  AdminListFilters,
   AdminListPagination,
   AdminListSearch,
   AdminListTable,
@@ -126,6 +127,29 @@ export function MediaWorkspace() {
           }}
         />
       }
+      filterControls={
+        <AdminListFilters label="Media status">
+          {(['all', 'image', 'file'] as const).map((value) => (
+            <button
+              key={value}
+              ref={value === 'all' ? allFilterRef : undefined}
+              type="button"
+              className={kind === value && status === 'active' ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
+              onClick={() => changeView(value, 'active')}
+            >
+              {value === 'all' ? 'All' : value === 'image' ? 'Images' : 'Files'}
+            </button>
+          ))}
+          <button
+            ref={trashFilterRef}
+            type="button"
+            className={status === 'deleted' ? 'font-semibold text-[var(--text-primary)]' : 'text-red-700 hover:underline'}
+            onClick={() => changeView('all', 'deleted')}
+          >
+            Trash
+          </button>
+        </AdminListFilters>
+      }
       listControls={
         <AdminListToolbar
           actions={
@@ -171,28 +195,6 @@ export function MediaWorkspace() {
         </Button>
       }
     >
-      <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 border-b border-[var(--border)] pb-2 text-sm">
-        {(['all', 'image', 'file'] as const).map((value) => (
-          <button
-            key={value}
-            ref={value === 'all' ? allFilterRef : undefined}
-            type="button"
-            className={kind === value && status === 'active' ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
-            onClick={() => changeView(value, 'active')}
-          >
-            {value === 'all' ? 'All' : value === 'image' ? 'Images' : 'Files'}
-          </button>
-        ))}
-        <button
-          ref={trashFilterRef}
-          type="button"
-          className={status === 'deleted' ? 'font-semibold text-[var(--text-primary)]' : 'text-red-700 hover:underline'}
-          onClick={() => changeView('all', 'deleted')}
-        >
-          Trash
-        </button>
-      </div>
-
       {notice && <Notice message={notice} onDismiss={() => setNotice('')} />}
       {(updateState.error || deleteMutation.error) && (
         <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">

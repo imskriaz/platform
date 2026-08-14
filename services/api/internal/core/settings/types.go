@@ -16,7 +16,7 @@ type SiteSettings struct {
 	SiteTitle           string  `json:"site_title"`
 	Tagline             string  `json:"tagline"`
 	AdministrationEmail string  `json:"administration_email"`
-	Locale              string  `json:"locale"`
+	PrimaryLocale       string  `json:"primary_locale"`
 	Timezone            string  `json:"timezone"`
 	DateFormat          string  `json:"date_format"`
 	IconAssetID         *string `json:"icon_asset_id"`
@@ -27,7 +27,7 @@ type UpdateSiteSettings struct {
 	SiteTitle           string  `json:"site_title"`
 	Tagline             string  `json:"tagline"`
 	AdministrationEmail string  `json:"administration_email"`
-	Locale              string  `json:"locale"`
+	PrimaryLocale       string  `json:"primary_locale"`
 	Timezone            string  `json:"timezone"`
 	DateFormat          string  `json:"date_format"`
 	IconAssetID         *string `json:"icon_asset_id"`

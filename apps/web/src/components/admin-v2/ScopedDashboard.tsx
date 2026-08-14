@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  useAdminEnvironment,
   useNetworkAdminUsers,
   useNetworkSites,
   usePosts,
@@ -12,33 +11,31 @@ import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 
 export function ScopedDashboard({ area }: { area: 'site' | 'network' }) {
-  const environment = useAdminEnvironment();
   return area === 'network'
-    ? <NetworkDashboard name={environment.data?.network_name} />
-    : <SiteDashboard name={environment.data?.site_name} />;
+    ? <NetworkDashboard />
+    : <SiteDashboard />;
 }
 
-function NetworkDashboard({ name }: { name?: string }) {
+function NetworkDashboard() {
   const networkSites = useNetworkSites({ limit: 1, offset: 0 });
   const networkUsers = useNetworkAdminUsers({ limit: 1, offset: 0, scope_type: 'network' });
-  return <DashboardFrame area="network" name={name} metrics={[
+  return <DashboardFrame area="network" metrics={[
     { label: 'Sites', value: networkSites.data?.page.total, error: networkSites.isError },
     { label: 'Users', value: networkUsers.data?.page.total, error: networkUsers.isError },
   ]} />;
 }
 
-function SiteDashboard({ name }: { name?: string }) {
+function SiteDashboard() {
   const posts = usePosts({ limit: 1, offset: 0 });
   const users = useUsers({ limit: 1, offset: 0 });
-  return <DashboardFrame area="site" name={name} metrics={[
+  return <DashboardFrame area="site" metrics={[
     { label: 'Published posts and pages', value: posts.data?.page.total, error: posts.isError },
     { label: 'Network users', value: users.data?.page.total, error: users.isError },
   ]} />;
 }
 
-function DashboardFrame({ area, name, metrics }: {
+function DashboardFrame({ area, metrics }: {
   area: 'site' | 'network';
-  name?: string;
   metrics: Array<{ label: string; value?: number; error: boolean }>;
 }) {
   const links = area === 'network'
@@ -58,7 +55,7 @@ function DashboardFrame({ area, name, metrics }: {
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help={`Use this dashboard to enter the most common ${area === 'network' ? 'Network' : 'Site'} administration tasks.`} />
-      <AdminPageHeader title="Dashboard" description={`Administration overview for ${name || `this ${area === 'network' ? 'Network' : 'Site'}`}.`} />
+      <AdminPageHeader title="Dashboard" />
       <section className="max-w-4xl border border-[var(--border-strong)] bg-white" aria-labelledby="at-a-glance-heading">
         <h2 id="at-a-glance-heading" className="border-b border-[var(--border)] px-3 py-2 text-sm font-semibold">At a glance</h2>
         <div className="grid sm:grid-cols-2">

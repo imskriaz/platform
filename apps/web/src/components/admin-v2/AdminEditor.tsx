@@ -1,6 +1,7 @@
 'use client';
 
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, GripVertical } from 'lucide-react';
+import { cn } from '@alumnicommons/ui';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 export type AdminEditorRegion = 'content' | 'sidebar';
@@ -42,6 +43,7 @@ export function AdminEditor({
     Object.fromEntries(panels.map((panel) => [panel.id, Boolean(panel.initiallyCollapsed)])),
   );
   const [draggingID, setDraggingID] = useState<string | null>(null);
+  const [dragOverID, setDragOverID] = useState<string | null>(null);
 
   useEffect(() => {
     const currentIDs = new Set(panels.map((panel) => panel.id));
@@ -122,46 +124,87 @@ export function AdminEditor({
           event.preventDefault();
           if (draggingID) move(draggingID, region);
           setDraggingID(null);
+          setDragOverID(null);
         }}
       >
         {regionPanels.map((panel, panelIndex) => (
           <article
             key={panel.id}
-            className="border border-[var(--border-strong)] bg-white"
-            onDragOver={(event) => event.preventDefault()}
+            className={cn(
+              'border border-[var(--border-strong)] bg-white transition-[box-shadow,opacity] duration-150',
+              draggingID === panel.id
+                && 'relative z-10 opacity-80 shadow-[0_12px_28px_rgba(15,23,42,0.24)]',
+              dragOverID === panel.id && draggingID !== panel.id
+                && 'shadow-[0_8px_20px_rgba(34,113,177,0.28)] ring-2 ring-inset ring-[var(--teal-600)]',
+            )}
+            onDragEnter={() => {
+              if (draggingID && draggingID !== panel.id) setDragOverID(panel.id);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (draggingID && draggingID !== panel.id) {
+                event.dataTransfer.dropEffect = 'move';
+                setDragOverID(panel.id);
+              }
+            }}
+            onDragLeave={(event) => {
+              const nextTarget = event.relatedTarget;
+              if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
+                setDragOverID((current) => current === panel.id ? null : current);
+              }
+            }}
             onDrop={(event) => {
               event.preventDefault();
               event.stopPropagation();
               if (draggingID && draggingID !== panel.id) move(draggingID, region, panel.id);
               setDraggingID(null);
+              setDragOverID(null);
             }}
           >
             <header className="flex min-h-10 items-center border-b border-[var(--border)] bg-white">
+              <button
+                type="button"
+                draggable={!panel.immovable}
+                aria-label={`${panel.title} panel header.${panel.immovable ? '' : ' Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns.'}`}
+                aria-expanded={!collapsed[panel.id]}
+                className={cn(
+                  'flex min-h-10 min-w-0 flex-1 items-center px-3 text-left text-[13px] font-semibold hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]',
+                  !panel.immovable && 'cursor-grab active:cursor-grabbing',
+                )}
+                onClick={() => setCollapsed((current) => ({ ...current, [panel.id]: !current[panel.id] }))}
+                onDragStart={(event) => {
+                  if (panel.immovable) {
+                    event.preventDefault();
+                    return;
+                  }
+                  const article = event.currentTarget.closest('article');
+                  if (article) event.dataTransfer.setDragImage(article, 16, 16);
+                  event.dataTransfer.effectAllowed = 'move';
+                  setDraggingID(panel.id);
+                  setDragOverID(null);
+                }}
+                onDragEnd={() => {
+                  setDraggingID(null);
+                  setDragOverID(null);
+                }}
+                onKeyDown={(event) => {
+                  if (panel.immovable || !event.altKey) return;
+                  if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    moveBy(panel.id, -1);
+                  } else if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    moveBy(panel.id, 1);
+                  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    move(panel.id, region === 'content' ? 'sidebar' : 'content');
+                  }
+                }}
+              >
+                <span className="truncate">{panel.title}</span>
+              </button>
               {!panel.immovable && (
                 <div className="flex shrink-0">
-                  <button
-                    type="button"
-                    draggable
-                    aria-label={`Drag ${panel.title} panel. Use Alt plus arrow keys to reorder or move it between columns.`}
-                    className="grid min-h-10 w-8 cursor-grab place-items-center text-[var(--text-secondary)] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)] active:cursor-grabbing"
-                    onDragStart={() => setDraggingID(panel.id)}
-                    onDragEnd={() => setDraggingID(null)}
-                    onKeyDown={(event) => {
-                      if (!event.altKey) return;
-                      if (event.key === 'ArrowUp') {
-                        event.preventDefault();
-                        moveBy(panel.id, -1);
-                      } else if (event.key === 'ArrowDown') {
-                        event.preventDefault();
-                        moveBy(panel.id, 1);
-                      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                        event.preventDefault();
-                        move(panel.id, region === 'content' ? 'sidebar' : 'content');
-                      }
-                    }}
-                  >
-                    <GripVertical size={16} aria-hidden="true" />
-                  </button>
                   <button
                     type="button"
                     aria-label={`Move ${panel.title} panel up`}
@@ -169,7 +212,7 @@ export function AdminEditor({
                     className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                     onClick={() => moveBy(panel.id, -1)}
                   >
-                    <ChevronUp size={16} aria-hidden="true" />
+                    <ChevronUp size={15} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
@@ -178,30 +221,20 @@ export function AdminEditor({
                     className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                     onClick={() => moveBy(panel.id, 1)}
                   >
-                    <ChevronDown size={16} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Move ${panel.title} panel ${region === 'content' ? 'to the sidebar' : 'to the content column'}`}
-                    className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
-                    onClick={() => move(panel.id, region === 'content' ? 'sidebar' : 'content')}
-                  >
-                    {region === 'content'
-                      ? <ChevronRight size={16} aria-hidden="true" />
-                      : <ChevronLeft size={16} aria-hidden="true" />}
+                    <ChevronDown size={15} aria-hidden="true" />
                   </button>
                 </div>
               )}
               <button
                 type="button"
+                aria-label={`${collapsed[panel.id] ? 'Expand' : 'Collapse'} ${panel.title} panel`}
                 aria-expanded={!collapsed[panel.id]}
-                className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 px-3 text-left text-[13px] font-semibold hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
+                className="grid min-h-10 w-8 shrink-0 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                 onClick={() => setCollapsed((current) => ({ ...current, [panel.id]: !current[panel.id] }))}
               >
-                <span className="truncate">{panel.title}</span>
                 {collapsed[panel.id]
-                  ? <ChevronDown size={16} aria-hidden="true" />
-                  : <ChevronUp size={16} aria-hidden="true" />}
+                  ? <ChevronDown size={15} aria-hidden="true" />
+                  : <ChevronUp size={15} aria-hidden="true" />}
               </button>
             </header>
             {!collapsed[panel.id] && (

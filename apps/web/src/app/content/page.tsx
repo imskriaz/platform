@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { type CreatePostInput, useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
+import { useEffect, useState } from 'react';
+import { type CreatePostInput, useAdminPostEditorOptions, useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
 import {
   Badge,
   Button,
@@ -16,9 +16,15 @@ import { PublicPageChrome } from '@/components/PublicSiteChrome';
 
 const initialPost: CreatePostInput = {
   post_type: 'post',
+  locale: '',
+  translation_post_id: null,
+  visibility: 'public',
   title: '',
   slug: '',
   body_markdown: '',
+  category_term_ids: [],
+  tag_term_ids: [],
+  distribution_site_ids: [],
 };
 
 export default function ContentPage() {
@@ -26,6 +32,7 @@ export default function ContentPage() {
   const limit = 30;
   const posts = usePosts({ limit, offset });
   const session = useAuthSession();
+  const editorOptions = useAdminPostEditorOptions({ post_type: 'post', limit: 20 }, { enabled: Boolean(session.data?.authenticated) });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [postInput, setPostInput] = useState(initialPost);
   const createPost = useCreatePost({
@@ -35,6 +42,12 @@ export default function ContentPage() {
       setOffset(0);
     },
   });
+
+  useEffect(() => {
+    if (!postInput.locale && editorOptions.data?.primary_locale) {
+      setPostInput((current) => ({ ...current, locale: editorOptions.data!.primary_locale }));
+    }
+  }, [editorOptions.data, postInput.locale]);
 
   const canCreatePost =
     session.data?.user?.platform_admin === true ||

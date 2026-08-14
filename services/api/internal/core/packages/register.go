@@ -22,6 +22,19 @@ type platformURLAuthority interface {
 var revisionPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 
 func Register(app *fiber.App, service *Service, catalog *Catalog, roleService *roles.Service, platformSettings platformURLAuthority) {
+	app.Get("/api/v1/languages", func(c fiber.Ctx) error {
+		tenant, ok := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		if !ok || !tenant.Valid() {
+			return packageError(c, ErrInvalidScope)
+		}
+		value, err := service.ActiveLanguages(c.Context(), Actor{NetworkID: tenant.NetworkID}, Scope{
+			ScopeType: ScopeSite, NetworkID: tenant.NetworkID, SiteID: tenant.SiteID,
+		})
+		if err != nil {
+			return packageError(c, err)
+		}
+		return c.JSON(value)
+	})
 	admin := app.Group("/api/v1/admin/packages", auth.RequireAuthenticated)
 	admin.Get("", func(c fiber.Ctx) error {
 		input, err := listInput(c)

@@ -26,6 +26,8 @@ import { NetworkSettingsWorkspace } from './NetworkSettingsWorkspace';
 import { UserEditorWorkspace } from './UserEditorWorkspaces';
 import { ContentEditorWorkspace, ContentListWorkspace } from './ContentWorkspace';
 import { ScopedDashboard } from './ScopedDashboard';
+import { TaxonomyWorkspace } from './TaxonomyWorkspace';
+import { PermalinkSettingsWorkspace } from './PermalinkSettingsWorkspace';
 
 export function AdminEntry({
   area = 'site',
@@ -34,6 +36,8 @@ export function AdminEntry({
   userId,
   contentId,
   createContent = false,
+  taxonomy,
+  settingsSection = 'general',
 }: {
   area?: AdminArea;
   destination?: AdminDestination;
@@ -41,6 +45,8 @@ export function AdminEntry({
   userId?: string;
   contentId?: string;
   createContent?: boolean;
+  taxonomy?: 'category' | 'tag';
+  settingsSection?: 'general' | 'permalinks';
 }) {
   const environment = useAdminEnvironment();
 
@@ -83,7 +89,7 @@ export function AdminEntry({
     ? platformContent(destination, roleKey)
     : area === 'network'
       ? networkContent(destination, roleKey)
-      : siteContent(destination, roleKey, contentId, createContent);
+      : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection);
 
   return (
     <AdminShell
@@ -96,8 +102,9 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false) {
+function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' = 'general') {
   if (destination === 'posts' || destination === 'pages') {
+    if (destination === 'posts' && taxonomy) return <TaxonomyWorkspace taxonomy={taxonomy} />;
     const contentType = destination === 'pages' ? 'page' : 'post';
     return contentId || createContent
       ? <ContentEditorWorkspace contentType={contentType} postId={contentId} />
@@ -119,7 +126,7 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
     return <SiteUsersWorkspace />;
   }
   if (destination === 'settings') {
-    return <SiteSettingsWorkspace />;
+    return settingsSection === 'permalinks' ? <PermalinkSettingsWorkspace /> : <SiteSettingsWorkspace />;
   }
   return <AdminPermissionWorkspace title="Site workspace unavailable" description="This destination does not belong to Site administration." />;
 }

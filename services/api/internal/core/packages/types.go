@@ -48,6 +48,22 @@ type Manifest struct {
 	HostAPI       int          `json:"host_api"`
 	AllowedScopes []ScopeType  `json:"allowed_scopes"`
 	Dependencies  []Dependency `json:"dependencies"`
+	Language      *Language    `json:"language,omitempty"`
+}
+
+// Language is the compiled identity and URL behavior owned by a language
+// package. The Site's primary locale has no URL prefix; another active locale
+// uses PathSegment as the first path segment.
+type Language struct {
+	Locale      string `json:"locale"`
+	PathSegment string `json:"path_segment"`
+}
+
+type ActiveLanguage struct {
+	PackageKey  string `json:"package_key"`
+	Name        string `json:"name"`
+	Locale      string `json:"locale"`
+	PathSegment string `json:"path_segment"`
 }
 
 type Blocker struct {

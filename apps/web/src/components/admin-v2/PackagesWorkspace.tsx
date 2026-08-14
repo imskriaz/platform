@@ -20,19 +20,21 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
-  Input,
   LoadingState,
 } from '@alumnicommons/ui';
 import { AlertTriangle, CheckCircle2, CircleOff, Info } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { AdminPageHeader } from './AdminPageHeader';
 import {
   AdminListEmpty,
+  AdminListFilters,
+  AdminListPagination,
+  AdminListSearch,
   AdminListTable,
   AdminListTableHead,
   AdminListTableRow,
+  AdminListToolbar,
 } from './AdminList';
-import { AdminScreenMeta } from './AdminScreenMeta';
+import { AdminWorkspace } from './AdminWorkspace';
 import { moduleLifecycleAction } from './moduleLifecycleUI';
 
 const PAGE_SIZE = 50;
@@ -94,8 +96,12 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
     : scopeType === 'network'
       ? environment.data?.network_name || 'Current Network'
       : environment.data?.site_name || 'Current Site';
+  const help = scopeType === 'platform'
+    ? 'Platform settings provide the default package state. A narrower scope may override only when the package contract allows it.'
+    : scopeType === 'network'
+      ? 'Network package state applies across this Network when the compiled package supports Network scope.'
+      : 'Site package state applies only to this Site. Network-managed packages remain controlled in Network Admin.';
   const total = packages.data?.page.total ?? 0;
-  const pageEnd = Math.min(offset + PAGE_SIZE, total);
 
   function changeType(nextType: PackageType) {
     setPackageType(nextType);
@@ -137,102 +143,72 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
   }
 
   return (
-    <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
-      <AdminScreenMeta
-        help={scopeType === 'platform'
-          ? 'Platform settings provide the default package state. A narrower scope may override only when the package contract allows it.'
-          : scopeType === 'network'
-            ? 'Network package state applies across this Network when the compiled package supports Network scope.'
-            : 'Site package state applies only to this Site. Network-managed packages remain controlled in Network Admin.'}
-        options={
-          <p>
-            Technical package details are available from each row. General member pages never show
-            implementation keys, versions, or dependency diagnostics.
-          </p>
-        }
-      />
-      <AdminPageHeader
-        title={`${scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'} Packages`}
-        description={`Manage Modules, Themes, and Languages available to ${scopeLabel}.`}
-      />
-
-      <section
-        className="mb-4 border border-[var(--border-strong)] bg-white px-3 py-2 shadow-sm"
-        aria-label="Current administration scope"
-      >
-        <p className="text-xs text-[var(--text-secondary)]">
-          Managing {scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'}:{' '}
-          <strong className="text-[var(--text-primary)]">{scopeLabel}</strong>
-        </p>
-      </section>
-
-      {visiblePackageTypes.length > 1 && (
-        <nav
-          className="mb-3 flex flex-wrap gap-1 border-b border-[var(--border-strong)]"
-          aria-label="Package type"
-        >
-          {visiblePackageTypes.map((item) => (
-            <button
-              key={item.type}
-              type="button"
-              aria-pressed={packageType === item.type}
-              className={`min-h-11 border border-b-0 px-4 text-sm font-medium sm:min-h-9 ${
-                packageType === item.type
-                  ? 'border-[var(--border-strong)] bg-white text-[var(--teal-700)]'
-                  : 'border-transparent text-[var(--text-secondary)] hover:bg-white hover:text-[var(--teal-700)]'
-              }`}
-              onClick={() => changeType(item.type)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      )}
-
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-label="Package status filters">
-          {(['all', 'enabled', 'disabled', 'unavailable'] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-pressed={filter === item}
-              className={`min-h-11 hover:underline sm:min-h-8 ${
-                filter === item ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)]'
-              }`}
-              onClick={() => {
-                setFilter(item);
-                setOffset(0);
-              }}
-            >
-              {filterLabel(item)}
-            </button>
-          ))}
-        </div>
-        <form
-          className="flex min-w-0 items-center gap-2"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
+    <AdminWorkspace
+      title={`${scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'} Packages`}
+      description={`Manage packages available to ${scopeLabel}.`}
+      help={`${help} Technical package details are available from each row.`}
+      searchControls={
+        <AdminListSearch
+          label={packageTypeLabel(packageType)}
+          value={searchInput}
+          onChange={setSearchInput}
+          onSearch={() => {
             setSearch(searchInput.trim());
             setOffset(0);
           }}
-        >
-          <label htmlFor="package-search" className="sr-only">
-            Search {packageTypeLabel(packageType).toLowerCase()}
-          </label>
-          <Input
-            id="package-search"
-            className="h-11 min-w-0 flex-1 rounded-none sm:h-9 sm:w-56"
-            maxLength={100}
-            placeholder={`Search ${packageTypeLabel(packageType).toLowerCase()}`}
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-          <Button type="submit" size="sm" variant="outline" className="rounded-none">
-            Search
-          </Button>
-        </form>
-      </div>
+        />
+      }
+      filterControls={
+        <>
+          {visiblePackageTypes.length > 1 && (
+            <nav
+              className="mb-1.5 flex flex-wrap gap-1 border-b border-[var(--border-strong)]"
+              aria-label="Package type"
+            >
+              {visiblePackageTypes.map((item) => (
+                <button
+                  key={item.type}
+                  type="button"
+                  aria-pressed={packageType === item.type}
+                  className={`min-h-11 border border-b-0 px-4 text-sm font-medium sm:min-h-9 ${
+                    packageType === item.type
+                      ? 'border-[var(--border-strong)] bg-white text-[var(--teal-700)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:bg-white hover:text-[var(--teal-700)]'
+                  }`}
+                  onClick={() => changeType(item.type)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
+          <AdminListFilters label="Package status">
+            {(['all', 'enabled', 'disabled', 'unavailable'] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={filter === item}
+                className={filter === item
+                  ? 'font-semibold text-[var(--text-primary)]'
+                  : 'text-[var(--teal-700)] hover:underline'}
+                onClick={() => {
+                  setFilter(item);
+                  setOffset(0);
+                }}
+              >
+                {filterLabel(item)}
+              </button>
+            ))}
+          </AdminListFilters>
+        </>
+      }
+      listControls={
+        <AdminListToolbar
+          label={packageTypeLabel(packageType)}
+          total={packages.data?.page.total}
+        />
+      }
+    >
 
       <div className="min-h-6" aria-live="polite">
         {notice && (
@@ -252,19 +228,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           description="Availability comes from the built-in code deployed for this Platform. There is no upload or marketplace step."
         />
       ) : (
-        <>
-          <div className="grid gap-3 md:hidden">
-            {packages.data?.items.map((item) => (
-              <PackageCard
-                key={item.key}
-                item={item}
-                scopeType={scopeType}
-                onChange={(desiredState) => setPendingChange({ item, desiredState })}
-                onDetails={() => setDetailsKey(item.key)}
-              />
-            ))}
-          </div>
-          <AdminListTable className="min-w-[760px]" desktopOnly>
+          <AdminListTable className="min-w-[760px]">
               <caption className="sr-only">
                 {packageTypeLabel(packageType)} and activation state for {scopeLabel}
               </caption>
@@ -288,35 +252,16 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
                 ))}
               </tbody>
           </AdminListTable>
-        </>
       )}
 
       {packages.data && total > 0 && (
-        <nav className="mt-3 flex items-center justify-between gap-3 text-xs" aria-label="Package pages">
-          <p className="text-[var(--text-secondary)]">
-            {offset + 1}–{pageEnd} of {total}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            >
-              Previous
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={pageEnd >= total}
-              onClick={() => setOffset(offset + PAGE_SIZE)}
-            >
-              Next
-            </Button>
-          </div>
-        </nav>
+        <AdminListPagination
+          label={packageTypeLabel(packageType)}
+          limit={PAGE_SIZE}
+          offset={offset}
+          total={total}
+          onOffsetChange={setOffset}
+        />
       )}
 
       <ChangeStateDialog
@@ -355,7 +300,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+    </AdminWorkspace>
   );
 }
 
@@ -383,37 +328,6 @@ function PackageRow({
       <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">{sourceLabel(item, scopeType)}</td>
       <td className="px-3 py-3 text-right"><PackageActions item={item} scopeType={scopeType} onChange={onChange} /></td>
     </AdminListTableRow>
-  );
-}
-
-function PackageCard({
-  item,
-  scopeType,
-  onChange,
-  onDetails,
-}: {
-  item: AdminPackage;
-  scopeType: PackageScopeType;
-  onChange: (state: DesiredState) => void;
-  onDetails: () => void;
-}) {
-  return (
-    <article className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{item.name}</h2>
-          <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{item.summary}</p>
-        </div>
-        <StateBadge item={item} />
-      </div>
-      <p className="mt-3 text-xs text-[var(--text-secondary)]">Applied from: {sourceLabel(item, scopeType)}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-3">
-        <PackageActions item={item} scopeType={scopeType} onChange={onChange} />
-        <button type="button" className="min-h-11 px-1 text-xs text-[var(--teal-700)] hover:underline" onClick={onDetails}>
-          View details
-        </button>
-      </div>
-    </article>
   );
 }
 

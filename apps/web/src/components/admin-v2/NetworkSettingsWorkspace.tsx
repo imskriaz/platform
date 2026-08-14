@@ -38,7 +38,7 @@ export function NetworkSettingsWorkspace() {
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help="These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported." />
-      <AdminPageHeader title="Network Settings" description="Configure the current Network identity and regional defaults." />
+      <AdminPageHeader title="Network Settings" />
       {settings.error ? (
         <ErrorState title="Network Settings unavailable" onRetry={() => settings.refetch()} />
       ) : !draft ? (

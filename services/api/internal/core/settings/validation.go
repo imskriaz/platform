@@ -47,7 +47,7 @@ func NormalizeSiteSettings(input UpdateSiteSettings) (UpdateSiteSettings, error)
 	input.SiteTitle = strings.TrimSpace(input.SiteTitle)
 	input.Tagline = strings.TrimSpace(input.Tagline)
 	input.AdministrationEmail = strings.TrimSpace(input.AdministrationEmail)
-	input.Locale = strings.TrimSpace(input.Locale)
+	input.PrimaryLocale = strings.TrimSpace(input.PrimaryLocale)
 	input.Timezone = strings.TrimSpace(input.Timezone)
 	input.DateFormat = strings.TrimSpace(input.DateFormat)
 	if input.SiteTitle == "" || utf8.RuneCountInString(input.SiteTitle) > 160 {
@@ -62,7 +62,7 @@ func NormalizeSiteSettings(input UpdateSiteSettings) (UpdateSiteSettings, error)
 			return UpdateSiteSettings{}, ErrInvalidInput
 		}
 	}
-	if input.Locale == "" || len(input.Locale) > 20 || strings.ContainsAny(input.Locale, " \t\r\n") {
+	if input.PrimaryLocale == "" || len(input.PrimaryLocale) > 20 || strings.ContainsAny(input.PrimaryLocale, " \t\r\n") {
 		return UpdateSiteSettings{}, ErrInvalidInput
 	}
 	if input.Timezone == "" || len(input.Timezone) > 64 {

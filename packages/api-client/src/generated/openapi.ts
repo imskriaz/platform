@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listActiveLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts": {
         parameters: {
             query?: never;
@@ -206,6 +222,38 @@ export interface paths {
         get: operations["listAdminPosts"];
         put?: never;
         post: operations["createAdminPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/editor-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminPostEditorOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/post-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminPostTypes"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -225,6 +273,58 @@ export interface paths {
         put: operations["updateAdminPost"];
         post?: never;
         delete: operations["deleteAdminPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getPostTermAssignment"];
+        put: operations["replacePostTermAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminTerms"];
+        put?: never;
+        post: operations["createAdminTerm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/terms/{termId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminTerm"];
+        put: operations["updateAdminTerm"];
+        post?: never;
+        delete: operations["deleteAdminTerm"];
         options?: never;
         head?: never;
         patch?: never;
@@ -255,6 +355,22 @@ export interface paths {
         };
         get: operations["getSiteSettings"];
         put: operations["updateSiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/settings/permalinks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSitePermalinkSettings"];
+        put: operations["updateSitePermalinkSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1031,12 +1147,20 @@ export interface components {
             network_id: string;
             site_id: string;
             author_user_id: string;
-            post_type: string;
+            post_type: components["schemas"]["PostTypeKey"];
+            locale: string;
+            permalink_path: string;
+            translation_group_id: string;
+            translations: components["schemas"]["PostTranslation"][];
             title: string;
             slug: string;
             excerpt?: string;
             body_markdown: string;
+            category_term_ids: components["schemas"]["TermIDs"];
+            tag_term_ids: components["schemas"]["TermIDs"];
+            distribution_site_ids: components["schemas"]["DistributionSiteIDs"];
             status: string;
+            visibility: components["schemas"]["PostVisibility"];
             /** Format: date-time */
             published_at?: string;
             /** Format: date-time */
@@ -1045,21 +1169,83 @@ export interface components {
             updated_at: string;
             revision: string;
         };
+        /** @enum {string} */
+        Taxonomy: "category" | "tag";
+        TermIDs: string[];
+        AdminTerm: {
+            id: string;
+            network_id: string;
+            parent_term_id?: string | null;
+            taxonomy: components["schemas"]["Taxonomy"];
+            name: string;
+            slug: string;
+            description?: string;
+            sort_order: number;
+            /** @enum {string} */
+            status: "active" | "inactive";
+            /** Format: int64 */
+            post_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            revision: string;
+        };
+        AdminTermPage: {
+            items: components["schemas"]["AdminTerm"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        CreateAdminTerm: {
+            taxonomy: components["schemas"]["Taxonomy"];
+            parent_term_id?: string | null;
+            name: string;
+            slug: string;
+            /** @default  */
+            description: string;
+            /** @default 0 */
+            sort_order: number;
+        };
+        UpdateAdminTerm: {
+            revision: string;
+            parent_term_id?: string | null;
+            name: string;
+            slug: string;
+            description: string;
+            sort_order: number;
+            /** @enum {string} */
+            status: "active" | "inactive";
+        };
+        PostTermAssignment: {
+            taxonomy: components["schemas"]["Taxonomy"];
+            term_ids: string[];
+        };
+        ReplacePostTermAssignment: {
+            taxonomy: components["schemas"]["Taxonomy"];
+            expected_term_ids: string[];
+            term_ids: string[];
+        };
         PostPage: {
             items: components["schemas"]["Post"][];
             page: components["schemas"]["PageInfo"];
         };
         PublishedPost: {
             id: string;
-            post_type: string;
+            post_type: components["schemas"]["PostTypeKey"];
+            source_site_id: string;
+            locale: string;
+            permalink_path: string;
             title: string;
             slug: string;
             excerpt?: string;
             body_markdown: string;
+            category_term_ids: components["schemas"]["TermIDs"];
+            tag_term_ids: components["schemas"]["TermIDs"];
             /** @constant */
             status: "published";
+            /** @constant */
+            visibility: "public";
             /** Format: date-time */
-            published_at?: string;
+            published_at: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1070,21 +1256,99 @@ export interface components {
             page: components["schemas"]["PageInfo"];
         };
         CreatePost: {
-            /** @enum {string} */
-            post_type: "post" | "page";
+            post_type: components["schemas"]["PostTypeKey"];
+            locale: string;
+            translation_post_id: string | null;
+            visibility: components["schemas"]["PostVisibility"];
             title: string;
             slug: string;
             excerpt?: string;
             body_markdown: string;
+            category_term_ids: components["schemas"]["TermIDs"];
+            tag_term_ids: components["schemas"]["TermIDs"];
+            distribution_site_ids: components["schemas"]["DistributionSiteIDs"];
         };
         UpdatePost: {
             revision: string;
+            locale: string;
+            translation_post_id: string | null;
             title: string;
             slug: string;
             excerpt?: string;
             body_markdown: string;
+            expected_category_term_ids: components["schemas"]["TermIDs"];
+            expected_tag_term_ids: components["schemas"]["TermIDs"];
+            category_term_ids: components["schemas"]["TermIDs"];
+            tag_term_ids: components["schemas"]["TermIDs"];
+            distribution_site_ids: components["schemas"]["DistributionSiteIDs"];
             /** @enum {string} */
             status: "draft" | "published" | "archived";
+            visibility: components["schemas"]["PostVisibility"];
+            /** Format: date-time */
+            published_at: string | null;
+        };
+        /** @enum {string} */
+        PostVisibility: "public" | "private";
+        PostTypeKey: string;
+        PostTypeLabels: {
+            name: string;
+            singular_name: string;
+            add_new_item: string;
+            edit_item: string;
+            view_item: string;
+            search_items: string;
+            not_found: string;
+        };
+        PostTypeDefinition: {
+            key: components["schemas"]["PostTypeKey"];
+            owner: string;
+            labels: components["schemas"]["PostTypeLabels"];
+            capability_key: string;
+            public: boolean;
+            hierarchical: boolean;
+            rewrite_base: string;
+            editor_features: string[];
+            taxonomies: string[];
+            menu_order: number;
+        };
+        PostTypeDefinitionPage: {
+            items: components["schemas"]["PostTypeDefinition"][];
+        };
+        DistributionSiteIDs: string[];
+        PostTranslation: {
+            post_id: string;
+            locale: string;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+        };
+        PostLanguageOption: {
+            package_key: components["schemas"]["PackageKey"];
+            name: string;
+            locale: string;
+            path_segment: string;
+        };
+        PostDistributionSiteOption: {
+            id: string;
+            name: string;
+            /** Format: uri */
+            url: string;
+            primary_locale: string;
+        };
+        PostTranslationCandidate: {
+            post_id: string;
+            locale: string;
+            title: string;
+            /** @enum {string} */
+            status: "draft" | "published";
+        };
+        PostEditorOptions: {
+            network_id: string;
+            network_name: string;
+            primary_locale: string;
+            languages: components["schemas"]["PostLanguageOption"][];
+            distribution_sites: components["schemas"]["PostDistributionSiteOption"][];
+            translation_candidates: components["schemas"]["PostTranslationCandidate"][];
         };
         PackageKey: string;
         /** @enum {string} */
@@ -1116,6 +1380,16 @@ export interface components {
             /** @description Version constraint declared by the dependent code manifest. */
             version: string;
         };
+        PackageLanguage: {
+            locale: string;
+            path_segment: string;
+        };
+        ActiveLanguage: {
+            package_key: components["schemas"]["PackageKey"];
+            name: string;
+            locale: string;
+            path_segment: string;
+        };
         PackageBlocker: {
             code: string;
             message: string;
@@ -1132,6 +1406,7 @@ export interface components {
             host_api: number;
             allowed_scopes: components["schemas"]["PackageScopeType"][];
             dependencies: components["schemas"]["PackageDependency"][];
+            language?: components["schemas"]["PackageLanguage"];
             available: boolean;
             selected_scope: components["schemas"]["PackageScope"];
             exact_state: components["schemas"]["PackageDesiredState"];
@@ -1349,7 +1624,7 @@ export interface components {
             site_title: string;
             tagline: string;
             administration_email: string;
-            locale: string;
+            primary_locale: string;
             timezone: string;
             date_format: string;
             icon_asset_id: string | null;
@@ -1359,10 +1634,22 @@ export interface components {
             site_title: string;
             tagline: string;
             administration_email: string;
-            locale: string;
+            primary_locale: string;
             timezone: string;
             date_format: string;
             icon_asset_id: string | null;
+        };
+        SitePermalinkSettings: {
+            structure: string;
+            category_base: string;
+            tag_base: string;
+            revision: string;
+        };
+        UpdateSitePermalinkSettings: {
+            structure: string;
+            category_base: string;
+            tag_base: string;
+            revision: string;
         };
         PageInfo: {
             limit: number;
@@ -2003,10 +2290,31 @@ export interface operations {
             };
         };
     };
+    listActiveLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active language packages for the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveLanguage"][];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
     listAdminPosts: {
         parameters: {
             query: {
-                post_type: "post" | "page";
+                post_type: components["schemas"]["PostTypeKey"];
                 status?: "draft" | "published" | "archived";
                 search?: string;
                 limit?: number;
@@ -2056,6 +2364,57 @@ export interface operations {
             400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getAdminPostEditorOptions: {
+        parameters: {
+            query: {
+                post_type: components["schemas"]["PostTypeKey"];
+                locale?: string;
+                search?: string;
+                exclude_post_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active languages, current-Network distribution Sites, and eligible translation links for the post editor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostEditorOptions"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAdminPostTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compiled post types available to the current user on the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTypeDefinitionPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getAdminPost: {
@@ -2138,6 +2497,198 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    getPostTermAssignment: {
+        parameters: {
+            query: {
+                taxonomy: components["schemas"]["Taxonomy"];
+            };
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current term assignment for a post and taxonomy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTermAssignment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    replacePostTermAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacePostTermAssignment"];
+            };
+        };
+        responses: {
+            /** @description Replaced term assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTermAssignment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAdminTerms: {
+        parameters: {
+            query: {
+                taxonomy: components["schemas"]["Taxonomy"];
+                status?: "active" | "inactive";
+                search?: string;
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Network categories or tags visible on the current Site administration surface. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTermPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAdminTerm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdminTerm"];
+            };
+        };
+        responses: {
+            /** @description Created category or tag. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTerm"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAdminTerm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Category or tag detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTerm"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAdminTerm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminTerm"];
+            };
+        };
+        responses: {
+            /** @description Updated category or tag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTerm"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteAdminTerm: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                termId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Category or tag deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     getAdminEnvironment: {
         parameters: {
             query?: never;
@@ -2207,6 +2758,58 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getSitePermalinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permalink settings for the Site resolved from the request URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePermalinkSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateSitePermalinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSitePermalinkSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated Site permalink settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePermalinkSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

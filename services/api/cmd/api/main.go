@@ -23,6 +23,7 @@ import (
 	"github.com/alumnicommons/platform/services/api/internal/core/post"
 	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/alumnicommons/platform/services/api/internal/core/settings"
+	"github.com/alumnicommons/platform/services/api/internal/core/taxonomy"
 	"github.com/alumnicommons/platform/services/api/internal/core/tenancy"
 	"github.com/alumnicommons/platform/services/api/internal/core/users"
 	"github.com/gofiber/fiber/v3"
@@ -86,7 +87,6 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ready"})
 	})
 	app.Use(tenancy.Middleware(tenantResolver))
-	settingsService := settings.NewService(settings.NewRepository(pool, tenantResolver), platformURL)
 	authService, err := auth.NewService(
 		pool,
 		tenantResolver,
@@ -98,11 +98,16 @@ func main() {
 	}
 	app.Use(auth.Optional(authService))
 	auth.Register(app, authService)
-	packageCatalog, err := corepackages.NewCatalog(corepackages.EnglishLanguage())
+	packageCatalog, err := corepackages.NewCatalog(corepackages.EnglishLanguage(), corepackages.BanglaLanguage())
 	if err != nil {
 		log.Fatalf("configure package catalog: %v", err)
 	}
 	packageService := corepackages.NewService(packageCatalog, corepackages.NewRepository(pool))
+	postTypeRegistry, err := post.NewPostTypeRegistry(packageCatalog.PostTypeContributions()...)
+	if err != nil {
+		log.Fatalf("configure post type registry: %v", err)
+	}
+	settingsService := settings.NewService(settings.NewRepository(pool, tenantResolver), platformURL)
 	roleRegistry, err := roles.NewRegistry(packageCatalog.RoleContributions()...)
 	if err != nil {
 		log.Fatalf("configure role capability registry: %v", err)
@@ -121,7 +126,9 @@ func main() {
 	networks.Register(app, networks.NewRepository(pool))
 	fields.Register(app, fields.NewRepository(pool))
 	postRepository := post.NewRepository(pool)
-	post.Register(app, postRepository, post.NewService(postRepository, roleService))
+	post.Register(app, post.NewService(postRepository, roleService, packageService, settingsService, postTypeRegistry))
+	taxonomyRepository := taxonomy.NewRepository(pool)
+	taxonomy.Register(app, taxonomy.NewService(taxonomyRepository, roleService, postTypeRegistry))
 	assets.Register(app, assetService, roleService)
 	corepackages.Register(app, packageService, packageCatalog, roleService, settingsService)
 	roles.Register(app, roleService, settingsService)

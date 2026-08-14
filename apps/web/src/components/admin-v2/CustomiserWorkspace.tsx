@@ -329,7 +329,7 @@ function toUpdateInput(settings: SiteSettings): UpdateSiteSettingsInput {
     site_title: settings.site_title,
     tagline: settings.tagline,
     administration_email: settings.administration_email,
-    locale: settings.locale,
+    primary_locale: settings.primary_locale,
     timezone: settings.timezone,
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,

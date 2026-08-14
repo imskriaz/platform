@@ -32,6 +32,20 @@ func Register(app *fiber.App, service *Service, roleService roleAuthority) {
 		return settingsResult(c, value, err)
 	})
 	site := app.Group("/api/v1/admin/site", auth.RequireAuthenticated, requireSettingsCapability(roleService, roles.ScopeSite))
+	site.Get("/settings/permalinks", func(c fiber.Ctx) error {
+		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		value, err := service.GetSitePermalinks(c.Context(), tenant)
+		return settingsResult(c, value, err)
+	})
+	site.Put("/settings/permalinks", func(c fiber.Ctx) error {
+		var input UpdateSitePermalinkSettings
+		if err := httpinput.DecodeJSON(c.Body(), &input); err != nil {
+			return settingsBadRequest(c, "invalid_request", "The request body is invalid.")
+		}
+		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
+		value, err := service.UpdateSitePermalinks(c.Context(), tenant, input)
+		return settingsResult(c, value, err)
+	})
 	site.Get("/settings", func(c fiber.Ctx) error {
 		tenant, _ := c.Locals(tenancy.LocalKey).(tenancy.TenantContext)
 		value, err := service.GetSite(c.Context(), tenant)
@@ -82,6 +96,11 @@ func settingsResult(c fiber.Ctx, value any, err error) error {
 	}
 	if errors.Is(err, ErrInvalidInput) {
 		return settingsBadRequest(c, "invalid_input", "Check the settings values and try again.")
+	}
+	if errors.Is(err, ErrRevisionConflict) {
+		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": fiber.Map{
+			"code": "settings_changed", "message": "These settings changed after you opened them. Reload and try again.",
+		}})
 	}
 	return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": fiber.Map{
 		"code": "settings_unavailable", "message": "Settings are temporarily unavailable.",

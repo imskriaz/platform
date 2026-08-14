@@ -105,7 +105,7 @@ The system must:
 
 ## Screen Composition
 
-- Start with a concise title, one-sentence purpose, current status, and primary action.
+- Start with a concise title and primary action. Put general purpose copy in Help; keep only decision-changing current status visible in the work surface.
 - Default dashboards show exceptions, pending work, and recent meaningful activity before vanity metrics.
 - Lists start with search and the two or three most useful filters; advanced filters open in a secondary panel.
 - Detail screens summarize first and group editing into named sections.
@@ -119,7 +119,7 @@ The system must:
 
 ### Admin List Space Utilization
 
-- Use one compact header band for list workspaces: title, concise context, and the primary action occupy the left side; search alone uses the otherwise-empty right side at wide widths and stacks below at narrow widths.
+- Use one compact header band for list workspaces: title and the primary action occupy the left side; search alone uses the otherwise-empty right side at wide widths and stacks below at narrow widths. General explanatory copy belongs in Help, not beneath the title.
 - Use a separate full-width table toolbar directly below the header: bulk actions anchor left and the item count anchors right. Never group bulk actions beneath search on the right.
 - Let the table use the full available work-surface width. Keep the table within 8px of its header band and keep pagination within 8px of the table edge.
 - Preserve 40–44px compact rows, 36px or larger desktop controls, and 44px mobile targets. Do not stretch sparse rows merely to fill viewport height; unused space belongs after the completed list, not between related controls.

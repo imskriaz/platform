@@ -919,40 +919,7 @@ export function PlatformSitesWorkspace() {
           }
         />
       ) : (
-        <>
-          <div className="grid gap-3 md:hidden">
-            {sites.data?.items.map((site) => (
-              <article key={site.id} className="border border-[var(--border-strong)] bg-white p-4 shadow-sm">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">{site.name}</h2>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{site.network_name}</p>
-                <p className="mt-3 break-all font-mono text-xs text-[var(--text-primary)]">
-                  {site.url}
-                </p>
-                <div className="mt-3 flex items-center gap-2 text-xs">
-                  <span className="border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1">
-                    {site.primary ? 'Root Site · protected' : 'Website'}
-                  </span>
-                  <span className="capitalize text-[var(--text-secondary)]">{site.status}</span>
-                </div>
-                <div className="mt-3 flex gap-3 text-xs">
-                  <button
-                    type="button"
-                    className="text-[var(--teal-700)] hover:underline"
-                    onClick={(event) => openEditDialog(site, event.currentTarget)}
-                  >
-                    Edit
-                  </button>
-                  {site.primary && (
-                    <span className="text-[var(--text-secondary)]">Cannot delete root Site</span>
-                  )}
-                  <a href={site.url} className="text-[var(--teal-700)] hover:underline">
-                    Visit Site
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
-          <AdminListTable className="min-w-[760px]" desktopOnly>
+          <AdminListTable className="min-w-[760px]">
             <caption className="sr-only">Sites, Network ownership, URLs, and status</caption>
             <AdminListTableHead>
               <tr>
@@ -991,7 +958,6 @@ export function PlatformSitesWorkspace() {
               ))}
             </tbody>
           </AdminListTable>
-        </>
       )}
       {sites.data && (
         <AdminListPagination

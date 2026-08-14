@@ -112,4 +112,4 @@ Neither capability may add a private schema builder, answer store, package regis
 
 ## Verification
 
-Verification covers manifest and boot rejection, lifecycle inheritance and precedence, dependency compatibility, replay, concurrent revision conflicts, authorization boundaries, forced-RLS tenant isolation, unavailable code, package route gating, bounded responses, critical query plans, OpenAPI generation and drift, web builds, API tests, constrained memory, and desktop/mobile SmartOfficeChrome acceptance. Anonymous access to the administrator catalog returns `401`, and the removed public package route returns `404`.
+Verification covers manifest and boot rejection, lifecycle inheritance and precedence, dependency compatibility, replay, concurrent revision conflicts, authorization boundaries, forced-RLS tenant isolation, unavailable code, package route gating, bounded responses, critical query plans, OpenAPI generation and drift, web builds, API tests, constrained memory, and desktop/mobile Chrome DevTools MCP acceptance. Anonymous access to the administrator catalog returns `401`, and the removed public package route returns `404`.

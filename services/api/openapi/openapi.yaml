@@ -171,6 +171,19 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PublishedPostPage'}
+  /languages:
+    get:
+      operationId: listActiveLanguages
+      responses:
+        '200':
+          description: Active language packages for the resolved Site.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 1000
+                items: {$ref: '#/components/schemas/ActiveLanguage'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/posts:
     get:
       operationId: listAdminPosts
@@ -179,7 +192,7 @@ paths:
         - name: post_type
           in: query
           required: true
-          schema: {type: string, enum: [post, page]}
+          schema: {$ref: '#/components/schemas/PostTypeKey'}
         - name: status
           in: query
           schema: {type: string, enum: [draft, published, archived]}
@@ -215,6 +228,48 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /admin/posts/editor-options:
+    get:
+      operationId: getAdminPostEditorOptions
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: post_type
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/PostTypeKey'}
+        - name: locale
+          in: query
+          schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        - name: search
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: exclude_post_id
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Active languages, current-Network distribution Sites, and eligible translation links for the post editor.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostEditorOptions'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /admin/post-types:
+    get:
+      operationId: listAdminPostTypes
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Compiled post types available to the current user on the resolved Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostTypeDefinitionPage'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
   /admin/posts/{postId}:
     parameters:
       - name: postId
@@ -264,6 +319,140 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /admin/posts/{postId}/terms:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    get:
+      operationId: getPostTermAssignment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: taxonomy
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/Taxonomy'}
+      responses:
+        '200':
+          description: Current term assignment for a post and taxonomy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostTermAssignment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: replacePostTermAssignment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplacePostTermAssignment'}
+      responses:
+        '200':
+          description: Replaced term assignment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostTermAssignment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/terms:
+    get:
+      operationId: listAdminTerms
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: taxonomy
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/Taxonomy'}
+        - name: status
+          in: query
+          schema: {type: string, enum: [active, inactive]}
+        - name: search
+          in: query
+          schema: {type: string, maxLength: 100}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Network categories or tags visible on the current Site administration surface.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTermPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createAdminTerm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateAdminTerm'}
+      responses:
+        '201':
+          description: Created category or tag.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTerm'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/terms/{termId}:
+    parameters:
+      - name: termId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    get:
+      operationId: getAdminTerm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Category or tag detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTerm'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateAdminTerm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateAdminTerm'}
+      responses:
+        '200':
+          description: Updated category or tag.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminTerm'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminTerm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      responses:
+        '204': {description: Category or tag deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /admin/environment:
     get:
       operationId: getAdminEnvironment
@@ -305,6 +494,38 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/site/settings/permalinks:
+    get:
+      operationId: getSitePermalinkSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Permalink settings for the Site resolved from the request URL.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitePermalinkSettings'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateSitePermalinkSettings
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateSitePermalinkSettings'}
+      responses:
+        '200':
+          description: Updated Site permalink settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitePermalinkSettings'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /admin/network/settings:
     get:
@@ -1450,22 +1671,118 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     Post:
       type: object
-      required: [id, network_id, site_id, author_user_id, post_type, title, slug, body_markdown, status, created_at, updated_at, revision]
+      required: [id, network_id, site_id, author_user_id, post_type, locale, permalink_path, translation_group_id, translations, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, created_at, updated_at, revision]
       properties:
         id: {type: string}
         network_id: {type: string}
         site_id: {type: string}
         author_user_id: {type: string}
-        post_type: {type: string, maxLength: 60}
+        post_type: {$ref: '#/components/schemas/PostTypeKey'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        permalink_path: {type: string, maxLength: 500, pattern: '^/[^ #]*$'}
+        translation_group_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        translations:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/PostTranslation'}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
         excerpt: {type: string, maxLength: 1000}
         body_markdown: {type: string, maxLength: 32768}
+        category_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        tag_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        distribution_site_ids: {$ref: '#/components/schemas/DistributionSiteIDs'}
         status: {type: string}
+        visibility: {$ref: '#/components/schemas/PostVisibility'}
         published_at: {type: string, format: date-time}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    Taxonomy:
+      type: string
+      enum: [category, tag]
+    TermIDs:
+      type: array
+      maxItems: 100
+      uniqueItems: true
+      items: {type: string, pattern: '^[1-9][0-9]*$'}
+    AdminTerm:
+      type: object
+      additionalProperties: false
+      required: [id, network_id, taxonomy, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        taxonomy: {$ref: '#/components/schemas/Taxonomy'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
+        description: {type: string, maxLength: 4000}
+        sort_order: {type: integer, minimum: 0, maximum: 1000000}
+        status: {type: string, enum: [active, inactive]}
+        post_count: {type: integer, format: int64, minimum: 0}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AdminTermPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AdminTerm'}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    CreateAdminTerm:
+      type: object
+      additionalProperties: false
+      required: [taxonomy, name, slug]
+      properties:
+        taxonomy: {$ref: '#/components/schemas/Taxonomy'}
+        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
+        description: {type: string, maxLength: 4000, default: ''}
+        sort_order: {type: integer, minimum: 0, maximum: 1000000, default: 0}
+    UpdateAdminTerm:
+      type: object
+      additionalProperties: false
+      required: [revision, name, slug, description, sort_order, status]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
+        description: {type: string, maxLength: 4000}
+        sort_order: {type: integer, minimum: 0, maximum: 1000000}
+        status: {type: string, enum: [active, inactive]}
+    PostTermAssignment:
+      type: object
+      additionalProperties: false
+      required: [taxonomy, term_ids]
+      properties:
+        taxonomy: {$ref: '#/components/schemas/Taxonomy'}
+        term_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, pattern: '^[1-9][0-9]*$'}
+    ReplacePostTermAssignment:
+      type: object
+      additionalProperties: false
+      required: [taxonomy, expected_term_ids, term_ids]
+      properties:
+        taxonomy: {$ref: '#/components/schemas/Taxonomy'}
+        expected_term_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, pattern: '^[1-9][0-9]*$'}
+        term_ids:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, pattern: '^[1-9][0-9]*$'}
     PostPage:
       type: object
       required: [items, page]
@@ -1474,15 +1791,21 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     PublishedPost:
       type: object
-      required: [id, post_type, title, slug, body_markdown, status, created_at, updated_at]
+      required: [id, post_type, source_site_id, locale, permalink_path, title, slug, body_markdown, category_term_ids, tag_term_ids, status, visibility, published_at, created_at, updated_at]
       properties:
         id: {type: string}
-        post_type: {type: string, maxLength: 60}
+        post_type: {$ref: '#/components/schemas/PostTypeKey'}
+        source_site_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        permalink_path: {type: string, maxLength: 500, pattern: '^/[^ #]*$'}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
         excerpt: {type: string, maxLength: 1000}
         body_markdown: {type: string, maxLength: 32768}
+        category_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        tag_term_ids: {$ref: '#/components/schemas/TermIDs'}
         status: {type: string, const: published}
+        visibility: {type: string, const: public}
         published_at: {type: string, format: date-time}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
@@ -1495,24 +1818,152 @@ components:
     CreatePost:
       type: object
       additionalProperties: false
-      required: [post_type, title, slug, body_markdown]
+      required: [post_type, locale, translation_post_id, visibility, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids]
       properties:
-        post_type: {type: string, enum: [post, page]}
+        post_type: {$ref: '#/components/schemas/PostTypeKey'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        translation_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        visibility: {$ref: '#/components/schemas/PostVisibility'}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
         excerpt: {type: string, maxLength: 1000}
         body_markdown: {type: string, maxLength: 32768}
+        category_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        tag_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        distribution_site_ids: {$ref: '#/components/schemas/DistributionSiteIDs'}
     UpdatePost:
       type: object
       additionalProperties: false
-      required: [revision, title, slug, body_markdown, status]
+      required: [revision, locale, translation_post_id, title, slug, body_markdown, expected_category_term_ids, expected_tag_term_ids, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, published_at]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        translation_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
         excerpt: {type: string, maxLength: 1000}
         body_markdown: {type: string, maxLength: 32768}
+        expected_category_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        expected_tag_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        category_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        tag_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        distribution_site_ids: {$ref: '#/components/schemas/DistributionSiteIDs'}
         status: {type: string, enum: [draft, published, archived]}
+        visibility: {$ref: '#/components/schemas/PostVisibility'}
+        published_at: {type: [string, 'null'], format: date-time}
+    PostVisibility:
+      type: string
+      enum: [public, private]
+    PostTypeKey:
+      type: string
+      minLength: 1
+      maxLength: 60
+      pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$'
+    PostTypeLabels:
+      type: object
+      additionalProperties: false
+      required: [name, singular_name, add_new_item, edit_item, view_item, search_items, not_found]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        singular_name: {type: string, minLength: 1, maxLength: 120}
+        add_new_item: {type: string, maxLength: 120}
+        edit_item: {type: string, maxLength: 120}
+        view_item: {type: string, maxLength: 120}
+        search_items: {type: string, maxLength: 120}
+        not_found: {type: string, maxLength: 120}
+    PostTypeDefinition:
+      type: object
+      additionalProperties: false
+      required: [key, owner, labels, capability_key, public, hierarchical, rewrite_base, editor_features, taxonomies, menu_order]
+      properties:
+        key: {$ref: '#/components/schemas/PostTypeKey'}
+        owner: {type: string, minLength: 1, maxLength: 160, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        labels: {$ref: '#/components/schemas/PostTypeLabels'}
+        capability_key: {type: string, minLength: 1, maxLength: 160, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        public: {type: boolean}
+        hierarchical: {type: boolean}
+        rewrite_base: {type: string, maxLength: 60, pattern: '^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$'}
+        editor_features:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        taxonomies:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        menu_order: {type: integer, minimum: 0, maximum: 1000000}
+    PostTypeDefinitionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/PostTypeDefinition'}
+    DistributionSiteIDs:
+      type: array
+      maxItems: 100
+      uniqueItems: true
+      items: {type: string, pattern: '^[1-9][0-9]*$'}
+    PostTranslation:
+      type: object
+      additionalProperties: false
+      required: [post_id, locale, title, status]
+      properties:
+        post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        title: {type: string, maxLength: 300}
+        status: {type: string, enum: [draft, published, archived]}
+    PostLanguageOption:
+      type: object
+      additionalProperties: false
+      required: [package_key, name, locale, path_segment]
+      properties:
+        package_key: {$ref: '#/components/schemas/PackageKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        path_segment: {type: string, pattern: '^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$'}
+    PostDistributionSiteOption:
+      type: object
+      additionalProperties: false
+      required: [id, name, url, primary_locale]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        url: {type: string, format: uri, maxLength: 2300}
+        primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+    PostTranslationCandidate:
+      type: object
+      additionalProperties: false
+      required: [post_id, locale, title, status]
+      properties:
+        post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        title: {type: string, maxLength: 300}
+        status: {type: string, enum: [draft, published]}
+    PostEditorOptions:
+      type: object
+      additionalProperties: false
+      required: [network_id, network_name, primary_locale, languages, distribution_sites, translation_candidates]
+      properties:
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        network_name: {type: string, minLength: 1, maxLength: 160}
+        primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        languages:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/PostLanguageOption'}
+        distribution_sites:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/PostDistributionSiteOption'}
+        translation_candidates:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/PostTranslationCandidate'}
     PackageKey:
       type: string
       minLength: 1
@@ -1567,6 +2018,22 @@ components:
           minLength: 1
           maxLength: 64
           description: Version constraint declared by the dependent code manifest.
+    PackageLanguage:
+      type: object
+      additionalProperties: false
+      required: [locale, path_segment]
+      properties:
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        path_segment: {type: string, pattern: '^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$'}
+    ActiveLanguage:
+      type: object
+      additionalProperties: false
+      required: [package_key, name, locale, path_segment]
+      properties:
+        package_key: {$ref: '#/components/schemas/PackageKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        path_segment: {type: string, pattern: '^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$'}
     PackageBlocker:
       type: object
       additionalProperties: false
@@ -1614,6 +2081,7 @@ components:
           type: array
           maxItems: 100
           items: {$ref: '#/components/schemas/PackageDependency'}
+        language: {$ref: '#/components/schemas/PackageLanguage'}
         available: {type: boolean}
         selected_scope: {$ref: '#/components/schemas/PackageScope'}
         exact_state: {$ref: '#/components/schemas/PackageDesiredState'}
@@ -1925,12 +2393,12 @@ components:
         timezone: {type: string, minLength: 1, maxLength: 64}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, locale, timezone, date_format, icon_asset_id, icon_url]
+      required: [site_title, tagline, administration_email, primary_locale, timezone, date_format, icon_asset_id, icon_url]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
-        locale: {type: string, minLength: 1, maxLength: 20}
+        primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}
@@ -1938,15 +2406,33 @@ components:
     UpdateSiteSettings:
       type: object
       additionalProperties: false
-      required: [site_title, tagline, administration_email, locale, timezone, date_format, icon_asset_id]
+      required: [site_title, tagline, administration_email, primary_locale, timezone, date_format, icon_asset_id]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
-        locale: {type: string, minLength: 1, maxLength: 20}
+        primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}
+    SitePermalinkSettings:
+      type: object
+      additionalProperties: false
+      required: [structure, category_base, tag_base, revision]
+      properties:
+        structure: {type: string, maxLength: 240}
+        category_base: {type: string, maxLength: 80, pattern: '^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$'}
+        tag_base: {type: string, maxLength: 80, pattern: '^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    UpdateSitePermalinkSettings:
+      type: object
+      additionalProperties: false
+      required: [structure, category_base, tag_base, revision]
+      properties:
+        structure: {type: string, maxLength: 240}
+        category_base: {type: string, maxLength: 80, pattern: '^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$'}
+        tag_base: {type: string, maxLength: 80, pattern: '^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     PageInfo:
       type: object
       additionalProperties: false

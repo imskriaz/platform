@@ -84,26 +84,27 @@ WHERE (user_data.network_id, user_data.user_id, user_data.record_type, user_data
     IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.user_id, EXCLUDED.record_type, EXCLUDED.member_slug, EXCLUDED.role, EXCLUDED.status, EXCLUDED.joined_at);
 
 INSERT INTO post
-    (id, network_id, site_id, post_type, title, slug, body_markdown, status, published_at)
+	(id, network_id, site_id, post_type, locale, title, slug, body_markdown, status, published_at)
 VALUES
-(301, 1, 12, 'article', 'Welcome to the new TECNAA website', 'welcome-new-tecnaa-website', 'The TECN Alumni Association has moved to its new AlumniCommons-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(302, 2, 22, 'article', 'Welcome to the new ATEB website', 'welcome-new-ateb-website', 'The Association of Textile Engineers, Bangladesh has moved to its new AlumniCommons-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(303, 1, 11, 'event', 'TECNAA Member Community Launch', 'tecnaa-member-community-launch', 'The member area is now live for all TECNAA members.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(311, 1, 12, 'page', 'TECNAA Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(321, 2, 22, 'page', 'ATEB Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(331, 3, 31, 'page', 'AlumniCommons Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00')
+(301, 1, 12, 'post', 'en', 'Welcome to the new TECNAA website', 'welcome-new-tecnaa-website', 'The TECN Alumni Association has moved to its new AlumniCommons-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(302, 2, 22, 'post', 'en', 'Welcome to the new ATEB website', 'welcome-new-ateb-website', 'The Association of Textile Engineers, Bangladesh has moved to its new AlumniCommons-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(303, 1, 11, 'post', 'en', 'TECNAA Member Community Launch', 'tecnaa-member-community-launch', 'The member area is now live for all TECNAA members.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(311, 1, 12, 'page', 'en', 'TECNAA Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(321, 2, 22, 'page', 'en', 'ATEB Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(331, 3, 31, 'page', 'en', 'AlumniCommons Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     site_id = EXCLUDED.site_id,
     post_type = EXCLUDED.post_type,
+	locale = EXCLUDED.locale,
     title = EXCLUDED.title,
     slug = EXCLUDED.slug,
     body_markdown = EXCLUDED.body_markdown,
     status = EXCLUDED.status,
     published_at = EXCLUDED.published_at,
     updated_at = NOW()
-WHERE (post.network_id, post.site_id, post.post_type, post.title, post.slug, post.body_markdown, post.status, post.published_at)
-    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_type, EXCLUDED.title, EXCLUDED.slug, EXCLUDED.body_markdown, EXCLUDED.status, EXCLUDED.published_at);
+WHERE (post.network_id, post.site_id, post.post_type, post.locale, post.title, post.slug, post.body_markdown, post.status, post.published_at)
+	IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_type, EXCLUDED.locale, EXCLUDED.title, EXCLUDED.slug, EXCLUDED.body_markdown, EXCLUDED.status, EXCLUDED.published_at);
 
 INSERT INTO page_block
     (id, network_id, site_id, post_id, block_type, sort_order, content_json)
@@ -169,7 +170,8 @@ WHERE (setting.value_kind, setting.value_text, setting.value_integer, setting.va
 INSERT INTO packages
     (id, package_key, package_type, status)
 VALUES
-(1, 'english', 'language', 'enabled')
+(1, 'english', 'language', 'enabled'),
+(2, 'bangla', 'language', 'enabled')
 ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,

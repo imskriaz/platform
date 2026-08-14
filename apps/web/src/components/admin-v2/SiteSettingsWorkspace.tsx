@@ -3,6 +3,7 @@
 import {
   ApiError,
   type SiteSettings,
+  useActiveLanguages,
   useSiteSettings,
   useUpdateSiteSettings,
 } from '@alumnicommons/api-client';
@@ -37,6 +38,7 @@ const commonTimezones = [
 
 export function SiteSettingsWorkspace() {
   const settings = useSiteSettings({ retry: false });
+  const languages = useActiveLanguages({ retry: false });
   const update = useUpdateSiteSettings();
   const [draft, setDraft] = useState<DraftSettings>();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
@@ -95,7 +97,7 @@ export function SiteSettingsWorkspace() {
             site_title: draft.site_title.trim(),
             tagline: draft.tagline.trim(),
             administration_email: draft.administration_email.trim(),
-            locale: draft.locale,
+            primary_locale: draft.primary_locale,
             timezone: draft.timezone,
             date_format: draft.date_format.trim(),
             icon_asset_id: draft.icon_asset_id,
@@ -161,16 +163,19 @@ export function SiteSettingsWorkspace() {
           <HelpText>This address is used for Site administration notices.</HelpText>
         </SettingsRow>
 
-        <SettingsRow label="Site Language" htmlFor="site-language">
+        <SettingsRow label="Primary Language" htmlFor="site-language">
           <select
             id="site-language"
             className="h-10 w-[262px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
-            value={draft.locale}
-            onChange={(event) => changeDraft(setDraft, draft, { locale: event.target.value }, update.reset)}
+            value={draft.primary_locale}
+            onChange={(event) => changeDraft(setDraft, draft, { primary_locale: event.target.value }, update.reset)}
           >
-            {draft.locale !== 'en' && <option value={draft.locale}>{draft.locale}</option>}
-            <option value="en">English (United States)</option>
+            {!languages.data?.some((language) => language.locale === draft.primary_locale) && (
+              <option value={draft.primary_locale}>{draft.primary_locale}</option>
+            )}
+            {languages.data?.map((language) => <option key={language.package_key} value={language.locale}>{language.name}</option>)}
           </select>
+          <HelpText>The primary language uses addresses without a language prefix. Other languages use their ISO path, such as <code>/bn/</code> for Bangla.</HelpText>
         </SettingsRow>
 
         <SettingsRow label="Timezone" htmlFor="site-timezone">
@@ -269,7 +274,7 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     site_title: settings.site_title,
     tagline: settings.tagline,
     administration_email: settings.administration_email,
-    locale: settings.locale,
+    primary_locale: settings.primary_locale,
     timezone: settings.timezone,
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,

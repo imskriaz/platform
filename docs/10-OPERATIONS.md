@@ -98,7 +98,7 @@ Request-time activation uses the indexed `packages` scope lookup. For modules, N
 3. Apply the migration to a clean database and seed development data.
 4. Verify the exact application table inventory, RLS, constraints, and query plans.
 5. For module-host changes, verify boot rejection, scope precedence, authorization, idempotent replay, revision conflict, dependency rejection, transaction rollback, unavailable code, and route gating.
-6. Smoke-test login, authenticated UI, posts, directory, admin, database, and affected package-management surfaces through SmartOfficeChrome on desktop and mobile states.
+6. Smoke-test login, authenticated UI, posts, directory, admin, database, and affected package-management surfaces through the local Chrome DevTools MCP on desktop and mobile states.
 7. Measure representative warm runtime and reject unbounded package caches, per-tenant processes, or regressions beyond the 1–2 GiB deployment envelope.
 8. Confirm no runtime artifacts, stale generated files, duplicate package authorities, or compatibility code remain.
 9. Commit and push only after all gates pass.

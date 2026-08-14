@@ -22,11 +22,24 @@ export type Post = Schemas['Post'];
 export type CreatePostInput = Schemas['CreatePost'];
 export type UpdatePostInput = Schemas['UpdatePost'];
 export type AdminPostListQuery = operations['listAdminPosts']['parameters']['query'];
+export type PostEditorOptions = Schemas['PostEditorOptions'];
+export type PostEditorOptionsQuery = NonNullable<operations['getAdminPostEditorOptions']['parameters']['query']>;
+export type PostTypeDefinition = Schemas['PostTypeDefinition'];
+export type PostTypeDefinitionPage = Schemas['PostTypeDefinitionPage'];
+export type Taxonomy = Schemas['Taxonomy'];
+export type AdminTerm = Schemas['AdminTerm'];
+export type AdminTermPage = Schemas['AdminTermPage'];
+export type AdminTermListQuery = operations['listAdminTerms']['parameters']['query'];
+export type CreateAdminTermInput = Schemas['CreateAdminTerm'];
+export type UpdateAdminTermInput = Schemas['UpdateAdminTerm'];
+export type PostTermAssignment = Schemas['PostTermAssignment'];
+export type ReplacePostTermAssignmentInput = Schemas['ReplacePostTermAssignment'];
 export type User = Schemas['User'];
 export type UserPage = Schemas['UserPage'];
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type PostPage = Schemas['PostPage'];
 export type PublishedPostPage = Schemas['PublishedPostPage'];
+export type ActiveLanguage = Schemas['ActiveLanguage'];
 export type AdminPackage = Schemas['AdminPackage'];
 export type AdminPackagePage = Schemas['AdminPackagePage'];
 export type PackageScope = Schemas['PackageScope'];
@@ -60,6 +73,8 @@ export type NetworkSettings = Schemas['NetworkSettings'];
 export type UpdateNetworkSettingsInput = Schemas['UpdateNetworkSettings'];
 export type SiteSettings = Schemas['SiteSettings'];
 export type UpdateSiteSettingsInput = Schemas['UpdateSiteSettings'];
+export type SitePermalinkSettings = Schemas['SitePermalinkSettings'];
+export type UpdateSitePermalinkSettingsInput = Schemas['UpdateSitePermalinkSettings'];
 export type PageInfo = Schemas['PageInfo'];
 export type PlatformNetwork = Schemas['PlatformNetwork'];
 export type PlatformSite = Schemas['PlatformSite'];
@@ -214,12 +229,26 @@ export const queryKeys = {
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
+  activeLanguages: ['api', 'languages'] as const,
   adminPosts: ['api', 'admin', 'posts'] as const,
+  adminPostTypes: ['api', 'admin', 'post-types'] as const,
   adminPostList: (query: AdminPostListQuery) => [
     'api', 'admin', 'posts', 'list', query.post_type, query.status ?? '',
     query.search?.trim() ?? '', query.limit ?? 50, query.offset ?? 0,
   ] as const,
   adminPost: (postId: string) => ['api', 'admin', 'posts', 'detail', postId] as const,
+  adminPostEditorOptions: (query: PostEditorOptionsQuery) => [
+    'api', 'admin', 'posts', 'editor-options', query.post_type, query.locale ?? '',
+    query.search?.trim() ?? '', query.exclude_post_id ?? '', query.limit ?? 20,
+  ] as const,
+  adminTerms: ['api', 'admin', 'terms'] as const,
+  adminTermList: (query: AdminTermListQuery) => [
+    'api', 'admin', 'terms', 'list', query.taxonomy, query.status ?? '',
+    query.search?.trim() ?? '', query.limit ?? 50, query.offset ?? 0,
+  ] as const,
+  adminTerm: (termId: string) => ['api', 'admin', 'terms', 'detail', termId] as const,
+  postTermAssignment: (postId: string, taxonomy: Taxonomy) =>
+    ['api', 'admin', 'posts', postId, 'terms', taxonomy] as const,
   adminEnvironment: ['api', 'admin', 'environment'] as const,
   adminPackages: ['api', 'admin', 'packages'] as const,
   adminPackageList: (query: AdminPackageListQuery) =>
@@ -259,6 +288,7 @@ export const queryKeys = {
   dashboard: ['api', 'admin', 'dashboard'] as const,
   networkSettings: ['api', 'admin', 'network', 'settings'] as const,
   siteSettings: ['api', 'admin', 'site', 'settings'] as const,
+  sitePermalinkSettings: ['api', 'admin', 'site', 'settings', 'permalinks'] as const,
   networks: ['api', 'admin', 'networks'] as const,
   sites: ['api', 'admin', 'sites'] as const,
   networkSites: ['api', 'admin', 'network', 'sites'] as const,
@@ -452,6 +482,17 @@ export function usePosts(
   });
 }
 
+export function useActiveLanguages(
+  options?: Omit<UseQueryOptions<ActiveLanguage[], ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.activeLanguages,
+    queryFn: () => browserApi.request<ActiveLanguage[]>('/api/v1/languages'),
+    staleTime: 5 * 60 * 1000,
+    ...options,
+  });
+}
+
 export function useCreatePost(
   options?: UseMutationOptions<Post, ApiError, CreatePostInput>,
 ) {
@@ -484,6 +525,17 @@ export function useAdminPosts(
   });
 }
 
+export function useAdminPostTypes(
+  options?: Omit<UseQueryOptions<PostTypeDefinitionPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPostTypes,
+    queryFn: () => browserApi.request<PostTypeDefinitionPage>('/api/v1/admin/post-types'),
+    staleTime: 5 * 60 * 1000,
+    ...options,
+  });
+}
+
 export function useAdminPost(
   postId: string,
   options?: Omit<UseQueryOptions<Post, ApiError>, 'queryKey' | 'queryFn'>,
@@ -492,6 +544,23 @@ export function useAdminPost(
     queryKey: queryKeys.adminPost(postId),
     queryFn: () => browserApi.request<Post>(`/api/v1/admin/posts/${encodeURIComponent(postId)}`),
     enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useAdminPostEditorOptions(
+  query: PostEditorOptionsQuery,
+  options?: Omit<UseQueryOptions<PostEditorOptions, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const normalized = { ...query, search: query.search?.trim() };
+  const parameters = new URLSearchParams({ post_type: normalized.post_type });
+  if (normalized.locale) parameters.set('locale', normalized.locale);
+  if (normalized.search) parameters.set('search', normalized.search);
+  if (normalized.exclude_post_id) parameters.set('exclude_post_id', normalized.exclude_post_id);
+  parameters.set('limit', String(normalized.limit ?? 20));
+  return useQuery({
+    queryKey: queryKeys.adminPostEditorOptions(normalized),
+    queryFn: () => browserApi.request<PostEditorOptions>(`/api/v1/admin/posts/editor-options?${parameters}`),
     ...options,
   });
 }
@@ -530,6 +599,120 @@ export function useDeleteAdminPost(
       queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
       queryClient.invalidateQueries({ queryKey: queryKeys.posts });
       options?.onSuccess?.(_data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useAdminTerms(
+  query: AdminTermListQuery,
+  options?: Omit<UseQueryOptions<AdminTermPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const normalized = { ...query, search: query.search?.trim() };
+  const parameters = new URLSearchParams({ taxonomy: normalized.taxonomy });
+  if (normalized.status) parameters.set('status', normalized.status);
+  if (normalized.search) parameters.set('search', normalized.search);
+  parameters.set('limit', String(normalized.limit ?? 50));
+  parameters.set('offset', String(normalized.offset ?? 0));
+  return useQuery({
+    queryKey: queryKeys.adminTermList(normalized),
+    queryFn: () => browserApi.request<AdminTermPage>(`/api/v1/admin/terms?${parameters}`),
+    ...options,
+  });
+}
+
+export function useAdminTerm(
+  termId: string,
+  options?: Omit<UseQueryOptions<AdminTerm, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminTerm(termId),
+    queryFn: () => browserApi.request<AdminTerm>(`/api/v1/admin/terms/${encodeURIComponent(termId)}`),
+    enabled: Boolean(termId),
+    ...options,
+  });
+}
+
+export function useCreateAdminTerm(
+  options?: UseMutationOptions<AdminTerm, ApiError, CreateAdminTermInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<AdminTerm>('/api/v1/admin/terms', { method: 'POST', body: JSON.stringify(input) }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminTerm(data.id), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminTerms });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useUpdateAdminTerm(
+  options?: UseMutationOptions<AdminTerm, ApiError, { termId: string; input: UpdateAdminTermInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ termId, input }) => browserApi.request<AdminTerm>(
+      `/api/v1/admin/terms/${encodeURIComponent(termId)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminTerm(data.id), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminTerms });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteAdminTerm(
+  options?: UseMutationOptions<void, ApiError, { termId: string; revision: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ termId, revision }) => browserApi.request<void>(
+      `/api/v1/admin/terms/${encodeURIComponent(termId)}?revision=${encodeURIComponent(revision)}`,
+      { method: 'DELETE' },
+    ),
+    ...options,
+    onSuccess: (_data, variables, ...arguments_) => {
+      queryClient.removeQueries({ queryKey: queryKeys.adminTerm(variables.termId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminTerms });
+      options?.onSuccess?.(_data, variables, ...arguments_);
+    },
+  });
+}
+
+export function usePostTermAssignment(
+  postId: string,
+  taxonomy: Taxonomy,
+  options?: Omit<UseQueryOptions<PostTermAssignment, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.postTermAssignment(postId, taxonomy),
+    queryFn: () => browserApi.request<PostTermAssignment>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/terms?taxonomy=${encodeURIComponent(taxonomy)}`,
+    ),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useReplacePostTermAssignment(
+  options?: UseMutationOptions<PostTermAssignment, ApiError, { postId: string; input: ReplacePostTermAssignmentInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<PostTermAssignment>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/terms`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.postTermAssignment(variables.postId, data.taxonomy), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPost(variables.postId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
+      options?.onSuccess?.(data, variables, ...arguments_);
     },
   });
 }
@@ -849,6 +1032,33 @@ export function useSiteSettings(
     queryKey: queryKeys.siteSettings,
     queryFn: () => browserApi.request<SiteSettings>('/api/v1/admin/site/settings'),
     ...options,
+  });
+}
+
+export function useSitePermalinkSettings(
+  options?: Omit<UseQueryOptions<SitePermalinkSettings, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.sitePermalinkSettings,
+    queryFn: () => browserApi.request<SitePermalinkSettings>('/api/v1/admin/site/settings/permalinks'),
+    ...options,
+  });
+}
+
+export function useUpdateSitePermalinkSettings(
+  options?: UseMutationOptions<SitePermalinkSettings, ApiError, UpdateSitePermalinkSettingsInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<SitePermalinkSettings>('/api/v1/admin/site/settings/permalinks', {
+      method: 'PUT', body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.sitePermalinkSettings, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.posts });
+      options?.onSuccess?.(data, ...arguments_);
+    },
   });
 }
 

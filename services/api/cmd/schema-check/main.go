@@ -24,7 +24,7 @@ const shadowDatabasePrefix = "alumnicommons_schema_check_"
 var canonicalTables = []string{
 	"assets", "channel_meta", "channels", "field_groups", "field_meta", "fields",
 	"form", "form_data", "form_meta", "network_meta", "networks", "notification_meta",
-	"notifications", "otp", "packages", "page_block", "post", "post_meta", "role_assignments", "role_capabilities", "roles", "setting",
+	"notifications", "otp", "packages", "page_block", "post", "post_distribution", "post_meta", "role_assignments", "role_capabilities", "roles", "setting",
 	"site_meta", "sites", "term", "term_meta", "term_relationship", "user_data",
 	"user_meta", "user_session", "users",
 }

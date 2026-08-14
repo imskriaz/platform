@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/alumnicommons/platform/services/api/internal/core/post"
 	"github.com/alumnicommons/platform/services/api/internal/core/roles"
 	"github.com/coreos/go-semver/semver"
 	"github.com/gofiber/fiber/v3"
@@ -14,12 +15,15 @@ import (
 var packageKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
 var semanticVersionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
 var routePrefixPattern = regexp.MustCompile(`^/api/v1/modules/[a-z0-9-]+(?:/[a-z0-9-]+)*$`)
+var localePattern = regexp.MustCompile(`^[a-z]{2,3}(?:-[A-Z]{2})?$`)
+var languagePathSegmentPattern = regexp.MustCompile(`^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$`)
 
 type Registration struct {
 	Manifest         Manifest
 	RoutePrefix      string
 	RegisterRoutes   func(fiber.Router)
 	RoleContribution roles.Contribution
+	PostTypes        []post.PostTypeDefinition
 }
 
 type Catalog struct {
@@ -33,6 +37,8 @@ func NewCatalog(registrations ...Registration) (*Catalog, error) {
 	}
 	catalog := &Catalog{registrations: make(map[string]Registration, len(registrations))}
 	routeOwners := make(map[string]string)
+	languageLocaleOwners := make(map[string]string)
+	languagePathOwners := make(map[string]string)
 	for _, registration := range registrations {
 		manifest := registration.Manifest
 		if err := validateManifest(manifest); err != nil {
@@ -70,6 +76,30 @@ func NewCatalog(registrations ...Registration) (*Catalog, error) {
 		if hasRoleContribution && registration.RoleContribution.Owner != manifest.Key {
 			return nil, fmt.Errorf("module %q role contribution must use its package key as owner", manifest.Key)
 		}
+		if len(registration.PostTypes) > 0 && manifest.Type != TypeModule {
+			return nil, fmt.Errorf("%s package %q cannot register post types", manifest.Type, manifest.Key)
+		}
+		if len(registration.PostTypes) > 100 {
+			return nil, fmt.Errorf("module %q registers too many post types", manifest.Key)
+		}
+		for _, definition := range registration.PostTypes {
+			if definition.Owner != manifest.Key {
+				return nil, fmt.Errorf("module %q post type %q must use the package owner", manifest.Key, definition.Key)
+			}
+			if !contributesPostTypeCapability(registration.RoleContribution, definition.CapabilityKey) {
+				return nil, fmt.Errorf("module %q post type %q requires capability %q with the standard content actions", manifest.Key, definition.Key, definition.CapabilityKey)
+			}
+		}
+		if manifest.Type == TypeLanguage {
+			if owner, exists := languageLocaleOwners[manifest.Language.Locale]; exists {
+				return nil, fmt.Errorf("language packages %q and %q use locale %q", owner, manifest.Key, manifest.Language.Locale)
+			}
+			if owner, exists := languagePathOwners[manifest.Language.PathSegment]; exists {
+				return nil, fmt.Errorf("language packages %q and %q use path segment %q", owner, manifest.Key, manifest.Language.PathSegment)
+			}
+			languageLocaleOwners[manifest.Language.Locale] = manifest.Key
+			languagePathOwners[manifest.Language.PathSegment] = manifest.Key
+		}
 		catalog.registrations[manifest.Key] = registration
 		catalog.ordered = append(catalog.ordered, registration)
 	}
@@ -91,6 +121,23 @@ func NewCatalog(registrations ...Registration) (*Catalog, error) {
 	return catalog, nil
 }
 
+func contributesPostTypeCapability(contribution roles.Contribution, capabilityKey string) bool {
+	required := map[roles.Action]bool{
+		"read_own": true, "read_others": true, "read_private": true, "create": true,
+		"edit_own": true, "edit_others": true, "delete_own": true, "delete_others": true, "publish": true,
+	}
+	for _, capability := range contribution.Capabilities {
+		if capability.Key != capabilityKey {
+			continue
+		}
+		for _, action := range capability.Actions {
+			delete(required, action.Key)
+		}
+		return len(required) == 0
+	}
+	return false
+}
+
 func (c *Catalog) RoleContributions() []roles.Contribution {
 	contributions := []roles.Contribution{}
 	for _, registration := range c.ordered {
@@ -99,6 +146,20 @@ func (c *Catalog) RoleContributions() []roles.Contribution {
 			len(registration.RoleContribution.Capabilities) > 0 {
 			contributions = append(contributions, registration.RoleContribution)
 		}
+	}
+	return contributions
+}
+
+func (c *Catalog) PostTypeContributions() []post.PostTypeContribution {
+	contributions := make([]post.PostTypeContribution, 0)
+	for _, registration := range c.ordered {
+		if len(registration.PostTypes) == 0 {
+			continue
+		}
+		contributions = append(contributions, post.PostTypeContribution{
+			Owner: registration.Manifest.Key,
+			Types: append([]post.PostTypeDefinition(nil), registration.PostTypes...),
+		})
 	}
 	return contributions
 }
@@ -114,6 +175,18 @@ func EnglishLanguage() Registration {
 		Version: "1.0.0", HostAPI: HostAPIVersion,
 		AllowedScopes: []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite},
 		Dependencies:  []Dependency{},
+		Language:      &Language{Locale: "en", PathSegment: "en"},
+	}}
+}
+
+func BanglaLanguage() Registration {
+	return Registration{Manifest: Manifest{
+		Key: "bangla", Type: TypeLanguage, Name: "Bangla",
+		Summary: "Bangla language resources for AlumniCommons.",
+		Version: "1.0.0", HostAPI: HostAPIVersion,
+		AllowedScopes: []ScopeType{ScopePlatform, ScopeNetwork, ScopeSite},
+		Dependencies:  []Dependency{},
+		Language:      &Language{Locale: "bn", PathSegment: "bn"},
 	}}
 }
 
@@ -154,6 +227,14 @@ func validateManifest(manifest Manifest) error {
 	}
 	if manifest.Type != TypeModule && manifest.Type != TypeTheme && manifest.Type != TypeLanguage {
 		return fmt.Errorf("package %q has invalid type %q", manifest.Key, manifest.Type)
+	}
+	if manifest.Type == TypeLanguage {
+		if manifest.Language == nil || !localePattern.MatchString(manifest.Language.Locale) ||
+			!languagePathSegmentPattern.MatchString(manifest.Language.PathSegment) {
+			return fmt.Errorf("language package %q requires a valid locale and path segment", manifest.Key)
+		}
+	} else if manifest.Language != nil {
+		return fmt.Errorf("%s package %q cannot declare language metadata", manifest.Type, manifest.Key)
 	}
 	if manifest.Name != strings.TrimSpace(manifest.Name) || manifest.Summary != strings.TrimSpace(manifest.Summary) ||
 		manifest.Name == "" || len([]rune(manifest.Name)) > 120 || len([]rune(manifest.Summary)) > 500 {

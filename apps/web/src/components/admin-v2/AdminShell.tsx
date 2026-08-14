@@ -28,6 +28,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SiteLink as Link,
@@ -87,6 +88,7 @@ export function AdminShell({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const toolbarCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const siteHref = useSiteHref();
+  const pathname = usePathname();
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
@@ -292,16 +294,21 @@ export function AdminShell({
               </Link>
               {active && submenu && (!collapsed || mobile) && (
                 <div className={mobile ? '' : 'hidden lg:block'}>
-                  {submenu.map((child) => (
-                    <Link
-                      key={child.href}
-                      href={child.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs font-medium text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)]"
-                    >
-                      {child.label}
-                    </Link>
-                  ))}
+                  {submenu.map((child) => {
+                    const childPath = siteHref(child.href.split('?')[0] ?? child.href);
+                    const childCurrent = pathname === childPath || pathname === `${childPath}/`;
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        aria-current={childCurrent ? 'page' : undefined}
+                        onClick={() => setMobileOpen(false)}
+                        className={`flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
+                      >
+                        {child.label}
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </div>

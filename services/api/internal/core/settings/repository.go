@@ -92,7 +92,7 @@ func (r *Repository) GetSiteSettings(ctx context.Context, tenant tenancy.TenantC
 		&value.SiteTitle,
 		&value.Tagline,
 		&value.AdministrationEmail,
-		&value.Locale,
+		&value.PrimaryLocale,
 		&value.Timezone,
 		&value.DateFormat,
 		&iconAssetID,
@@ -136,7 +136,7 @@ func (r *Repository) PutSiteSettings(ctx context.Context, tenant tenancy.TenantC
 		UPDATE sites
 		SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT
 		WHERE id = $1::BIGINT AND network_id = $2::BIGINT`,
-		tenant.SiteID, tenant.NetworkID, input.SiteTitle, input.Locale, input.IconAssetID)
+		tenant.SiteID, tenant.NetworkID, input.SiteTitle, input.PrimaryLocale, input.IconAssetID)
 	if err != nil {
 		return SiteSettings{}, err
 	}

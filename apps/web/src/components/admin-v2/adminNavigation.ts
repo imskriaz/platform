@@ -41,14 +41,34 @@ export type AdminNavigationItem = {
 
 export const siteAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin', icon: 'dashboard' },
-  { destination: 'posts', label: 'Posts', href: '/admin/posts', icon: 'posts', section: 'Content' },
+  {
+    destination: 'posts',
+    label: 'Posts',
+    href: '/admin/posts',
+    icon: 'posts',
+    section: 'Content',
+    submenu: [
+      { label: 'Add New', href: '/admin/posts/new' },
+      { label: 'Categories', href: '/admin/posts/categories' },
+      { label: 'Tags', href: '/admin/posts/tags' },
+    ],
+  },
   { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
   { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
   { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
   { destination: 'customiser', label: 'Customiser', href: '/admin/customiser', icon: 'customiser', section: 'Appearance' },
   { destination: 'packages', label: 'Packages', href: '/admin/packages', icon: 'packages', section: 'Site tools' },
   { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles' },
-  { destination: 'settings', label: 'Settings', href: '/admin/settings', icon: 'settings' },
+  {
+    destination: 'settings',
+    label: 'Settings',
+    href: '/admin/settings',
+    icon: 'settings',
+    submenu: [
+      { label: 'General', href: '/admin/settings' },
+      { label: 'Permalinks', href: '/admin/settings/permalinks' },
+    ],
+  },
 ];
 
 export const networkAdminNavigation: AdminNavigationItem[] = [

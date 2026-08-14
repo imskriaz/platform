@@ -7,8 +7,8 @@ import (
 )
 
 type memoryStore struct {
-	getErr      error
-	putErr      error
+	getErr error
+	putErr error
 }
 
 func (s *memoryStore) GetNetworkSettings(context.Context, tenancy.TenantContext) (NetworkSettings, error) {
@@ -32,7 +32,7 @@ func (s *memoryStore) PutSiteSettings(_ context.Context, _ tenancy.TenantContext
 	}
 	return SiteSettings{
 		SiteTitle: input.SiteTitle, Tagline: input.Tagline,
-		AdministrationEmail: input.AdministrationEmail, Locale: input.Locale,
+		AdministrationEmail: input.AdministrationEmail, PrimaryLocale: input.PrimaryLocale,
 		Timezone: input.Timezone, DateFormat: input.DateFormat,
 		IconAssetID: input.IconAssetID,
 	}, nil

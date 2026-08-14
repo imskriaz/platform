@@ -15,6 +15,7 @@
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/design-tokens": "workspace:*",
     "@alumnicommons/ui": "workspace:*",
+    "@mdxeditor/editor": "4.2.0",
     "@tanstack/react-query": "^5.62.0",
     "@uppy/core": "5.2.0",
     "@uppy/dashboard": "5.1.1",

@@ -52,7 +52,7 @@ func TestNormalizeSiteSettings(t *testing.T) {
 		SiteTitle:           "  Alumni Commons  ",
 		Tagline:             "  Connect and contribute.  ",
 		AdministrationEmail: "admin@example.com",
-		Locale:              "en",
+		PrimaryLocale:       "en",
 		Timezone:            "Asia/Dhaka",
 		DateFormat:          "F j, Y",
 		IconAssetID:         &iconID,
@@ -95,7 +95,7 @@ func TestNormalizeSiteSettingsRejectsInvalidValues(t *testing.T) {
 	valid := UpdateSiteSettings{
 		SiteTitle:           "Alumni Commons",
 		AdministrationEmail: "admin@example.com",
-		Locale:              "en",
+		PrimaryLocale:       "en",
 		Timezone:            "UTC",
 		DateFormat:          "Y-m-d",
 	}
@@ -106,7 +106,7 @@ func TestNormalizeSiteSettingsRejectsInvalidValues(t *testing.T) {
 		{name: "empty title", mutate: func(value *UpdateSiteSettings) { value.SiteTitle = "" }},
 		{name: "display-name email", mutate: func(value *UpdateSiteSettings) { value.AdministrationEmail = "Admin <admin@example.com>" }},
 		{name: "unknown timezone", mutate: func(value *UpdateSiteSettings) { value.Timezone = "Dhaka" }},
-		{name: "space in locale", mutate: func(value *UpdateSiteSettings) { value.Locale = "en US" }},
+		{name: "space in locale", mutate: func(value *UpdateSiteSettings) { value.PrimaryLocale = "en US" }},
 		{name: "empty date format", mutate: func(value *UpdateSiteSettings) { value.DateFormat = "" }},
 		{name: "invalid icon", mutate: func(value *UpdateSiteSettings) { id := "0"; value.IconAssetID = &id }},
 	}
