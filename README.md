@@ -24,6 +24,8 @@ Profile is a later core capability, not a module. Profile and the future Forms m
 - Caddy as the single browser entrypoint
 - OpenTelemetry in the API
 
+The implemented runtime is still Go plus Next.js. The target plan to ship a Node.js monolith by default while retaining Go as an optional, contract-compatible API runtime is documented in [Node monolith and optional Go API runtime](docs/17-NODE_MONOLITH_RUNTIME.md).
+
 ## Quick start
 
 ```powershell
