@@ -1,0 +1,211 @@
+import {
+  ForbiddenRoleScopeError,
+  InvalidRoleAuthorizationInputError,
+  RolePolicyInvariantError,
+} from './errors.ts';
+import { RoleCapabilityRegistry, validRoleAction } from './registry.ts';
+import {
+  PROTECTED_ROLE_KEYS,
+  type RoleAction,
+  type RoleActor,
+  type RoleKey,
+  type RolePolicyReader,
+  type RolePolicyStore,
+  type RoleScope,
+  type StoredRoleDefinition,
+  type StoredRoleOverride,
+} from './types.ts';
+import type { TransactionContext } from '../../database/pool.ts';
+
+type EffectiveRoleDefinition = {
+  key: RoleKey;
+  baseRoleKey?: RoleKey;
+  default: boolean;
+  reserved: boolean;
+};
+
+export class RoleAuthorizationService {
+  private readonly registry: RoleCapabilityRegistry;
+  private readonly store: RolePolicyStore;
+
+  constructor(registry: RoleCapabilityRegistry, store: RolePolicyStore) {
+    this.registry = registry;
+    this.store = store;
+  }
+
+  async allowed(
+    actor: RoleActor,
+    scope: RoleScope,
+    capabilityKey: string,
+    action: RoleAction,
+    transactionContext?: TransactionContext,
+  ): Promise<boolean> {
+    validateAuthorizationInput(actor, scope, action);
+    const capability = this.registry.capability(capabilityKey);
+    if (!capability || !capability.scopes.includes(scope.scopeType)) return false;
+    if (!capability.actions.some((definition) => definition.key === action)) return false;
+
+    if (actor.platformAdmin) return true;
+    if (actor.networkAdmin) {
+      if (!actor.networkId || actor.networkId !== scope.networkId || scope.scopeType === 'platform') {
+        throw new ForbiddenRoleScopeError();
+      }
+      return true;
+    }
+
+    return this.store.read(
+      { actor, scope, ...(transactionContext ? { transactionContext } : {}) },
+      async (reader) => this.evaluateStoredPolicy(reader, actor.roleKey, scope, capabilityKey, action),
+    );
+  }
+
+  private async evaluateStoredPolicy(
+    reader: RolePolicyReader,
+    explicitRoleKey: RoleKey | undefined,
+    scope: RoleScope,
+    capabilityKey: string,
+    action: RoleAction,
+  ): Promise<boolean> {
+    const assignedRoleKey = explicitRoleKey || (await reader.assignedRole());
+    const definitions = effectiveRoleDefinitions(await reader.definitions(), scope);
+    const roleKey = assignedRoleKey || defaultRoleKey(definitions);
+    if (!roleKey) return false;
+
+    const definition = definitions.get(roleKey);
+    if (!definition) return false;
+    if (definition.reserved) {
+      return roleKey === PROTECTED_ROLE_KEYS.administrator && scope.scopeType === 'site';
+    }
+
+    const lineage = definitionLineage(this.registry, definition);
+    const overrides = await reader.overrides(lineage);
+    return this.resolveWithLineage(scope, lineage, capabilityKey, action, overrides);
+  }
+
+  private resolveWithLineage(
+    scope: RoleScope,
+    lineage: readonly RoleKey[],
+    capabilityKey: string,
+    action: RoleAction,
+    overrides: readonly StoredRoleOverride[],
+  ): boolean {
+    for (const roleKey of lineage) {
+      if (this.resolveDirect(scope, roleKey, capabilityKey, action, overrides)) return true;
+    }
+    return false;
+  }
+
+  private resolveDirect(
+    scope: RoleScope,
+    roleKey: RoleKey,
+    capabilityKey: string,
+    action: RoleAction,
+    overrides: readonly StoredRoleOverride[],
+  ): boolean {
+    let allowed = this.registry.defaultAllowed(roleKey, capabilityKey, action);
+    for (const candidateScope of resolutionScopes(scope)) {
+      for (const override of overrides) {
+        if (
+          override.roleKey === roleKey &&
+          sameScope(override.scope, candidateScope) &&
+          override.capabilityKey === capabilityKey &&
+          override.action === action
+        ) {
+          allowed = override.effect;
+        }
+      }
+    }
+    return allowed;
+  }
+}
+
+export function validRoleScope(scope: RoleScope): boolean {
+  if (scope.scopeType === 'platform') return !scope.networkId && !scope.siteId;
+  if (scope.scopeType === 'network') return positiveId(scope.networkId) && !scope.siteId;
+  if (scope.scopeType === 'site') return positiveId(scope.networkId) && positiveId(scope.siteId);
+  return false;
+}
+
+export function resolutionScopes(scope: RoleScope): readonly RoleScope[] {
+  const scopes: RoleScope[] = [{ scopeType: 'platform' }];
+  if (scope.scopeType === 'network' || scope.scopeType === 'site') {
+    scopes.push({ scopeType: 'network', networkId: scope.networkId });
+  }
+  if (scope.scopeType === 'site') scopes.push({ ...scope });
+  return scopes;
+}
+
+function validateAuthorizationInput(actor: RoleActor, scope: RoleScope, action: RoleAction): void {
+  if (!positiveId(actor.userId) || !validRoleScope(scope) || !validRoleAction(action)) {
+    throw new InvalidRoleAuthorizationInputError();
+  }
+}
+
+function effectiveRoleDefinitions(
+  rows: readonly StoredRoleDefinition[],
+  scope: RoleScope,
+): ReadonlyMap<RoleKey, EffectiveRoleDefinition> {
+  const definitions = new Map<RoleKey, EffectiveRoleDefinition>();
+  definitions.set(PROTECTED_ROLE_KEYS.administrator, {
+    key: PROTECTED_ROLE_KEYS.administrator,
+    default: false,
+    reserved: true,
+  });
+
+  const orderedRows = rows
+    .filter((row) => resolutionScopes(scope).some((candidate) => sameScope(row.scope, candidate)))
+    .map((row, index) => ({ row, index }))
+    .sort((left, right) => scopeRank(left.row.scope) - scopeRank(right.row.scope) || left.index - right.index);
+  for (const { row } of orderedRows) {
+    if (row.roleKey === PROTECTED_ROLE_KEYS.administrator) continue;
+    if (row.state === 'deleted') {
+      definitions.delete(row.roleKey);
+    } else if (row.state === 'defined') {
+      definitions.set(row.roleKey, {
+        key: row.roleKey,
+        baseRoleKey: row.baseRoleKey,
+        default: row.default,
+        reserved: false,
+      });
+    }
+  }
+  return definitions;
+}
+
+function defaultRoleKey(definitions: ReadonlyMap<RoleKey, EffectiveRoleDefinition>): RoleKey | undefined {
+  const defaults = [...definitions.values()].filter((definition) => definition.default && !definition.reserved);
+  if (defaults.length > 1) {
+    throw new RolePolicyInvariantError('The effective role policy contains multiple default roles.');
+  }
+  return defaults[0]?.key;
+}
+
+function definitionLineage(
+  registry: RoleCapabilityRegistry,
+  definition: EffectiveRoleDefinition,
+): readonly RoleKey[] {
+  if (definition.baseRoleKey) {
+    return [definition.key, ...registry.roleLineage(definition.baseRoleKey)];
+  }
+  if (registry.roleLineage(definition.key).length) return [definition.key];
+  if (definition.key.startsWith('custom.')) return [definition.key];
+  return [];
+}
+
+function sameScope(left: RoleScope, right: RoleScope): boolean {
+  return (
+    left.scopeType === right.scopeType &&
+    (left.networkId ?? '') === (right.networkId ?? '') &&
+    (left.siteId ?? '') === (right.siteId ?? '')
+  );
+}
+
+function scopeRank(scope: RoleScope): number {
+  if (scope.scopeType === 'platform') return 0;
+  if (scope.scopeType === 'network') return 1;
+  return 2;
+}
+
+function positiveId(value: string | undefined): boolean {
+  return Boolean(value && /^[1-9][0-9]*$/u.test(value));
+}

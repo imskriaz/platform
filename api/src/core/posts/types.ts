@@ -1,0 +1,53 @@
+import type {
+  PostTypeDefinition,
+  PublishedPostPage,
+} from '@alumnicommons/api-client';
+import type { ActiveLanguagesService } from '../languages/service.ts';
+import type { NormalizedPageInput } from '../pagination.ts';
+import type { TenantContext } from '../tenancy/resolver.ts';
+
+export type PublicPostListInput = NormalizedPageInput;
+
+export type PublishedPost = PublishedPostPage['items'][number];
+
+export type PublishedPostRecord = {
+  id: string;
+  authorUserId: string;
+  authorSlug: string;
+  postType: string;
+  sourceSiteId: string;
+  locale: string;
+  primaryLocale: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  bodyMarkdown: string;
+  categoryTermIds: string[];
+  tagTermIds: string[];
+  primaryCategorySlug: string;
+  publishedAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type PublishedPostRecords = {
+  items: PublishedPostRecord[];
+  limit: number;
+  offset: number;
+  total: number;
+  permalinkStructure: string;
+};
+
+export interface PostTypeCatalog {
+  types(): readonly PostTypeDefinition[];
+}
+
+export type ActiveLanguageProvider = Pick<ActiveLanguagesService, 'list'>;
+
+export interface PublishedPostRepositoryContract {
+  listPublished(
+    tenant: TenantContext,
+    input: PublicPostListInput,
+    publicPostTypes: readonly string[],
+  ): Promise<PublishedPostRecords>;
+}

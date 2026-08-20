@@ -5,15 +5,18 @@ import {
   type TenantContext,
 } from '../core/tenancy/resolver.ts';
 import { tenantInformation } from '../core/tenancy/info.ts';
-import { implementedOperationContracts } from './operation-contracts.ts';
+import { matchImplementedOperation } from './operation-contracts.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { routeAuthenticationOperation } from './auth-routes.ts';
 import { authenticationService, type AuthenticationServiceContract } from '../core/auth/service.ts';
+import { publicRuntime } from '../core/public-runtime.ts';
+import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
   resolveTenant?: ResolveTenant;
   authentication?: AuthenticationServiceContract;
+  public?: PublicRouteServices;
 };
 
 export async function routeApiRequest(
@@ -24,16 +27,21 @@ export async function routeApiRequest(
   const resolvedDependencies = typeof dependencies === 'function'
     ? { resolveTenant: dependencies }
     : dependencies;
-  const operation = implementedOperationContracts.find(
-    (candidate) => candidate.method === request.method && candidate.path === routePath(route),
-  );
+  const operation = matchImplementedOperation(request.method, route);
   if (!operation) return apiError(404, 'resource_not_found', 'The requested resource was not found.');
 
   const resolved = await resolveRequestTenant(request, resolvedDependencies.resolveTenant ?? defaultTenantResolver);
   if (resolved instanceof Response) return resolved;
-  if (operation.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
+  if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
+  if (isPublicOperation(operation.contract.operationId)) {
+    const runtime = resolvedDependencies.public ?? publicRuntime();
+    return routePublicOperation(operation.contract.operationId, request, resolved.tenant, {
+      ...runtime,
+      authentication: resolvedDependencies.authentication ?? authenticationService(),
+    });
+  }
   return routeAuthenticationOperation(
-    operation.operationId,
+    operation.contract.operationId,
     request,
     resolved.tenant,
     resolved.secure,
@@ -41,8 +49,15 @@ export async function routeApiRequest(
   );
 }
 
-function routePath(route: readonly string[]): string {
-  return `/${route.join('/')}`;
+function isPublicOperation(operationId: string): operationId is
+  'listUsers' | 'listAccessibleNetworks' | 'listFieldGroups' | 'listPosts' | 'listActiveLanguages' {
+  return [
+    'listUsers',
+    'listAccessibleNetworks',
+    'listFieldGroups',
+    'listPosts',
+    'listActiveLanguages',
+  ].includes(operationId);
 }
 
 async function resolveRequestTenant(

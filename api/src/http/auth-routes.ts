@@ -21,8 +21,8 @@ import {
 import { BROWSER_FLOW_COOKIE, exactOrigin } from '../core/auth/browser-flow.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
+import { requestCookie, SESSION_COOKIE, sessionCredential } from '../core/auth/credentials.ts';
 
-const SESSION_COOKIE = 'alumnicommons_session';
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export async function routeAuthenticationOperation(
@@ -45,9 +45,9 @@ export async function routeAuthenticationOperation(
       case 'verifyOtp':
         return await verifyOtp(request, tenant, secureRequest, service);
       case 'getAuthSession':
-        return jsonResponse(await service.session(tenant, sessionToken(request)), 200, authHeaders());
+        return jsonResponse(await service.session(tenant, sessionCredential(request)), 200, authHeaders());
       case 'logout':
-        await service.logout(tenant, sessionToken(request));
+        await service.logout(tenant, sessionCredential(request));
         return new Response(null, { status: 204, headers: { ...authHeaders(), 'Set-Cookie': clearSessionCookie(secureRequest) } });
       default:
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
@@ -93,7 +93,7 @@ async function startBrowserAuth(
   const result = await service.startBrowserFlow(
     tenant,
     browserRequestOrigin(request, tenant),
-    cookieValue(request, SESSION_COOKIE),
+    requestCookie(request, SESSION_COOKIE),
     input,
   );
   const headers = new Headers(authHeaders());
@@ -110,7 +110,7 @@ async function authorizeBrowserAuth(
 ): Promise<Response> {
   const result = await service.authorizeBrowserFlow(
     tenant,
-    cookieValue(request, SESSION_COOKIE),
+    requestCookie(request, SESSION_COOKIE),
     await readBrowserAuthorize(request),
   );
   return jsonResponse(result.result, 200, { ...authHeaders(), 'Referrer-Policy': 'no-referrer' });
@@ -125,7 +125,7 @@ async function exchangeBrowserAuth(
   const result = await service.exchangeBrowserFlow(
     tenant,
     browserRequestOrigin(request, tenant),
-    cookieValue(request, BROWSER_FLOW_COOKIE),
+    requestCookie(request, BROWSER_FLOW_COOKIE),
     await readBrowserExchange(request),
   );
   const headers = new Headers(authHeaders());
@@ -223,22 +223,6 @@ function authenticationError(error: unknown): Response {
   }
   console.error('Authentication operation failed.', error);
   return apiError(503, 'authentication_unavailable', 'Authentication is temporarily unavailable.', authHeaders());
-}
-
-function sessionToken(request: Request): string {
-  const authorization = request.headers.get('authorization')?.trim() ?? '';
-  if (/^Bearer\s+/iu.test(authorization)) return authorization.slice(7).trim();
-  return cookieValue(request, SESSION_COOKIE);
-}
-
-function cookieValue(request: Request, name: string): string {
-  const cookieHeader = request.headers.get('cookie') ?? '';
-  for (const cookie of cookieHeader.split(';')) {
-    const separator = cookie.indexOf('=');
-    if (separator < 0) continue;
-    if (cookie.slice(0, separator).trim() === name) return cookie.slice(separator + 1).trim();
-  }
-  return '';
 }
 
 function sessionCookie(token: string, expiresAt: string | undefined, secureRequest: boolean): string {

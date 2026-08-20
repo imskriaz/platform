@@ -8,6 +8,11 @@ export type OperationContract = {
   path: `/${string}`;
 };
 
+export type MatchedOperation = {
+  contract: OperationContract;
+  pathParameters: Readonly<Record<string, string>>;
+};
+
 export const getApiInfoOperation = Object.freeze({
   operationId: 'getApiInfo',
   method: 'GET',
@@ -56,6 +61,36 @@ export const logoutOperation = Object.freeze({
   path: '/auth/logout',
 } satisfies OperationContract);
 
+export const listUsersOperation = Object.freeze({
+  operationId: 'listUsers',
+  method: 'GET',
+  path: '/users',
+} satisfies OperationContract);
+
+export const listAccessibleNetworksOperation = Object.freeze({
+  operationId: 'listAccessibleNetworks',
+  method: 'GET',
+  path: '/networks',
+} satisfies OperationContract);
+
+export const listFieldGroupsOperation = Object.freeze({
+  operationId: 'listFieldGroups',
+  method: 'GET',
+  path: '/fields',
+} satisfies OperationContract);
+
+export const listPostsOperation = Object.freeze({
+  operationId: 'listPosts',
+  method: 'GET',
+  path: '/posts',
+} satisfies OperationContract);
+
+export const listActiveLanguagesOperation = Object.freeze({
+  operationId: 'listActiveLanguages',
+  method: 'GET',
+  path: '/languages',
+} satisfies OperationContract);
+
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
   requestOtpOperation,
@@ -65,4 +100,39 @@ export const implementedOperationContracts = Object.freeze([
   verifyOtpOperation,
   getAuthSessionOperation,
   logoutOperation,
+  listUsersOperation,
+  listAccessibleNetworksOperation,
+  listFieldGroupsOperation,
+  listPostsOperation,
+  listActiveLanguagesOperation,
 ]);
+
+export function matchImplementedOperation(
+  method: string,
+  route: readonly string[],
+): MatchedOperation | undefined {
+  for (const contract of implementedOperationContracts) {
+    if (contract.method !== method) continue;
+    const templateSegments = contract.path.slice(1).split('/');
+    if (templateSegments.length !== route.length) continue;
+    const pathParameters: Record<string, string> = {};
+    let matches = true;
+    for (let index = 0; index < templateSegments.length; index += 1) {
+      const template = templateSegments[index] ?? '';
+      const actual = route[index] ?? '';
+      const parameter = /^\{([A-Za-z][A-Za-z0-9]*)\}$/u.exec(template)?.[1];
+      if (parameter) {
+        if (!actual || actual.length > 2_300) {
+          matches = false;
+          break;
+        }
+        pathParameters[parameter] = actual;
+      } else if (template !== actual) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return { contract, pathParameters };
+  }
+  return undefined;
+}

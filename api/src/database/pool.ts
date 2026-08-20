@@ -20,6 +20,8 @@ export type TransactionContext = {
   siteId?: string;
   userId?: string;
   platformAdmin?: boolean;
+  networkAdmin?: boolean;
+  siteAdmin?: boolean;
   authentication?: boolean;
   sessionTokenHash?: string;
 };
@@ -111,13 +113,17 @@ async function setTransactionContext(
            set_config('app.site_id', $2, true),
            set_config('app.user_id', $3, true),
            set_config('app.is_platform_admin', $4, true),
-           set_config('app.is_authentication', $5, true),
-           set_config('app.session_token_hash', $6, true)
+           set_config('app.is_network_admin', $5, true),
+           set_config('app.is_site_admin', $6, true),
+           set_config('app.is_authentication', $7, true),
+           set_config('app.session_token_hash', $8, true)
   `, [
     context.networkId ?? '',
     context.siteId ?? '',
     context.userId ?? '',
     String(context.platformAdmin ?? false),
+    String(context.networkAdmin ?? false),
+    String(context.siteAdmin ?? false),
     String(context.authentication ?? false),
     context.sessionTokenHash ?? '',
   ]);

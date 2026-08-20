@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { FieldGroupPage } from '@alumnicommons/api-client';
+import type { PoolClient } from 'pg';
+import type { TenantContext } from '../tenancy/resolver.ts';
+import { FieldGroupsService, type TransactionRunner } from './service.ts';
+
+const tenant: TenantContext = {
+  network_id: '2', network_name: 'Network', site_id: '20', site_name: 'Site',
+  site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website',
+  origin: 'http://example.test', path_prefix: '/',
+};
+
+test('reads fields in resolved tenant RLS context with contract pagination', async () => {
+  let context: Parameters<TransactionRunner>[0] | undefined;
+  let receivedPage: { limit: number; offset: number } | undefined;
+  const expected: FieldGroupPage = { items: [], page: { limit: 200, offset: 0, total: 0 } };
+  const service = new FieldGroupsService({
+    list: async (_client, _tenant, page) => {
+      receivedPage = page;
+      return expected;
+    },
+  }, async (value, operation) => {
+    context = value;
+    return operation({} as PoolClient);
+  });
+
+  assert.equal(await service.list(tenant, { limit: 500, offset: -2 }), expected);
+  assert.deepEqual(receivedPage, { limit: 200, offset: 0 });
+  assert.deepEqual(context, { networkId: '2', siteId: '20' });
+});
