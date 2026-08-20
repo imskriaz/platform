@@ -29,7 +29,7 @@ type AdminOperation =
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole'
   | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
-  | 'getPlatformDatabaseReport' | 'listPlatformUsers';
+  | 'getPlatformDatabaseReport' | 'listPlatformUsers' | 'listNetworkAdminUsers' | 'listSiteAdminUsers';
 
 export async function routeAdminOperation(
   operationId: string,
@@ -107,6 +107,11 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.databaseReport.read(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }));
       case 'listPlatformUsers':
         return jsonResponse(await runtime.platformUsers.list(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, platformUserQuery(request)));
+      case 'listNetworkAdminUsers':
+        return jsonResponse(await runtime.platformUsers.listNetwork(tenant, networkActor(principal), platformUserQuery(request)));
+      case 'listSiteAdminUsers':
+        await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.directory');
+        return jsonResponse(await runtime.platformUsers.listSite(tenant, { ...networkActor(principal), siteAdmin: true }, platformUserQuery(request)));
       case 'listAdminAssets':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
         return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
@@ -191,7 +196,7 @@ async function requireCapability(
   scopeType: 'site' | 'network',
   action: 'view' | 'manage',
   principal: AuthUser,
-  capabilityKey: 'core.settings' | 'core.assets' = 'core.settings',
+  capabilityKey: 'core.settings' | 'core.assets' | 'core.directory' = 'core.settings',
 ): Promise<void> {
   const scope = scopeType === 'site' ? siteScope(tenant) : { scopeType: 'network' as const, networkId: tenant.network_id };
   const allowed = await runtime.authorization.allowed(actor, scope, capabilityKey, action, principalTransactionContext(tenant, principal));

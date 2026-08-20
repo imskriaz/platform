@@ -120,6 +120,8 @@ export const getAdminPackageOperation = Object.freeze({ operationId: 'getAdminPa
 export const updateAdminPackageStateOperation = Object.freeze({ operationId: 'updateAdminPackageState', method: 'PUT', path: '/admin/packages/{packageKey}/state' } satisfies OperationContract);
 export const getPlatformDatabaseReportOperation = Object.freeze({ operationId: 'getPlatformDatabaseReport', method: 'GET', path: '/admin/platform/database' } satisfies OperationContract);
 export const listPlatformUsersOperation = Object.freeze({ operationId: 'listPlatformUsers', method: 'GET', path: '/admin/platform/users' } satisfies OperationContract);
+export const listNetworkAdminUsersOperation = Object.freeze({ operationId: 'listNetworkAdminUsers', method: 'GET', path: '/admin/network/users' } satisfies OperationContract);
+export const listSiteAdminUsersOperation = Object.freeze({ operationId: 'listSiteAdminUsers', method: 'GET', path: '/admin/site/users' } satisfies OperationContract);
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
@@ -164,6 +166,8 @@ export const implementedOperationContracts = Object.freeze([
   updateAdminPackageStateOperation,
   getPlatformDatabaseReportOperation,
   listPlatformUsersOperation,
+  listNetworkAdminUsersOperation,
+  listSiteAdminUsersOperation,
 ]);
 
 export function matchImplementedOperation(

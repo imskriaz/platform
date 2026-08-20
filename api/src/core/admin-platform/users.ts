@@ -1,4 +1,4 @@
-import type { PlatformUserPage } from '@alumnicommons/api-client';
+import type { NetworkAdminUserPage, PlatformUserPage } from '@alumnicommons/api-client';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
@@ -25,6 +25,30 @@ export class PlatformUserDirectoryService {
       const total = Number(count.rows[0]?.total ?? 0);
       if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
       return { items: rows.rows.map((row) => ({ id: row.id, display_name: row.display_name, email: row.email, status: row.status, platform_admin: row.platform_admin, membership_count: Number(row.membership_count), created_at: row.created_at })), page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + rows.rows.length < total } };
+    });
+  }
+
+  async listNetwork(tenant: TenantContext, actor: Actor & { networkAdmin?: boolean }, query: Query): Promise<NetworkAdminUserPage> {
+    if (!actor.userId || (!actor.platformAdmin && !actor.networkAdmin)) throw new PlatformUsersForbiddenError();
+    return this.members(tenant, actor, query);
+  }
+
+  async listSite(tenant: TenantContext, actor: Actor & { siteAdmin?: boolean }, query: Query): Promise<NetworkAdminUserPage> {
+    if (!actor.userId || (!actor.platformAdmin && !('networkAdmin' in actor && actor.networkAdmin) && !actor.siteAdmin)) throw new PlatformUsersForbiddenError();
+    return this.members(tenant, actor, query);
+  }
+
+  private async members(tenant: TenantContext, actor: Actor, query: Query): Promise<NetworkAdminUserPage> {
+    if (!Number.isSafeInteger(query.limit) || query.limit < 1 || query.limit > 200 || !Number.isSafeInteger(query.offset) || query.offset < 0) throw new Error('The user query is invalid.');
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, platformAdmin: Boolean(actor.platformAdmin), networkAdmin: Boolean((actor as Actor & { networkAdmin?: boolean }).networkAdmin), siteAdmin: Boolean((actor as Actor & { siteAdmin?: boolean }).siteAdmin) }, async (client) => {
+      const search = query.search ?? '';
+      const args = [tenant.network_id, search, query.status ?? '', query.limit, query.offset];
+      const where = `m.network_id=$1::BIGINT AND m.record_type='membership' AND ($2='' OR u.display_name ILIKE '%' || $2 || '%' OR u.email ILIKE '%' || $2 || '%') AND ($3='' OR m.status=$3)`;
+      const count = await client.query<{ total: string }>(`SELECT COUNT(*)::TEXT AS total FROM user_data m JOIN users u ON u.id=m.user_id WHERE ${where}`, args);
+      const rows = await client.query<{ id: string; display_name: string; email: string; member_slug: string; role: string; status: 'active'|'inactive'|'blocked'; joined_at: string }>(`SELECT u.id::TEXT AS id,u.display_name,u.email,m.member_slug,m.role,m.status,m.joined_at::TEXT AS joined_at FROM user_data m JOIN users u ON u.id=m.user_id WHERE ${where} ORDER BY u.display_name,u.id LIMIT $4 OFFSET $5`, args);
+      const total = Number(count.rows[0]?.total ?? 0);
+      if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
+      return { items: rows.rows.map((row) => ({ id: row.id, display_name: row.display_name, email: row.email, member_slug: row.member_slug, role: row.role === 'administrator' ? 'Administrator' : 'User', status: row.status, joined_at: row.joined_at, role_editable: row.role !== 'administrator', sites: [] })), page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + rows.rows.length < total } };
     });
   }
 }

@@ -101,6 +101,7 @@ export type PlatformUserListQuery = NonNullable<operations['listPlatformUsers'][
 export type NetworkAdminUserSummary = Schemas['NetworkAdminUserSummary'];
 export type NetworkAdminUser = Schemas['NetworkAdminUser'];
 export type NetworkAdminUserPage = Schemas['NetworkAdminUserPage'];
+export type SiteAdminUserListQuery = NonNullable<operations['listSiteAdminUsers']['parameters']['query']>;
 export type NetworkAdminUserListQuery = NonNullable<operations['listNetworkAdminUsers']['parameters']['query']>;
 export type NetworkAdminUserScopeQuery = NonNullable<operations['getNetworkAdminUser']['parameters']['query']>;
 export type UpdatePlatformUserInput = Schemas['UpdatePlatformUser'];
