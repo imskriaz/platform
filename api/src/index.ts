@@ -20,3 +20,8 @@ export {
 } from './core/tenancy/routing.ts';
 export { apiError, jsonResponse } from './http/response.ts';
 export { routeApiRequest } from './http/router.ts';
+export {
+  AuthenticationService,
+  authenticationService,
+  type AuthenticationServiceContract,
+} from './core/auth/service.ts';

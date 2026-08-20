@@ -8,17 +8,17 @@ const tenant = {
   site_id: 'site-1',
   site_name: 'Alumni Site',
   site_icon_url: null,
-  url: 'http://platform.alumnicommons.localhost:3000',
+  url: 'http://alumnicommons.localhost:3000',
   scope: 'site' as const,
   surface: 'website' as const,
-  origin: 'http://platform.alumnicommons.localhost:3000',
+  origin: 'http://alumnicommons.localhost:3000',
   path_prefix: '/',
 };
 
 test('serves the OpenAPI info operation from the resolved Site', async () => {
   const request = new Request('http://127.0.0.1/api/v1/info', {
     headers: {
-      host: 'platform.alumnicommons.localhost:3000',
+      host: 'alumnicommons.localhost:3000',
       'x-alumnicommons-site-path': '/admin',
     },
   });
@@ -31,7 +31,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(resolution, {
-    origin: 'http://platform.alumnicommons.localhost:3000',
+    origin: 'http://alumnicommons.localhost:3000',
     path: '/admin',
   });
   assert.deepEqual(await response.json(), {

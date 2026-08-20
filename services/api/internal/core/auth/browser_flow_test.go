@@ -18,8 +18,8 @@ func TestNormalizeOriginRequiresCanonicalSecureOrigin(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "https", value: "https://myn.tecnaa.org", want: "https://myn.tecnaa.org"},
-		{name: "local Site", value: "http://localhost", want: "http://localhost"},
-		{name: "local Site", value: "http://site-21.alumnicommons.localhost", want: "http://site-21.alumnicommons.localhost"},
+		{name: "local Platform alias", value: "http://localhost:3000", want: "http://localhost:3000"},
+		{name: "local Site", value: "http://my.ateb.localhost:3000", want: "http://my.ateb.localhost:3000"},
 		{name: "public HTTP", value: "http://myn.tecnaa.org", wantErr: true},
 		{name: "path", value: "https://myn.tecnaa.org/login", wantErr: true},
 		{name: "credentials", value: "https://user@myn.tecnaa.org", wantErr: true},

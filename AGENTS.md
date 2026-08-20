@@ -9,6 +9,8 @@ These rules apply to every file and implementation in this repository.
 - Use clear, descriptive names.
 - Prefer straightforward logic over clever or complex code.
 - Avoid unnecessary abstractions, dependencies, and duplication.
+- Implement behavior through generic, reusable core or module contracts. Do not add tenant-, Network-, Site-, user-, route-instance-, or one-off feature-specific branches, hard-coded exceptions, or case-specific implementations.
+- Keep runtime behavior data-driven where configuration or stored definitions already provide the authority. Concrete names and identifiers belong only in explicit fixtures, seeds, and focused tests, never as hidden production logic.
 - Comment only when explaining why or non-obvious logic.
 - Reuse existing project patterns and utilities.
 - Make the smallest change necessary and avoid unrelated refactoring.

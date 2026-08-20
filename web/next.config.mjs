@@ -7,9 +7,14 @@ const nextConfig = {
     // TypeScript 7 provides a CLI but intentionally no compiler API.
     useTypeScriptCli: true,
   },
-  // Dev-server origin protection: allow the real Site domains that Caddy
-  // forwards to this process (production builds are unaffected).
+  // Dev-server origin protection for the canonical development Site domains.
   allowedDevOrigins: [
+    'localhost',
+    'alumnicommons.localhost',
+    'my.ateb.localhost',
+    'www.ateb.localhost',
+    'my.tecnaa.localhost',
+    'www.tecnaa.localhost',
     'myn.atebd.com',
     'new.atebd.com',
     'myn.tecnaa.org',

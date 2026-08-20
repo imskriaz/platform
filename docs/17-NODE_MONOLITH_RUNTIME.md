@@ -95,7 +95,7 @@ The launcher becomes a Node-only process manager:
 5. Preserve the request `Host`, scheme, port, and path so direct `.localhost` Site URLs resolve exactly as they do behind the current proxy.
 6. Make `platform status`, `logs`, `stop`, and `doctor` report only the Node process and PostgreSQL dependency, while treating configured Valkey as optional.
 
-Development URLs include the explicit Node port, for example `http://platform.alumnicommons.localhost:3000`, unless the developer chooses a local port-forwarding mechanism outside this repository. The canonical seed URLs and `PLATFORM_URL` must be updated together in one clean contract change; no hidden host or proxy alias may be retained.
+Development URLs include the explicit Node port, for example `http://alumnicommons.localhost:3000`, `http://my.ateb.localhost:3000`, and `http://www.tecnaa.localhost:3000`. `http://localhost:3000` is the explicit Platform alias. The canonical seed URLs and `PLATFORM_URL` must be updated together in one clean contract change; no hidden host or proxy alias may be retained.
 
 ## Migration sequence
 

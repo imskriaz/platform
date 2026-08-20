@@ -41,7 +41,7 @@ Edit `.env` before starting anything:
 
 - replace `DB_ADMIN_PASSWORD`, `DB_PASSWORD`, and `AUTH_OTP_PEPPER` with different long random values;
 - keep `DATABASE_URL` and `MIGRATION_DATABASE_URL` synchronized with those values;
-- keep `PLATFORM_URL=http://platform.alumnicommons.localhost:3000` for direct Node.js development;
+- keep `PLATFORM_URL=http://alumnicommons.localhost:3000` for direct Node.js development;
 - choose an absolute durable `ASSET_STORAGE_ROOT` and include it in backups;
 - enable `AUTH_OTP_DEV_ECHO` only on a private development machine.
 
@@ -56,16 +56,16 @@ Generate a 32-byte secret in PowerShell without copying a shared example passwor
 The development seed uses reserved `.localhost` names and HTTP. They never need public DNS or a TLS certificate:
 
 ```text
-127.0.0.1 platform.alumnicommons.localhost
-127.0.0.1 myn.tecnaa.localhost
-127.0.0.1 new.tecnaa.localhost
-127.0.0.1 myn.atebd.localhost
-127.0.0.1 new.atebd.localhost
-::1 platform.alumnicommons.localhost
-::1 myn.tecnaa.localhost
-::1 new.tecnaa.localhost
-::1 myn.atebd.localhost
-::1 new.atebd.localhost
+127.0.0.1 alumnicommons.localhost
+127.0.0.1 my.tecnaa.localhost
+127.0.0.1 www.tecnaa.localhost
+127.0.0.1 my.ateb.localhost
+127.0.0.1 www.ateb.localhost
+::1 alumnicommons.localhost
+::1 my.tecnaa.localhost
+::1 www.tecnaa.localhost
+::1 my.ateb.localhost
+::1 www.ateb.localhost
 ```
 
 Modern browsers resolve `*.localhost` to loopback automatically. For deterministic resolution in every Windows tool, open Notepad as Administrator, add the block to `C:\Windows\System32\drivers\etc\hosts`, save it without a file extension, then run:
@@ -139,7 +139,7 @@ platform stop
 platform doctor
 ```
 
-Open `http://platform.alumnicommons.localhost:3000` in development. In development the launcher owns only the Node.js process; `platform stop` deliberately leaves PostgreSQL running. The production-mode local command owns the Go API, web server, and native proxy processes and also leaves external PostgreSQL and Valkey/Memurai services running.
+Open `http://alumnicommons.localhost:3000` in development. `http://localhost:3000` is the explicit Platform alias. In development the launcher owns only the Node.js process; `platform stop` deliberately leaves PostgreSQL running. The production-mode local command owns the Go API, web server, and native proxy processes and also leaves external PostgreSQL and Valkey/Memurai services running.
 
 ## Export an existing database
 
@@ -197,7 +197,7 @@ foreach ($section in @('pre-data', 'data', 'post-data')) {
 Remove-Item Env:PGPASSWORD
 ```
 
-Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database; for direct Node.js development it is `http://platform.alumnicommons.localhost:3000`.
+Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database; for direct Node.js development it is `http://alumnicommons.localhost:3000`.
 
 ## Final verification
 

@@ -181,11 +181,7 @@ func verifyLocalSiteAliases(ctx context.Context, database *sql.DB) error {
 		return fmt.Errorf("iterate deterministic local Site aliases: %w", err)
 	}
 	expected := []string{
-		"11=http://site-11.alumnicommons.localhost",
-		"12=http://site-12.alumnicommons.localhost",
-		"21=http://site-21.alumnicommons.localhost",
-		"22=http://site-22.alumnicommons.localhost",
-		"31=http://localhost",
+		"31=http://localhost:3000",
 	}
 	if !slices.Equal(actual, expected) {
 		return fmt.Errorf("local Site aliases = %v, want %v", actual, expected)

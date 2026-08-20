@@ -20,6 +20,8 @@ export type TransactionContext = {
   siteId?: string;
   userId?: string;
   platformAdmin?: boolean;
+  authentication?: boolean;
+  sessionTokenHash?: string;
 };
 
 export function databasePool(): Pool {
@@ -109,6 +111,8 @@ async function setTransactionContext(
     ['app.site_id', context.siteId ?? ''],
     ['app.user_id', context.userId ?? ''],
     ['app.is_platform_admin', String(context.platformAdmin ?? false)],
+    ['app.is_authentication', String(context.authentication ?? false)],
+    ['app.session_token_hash', context.sessionTokenHash ?? ''],
   ] as const;
   for (const [key, value] of settings) {
     await client.query('SELECT set_config($1, $2, true)', [key, value]);

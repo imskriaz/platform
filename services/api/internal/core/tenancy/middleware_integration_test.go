@@ -22,10 +22,9 @@ func TestResolveByURLUsesCanonicalSiteURLs(t *testing.T) {
 		surface SiteSurface
 		siteID  string
 	}{
-		{origin: "https://myn.tecnaa.org", surface: SiteSurfaceMember, siteID: "11"},
-		{origin: "https://new.tecnaa.org", surface: SiteSurfaceWebsite, siteID: "12"},
-		{origin: "http://localhost", surface: SiteSurfaceMember, siteID: "31"},
-		{origin: "http://site-11.alumnicommons.localhost", surface: SiteSurfaceMember, siteID: "11"},
+		{origin: "http://my.tecnaa.localhost:3000", surface: SiteSurfaceMember, siteID: "11"},
+		{origin: "http://www.tecnaa.localhost:3000", surface: SiteSurfaceWebsite, siteID: "12"},
+		{origin: "http://localhost:3000", surface: SiteSurfaceMember, siteID: "31"},
 	}
 
 	for _, test := range tests {
@@ -65,8 +64,7 @@ func TestMiddlewareIgnoresClientTenantURLHeader(t *testing.T) {
 	app.Get("/api/v1/info", func(c fiber.Ctx) error {
 		return c.JSON(c.Locals(LocalKey))
 	})
-	request := httptest.NewRequest(http.MethodGet, "http://myn.atebd.com/api/v1/info", nil)
-	request.Header.Set("X-Forwarded-Proto", "https")
+	request := httptest.NewRequest(http.MethodGet, "http://my.ateb.localhost:3000/api/v1/info", nil)
 	request.Header.Set("X-Tenant-Domain", "myn.tecnaa.org")
 	response, err := app.Test(request)
 	if err != nil {
@@ -80,7 +78,7 @@ func TestMiddlewareIgnoresClientTenantURLHeader(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&tenant); err != nil {
 		t.Fatal(err)
 	}
-	if tenant.URL != "https://myn.atebd.com" || tenant.NetworkID != "2" || tenant.SiteID != "21" {
+	if tenant.URL != "http://my.ateb.localhost:3000" || tenant.NetworkID != "2" || tenant.SiteID != "21" {
 		t.Fatalf("client header selected tenant: %+v", tenant)
 	}
 }

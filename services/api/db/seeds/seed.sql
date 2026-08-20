@@ -16,11 +16,11 @@ WHERE (networks.name, networks.status)
 INSERT INTO sites
     (id, network_id, name, url, is_primary, status)
 VALUES
-(11, 1, 'TECNAA Member Area', 'http://myn.tecnaa.localhost:3000', TRUE, 'active'),
-(12, 1, 'TECNAA Public Site', 'http://new.tecnaa.localhost:3000', FALSE, 'active'),
-(21, 2, 'ATEB Member Area', 'http://myn.atebd.localhost:3000', TRUE, 'active'),
-(22, 2, 'ATEB Public Site', 'http://new.atebd.localhost:3000', FALSE, 'active'),
-(31, 3, 'AlumniCommons Platform', 'http://platform.alumnicommons.localhost:3000', TRUE, 'active')
+(11, 1, 'TECNAA Member Area', 'http://my.tecnaa.localhost:3000', TRUE, 'active'),
+(12, 1, 'TECNAA Public Site', 'http://www.tecnaa.localhost:3000', FALSE, 'active'),
+(21, 2, 'ATEB Member Area', 'http://my.ateb.localhost:3000', TRUE, 'active'),
+(22, 2, 'ATEB Public Site', 'http://www.ateb.localhost:3000', FALSE, 'active'),
+(31, 3, 'AlumniCommons Platform', 'http://alumnicommons.localhost:3000', TRUE, 'active')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,
@@ -34,10 +34,6 @@ WHERE (sites.network_id, sites.name, sites.url, sites.is_primary, sites.status)
 INSERT INTO site_meta
     (network_id, site_id, meta_key, value_kind, value_text)
 VALUES
-(1, 11, 'url_alias.local', 'text', 'http://site-11.alumnicommons.localhost:3000'),
-(1, 12, 'url_alias.local', 'text', 'http://site-12.alumnicommons.localhost:3000'),
-(2, 21, 'url_alias.local', 'text', 'http://site-21.alumnicommons.localhost:3000'),
-(2, 22, 'url_alias.local', 'text', 'http://site-22.alumnicommons.localhost:3000'),
 (3, 31, 'url_alias.local', 'text', 'http://localhost:3000')
 ON CONFLICT (site_id, meta_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
@@ -45,6 +41,10 @@ ON CONFLICT (site_id, meta_key) DO UPDATE SET
     updated_at = NOW()
 WHERE (site_meta.value_kind, site_meta.value_text)
     IS DISTINCT FROM (EXCLUDED.value_kind, EXCLUDED.value_text);
+
+DELETE FROM site_meta
+WHERE meta_key = 'url_alias.local'
+  AND site_id <> 31;
 
 INSERT INTO users
     (id, email, display_name, status, is_platform_admin, email_verified_at)
