@@ -500,7 +500,7 @@ async function start(command = 'start') {
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
-    const launch = nextLaunchConfiguration(webMode, env);
+    const launch = nextLaunchConfiguration(webMode, nodeDevelopmentEnvironment(env));
     startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
   }
 

@@ -43,20 +43,20 @@ export async function routeAdminOperation(
         }));
       case 'getSiteSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
-        return jsonResponse(await runtime.settings.getSite(settingsTenant(tenant, principal)));
+        return jsonResponse(await runtime.settings.getSite(settingsTenant(tenant, principal, true)));
       case 'updateSiteSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
-          settingsTenant(tenant, principal),
+          settingsTenant(tenant, principal, true),
           await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'primary_locale', 'timezone', 'date_format', 'icon_asset_id']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
-        return jsonResponse(await runtime.settings.getPermalinks(settingsTenant(tenant, principal)));
+        return jsonResponse(await runtime.settings.getPermalinks(settingsTenant(tenant, principal, true)));
       case 'updateSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updatePermalinks(
-          settingsTenant(tenant, principal),
+          settingsTenant(tenant, principal, true),
           await readBody<UpdateSitePermalinkSettingsInput>(request, ['structure', 'category_base', 'tag_base', 'revision']),
         ));
       case 'getNetworkSettings':
@@ -65,7 +65,7 @@ export async function routeAdminOperation(
       case 'updateNetworkSettings':
         await requireCapability(runtime, actor, tenant, 'network', 'manage', principal);
         return jsonResponse(await runtime.settings.updateNetwork(
-          settingsTenant(tenant, principal),
+          settingsTenant(tenant, principal, true),
           await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'locale', 'timezone']),
         ));
       case 'listAdminPosts':
@@ -128,13 +128,13 @@ function siteScope(tenant: TenantContext) {
   return { scopeType: 'site' as const, networkId: tenant.network_id, siteId: tenant.site_id };
 }
 
-function settingsTenant(tenant: TenantContext, principal: AuthUser) {
+function settingsTenant(tenant: TenantContext, principal: AuthUser, siteAdmin = false) {
   return {
     network_id: tenant.network_id,
     site_id: tenant.site_id,
     platform_admin: principal.platform_admin,
     network_admin: principal.network_role === 'administrator',
-    site_admin: false,
+    site_admin: siteAdmin,
   };
 }
 

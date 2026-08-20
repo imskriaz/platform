@@ -22,7 +22,8 @@ import {
 } from '@/lib/siteApplicationURL';
 import { safeLocalPath } from '@/lib/safeLocalPath';
 
-const apiInternalUrl = process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`;
+const apiInternalUrl = process.env.API_INTERNAL_URL
+  || `http://${process.env.WEB_HOST || '127.0.0.1'}:${process.env.WEB_PORT || process.env.PORT || '3000'}`;
 const webInternalUrl = `http://127.0.0.1:${process.env.PORT || process.env.WEB_PORT || '3000'}`;
 
 export async function proxy(request: NextRequest) {
