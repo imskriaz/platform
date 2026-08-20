@@ -1,4 +1,4 @@
-import type { NetworkAdminUserPage, PlatformUserPage } from '@alumnicommons/api-client';
+import type { NetworkAdminUser, NetworkAdminUserPage, PlatformUserPage } from '@alumnicommons/api-client';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
@@ -38,6 +38,16 @@ export class PlatformUserDirectoryService {
     return this.members(tenant, actor, query);
   }
 
+  async getNetwork(tenant: TenantContext, actor: Actor & { networkAdmin?: boolean }, userId: string): Promise<NetworkAdminUser> {
+    if (!actor.userId || (!actor.platformAdmin && !actor.networkAdmin)) throw new PlatformUsersForbiddenError();
+    return this.member(tenant, actor, userId);
+  }
+
+  async getSite(tenant: TenantContext, actor: Actor & { siteAdmin?: boolean }, userId: string): Promise<NetworkAdminUser> {
+    if (!actor.userId || (!actor.platformAdmin && !('networkAdmin' in actor && actor.networkAdmin) && !actor.siteAdmin)) throw new PlatformUsersForbiddenError();
+    return this.member(tenant, actor, userId);
+  }
+
   private async members(tenant: TenantContext, actor: Actor, query: Query): Promise<NetworkAdminUserPage> {
     if (!Number.isSafeInteger(query.limit) || query.limit < 1 || query.limit > 200 || !Number.isSafeInteger(query.offset) || query.offset < 0) throw new Error('The user query is invalid.');
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, platformAdmin: Boolean(actor.platformAdmin), networkAdmin: Boolean((actor as Actor & { networkAdmin?: boolean }).networkAdmin), siteAdmin: Boolean((actor as Actor & { siteAdmin?: boolean }).siteAdmin) }, async (client) => {
@@ -49,6 +59,16 @@ export class PlatformUserDirectoryService {
       const total = Number(count.rows[0]?.total ?? 0);
       if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
       return { items: rows.rows.map((row) => ({ id: row.id, display_name: row.display_name, email: row.email, member_slug: row.member_slug, role: row.role === 'administrator' ? 'Administrator' : 'User', status: row.status, joined_at: row.joined_at, role_editable: row.role !== 'administrator', sites: [] })), page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + rows.rows.length < total } };
+    });
+  }
+
+  private async member(tenant: TenantContext, actor: Actor, userId: string): Promise<NetworkAdminUser> {
+    if (!/^[1-9][0-9]*$/u.test(userId)) throw new Error('The user identifier is invalid.');
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, platformAdmin: Boolean(actor.platformAdmin), networkAdmin: Boolean((actor as Actor & { networkAdmin?: boolean }).networkAdmin), siteAdmin: Boolean((actor as Actor & { siteAdmin?: boolean }).siteAdmin) }, async (client) => {
+      const result = await client.query<{ id: string; display_name: string; email: string; phone: string | null; global_status: 'active'|'inactive'|'blocked'; locale: string; timezone: string; email_verified_at: string | null; member_slug: string; role: string; status: 'active'|'inactive'|'blocked'; joined_at: string }>(`SELECT u.id::TEXT AS id,u.display_name,u.email,u.phone,u.status AS global_status,u.locale,u.timezone,u.email_verified_at::TEXT AS email_verified_at,m.member_slug,m.role,m.status,m.joined_at::TEXT AS joined_at FROM users u JOIN user_data m ON m.user_id=u.id AND m.network_id=$2::BIGINT AND m.record_type='membership' WHERE u.id=$1::BIGINT LIMIT 1`, [userId, tenant.network_id]);
+      const row = result.rows[0];
+      if (!row) throw new Error('The user was not found.');
+      return { id: row.id, display_name: row.display_name, email: row.email, phone: row.phone, global_status: row.global_status, locale: row.locale, timezone: row.timezone, email_verified_at: row.email_verified_at, member_slug: row.member_slug, role: row.role === 'administrator' ? 'Administrator' : 'User', status: row.status, joined_at: row.joined_at, role_editable: row.role !== 'administrator', sites: [] };
     });
   }
 }

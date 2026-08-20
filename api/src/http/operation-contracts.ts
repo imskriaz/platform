@@ -122,6 +122,8 @@ export const getPlatformDatabaseReportOperation = Object.freeze({ operationId: '
 export const listPlatformUsersOperation = Object.freeze({ operationId: 'listPlatformUsers', method: 'GET', path: '/admin/platform/users' } satisfies OperationContract);
 export const listNetworkAdminUsersOperation = Object.freeze({ operationId: 'listNetworkAdminUsers', method: 'GET', path: '/admin/network/users' } satisfies OperationContract);
 export const listSiteAdminUsersOperation = Object.freeze({ operationId: 'listSiteAdminUsers', method: 'GET', path: '/admin/site/users' } satisfies OperationContract);
+export const getNetworkAdminUserOperation = Object.freeze({ operationId: 'getNetworkAdminUser', method: 'GET', path: '/admin/network/users/{userId}' } satisfies OperationContract);
+export const getSiteAdminUserOperation = Object.freeze({ operationId: 'getSiteAdminUser', method: 'GET', path: '/admin/site/users/{userId}' } satisfies OperationContract);
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
@@ -168,6 +170,8 @@ export const implementedOperationContracts = Object.freeze([
   listPlatformUsersOperation,
   listNetworkAdminUsersOperation,
   listSiteAdminUsersOperation,
+  getNetworkAdminUserOperation,
+  getSiteAdminUserOperation,
 ]);
 
 export function matchImplementedOperation(

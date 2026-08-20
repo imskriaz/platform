@@ -29,7 +29,7 @@ type AdminOperation =
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole'
   | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
-  | 'getPlatformDatabaseReport' | 'listPlatformUsers' | 'listNetworkAdminUsers' | 'listSiteAdminUsers';
+  | 'getPlatformDatabaseReport' | 'listPlatformUsers' | 'listNetworkAdminUsers' | 'listSiteAdminUsers' | 'getNetworkAdminUser' | 'getSiteAdminUser';
 
 export async function routeAdminOperation(
   operationId: string,
@@ -112,6 +112,13 @@ export async function routeAdminOperation(
       case 'listSiteAdminUsers':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.directory');
         return jsonResponse(await runtime.platformUsers.listSite(tenant, { ...networkActor(principal), siteAdmin: true }, platformUserQuery(request)));
+      case 'getNetworkAdminUser':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.getNetwork(tenant, networkActor(principal), pathParameters.userId ?? ''));
+      case 'getSiteAdminUser':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.directory');
+        return jsonResponse(await runtime.platformUsers.getSite(tenant, { ...networkActor(principal), siteAdmin: true }, pathParameters.userId ?? ''));
       case 'listAdminAssets':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
         return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
