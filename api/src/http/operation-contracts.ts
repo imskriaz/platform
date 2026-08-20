@@ -20,6 +20,24 @@ export const requestOtpOperation = Object.freeze({
   path: '/auth/otp/request',
 } satisfies OperationContract);
 
+export const startBrowserAuthOperation = Object.freeze({
+  operationId: 'startBrowserAuth',
+  method: 'POST',
+  path: '/auth/browser/start',
+} satisfies OperationContract);
+
+export const authorizeBrowserAuthOperation = Object.freeze({
+  operationId: 'authorizeBrowserAuth',
+  method: 'POST',
+  path: '/auth/browser/authorize',
+} satisfies OperationContract);
+
+export const exchangeBrowserAuthOperation = Object.freeze({
+  operationId: 'exchangeBrowserAuth',
+  method: 'POST',
+  path: '/auth/browser/exchange',
+} satisfies OperationContract);
+
 export const verifyOtpOperation = Object.freeze({
   operationId: 'verifyOtp',
   method: 'POST',
@@ -41,6 +59,9 @@ export const logoutOperation = Object.freeze({
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
   requestOtpOperation,
+  startBrowserAuthOperation,
+  authorizeBrowserAuthOperation,
+  exchangeBrowserAuthOperation,
   verifyOtpOperation,
   getAuthSessionOperation,
   logoutOperation,

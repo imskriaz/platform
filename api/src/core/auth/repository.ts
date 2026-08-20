@@ -16,6 +16,16 @@ export type SessionState = {
   expiresAt: Date;
 };
 
+export type BrowserHandoffState = {
+  id: string;
+  userId: string;
+  codeHash: string;
+  codeChallenge: string;
+  expiresAt: Date;
+  attempts: number;
+  maxAttempts: number;
+};
+
 type UserRow = {
   id: string;
   email: string;
@@ -35,6 +45,16 @@ type VerificationRow = UserRow & {
 
 type SessionRow = UserRow & {
   expires_at: Date;
+};
+
+type BrowserHandoffRow = {
+  id: string;
+  user_id: string;
+  code_hash: string;
+  code_challenge: string;
+  expires_at: Date;
+  attempts: number;
+  max_attempts: number;
 };
 
 export class AuthenticationRepository {
@@ -231,6 +251,140 @@ export class AuthenticationRepository {
       WHERE token_hash = $1 AND revoked_at IS NULL
     `, [tokenHash]);
   }
+
+  async createBrowserHandoff(
+    client: PoolClient,
+    target: TenantContext,
+    userId: string,
+    targetOrigin: string,
+    codeHash: string,
+    codeChallenge: string,
+    expiresAt: Date,
+  ): Promise<'denied' | 'throttled' | string> {
+    const user = await this.targetUser(client, target.network_id, userId);
+    if (!user) return 'denied';
+
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      challengeLockKey(target, user.email, 'session_handoff', 'browser_redirect'),
+    ]);
+    await client.query(`
+      DELETE FROM otp
+      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+        AND purpose = 'session_handoff' AND channel_type = 'browser_redirect'
+        AND LOWER(recipient) = LOWER($3)
+        AND created_at <= NOW() - INTERVAL '1 hour'
+    `, [target.network_id, target.site_id, user.email]);
+    const activity = await client.query<{ recent_handoffs: string }>(`
+      SELECT COUNT(*)::TEXT AS recent_handoffs
+      FROM otp
+      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+        AND purpose = 'session_handoff' AND channel_type = 'browser_redirect'
+        AND LOWER(recipient) = LOWER($3)
+        AND created_at > NOW() - INTERVAL '1 minute'
+    `, [target.network_id, target.site_id, user.email]);
+    if (Number(activity.rows[0]?.recent_handoffs ?? 0) >= 10) return 'throttled';
+
+    const inserted = await client.query<{ id: string }>(`
+      INSERT INTO otp (
+        network_id, site_id, purpose, channel_type, recipient, user_id,
+        target_origin, code_hash, code_challenge, max_attempts, expires_at
+      ) VALUES (
+        $1::BIGINT, $2::BIGINT, 'session_handoff', 'browser_redirect',
+        $3, $4::BIGINT, $5, $6, $7, 1, $8
+      )
+      RETURNING id::TEXT AS id
+    `, [
+      target.network_id,
+      target.site_id,
+      user.email,
+      user.id,
+      targetOrigin,
+      codeHash,
+      codeChallenge,
+      expiresAt,
+    ]);
+    const id = inserted.rows[0]?.id;
+    if (!id) throw new Error('Browser handoff insert returned no identifier.');
+    return id;
+  }
+
+  async browserHandoffForUpdate(
+    client: PoolClient,
+    target: TenantContext,
+    handoffId: string,
+    targetOrigin: string,
+  ): Promise<BrowserHandoffState | undefined> {
+    const result = await client.query<BrowserHandoffRow>(`
+      SELECT id::TEXT AS id,
+             user_id::TEXT AS user_id,
+             code_hash,
+             code_challenge,
+             expires_at,
+             attempts,
+             max_attempts
+      FROM otp
+      WHERE id = $1::BIGINT
+        AND network_id = $2::BIGINT
+        AND site_id = $3::BIGINT
+        AND target_origin = $4
+        AND purpose = 'session_handoff'
+        AND channel_type = 'browser_redirect'
+        AND consumed_at IS NULL
+        AND attempts < max_attempts
+      FOR UPDATE
+    `, [handoffId, target.network_id, target.site_id, targetOrigin]);
+    const row = result.rows[0];
+    return row ? {
+      id: row.id,
+      userId: row.user_id,
+      codeHash: row.code_hash,
+      codeChallenge: row.code_challenge,
+      expiresAt: row.expires_at,
+      attempts: row.attempts,
+      maxAttempts: row.max_attempts,
+    } : undefined;
+  }
+
+  async targetUser(
+    client: PoolClient,
+    networkId: string,
+    userId: string,
+  ): Promise<AuthUser | undefined> {
+    const result = await client.query<UserRow>(`
+      SELECT users.id::TEXT AS id,
+             users.email,
+             users.display_name,
+             users.is_platform_admin AS platform_admin,
+             COALESCE(membership.role, '') AS network_role,
+             membership.id IS NOT NULL AS network_member
+      FROM users
+      LEFT JOIN user_data AS membership
+        ON membership.membership_user_id = users.id
+       AND membership.network_id = $1::BIGINT
+       AND membership.record_type = 'membership'
+       AND membership.status = 'active'
+      WHERE users.id = $2::BIGINT
+        AND users.status = 'active'
+        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+      LIMIT 1
+    `, [networkId, userId]);
+    return result.rows[0] ? userFromRow(result.rows[0]) : undefined;
+  }
+
+  async recordBrowserHandoffFailure(client: PoolClient, handoffId: string): Promise<void> {
+    await client.query(`
+      UPDATE otp SET attempts = LEAST(attempts + 1, max_attempts)
+      WHERE id = $1::BIGINT
+    `, [handoffId]);
+  }
+
+  async consumeBrowserHandoff(client: PoolClient, handoffId: string): Promise<boolean> {
+    const result = await client.query(`
+      UPDATE otp SET consumed_at = NOW()
+      WHERE id = $1::BIGINT AND consumed_at IS NULL
+    `, [handoffId]);
+    return result.rowCount === 1;
+  }
 }
 
 function userFromRow(row: UserRow): AuthUser {
@@ -244,7 +398,12 @@ function userFromRow(row: UserRow): AuthUser {
   };
 }
 
-function challengeLockKey(tenant: TenantContext, recipient: string): string {
-  const values = [tenant.network_id, tenant.site_id, 'login', 'email', recipient];
+function challengeLockKey(
+  tenant: TenantContext,
+  recipient: string,
+  purpose = 'login',
+  channel = 'email',
+): string {
+  const values = [tenant.network_id, tenant.site_id, purpose, channel, recipient];
   return values.map((value) => `${Buffer.byteLength(value, 'utf8')}:${value}`).join('');
 }

@@ -13,7 +13,8 @@
     "test": "node --test src/**/*.test.mts && node scripts/check-openapi-operations.mjs",
     "check-types": "tsc --noEmit",
     "check:contracts": "node scripts/check-openapi-operations.mjs",
-    "check:parity": "node scripts/check-openapi-operations.mjs --require-complete"
+    "check:parity": "node scripts/check-openapi-operations.mjs --require-complete",
+    "smoke:browser-auth": "node scripts/smoke-browser-auth.mjs"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",

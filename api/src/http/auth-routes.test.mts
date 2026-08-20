@@ -24,6 +24,12 @@ const user = {
   network_member: false,
 };
 
+const browserServiceMethods = {
+  startBrowserFlow: async (): Promise<never> => { throw new Error('Unexpected browser flow.'); },
+  authorizeBrowserFlow: async (): Promise<never> => { throw new Error('Unexpected browser flow.'); },
+  exchangeBrowserFlow: async (): Promise<never> => { throw new Error('Unexpected browser flow.'); },
+};
+
 test('web OTP verification sets an HttpOnly session cookie and omits the token body field', async () => {
   const session: AuthSession = {
     authenticated: true,
@@ -32,6 +38,7 @@ test('web OTP verification sets an HttpOnly session cookie and omits the token b
     expires_at: new Date(Date.now() + 60_000).toISOString(),
   };
   const service = {
+    ...browserServiceMethods,
     requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
     verifyOtp: async (): Promise<AuthSession> => session,
     session: async (): Promise<AuthSession> => ({ authenticated: false }),
@@ -57,6 +64,7 @@ test('web OTP verification sets an HttpOnly session cookie and omits the token b
 
 test('authentication routes reject unknown JSON fields and clear sessions on logout', async () => {
   const service = {
+    ...browserServiceMethods,
     requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
     verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
     session: async (): Promise<AuthSession> => ({ authenticated: false }),
@@ -86,4 +94,52 @@ test('authentication routes reject unknown JSON fields and clear sessions on log
   );
   assert.equal(logout.status, 204);
   assert.match(logout.headers.get('set-cookie') ?? '', /Max-Age=0/u);
+});
+
+test('browser handoff routes set and replace host-only HttpOnly cookies', async () => {
+  const service = {
+    requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
+    verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
+    session: async (): Promise<AuthSession> => ({ authenticated: false }),
+    logout: async (): Promise<void> => undefined,
+    startBrowserFlow: async () => ({
+      result: { authenticated: false, authorization_url: 'http://my.ateb.localhost:3000/login' },
+      flowCookie: 'signed-flow',
+      expiresAt: new Date(Date.now() + 300_000),
+    }),
+    authorizeBrowserFlow: browserServiceMethods.authorizeBrowserFlow,
+    exchangeBrowserFlow: async () => ({
+      result: { return_path: '/admin' },
+      sessionToken: 'S'.repeat(43),
+      expiresAt: new Date(Date.now() + 60_000),
+    }),
+  };
+  const started = await routeAuthenticationOperation(
+    'startBrowserAuth',
+    new Request('http://127.0.0.1/api/v1/auth/browser/start', {
+      method: 'POST',
+      body: JSON.stringify({ source_url: 'http://my.ateb.localhost:3000', return_path: '/admin' }),
+    }),
+    tenant,
+    false,
+    service,
+  );
+  assert.match(started.headers.get('set-cookie') ?? '', /alumnicommons_auth_flow=signed-flow/u);
+  assert.match(started.headers.get('set-cookie') ?? '', /HttpOnly/u);
+
+  const exchanged = await routeAuthenticationOperation(
+    'exchangeBrowserAuth',
+    new Request('http://127.0.0.1/api/v1/auth/browser/exchange', {
+      method: 'POST',
+      headers: { cookie: 'alumnicommons_auth_flow=signed-flow' },
+      body: JSON.stringify({ code: `17.${'C'.repeat(43)}`, state: 'T'.repeat(43) }),
+    }),
+    tenant,
+    false,
+    service,
+  );
+  const cookies = exchanged.headers.getSetCookie();
+  assert.equal(cookies.length, 2);
+  assert.match(cookies[0] ?? '', /alumnicommons_session=S{43}/u);
+  assert.match(cookies[1] ?? '', /alumnicommons_auth_flow=;/u);
 });

@@ -1,5 +1,7 @@
 import type {
-  AuthSession,
+  BrowserAuthAuthorizeInput,
+  BrowserAuthExchangeInput,
+  BrowserAuthStartInput,
   OtpRequestInput,
   OtpVerifyInput,
 } from '@alumnicommons/api-client';
@@ -7,11 +9,16 @@ import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import {
   InvalidCredentialsError,
+  InvalidBrowserFlowError,
+  BrowserAccessDeniedError,
+  BrowserAuthenticationRequiredError,
+  BrowserFlowThrottledError,
   OtpDeliveryUnavailableError,
   OtpRequestLimitedError,
   OtpRequestThrottledError,
   TooManyAttemptsError,
 } from '../core/auth/errors.ts';
+import { BROWSER_FLOW_COOKIE, exactOrigin } from '../core/auth/browser-flow.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 
@@ -29,6 +36,12 @@ export async function routeAuthenticationOperation(
     switch (operationId) {
       case 'requestOtp':
         return await requestOtp(request, tenant, service);
+      case 'startBrowserAuth':
+        return await startBrowserAuth(request, tenant, secureRequest, service);
+      case 'authorizeBrowserAuth':
+        return await authorizeBrowserAuth(request, tenant, service);
+      case 'exchangeBrowserAuth':
+        return await exchangeBrowserAuth(request, tenant, secureRequest, service);
       case 'verifyOtp':
         return await verifyOtp(request, tenant, secureRequest, service);
       case 'getAuthSession':
@@ -64,10 +77,61 @@ async function verifyOtp(
   const headers = new Headers(authHeaders());
   if (input.client_type === 'web') {
     const token = result.access_token;
-    headers.set('Set-Cookie', sessionCookie({ ...result, access_token: token }, secureRequest));
+    headers.set('Set-Cookie', sessionCookie(token ?? '', result.expires_at, secureRequest));
     delete result.access_token;
   }
   return jsonResponse(result, 200, headers);
+}
+
+async function startBrowserAuth(
+  request: Request,
+  tenant: TenantContext,
+  secureRequest: boolean,
+  service: AuthenticationServiceContract,
+): Promise<Response> {
+  const input = await readBrowserStart(request);
+  const result = await service.startBrowserFlow(
+    tenant,
+    browserRequestOrigin(request, tenant),
+    cookieValue(request, SESSION_COOKIE),
+    input,
+  );
+  const headers = new Headers(authHeaders());
+  if (result.flowCookie && result.expiresAt) {
+    headers.set('Set-Cookie', browserFlowCookie(result.flowCookie, result.expiresAt, secureRequest));
+  }
+  return jsonResponse(result.result, 200, headers);
+}
+
+async function authorizeBrowserAuth(
+  request: Request,
+  tenant: TenantContext,
+  service: AuthenticationServiceContract,
+): Promise<Response> {
+  const result = await service.authorizeBrowserFlow(
+    tenant,
+    cookieValue(request, SESSION_COOKIE),
+    await readBrowserAuthorize(request),
+  );
+  return jsonResponse(result.result, 200, { ...authHeaders(), 'Referrer-Policy': 'no-referrer' });
+}
+
+async function exchangeBrowserAuth(
+  request: Request,
+  tenant: TenantContext,
+  secureRequest: boolean,
+  service: AuthenticationServiceContract,
+): Promise<Response> {
+  const result = await service.exchangeBrowserFlow(
+    tenant,
+    browserRequestOrigin(request, tenant),
+    cookieValue(request, BROWSER_FLOW_COOKIE),
+    await readBrowserExchange(request),
+  );
+  const headers = new Headers(authHeaders());
+  headers.append('Set-Cookie', sessionCookie(result.sessionToken, result.expiresAt.toISOString(), secureRequest));
+  headers.append('Set-Cookie', clearCookie(BROWSER_FLOW_COOKIE, secureRequest));
+  return jsonResponse(result.result, 200, headers);
 }
 
 async function readOtpRequest(request: Request): Promise<OtpRequestInput> {
@@ -84,6 +148,40 @@ async function readOtpVerify(request: Request): Promise<OtpVerifyInput> {
     || (body.client_type !== 'web' && body.client_type !== 'mobile')
   ) throw new InvalidRequestError('The sign-in code request is invalid.');
   return { email: body.email, code: body.code, client_type: body.client_type };
+}
+
+async function readBrowserStart(request: Request): Promise<BrowserAuthStartInput> {
+  const body = await readStrictJSONObject(request, ['source_url', 'return_path'], ['source_url', 'return_path']);
+  if (typeof body.source_url !== 'string' || typeof body.return_path !== 'string') {
+    throw new InvalidRequestError('The browser sign-in request is invalid.');
+  }
+  return { source_url: body.source_url, return_path: body.return_path };
+}
+
+async function readBrowserAuthorize(request: Request): Promise<BrowserAuthAuthorizeInput> {
+  const body = await readStrictJSONObject(
+    request,
+    ['target_url', 'state', 'code_challenge'],
+    ['target_url', 'state', 'code_challenge'],
+  );
+  if (
+    typeof body.target_url !== 'string'
+    || typeof body.state !== 'string'
+    || typeof body.code_challenge !== 'string'
+  ) throw new InvalidRequestError('The browser sign-in request is invalid.');
+  return {
+    target_url: body.target_url,
+    state: body.state,
+    code_challenge: body.code_challenge,
+  };
+}
+
+async function readBrowserExchange(request: Request): Promise<BrowserAuthExchangeInput> {
+  const body = await readStrictJSONObject(request, ['code', 'state'], ['code', 'state']);
+  if (typeof body.code !== 'string' || typeof body.state !== 'string') {
+    throw new InvalidRequestError('The browser sign-in request is invalid.');
+  }
+  return { code: body.code, state: body.state };
 }
 
 function authenticationError(error: unknown): Response {
@@ -105,6 +203,21 @@ function authenticationError(error: unknown): Response {
   if (error instanceof InvalidCredentialsError || error instanceof TooManyAttemptsError) {
     return apiError(401, 'invalid_credentials', 'The email or sign-in code is not valid.', authHeaders());
   }
+  if (error instanceof InvalidBrowserFlowError) {
+    return apiError(400, 'invalid_browser_flow', 'The browser authentication flow is invalid or expired.', authHeaders());
+  }
+  if (error instanceof BrowserAccessDeniedError) {
+    return apiError(403, 'browser_access_denied', 'This user cannot access the requested Site.', authHeaders());
+  }
+  if (error instanceof BrowserAuthenticationRequiredError) {
+    return apiError(401, 'authentication_required', 'Sign in to continue.', authHeaders());
+  }
+  if (error instanceof BrowserFlowThrottledError) {
+    return apiError(429, 'browser_flow_throttled', 'Please wait a moment, then try again.', {
+      ...authHeaders(),
+      'Retry-After': '60',
+    });
+  }
   if (error instanceof OtpDeliveryUnavailableError) {
     return apiError(503, 'authentication_unavailable', 'Authentication is temporarily unavailable.', authHeaders());
   }
@@ -115,22 +228,45 @@ function authenticationError(error: unknown): Response {
 function sessionToken(request: Request): string {
   const authorization = request.headers.get('authorization')?.trim() ?? '';
   if (/^Bearer\s+/iu.test(authorization)) return authorization.slice(7).trim();
+  return cookieValue(request, SESSION_COOKIE);
+}
+
+function cookieValue(request: Request, name: string): string {
   const cookieHeader = request.headers.get('cookie') ?? '';
   for (const cookie of cookieHeader.split(';')) {
     const separator = cookie.indexOf('=');
     if (separator < 0) continue;
-    if (cookie.slice(0, separator).trim() === SESSION_COOKIE) return cookie.slice(separator + 1).trim();
+    if (cookie.slice(0, separator).trim() === name) return cookie.slice(separator + 1).trim();
   }
   return '';
 }
 
-function sessionCookie(session: AuthSession, secureRequest: boolean): string {
-  const expires = session.expires_at ? new Date(session.expires_at).toUTCString() : new Date(Date.now() + SESSION_TTL_SECONDS * 1_000).toUTCString();
-  return `${SESSION_COOKIE}=${session.access_token ?? ''}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; Expires=${expires}; HttpOnly; SameSite=Lax${secureRequest ? '; Secure' : ''}`;
+function sessionCookie(token: string, expiresAt: string | undefined, secureRequest: boolean): string {
+  const expires = new Date(expiresAt ?? Date.now() + SESSION_TTL_SECONDS * 1_000).toUTCString();
+  return `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; Expires=${expires}; HttpOnly; SameSite=Lax${secureRequest ? '; Secure' : ''}`;
 }
 
 function clearSessionCookie(secureRequest: boolean): string {
-  return `${SESSION_COOKIE}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureRequest ? '; Secure' : ''}`;
+  return clearCookie(SESSION_COOKIE, secureRequest);
+}
+
+function browserFlowCookie(value: string, expiresAt: Date, secureRequest: boolean): string {
+  const maxAge = Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1_000));
+  return `${BROWSER_FLOW_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; Expires=${expiresAt.toUTCString()}; HttpOnly; SameSite=Lax${secureRequest ? '; Secure' : ''}`;
+}
+
+function clearCookie(name: string, secureRequest: boolean): string {
+  return `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax${secureRequest ? '; Secure' : ''}`;
+}
+
+function browserRequestOrigin(request: Request, tenant: TenantContext): string {
+  const supplied = request.headers.get('origin')?.trim();
+  if (!supplied) return tenant.origin;
+  try {
+    return exactOrigin(supplied) === tenant.origin ? supplied : '';
+  } catch {
+    return '';
+  }
 }
 
 function authHeaders(): Record<string, string> {

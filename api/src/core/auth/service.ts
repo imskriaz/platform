@@ -1,11 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import type {
   AuthSession,
+  BrowserAuthAuthorizeInput,
+  BrowserAuthExchangeInput,
+  BrowserAuthStartInput,
   OtpResult,
   OtpVerifyInput,
 } from '@alumnicommons/api-client';
 import { withTransaction } from '../../database/pool.ts';
-import type { TenantContext } from '../tenancy/resolver.ts';
+import { tenantResolver, type TenantContext } from '../tenancy/resolver.ts';
+import {
+  authorizeBrowserFlow,
+  exchangeBrowserFlow,
+  startBrowserFlow,
+  type BrowserAuthorization,
+  type BrowserExchange,
+  type BrowserFlowDependencies,
+  type BrowserStart,
+  type ResolveTenantURL,
+} from './browser-service.ts';
 import { generateOtp, generateToken, hashOtp, hashesMatch, hashToken, validOpaqueValue } from './crypto.ts';
 import {
   InvalidCredentialsError,
@@ -22,19 +35,28 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60_000;
 
 export type AuthenticationServiceContract = Pick<
   AuthenticationService,
-  'logout' | 'requestOtp' | 'session' | 'verifyOtp'
+  | 'authorizeBrowserFlow'
+  | 'exchangeBrowserFlow'
+  | 'logout'
+  | 'requestOtp'
+  | 'session'
+  | 'startBrowserFlow'
+  | 'verifyOtp'
 >;
 
 export class AuthenticationService {
   private readonly repository: AuthenticationRepository;
   private readonly devEcho: boolean;
   private readonly otpPepper: Uint8Array;
+  private readonly resolveTenant: ResolveTenantURL;
 
   constructor(
     repository: AuthenticationRepository = new AuthenticationRepository(),
     environment: NodeJS.ProcessEnv = process.env,
+    resolveTenant: ResolveTenantURL = (origin, path) => tenantResolver().resolve(origin, path),
   ) {
     this.repository = repository;
+    this.resolveTenant = resolveTenant;
     this.devEcho = environment.AUTH_OTP_DEV_ECHO === 'true';
     const configuredPepper = environment.AUTH_OTP_PEPPER ?? '';
     if (Buffer.byteLength(configuredPepper, 'utf8') >= 32) {
@@ -157,6 +179,41 @@ export class AuthenticationService {
       },
       (client) => this.repository.revoke(client, tokenHash),
     );
+  }
+
+  startBrowserFlow(
+    tenant: TenantContext,
+    requestOrigin: string,
+    sessionToken: string,
+    input: BrowserAuthStartInput,
+  ): Promise<BrowserStart> {
+    return startBrowserFlow(this.browserDependencies(), tenant, requestOrigin, sessionToken, input);
+  }
+
+  authorizeBrowserFlow(
+    source: TenantContext,
+    sessionToken: string,
+    input: BrowserAuthAuthorizeInput,
+  ): Promise<BrowserAuthorization> {
+    return authorizeBrowserFlow(this.browserDependencies(), source, sessionToken, input);
+  }
+
+  exchangeBrowserFlow(
+    target: TenantContext,
+    requestOrigin: string,
+    flowCookie: string,
+    input: BrowserAuthExchangeInput,
+  ): Promise<BrowserExchange> {
+    return exchangeBrowserFlow(this.browserDependencies(), target, requestOrigin, flowCookie, input);
+  }
+
+  private browserDependencies(): BrowserFlowDependencies {
+    return {
+      repository: this.repository,
+      resolveTenant: this.resolveTenant,
+      session: (tenant, token) => this.session(tenant, token),
+      otpPepper: this.otpPepper,
+    };
   }
 }
 

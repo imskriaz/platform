@@ -3,3 +3,7 @@ export class TooManyAttemptsError extends Error {}
 export class OtpRequestThrottledError extends Error {}
 export class OtpRequestLimitedError extends Error {}
 export class OtpDeliveryUnavailableError extends Error {}
+export class InvalidBrowserFlowError extends Error {}
+export class BrowserAuthenticationRequiredError extends Error {}
+export class BrowserAccessDeniedError extends Error {}
+export class BrowserFlowThrottledError extends Error {}

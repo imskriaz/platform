@@ -6,7 +6,7 @@ status: target
 
 # Node.js-only monolith migration plan
 
-This document is the sole target authority for replacing the Go API with a Node.js monolith. The direct Node.js development foundation is implemented, including PostgreSQL access, Site resolution, health, readiness, and `GET /api/v1/info`; every other operation remains on the production-mode Go path until the completion gates below pass. This is a clean cutover plan: the finished application has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy runtime.
+This document is the sole target authority for replacing the Go API with a Node.js monolith. The direct Node.js development foundation is implemented, including PostgreSQL access, Site resolution, health, readiness, Site information, OTP authentication, independently revocable browser/mobile sessions, and the PKCE-bound single-use browser handoff. The parity checker currently verifies 8 of 80 authoritative OpenAPI operations; the other 72 remain on the production-mode Go path until their Node implementations pass the completion gates below. This is a clean cutover plan: the finished application has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy runtime.
 
 ## Decision
 
