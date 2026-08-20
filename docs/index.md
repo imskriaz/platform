@@ -23,7 +23,7 @@ This bundle describes the current compact core and clearly labels later product 
 - [User area](05-MEMBER_AREA.md)
 - [Product flows](06-PRODUCT_PARITY_AND_FLOWS.md)
 - [Roadmap](09-ROADMAP.md)
-- [Node monolith and optional Go API runtime](17-NODE_MONOLITH_RUNTIME.md)
+- [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md)
 - [UI experience rules](15-UI_EXPERIENCE_RULESET.md)
 
 The generic module-management foundation is implemented and verified. Package-contributed navigation is deliberately not implemented; current Site and Network destination lists are explicit code-defined shell contracts.

@@ -8,7 +8,7 @@ status: implemented
 
 AlumniCommons is a Go API with a Next.js web client and PostgreSQL. Durable primitives live under `internal/core/...`; product modules live under `internal/modules/...` as they are implemented. The generic module-management host described below is implemented and verified.
 
-The implemented runtime remains authoritative here. A Node.js monolith with the Go API retained as an explicitly selected alternative is a documented target, not current behavior; its sole plan is [Node monolith and optional Go API runtime](17-NODE_MONOLITH_RUNTIME.md).
+The implemented runtime remains authoritative here. A Node.js-only monolith that cleanly replaces the Go API and removes the development proxy is a documented target, not current behavior; its sole plan is [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md).
 
 ## Request path
 

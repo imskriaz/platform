@@ -17,7 +17,7 @@ status: implemented
 | Local entrypoint | Caddy in front of web and `/api/*` |
 | Telemetry | OpenTelemetry wiring in the API |
 
-The table describes the implemented stack. The target Node.js monolith and its optional contract-compatible Go runtime are specified only in [Node monolith and optional Go API runtime](17-NODE_MONOLITH_RUNTIME.md); they are not implemented behavior.
+The table describes the implemented stack. The target Node.js-only monolith and direct PostgreSQL development runtime are specified only in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md); they are not implemented behavior.
 
 ## API and authentication
 

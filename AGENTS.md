@@ -2,6 +2,35 @@
 
 These rules apply to every file and implementation in this repository.
 
+## Human-manageable code
+
+- Write simple, clean, readable, maintainable code.
+- Keep functions and classes small and focused.
+- Use clear, descriptive names.
+- Prefer straightforward logic over clever or complex code.
+- Avoid unnecessary abstractions, dependencies, and duplication.
+- Comment only when explaining why or non-obvious logic.
+- Reuse existing project patterns and utilities.
+- Make the smallest change necessary and avoid unrelated refactoring.
+- Handle errors properly and never hide important failures.
+- Add or update tests when behavior changes.
+- Never hard-code secrets or credentials.
+- Keep files organized and reasonably small.
+- Review the final code for simplicity, readability, and maintainability.
+
+## WordPress Core Compatibility
+
+- Keep the WordPress developer experience and extension model.
+- Core must provide and preserve documented hooks and filters throughout the system.
+- Plugins and themes must extend or modify core behavior through hooks, filters, and public APIs without editing core code.
+- Prefer existing WordPress concepts and patterns over creating new extension mechanisms.
+- Keep plugin and theme development familiar to WordPress developers.
+- Use clear, stable, documented extension points.
+- Do not remove or bypass existing hooks or filters without a strong compatibility reason.
+- When adding core functionality, consider where plugins and themes need actions, filters, and public APIs.
+- Node.js is the implementation technology; WordPress is the developer experience and extension-model reference.
+- Priority: readability over cleverness, maintainability over brevity, the WordPress extension model over reinvention, and simple over complex.
+
 ## Clean implementation
 
 - Apply senior, first-principles engineering judgment to every change. Challenge unnecessary assumptions and model the complete user, data, failure, security, and operational paths before choosing an implementation.
