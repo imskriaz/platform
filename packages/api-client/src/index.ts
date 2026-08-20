@@ -9,6 +9,7 @@ import type { components, operations } from './generated/openapi';
 
 type Schemas = components['schemas'];
 
+export type ApiOperationId = keyof operations;
 export type ApiInfo = Schemas['ApiInfo'];
 export type AuthUser = Schemas['AuthUser'];
 export type AuthSession = Schemas['AuthSession'];

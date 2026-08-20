@@ -10,8 +10,10 @@
     "./http": "./src/http/response.ts"
   },
   "scripts": {
-    "test": "node --test src/**/*.test.mts",
-    "check-types": "tsc --noEmit"
+    "test": "node --test src/**/*.test.mts && node scripts/check-openapi-operations.mjs",
+    "check-types": "tsc --noEmit",
+    "check:contracts": "node scripts/check-openapi-operations.mjs",
+    "check:parity": "node scripts/check-openapi-operations.mjs --require-complete"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@types/node": "24.13.3",
     "@types/pg": "^8.23.1",
+    "js-yaml": "4.3.0",
     "typescript": "catalog:"
   }
 }

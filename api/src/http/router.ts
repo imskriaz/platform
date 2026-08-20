@@ -5,6 +5,7 @@ import {
   type TenantContext,
 } from '../core/tenancy/resolver.ts';
 import { tenantInformation } from '../core/tenancy/info.ts';
+import { getApiInfoOperation } from './operation-contracts.ts';
 import { apiError, jsonResponse } from './response.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
@@ -14,10 +15,17 @@ export async function routeApiRequest(
   route: readonly string[],
   resolveTenant: ResolveTenant = defaultTenantResolver,
 ): Promise<Response> {
-  if (request.method === 'GET' && route.length === 1 && route[0] === 'info') {
+  if (
+    request.method === getApiInfoOperation.method
+    && routePath(route) === getApiInfoOperation.path
+  ) {
     return information(request, resolveTenant);
   }
   return apiError(404, 'resource_not_found', 'The requested resource was not found.');
+}
+
+function routePath(route: readonly string[]): string {
+  return `/${route.join('/')}`;
 }
 
 async function information(request: Request, resolveTenant: ResolveTenant): Promise<Response> {
