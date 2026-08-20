@@ -102,6 +102,8 @@ export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPo
 export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
 export const listAdminPostTypesOperation = Object.freeze({ operationId: 'listAdminPostTypes', method: 'GET', path: '/admin/post-types' } satisfies OperationContract);
 export const listAdminTermsOperation = Object.freeze({ operationId: 'listAdminTerms', method: 'GET', path: '/admin/terms' } satisfies OperationContract);
+export const getAdminPostOperation = Object.freeze({ operationId: 'getAdminPost', method: 'GET', path: '/admin/posts/{postId}' } satisfies OperationContract);
+export const getAdminTermOperation = Object.freeze({ operationId: 'getAdminTerm', method: 'GET', path: '/admin/terms/{termId}' } satisfies OperationContract);
 export const getPlatformDashboardOperation = Object.freeze({ operationId: 'getPlatformDashboard', method: 'GET', path: '/admin/platform/dashboard' } satisfies OperationContract);
 export const listAdminAssetsOperation = Object.freeze({ operationId: 'listAdminAssets', method: 'GET', path: '/admin/assets' } satisfies OperationContract);
 export const getAssetContentOperation = Object.freeze({ operationId: 'getAssetContent', method: 'GET', path: '/assets/{assetId}/content' } satisfies OperationContract);
@@ -143,6 +145,8 @@ export const implementedOperationContracts = Object.freeze([
   getAdminPostEditorOptionsOperation,
   listAdminPostTypesOperation,
   listAdminTermsOperation,
+  getAdminPostOperation,
+  getAdminTermOperation,
   getPlatformDashboardOperation,
   listAdminAssetsOperation,
   getAssetContentOperation,

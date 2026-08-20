@@ -18,11 +18,14 @@ class Roles implements RoleAuthorization {
 }
 class Posts implements AdminPostRepository {
   async list(): Promise<any> { return { items: [], page: { limit: 50, offset: 0, total: 0 } }; }
+  async get(): Promise<any> { return undefined; }
+  async type(): Promise<string | undefined> { return undefined; }
   async editorOptions(): Promise<PostEditorOptions> { return { network_id: '7', network_name: 'Network', primary_locale: 'en-US', languages: [], distribution_sites: [], translation_candidates: [] }; }
   async permalinkSettings(): Promise<{ structure: string; primaryLocale: string }> { return { structure: '', primaryLocale: 'en-US' }; }
 }
 class Terms implements AdminTermRepository {
   async list(): Promise<any> { return { items: [], page: { limit: 50, offset: 0, total: 0 } }; }
+  async get(): Promise<any> { return undefined; }
 }
 class PostWithItem extends Posts {
   async list(): Promise<any> {

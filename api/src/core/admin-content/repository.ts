@@ -67,6 +67,22 @@ export class PostgresAdminPostRepository implements AdminPostRepository {
     });
   }
 
+  async get(tenant: TenantContext, postId: string, access: AdminPostAccess): Promise<Post | undefined> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: access.userId }, async (client) => {
+      const result = await client.query<PostRow>(`SELECT ${POST_COLUMNS} FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT
+        AND (($4::BOOLEAN AND author_user_id=$5::BIGINT) OR ($6::BOOLEAN AND author_user_id IS DISTINCT FROM $5::BIGINT))
+        AND (status='published' OR $7::BOOLEAN) LIMIT 1`, [postId, tenant.network_id, tenant.site_id, access.readOwn, access.userId, access.readOthers, access.readPrivate]);
+      return result.rows[0] ? postFromRow(result.rows[0]) : undefined;
+    });
+  }
+
+  async type(tenant: TenantContext, postId: string): Promise<string | undefined> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+      const result = await client.query<{ post_type: string }>('SELECT post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT LIMIT 1', [postId, tenant.network_id, tenant.site_id]);
+      return result.rows[0]?.post_type;
+    });
+  }
+
   async editorOptions(tenant: TenantContext, input: EditorOptionsInput, access: AdminPostAccess): Promise<PostEditorOptions> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: access.userId }, async (client) => {
       const primary = await client.query<{ default_locale: string }>(
@@ -141,6 +157,17 @@ export class PostgresAdminTermRepository implements AdminTermRepository {
         term.created_at, term.updated_at FROM term WHERE ${where}
         ORDER BY sort_order,name,id LIMIT $6 OFFSET $7`, [...args, input.limit, input.offset]);
       return { items: rows.rows.map(termFromRow), page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) } };
+    });
+  }
+
+  async get(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+      const result = await client.query<TermRow>(`SELECT term.id::TEXT AS id, term.network_id::TEXT AS network_id,
+        term.parent_term_id::TEXT AS parent_term_id, term.taxonomy, term.name, term.slug,
+        COALESCE(term.description,'') AS description, term.sort_order, term.status,
+        (SELECT COUNT(*)::TEXT FROM term_relationship relation WHERE relation.network_id=term.network_id AND relation.term_id=term.id) AS post_count,
+        term.created_at, term.updated_at FROM term WHERE term.id=$1::BIGINT AND term.network_id=$2::BIGINT LIMIT 1`, [termId, tenant.network_id]);
+      return result.rows[0] ? termFromRow(result.rows[0]) : undefined;
     });
   }
 }

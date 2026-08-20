@@ -61,6 +61,19 @@ export class DefaultAdminPostService implements AdminPostService {
     };
   }
 
+  async get(tenant: TenantContext, actor: RoleActor, postId: string): Promise<AdminPostPage['items'][number]> {
+    if (!/^[1-9][0-9]*$/u.test(postId)) throw new InvalidAdminContentInputError();
+    const type = await this.repository.type(tenant, postId);
+    if (!type) throw new InvalidAdminContentInputError();
+    const definition = this.definition(type);
+    const access = await this.access(tenant, actor, definition.capability_key, false);
+    if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
+    const value = await this.repository.get(tenant, postId, access);
+    if (!value) throw new AdminContentForbiddenError();
+    const settings = await this.repository.permalinkSettings(tenant);
+    return { ...value, permalink_path: publishedPostPermalink(toPermalinkRecord(value, settings.primaryLocale), definition, settings.structure, await this.languages.list(tenant)) };
+  }
+
   async editorOptions(
     tenant: TenantContext,
     actor: RoleActor,
@@ -132,6 +145,15 @@ export class DefaultAdminTermService {
     );
     if (!allowed) throw new AdminContentForbiddenError();
     return this.repository.list(tenant, input);
+  }
+
+  async get(tenant: TenantContext, actor: RoleActor, termId: string): Promise<AdminTermPage['items'][number]> {
+    if (!/^[1-9][0-9]*$/u.test(termId)) throw new InvalidAdminContentInputError();
+    const allowed = await this.roles.allowed(actor, SITE_SCOPE(tenant), 'core.taxonomy', 'view');
+    if (!allowed) throw new AdminContentForbiddenError();
+    const value = await this.repository.get(tenant, termId);
+    if (!value) throw new InvalidAdminContentInputError();
+    return value;
   }
 }
 

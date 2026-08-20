@@ -24,7 +24,7 @@ type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
-  | 'listAdminPosts' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms'
+  | 'listAdminPosts' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'getAdminPost' | 'getAdminTerm'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole'
@@ -90,6 +90,12 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.adminPosts.listTypes(tenant, actor));
       case 'listAdminTerms':
         return jsonResponse(await runtime.adminTerms.list(tenant, actor, adminTermQuery(request)));
+      case 'getAdminPost':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.adminPosts.get(tenant, actor, pathParameters.postId ?? ''));
+      case 'getAdminTerm':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.adminTerms.get(tenant, actor, pathParameters.termId ?? ''));
       case 'getPlatformDashboard':
         assertNoQuery(request);
         return jsonResponse(await runtime.dashboard.read(tenant, {

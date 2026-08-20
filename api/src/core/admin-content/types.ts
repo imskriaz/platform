@@ -52,6 +52,8 @@ export interface AdminPostRepository {
     input: AdminPostListInput,
     access: AdminPostAccess,
   ): Promise<AdminPostPage>;
+  get(tenant: TenantContext, postId: string, access: AdminPostAccess): Promise<Post | undefined>;
+  type(tenant: TenantContext, postId: string): Promise<string | undefined>;
   editorOptions(
     tenant: TenantContext,
     input: EditorOptionsInput,
@@ -62,6 +64,7 @@ export interface AdminPostRepository {
 
 export interface AdminTermRepository {
   list(tenant: TenantContext, input: AdminTermListInput): Promise<AdminTermPage>;
+  get(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined>;
 }
 
 export interface PostTypeCatalog {
@@ -74,6 +77,7 @@ export interface ActiveLanguageProvider {
 
 export interface AdminPostService {
   list(tenant: TenantContext, actor: RoleActor, input: AdminPostListInput): Promise<AdminPostPage>;
+  get(tenant: TenantContext, actor: RoleActor, postId: string): Promise<Post>;
   editorOptions(
     tenant: TenantContext,
     actor: RoleActor,
@@ -84,6 +88,7 @@ export interface AdminPostService {
 
 export interface AdminTermService {
   list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput): Promise<AdminTermPage>;
+  get(tenant: TenantContext, actor: RoleActor, termId: string): Promise<AdminTerm>;
 }
 
 export type AdminTransactionRunner = <T>(
