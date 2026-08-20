@@ -14,6 +14,7 @@ import {
   PostgresAdminTermRepository,
 } from './admin-content/index.ts';
 import { PlatformDashboardService } from './admin-platform/index.ts';
+import { PlatformDatabaseReportService } from './admin-platform/database-report.ts';
 import { AdminAssetReadService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
 import { AdminPackageService, AdminRoleService, PostgreSQLAdminPackageRepository, PostgreSQLAdminRoleRepository } from './admin-roles-packages/index.ts';
 
@@ -47,6 +48,7 @@ function createPublicRuntime() {
     ),
     adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization),
     dashboard: new PlatformDashboardService(),
+    databaseReport: new PlatformDatabaseReportService(),
     assets: new AdminAssetReadService(),
     networkSites: new AdminNetworkSiteReadService(),
     adminRoles: new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository()),

@@ -110,8 +110,13 @@ export const listPlatformSitesOperation = Object.freeze({ operationId: 'listPlat
 export const listNetworkSitesOperation = Object.freeze({ operationId: 'listNetworkSites', method: 'GET', path: '/admin/network/sites' } satisfies OperationContract);
 export const listAdminRolesOperation = Object.freeze({ operationId: 'listAdminRoles', method: 'GET', path: '/admin/roles' } satisfies OperationContract);
 export const getAdminRoleOperation = Object.freeze({ operationId: 'getAdminRole', method: 'GET', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
+export const createAdminRoleOperation = Object.freeze({ operationId: 'createAdminRole', method: 'POST', path: '/admin/roles' } satisfies OperationContract);
+export const updateAdminRoleOperation = Object.freeze({ operationId: 'updateAdminRole', method: 'PUT', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
+export const deleteAdminRoleOperation = Object.freeze({ operationId: 'deleteAdminRole', method: 'DELETE', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
 export const listAdminPackagesOperation = Object.freeze({ operationId: 'listAdminPackages', method: 'GET', path: '/admin/packages' } satisfies OperationContract);
 export const getAdminPackageOperation = Object.freeze({ operationId: 'getAdminPackage', method: 'GET', path: '/admin/packages/{packageKey}' } satisfies OperationContract);
+export const updateAdminPackageStateOperation = Object.freeze({ operationId: 'updateAdminPackageState', method: 'PUT', path: '/admin/packages/{packageKey}/state' } satisfies OperationContract);
+export const getPlatformDatabaseReportOperation = Object.freeze({ operationId: 'getPlatformDatabaseReport', method: 'GET', path: '/admin/platform/database' } satisfies OperationContract);
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
@@ -146,8 +151,13 @@ export const implementedOperationContracts = Object.freeze([
   listNetworkSitesOperation,
   listAdminRolesOperation,
   getAdminRoleOperation,
+  createAdminRoleOperation,
+  updateAdminRoleOperation,
+  deleteAdminRoleOperation,
   listAdminPackagesOperation,
   getAdminPackageOperation,
+  updateAdminPackageStateOperation,
+  getPlatformDatabaseReportOperation,
 ]);
 
 export function matchImplementedOperation(

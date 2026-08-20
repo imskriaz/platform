@@ -1,7 +1,6 @@
 import type {
   AuthUser,
   AdminPackageListQuery,
-  AdminRoleScopeQuery,
   UpdateNetworkSettingsInput,
   UpdateSitePermalinkSettingsInput,
   UpdateSiteSettingsInput,
@@ -19,6 +18,7 @@ import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
 import { AssetContentUnavailableError, AssetNotFoundError, contentDisposition } from '../core/admin-assets-network/index.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError, scopeFromSelection } from '../core/admin-roles-packages/index.ts';
+import { DatabaseReportForbiddenError } from '../core/admin-platform/database-report.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
@@ -27,7 +27,9 @@ type AdminOperation =
   | 'listAdminPosts' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
-  | 'listAdminRoles' | 'getAdminRole' | 'listAdminPackages' | 'getAdminPackage';
+  | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole'
+  | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
+  | 'getPlatformDatabaseReport';
 
 export async function routeAdminOperation(
   operationId: string,
@@ -94,6 +96,9 @@ export async function routeAdminOperation(
           userId: principal.id,
           platformAdmin: principal.platform_admin,
         }));
+      case 'getPlatformDatabaseReport':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.databaseReport.read(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }));
       case 'listAdminAssets':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
         return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
@@ -113,6 +118,24 @@ export async function routeAdminOperation(
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
         return jsonResponse(await runtime.adminRoles.get(context, scope, pathParameters.roleKey ?? ''));
       }
+      case 'createAdminRole': {
+        const input = await readBody<import('@alumnicommons/api-client').CreateAdminRoleInput>(request, ['scope_type', 'key', 'name', 'description', 'base_role_key', 'is_default']);
+        const scope = scopeFromSelection(requireScopeType(input.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminRoles.create(context, scope, input), 201);
+      }
+      case 'updateAdminRole': {
+        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminRoleInput>(request, ['scope_type', 'revision', 'name', 'description', 'base_role_key', 'is_default', 'capabilities']);
+        const scope = scopeFromSelection(requireScopeType(input.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminRoles.update(context, scope, pathParameters.roleKey ?? '', input));
+      }
+      case 'deleteAdminRole': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        await runtime.adminRoles.delete(context, scope, pathParameters.roleKey ?? '');
+        return new Response(null, { status: 204 });
+      }
       case 'listAdminPackages': {
         const scope = selectedScope(request, tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
@@ -122,6 +145,12 @@ export async function routeAdminOperation(
         const scope = selectedScope(request, tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
         return jsonResponse(await runtime.adminPackages.get(context, scope, pathParameters.packageKey ?? ''));
+      }
+      case 'updateAdminPackageState': {
+        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminPackageStateInput>(request, ['scope', 'desired_state', 'revision']);
+        const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminPackages.updateState(context, scope, pathParameters.packageKey ?? '', input));
       }
       default:
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
@@ -137,6 +166,7 @@ export async function routeAdminOperation(
     if (error instanceof AdminPolicyInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
     if (error instanceof AdminPolicyNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminPolicyConflictError || error instanceof AdminPolicyDependencyError) return apiError(409, 'conflict', 'The requested change could not be applied.');
+    if (error instanceof DatabaseReportForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
     if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
     console.error(`Admin API operation ${operationId} failed.`, error);
@@ -299,6 +329,11 @@ function selectedScope(request: Request, tenant: TenantContext) {
   const value = query.get('scope_type');
   if (value !== 'platform' && value !== 'network' && value !== 'site') throw new InvalidQueryError('scope_type is required.');
   return scopeFromSelection(value, tenant);
+}
+
+function requireScopeType(value: unknown): 'platform' | 'network' | 'site' {
+  if (value !== 'platform' && value !== 'network' && value !== 'site') throw new InvalidRequestError('scope_type is required.');
+  return value;
 }
 
 function packageQuery(request: Request): AdminPackageListQuery {
