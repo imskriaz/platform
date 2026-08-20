@@ -22,6 +22,7 @@ pnpm-store/
 # ──────────────────────────────────────────────
 .next/
 .next-dev/
+.next-node-dev/
 out/
 next-env.d.ts
 

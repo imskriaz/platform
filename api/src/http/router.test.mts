@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { routeApiRequest } from './router.ts';
+
+const tenant = {
+  network_id: 'network-1',
+  network_name: 'Alumni Network',
+  site_id: 'site-1',
+  site_name: 'Alumni Site',
+  site_icon_url: null,
+  url: 'http://platform.alumnicommons.localhost:3000',
+  scope: 'site' as const,
+  surface: 'website' as const,
+  origin: 'http://platform.alumnicommons.localhost:3000',
+  path_prefix: '/',
+};
+
+test('serves the OpenAPI info operation from the resolved Site', async () => {
+  const request = new Request('http://127.0.0.1/api/v1/info', {
+    headers: {
+      host: 'platform.alumnicommons.localhost:3000',
+      'x-alumnicommons-site-path': '/admin',
+    },
+  });
+  let resolution: { origin: string; path: string } | undefined;
+
+  const response = await routeApiRequest(request, ['info'], async (origin, path) => {
+    resolution = { origin, path };
+    return tenant;
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(resolution, {
+    origin: 'http://platform.alumnicommons.localhost:3000',
+    path: '/admin',
+  });
+  assert.deepEqual(await response.json(), {
+    network_id: tenant.network_id,
+    network_name: tenant.network_name,
+    site_id: tenant.site_id,
+    site_name: tenant.site_name,
+    site_icon_url: null,
+    url: tenant.url,
+    scope: 'site',
+    surface: 'website',
+  });
+});
+
+test('returns the structured contract error for an unimplemented operation', async () => {
+  const response = await routeApiRequest(
+    new Request('http://127.0.0.1/api/v1/users', { method: 'POST' }),
+    ['users'],
+  );
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), {
+    error: {
+      code: 'resource_not_found',
+      message: 'The requested resource was not found.',
+    },
+  });
+});

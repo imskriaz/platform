@@ -9,8 +9,8 @@
   },
   "scripts": {
     "check-types": "tsc --noEmit",
-    "generate:openapi": "openapi-typescript ../../services/api/openapi/openapi.yaml -o src/generated/openapi.ts",
-    "check:openapi": "openapi-typescript ../../services/api/openapi/openapi.yaml -o src/generated/openapi.ts --check"
+    "generate:openapi": "openapi-typescript ../../api/openapi/openapi.yaml -o src/generated/openapi.ts",
+    "check:openapi": "openapi-typescript ../../api/openapi/openapi.yaml -o src/generated/openapi.ts --check"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0"

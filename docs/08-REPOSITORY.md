@@ -7,7 +7,8 @@ status: implemented
 # Repository Structure
 
 ```text
-apps/web/                         Next.js web application
+web/                              Next.js web application
+api/                              Node.js API workspace and application services
 packages/api-client/              Shared generated OpenAPI client surface
 packages/design-tokens/           Shared design tokens
 packages/ui/                      Shared UI primitives
@@ -18,13 +19,13 @@ services/api/db/queries/          sqlc query authority
 services/api/db/seeds/            Development seed data
 services/api/internal/core/       Reusable durable primitives
 services/api/internal/modules/    Product module implementations as they are added
-services/api/openapi/             Shared web/mobile HTTP contract
+api/openapi/                      Authoritative shared web/mobile HTTP contract
 infrastructure/                   Local and deployment infrastructure
 tools/                            Repository task launcher
 docs/                             Current product and engineering knowledge
 ```
 
-The mobile application is a target and does not yet have an `apps/mobile` package.
+The future application client is a target and does not yet have an `/app` package.
 
 ## Dependency direction
 
@@ -42,6 +43,6 @@ Profile is a future core capability under `services/api/internal/core/profile/`,
 |---|---|
 | PostgreSQL schema | `services/api/db/migrations/00001_schema.sql` |
 | sqlc Go code | migrations plus `services/api/db/queries` |
-| API contracts and client types | `services/api/openapi/openapi.yaml` |
+| API contracts and client types | `api/openapi/openapi.yaml` |
 
 Replaced generated files, old namespaces, browser-only API types, worker/outbox packages, legacy profile APIs, and compatibility adapters must not remain in the repository.

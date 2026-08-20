@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const workspaceURL = new URL('./NetworkSitesWorkspace.tsx', import.meta.url);
-const clientURL = new URL('../../../../../packages/api-client/src/index.ts', import.meta.url);
+const clientURL = new URL('../../../../packages/api-client/src/index.ts', import.meta.url);
 
 test('uses the shared compact administration list for current-Network Sites', async () => {
   const source = await readFile(workspaceURL, 'utf8');

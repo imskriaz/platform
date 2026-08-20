@@ -1,0 +1,182 @@
+import type { Pool } from 'pg';
+import { databasePool } from '../../database/pool.ts';
+import {
+  hasNonURLASCII,
+  MAX_SITE_URL_LENGTH,
+  normalizeRequestPath,
+  selectTenant,
+  UnknownSiteError,
+} from './routing.ts';
+
+const CACHE_CAPACITY = 2_048;
+const CACHE_TTL_MS = 1_000;
+
+export type TenantContext = {
+  network_id: string;
+  network_name: string;
+  site_id: string;
+  site_name: string;
+  site_icon_url: string | null;
+  url: string;
+  scope: 'site';
+  surface: 'member' | 'website';
+  origin: string;
+  path_prefix: string;
+};
+
+type ResolutionRow = {
+  url: string;
+  origin: string;
+  path_prefix: string;
+  network_id: string;
+  site_id: string;
+  network_name: string;
+  site_name: string;
+  site_surface: string;
+  icon_url: string | null;
+};
+
+type CacheEntry = {
+  expiresAt: number;
+  routes: TenantContext[];
+};
+
+export { UnknownSiteError } from './routing.ts';
+export class TenantRegistryUnavailableError extends Error {}
+
+export class TenantResolver {
+  private readonly cache = new Map<string, CacheEntry>();
+  private readonly pending = new Map<string, Promise<TenantContext[]>>();
+  private readonly pool: Pool;
+
+  constructor(pool: Pool = databasePool()) {
+    this.pool = pool;
+  }
+
+  async resolve(origin: string, rawPath: string): Promise<TenantContext> {
+    const canonicalOrigin = normalizeOrigin(origin);
+    const path = normalizeRequestPath(rawPath);
+    const routes = await this.routesForOrigin(canonicalOrigin);
+    const tenant = selectTenant(routes, path);
+    if (!tenant) throw new UnknownSiteError('No active Site matches this URL.');
+    return tenant;
+  }
+
+  clear(): void {
+    this.cache.clear();
+  }
+
+  private async routesForOrigin(origin: string): Promise<TenantContext[]> {
+    const cached = this.cache.get(origin);
+    if (cached && cached.expiresAt > Date.now()) {
+      this.cache.delete(origin);
+      this.cache.set(origin, cached);
+      return cached.routes;
+    }
+    if (cached) this.cache.delete(origin);
+
+    const existing = this.pending.get(origin);
+    if (existing) return existing;
+
+    const query = this.loadRoutes(origin).finally(() => this.pending.delete(origin));
+    this.pending.set(origin, query);
+    return query;
+  }
+
+  private async loadRoutes(origin: string): Promise<TenantContext[]> {
+    let rows: ResolutionRow[];
+    try {
+      const result = await this.pool.query<ResolutionRow>(`
+        SELECT url,
+               origin,
+               path_prefix,
+               network_id,
+               site_id,
+               network_name,
+               site_name,
+               site_surface,
+               icon_url::TEXT AS icon_url
+        FROM active_site_resolution
+        WHERE origin = $1::TEXT
+        ORDER BY LENGTH(path_prefix) DESC
+        LIMIT 16
+      `, [origin]);
+      rows = result.rows;
+    } catch (error) {
+      throw new TenantRegistryUnavailableError('Site verification is unavailable.', { cause: error });
+    }
+
+    if (rows.length === 0) throw new UnknownSiteError('No active Site matches this URL.');
+    const routes = rows.map((row) => tenantFromRow(row, origin));
+    this.cache.set(origin, { expiresAt: Date.now() + CACHE_TTL_MS, routes });
+    while (this.cache.size > CACHE_CAPACITY) {
+      const oldest = this.cache.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
+    }
+    return routes;
+  }
+}
+
+function normalizeOrigin(raw: string): string {
+  if (raw.length > MAX_SITE_URL_LENGTH || hasNonURLASCII(raw) || raw.includes('\\')) {
+    throw new UnknownSiteError('The Site origin is invalid.');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new UnknownSiteError('The Site origin is invalid.');
+  }
+  if (
+    !['http:', 'https:'].includes(parsed.protocol)
+    || parsed.username
+    || parsed.password
+    || parsed.pathname !== '/'
+    || parsed.search
+    || parsed.hash
+  ) {
+    throw new UnknownSiteError('The Site origin is invalid.');
+  }
+  return parsed.origin;
+}
+
+function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext {
+  let stored: URL;
+  try {
+    stored = new URL(row.url);
+  } catch (error) {
+    throw new TenantRegistryUnavailableError('A stored Site URL is invalid.', { cause: error });
+  }
+  const storedPath = stored.pathname === '/' ? '/' : stored.pathname.replace(/\/$/u, '');
+  if (
+    stored.origin !== requestOrigin
+    || row.origin !== requestOrigin
+    || row.path_prefix !== storedPath
+    || !['member', 'website'].includes(row.site_surface)
+  ) {
+    throw new TenantRegistryUnavailableError('Stored Site routing data is inconsistent.');
+  }
+  return {
+    network_id: row.network_id,
+    network_name: row.network_name,
+    site_id: row.site_id,
+    site_name: row.site_name,
+    site_icon_url: row.icon_url || null,
+    url: row.url,
+    scope: 'site',
+    surface: row.site_surface as TenantContext['surface'],
+    origin: row.origin,
+    path_prefix: row.path_prefix,
+  };
+}
+
+type ResolverState = typeof globalThis & {
+  alumniCommonsTenantResolver?: TenantResolver;
+};
+
+export function tenantResolver(): TenantResolver {
+  const state = globalThis as ResolverState;
+  state.alumniCommonsTenantResolver ??= new TenantResolver();
+  return state.alumniCommonsTenantResolver;
+}

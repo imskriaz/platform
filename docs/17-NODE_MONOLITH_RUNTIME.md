@@ -6,7 +6,7 @@ status: target
 
 # Node.js-only monolith migration plan
 
-This document is the sole target authority for replacing the Go API with a Node.js monolith. The current implementation remains the Go API plus Next.js application described in [Architecture](02-ARCHITECTURE.md) until the completion gates below pass. This is a clean cutover plan: the finished application has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy runtime.
+This document is the sole target authority for replacing the Go API with a Node.js monolith. The direct Node.js development foundation is implemented, including PostgreSQL access, Site resolution, health, readiness, and `GET /api/v1/info`; every other operation remains on the production-mode Go path until the completion gates below pass. This is a clean cutover plan: the finished application has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy runtime.
 
 ## Decision
 
@@ -24,7 +24,7 @@ Valkey may remain an optional, bounded cache when configured, but it is not requ
 
 ## Non-negotiable authorities
 
-- `services/api/openapi/openapi.yaml` remains the sole HTTP contract.
+- `api/openapi/openapi.yaml` is the sole HTTP contract.
 - `services/api/db/migrations/` remains the sole PostgreSQL schema authority.
 - `services/api/db/queries/` remains the authoritative SQL input where a named shared query applies.
 - `packages/api-client/src/generated/openapi.ts` remains generated from OpenAPI and is consumed directly by the web application.
@@ -34,6 +34,22 @@ Valkey may remain an optional, bounded cache when configured, but it is not requ
 - WordPress-style hooks, filters, and public extension APIs are the sole extension surface for plugins and themes; they must not edit core code or create parallel authorities.
 
 The Node migration must not introduce an ORM schema, ORM-owned migrations, duplicate transport models, feature-specific value stores, compatibility aliases, dual writes, or a second plugin system.
+
+## Go versus Node.js
+
+The target is Node.js only. Keeping both application runtimes would retain two process lifecycles, two routing implementations, and continuing contract-drift risk without reducing PostgreSQL work. Go remains the temporary production baseline only until Node reaches parity; it is not the final architecture.
+
+| Concern | Go API plus Next.js | Node.js monolith | Decision |
+|---|---|---|---|
+| PostgreSQL-bound request latency | Strong; most time is already database and network work | Expected to be close when SQL, round trips, and pool bounds remain identical | Measure operation by operation; language alone is not a reason to retain Go |
+| CPU-heavy request throughput | Usually stronger and more predictable | More event-loop pressure; worker isolation may be needed for rare CPU-heavy work | Keep heavy work out of request handlers and benchmark before cutover |
+| Runtime memory | Small Go API, but also requires the Next.js process and proxy | One application heap and no development proxy | Node is preferred if the complete warmed stack stays inside 1–2 GiB |
+| Concurrency | Goroutines make blocking work inexpensive | Async I/O is efficient; blocking JavaScript stalls the process | Use async PostgreSQL and streaming APIs, bounded concurrency, and no synchronous hot-path work |
+| Development workflow | Go, Node.js, Caddy, and PostgreSQL tooling | Node.js, pnpm, and PostgreSQL | Node is materially simpler for this repository |
+| Contract safety | Proven current implementation | Equal only with generated OpenAPI types, runtime validation, and route drift checks | OpenAPI parity is a mandatory cutover gate |
+| Operational reliability | Current verified baseline | Must re-prove timeouts, RLS, failure handling, shutdown, and resource bounds | No reliability credit is assumed from the language choice |
+
+No performance percentage is treated as verified yet. The planning expectation is a small difference on indexed PostgreSQL-bound endpoints and a potentially material regression on CPU-heavy endpoints, but only the conformance load test and per-operation latency comparison may establish the actual impact. If Node misses the measured latency, throughput, or memory envelope, optimize SQL round trips and blocking work first; retain Go only if a measured release requirement still cannot be met.
 
 ## Contract and security parity
 
@@ -52,15 +68,16 @@ OpenAPI-generated types and validators are consumed directly. A route-manifest d
 
 ## Target Node structure
 
-The API lives inside the web application and follows the repository's reusable core/module boundaries:
+The API implementation lives in the root `/api` workspace and follows the repository's reusable core/module boundaries. The Next.js route files are transport adapters only:
 
 ```text
-apps/web/src/app/api/v1/[[...route]]/route.ts
-apps/web/src/internal/core/
-apps/web/src/internal/modules/
-apps/web/src/internal/database/
-apps/web/src/internal/http/
-apps/web/src/internal/observability/
+api/src/index.ts
+api/src/core/
+api/src/modules/
+api/src/database/
+api/src/http/
+api/src/observability/
+web/src/app/api/v1/[[...route]]/route.ts
 ```
 
 Route adapters stay thin. Core packages own tenancy, authentication, users, fields, roles, settings, packages, posts, taxonomy, assets, and administration. Product modules register one small entry point and expose documented hooks and filters where extension is intended. Services, repositories, validation, transport adapters, types, and tests remain separately reviewable.
@@ -83,7 +100,7 @@ Development URLs include the explicit Node port, for example `http://platform.al
 ## Migration sequence
 
 1. Record the current Go API's OpenAPI, error, RLS, query-plan, latency, memory, startup, shutdown, and browser behavior as the parity baseline.
-2. Add the Node monolith entry point, bounded HTTP server behavior, request IDs, structured logging, health/readiness, shutdown, body limits, and timeout policy.
+2. Add the root `/api` Node monolith entry point, bounded HTTP server behavior, request IDs, structured logging, health/readiness, shutdown, body limits, and timeout policy.
 3. Add the Node PostgreSQL pool, migration runner, transaction wrapper, RLS context setup, seed/reset commands, and optional Valkey degradation path using the existing SQL authority.
 4. Port tenancy and request context, then authentication, OTP, browser handoff, sessions, and protected admin 404 behavior.
 5. Port roles and authorization before user, network, settings, packages, posts, taxonomy, and asset vertical slices. Preserve the same core/module boundaries and extension hooks.

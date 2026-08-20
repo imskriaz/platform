@@ -10,12 +10,13 @@ import {
   apiLaunchEnvironment,
   apiProcessIdentity,
   discoverStaticPageRoutes,
+  nodeDevelopmentEnvironment,
   parseCommand,
   parseEnv,
   rotateLog,
 } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
-import { nextLaunchConfiguration } from '../apps/web/scripts/run-next.mjs';
+import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
 
 test('parseEnv reads values without exposing comments or quotes', () => {
   assert.deepEqual(parseEnv('# ignored\nAPI_PORT=8080\nNAME="Alumni Commons"\nEMPTY=\n'), {
@@ -52,7 +53,7 @@ test('Next development uses Turbopack with the constrained development ceiling',
   });
   assert.ok(launch.args.includes('--turbopack'));
   assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=768');
-  assert.equal(launch.env.NEXT_DIST_DIR, '.next-dev');
+  assert.equal(launch.env.NEXT_DIST_DIR, '.next-node-dev');
 });
 
 test('Next production launch never enables a development bundler', () => {
@@ -64,6 +65,15 @@ test('Next production launch never enables a development bundler', () => {
   assert.ok(!launch.args.includes('--webpack'));
   assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=384');
   assert.equal(launch.env.NEXT_DIST_DIR, '.next');
+});
+
+test('Node development routes internal API requests to the monolith listener', () => {
+  const environment = nodeDevelopmentEnvironment({
+    WEB_HOST: '127.0.0.1',
+    WEB_PORT: '3000',
+    API_INTERNAL_URL: 'http://localhost:8080',
+  });
+  assert.equal(environment.API_INTERNAL_URL, 'http://127.0.0.1:3000');
 });
 
 test('API launch applies the constrained scheduler and heap targets', () => {

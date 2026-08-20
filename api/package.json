@@ -1,0 +1,25 @@
+{
+  "name": "@alumnicommons/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./database": "./src/database/pool.ts",
+    "./tenancy": "./src/core/tenancy/resolver.ts",
+    "./http": "./src/http/response.ts"
+  },
+  "scripts": {
+    "test": "node --test src/**/*.test.mts",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@alumnicommons/api-client": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/pg": "^8.23.1",
+    "typescript": "catalog:"
+  }
+}

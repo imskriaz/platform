@@ -16,7 +16,7 @@ This document defines the implemented generic module-management foundation. Its 
 | Package key, type, display metadata, implementation version, host compatibility, dependencies, registration function | Code manifest |
 | Explicit lifecycle choice at a manifest-permitted scope | `packages` row |
 | Effective lifecycle state | Manifest-specific resolver; Network `enabled` governs modules before any Site state |
-| HTTP contract for web and mobile | `services/api/openapi/openapi.yaml` |
+| HTTP contract for web and mobile | `api/openapi/openapi.yaml` |
 | Durable feature primitives and values | Existing core tables and repositories |
 | Capability groups, keys, actions, supported scopes, and core defaults | Compiled core role registry |
 | Module capability contribution | Namespaced role contribution on the module package registration |

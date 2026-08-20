@@ -16,11 +16,11 @@ WHERE (networks.name, networks.status)
 INSERT INTO sites
     (id, network_id, name, url, is_primary, status)
 VALUES
-(11, 1, 'TECNAA Member Area', 'http://myn.tecnaa.localhost', TRUE, 'active'),
-(12, 1, 'TECNAA Public Site', 'http://new.tecnaa.localhost', FALSE, 'active'),
-(21, 2, 'ATEB Member Area', 'http://myn.atebd.localhost', TRUE, 'active'),
-(22, 2, 'ATEB Public Site', 'http://new.atebd.localhost', FALSE, 'active'),
-(31, 3, 'AlumniCommons Platform', 'http://platform.alumnicommons.localhost', TRUE, 'active')
+(11, 1, 'TECNAA Member Area', 'http://myn.tecnaa.localhost:3000', TRUE, 'active'),
+(12, 1, 'TECNAA Public Site', 'http://new.tecnaa.localhost:3000', FALSE, 'active'),
+(21, 2, 'ATEB Member Area', 'http://myn.atebd.localhost:3000', TRUE, 'active'),
+(22, 2, 'ATEB Public Site', 'http://new.atebd.localhost:3000', FALSE, 'active'),
+(31, 3, 'AlumniCommons Platform', 'http://platform.alumnicommons.localhost:3000', TRUE, 'active')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,
@@ -34,11 +34,11 @@ WHERE (sites.network_id, sites.name, sites.url, sites.is_primary, sites.status)
 INSERT INTO site_meta
     (network_id, site_id, meta_key, value_kind, value_text)
 VALUES
-(1, 11, 'url_alias.local', 'text', 'http://site-11.alumnicommons.localhost'),
-(1, 12, 'url_alias.local', 'text', 'http://site-12.alumnicommons.localhost'),
-(2, 21, 'url_alias.local', 'text', 'http://site-21.alumnicommons.localhost'),
-(2, 22, 'url_alias.local', 'text', 'http://site-22.alumnicommons.localhost'),
-(3, 31, 'url_alias.local', 'text', 'http://localhost')
+(1, 11, 'url_alias.local', 'text', 'http://site-11.alumnicommons.localhost:3000'),
+(1, 12, 'url_alias.local', 'text', 'http://site-12.alumnicommons.localhost:3000'),
+(2, 21, 'url_alias.local', 'text', 'http://site-21.alumnicommons.localhost:3000'),
+(2, 22, 'url_alias.local', 'text', 'http://site-22.alumnicommons.localhost:3000'),
+(3, 31, 'url_alias.local', 'text', 'http://localhost:3000')
 ON CONFLICT (site_id, meta_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
     value_text = EXCLUDED.value_text,

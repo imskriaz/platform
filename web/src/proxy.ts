@@ -27,6 +27,9 @@ const webInternalUrl = `http://127.0.0.1:${process.env.PORT || process.env.WEB_P
 
 export async function proxy(request: NextRequest) {
   const originalPath = request.nextUrl.pathname;
+  if (originalPath === '/health' || originalPath === '/ready') {
+    return NextResponse.next();
+  }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete('x-alumnicommons-site-context');
   requestHeaders.delete('x-alumnicommons-site-base-path');
@@ -391,5 +394,5 @@ function isApiInfo(value: unknown): value is ApiInfo {
 }
 
 export const config = {
-  matcher: ['/((?!api/|_next/|__protected-resource-not-found|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
+  matcher: ['/((?!api(?:/|$)|health(?:/|$)|ready(?:/|$)|_next/|__protected-resource-not-found|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)'],
 };

@@ -8,12 +8,12 @@ status: implemented
 
 ## Local runtime
 
-The repository launcher is the local startup authority. Caddy sends page routes to Next.js and `/api/*` to the Go API while preserving the effective scheme, authority, and path used for canonical Site URL resolution.
+The repository launcher is the local startup authority. Development runs one Next.js Node.js process directly with PostgreSQL; it does not start Go, Caddy, or Valkey. The production-mode local command still uses Caddy to send page routes to Next.js and `/api/*` to the Go API until every OpenAPI operation has passed the Node clean-cutover gates. Both modes preserve the authority and path used for canonical Site URL resolution.
 
 | Command | Purpose |
 |---|---|
 | `npm start` | Production-mode local stack |
-| `npm run dev` | Development stack |
+| `npm run dev` | Node.js-only development foundation plus PostgreSQL |
 | `platform status` | Dependency and application status |
 | `platform logs` | Runtime log locations |
 | `platform stop` | Stop launcher-owned processes |

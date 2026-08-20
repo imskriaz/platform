@@ -20,7 +20,7 @@ import { request as httpRequest } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { nextLaunchConfiguration } from '../apps/web/scripts/run-next.mjs';
+import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -295,7 +295,7 @@ async function waitFor(name, check, timeoutMs = 45_000) {
 
 function walkFiles(directory, matcher, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (['node_modules', '.git', '.next', '.next-dev', '.turbo', 'coverage', 'dist'].includes(entry.name)) continue;
+    if (['node_modules', '.git', '.next', '.next-dev', '.next-node-dev', '.turbo', 'coverage', 'dist'].includes(entry.name)) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) walkFiles(fullPath, matcher, files);
     else if (matcher(fullPath)) files.push(fullPath);
@@ -327,7 +327,8 @@ function newestProductionGoSourceTime() {
 
 function productionWebFiles() {
   const roots = [
-    path.join(repositoryRoot, 'apps', 'web'),
+    path.join(repositoryRoot, 'api'),
+    path.join(repositoryRoot, 'web'),
     path.join(repositoryRoot, 'packages', 'api-client'),
     path.join(repositoryRoot, 'packages', 'design-tokens'),
     path.join(repositoryRoot, 'packages', 'ui'),
@@ -341,7 +342,7 @@ function productionWebFiles() {
   return files;
 }
 
-export function discoverStaticPageRoutes(appRoot = path.join(repositoryRoot, 'apps', 'web', 'src', 'app')) {
+export function discoverStaticPageRoutes(appRoot = path.join(repositoryRoot, 'web', 'src', 'app')) {
   const routes = [];
   for (const file of walkFiles(appRoot, (candidate) => path.basename(candidate) === 'page.tsx')) {
     const relativeDirectory = path.relative(appRoot, path.dirname(file));
@@ -367,7 +368,7 @@ function newestProductionWebSourceTime() {
 }
 
 function ensureProductionWebBuild(env, fingerprint) {
-  const buildIDPath = path.join(repositoryRoot, 'apps', 'web', '.next', 'BUILD_ID');
+  const buildIDPath = path.join(repositoryRoot, 'web', '.next', 'BUILD_ID');
   const stored = existsSync(webFingerprintPath) ? readFileSync(webFingerprintPath, 'utf8').trim() : '';
   const expected = `production-v1:${fingerprint}`;
   if (existsSync(buildIDPath) && stored === expected) return;
@@ -382,7 +383,7 @@ function ensureProductionWebBuild(env, fingerprint) {
 }
 
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
-  const distDir = mode === 'dev' ? '.next-dev' : '.next';
+  const distDir = mode === 'dev' ? '.next-node-dev' : '.next';
   const memoryMB = mode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
   return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, memoryMB, distDir, fingerprint].join(':');
 }
@@ -486,6 +487,13 @@ export function apiProcessIdentity(env, profile, fingerprint) {
   return ['api', fingerprint, profile.apiMemoryMB, profile.apiMaxProcs, configurationHash].join(':');
 }
 
+export function nodeDevelopmentEnvironment(environment) {
+  return {
+    ...environment,
+    API_INTERNAL_URL: `http://${environment.WEB_HOST}:${environment.WEB_PORT}`,
+  };
+}
+
 function nativeTool(env, directory, executable) {
   const suffix = isWindows ? '.exe' : '';
   return path.join(env.PLATFORM_TOOLS_ROOT, directory, `${executable}${suffix}`);
@@ -510,6 +518,16 @@ async function startDockerInfrastructure(env) {
   if (missing.length > 0) run('docker', [...compose, 'up', '-d', ...missing], { env });
   await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
   await waitFor('Valkey', () => tcpReady(endpoint.host, endpoint.port));
+}
+
+async function startNodeDevelopmentInfrastructure(env, dockerAvailable) {
+  if (await tcpReady('127.0.0.1', 5432)) return;
+  if (!dockerAvailable) {
+    throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
+  }
+  const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
+  run('docker', [...compose, 'up', '-d', 'postgres'], { env });
+  await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
 }
 
 function valkeyEndpoint(env) {
@@ -595,6 +613,11 @@ async function start(command = 'start') {
   const state = loadState();
   const dockerAvailable = commandExists('docker', env);
 
+  if (command === 'dev') {
+    await startNodeDevelopment(state, nodeDevelopmentEnvironment(env), profile, dockerAvailable);
+    return;
+  }
+
   stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
   console.log(`Resource profile: ${profile.name} (${profile.goBuildParallelism} Go build job, ${profile.apiMemoryMB} MB API target, ${webMemoryMB} MB web limit, ${profile.webBundler})`);
@@ -611,7 +634,7 @@ async function start(command = 'start') {
     startOwnedProcess(state, 'api', apiBinary, [], apiLaunchEnvironment(env, profile), repositoryRoot, apiIdentity);
   }
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
-    const webRoot = path.join(repositoryRoot, 'apps', 'web');
+    const webRoot = path.join(repositoryRoot, 'web');
     const launch = nextLaunchConfiguration(webMode, env);
     startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
   }
@@ -629,17 +652,54 @@ async function start(command = 'start') {
   console.log('Shortcut: platform');
 }
 
+async function startNodeDevelopment(state, env, profile, dockerAvailable) {
+  const webIdentity = webProcessIdentity('dev', env, profile);
+  stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
+  for (const name of ['api', 'proxy']) {
+    const record = state.processes[name];
+    if (record) stopProcess(record);
+    delete state.processes[name];
+  }
+  saveState(state);
+
+  console.log(`Resource profile: ${profile.name} (${profile.webDevelopmentMemoryMB} MB Node development limit, ${profile.webBundler})`);
+  console.log('Application runtime: Node.js monolith');
+  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed PostgreSQL'}`);
+  await startNodeDevelopmentInfrastructure(env, dockerAvailable);
+
+  if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
+    const webRoot = path.join(repositoryRoot, 'web');
+    const launch = nextLaunchConfiguration('dev', env);
+    startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
+  }
+
+  const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
+  await waitFor('Node readiness', () => httpReady(`${applicationURL}/ready`), 60_000);
+  await warmDevelopmentRoutes(env);
+  saveState(state);
+  console.log('AlumniCommons Node development runtime is ready.');
+  console.log(`Application: ${applicationURL}`);
+  console.log(`API:         ${applicationURL}/api/v1`);
+  console.log('Shortcut: platform');
+}
+
 async function status() {
   const env = runtimeEnvironment();
   const state = loadState();
+  const nodeDevelopment = state.processes.web?.identity?.startsWith('web:dev:') ?? false;
   const endpoint = valkeyEndpoint(env);
-  const checks = [
-    ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
-    ['Valkey', await tcpReady(endpoint.host, endpoint.port)],
-    ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
-    ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
-    ['Proxy', await apiHealthReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
-  ];
+  const checks = nodeDevelopment
+    ? [
+        ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
+        ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
+      ]
+    : [
+        ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
+        ['Valkey', await tcpReady(endpoint.host, endpoint.port)],
+        ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
+        ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
+        ['Proxy', await apiHealthReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
+      ];
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
     console.log(`${pidIsRunning(record.pid) ? 'owned' : 'stale'}  ${name} (pid ${record.pid})`);

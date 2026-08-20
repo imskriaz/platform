@@ -21,10 +21,10 @@ Profile is a later core capability, not a module. Profile and the future Forms m
 - Go, Fiber, pgx, Goose, sqlc, and PostgreSQL with forced RLS
 - Next.js App Router, React, TypeScript, Tailwind CSS, pnpm, and Turbo
 - OpenAPI 3.1 as the web/mobile HTTP authority
-- Caddy as the single browser entrypoint
+- Caddy as the production-mode local browser entrypoint during API migration
 - OpenTelemetry in the API
 
-The implemented runtime is still Go plus Next.js. The target plan to cleanly replace the Go API with a Node.js-only monolith and remove Caddy from normal development is documented in [Node.js-only monolith migration plan](docs/17-NODE_MONOLITH_RUNTIME.md).
+The complete production-mode contract still runs through Go plus Next.js while API operations are ported. The implemented development foundation is already Node.js-only: `npm run dev` starts one Next.js process plus PostgreSQL, with no Go API, Caddy, or required Valkey process. The clean-cutover gates are documented in [Node.js-only monolith migration plan](docs/17-NODE_MONOLITH_RUNTIME.md).
 
 ## Quick start
 
@@ -48,14 +48,16 @@ platform stop
 platform doctor
 ```
 
-The repository launcher starts missing Docker infrastructure when Docker is available, or reuses installed PostgreSQL and Valkey/Redis-compatible services. It compiles the API, builds or starts Next.js, starts Caddy, and waits for readiness. It binds development listeners to loopback and preserves the request Host for Site resolution.
+For `npm run dev`, the repository launcher starts or reuses PostgreSQL, starts one Next.js Node.js process, and waits for `/ready`; it does not start Go, Caddy, or Valkey. `npm start` retains the production-mode Go, Next.js, and Caddy stack until every OpenAPI operation has passed the clean-cutover gates. Local listeners bind to loopback and preserve the request Host for Site resolution.
 
 Windows prerequisites, local domains, fresh database initialization, secure export/restore, and migration to another PC are documented in the [installation and transfer guide](docs/16-INSTALLATION.md). Database dumps and `.env` files contain private data or secrets and must never be committed.
 
 ## Repository
 
 ```text
-apps/web/                      Next.js web application
+web/                           Next.js web application
+api/                           Node.js API workspace and application services
+app/                           Reserved future application client workspace
 packages/api-client/           Generated shared API types and client
 packages/design-tokens/        Shared design tokens
 packages/ui/                   Shared UI primitives
@@ -63,7 +65,7 @@ services/api/cmd/              API, migration, and schema-check commands
 services/api/db/migrations/    Executable schema authority
 services/api/db/queries/       sqlc query authority
 services/api/internal/core/    Reusable core packages
-services/api/openapi/          Shared web/mobile HTTP contract
+api/openapi/                   Authoritative shared web/mobile HTTP contract
 infrastructure/                PostgreSQL, proxy, and compose configuration
 tools/                         Repository launcher and tests
 docs/                          Current product and engineering knowledge

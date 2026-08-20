@@ -34,7 +34,7 @@ type route struct {
 func (r route) String() string { return r.method + " " + r.path }
 
 func main() {
-	if err := run("openapi/openapi.yaml", "cmd/api", "internal"); err != nil {
+	if err := run("../../api/openapi/openapi.yaml", "cmd/api", "internal"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

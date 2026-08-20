@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveResourceProfile } from '../../../tools/resource-profile.mjs';
+import { resolveResourceProfile } from '../../tools/resource-profile.mjs';
 
 const require = createRequire(import.meta.url);
 const nextBin = require.resolve('next/dist/bin/next');
@@ -17,7 +17,7 @@ export function nextLaunchConfiguration(modeInput = 'dev', environment = process
     args,
     env: {
       ...environment,
-      NEXT_DIST_DIR: mode === 'dev' ? '.next-dev' : '.next',
+      NEXT_DIST_DIR: mode === 'dev' ? '.next-node-dev' : '.next',
       NODE_OPTIONS: `--max-old-space-size=${memoryMB}`,
       PLATFORM_RESOURCE_PROFILE: profile.name,
     },

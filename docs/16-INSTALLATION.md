@@ -41,7 +41,7 @@ Edit `.env` before starting anything:
 
 - replace `DB_ADMIN_PASSWORD`, `DB_PASSWORD`, and `AUTH_OTP_PEPPER` with different long random values;
 - keep `DATABASE_URL` and `MIGRATION_DATABASE_URL` synchronized with those values;
-- keep `PLATFORM_URL=http://platform.alumnicommons.localhost` for local development;
+- keep `PLATFORM_URL=http://platform.alumnicommons.localhost:3000` for direct Node.js development;
 - choose an absolute durable `ASSET_STORAGE_ROOT` and include it in backups;
 - enable `AUTH_OTP_DEV_ECHO` only on a private development machine.
 
@@ -124,7 +124,7 @@ Production-mode local stack:
 npm start
 ```
 
-Development mode with the Next.js development server:
+Development mode with one Next.js Node.js process and PostgreSQL:
 
 ```powershell
 npm run dev
@@ -139,7 +139,7 @@ platform stop
 platform doctor
 ```
 
-Open `http://platform.alumnicommons.localhost`. The launcher owns only the API, web server, and native proxy processes. `platform stop` deliberately leaves external PostgreSQL and Valkey/Memurai services running.
+Open `http://platform.alumnicommons.localhost:3000` in development. In development the launcher owns only the Node.js process; `platform stop` deliberately leaves PostgreSQL running. The production-mode local command owns the Go API, web server, and native proxy processes and also leaves external PostgreSQL and Valkey/Memurai services running.
 
 ## Export an existing database
 
@@ -197,7 +197,7 @@ foreach ($section in @('pre-data', 'data', 'post-data')) {
 Remove-Item Env:PGPASSWORD
 ```
 
-Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database; for this development transfer it is `http://platform.alumnicommons.localhost`.
+Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database; for direct Node.js development it is `http://platform.alumnicommons.localhost:3000`.
 
 ## Final verification
 

@@ -14,10 +14,11 @@ status: implemented
 | HTTP contract | OpenAPI 3.1, shared by web and future mobile clients |
 | Web | Next.js App Router, React, TypeScript, Tailwind CSS, shared UI packages |
 | Mobile | Target Expo client consuming the same generated OpenAPI contract |
-| Local entrypoint | Caddy in front of web and `/api/*` |
+| Development entrypoint | Next.js Node.js process directly; PostgreSQL is the only required dependency |
+| Production-mode local entrypoint | Caddy in front of web and the Go `/api/*` process until contract parity |
 | Telemetry | OpenTelemetry wiring in the API |
 
-The table describes the implemented stack. The target Node.js-only monolith and direct PostgreSQL development runtime are specified only in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md); they are not implemented behavior.
+The table describes the implemented transition state. The direct Node.js and PostgreSQL development foundation is implemented; the complete Node API remains a target until every operation passes the gates in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md).
 
 ## API and authentication
 
