@@ -1,0 +1,54 @@
+import { strict as assert } from 'node:assert';
+import test from 'node:test';
+import { RoleCapabilityRegistry } from '../roles/index.ts';
+import { AdminRoleService } from './role-service.ts';
+import { AdminPackageService } from './package-service.ts';
+import type { AdminRequestContext, AdminRoleRepository, AdminScope, PackageCatalog, PackageLifecycleRow, PackageRepository, StoredRoleDefinitionRow } from './types.ts';
+import type { CreateAdminRoleInput } from '@alumnicommons/api-client';
+
+const scope: AdminScope = { scopeType: 'site', networkId: '1', siteId: '2' };
+const context: AdminRequestContext = { tenant: { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website', origin: 'http://example.test', path_prefix: '/' }, actor: { userId: '10', networkId: '1', siteAdmin: true } };
+
+class MemoryRoleRepository implements AdminRoleRepository {
+  rows: StoredRoleDefinitionRow[] = [
+    { scope: { scopeType: 'platform' }, roleKey: 'user', state: 'defined', baseRoleKey: 'guest', default: true, name: 'User', description: 'Standard signed-in access.' },
+    { scope: { scopeType: 'platform' }, roleKey: 'guest', state: 'defined', default: false, name: 'Guest', description: 'Temporary access.' },
+    { scope: { scopeType: 'site', networkId: '1', siteId: '2' }, roleKey: 'custom.editor', state: 'defined', default: false, baseRoleKey: 'user', name: 'Editor', description: 'Writes content.' },
+  ];
+  async read() { return { definitions: this.rows, overrides: [], assignments: [] }; }
+  async create(scopeValue: AdminScope, key: string, input: CreateAdminRoleInput) { this.rows.push({ scope: scopeValue, roleKey: key, state: 'defined', default: input.is_default, baseRoleKey: input.base_role_key, name: input.name, description: input.description }); }
+  async replace() {}
+  async delete(_scope: AdminScope, key: string) { this.rows = this.rows.filter((row) => row.roleKey !== key); }
+}
+
+test('admin role service hides protected authorities and creates custom roles', async () => {
+  const service = new AdminRoleService(new RoleCapabilityRegistry(), new MemoryRoleRepository());
+  const page = await service.list(context, scope);
+  assert.equal(page.items.some((item) => item.key === 'platform_admin'), false);
+  const created = await service.create(context, scope, { scope_type: 'site', key: 'custom.editor', name: 'Editor', description: 'Writes content.', base_role_key: 'user', is_default: false });
+  assert.equal(created.key, 'custom.editor');
+  assert.equal(created.custom, true);
+});
+
+test('admin role service rejects stale revision before persistence', async () => {
+  const service = new AdminRoleService(new RoleCapabilityRegistry(), new MemoryRoleRepository());
+  await assert.rejects(() => service.update(context, scope, 'custom.editor', { scope_type: 'site', revision: 'A'.repeat(43), name: 'Editor', description: 'Writes content.', base_role_key: 'user', is_default: false, capabilities: [] }), { code: 'revision_conflict' });
+});
+
+class MemoryPackageRepository implements PackageRepository {
+  rows: PackageLifecycleRow[] = [{ networkId: null, siteId: null, packageKey: 'english', packageType: 'language', status: 'enabled' }];
+  async list() { return this.rows; }
+  async replaceState(scopeValue: AdminScope, packageKey: string, packageType: PackageLifecycleRow['packageType'], desiredState: 'inherit' | 'enabled' | 'disabled') {
+    this.rows = this.rows.filter((row) => !(row.packageKey === packageKey && row.networkId === (scopeValue.networkId ?? null) && row.siteId === (scopeValue.siteId ?? null)));
+    if (desiredState !== 'inherit') this.rows.push({ networkId: scopeValue.networkId ?? null, siteId: scopeValue.siteId ?? null, packageKey, packageType, status: desiredState });
+  }
+}
+
+const packageCatalog: PackageCatalog = { manifests: () => [{ key: 'english', type: 'language', name: 'English', summary: 'English language.', version: '1.0.0', hostApi: 1, allowedScopes: ['platform', 'network', 'site'], language: { locale: 'en', pathSegment: 'en' } }] };
+
+test('admin package service resolves inherited state and bounded pagination', async () => {
+  const service = new AdminPackageService(packageCatalog, new MemoryPackageRepository());
+  const page = await service.list({ ...context, actor: { userId: '10', networkId: '1', networkAdmin: true } }, scope, { scope_type: 'site', limit: 50, offset: 0 });
+  assert.equal(page.items[0]?.effective_state, 'enabled');
+  assert.deepEqual(page.items[0]?.effective_source_scope, { scope_type: 'platform' });
+});

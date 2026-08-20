@@ -1,6 +1,7 @@
 import type { PostTypeDefinition } from '@alumnicommons/api-client';
 import type { LanguageManifest } from '../languages/service.ts';
 import type { PostTypeCatalog } from '../posts/types.ts';
+import type { PackageManifest } from '../admin-roles-packages/types.ts';
 
 export type CompiledPackageRegistration = {
   key: string;
@@ -28,6 +29,20 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
 
   languages(): readonly LanguageManifest[] {
     return this.languageDefinitions;
+  }
+
+  manifests(): readonly PackageManifest[] {
+    return Object.freeze(this.languageDefinitions.map((language) => Object.freeze({
+      key: language.key,
+      type: 'language' as const,
+      name: language.name,
+      summary: `${language.name} language package.`,
+      version: '1.0.0',
+      hostApi: 1,
+      allowedScopes: Object.freeze([...language.allowedScopes]),
+      dependencies: Object.freeze([]),
+      language: Object.freeze({ locale: language.locale, pathSegment: language.pathSegment }),
+    })));
   }
 }
 

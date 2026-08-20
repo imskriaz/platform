@@ -103,6 +103,15 @@ export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: '
 export const listAdminPostTypesOperation = Object.freeze({ operationId: 'listAdminPostTypes', method: 'GET', path: '/admin/post-types' } satisfies OperationContract);
 export const listAdminTermsOperation = Object.freeze({ operationId: 'listAdminTerms', method: 'GET', path: '/admin/terms' } satisfies OperationContract);
 export const getPlatformDashboardOperation = Object.freeze({ operationId: 'getPlatformDashboard', method: 'GET', path: '/admin/platform/dashboard' } satisfies OperationContract);
+export const listAdminAssetsOperation = Object.freeze({ operationId: 'listAdminAssets', method: 'GET', path: '/admin/assets' } satisfies OperationContract);
+export const getAssetContentOperation = Object.freeze({ operationId: 'getAssetContent', method: 'GET', path: '/assets/{assetId}/content' } satisfies OperationContract);
+export const listPlatformNetworksOperation = Object.freeze({ operationId: 'listPlatformNetworks', method: 'GET', path: '/admin/platform/networks' } satisfies OperationContract);
+export const listPlatformSitesOperation = Object.freeze({ operationId: 'listPlatformSites', method: 'GET', path: '/admin/platform/sites' } satisfies OperationContract);
+export const listNetworkSitesOperation = Object.freeze({ operationId: 'listNetworkSites', method: 'GET', path: '/admin/network/sites' } satisfies OperationContract);
+export const listAdminRolesOperation = Object.freeze({ operationId: 'listAdminRoles', method: 'GET', path: '/admin/roles' } satisfies OperationContract);
+export const getAdminRoleOperation = Object.freeze({ operationId: 'getAdminRole', method: 'GET', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
+export const listAdminPackagesOperation = Object.freeze({ operationId: 'listAdminPackages', method: 'GET', path: '/admin/packages' } satisfies OperationContract);
+export const getAdminPackageOperation = Object.freeze({ operationId: 'getAdminPackage', method: 'GET', path: '/admin/packages/{packageKey}' } satisfies OperationContract);
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
@@ -130,6 +139,15 @@ export const implementedOperationContracts = Object.freeze([
   listAdminPostTypesOperation,
   listAdminTermsOperation,
   getPlatformDashboardOperation,
+  listAdminAssetsOperation,
+  getAssetContentOperation,
+  listPlatformNetworksOperation,
+  listPlatformSitesOperation,
+  listNetworkSitesOperation,
+  listAdminRolesOperation,
+  getAdminRoleOperation,
+  listAdminPackagesOperation,
+  getAdminPackageOperation,
 ]);
 
 export function matchImplementedOperation(

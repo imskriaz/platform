@@ -14,6 +14,8 @@ import {
   PostgresAdminTermRepository,
 } from './admin-content/index.ts';
 import { PlatformDashboardService } from './admin-platform/index.ts';
+import { AdminAssetReadService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
+import { AdminPackageService, AdminRoleService, PostgreSQLAdminPackageRepository, PostgreSQLAdminRoleRepository } from './admin-roles-packages/index.ts';
 
 export type PublicRuntime = ReturnType<typeof createPublicRuntime>;
 
@@ -27,10 +29,8 @@ export function publicRuntime(): PublicRuntime {
 function createPublicRuntime() {
   const catalog = compiledPackageCatalog();
   const languages = new ActiveLanguagesService(catalog.languages());
-  const authorization = new RoleAuthorizationService(
-    new RoleCapabilityRegistry(),
-    new PostgreSQLRolePolicyStore(),
-  );
+  const roleRegistry = new RoleCapabilityRegistry();
+  const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
   return Object.freeze({
     users: new UserDirectoryService(),
     networks: new AccessibleNetworksService(),
@@ -47,5 +47,9 @@ function createPublicRuntime() {
     ),
     adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization),
     dashboard: new PlatformDashboardService(),
+    assets: new AdminAssetReadService(),
+    networkSites: new AdminNetworkSiteReadService(),
+    adminRoles: new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository()),
+    adminPackages: new AdminPackageService(catalog, new PostgreSQLAdminPackageRepository()),
   });
 }

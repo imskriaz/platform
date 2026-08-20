@@ -1,5 +1,7 @@
 import type {
   AuthUser,
+  AdminPackageListQuery,
+  AdminRoleScopeQuery,
   UpdateNetworkSettingsInput,
   UpdateSitePermalinkSettingsInput,
   UpdateSiteSettingsInput,
@@ -15,21 +17,30 @@ import { assertNoQuery, InvalidQueryError } from './query.ts';
 import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
+import { AssetContentUnavailableError, AssetNotFoundError, contentDisposition } from '../core/admin-assets-network/index.ts';
+import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError, scopeFromSelection } from '../core/admin-roles-packages/index.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
   | 'listAdminPosts' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms'
-  | 'getPlatformDashboard';
+  | 'getPlatformDashboard' | 'listAdminAssets' | 'getAssetContent'
+  | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
+  | 'listAdminRoles' | 'getAdminRole' | 'listAdminPackages' | 'getAdminPackage';
 
 export async function routeAdminOperation(
   operationId: string,
   request: Request,
   tenant: TenantContext,
+  pathParameters: Readonly<Record<string, string>> = {},
   runtime: PublicRuntime & { authentication: Pick<AuthenticationServiceContract, 'session'> },
 ): Promise<Response> {
   try {
+    if (operationId === 'getAssetContent') {
+      assertNoQuery(request);
+      return assetResponse(await runtime.assets.content(tenant, pathParameters.assetId ?? ''));
+    }
     const principal = await authenticatedPrincipal(request, tenant, runtime.authentication);
     const actor = actorFor(principal, tenant);
     switch (operationId as AdminOperation) {
@@ -83,6 +94,35 @@ export async function routeAdminOperation(
           userId: principal.id,
           platformAdmin: principal.platform_admin,
         }));
+      case 'listAdminAssets':
+        await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
+        return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
+      case 'listPlatformNetworks':
+        return jsonResponse(await runtime.networkSites.listPlatformNetworks(tenant, networkActor(principal), networkQuery(request)));
+      case 'listPlatformSites':
+        return jsonResponse(await runtime.networkSites.listPlatformSites(tenant, networkActor(principal), networkQuery(request, true)));
+      case 'listNetworkSites':
+        return jsonResponse(await runtime.networkSites.listNetworkSites(tenant, networkActor(principal), networkQuery(request)));
+      case 'listAdminRoles': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminRoles.list(context, scope));
+      }
+      case 'getAdminRole': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminRoles.get(context, scope, pathParameters.roleKey ?? ''));
+      }
+      case 'listAdminPackages': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminPackages.list(context, scope, packageQuery(request)));
+      }
+      case 'getAdminPackage': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminPackages.get(context, scope, pathParameters.packageKey ?? ''));
+      }
       default:
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
     }
@@ -91,9 +131,14 @@ export async function routeAdminOperation(
     if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
-    if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError) {
+    if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {
       return apiError(403, 'capability_required', 'You do not have access to this feature.');
     }
+    if (error instanceof AdminPolicyInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
+    if (error instanceof AdminPolicyNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
+    if (error instanceof AdminPolicyConflictError || error instanceof AdminPolicyDependencyError) return apiError(409, 'conflict', 'The requested change could not be applied.');
+    if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
+    if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
     console.error(`Admin API operation ${operationId} failed.`, error);
     return apiError(503, 'admin_unavailable', 'Administration is temporarily unavailable.');
   }
@@ -108,10 +153,24 @@ async function requireCapability(
   scopeType: 'site' | 'network',
   action: 'view' | 'manage',
   principal: AuthUser,
+  capabilityKey: 'core.settings' | 'core.assets' = 'core.settings',
 ): Promise<void> {
   const scope = scopeType === 'site' ? siteScope(tenant) : { scopeType: 'network' as const, networkId: tenant.network_id };
-  const allowed = await runtime.authorization.allowed(actor, scope, 'core.settings', action, principalTransactionContext(tenant, principal));
+  const allowed = await runtime.authorization.allowed(actor, scope, capabilityKey, action, principalTransactionContext(tenant, principal));
   if (!allowed) throw new ForbiddenAdminError();
+}
+
+async function policyContext(
+  runtime: PublicRuntime,
+  actor: ReturnType<typeof actorFor>,
+  tenant: TenantContext,
+  principal: AuthUser,
+  scope: ReturnType<typeof selectedScope>,
+  action: 'view' | 'manage',
+) {
+  const allowed = await runtime.authorization.allowed(actor, scope, 'core.roles', action, principalTransactionContext(tenant, principal));
+  if (!allowed) throw new ForbiddenAdminError();
+  return { tenant, actor: { ...actor, siteAdmin: scope.scopeType === 'site' }, transactionContext: principalTransactionContext(tenant, principal) };
 }
 
 function actorFor(principal: AuthUser, tenant: TenantContext) {
@@ -188,6 +247,87 @@ function integerQuery(query: URLSearchParams, name: string, fallback: number, mi
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < minimum || value > maximum) throw new InvalidQueryError('The request query is invalid.');
   return value;
+}
+
+function assetActor(principal: AuthUser) {
+  return {
+    userId: principal.id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'administrator',
+    siteAdmin: false,
+  };
+}
+
+function networkActor(principal: AuthUser) {
+  return {
+    userId: principal.id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'administrator',
+  };
+}
+
+function assetQuery(request: Request) {
+  const query = readKnownQuery(request, ['kind', 'status', 'search', 'limit', 'offset']);
+  const kind = query.get('kind') ?? undefined;
+  const status = query.get('status') ?? undefined;
+  if (kind !== undefined && !['all', 'image', 'file'].includes(kind)) throw new InvalidQueryError('kind is invalid.');
+  if (status !== undefined && !['active', 'deleted'].includes(status)) throw new InvalidQueryError('status is invalid.');
+  return {
+    ...(kind ? { kind: kind as 'all' | 'image' | 'file' } : {}),
+    ...(status ? { status: status as 'active' | 'deleted' } : {}),
+    ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
+    limit: integerQuery(query, 'limit', 50, 1, 100),
+    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function networkQuery(request: Request, allowNetwork = false) {
+  const names = allowNetwork ? ['limit', 'offset', 'search', 'network_id'] : ['limit', 'offset', 'search'];
+  const query = readKnownQuery(request, names);
+  const networkId = query.get('network_id') ?? undefined;
+  if (networkId !== undefined && !/^[1-9][0-9]*$/u.test(networkId)) throw new InvalidQueryError('network_id is invalid.');
+  return {
+    ...(networkId ? { network_id: networkId } : {}),
+    ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
+    limit: integerQuery(query, 'limit', 100, 1, 200),
+    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function selectedScope(request: Request, tenant: TenantContext) {
+  const query = readKnownQuery(request, ['scope_type']);
+  const value = query.get('scope_type');
+  if (value !== 'platform' && value !== 'network' && value !== 'site') throw new InvalidQueryError('scope_type is required.');
+  return scopeFromSelection(value, tenant);
+}
+
+function packageQuery(request: Request): AdminPackageListQuery {
+  const query = readKnownQuery(request, ['scope_type', 'type', 'state', 'availability', 'search', 'limit', 'offset']);
+  const type = query.get('type') ?? undefined;
+  const state = query.get('state') ?? undefined;
+  const availability = query.get('availability') ?? undefined;
+  if (type !== undefined && !['module', 'theme', 'language'].includes(type)) throw new InvalidQueryError('type is invalid.');
+  if (state !== undefined && !['enabled', 'disabled'].includes(state)) throw new InvalidQueryError('state is invalid.');
+  if (availability !== undefined && !['available', 'unavailable'].includes(availability)) throw new InvalidQueryError('availability is invalid.');
+  return {
+    scope_type: query.get('scope_type') as 'platform' | 'network' | 'site',
+    ...(type ? { type: type as 'module' | 'theme' | 'language' } : {}),
+    ...(state ? { state: state as 'enabled' | 'disabled' } : {}),
+    ...(availability ? { availability: availability as 'available' | 'unavailable' } : {}),
+    ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
+    limit: integerQuery(query, 'limit', 50, 1, 100),
+    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+  } as AdminPackageListQuery;
+}
+
+async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['content']>>): Promise<Response> {
+  const headers = new Headers({
+    'Content-Type': value.asset.mime_type,
+    'Content-Disposition': contentDisposition(value.asset),
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  });
+  return new Response(new Uint8Array(value.body), { status: 200, headers });
 }
 
 async function readBody<T>(

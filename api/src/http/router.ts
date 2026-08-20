@@ -46,6 +46,7 @@ export async function routeApiRequest(
       operation.contract.operationId,
       request,
       resolved.tenant,
+      operation.pathParameters,
       { ...publicRuntime(), authentication: resolvedDependencies.authentication ?? authenticationService() },
     );
   }
@@ -61,7 +62,9 @@ export async function routeApiRequest(
 function isAdminOperation(operationId: string): boolean {
   return operationId.startsWith('getAdmin')
     || operationId.startsWith('listAdmin')
+    || operationId.startsWith('listPlatform')
     || operationId.startsWith('getPlatform')
+    || operationId === 'getAssetContent'
     || operationId.startsWith('getSite')
     || operationId.startsWith('updateSite')
     || operationId.startsWith('getNetwork')
