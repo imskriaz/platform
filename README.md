@@ -18,13 +18,12 @@ Profile is a later core capability, not a module. Profile and the future Forms m
 
 ## Technology
 
-- Go, Fiber, pgx, Goose, sqlc, and PostgreSQL with forced RLS
+- Node.js, TypeScript, `pg`, PostgreSQL, Goose, and sqlc with forced RLS
 - Next.js App Router, React, TypeScript, Tailwind CSS, pnpm, and Turbo
 - OpenAPI 3.1 as the web/mobile HTTP authority
-- Caddy as the production-mode local browser entrypoint during API migration
 - OpenTelemetry in the API
 
-The complete production-mode contract still runs through Go plus Next.js while API operations are ported. The implemented development foundation is already Node.js-only: `npm run dev` starts one Next.js process plus PostgreSQL, with no Go API, Caddy, or required Valkey process. The clean-cutover gates are documented in [Node.js-only monolith migration plan](docs/17-NODE_MONOLITH_RUNTIME.md).
+The local runtime is Node.js-only: `npm run dev` and `npm start` start one Next.js process plus PostgreSQL. The Go implementation remains only as a temporary parity reference until all OpenAPI operations pass the clean-cutover gates documented in [Node.js-only monolith migration plan](docs/17-NODE_MONOLITH_RUNTIME.md).
 
 ## Quick start
 
@@ -48,7 +47,7 @@ platform stop
 platform doctor
 ```
 
-For `npm run dev`, the repository launcher starts or reuses PostgreSQL, starts one Next.js Node.js process, and waits for `/ready`; it does not start Go, Caddy, or Valkey. `npm start` retains the production-mode Go, Next.js, and Caddy stack until every OpenAPI operation has passed the clean-cutover gates. Local listeners bind to loopback and preserve the request Host for Site resolution.
+The repository launcher starts or reuses PostgreSQL, starts one Next.js Node.js process, and waits for `/ready`; no Go, Caddy, Valkey, or second API process is required. Local listeners bind to loopback and preserve the request Host for Site resolution.
 
 Windows prerequisites, local domains, fresh database initialization, secure export/restore, and migration to another PC are documented in the [installation and transfer guide](docs/16-INSTALLATION.md). Database dumps and `.env` files contain private data or secrets and must never be committed.
 

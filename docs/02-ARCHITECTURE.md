@@ -6,7 +6,7 @@ status: implemented
 
 # Architecture
 
-AlumniCommons currently has a complete Go API with a Next.js web client and PostgreSQL. The Node.js-only development foundation serves the web application, health checks, readiness, Site information, OTP authentication, independently revocable browser/mobile sessions, and the single-use cross-Site browser handoff from one Next.js process. Durable Go primitives remain under `internal/core/...` until their Node replacements pass contract parity.
+AlumniCommons runs a Node.js monolith with a Next.js web client and PostgreSQL. The Node API serves the web application, health checks, readiness, Site information, authentication, public resources, and the versioned API from one process. The retired Go implementation remains under `internal/core/...` only as a parity reference until every OpenAPI operation passes contract parity.
 
 The production-mode runtime remains authoritative here. The direct Node.js development path is implemented, but the complete Node.js-only monolith is still the clean-cutover target in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md).
 

@@ -10,15 +10,15 @@ status: implemented
 |---|---|
 | Database | PostgreSQL, Goose migrations, forced RLS |
 | Query contracts | sqlc generated from migrations and SQL queries |
-| API | Go and Fiber, organized under `internal/core` and later `internal/modules` |
+| API | Node.js and TypeScript under root `/api`, organized under reusable core and module boundaries |
 | HTTP contract | OpenAPI 3.1, shared by web and future mobile clients |
 | Web | Next.js App Router, React, TypeScript, Tailwind CSS, shared UI packages |
 | Mobile | Target Expo client consuming the same generated OpenAPI contract |
 | Development entrypoint | Next.js Node.js process directly; PostgreSQL is the only required dependency |
-| Production-mode local entrypoint | Caddy in front of web and the Go `/api/*` process until contract parity |
+| Production-mode local entrypoint | Next.js Node.js monolith serving pages and `/api/v1` directly |
 | Telemetry | OpenTelemetry wiring in the API |
 
-The table describes the implemented transition state. The direct Node.js and PostgreSQL development foundation is implemented; the complete Node API remains a target until every operation passes the gates in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md).
+The table describes the active Node.js runtime. The API cutover remains a target until every OpenAPI operation passes the gates in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md); the retired Go implementation is retained only as a parity reference while that work continues.
 
 ## API and authentication
 

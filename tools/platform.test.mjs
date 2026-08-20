@@ -7,8 +7,6 @@ import test from 'node:test';
 
 import {
   apiHealthReady,
-  apiLaunchEnvironment,
-  apiProcessIdentity,
   discoverStaticPageRoutes,
   nodeDevelopmentEnvironment,
   parseCommand,
@@ -76,29 +74,7 @@ test('Node development routes internal API requests to the monolith listener', (
   assert.equal(environment.API_INTERNAL_URL, 'http://127.0.0.1:3000');
 });
 
-test('API launch applies the constrained scheduler and heap targets', () => {
-  const profile = resolveResourceProfile('constrained', { totalMemoryBytes: 2 * 1024 ** 3, logicalCPUs: 4 });
-  const launch = apiLaunchEnvironment({ API_PORT: '8080' }, profile);
-  assert.equal(launch.GOMEMLIMIT, '128MiB');
-  assert.equal(launch.GOMAXPROCS, '2');
-  assert.equal(launch.API_PORT, '8080');
-});
-
-test('API process identity changes with the Platform URL authority', () => {
-  const profile = resolveResourceProfile('constrained', { totalMemoryBytes: 2 * 1024 ** 3, logicalCPUs: 4 });
-  const environment = {
-    API_HOST: '127.0.0.1',
-    API_PORT: '8080',
-    DATABASE_URL: 'postgres://example',
-    VALKEY_URL: 'valkey://127.0.0.1:6379/0',
-    PLATFORM_URL: 'https://one.example.test',
-  };
-  const first = apiProcessIdentity(environment, profile, 'build');
-  const second = apiProcessIdentity({ ...environment, PLATFORM_URL: 'https://two.example.test' }, profile, 'build');
-  assert.notEqual(first, second);
-});
-
-test('proxy readiness requires the AlumniCommons API health contract', async () => {
+test('Node readiness requires the AlumniCommons API health contract', async () => {
   let response = { status: 200, body: { status: 'ok', service: 'platform-api' } };
   const server = createServer((_request, result) => {
     result.writeHead(response.status, { 'Content-Type': 'application/json' });

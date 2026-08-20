@@ -18,12 +18,11 @@ Install these from their official distributions:
 
 - [Git for Windows](https://git-scm.com/download/win)
 - [Node.js 24](https://nodejs.org/en/download), matching `.nvmrc`; Node supplies Corepack
-- [Go 1.26.5](https://go.dev/doc/install), matching `services/api/go.mod`
 - [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) with Docker Compose, recommended for a new PC
 
-Docker supplies isolated PostgreSQL 18, Valkey, and Caddy containers. If Docker is unavailable, install PostgreSQL 18, a Redis-compatible service such as Memurai or Valkey, and [Caddy](https://caddyserver.com/docs/install). The native Caddy binary must be at `%PLATFORM_TOOLS_ROOT%\caddy\caddy.exe`, which defaults to `D:\tools\caddy\caddy.exe`.
+Docker supplies one isolated PostgreSQL 18 container. If Docker is unavailable, install PostgreSQL 18 locally.
 
-Do not install another PostgreSQL or Redis service on a PC that already runs GAP dependencies on `127.0.0.1:5432` and `127.0.0.1:6379`. AlumniCommons may share those processes, but it must use its own database and roles.
+Do not install another PostgreSQL service on a PC that already runs GAP dependencies on `127.0.0.1:5432`. AlumniCommons may share that process, but it must use its own database and roles.
 
 ## Clone and configure
 
@@ -139,7 +138,7 @@ platform stop
 platform doctor
 ```
 
-Open `http://alumnicommons.localhost:3000` in development. `http://localhost:3000` is the explicit Platform alias. In development the launcher owns only the Node.js process; `platform stop` deliberately leaves PostgreSQL running. The production-mode local command owns the Go API, web server, and native proxy processes and also leaves external PostgreSQL and Valkey/Memurai services running.
+Open `http://alumnicommons.localhost:3000` in development. `http://localhost:3000` is the explicit Platform alias. The launcher owns one Node.js process; `platform stop` deliberately leaves PostgreSQL running.
 
 ## Export an existing database
 
@@ -171,7 +170,7 @@ The dump contains private application data. Move it through encrypted storage an
 
 ## Restore on the new PC
 
-Install prerequisites, clone the repository, configure `.env`, start PostgreSQL/Valkey, and create the empty AlumniCommons database plus required roles first. Do not restore into a GAP database or any non-empty database.
+Install prerequisites, clone the repository, configure `.env`, start PostgreSQL, and create the empty AlumniCommons database plus required roles first. Do not restore into a GAP database or any non-empty database.
 
 ```powershell
 foreach ($line in Get-Content .env) {

@@ -11,6 +11,7 @@ import { routeAuthenticationOperation } from './auth-routes.ts';
 import { authenticationService, type AuthenticationServiceContract } from '../core/auth/service.ts';
 import { publicRuntime } from '../core/public-runtime.ts';
 import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
+import { routeAdminOperation } from './admin-routes.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -40,6 +41,14 @@ export async function routeApiRequest(
       authentication: resolvedDependencies.authentication ?? authenticationService(),
     });
   }
+  if (isAdminOperation(operation.contract.operationId)) {
+    return routeAdminOperation(
+      operation.contract.operationId,
+      request,
+      resolved.tenant,
+      { ...publicRuntime(), authentication: resolvedDependencies.authentication ?? authenticationService() },
+    );
+  }
   return routeAuthenticationOperation(
     operation.contract.operationId,
     request,
@@ -47,6 +56,16 @@ export async function routeApiRequest(
     resolved.secure,
     resolvedDependencies.authentication ?? authenticationService(),
   );
+}
+
+function isAdminOperation(operationId: string): boolean {
+  return operationId.startsWith('getAdmin')
+    || operationId.startsWith('listAdmin')
+    || operationId.startsWith('getPlatform')
+    || operationId.startsWith('getSite')
+    || operationId.startsWith('updateSite')
+    || operationId.startsWith('getNetwork')
+    || operationId.startsWith('updateNetwork');
 }
 
 function isPublicOperation(operationId: string): operationId is

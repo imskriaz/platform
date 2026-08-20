@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { PoolClient, QueryResult } from 'pg';
+import type { TenantContext } from '../tenancy/resolver.ts';
+import { PostgresAdminPostRepository, PostgresAdminTermRepository } from './repository.ts';
+
+const tenant: TenantContext = { network_id: '2', network_name: 'Network', site_id: '21', site_name: 'Site', site_icon_url: null, url: 'http://site.test', scope: 'site', surface: 'website', origin: 'http://site.test', path_prefix: '/' };
+
+test('admin post repository carries authenticated RLS context and deterministic bounds', async () => {
+  const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
+  const responses = [
+    { rows: [{ total: '1' }] },
+    { rows: [{ id: '42', network_id: '2', site_id: '21', author_user_id: '7', post_type: 'post', locale: 'en', translation_group_id: '42', title: 'Title', slug: 'title', excerpt: '', body_markdown: '', translations: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], status: 'draft', visibility: 'public', published_at: null, created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z') }] },
+  ];
+  const client = { query: async (text: string, values?: readonly unknown[]) => { calls.push({ text, values }); return responses.shift() as QueryResult<never>; } } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (context, operation) => { assert.deepEqual(context, { networkId: '2', siteId: '21', userId: '7' }); return operation(client); });
+  const result = await repository.list(tenant, { post_type: 'post', limit: 50, offset: 0 }, { userId: '7', readOwn: true, readOthers: false, readPrivate: false });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1]?.text ?? '', /ORDER BY updated_at DESC, id DESC/u);
+  assert.deepEqual(calls[1]?.values?.slice(-2), [50, 0]);
+  assert.equal(result.items[0]?.translations.length, 0);
+});
+
+test('admin term repository maps counted rows under Network RLS', async () => {
+  let call = 0;
+  const client = { query: async () => ({ rows: call++ === 0 ? [{ total: '0' }] : [] }) } as unknown as PoolClient;
+  const repository = new PostgresAdminTermRepository(async (context, operation) => { assert.deepEqual(context, { networkId: '2', siteId: '21' }); return operation(client); });
+  const result = await repository.list(tenant, { taxonomy: 'category', limit: 50, offset: 0 });
+  assert.deepEqual(result, { items: [], page: { limit: 50, offset: 0, total: 0 } });
+});

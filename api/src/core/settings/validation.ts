@@ -1,0 +1,129 @@
+import { createHash } from 'node:crypto';
+import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from '@alumnicommons/api-client';
+
+const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+const TIMEZONE_PATTERN = /^[A-Za-z0-9_+./-]{1,64}$/u;
+const DATE_FORMAT_MAX = 40;
+const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
+const BASE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const TOKEN_PATTERN = /%[A-Za-z0-9_]+%/gu;
+const LITERAL_PATTERN = /^[A-Za-z0-9._~/-]*$/u;
+const TOKENS = new Set(['%year%', '%monthnum%', '%day%', '%hour%', '%minute%', '%second%', '%post_id%', '%postname%', '%category%', '%author%']);
+
+export class InvalidSettingsError extends Error {}
+
+export function normalizeNetworkSettings(
+  input: UpdateNetworkSettingsInput,
+): UpdateNetworkSettingsInput {
+  const value = {
+    network_name: requireText(input.network_name, 160),
+    locale: requireLocale(input.locale, false),
+    timezone: requireTimezone(input.timezone),
+  };
+  return value;
+}
+
+export function normalizeSiteSettings(
+  input: UpdateSiteSettingsInput,
+): UpdateSiteSettingsInput {
+  if (input.icon_asset_id !== null && !/^[1-9][0-9]*$/u.test(input.icon_asset_id)) {
+    throw new InvalidSettingsError('The icon asset is invalid.');
+  }
+  return {
+    site_title: requireText(input.site_title, 160),
+    tagline: requireText(input.tagline, 240, true),
+    administration_email: requireEmail(input.administration_email),
+    primary_locale: requireLocale(input.primary_locale, true),
+    timezone: requireTimezone(input.timezone),
+    date_format: requireText(input.date_format, DATE_FORMAT_MAX),
+    icon_asset_id: input.icon_asset_id,
+  };
+}
+
+export function normalizePermalinkSettings(input: UpdateSitePermalinkSettingsInput): UpdateSitePermalinkSettingsInput {
+  const structure = normalizeStructure(input.structure);
+  const categoryBase = normalizeBase(input.category_base);
+  const tagBase = normalizeBase(input.tag_base);
+  if (typeof input.revision !== 'string' || !REVISION_PATTERN.test(input.revision)) throw new InvalidSettingsError('The settings revision is invalid.');
+  return { structure, category_base: categoryBase, tag_base: tagBase, revision: input.revision };
+}
+
+export function permalinkRevision(value: Pick<SitePermalinkSettings, 'structure' | 'category_base' | 'tag_base'>): string {
+  const hash = createHash('sha256').update('site-permalink-settings-v1\\0');
+  for (const field of [value.structure, value.category_base, value.tag_base]) hash.update(`${Buffer.byteLength(field)}:${field}\\n`);
+  return hash.digest('base64url');
+}
+
+export function samePermalinks(current: SitePermalinkSettings, input: UpdateSitePermalinkSettingsInput): boolean {
+  return current.structure === input.structure && current.category_base === input.category_base && current.tag_base === input.tag_base;
+}
+
+function normalizeBase(value: string): string {
+  if (typeof value !== 'string') throw new InvalidSettingsError('A permalink base is invalid.');
+  const normalized = value.trim().replace(/^\/+|\/+$/gu, '').toLowerCase();
+  if (normalized.length > 80 || (normalized.length > 0 && !BASE_PATTERN.test(normalized))) throw new InvalidSettingsError('A permalink base is invalid.');
+  return normalized;
+}
+
+function normalizeStructure(value: string): string {
+  if (typeof value !== 'string') throw new InvalidSettingsError('The permalink structure is invalid.');
+  const normalized = value.trim();
+  if (!normalized) return '';
+  if (normalized.length > 240 || /[?#\\\\\0\r\n\t ]/u.test(normalized)) throw new InvalidSettingsError('The permalink structure is invalid.');
+  const seen = new Set<string>();
+  let hasIdentity = false;
+  let end = 0;
+  for (const match of normalized.matchAll(TOKEN_PATTERN)) {
+    const literal = normalized.slice(end, match.index);
+    if (!LITERAL_PATTERN.test(literal) || !TOKENS.has(match[0]) || seen.has(match[0])) throw new InvalidSettingsError('The permalink structure is invalid.');
+    seen.add(match[0]);
+    hasIdentity ||= match[0] === '%post_id%' || match[0] === '%postname%';
+    end = (match.index ?? 0) + match[0].length;
+  }
+  const tail = normalized.slice(end);
+  if (!LITERAL_PATTERN.test(tail) || normalized.includes('%') && !hasIdentity) throw new InvalidSettingsError('The permalink structure is invalid.');
+  if (!hasIdentity) throw new InvalidSettingsError('The permalink structure must include a post identity token.');
+  const result = `/${normalized.replace(/\/{2,}/gu, '/').replace(/^\/+|\/+$/gu, '')}/`;
+  if (result.slice(1, -1).split('/').some((segment) => segment === '.' || segment === '..' || segment === '')) throw new InvalidSettingsError('The permalink structure is invalid.');
+  return result;
+}
+
+function requireText(value: string, maximum: number, allowEmpty = false): string {
+  if (typeof value !== 'string') throw new InvalidSettingsError('A setting value is invalid.');
+  const normalized = value.trim();
+  if ((!allowEmpty && normalized.length === 0) || normalized.length > maximum) {
+    throw new InvalidSettingsError('A setting value is invalid.');
+  }
+  return normalized;
+}
+
+function requireLocale(value: string, strictPattern: boolean): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 20 || /\s/u.test(value)) {
+    throw new InvalidSettingsError('The locale is invalid.');
+  }
+  if (strictPattern && !LOCALE_PATTERN.test(value)) {
+    throw new InvalidSettingsError('The locale is invalid.');
+  }
+  return value;
+}
+
+function requireTimezone(value: string): string {
+  if (typeof value !== 'string' || !TIMEZONE_PATTERN.test(value)) {
+    throw new InvalidSettingsError('The timezone is invalid.');
+  }
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value }).format();
+  } catch {
+    throw new InvalidSettingsError('The timezone is invalid.');
+  }
+  return value;
+}
+
+function requireEmail(value: string): string {
+  const normalized = requireText(value, 320, true);
+  if (normalized && !EMAIL_PATTERN.test(normalized)) {
+    throw new InvalidSettingsError('The administration email is invalid.');
+  }
+  return normalized;
+}

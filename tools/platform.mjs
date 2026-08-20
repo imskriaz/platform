@@ -32,7 +32,6 @@ const stateRoot = isWindows
 const binDirectory = path.join(stateRoot, 'bin');
 const logDirectory = path.join(stateRoot, 'logs');
 const statePath = path.join(stateRoot, 'processes.json');
-const fingerprintPath = path.join(stateRoot, 'go-build.fingerprint');
 const webFingerprintPath = path.join(stateRoot, 'web-build.fingerprint');
 const startLockPath = path.join(stateRoot, 'start.lock');
 const runtimeLogMaxBytes = 4 * 1024 * 1024;
@@ -64,15 +63,8 @@ function runtimeEnvironment() {
   const envPath = path.join(repositoryRoot, '.env');
   const fileValues = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
   const env = { ...fileValues, ...process.env };
-  env.API_HOST ||= '127.0.0.1';
-  env.API_PORT ||= '8080';
   env.WEB_HOST ||= '127.0.0.1';
   env.WEB_PORT ||= '3000';
-  env.PROXY_PORT ||= '80';
-  env.PROXY_ADDRESS ||= `:${env.PROXY_PORT}`;
-  env.API_UPSTREAM ||= `${env.API_HOST}:${env.API_PORT}`;
-  env.WEB_UPSTREAM ||= `${env.WEB_HOST}:${env.WEB_PORT}`;
-  env.VALKEY_URL ||= 'valkey://127.0.0.1:6379/0';
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
@@ -303,28 +295,6 @@ function walkFiles(directory, matcher, files = []) {
   return files;
 }
 
-function productionGoFiles() {
-  const apiRoot = path.join(repositoryRoot, 'services', 'api');
-  const files = walkFiles(apiRoot, (file) => file.endsWith('.go') && !file.endsWith('_test.go'));
-  for (const name of ['go.mod', 'go.sum']) files.push(path.join(apiRoot, name));
-  files.sort();
-  return files;
-}
-
-function goFingerprint() {
-  const files = productionGoFiles();
-  const hash = createHash('sha256');
-  for (const file of files) {
-    hash.update(path.relative(repositoryRoot, file));
-    hash.update(readFileSync(file));
-  }
-  return hash.digest('hex');
-}
-
-function newestProductionGoSourceTime() {
-  return Math.max(...productionGoFiles().map((file) => statSync(file).mtimeMs));
-}
-
 function productionWebFiles() {
   const roots = [
     path.join(repositoryRoot, 'api'),
@@ -435,58 +405,6 @@ async function warmDevelopmentRoutes(env) {
   console.log(`Prepared ${routes.length} development routes in ${((Date.now() - started) / 1000).toFixed(1)}s.`);
 }
 
-function buildGoBinaries(env, profile) {
-  ensureStateDirectories();
-  const extension = isWindows ? '.exe' : '';
-  const apiBinary = path.join(binDirectory, `alumnicommons-api${extension}`);
-  const fingerprint = goFingerprint();
-  const storedFingerprint = existsSync(fingerprintPath) ? readFileSync(fingerprintPath, 'utf8').trim() : '';
-  const previous = storedFingerprint.startsWith('production-v1:') ? storedFingerprint.slice('production-v1:'.length) : '';
-
-  const apiFresh = existsSync(apiBinary);
-
-  if (previous === '' && storedFingerprint !== '' && apiFresh) {
-    if (statSync(apiBinary).mtimeMs >= newestProductionGoSourceTime()) {
-      writeFileSync(fingerprintPath, `production-v1:${fingerprint}\n`, 'utf8');
-      return { apiBinary, fingerprint };
-    }
-  }
-
-  if (fingerprint !== previous || !apiFresh) {
-    console.log('Building stable API binary...');
-    const apiRoot = path.join(repositoryRoot, 'services', 'api');
-    const buildEnv = { ...env, GOMAXPROCS: String(profile.goBuildMaxProcs) };
-    if (!apiFresh || fingerprint !== previous) run('go', ['build', '-p', String(profile.goBuildParallelism), '-trimpath', '-o', apiBinary, './cmd/api'], { cwd: apiRoot, env: buildEnv });
-    writeFileSync(fingerprintPath, `production-v1:${fingerprint}\n`, 'utf8');
-  }
-  return { apiBinary, fingerprint };
-}
-
-export function apiLaunchEnvironment(environment, profile) {
-  return {
-    ...environment,
-    GOMEMLIMIT: `${profile.apiMemoryMB}MiB`,
-    GOMAXPROCS: String(profile.apiMaxProcs),
-  };
-}
-
-export function apiProcessIdentity(env, profile, fingerprint) {
-  const configurationHash = createHash('sha256')
-    .update(JSON.stringify([
-      env.API_HOST,
-      env.API_PORT,
-      env.DATABASE_URL,
-      env.VALKEY_URL,
-      env.PLATFORM_URL,
-      env.AUTH_OTP_DEV_ECHO,
-      env.AUTH_OTP_PEPPER,
-      env.OTEL_EXPORTER_OTLP_ENDPOINT,
-    ]))
-    .digest('hex')
-    .slice(0, 16);
-  return ['api', fingerprint, profile.apiMemoryMB, profile.apiMaxProcs, configurationHash].join(':');
-}
-
 export function nodeDevelopmentEnvironment(environment) {
   return {
     ...environment,
@@ -494,18 +412,9 @@ export function nodeDevelopmentEnvironment(environment) {
   };
 }
 
-function nativeTool(env, directory, executable) {
-  const suffix = isWindows ? '.exe' : '';
-  return path.join(env.PLATFORM_TOOLS_ROOT, directory, `${executable}${suffix}`);
-}
-
 async function startNativeInfrastructure(env) {
   if (!(await tcpReady('127.0.0.1', 5432))) {
     throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
-  }
-  const endpoint = valkeyEndpoint(env);
-  if (!(await tcpReady(endpoint.host, endpoint.port))) {
-    throw new Error(`Valkey is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured local service or install Docker.`);
   }
 }
 
@@ -513,11 +422,8 @@ async function startDockerInfrastructure(env) {
   const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
   const missing = [];
   if (!(await tcpReady('127.0.0.1', 5432))) missing.push('postgres');
-  const endpoint = valkeyEndpoint(env);
-  if (isLocalInfrastructureHost(endpoint.host) && !(await tcpReady(endpoint.host, endpoint.port))) missing.push('valkey');
   if (missing.length > 0) run('docker', [...compose, 'up', '-d', ...missing], { env });
   await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
-  await waitFor('Valkey', () => tcpReady(endpoint.host, endpoint.port));
 }
 
 async function startNodeDevelopmentInfrastructure(env, dockerAvailable) {
@@ -528,41 +434,6 @@ async function startNodeDevelopmentInfrastructure(env, dockerAvailable) {
   const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
   run('docker', [...compose, 'up', '-d', 'postgres'], { env });
   await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
-}
-
-function valkeyEndpoint(env) {
-  let parsed;
-  try {
-    parsed = new URL(env.VALKEY_URL);
-  } catch {
-    throw new Error('VALKEY_URL must be an absolute valkey:// or valkeys:// URL.');
-  }
-  if (!['valkey:', 'valkeys:'].includes(parsed.protocol) || !parsed.hostname) {
-    throw new Error('VALKEY_URL must be an absolute valkey:// or valkeys:// URL.');
-  }
-  return { host: parsed.hostname, port: Number(parsed.port || 6379) };
-}
-
-function isLocalInfrastructureHost(host) {
-  return ['127.0.0.1', 'localhost', '::1'].includes(host);
-}
-
-async function ensureProxy(state, env, dockerAvailable) {
-  const configPath = path.join(repositoryRoot, 'infrastructure', 'proxy', 'Caddyfile');
-  const configHash = createHash('sha256').update(readFileSync(configPath)).digest('hex').slice(0, 16);
-  const identity = ['proxy', env.PROXY_ADDRESS, env.API_UPSTREAM, env.WEB_UPSTREAM, configHash].join(':');
-  stopOwnedProcessWhenIdentityChanges(state, 'proxy', identity);
-  const proxyUrl = `http://127.0.0.1:${env.PROXY_PORT}/health`;
-  if (await apiHealthReady(proxyUrl)) return;
-  if (dockerAvailable) {
-    const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
-    run('docker', [...compose, 'up', '-d', 'proxy'], { env });
-  } else {
-    const caddy = nativeTool(env, 'caddy', 'caddy');
-    if (!existsSync(caddy)) throw new Error(`Caddy executable not found at ${caddy}`);
-    startOwnedProcess(state, 'proxy', caddy, ['run', '--config', configPath], env, repositoryRoot, identity);
-  }
-  await waitFor('Caddy proxy', () => apiHealthReady(proxyUrl));
 }
 
 function installUserCommands(env) {
@@ -620,35 +491,27 @@ async function start(command = 'start') {
 
   stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
-  console.log(`Resource profile: ${profile.name} (${profile.goBuildParallelism} Go build job, ${profile.apiMemoryMB} MB API target, ${webMemoryMB} MB web limit, ${profile.webBundler})`);
+  console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
   console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
-  const { apiBinary, fingerprint: apiFingerprint } = buildGoBinaries(env, profile);
   if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);
-  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed local services'}`);
+  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(env);
 
-  const apiIdentity = apiProcessIdentity(env, profile, apiFingerprint);
-  stopOwnedProcessWhenIdentityChanges(state, 'api', apiIdentity);
-  if (!(await tcpReady(env.API_HOST, env.API_PORT))) {
-    startOwnedProcess(state, 'api', apiBinary, [], apiLaunchEnvironment(env, profile), repositoryRoot, apiIdentity);
-  }
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
     const launch = nextLaunchConfiguration(webMode, env);
     startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
   }
 
-  await waitFor('API readiness', () => httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`), 60_000);
+  await waitFor('Node readiness', () => httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`), 60_000);
   await waitFor('Web server', () => tcpReady(env.WEB_HOST, env.WEB_PORT), 60_000);
   if (webMode === 'dev') await warmDevelopmentRoutes(env);
-  await ensureProxy(state, env, dockerAvailable);
 
   saveState(state);
   console.log('AlumniCommons is ready.');
   console.log(`Web:   http://${env.WEB_HOST}:${env.WEB_PORT}`);
-  console.log(`API:   http://${env.API_HOST}:${env.API_PORT}`);
-  console.log(`Proxy: http://127.0.0.1:${env.PROXY_PORT}`);
+  console.log(`API:   http://${env.WEB_HOST}:${env.WEB_PORT}/api/v1`);
   console.log('Shortcut: platform');
 }
 
@@ -664,7 +527,7 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable) {
 
   console.log(`Resource profile: ${profile.name} (${profile.webDevelopmentMemoryMB} MB Node development limit, ${profile.webBundler})`);
   console.log('Application runtime: Node.js monolith');
-  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose' : 'installed PostgreSQL'}`);
+  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   await startNodeDevelopmentInfrastructure(env, dockerAvailable);
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
@@ -687,7 +550,6 @@ async function status() {
   const env = runtimeEnvironment();
   const state = loadState();
   const nodeDevelopment = state.processes.web?.identity?.startsWith('web:dev:') ?? false;
-  const endpoint = valkeyEndpoint(env);
   const checks = nodeDevelopment
     ? [
         ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
@@ -695,10 +557,7 @@ async function status() {
       ]
     : [
         ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
-        ['Valkey', await tcpReady(endpoint.host, endpoint.port)],
-        ['API', await httpReady(`http://${env.API_HOST}:${env.API_PORT}/ready`)],
-        ['Web', await tcpReady(env.WEB_HOST, env.WEB_PORT)],
-        ['Proxy', await apiHealthReady(`http://127.0.0.1:${env.PROXY_PORT}/health`)],
+        ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
       ];
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
@@ -714,7 +573,7 @@ function stop() {
     delete state.processes[name];
   }
   saveState(state);
-  console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL and Valkey services were left running.');
+  console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL was left running.');
 }
 
 function logs() {
@@ -728,19 +587,15 @@ function logs() {
 
 async function doctor() {
   const env = runtimeEnvironment();
-  const endpoint = valkeyEndpoint(env);
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const availableMemoryMB = Math.round(os.freemem() / 1024 ** 2);
   const checks = [
     ['Node.js', true, process.version],
     ['Corepack', commandExists('corepack', env), 'required for pnpm'],
-    ['Go', commandExists('go', env), 'required for API builds'],
     ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
     ['PostgreSQL', await tcpReady('127.0.0.1', 5432), '127.0.0.1:5432'],
-    ['Valkey', await tcpReady(endpoint.host, endpoint.port), `${endpoint.host}:${endpoint.port}`],
-    ['Caddy binary', existsSync(nativeTool(env, 'caddy', 'caddy')), nativeTool(env, 'caddy', 'caddy')],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
-    ['Resource profile', true, `${profile.name}; ${profile.goBuildParallelism} Go build job(s); ${profile.apiMemoryMB} MB API target; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],
+    ['Resource profile', true, `${profile.name}; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],
   ];
   for (const [name, ready, detail] of checks) {
     const state = ready ? 'ok  ' : name === 'Docker' ? 'skip' : 'fail';

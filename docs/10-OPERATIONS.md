@@ -8,7 +8,7 @@ status: implemented
 
 ## Local runtime
 
-The repository launcher is the local startup authority. Development runs one Next.js Node.js process directly with PostgreSQL; it does not start Go, Caddy, or Valkey. The production-mode local command still uses Caddy to send page routes to Next.js and `/api/*` to the Go API until every OpenAPI operation has passed the Node clean-cutover gates. Both modes preserve the authority and path used for canonical Site URL resolution.
+The repository launcher is the local startup authority. Both development and production-mode local runs use one Next.js Node.js process directly with PostgreSQL; they do not start Go, Caddy, Valkey, or a second API process. Both modes preserve the authority and path used for canonical Site URL resolution.
 
 | Command | Purpose |
 |---|---|
@@ -21,13 +21,9 @@ The repository launcher is the local startup authority. Development runs one Nex
 
 Runtime binaries, logs, caches, and local secrets live outside the repository.
 
-## Derived-data cache
+## Derived data
 
-PostgreSQL is the sole tenant and Site identity authority. The API accelerates canonical URL resolution through one bounded layered cache: a 2,048-entry process-local LRU with a one-second TTL backed by Valkey through the canonical `VALKEY_URL`, with a five-minute shared TTL. One cache entry contains at most the 16 most-specific active Site routes for one canonical origin, so arbitrary request paths cannot create cache keys and cache values remain bounded. Concurrent misses for an origin are coalesced into one PostgreSQL query and the longest matching path prefix is resolved in code; a path not covered by the bounded index uses the authoritative indexed exact-match query.
-
-Valkey stores only rebuildable derived values. A Valkey connection, read, write, or invalidation failure is rate-limited in protected logs and falls back to PostgreSQL plus the bounded process cache. Valkey therefore improves latency across API processes without becoming an authorization, session, or availability authority. User sessions, OTP challenges, roles, capabilities, and authorization decisions are never cached. The web client separately shares bounded React Query entries for `ApiInfo`, `AdminEnvironment`, and the lazily loaded accessible-Network list instead of creating page-local global authorities. Network and Site identity mutations explicitly invalidate `AdminEnvironment` and accessible Networks so repeated shell consumers refresh from the canonical APIs.
-
-Compose runs the pinned official `valkey/valkey:9.1.1-alpine` image with a 32 MiB `volatile-lru` ceiling and persistence disabled because every derived entry is rebuildable. Expiring cache values may be evicted; non-expiring generation counters are retained so an older generation cannot become visible under memory pressure. A Valkey restart removes both counters and cached values together. `platform status` and `platform doctor` check the configured Valkey endpoint. Site identity mutations atomically increment the Valkey namespace generation and publish it to every API process. Reads and writes are generation-scoped, so a lookup that began before a committed mutation can never repopulate the visible cache generation. The supported cache operations are `get`, `set`, exact-key delete, atomic generation increment, and cross-process invalidation; no Redis package, prefix scan, URL alias, or compatibility path is retained.
+PostgreSQL is the sole tenant and Site identity authority. The Node API uses bounded in-process request work and indexed PostgreSQL lookups; it does not require a cache or a cache service. User sessions, OTP challenges, roles, capabilities, and authorization decisions are never cached. The web client separately shares bounded React Query entries for `ApiInfo`, `AdminEnvironment`, and the lazily loaded accessible-Network list instead of creating page-local global authorities.
 
 `ASSET_STORAGE_ROOT` is required by the API and is the durable byte store for the core Media Library. It must resolve to persistent host storage writable only by the application service account. PostgreSQL remains the asset metadata authority; operational backup and restore must keep the database and this directory in the same recovery set. Uploads are written through a same-directory temporary file, checksum-verified, synchronized, and atomically renamed before metadata is committed. A metadata failure removes the unreferenced object, and permanent deletion commits metadata first so an object-cleanup failure cannot restore a deleted item to the UI; cleanup failures are recorded in protected API logs.
 
@@ -35,17 +31,17 @@ Compose runs the pinned official `valkey/valkey:9.1.1-alpine` image with a 32 Mi
 
 The production stack is designed to remain inside a 1–2 GiB application memory envelope. The launcher selects one canonical resource profile from `tools/resource-profile.mjs`:
 
-- `constrained` targets a 128 MiB Go heap, two API scheduler threads, and a 384 MiB Next.js production heap. Development uses a separate 768 MiB web ceiling because the compiler is resident.
-- `balanced` targets a 256 MiB Go heap and a 768 MiB Next.js production heap. It is intended for larger hosts while keeping the application stack below 2 GiB.
-- Builds run sequentially and use low Go concurrency on constrained machines, but they are not rejected based on a free-memory estimate. Build peaks are not part of the steady-state runtime envelope.
+- `constrained` targets a 384 MiB Next.js production heap. Development uses a separate 768 MiB web ceiling because the compiler is resident.
+- `balanced` targets a 768 MiB Next.js production heap and is intended for larger hosts while keeping the application stack below 2 GiB.
+- Builds run sequentially and are not rejected based on a free-memory estimate. Build peaks are not part of the steady-state runtime envelope.
 
-The API connection URL limits its PostgreSQL pool to eight idle-on-demand connections. Compose PostgreSQL uses 64 MiB shared buffers, bounded per-operation memory, 40 server connections, and limited parallel workers. Valkey has a 32 MiB eviction ceiling, the API tenant resolver holds at most 2,048 local entries, and Next.js keeps a 16 MiB in-memory cache. These are baseline limits, not substitutes for measuring production request concurrency and query latency.
+The API connection URL limits its PostgreSQL pool to eight idle-on-demand connections. Compose PostgreSQL uses 64 MiB shared buffers, bounded per-operation memory, 40 server connections, and limited parallel workers. Next.js keeps bounded in-memory request state. These are baseline limits, not substitutes for measuring production request concurrency and query latency.
 
 During the 2026-08-11 constrained-profile release check, a 30-second, eight-client, single-tenant workload completed 4,351 requests at 145.0 requests per second with zero errors. Overall p50/p95/p99 latency was 43.19/139.42/191.01 ms; individual API p95 latency remained between 59.62 and 80.75 ms. The API pool reached its configured ceiling of eight connections without exceeding it.
 
-The complete stack peaked at 544.9 MiB of private memory during that load: API 54.8 MiB, Next.js 243.3 MiB, Caddy 63.4 MiB, and all PostgreSQL processes 183.4 MiB. After cooldown, three samples stabilized at 373.5, 373.9, and 374.0 MiB; the final sample was API 53.6 MiB, Next.js 97.8 MiB, Caddy 61.7 MiB, and PostgreSQL 160.9 MiB. Build and generation processes are intentionally excluded. Aggregate PostgreSQL working set is not used because its processes share mapped buffers.
+The legacy baseline peaked at 544.9 MiB of private memory with separate API, Next.js, proxy, and PostgreSQL processes. The Node-only runtime removes the duplicate API and proxy processes; a fresh representative Node/PostgreSQL measurement is required before release. Build and generation processes are intentionally excluded.
 
-After exercising both scoped module-management workspaces, a warm conservative sample was 387.1 MiB of private memory: 212.7 MiB for the launcher-owned API, Next.js, and Caddy processes plus 174.3 MiB across all local PostgreSQL processes. This remains well inside the deployment envelope and deliberately over-counts PostgreSQL activity not attributable to one tenant.
+The earlier module-management sample included separate API and proxy processes and is not evidence for the Node-only runtime. Capture a warm Node/PostgreSQL sample after the remaining operations are ported; the complete stack must remain within the 1–2 GiB envelope.
 
 ## Database boundary
 

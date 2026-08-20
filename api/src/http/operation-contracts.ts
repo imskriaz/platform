@@ -91,6 +91,19 @@ export const listActiveLanguagesOperation = Object.freeze({
   path: '/languages',
 } satisfies OperationContract);
 
+export const getAdminEnvironmentOperation = Object.freeze({ operationId: 'getAdminEnvironment', method: 'GET', path: '/admin/environment' } satisfies OperationContract);
+export const getSiteSettingsOperation = Object.freeze({ operationId: 'getSiteSettings', method: 'GET', path: '/admin/site/settings' } satisfies OperationContract);
+export const updateSiteSettingsOperation = Object.freeze({ operationId: 'updateSiteSettings', method: 'PUT', path: '/admin/site/settings' } satisfies OperationContract);
+export const getSitePermalinkSettingsOperation = Object.freeze({ operationId: 'getSitePermalinkSettings', method: 'GET', path: '/admin/site/settings/permalinks' } satisfies OperationContract);
+export const updateSitePermalinkSettingsOperation = Object.freeze({ operationId: 'updateSitePermalinkSettings', method: 'PUT', path: '/admin/site/settings/permalinks' } satisfies OperationContract);
+export const getNetworkSettingsOperation = Object.freeze({ operationId: 'getNetworkSettings', method: 'GET', path: '/admin/network/settings' } satisfies OperationContract);
+export const updateNetworkSettingsOperation = Object.freeze({ operationId: 'updateNetworkSettings', method: 'PUT', path: '/admin/network/settings' } satisfies OperationContract);
+export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
+export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
+export const listAdminPostTypesOperation = Object.freeze({ operationId: 'listAdminPostTypes', method: 'GET', path: '/admin/post-types' } satisfies OperationContract);
+export const listAdminTermsOperation = Object.freeze({ operationId: 'listAdminTerms', method: 'GET', path: '/admin/terms' } satisfies OperationContract);
+export const getPlatformDashboardOperation = Object.freeze({ operationId: 'getPlatformDashboard', method: 'GET', path: '/admin/platform/dashboard' } satisfies OperationContract);
+
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
   requestOtpOperation,
@@ -105,6 +118,18 @@ export const implementedOperationContracts = Object.freeze([
   listFieldGroupsOperation,
   listPostsOperation,
   listActiveLanguagesOperation,
+  getAdminEnvironmentOperation,
+  getSiteSettingsOperation,
+  updateSiteSettingsOperation,
+  getSitePermalinkSettingsOperation,
+  updateSitePermalinkSettingsOperation,
+  getNetworkSettingsOperation,
+  updateNetworkSettingsOperation,
+  listAdminPostsOperation,
+  getAdminPostEditorOptionsOperation,
+  listAdminPostTypesOperation,
+  listAdminTermsOperation,
+  getPlatformDashboardOperation,
 ]);
 
 export function matchImplementedOperation(

@@ -6,6 +6,14 @@ import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
 import { UserDirectoryService } from './users/service.ts';
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from './roles/index.ts';
+import { SettingsRepository, SettingsService } from './settings/index.ts';
+import {
+  DefaultAdminPostService,
+  DefaultAdminTermService,
+  PostgresAdminPostRepository,
+  PostgresAdminTermRepository,
+} from './admin-content/index.ts';
+import { PlatformDashboardService } from './admin-platform/index.ts';
 
 export type PublicRuntime = ReturnType<typeof createPublicRuntime>;
 
@@ -19,15 +27,25 @@ export function publicRuntime(): PublicRuntime {
 function createPublicRuntime() {
   const catalog = compiledPackageCatalog();
   const languages = new ActiveLanguagesService(catalog.languages());
+  const authorization = new RoleAuthorizationService(
+    new RoleCapabilityRegistry(),
+    new PostgreSQLRolePolicyStore(),
+  );
   return Object.freeze({
     users: new UserDirectoryService(),
     networks: new AccessibleNetworksService(),
     fields: new FieldGroupsService(),
     languages,
     posts: new PublicPostService(new PublishedPostRepository(), catalog, languages),
-    authorization: new RoleAuthorizationService(
-      new RoleCapabilityRegistry(),
-      new PostgreSQLRolePolicyStore(),
+    authorization,
+    settings: new SettingsService(new SettingsRepository()),
+    adminPosts: new DefaultAdminPostService(
+      new PostgresAdminPostRepository(),
+      authorization,
+      catalog,
+      languages,
     ),
+    adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization),
+    dashboard: new PlatformDashboardService(),
   });
 }
