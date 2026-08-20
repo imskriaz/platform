@@ -6,7 +6,7 @@ status: target
 
 # Node.js-only monolith migration plan
 
-This document is the sole target authority for completing the Go-to-Node API cutover. The Node.js monolith is implemented for PostgreSQL access, Site resolution, health, readiness, Site information, authentication, public resources, core content reads, settings, administration resources, policy writes, the Platform dashboard, database reporting, and the Platform user directory. The parity checker currently verifies 42 of 80 authoritative OpenAPI operations; the other 38 remain to be ported and are not served by the normal Node runtime. This is a clean cutover plan: the runtime has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy process.
+This document is the sole target authority for completing the Go-to-Node API cutover. The Node.js monolith is implemented for PostgreSQL access, Site resolution, health, readiness, Site information, authentication, public resources, core content reads, settings, administration resources, policy writes, the Platform dashboard, database reporting, and the Platform, Network, and Site user directories and details. The parity checker currently verifies 46 of 80 authoritative OpenAPI operations; the other 34 remain to be ported and are not served by the normal Node runtime. This is a clean cutover plan: the runtime has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy process.
 
 ## Decision
 
