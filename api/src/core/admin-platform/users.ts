@@ -1,0 +1,30 @@
+import type { PlatformUserPage } from '@alumnicommons/api-client';
+import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import type { TenantContext } from '../tenancy/resolver.ts';
+import type { PoolClient } from 'pg';
+
+type Query = { search?: string; status?: 'active' | 'inactive' | 'blocked'; limit: number; offset: number };
+type Actor = { userId: string; platformAdmin?: boolean };
+type Runner = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
+
+export class PlatformUsersForbiddenError extends Error {}
+
+export class PlatformUserDirectoryService {
+  private readonly runTransaction: Runner;
+  constructor(runTransaction: Runner = withTransaction) { this.runTransaction = runTransaction; }
+
+  async list(tenant: TenantContext, actor: Actor, query: Query): Promise<PlatformUserPage> {
+    if (!actor.userId || !actor.platformAdmin) throw new PlatformUsersForbiddenError();
+    if (!Number.isSafeInteger(query.limit) || query.limit < 1 || query.limit > 200 || !Number.isSafeInteger(query.offset) || query.offset < 0) throw new Error('The user query is invalid.');
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, platformAdmin: true }, async (client) => {
+      const search = query.search ?? '';
+      const args = [search, query.status ?? '', query.limit, query.offset];
+      const where = `($1='' OR u.display_name ILIKE '%' || $1 || '%' OR u.email ILIKE '%' || $1 || '%') AND ($2='' OR u.status=$2)`;
+      const count = await client.query<{ total: string }>(`SELECT COUNT(*)::TEXT AS total FROM users u WHERE ${where}`, args);
+      const rows = await client.query<{ id: string; display_name: string; email: string; status: 'active'|'inactive'|'blocked'; platform_admin: boolean; membership_count: string; created_at: string }>(`SELECT u.id::TEXT AS id,u.display_name,u.email,u.status,u.is_platform_admin AS platform_admin,COUNT(m.id)::TEXT AS membership_count,u.created_at::TEXT AS created_at FROM users u LEFT JOIN user_data m ON m.user_id=u.id AND m.record_type='membership' WHERE ${where} GROUP BY u.id ORDER BY u.display_name,u.id LIMIT $3 OFFSET $4`, args);
+      const total = Number(count.rows[0]?.total ?? 0);
+      if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
+      return { items: rows.rows.map((row) => ({ id: row.id, display_name: row.display_name, email: row.email, status: row.status, platform_admin: row.platform_admin, membership_count: Number(row.membership_count), created_at: row.created_at })), page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + rows.rows.length < total } };
+    });
+  }
+}

@@ -29,7 +29,7 @@ type AdminOperation =
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole'
   | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
-  | 'getPlatformDatabaseReport';
+  | 'getPlatformDatabaseReport' | 'listPlatformUsers';
 
 export async function routeAdminOperation(
   operationId: string,
@@ -105,6 +105,8 @@ export async function routeAdminOperation(
       case 'getPlatformDatabaseReport':
         assertNoQuery(request);
         return jsonResponse(await runtime.databaseReport.read(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }));
+      case 'listPlatformUsers':
+        return jsonResponse(await runtime.platformUsers.list(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, platformUserQuery(request)));
       case 'listAdminAssets':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
         return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
@@ -359,6 +361,13 @@ function packageQuery(request: Request): AdminPackageListQuery {
     limit: integerQuery(query, 'limit', 50, 1, 100),
     offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
   } as AdminPackageListQuery;
+}
+
+function platformUserQuery(request: Request) {
+  const query = readKnownQuery(request, ['search', 'status', 'limit', 'offset']);
+  const status = query.get('status') ?? undefined;
+  if (status !== undefined && !['active', 'inactive', 'blocked'].includes(status)) throw new InvalidQueryError('status is invalid.');
+  return { ...(query.has('search') ? { search: query.get('search') ?? '' } : {}), ...(status ? { status: status as 'active' | 'inactive' | 'blocked' } : {}), limit: integerQuery(query, 'limit', 100, 1, 200), offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER) };
 }
 
 async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['content']>>): Promise<Response> {

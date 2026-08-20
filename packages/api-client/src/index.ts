@@ -97,6 +97,7 @@ export type PlatformUser = Schemas['PlatformUser'];
 export type PlatformUserMembership = Schemas['PlatformUserMembership'];
 export type UserSiteAccess = Schemas['UserSiteAccess'];
 export type PlatformUserPage = Schemas['PlatformUserPage'];
+export type PlatformUserListQuery = NonNullable<operations['listPlatformUsers']['parameters']['query']>;
 export type NetworkAdminUserSummary = Schemas['NetworkAdminUserSummary'];
 export type NetworkAdminUser = Schemas['NetworkAdminUser'];
 export type NetworkAdminUserPage = Schemas['NetworkAdminUserPage'];
