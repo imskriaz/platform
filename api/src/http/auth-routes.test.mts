@@ -143,3 +143,37 @@ test('browser handoff routes set and replace host-only HttpOnly cookies', async 
   assert.match(cookies[0] ?? '', /alumnicommons_session=S{43}/u);
   assert.match(cookies[1] ?? '', /alumnicommons_auth_flow=;/u);
 });
+
+test('maps browser flow errors by stable code across bundle boundaries', async () => {
+  const copiedBrowserFlowError = Object.assign(new Error(), {
+    authenticationErrorCode: 'invalid_browser_flow',
+  });
+  const service = {
+    requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
+    verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
+    session: async (): Promise<AuthSession> => ({ authenticated: false }),
+    logout: async (): Promise<void> => undefined,
+    startBrowserFlow: browserServiceMethods.startBrowserFlow,
+    authorizeBrowserFlow: browserServiceMethods.authorizeBrowserFlow,
+    exchangeBrowserFlow: async (): Promise<never> => { throw copiedBrowserFlowError; },
+  };
+  const response = await routeAuthenticationOperation(
+    'exchangeBrowserAuth',
+    new Request('http://127.0.0.1/api/v1/auth/browser/exchange', {
+      method: 'POST',
+      headers: { cookie: 'alumnicommons_auth_flow=signed-flow' },
+      body: JSON.stringify({ code: `17.${'C'.repeat(43)}`, state: 'T'.repeat(43) }),
+    }),
+    tenant,
+    false,
+    service,
+  );
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), {
+    error: {
+      code: 'invalid_browser_flow',
+      message: 'The browser authentication flow is invalid or expired.',
+    },
+  });
+});

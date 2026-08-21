@@ -7,17 +7,7 @@ import type {
 } from '@alumnicommons/api-client';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
-import {
-  InvalidCredentialsError,
-  InvalidBrowserFlowError,
-  BrowserAccessDeniedError,
-  BrowserAuthenticationRequiredError,
-  BrowserFlowThrottledError,
-  OtpDeliveryUnavailableError,
-  OtpRequestLimitedError,
-  OtpRequestThrottledError,
-  TooManyAttemptsError,
-} from '../core/auth/errors.ts';
+import { getAuthenticationErrorCode } from '../core/auth/errors.ts';
 import { BROWSER_FLOW_COOKIE, exactOrigin } from '../core/auth/browser-flow.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
@@ -188,37 +178,38 @@ function authenticationError(error: unknown): Response {
   if (error instanceof InvalidRequestError) {
     return apiError(400, 'invalid_request', 'The request body is invalid.', authHeaders());
   }
-  if (error instanceof OtpRequestThrottledError) {
+  const errorCode = getAuthenticationErrorCode(error);
+  if (errorCode === 'otp_request_throttled') {
     return apiError(429, 'otp_request_throttled', 'Please wait before requesting another sign-in code.', {
       ...authHeaders(),
       'Retry-After': '60',
     });
   }
-  if (error instanceof OtpRequestLimitedError) {
+  if (errorCode === 'otp_request_limited') {
     return apiError(429, 'otp_request_limited', 'Please try requesting a sign-in code again later.', {
       ...authHeaders(),
       'Retry-After': '3600',
     });
   }
-  if (error instanceof InvalidCredentialsError || error instanceof TooManyAttemptsError) {
+  if (errorCode === 'invalid_credentials' || errorCode === 'too_many_attempts') {
     return apiError(401, 'invalid_credentials', 'The email or sign-in code is not valid.', authHeaders());
   }
-  if (error instanceof InvalidBrowserFlowError) {
+  if (errorCode === 'invalid_browser_flow') {
     return apiError(400, 'invalid_browser_flow', 'The browser authentication flow is invalid or expired.', authHeaders());
   }
-  if (error instanceof BrowserAccessDeniedError) {
+  if (errorCode === 'browser_access_denied') {
     return apiError(403, 'browser_access_denied', 'This user cannot access the requested Site.', authHeaders());
   }
-  if (error instanceof BrowserAuthenticationRequiredError) {
+  if (errorCode === 'browser_authentication_required') {
     return apiError(401, 'authentication_required', 'Sign in to continue.', authHeaders());
   }
-  if (error instanceof BrowserFlowThrottledError) {
+  if (errorCode === 'browser_flow_throttled') {
     return apiError(429, 'browser_flow_throttled', 'Please wait a moment, then try again.', {
       ...authHeaders(),
       'Retry-After': '60',
     });
   }
-  if (error instanceof OtpDeliveryUnavailableError) {
+  if (errorCode === 'otp_delivery_unavailable') {
     return apiError(503, 'authentication_unavailable', 'Authentication is temporarily unavailable.', authHeaders());
   }
   console.error('Authentication operation failed.', error);
