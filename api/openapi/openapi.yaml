@@ -30,6 +30,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OtpResult'}
+        '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
@@ -101,6 +102,25 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/AuthSession'}
         '401': {$ref: '#/components/responses/Error'}
+        '400': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /auth/password/verify:
+    post:
+      operationId: verifyPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordVerify'}
+      responses:
+        '200':
+          description: Authenticated session. Mobile clients receive access_token; web clients receive an HttpOnly cookie.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthSession'}
+        '401': {$ref: '#/components/responses/Error'}
+        '400': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /auth/session:
     get:
       operationId: getAuthSession
@@ -1592,23 +1612,35 @@ components:
     OtpRequest:
       type: object
       additionalProperties: false
-      required: [email]
+      required: [identity_type, identity]
       properties:
-        email: {type: string, format: email}
+        identity_type: {type: string, enum: [email, phone]}
+        identity: {type: string, minLength: 1, maxLength: 254}
     OtpResult:
       type: object
-      required: [email, expires_in]
+      required: [identity_type, identity, expires_in]
       properties:
-        email: {type: string, format: email}
+        identity_type: {type: string, enum: [email, phone]}
+        identity: {type: string, minLength: 1, maxLength: 254}
         expires_in: {type: integer}
         dev_code: {type: string, pattern: '^[0-9]{6}$'}
     OtpVerify:
       type: object
       additionalProperties: false
-      required: [email, code, client_type]
+      required: [identity_type, identity, code, client_type]
       properties:
-        email: {type: string, format: email}
+        identity_type: {type: string, enum: [email, phone]}
+        identity: {type: string, minLength: 1, maxLength: 254}
         code: {type: string, pattern: '^[0-9]{6}$'}
+        client_type: {type: string, enum: [web, mobile]}
+    PasswordVerify:
+      type: object
+      additionalProperties: false
+      required: [identity_type, identity, password, client_type]
+      properties:
+        identity_type: {type: string, enum: [email, phone]}
+        identity: {type: string, minLength: 1, maxLength: 254}
+        password: {type: string, minLength: 1, maxLength: 256}
         client_type: {type: string, enum: [web, mobile]}
     BrowserAuthStart:
       type: object

@@ -1,6 +1,11 @@
 'use client';
 
-import { ApiError, useRequestOtp, useVerifyOtp } from '@alumnicommons/api-client';
+import {
+  ApiError,
+  useRequestOtp,
+  useVerifyOtp,
+  useVerifyPassword,
+} from '@alumnicommons/api-client';
 import {
   Button,
   Dialog,
@@ -13,39 +18,69 @@ import {
   Input,
 } from '@alumnicommons/ui';
 import {
-  ArrowRight,
-  Check,
-  KeyRound,
+  Eye,
+  EyeOff,
   LoaderCircle,
   LockKeyhole,
   Mail,
+  Phone,
   RefreshCw,
-  ShieldCheck,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { OtpCodeInput } from './OtpCodeInput';
 
+type IdentityType = 'phone' | 'email';
+type SignInMode = 'otp' | 'password';
+
 export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedIn: () => void }) {
-  const [email, setEmail] = useState('');
+  const [identityType, setIdentityType] = useState<IdentityType>('phone');
+  const [identities, setIdentities] = useState<Record<IdentityType, string>>({ phone: '', email: '' });
+  const [mode, setMode] = useState<SignInMode>('otp');
+  const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [code, setCode] = useState('');
   const [developmentCode, setDevelopmentCode] = useState('');
   const [verificationOpen, setVerificationOpen] = useState(false);
+  const identity = identities[identityType];
+
   const requestOtp = useRequestOtp({
     onSuccess: (result) => {
-      setEmail(result.email);
+      setIdentities((current) => ({ ...current, [result.identity_type]: result.identity }));
       setDevelopmentCode(result.dev_code ?? '');
       setCode(result.dev_code ?? '');
       setVerificationOpen(true);
     },
   });
   const verifyOtp = useVerifyOtp({ onSuccess: onSignedIn });
+  const verifyPassword = useVerifyPassword({ onSuccess: onSignedIn });
+  const busy = requestOtp.isPending || verifyOtp.isPending || verifyPassword.isPending;
 
-  function changeEmail() {
+  function resetErrors() {
+    requestOtp.reset();
+    verifyOtp.reset();
+    verifyPassword.reset();
+  }
+
+  function selectIdentityType(nextType: IdentityType) {
+    if (busy || nextType === identityType) return;
+    setIdentityType(nextType);
+    resetErrors();
+  }
+
+  function selectMode(nextMode: SignInMode) {
+    if (busy) return;
+    setMode(nextMode);
+    setPassword('');
+    setPasswordVisible(false);
+    resetErrors();
+  }
+
+  function closeVerification() {
+    if (verifyOtp.isPending) return;
     setVerificationOpen(false);
     setCode('');
     setDevelopmentCode('');
-    requestOtp.reset();
-    verifyOtp.reset();
+    resetErrors();
   }
 
   function resendCode() {
@@ -53,108 +88,148 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
     setCode('');
     setDevelopmentCode('');
     verifyOtp.reset();
-    requestOtp.mutate(email);
+    requestOtp.mutate({ identity_type: identityType, identity });
+  }
+
+  function selectAlternative(nextType?: IdentityType, nextMode: SignInMode = 'otp') {
+    closeVerification();
+    if (nextType) setIdentityType(nextType);
+    setMode(nextMode);
   }
 
   return (
     <LoginFrame siteName={siteName}>
-      <div className="mb-8">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--teal-700)]">
-          Member sign in
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-[2.15rem]">
-          Welcome back
-        </h1>
-        <p className="mt-3 max-w-md text-[15px] leading-6 text-slate-600">
-          Enter the email connected to your account. We’ll send you a secure one-time code.
-        </p>
+      <h1 className="mb-3 text-2xl font-semibold tracking-tight text-slate-950">Sign in</h1>
+
+      <p className="mb-5 text-sm leading-5 text-slate-600">
+        Use the phone number or email address connected to your account.
+      </p>
+
+      <div className="grid grid-cols-2" aria-label="Sign-in identity">
+        <IdentityTab
+          active={identityType === 'phone'}
+          disabled={busy}
+          icon={<Phone className="size-4" aria-hidden="true" />}
+          label="Phone"
+          onClick={() => selectIdentityType('phone')}
+        />
+        <IdentityTab
+          active={identityType === 'email'}
+          disabled={busy}
+          icon={<Mail className="size-4" aria-hidden="true" />}
+          label="Email"
+          onClick={() => selectIdentityType('email')}
+        />
       </div>
 
       <form
-        className="space-y-5"
+        className="mt-3 space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          requestOtp.mutate(email);
+          if (mode === 'otp') {
+            requestOtp.mutate({ identity_type: identityType, identity });
+          } else {
+            verifyPassword.mutate({ identity_type: identityType, identity, password });
+          }
         }}
       >
-        <label className="block text-sm font-semibold text-slate-800">
-          Email address
-          <span className="relative mt-2 block">
-            <Mail
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400"
-            />
-            <Input
-              autoComplete="email"
-              autoFocus
-              className="h-12 rounded-lg pl-11 text-[15px] sm:h-12"
-              disabled={requestOtp.isPending}
-              inputMode="email"
-              placeholder="you@example.com"
-              required
-              type="email"
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                requestOtp.reset();
-              }}
-            />
-          </span>
-        </label>
+        <IdentityField
+          disabled={busy}
+          identityType={identityType}
+          value={identity}
+          onChange={(value) => {
+            setIdentities((current) => ({ ...current, [identityType]: value }));
+            resetErrors();
+          }}
+        />
 
-        {requestOtp.error && (
-          <AuthAlert>{authErrorMessage(requestOtp.error, 'request')}</AuthAlert>
+        {mode === 'password' && (
+          <div>
+            <label className="block text-sm font-semibold text-slate-800" htmlFor="sign-in-password">
+              Password
+            </label>
+            <span className="relative mt-2 block">
+              <LockKeyhole
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                id="sign-in-password"
+                autoComplete="current-password"
+                className="h-12 rounded-md pl-11 pr-12 text-[15px]"
+                disabled={busy}
+                maxLength={256}
+                required
+                type={passwordVisible ? 'text' : 'password'}
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  verifyPassword.reset();
+                }}
+              />
+              <button
+                aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                type="button"
+                onClick={() => setPasswordVisible((visible) => !visible)}
+              >
+                {passwordVisible
+                  ? <EyeOff className="size-[18px]" aria-hidden="true" />
+                  : <Eye className="size-[18px]" aria-hidden="true" />}
+              </button>
+            </span>
+          </div>
         )}
 
-        <Button className="h-12 w-full rounded-lg text-[15px] shadow-sm sm:h-12" disabled={requestOtp.isPending} type="submit">
-          {requestOtp.isPending ? (
-            <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Sending code…</>
-          ) : (
-            <>Continue with email<ArrowRight className="ml-2 size-4" aria-hidden="true" /></>
-          )}
+        {(requestOtp.error || verifyPassword.error) && (
+          <AuthAlert>
+            {authErrorMessage(requestOtp.error ?? verifyPassword.error, mode === 'otp' ? 'request' : 'password')}
+          </AuthAlert>
+        )}
+
+        <button
+          className="min-h-11 text-sm font-medium text-slate-600 hover:text-[var(--teal-700)] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={busy}
+          type="button"
+          onClick={() => selectMode(mode === 'otp' ? 'password' : 'otp')}
+        >
+          {mode === 'otp' ? 'Use Password Instead' : 'Use OTP Instead'}
+        </button>
+
+        <Button className="h-12 w-full rounded-md text-[15px] shadow-none" disabled={busy} type="submit">
+          {busy ? (
+            <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Please wait…</>
+          ) : mode === 'otp' ? 'Get OTP' : 'Sign in'}
         </Button>
       </form>
 
-      <div className="mt-8 border-t border-slate-200 pt-6">
-        <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <ShieldCheck className="size-[18px] text-[var(--teal-700)]" aria-hidden="true" />
-          Secure, passwordless access
-        </p>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          This code expires after 10 minutes and works only once. Signing in here won’t sign you out anywhere else.
-        </p>
-      </div>
-
-      <Dialog open={verificationOpen} onOpenChange={(open) => !open && changeEmail()}>
+      <Dialog open={verificationOpen} onOpenChange={(open) => !open && closeVerification()}>
         <DialogContent
-          className="max-w-[430px] rounded-xl"
+          className="max-w-[410px] rounded-lg"
           closeDisabled={verifyOtp.isPending}
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
-          <DialogHeader className="px-6 py-5 pr-14">
-            <div className="mb-4 grid size-11 place-items-center rounded-full bg-teal-50 text-[var(--teal-700)]">
-              <KeyRound className="size-5" aria-hidden="true" />
-            </div>
-            <DialogTitle className="text-xl">Check your email</DialogTitle>
-            <DialogDescription className="mt-2 leading-6">
-              Enter the six-digit code sent to <strong className="font-semibold text-slate-800">{email}</strong>.
+          <DialogHeader className="px-5 py-4 pr-14">
+            <DialogTitle className="text-xl">Verify OTP</DialogTitle>
+            <DialogDescription className="mt-2 leading-5">
+              Enter the six-digit code sent to <strong className="font-semibold text-slate-800">{identity}</strong>.
             </DialogDescription>
           </DialogHeader>
 
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              verifyOtp.mutate({ email, code });
+              verifyOtp.mutate({ identity_type: identityType, identity, code });
             }}
           >
-            <DialogBody className="px-6 py-5">
+            <DialogBody className="px-5 py-5">
               {developmentCode && (
-                <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
                   Local test code: <strong>{developmentCode}</strong>
                 </p>
               )}
               <OtpCodeInput
-                autoFocus
+                autoFocus={!developmentCode}
                 disabled={verifyOtp.isPending}
                 value={code}
                 onChange={(value) => {
@@ -162,6 +237,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
                   verifyOtp.reset();
                 }}
               />
+
               {verifyOtp.error && (
                 <div className="mt-4">
                   <AuthAlert>{authErrorMessage(verifyOtp.error, 'verify')}</AuthAlert>
@@ -173,36 +249,44 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
                 </div>
               )}
 
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <div className="mt-4 space-y-1 text-sm">
                 <button
-                  className="inline-flex min-h-11 items-center font-semibold text-[var(--teal-700)] hover:text-[var(--teal-800)] hover:underline disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
-                  disabled={requestOtp.isPending || verifyOtp.isPending}
+                  className="flex min-h-8 items-center font-medium text-[var(--teal-700)] hover:underline disabled:opacity-50"
+                  disabled={busy}
                   type="button"
                   onClick={resendCode}
                 >
                   <RefreshCw className={`mr-2 size-4 ${requestOtp.isPending ? 'animate-spin' : ''}`} aria-hidden="true" />
-                  {requestOtp.isPending ? 'Sending…' : 'Resend code'}
+                  {requestOtp.isPending ? 'Sending…' : `Resend OTP via ${identityType === 'phone' ? 'phone' : 'email'}`}
                 </button>
                 <button
-                  className="min-h-11 font-medium text-slate-600 hover:text-slate-950 hover:underline disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
-                  disabled={requestOtp.isPending || verifyOtp.isPending}
+                  className="block min-h-8 font-medium text-[var(--teal-700)] hover:underline disabled:opacity-50"
+                  disabled={busy}
                   type="button"
-                  onClick={changeEmail}
+                  onClick={() => selectAlternative(identityType === 'phone' ? 'email' : 'phone')}
                 >
-                  Change email
+                  Use {identityType === 'phone' ? 'Email' : 'Phone'} Instead
+                </button>
+                <button
+                  className="block min-h-8 font-medium text-[var(--teal-700)] hover:underline disabled:opacity-50"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => selectAlternative(undefined, 'password')}
+                >
+                  Use Password Instead
                 </button>
               </div>
             </DialogBody>
 
-            <DialogFooter className="px-6 py-4">
+            <DialogFooter className="px-5 py-4">
               <Button
-                className="w-full rounded-lg"
+                className="h-12 w-full rounded-md"
                 disabled={code.length !== 6 || verifyOtp.isPending}
                 type="submit"
               >
                 {verifyOtp.isPending ? (
                   <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Signing in…</>
-                ) : 'Sign in'}
+                ) : 'Submit OTP'}
               </Button>
             </DialogFooter>
           </form>
@@ -212,15 +296,67 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
   );
 }
 
+function IdentityTab({ active, disabled, icon, label, onClick }: {
+  active: boolean;
+  disabled: boolean;
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      aria-pressed={active}
+      className={`flex h-11 items-center justify-center gap-2 border text-sm font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] ${
+        active
+          ? 'border-[var(--teal-700)] bg-[var(--teal-700)] text-white'
+          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+      } first:rounded-l-md last:rounded-r-md`}
+      disabled={disabled}
+      type="button"
+      onClick={onClick}
+    >
+      {icon}{label}
+    </button>
+  );
+}
+
+function IdentityField({ disabled, identityType, value, onChange }: {
+  disabled: boolean;
+  identityType: IdentityType;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const email = identityType === 'email';
+  return (
+    <label className="block text-sm font-semibold text-slate-800">
+      {email ? 'Email address' : 'Phone number'}
+      <span className="relative mt-2 block">
+        {email
+          ? <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          : <Phone className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />}
+        <Input
+          autoComplete={email ? 'email' : 'tel'}
+          className="h-12 rounded-md pl-11 text-[15px]"
+          disabled={disabled}
+          inputMode={email ? 'email' : 'tel'}
+          placeholder={email ? 'you@example.com' : '+880 1XXXXXXXXX'}
+          required
+          type={email ? 'email' : 'tel'}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </span>
+    </label>
+  );
+}
+
 export function LoginLoadingState({ siteName }: { siteName: string }) {
   return (
     <LoginFrame siteName={siteName}>
       <div aria-live="polite" role="status">
-        <div className="grid size-12 place-items-center rounded-full bg-teal-50 text-[var(--teal-700)]">
-          <LoaderCircle className="size-6 animate-spin" aria-hidden="true" />
-        </div>
-        <h1 className="mt-6 text-2xl font-semibold tracking-tight text-slate-950">Opening your destination</h1>
-        <p className="mt-3 text-[15px] leading-6 text-slate-600">Please wait while we finish signing you in.</p>
+        <LoaderCircle className="size-7 animate-spin text-[var(--teal-700)]" aria-hidden="true" />
+        <h1 className="mt-5 text-xl font-semibold text-slate-950">Opening your destination</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Please wait while we finish signing you in.</p>
       </div>
     </LoginFrame>
   );
@@ -234,14 +370,12 @@ export function LoginErrorState({ siteName, error, onRetry, onRestart }: {
 }) {
   return (
     <LoginFrame siteName={siteName}>
-      <div className="grid size-12 place-items-center rounded-full bg-red-50 text-red-700">
-        <LockKeyhole className="size-6" aria-hidden="true" />
-      </div>
-      <h1 className="mt-6 text-2xl font-semibold tracking-tight text-slate-950">We couldn’t sign you in</h1>
+      <LockKeyhole className="size-7 text-red-700" aria-hidden="true" />
+      <h1 className="mt-5 text-xl font-semibold text-slate-950">We couldn’t sign you in</h1>
       <div className="mt-3"><AuthAlert>{error}</AuthAlert></div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Button className="rounded-lg" type="button" onClick={onRetry}>Try again</Button>
-        <Button className="rounded-lg" type="button" variant="outline" onClick={onRestart}>Start again</Button>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <Button className="rounded-md" type="button" onClick={onRetry}>Try again</Button>
+        <Button className="rounded-md" type="button" variant="outline" onClick={onRestart}>Start again</Button>
       </div>
     </LoginFrame>
   );
@@ -249,45 +383,23 @@ export function LoginErrorState({ siteName, error, onRetry, onRestart }: {
 
 function LoginFrame({ siteName, children }: { siteName: string; children: ReactNode }) {
   return (
-    <main className="grid min-h-screen bg-white lg:grid-cols-[minmax(0,1.08fr)_minmax(500px,0.92fr)]">
-      <section className="relative hidden min-h-screen overflow-hidden bg-slate-950 px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-20 xl:py-16">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_15%,rgba(20,184,166,0.28),transparent_34%),radial-gradient(circle_at_82%_78%,rgba(14,116,144,0.2),transparent_38%)]" aria-hidden="true" />
-        <div className="absolute -bottom-36 -right-28 size-[430px] rounded-full border border-white/10" aria-hidden="true" />
-        <div className="absolute -bottom-16 -right-6 size-[250px] rounded-full border border-white/10" aria-hidden="true" />
-
-        <div className="relative flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-xl bg-teal-500 font-semibold text-slate-950 shadow-lg shadow-teal-950/20" aria-hidden="true">
+    <main className="grid min-h-screen bg-white lg:grid-cols-2">
+      <section className="relative hidden min-h-screen bg-neutral-300 lg:block" aria-label={`${siteName} sign-in background`}>
+        <div className="absolute bottom-10 left-10 flex items-center gap-3 text-slate-700">
+          <span className="grid size-10 place-items-center rounded-md bg-slate-800 font-semibold text-white" aria-hidden="true">
             {siteInitial(siteName)}
           </span>
-          <span className="text-lg font-semibold tracking-tight">{siteName}</span>
+          <span className="text-sm font-semibold">{siteName}</span>
         </div>
-
-        <div className="relative max-w-xl pb-10">
-          <div className="mb-6 grid size-12 place-items-center rounded-2xl border border-white/10 bg-white/10 backdrop-blur-sm">
-            <ShieldCheck className="size-6 text-teal-300" aria-hidden="true" />
-          </div>
-          <h2 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-            Your community,<br />one secure step away.
-          </h2>
-          <p className="mt-6 max-w-lg text-base leading-7 text-slate-300">
-            Sign in to reconnect, share updates, and stay close to the people and stories that matter.
-          </p>
-          <div className="mt-9 flex items-center gap-3 text-sm text-slate-300">
-            <span className="grid size-6 place-items-center rounded-full bg-teal-400/15 text-teal-300"><Check className="size-4" aria-hidden="true" /></span>
-            No password to remember
-          </div>
-        </div>
-
-        <p className="relative text-xs text-slate-500">Secure access for {siteName}</p>
       </section>
 
-      <section className="flex min-h-screen items-start justify-center px-5 py-10 sm:px-10 sm:py-12 lg:items-center lg:px-12 lg:py-10 xl:px-20">
-        <div className="w-full max-w-md">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span className="grid size-10 place-items-center rounded-xl bg-[var(--teal-600)] font-semibold text-white" aria-hidden="true">
+      <section className="flex min-h-screen items-start justify-center px-5 py-9 sm:px-10 sm:py-12 lg:items-center lg:px-12 lg:py-10">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <span className="grid size-10 place-items-center rounded-md bg-slate-800 font-semibold text-white" aria-hidden="true">
               {siteInitial(siteName)}
             </span>
-            <span className="font-semibold tracking-tight text-slate-950">{siteName}</span>
+            <span className="font-semibold text-slate-950">{siteName}</span>
           </div>
           {children}
         </div>
@@ -298,27 +410,31 @@ function LoginFrame({ siteName, children }: { siteName: string; children: ReactN
 
 function AuthAlert({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-800" role="alert">
+    <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-800" role="alert">
       {children}
     </p>
   );
 }
 
-function authErrorMessage(error: ApiError, action: 'request' | 'resend' | 'verify'): string {
+function authErrorMessage(
+  error: ApiError | null,
+  action: 'request' | 'resend' | 'verify' | 'password',
+): string {
+  if (!error) return 'We couldn’t sign you in. Please try again.';
   if (error.status === 429) {
-    return action === 'verify'
-      ? 'Too many attempts. Request a new code to continue.'
+    return action === 'verify' || action === 'password'
+      ? 'Too many attempts. Please wait before trying again.'
       : 'Please wait a moment before requesting another code.';
   }
   if (error.code === 'invalid_credentials') {
-    return action === 'verify'
-      ? 'That code is incorrect or has expired. Check the code and try again.'
-      : 'Use the email address connected to your account.';
+    if (action === 'verify') return 'That code is incorrect or has expired. Check the code and try again.';
+    if (action === 'password') return 'The phone or email and password do not match.';
+    return 'Use the phone number or email address connected to your account.';
   }
   if (error.code === 'request_timeout') return 'This is taking longer than expected. Please try again.';
   return action === 'verify'
     ? 'We couldn’t verify that code. Please try again.'
-    : 'We couldn’t send a code right now. Please try again.';
+    : 'We couldn’t complete sign-in right now. Please try again.';
 }
 
 function siteInitial(siteName: string): string {

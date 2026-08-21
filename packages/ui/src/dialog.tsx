@@ -38,6 +38,7 @@ export const DialogContent = React.forwardRef<
       closeDisabled = false,
       onEscapeKeyDown,
       onInteractOutside,
+      style,
       ...props
     },
     ref,
@@ -47,9 +48,10 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed left-1/2 top-1/2 z-[81] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl outline-none',
+          'fixed z-[81] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl outline-none',
           className,
         )}
+        style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)', ...style }}
         onEscapeKeyDown={(event) => {
           if (closeDisabled) event.preventDefault();
           onEscapeKeyDown?.(event);

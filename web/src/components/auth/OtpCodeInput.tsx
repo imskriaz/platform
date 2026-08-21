@@ -66,7 +66,7 @@ export function OtpCodeInput({ value, disabled = false, autoFocus = false, onCha
             key={index}
             ref={(element) => { inputs.current[index] = element; }}
             aria-label={`Digit ${index + 1} of ${CODE_LENGTH}`}
-            autoComplete={index === 0 ? 'one-time-code' : 'off'}
+            autoComplete={index === 0 && !value ? 'one-time-code' : 'off'}
             className="h-12 min-w-0 rounded-lg border border-slate-300 bg-white text-center text-xl font-semibold text-slate-950 caret-[var(--teal-600)] transition-colors focus:border-[var(--teal-600)] focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60 sm:h-14"
             disabled={disabled}
             inputMode="numeric"

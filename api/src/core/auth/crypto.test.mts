@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { generateOtp, generateToken, hashOtp, hashesMatch, validOpaqueValue } from './crypto.ts';
-import { normalizeEmail, validEmail } from './validation.ts';
+import {
+  generateOtp,
+  generateToken,
+  hashOtp,
+  hashesMatch,
+  hashPassword,
+  validOpaqueValue,
+  verifyPassword,
+} from './crypto.ts';
+import { normalizeEmail, normalizePhone, validEmail, validPhone } from './validation.ts';
 
 test('generates bounded OTP and session credentials', () => {
   assert.match(generateOtp(), /^\d{6}$/u);
@@ -23,5 +31,35 @@ test('normalizes and bounds email credentials', () => {
   assert.equal(validEmail('member+mobile@example.com'), true);
   for (const value of ['', 'missing-at.example.com', '@example.com', 'member@', 'a@@b.test', 'a\u0000@b.test']) {
     assert.equal(validEmail(value), false);
+  }
+});
+
+test('normalizes phone credentials to canonical E.164 format', () => {
+  assert.equal(normalizePhone(' +880 (1700) 000-101 '), '+8801700000101');
+  assert.equal(validPhone('+8801700000101'), true);
+  for (const value of ['', '01700000101', '+0123', '+880-1700-000101', '+8801700000101x']) {
+    assert.equal(validPhone(value), false);
+  }
+});
+
+test('hashes and verifies passwords with the canonical scrypt format', async () => {
+  const salt = Buffer.from('000102030405060708090a0b0c0d0e0f', 'hex');
+  const encoded = await hashPassword('Welcome123!', salt);
+
+  assert.match(encoded, /^scrypt\$16384\$8\$1\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/u);
+  assert.equal(encoded.includes('Welcome123!'), false);
+  assert.equal(await verifyPassword('Welcome123!', encoded), true);
+  assert.equal(await verifyPassword('WrongPassword!', encoded), false);
+});
+
+test('rejects malformed and unsupported password hashes', async () => {
+  for (const encoded of [
+    '',
+    'argon2$16384$8$1$AAECAwQFBgcICQoLDA0ODw$digest',
+    'scrypt$32768$8$1$AAECAwQFBgcICQoLDA0ODw$digest',
+    'scrypt$16384$8$1$short$digest',
+    'scrypt$16384$8$1$AAECAwQFBgcICQoLDA0ODw$digest$extra',
+  ]) {
+    assert.equal(await verifyPassword('Welcome123!', encoded), false);
   }
 });

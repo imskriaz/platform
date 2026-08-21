@@ -58,7 +58,7 @@ The Node implementation must match every OpenAPI operation and the current secur
 - bounded pagination, revision checks, idempotency, and conflict behavior;
 - canonical Site resolution, URL aliases, path-prefix handling, and effective request scheme;
 - Secure, HttpOnly, SameSite browser cookies and Bearer sessions for mobile clients;
-- OTP expiry, attempt limits, atomic consumption, and browser authorization-code handoff;
+- phone and email OTP expiry, attempt limits, atomic consumption, password lockout, and browser authorization-code handoff;
 - Platform, Network, and Site authorization with server-resolved tenant and session context;
 - forced RLS, transaction-local tenant and user context, and one PostgreSQL connection per protected transaction;
 - bounded request bodies, upload streaming, asset lifecycle, cache invalidation, timeouts, graceful shutdown, and dependency-failure behavior.

@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verifyPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/session": {
         parameters: {
             query?: never;
@@ -1059,19 +1075,30 @@ export interface components {
             network_member: boolean;
         };
         OtpRequest: {
-            /** Format: email */
-            email: string;
+            /** @enum {string} */
+            identity_type: "email" | "phone";
+            identity: string;
         };
         OtpResult: {
-            /** Format: email */
-            email: string;
+            /** @enum {string} */
+            identity_type: "email" | "phone";
+            identity: string;
             expires_in: number;
             dev_code?: string;
         };
         OtpVerify: {
-            /** Format: email */
-            email: string;
+            /** @enum {string} */
+            identity_type: "email" | "phone";
+            identity: string;
             code: string;
+            /** @enum {string} */
+            client_type: "web" | "mobile";
+        };
+        PasswordVerify: {
+            /** @enum {string} */
+            identity_type: "email" | "phone";
+            identity: string;
+            password: string;
             /** @enum {string} */
             client_type: "web" | "mobile";
         };
@@ -2276,6 +2303,7 @@ export interface operations {
                     "application/json": components["schemas"]["OtpResult"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             429: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -2385,7 +2413,36 @@ export interface operations {
                     "application/json": components["schemas"]["AuthSession"];
                 };
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    verifyPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordVerify"];
+            };
+        };
+        responses: {
+            /** @description Authenticated session. Mobile clients receive access_token; web clients receive an HttpOnly cookie. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAuthSession: {

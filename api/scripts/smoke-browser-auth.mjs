@@ -12,12 +12,12 @@ const sourceOrigin = `http://${sourceAuthority}`;
 const targetOrigin = `http://${targetAuthority}`;
 
 const otp = await jsonRequest(sourceAuthority, '/api/v1/auth/otp/request', {
-  body: { email },
+  body: { identity_type: 'email', identity: email },
 });
 if (!otp.body.dev_code) throw new Error('Development OTP response omitted dev_code.');
 
 const verified = await jsonRequest(sourceAuthority, '/api/v1/auth/otp/verify', {
-  body: { email, code: otp.body.dev_code, client_type: 'web' },
+  body: { identity_type: 'email', identity: email, code: otp.body.dev_code, client_type: 'web' },
 });
 if (!verified.body.authenticated) throw new Error('Source Site sign-in failed.');
 const sourceSession = responseCookie(verified.response, 'alumnicommons_session');

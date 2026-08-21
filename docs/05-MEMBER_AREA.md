@@ -8,9 +8,9 @@ status: target
 
 ## Implemented foundation
 
-The current web surface supports passwordless login, the authenticated home, a user directory, and posts. These features use the same OpenAPI contract intended for mobile clients.
+The current web surface supports phone or email sign-in with either a one-time code or a password, the authenticated home, a user directory, and posts. The login page keeps these four paths behind two compact choices so only the fields needed for the selected path are visible. These features use the same OpenAPI contract intended for mobile clients.
 
-Authentication begins with a generic `otp` challenge. Successful verification creates a new `user_session` rather than replacing another device session. Browser clients receive a Secure, host-only, HttpOnly, SameSite cookie; mobile clients receive the same opaque session token for secure device storage and send it as a Bearer token.
+One-time-code authentication uses a generic `otp` challenge, while password authentication verifies the hash and durable lockout state owned by `users`. Either successful method creates a new `user_session` rather than replacing another device session. Browser clients receive a Secure, host-only, HttpOnly, SameSite cookie; mobile clients receive the same opaque session token for secure device storage and send it as a Bearer token.
 
 Because unrelated Site domains cannot share cookies, a target Site creates signed state and a PKCE verifier locally, the authenticated source Site confirms destination access and issues a target-scoped authorization code through `otp`, and the target consumes it once before minting its own cookie session. Every visible step remains on a participating Site `/login` route; the Platform URL is not part of login. The flow never moves an existing session token between domains.
 

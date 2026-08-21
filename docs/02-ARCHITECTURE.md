@@ -23,7 +23,7 @@ The same direct Node.js application path is authoritative for development and pr
 ## Core boundaries
 
 - `tenancy`: network and site resolution
-- `auth`: OTP authentication and independently revocable sessions
+- `auth`: phone and email OTP or password authentication with independently revocable sessions
 - `users`: user identity and user data
 - `fields`: shared schema definitions and validation primitives
 - `post`: posts, pages, blocks, taxonomy, and assets

@@ -11,6 +11,13 @@ export type VerificationState = {
   maxAttempts: number;
 };
 
+export type PasswordState = {
+  user: AuthUser;
+  passwordHash: string;
+  failedAttempts: number;
+  lockedUntil?: Date;
+};
+
 export type SessionState = {
   user: AuthUser;
   expiresAt: Date;
@@ -33,6 +40,12 @@ type UserRow = {
   platform_admin: boolean;
   network_role: string;
   network_member: boolean;
+};
+
+type PasswordRow = UserRow & {
+  password_hash: string;
+  failed_password_attempts: number;
+  password_locked_until: Date | null;
 };
 
 type VerificationRow = UserRow & {
@@ -58,11 +71,15 @@ type BrowserHandoffRow = {
 };
 
 export class AuthenticationRepository {
-  async userByEmail(
+  async userByIdentity(
     client: PoolClient,
     tenant: TenantContext,
-    email: string,
+    identityType: 'email' | 'phone',
+    identity: string,
   ): Promise<AuthUser | undefined> {
+    const identityCondition = identityType === 'email'
+      ? 'LOWER(users.email) = LOWER($1)'
+      : 'users.phone = $1';
     const result = await client.query<UserRow>(`
       SELECT users.id::TEXT AS id,
              users.email,
@@ -76,11 +93,11 @@ export class AuthenticationRepository {
        AND membership.network_id = $2::BIGINT
        AND membership.record_type = 'membership'
        AND membership.status = 'active'
-      WHERE LOWER(users.email) = LOWER($1)
+      WHERE ${identityCondition}
         AND users.status = 'active'
         AND (users.is_platform_admin OR membership.id IS NOT NULL)
       LIMIT 1
-    `, [email, tenant.network_id]);
+    `, [identity, tenant.network_id]);
     return result.rows[0] ? userFromRow(result.rows[0]) : undefined;
   }
 
@@ -88,34 +105,36 @@ export class AuthenticationRepository {
     client: PoolClient,
     tenant: TenantContext,
     recipient: string,
+    channel: 'email' | 'sms',
+    userId: string | undefined,
     codeHash: string,
     expiresAt: Date,
   ): Promise<'stored' | 'throttled' | 'limited'> {
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
-      challengeLockKey(tenant, recipient),
+      challengeLockKey(tenant, recipient, 'login', channel),
     ]);
     await client.query(`
       DELETE FROM otp
       WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-        AND purpose = 'login' AND channel_type = 'email'
+        AND purpose = 'login' AND channel_type = $4
         AND LOWER(recipient) = LOWER($3)
         AND created_at <= NOW() - INTERVAL '1 hour'
-    `, [tenant.network_id, tenant.site_id, recipient]);
+    `, [tenant.network_id, tenant.site_id, recipient, channel]);
 
     const activity = await client.query<{ throttled: boolean; recent_requests: string }>(`
       SELECT EXISTS (
                SELECT 1 FROM otp
                WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-                 AND purpose = 'login' AND channel_type = 'email'
+                 AND purpose = 'login' AND channel_type = $4
                  AND LOWER(recipient) = LOWER($3)
                  AND created_at > NOW() - INTERVAL '1 minute'
              ) AS throttled,
              COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '1 hour')::TEXT AS recent_requests
       FROM otp
       WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-        AND purpose = 'login' AND channel_type = 'email'
+        AND purpose = 'login' AND channel_type = $4
         AND LOWER(recipient) = LOWER($3)
-    `, [tenant.network_id, tenant.site_id, recipient]);
+    `, [tenant.network_id, tenant.site_id, recipient, channel]);
     const state = activity.rows[0];
     if (state?.throttled) return 'throttled';
     if (Number(state?.recent_requests ?? 0) >= 5) return 'limited';
@@ -123,23 +142,28 @@ export class AuthenticationRepository {
     await client.query(`
       UPDATE otp SET consumed_at = NOW()
       WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-        AND purpose = 'login' AND channel_type = 'email'
+        AND purpose = 'login' AND channel_type = $4
         AND LOWER(recipient) = LOWER($3) AND consumed_at IS NULL
-    `, [tenant.network_id, tenant.site_id, recipient]);
+    `, [tenant.network_id, tenant.site_id, recipient, channel]);
     await client.query(`
       INSERT INTO otp (
-        network_id, site_id, purpose, channel_type, recipient, code_hash,
+        network_id, site_id, purpose, channel_type, recipient, user_id, code_hash,
         max_attempts, expires_at
-      ) VALUES ($1::BIGINT, $2::BIGINT, 'login', 'email', $3, $4, 5, $5)
-    `, [tenant.network_id, tenant.site_id, recipient, codeHash, expiresAt]);
+      ) VALUES ($1::BIGINT, $2::BIGINT, 'login', $4, $3, $5::BIGINT, $6, 5, $7)
+    `, [tenant.network_id, tenant.site_id, recipient, channel, userId ?? null, codeHash, expiresAt]);
     return 'stored';
   }
 
   async verificationState(
     client: PoolClient,
     tenant: TenantContext,
-    email: string,
+    identityType: 'email' | 'phone',
+    identity: string,
+    channel: 'email' | 'sms',
   ): Promise<VerificationState | undefined> {
+    const identityCondition = identityType === 'email'
+      ? 'LOWER(users.email) = LOWER($1)'
+      : 'users.phone = $1';
     const result = await client.query<VerificationRow>(`
       SELECT users.id::TEXT AS id,
              users.email,
@@ -159,20 +183,21 @@ export class AuthenticationRepository {
        AND membership.record_type = 'membership'
        AND membership.status = 'active'
       JOIN LATERAL (
-        SELECT id, code_hash, expires_at, attempts, max_attempts
+        SELECT id, user_id, code_hash, expires_at, attempts, max_attempts
         FROM otp
         WHERE network_id = $2::BIGINT AND site_id = $3::BIGINT
-          AND purpose = 'login' AND channel_type = 'email'
+          AND purpose = 'login' AND channel_type = $4
           AND LOWER(recipient) = LOWER($1) AND consumed_at IS NULL
         ORDER BY id DESC
         LIMIT 1
         FOR UPDATE
       ) AS challenge ON TRUE
-      WHERE LOWER(users.email) = LOWER($1)
+      WHERE ${identityCondition}
+        AND challenge.user_id = users.id
         AND users.status = 'active'
         AND (users.is_platform_admin OR membership.id IS NOT NULL)
       LIMIT 1
-    `, [email, tenant.network_id, tenant.site_id]);
+    `, [identity, tenant.network_id, tenant.site_id, channel]);
     const row = result.rows[0];
     return row ? {
       user: userFromRow(row),
@@ -198,12 +223,16 @@ export class AuthenticationRepository {
     tokenHash: string,
     clientType: 'mobile' | 'web',
     expiresAt: Date,
+    verifiedIdentityType?: 'email' | 'phone',
   ): Promise<void> {
     await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
-    await client.query(`
-      UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW())
-      WHERE id = $1::BIGINT
-    `, [userId]);
+    if (verifiedIdentityType) {
+      const verifiedColumn = verifiedIdentityType === 'email' ? 'email_verified_at' : 'phone_verified_at';
+      await client.query(`
+        UPDATE users SET ${verifiedColumn} = COALESCE(${verifiedColumn}, NOW())
+        WHERE id = $1::BIGINT
+      `, [userId]);
+    }
     await client.query(`
       DELETE FROM user_session
       WHERE user_id = $1::BIGINT AND (revoked_at IS NOT NULL OR expires_at <= NOW())
@@ -212,6 +241,88 @@ export class AuthenticationRepository {
       INSERT INTO user_session (user_id, token_hash, client_type, expires_at)
       VALUES ($1::BIGINT, $2, $3, $4)
     `, [userId, tokenHash, clientType, expiresAt]);
+  }
+
+  async passwordState(
+    client: PoolClient,
+    tenant: TenantContext,
+    identityType: 'email' | 'phone',
+    identity: string,
+  ): Promise<PasswordState | undefined> {
+    const identityCondition = identityType === 'email'
+      ? 'LOWER(users.email) = LOWER($1)'
+      : 'users.phone = $1';
+    const resolved = await client.query<{ id: string }>(`
+      SELECT users.id::TEXT AS id
+      FROM users
+      LEFT JOIN user_data AS membership
+        ON membership.membership_user_id = users.id
+       AND membership.network_id = $2::BIGINT
+       AND membership.record_type = 'membership'
+       AND membership.status = 'active'
+      WHERE ${identityCondition}
+        AND users.status = 'active'
+        AND users.password_hash IS NOT NULL
+        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+      LIMIT 1
+    `, [identity, tenant.network_id]);
+    const userId = resolved.rows[0]?.id;
+    if (!userId) return undefined;
+
+    // The server-resolved identity becomes the narrow RLS authority before
+    // password failure state is locked or changed.
+    await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+    const result = await client.query<PasswordRow>(`
+      SELECT users.id::TEXT AS id,
+             users.email,
+             users.display_name,
+             users.is_platform_admin AS platform_admin,
+             COALESCE(membership.role, '') AS network_role,
+             membership.id IS NOT NULL AS network_member,
+             users.password_hash,
+             users.failed_password_attempts,
+             users.password_locked_until
+      FROM users
+      LEFT JOIN user_data AS membership
+        ON membership.membership_user_id = users.id
+       AND membership.network_id = $2::BIGINT
+       AND membership.record_type = 'membership'
+       AND membership.status = 'active'
+      WHERE users.id = $1::BIGINT
+        AND users.status = 'active'
+        AND users.password_hash IS NOT NULL
+        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+      LIMIT 1
+      FOR UPDATE OF users
+    `, [userId, tenant.network_id]);
+    const row = result.rows[0];
+    return row ? {
+      user: userFromRow(row),
+      passwordHash: row.password_hash,
+      failedAttempts: row.failed_password_attempts,
+      ...(row.password_locked_until ? { lockedUntil: row.password_locked_until } : {}),
+    } : undefined;
+  }
+
+  async recordPasswordFailure(client: PoolClient, userId: string): Promise<void> {
+    await client.query(`
+      UPDATE users
+      SET failed_password_attempts = LEAST(failed_password_attempts + 1, 32767),
+          password_locked_until = CASE
+            WHEN failed_password_attempts >= 4 THEN NOW() + INTERVAL '15 minutes'
+            ELSE password_locked_until
+          END
+      WHERE id = $1::BIGINT
+    `, [userId]);
+  }
+
+  async clearPasswordFailures(client: PoolClient, userId: string): Promise<void> {
+    await client.query(`
+      UPDATE users
+      SET failed_password_attempts = 0, password_locked_until = NULL
+      WHERE id = $1::BIGINT
+        AND (failed_password_attempts <> 0 OR password_locked_until IS NOT NULL)
+    `, [userId]);
   }
 
   async sessionByHash(

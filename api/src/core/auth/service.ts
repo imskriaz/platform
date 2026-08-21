@@ -5,7 +5,9 @@ import type {
   BrowserAuthExchangeInput,
   BrowserAuthStartInput,
   OtpResult,
+  OtpRequestInput,
   OtpVerifyInput,
+  PasswordVerifyInput,
 } from '@alumnicommons/api-client';
 import { withTransaction } from '../../database/pool.ts';
 import { tenantResolver, type TenantContext } from '../tenancy/resolver.ts';
@@ -19,7 +21,15 @@ import {
   type BrowserStart,
   type ResolveTenantURL,
 } from './browser-service.ts';
-import { generateOtp, generateToken, hashOtp, hashesMatch, hashToken, validOpaqueValue } from './crypto.ts';
+import {
+  generateOtp,
+  generateToken,
+  hashOtp,
+  hashesMatch,
+  hashToken,
+  validOpaqueValue,
+  verifyPassword as verifyPasswordHash,
+} from './crypto.ts';
 import {
   InvalidCredentialsError,
   OtpDeliveryUnavailableError,
@@ -28,10 +38,11 @@ import {
   TooManyAttemptsError,
 } from './errors.ts';
 import { AuthenticationRepository } from './repository.ts';
-import { normalizeEmail, validEmail } from './validation.ts';
+import { normalizeIdentity, validIdentity } from './validation.ts';
 
 const OTP_TTL_MS = 10 * 60_000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60_000;
+const DUMMY_PASSWORD_HASH = 'scrypt$16384$8$1$AAECAwQFBgcICQoLDA0ODw$ZWTuDY0OIBMSszmD8PALOfnBcGgn1awiHOcymCK_MU4';
 
 export type AuthenticationServiceContract = Pick<
   AuthenticationService,
@@ -42,6 +53,7 @@ export type AuthenticationServiceContract = Pick<
   | 'session'
   | 'startBrowserFlow'
   | 'verifyOtp'
+  | 'verifyPassword'
 >;
 
 export class AuthenticationService {
@@ -68,42 +80,45 @@ export class AuthenticationService {
     }
   }
 
-  async requestOtp(tenant: TenantContext, rawEmail: string): Promise<OtpResult> {
-    const email = normalizeEmail(rawEmail);
-    if (!validEmail(email)) throw new InvalidCredentialsError();
+  async requestOtp(tenant: TenantContext, input: OtpRequestInput): Promise<OtpResult> {
+    const identity = normalizeIdentity(input.identity_type, input.identity);
+    if (!validIdentity(input.identity_type, identity)) throw new InvalidCredentialsError();
     if (!this.devEcho) throw new OtpDeliveryUnavailableError();
 
+    const channel = otpChannel(input.identity_type);
+
     const code = generateOtp();
-    const stored = await withTransaction(
+    await withTransaction(
       authenticationContext(tenant),
       async (client) => {
-        const user = await this.repository.userByEmail(client, tenant, email);
-        if (!user) return false;
+        const user = await this.repository.userByIdentity(client, tenant, input.identity_type, identity);
         const result = await this.repository.storeOtp(
           client,
           tenant,
-          email,
+          identity,
+          channel,
+          user?.id,
           hashOtp(code, this.otpPepper),
           new Date(Date.now() + OTP_TTL_MS),
         );
         if (result === 'throttled') throw new OtpRequestThrottledError();
         if (result === 'limited') throw new OtpRequestLimitedError();
-        return true;
       },
     );
 
     return {
-      email,
+      identity_type: input.identity_type,
+      identity,
       expires_in: OTP_TTL_MS / 1_000,
-      ...(stored ? { dev_code: code } : {}),
+      dev_code: code,
     };
   }
 
   async verifyOtp(tenant: TenantContext, input: OtpVerifyInput): Promise<AuthSession> {
-    const email = normalizeEmail(input.email);
+    const identity = normalizeIdentity(input.identity_type, input.identity);
     const code = input.code.trim();
     if (
-      !validEmail(email)
+      !validIdentity(input.identity_type, identity)
       || !/^\d{6}$/u.test(code)
       || !['mobile', 'web'].includes(input.client_type)
     ) {
@@ -113,7 +128,13 @@ export class AuthenticationService {
     const result = await withTransaction(
       authenticationContext(tenant),
       async (client) => {
-        const state = await this.repository.verificationState(client, tenant, email);
+        const state = await this.repository.verificationState(
+          client,
+          tenant,
+          input.identity_type,
+          identity,
+          otpChannel(input.identity_type),
+        );
         if (!state) throw new InvalidCredentialsError();
         if (state.attempts >= state.maxAttempts) throw new TooManyAttemptsError();
 
@@ -133,12 +154,58 @@ export class AuthenticationService {
           hashToken(token),
           input.client_type,
           expiresAt,
+          input.identity_type,
         );
         return { authenticated: true as const, token, expiresAt, user: state.user };
       },
     );
     if (!result.authenticated) throw new InvalidCredentialsError();
 
+    return {
+      authenticated: true,
+      access_token: result.token,
+      user: result.user,
+      expires_at: result.expiresAt.toISOString(),
+    };
+  }
+
+  async verifyPassword(tenant: TenantContext, input: PasswordVerifyInput): Promise<AuthSession> {
+    const identity = normalizeIdentity(input.identity_type, input.identity);
+    const password = input.password;
+    if (
+      !validIdentity(input.identity_type, identity)
+      || typeof password !== 'string'
+      || password.length === 0
+      || Buffer.byteLength(password, 'utf8') > 1024
+      || !['mobile', 'web'].includes(input.client_type)
+    ) throw new InvalidCredentialsError();
+
+    const result = await withTransaction(authenticationContext(tenant), async (client) => {
+      const state = await this.repository.passwordState(client, tenant, input.identity_type, identity);
+      const passwordHash = state?.passwordHash ?? DUMMY_PASSWORD_HASH;
+      const valid = await verifyPasswordHash(password, passwordHash);
+      if (!state) return { authenticated: false as const };
+      if (state.lockedUntil && state.lockedUntil.getTime() > Date.now()) {
+        return { authenticated: false as const };
+      }
+      if (!valid) {
+        await this.repository.recordPasswordFailure(client, state.user.id);
+        return { authenticated: false as const };
+      }
+
+      await this.repository.clearPasswordFailures(client, state.user.id);
+      const token = generateToken();
+      const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+      await this.repository.createSession(
+        client,
+        state.user.id,
+        hashToken(token),
+        input.client_type,
+        expiresAt,
+      );
+      return { authenticated: true as const, token, expiresAt, user: state.user };
+    });
+    if (!result.authenticated) throw new InvalidCredentialsError();
     return {
       authenticated: true,
       access_token: result.token,
@@ -215,6 +282,10 @@ export class AuthenticationService {
       otpPepper: this.otpPepper,
     };
   }
+}
+
+function otpChannel(identityType: 'email' | 'phone'): 'email' | 'sms' {
+  return identityType === 'email' ? 'email' : 'sms';
 }
 
 function authenticationContext(tenant: TenantContext) {

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AuthSession, OtpResult } from '@alumnicommons/api-client';
+import type {
+  AuthSession,
+  OtpRequestInput,
+  OtpResult,
+  PasswordVerifyInput,
+} from '@alumnicommons/api-client';
 import { routeAuthenticationOperation } from './auth-routes.ts';
 
 const tenant = {
@@ -30,25 +35,43 @@ const browserServiceMethods = {
   exchangeBrowserFlow: async (): Promise<never> => { throw new Error('Unexpected browser flow.'); },
 };
 
-test('web OTP verification sets an HttpOnly session cookie and omits the token body field', async () => {
-  const session: AuthSession = {
+const authenticationServiceMethods = {
+  ...browserServiceMethods,
+  requestOtp: async (): Promise<OtpResult> => ({
+    identity_type: 'email',
+    identity: 'admin@example.com',
+    expires_in: 600,
+  }),
+  verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
+  verifyPassword: async (): Promise<AuthSession> => ({ authenticated: false }),
+  session: async (): Promise<AuthSession> => ({ authenticated: false }),
+  logout: async (): Promise<void> => undefined,
+};
+
+function authenticatedSession(): AuthSession {
+  return {
     authenticated: true,
     access_token: 'A'.repeat(43),
     user,
     expires_at: new Date(Date.now() + 60_000).toISOString(),
   };
+}
+
+test('web OTP verification sets an HttpOnly session cookie and omits the token body field', async () => {
   const service = {
-    ...browserServiceMethods,
-    requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
-    verifyOtp: async (): Promise<AuthSession> => session,
-    session: async (): Promise<AuthSession> => ({ authenticated: false }),
-    logout: async (): Promise<void> => undefined,
+    ...authenticationServiceMethods,
+    verifyOtp: async (): Promise<AuthSession> => authenticatedSession(),
   };
   const response = await routeAuthenticationOperation(
     'verifyOtp',
     new Request('http://127.0.0.1/api/v1/auth/otp/verify', {
       method: 'POST',
-      body: JSON.stringify({ email: 'admin@example.com', code: '123456', client_type: 'web' }),
+      body: JSON.stringify({
+        identity_type: 'phone',
+        identity: '+8801700000101',
+        code: '123456',
+        client_type: 'web',
+      }),
     }),
     tenant,
     false,
@@ -62,23 +85,99 @@ test('web OTP verification sets an HttpOnly session cookie and omits the token b
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
-test('authentication routes reject unknown JSON fields and clear sessions on logout', async () => {
+test('OTP requests preserve email and phone identity contracts', async () => {
+  const received: OtpRequestInput[] = [];
   const service = {
-    ...browserServiceMethods,
-    requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
-    verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
-    session: async (): Promise<AuthSession> => ({ authenticated: false }),
-    logout: async (): Promise<void> => undefined,
+    ...authenticationServiceMethods,
+    requestOtp: async (_tenant: typeof tenant, input: OtpRequestInput): Promise<OtpResult> => {
+      received.push(input);
+      return { ...input, expires_in: 600 };
+    },
   };
+
+  for (const input of [
+    { identity_type: 'email' as const, identity: 'admin@example.com' },
+    { identity_type: 'phone' as const, identity: '+8801700000101' },
+  ]) {
+    const response = await routeAuthenticationOperation(
+      'requestOtp',
+      new Request('http://127.0.0.1/api/v1/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+      tenant,
+      false,
+      service,
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ...input, expires_in: 600 });
+  }
+
+  assert.deepEqual(received, [
+    { identity_type: 'email', identity: 'admin@example.com' },
+    { identity_type: 'phone', identity: '+8801700000101' },
+  ]);
+});
+
+test('password verification accepts email and phone identities for web and mobile clients', async () => {
+  const received: PasswordVerifyInput[] = [];
+  const service = {
+    ...authenticationServiceMethods,
+    verifyPassword: async (_tenant: typeof tenant, input: PasswordVerifyInput): Promise<AuthSession> => {
+      received.push(input);
+      return authenticatedSession();
+    },
+  };
+  const requests: PasswordVerifyInput[] = [
+    {
+      identity_type: 'email',
+      identity: 'admin@example.com',
+      password: 'Welcome123!',
+      client_type: 'web',
+    },
+    {
+      identity_type: 'phone',
+      identity: '+8801700000101',
+      password: 'Welcome123!',
+      client_type: 'mobile',
+    },
+  ];
+
+  for (const input of requests) {
+    const response = await routeAuthenticationOperation(
+      'verifyPassword',
+      new Request('http://127.0.0.1/api/v1/auth/password/verify', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+      tenant,
+      false,
+      service,
+    );
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    if (input.client_type === 'web') {
+      assert.equal(body.access_token, undefined);
+      assert.match(response.headers.get('set-cookie') ?? '', /alumnicommons_session=A{43}/u);
+    } else {
+      assert.equal(body.access_token, 'A'.repeat(43));
+      assert.equal(response.headers.get('set-cookie'), null);
+    }
+  }
+
+  assert.deepEqual(received, requests);
+});
+
+test('authentication routes reject unknown JSON fields and clear sessions on logout', async () => {
   const invalid = await routeAuthenticationOperation(
     'requestOtp',
     new Request('http://127.0.0.1/api/v1/auth/otp/request', {
       method: 'POST',
-      body: JSON.stringify({ email: 'admin@example.com', extra: true }),
+      body: JSON.stringify({ identity_type: 'email', identity: 'admin@example.com', extra: true }),
     }),
     tenant,
     false,
-    service,
+    authenticationServiceMethods,
   );
   assert.equal(invalid.status, 400);
 
@@ -90,7 +189,7 @@ test('authentication routes reject unknown JSON fields and clear sessions on log
     }),
     tenant,
     false,
-    service,
+    authenticationServiceMethods,
   );
   assert.equal(logout.status, 204);
   assert.match(logout.headers.get('set-cookie') ?? '', /Max-Age=0/u);
@@ -98,16 +197,12 @@ test('authentication routes reject unknown JSON fields and clear sessions on log
 
 test('browser handoff routes set and replace host-only HttpOnly cookies', async () => {
   const service = {
-    requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
-    verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
-    session: async (): Promise<AuthSession> => ({ authenticated: false }),
-    logout: async (): Promise<void> => undefined,
+    ...authenticationServiceMethods,
     startBrowserFlow: async () => ({
       result: { authenticated: false, authorization_url: 'http://my.ateb.localhost:3000/login' },
       flowCookie: 'signed-flow',
       expiresAt: new Date(Date.now() + 300_000),
     }),
-    authorizeBrowserFlow: browserServiceMethods.authorizeBrowserFlow,
     exchangeBrowserFlow: async () => ({
       result: { return_path: '/admin' },
       sessionToken: 'S'.repeat(43),
@@ -149,12 +244,7 @@ test('maps browser flow errors by stable code across bundle boundaries', async (
     authenticationErrorCode: 'invalid_browser_flow',
   });
   const service = {
-    requestOtp: async (): Promise<OtpResult> => ({ email: 'admin@example.com', expires_in: 600 }),
-    verifyOtp: async (): Promise<AuthSession> => ({ authenticated: false }),
-    session: async (): Promise<AuthSession> => ({ authenticated: false }),
-    logout: async (): Promise<void> => undefined,
-    startBrowserFlow: browserServiceMethods.startBrowserFlow,
-    authorizeBrowserFlow: browserServiceMethods.authorizeBrowserFlow,
+    ...authenticationServiceMethods,
     exchangeBrowserFlow: async (): Promise<never> => { throw copiedBrowserFlowError; },
   };
   const response = await routeAuthenticationOperation(

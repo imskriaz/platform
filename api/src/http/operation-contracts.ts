@@ -49,6 +49,12 @@ export const verifyOtpOperation = Object.freeze({
   path: '/auth/otp/verify',
 } satisfies OperationContract);
 
+export const verifyPasswordOperation = Object.freeze({
+  operationId: 'verifyPassword',
+  method: 'POST',
+  path: '/auth/password/verify',
+} satisfies OperationContract);
+
 export const getAuthSessionOperation = Object.freeze({
   operationId: 'getAuthSession',
   method: 'GET',
@@ -170,6 +176,7 @@ export const implementedOperationContracts = Object.freeze([
   authorizeBrowserAuthOperation,
   exchangeBrowserAuthOperation,
   verifyOtpOperation,
+  verifyPasswordOperation,
   getAuthSessionOperation,
   logoutOperation,
   listUsersOperation,

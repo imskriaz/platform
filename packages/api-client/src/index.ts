@@ -16,6 +16,7 @@ export type AuthSession = Schemas['AuthSession'];
 export type OtpRequestInput = Schemas['OtpRequest'];
 export type OtpResult = Schemas['OtpResult'];
 export type OtpVerifyInput = Schemas['OtpVerify'];
+export type PasswordVerifyInput = Schemas['PasswordVerify'];
 export type BrowserAuthStartInput = Schemas['BrowserAuthStart'];
 export type BrowserAuthStartResult = Schemas['BrowserAuthStartResult'];
 export type BrowserAuthAuthorizeInput = Schemas['BrowserAuthAuthorize'];
@@ -347,13 +348,13 @@ export function useAuthSession(
 }
 
 export function useRequestOtp(
-  options?: UseMutationOptions<Schemas['OtpResult'], ApiError, string>,
+  options?: UseMutationOptions<Schemas['OtpResult'], ApiError, OtpRequestInput>,
 ) {
   return useMutation({
-    mutationFn: (email: string) =>
+    mutationFn: (input) =>
       browserApi.request<Schemas['OtpResult']>('/api/v1/auth/otp/request', {
         method: 'POST',
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(input),
       }),
     ...options,
   });
@@ -403,12 +404,38 @@ export function useExchangeBrowserAuth(
 }
 
 export function useVerifyOtp(
-  options?: UseMutationOptions<AuthSession, ApiError, { email: string; code: string }>,
+  options?: UseMutationOptions<
+    AuthSession,
+    ApiError,
+    Omit<OtpVerifyInput, 'client_type'>
+  >,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input) =>
       browserApi.request<AuthSession>('/api/v1/auth/otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({ ...input, client_type: 'web' }),
+      }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.session, data);
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useVerifyPassword(
+  options?: UseMutationOptions<
+    AuthSession,
+    ApiError,
+    Omit<PasswordVerifyInput, 'client_type'>
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) =>
+      browserApi.request<AuthSession>('/api/v1/auth/password/verify', {
         method: 'POST',
         body: JSON.stringify({ ...input, client_type: 'web' }),
       }),

@@ -4,6 +4,7 @@ import type {
   BrowserAuthStartInput,
   OtpRequestInput,
   OtpVerifyInput,
+  PasswordVerifyInput,
 } from '@alumnicommons/api-client';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
@@ -34,6 +35,8 @@ export async function routeAuthenticationOperation(
         return await exchangeBrowserAuth(request, tenant, secureRequest, service);
       case 'verifyOtp':
         return await verifyOtp(request, tenant, secureRequest, service);
+      case 'verifyPassword':
+        return await verifyPassword(request, tenant, secureRequest, service);
       case 'getAuthSession':
         return jsonResponse(await service.session(tenant, sessionCredential(request)), 200, authHeaders());
       case 'logout':
@@ -53,7 +56,7 @@ async function requestOtp(
   service: AuthenticationServiceContract,
 ): Promise<Response> {
   const input = await readOtpRequest(request);
-  return jsonResponse(await service.requestOtp(tenant, input.email), 200, authHeaders());
+  return jsonResponse(await service.requestOtp(tenant, input), 200, authHeaders());
 }
 
 async function verifyOtp(
@@ -64,8 +67,27 @@ async function verifyOtp(
 ): Promise<Response> {
   const input = await readOtpVerify(request);
   const result = await service.verifyOtp(tenant, input);
+  return authenticatedResponse(result, input.client_type, secureRequest);
+}
+
+async function verifyPassword(
+  request: Request,
+  tenant: TenantContext,
+  secureRequest: boolean,
+  service: AuthenticationServiceContract,
+): Promise<Response> {
+  const input = await readPasswordVerify(request);
+  const result = await service.verifyPassword(tenant, input);
+  return authenticatedResponse(result, input.client_type, secureRequest);
+}
+
+function authenticatedResponse(
+  result: Awaited<ReturnType<AuthenticationServiceContract['verifyOtp']>>,
+  clientType: 'web' | 'mobile',
+  secureRequest: boolean,
+): Response {
   const headers = new Headers(authHeaders());
-  if (input.client_type === 'web') {
+  if (clientType === 'web') {
     const token = result.access_token;
     headers.set('Set-Cookie', sessionCookie(token ?? '', result.expires_at, secureRequest));
     delete result.access_token;
@@ -125,19 +147,52 @@ async function exchangeBrowserAuth(
 }
 
 async function readOtpRequest(request: Request): Promise<OtpRequestInput> {
-  const body = await readStrictJSONObject(request, ['email'], ['email']);
-  if (typeof body.email !== 'string') throw new InvalidRequestError('email must be a string.');
-  return { email: body.email };
+  const body = await readStrictJSONObject(request, ['identity_type', 'identity'], ['identity_type', 'identity']);
+  if (
+    (body.identity_type !== 'email' && body.identity_type !== 'phone')
+    || typeof body.identity !== 'string'
+  ) throw new InvalidRequestError('The sign-in code request is invalid.');
+  return { identity_type: body.identity_type, identity: body.identity };
 }
 
 async function readOtpVerify(request: Request): Promise<OtpVerifyInput> {
-  const body = await readStrictJSONObject(request, ['email', 'code', 'client_type'], ['email', 'code', 'client_type']);
+  const body = await readStrictJSONObject(
+    request,
+    ['identity_type', 'identity', 'code', 'client_type'],
+    ['identity_type', 'identity', 'code', 'client_type'],
+  );
   if (
-    typeof body.email !== 'string'
+    (body.identity_type !== 'email' && body.identity_type !== 'phone')
+    || typeof body.identity !== 'string'
     || typeof body.code !== 'string'
     || (body.client_type !== 'web' && body.client_type !== 'mobile')
   ) throw new InvalidRequestError('The sign-in code request is invalid.');
-  return { email: body.email, code: body.code, client_type: body.client_type };
+  return {
+    identity_type: body.identity_type,
+    identity: body.identity,
+    code: body.code,
+    client_type: body.client_type,
+  };
+}
+
+async function readPasswordVerify(request: Request): Promise<PasswordVerifyInput> {
+  const body = await readStrictJSONObject(
+    request,
+    ['identity_type', 'identity', 'password', 'client_type'],
+    ['identity_type', 'identity', 'password', 'client_type'],
+  );
+  if (
+    (body.identity_type !== 'email' && body.identity_type !== 'phone')
+    || typeof body.identity !== 'string'
+    || typeof body.password !== 'string'
+    || (body.client_type !== 'web' && body.client_type !== 'mobile')
+  ) throw new InvalidRequestError('The password sign-in request is invalid.');
+  return {
+    identity_type: body.identity_type,
+    identity: body.identity,
+    password: body.password,
+    client_type: body.client_type,
+  };
 }
 
 async function readBrowserStart(request: Request): Promise<BrowserAuthStartInput> {
@@ -192,7 +247,7 @@ function authenticationError(error: unknown): Response {
     });
   }
   if (errorCode === 'invalid_credentials' || errorCode === 'too_many_attempts') {
-    return apiError(401, 'invalid_credentials', 'The email or sign-in code is not valid.', authHeaders());
+    return apiError(401, 'invalid_credentials', 'The sign-in details are not valid.', authHeaders());
   }
   if (errorCode === 'invalid_browser_flow') {
     return apiError(400, 'invalid_browser_flow', 'The browser authentication flow is invalid or expired.', authHeaders());
