@@ -8,17 +8,17 @@ status: implemented
 
 | Layer | Technology and authority |
 |---|---|
-| Database | PostgreSQL, Goose migrations, forced RLS |
-| Query contracts | sqlc generated from migrations and SQL queries |
+| Database | PostgreSQL, Node.js migration runner, forced RLS |
+| Query implementation | Typed, tested `pg` repositories under `api/src/core` |
 | API | Node.js and TypeScript under root `/api`, organized under reusable core and module boundaries |
 | HTTP contract | OpenAPI 3.1, shared by web and future mobile clients |
 | Web | Next.js App Router, React, TypeScript, Tailwind CSS, shared UI packages |
 | Mobile | Target Expo client consuming the same generated OpenAPI contract |
 | Development entrypoint | Next.js Node.js process directly; PostgreSQL is the only required dependency |
 | Production-mode local entrypoint | Next.js Node.js monolith serving pages and `/api/v1` directly |
-| Telemetry | OpenTelemetry wiring in the API |
+| Observability | Request identifiers and structured, protected server-side failure logging |
 
-The table describes the active Node.js runtime. The API cutover remains a target until every OpenAPI operation passes the gates in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md); the retired Go implementation is retained only as a parity reference while that work continues.
+The table describes the active Node.js runtime. All authoritative OpenAPI operations pass the parity gate, and the replaced Go implementation is no longer part of the repository.
 
 ## API and authentication
 
@@ -30,4 +30,4 @@ Passwordless verification and cross-domain browser authorization codes use gener
 
 ## Generated code
 
-Generated sqlc and OpenAPI artifacts must have one pinned input and a reproducible command. Generated types are consumed directly; handwritten duplicate transport models are not allowed. Drift checks, formatting, linting, type checking, tests, builds, migrations, and browser smoke tests are completion requirements.
+Generated OpenAPI artifacts have one pinned input and a reproducible command. Generated types are consumed directly; handwritten duplicate transport models are not allowed. Drift checks, formatting, linting, type checking, tests, builds, migrations, and browser smoke tests are completion requirements.

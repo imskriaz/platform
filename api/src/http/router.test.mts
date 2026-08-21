@@ -30,6 +30,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
   });
 
   assert.equal(response.status, 200);
+  assert.match(response.headers.get('x-request-id') ?? '', /^[0-9a-f-]{36}$/u);
   assert.deepEqual(resolution, {
     origin: 'http://alumnicommons.localhost:3000',
     path: '/admin',
@@ -46,7 +47,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
   });
 });
 
-test('returns the structured contract error for an unimplemented operation', async () => {
+test('returns the structured contract error for an unsupported method', async () => {
   const response = await routeApiRequest(
     new Request('http://127.0.0.1/api/v1/users', { method: 'POST' }),
     ['users'],

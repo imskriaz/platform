@@ -82,10 +82,10 @@ const PUBLISHED_POST_COLUMNS = `
   post.updated_at
 `;
 
-type CountRow = { total: string };
-type SettingsRow = { permalink_structure: string };
 type PublishedPostRow = {
-  id: string;
+  total: string;
+  permalink_structure: string;
+  id: string | null;
   author_user_id: string;
   author_slug: string;
   post_type: string;
@@ -124,56 +124,57 @@ export class PublishedPostRepository {
     return this.runTransaction(
       { networkId: tenant.network_id, siteId: tenant.site_id },
       async (client) => {
-        const arguments_ = [tenant.network_id, tenant.site_id, publicPostTypes];
-        const countResult = await client.query<CountRow>(
-          `SELECT COUNT(*)::TEXT AS total FROM post WHERE ${PUBLISHED_VISIBILITY}`,
-          arguments_,
-        );
-        const settingsResult = await client.query<SettingsRow>(`
+        const result = await client.query<PublishedPostRow>(`
+          WITH site_configuration AS (
             SELECT COALESCE(MAX(setting.value_text) FILTER (
-              WHERE setting.setting_key = 'permalink_structure'
-                AND setting.value_kind = 'text'
+              WHERE setting.setting_key='permalink_structure' AND setting.value_kind='text'
             ), '') AS permalink_structure
             FROM sites AS site
             LEFT JOIN setting
-              ON setting.network_id = site.network_id
-             AND setting.site_id = site.id
-             AND setting.setting_key = 'permalink_structure'
-            WHERE site.network_id = $1::BIGINT
-              AND site.id = $2::BIGINT
-              AND site.status = 'active'
+              ON setting.network_id=site.network_id
+             AND setting.site_id=site.id
+             AND setting.setting_key='permalink_structure'
+            WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status='active'
             GROUP BY site.id
-          `, [tenant.network_id, tenant.site_id]);
-        const total = parseCount(countResult.rows[0]?.total);
-        const permalinkStructure = settingsResult.rows[0]?.permalink_structure;
-        if (permalinkStructure === undefined) {
-          throw new Error('The resolved Site is not active.');
-        }
-
-        const result = await client.query<PublishedPostRow>(`
-          SELECT ${PUBLISHED_POST_COLUMNS}
-          FROM post
-          JOIN sites AS source_site
-            ON source_site.network_id = post.network_id
-           AND source_site.id = post.site_id
-          WHERE ${PUBLISHED_VISIBILITY}
-          ORDER BY COALESCE(post.published_at, post.created_at) DESC, post.id DESC
-          LIMIT $4 OFFSET $5
-        `, [...arguments_, input.limit, input.offset]);
+          ),
+          visible_count AS (
+            SELECT COUNT(*)::TEXT AS total FROM post WHERE ${PUBLISHED_VISIBILITY}
+          ),
+          visible_posts AS (
+            SELECT ${PUBLISHED_POST_COLUMNS}
+            FROM post
+            JOIN sites AS source_site
+              ON source_site.network_id=post.network_id AND source_site.id=post.site_id
+            WHERE ${PUBLISHED_VISIBILITY}
+            ORDER BY COALESCE(post.published_at, post.created_at) DESC,post.id DESC
+            LIMIT $4 OFFSET $5
+          )
+          SELECT visible_count.total,site_configuration.permalink_structure,visible_posts.*
+          FROM site_configuration
+          CROSS JOIN visible_count
+          LEFT JOIN visible_posts ON TRUE
+        `, [tenant.network_id, tenant.site_id, publicPostTypes, input.limit, input.offset]);
+        const first = result.rows[0];
+        if (!first) throw new Error('The resolved Site is not active.');
+        const total = parseCount(first.total);
 
         return {
-          items: result.rows.map(postRecordFromRow),
+          items: result.rows.filter(hasPost).map(postRecordFromRow),
           limit: input.limit,
           offset: input.offset,
           total,
-          permalinkStructure,
+          permalinkStructure: first.permalink_structure,
         };
       },
     );
   }
 }
 
-function postRecordFromRow(row: PublishedPostRow): PublishedPostRecord {
+function hasPost(row: PublishedPostRow): row is PublishedPostRow & { id: string } {
+  return row.id !== null;
+}
+
+function postRecordFromRow(row: PublishedPostRow & { id: string }): PublishedPostRecord {
   return {
     id: row.id,
     authorUserId: row.author_user_id,

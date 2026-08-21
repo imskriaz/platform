@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './readiness.ts';
+
+test('requires one canonical root Platform URL', () => {
+  assert.equal(configuredPlatformURL('http://alumnicommons.localhost:3000'), 'http://alumnicommons.localhost:3000');
+  assert.throws(() => configuredPlatformURL(''), InvalidPlatformConfigurationError);
+  assert.throws(() => configuredPlatformURL('alumnicommons.localhost:3000'), InvalidPlatformConfigurationError);
+  assert.throws(() => configuredPlatformURL('http://alumnicommons.localhost:3000/platform'), InvalidPlatformConfigurationError);
+});
+
+test('readiness requires the configured URL to resolve to an active root Site', async () => {
+  const ready = await applicationReady({
+    query: async (_sql: string, values: readonly unknown[]) => {
+      assert.deepEqual(values, ['http://alumnicommons.localhost:3000']);
+      return { rows: [{ valid: true }] } as never;
+    },
+  } as never, 'http://alumnicommons.localhost:3000');
+  assert.equal(ready, true);
+  assert.equal(await applicationReady({ query: async () => ({ rows: [{ valid: false }] }) } as never, 'http://alumnicommons.localhost:3000'), false);
+});

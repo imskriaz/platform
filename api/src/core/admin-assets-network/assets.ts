@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { AdminAssetPage } from '@alumnicommons/api-client';
@@ -10,16 +10,27 @@ import type {
   AssetListInput,
   AssetListRepository,
   AssetMetadata,
+  AssetMetadataInput,
+  AssetMutationObjectStore,
+  AssetMutationRepository,
   AssetObjectStore,
+  AssetStateInput,
+  AssetUploadInput,
+  StoredAsset,
   TransactionRunner,
 } from './types.ts';
 
 const MAXIMUM_PAGE_SIZE = 100;
 const MAXIMUM_SEARCH_LENGTH = 120;
-const MAXIMUM_CONTENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 
 export class AssetNotFoundError extends Error {}
 export class AssetContentUnavailableError extends Error {}
+export class InvalidAssetInputError extends Error {}
+export class UnsupportedAssetError extends Error {}
+export class AssetTooLargeError extends Error {}
+export class AssetRevisionConflictError extends Error {}
+export class AssetStateConflictError extends Error {}
 
 export function contentDisposition(asset: Pick<AssetMetadata, 'file_name' | 'kind'>): string {
   const disposition = asset.kind === 'image' ? 'inline' : 'attachment';
@@ -29,12 +40,12 @@ export function contentDisposition(asset: Pick<AssetMetadata, 'file_name' | 'kin
 
 type AssetRow = {
   id: string; object_key: string; file_name: string; mime_type: string;
-  size_bytes: number; alt_text: string; status: 'active' | 'deleted';
+  size_bytes: number; checksum_sha256: string; alt_text: string; status: 'active' | 'deleted';
   created_at: Date; updated_at: Date;
 };
 type CountRow = { total: string };
 
-export class AdminAssetRepository implements AssetListRepository {
+export class AdminAssetRepository implements AssetMutationRepository {
   async list(client: PoolClient, tenant: TenantContext, input: AssetListInput): Promise<AdminAssetPage> {
     const search = escapeLike(input.search ?? '');
     const args = [tenant.network_id, tenant.site_id, input.status ?? 'active', input.kind ?? 'all', search];
@@ -43,19 +54,89 @@ export class AdminAssetRepository implements AssetListRepository {
       AND ($5='' OR LOWER(file_name) LIKE LOWER($5) || '%' ESCAPE E'\\\\')`;
     const count = await client.query<CountRow>(`SELECT COUNT(*)::TEXT AS total FROM assets WHERE ${where}`, args);
     const rows = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
-      size_bytes, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
       FROM assets WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT $6 OFFSET $7`,
     [...args, input.limit, input.offset]);
     return {
-      items: rows.rows.map((row) => assetFromRow(row)),
+      items: rows.rows.map((row) => publicAsset(assetFromRow(row))),
       page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) },
     };
   }
 
   async active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined> {
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
-      size_bytes, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
       FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='active'`,
+    [assetId, tenant.network_id, tenant.site_id]);
+    const row = result.rows[0];
+    return row ? { ...assetFromRow(row), object_key: row.object_key } : undefined;
+  }
+
+  async get(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined> {
+    return this.readMetadata(client, tenant, assetId, false);
+  }
+
+  async create(client: PoolClient, tenant: TenantContext, actor: AssetActor, input: AssetUploadInput, metadata: StoredAsset): Promise<AssetMetadata> {
+    const result = await client.query<AssetRow>(`INSERT INTO assets
+      (network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256, alt_text)
+      VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6, $7, $8, NULLIF($9, ''))
+      RETURNING id::TEXT AS id, object_key, file_name, mime_type, size_bytes, checksum_sha256,
+        COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at`,
+    [tenant.network_id, tenant.site_id, actor.userId, metadata.object_key, input.file_name, metadata.mime_type,
+      metadata.size_bytes, metadata.checksum_sha256, input.alt_text]);
+    const row = result.rows[0];
+    if (!row) throw new Error('Asset metadata was not created.');
+    return { ...assetFromRow(row), object_key: row.object_key };
+  }
+
+  async updateMetadata(client: PoolClient, tenant: TenantContext, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata> {
+    const current = await this.readMetadata(client, tenant, assetId, true);
+    if (!current) throw new AssetNotFoundError('Asset was not found.');
+    if (current.revision !== input.revision) throw new AssetRevisionConflictError('Asset revision is stale.');
+    const result = await client.query(`UPDATE assets SET file_name=$4, alt_text=NULLIF($5, ''), updated_at=NOW()
+      WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status IN ('active','deleted')`,
+    [assetId, tenant.network_id, tenant.site_id, input.file_name, input.alt_text]);
+    if (result.rowCount !== 1) throw new AssetNotFoundError('Asset was not found.');
+    const updated = await this.readMetadata(client, tenant, assetId, false);
+    if (!updated) throw new AssetNotFoundError('Asset was not found.');
+    return updated;
+  }
+
+  async changeState(client: PoolClient, tenant: TenantContext, input: AssetStateInput, validate: (items: AssetMetadata[]) => Promise<void>): Promise<{ updated: number }> {
+    const ids = input.items.map((item) => item.id);
+    const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      FROM assets WHERE id=ANY($1::BIGINT[]) AND network_id=$2::BIGINT AND site_id=$3::BIGINT ORDER BY id FOR UPDATE`,
+    [ids, tenant.network_id, tenant.site_id]);
+    if (result.rows.length !== input.items.length) throw new AssetNotFoundError('Asset was not found.');
+    const items = result.rows.map((row) => ({ ...assetFromRow(row), object_key: row.object_key }));
+    const byId = new Map(input.items.map((item) => [item.id, item.revision]));
+    for (const item of items) {
+      if (byId.get(item.id) !== item.revision) throw new AssetRevisionConflictError('Asset revision is stale.');
+      if (item.status === input.status) throw new AssetStateConflictError('Asset state is unchanged.');
+    }
+    await validate(items);
+    const updated = await client.query(`UPDATE assets SET status=$4 WHERE id=ANY($1::BIGINT[]) AND network_id=$2::BIGINT AND site_id=$3::BIGINT`,
+      [ids, tenant.network_id, tenant.site_id, input.status]);
+    if (updated.rowCount !== input.items.length) throw new AssetRevisionConflictError('Asset state changed concurrently.');
+    return { updated: input.items.length };
+  }
+
+  async delete(client: PoolClient, tenant: TenantContext, assetId: string, revision: string): Promise<AssetMetadata> {
+    const current = await this.readMetadata(client, tenant, assetId, true);
+    if (!current) throw new AssetNotFoundError('Asset was not found.');
+    if (current.revision !== revision) throw new AssetRevisionConflictError('Asset revision is stale.');
+    if (current.status !== 'deleted') throw new AssetStateConflictError('Asset must be in Trash before deletion.');
+    const deleted = await client.query(`DELETE FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='deleted'`,
+      [assetId, tenant.network_id, tenant.site_id]);
+    if (deleted.rowCount !== 1) throw new AssetRevisionConflictError('Asset state changed concurrently.');
+    return current;
+  }
+
+  private async readMetadata(client: PoolClient, tenant: TenantContext, assetId: string, lock: boolean): Promise<AssetMetadata | undefined> {
+    const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT ${lock ? 'FOR UPDATE' : ''}`,
     [assetId, tenant.network_id, tenant.site_id]);
     const row = result.rows[0];
     return row ? { ...assetFromRow(row), object_key: row.object_key } : undefined;
@@ -73,11 +154,45 @@ export class FileAssetObjectStore implements AssetObjectStore {
     const resolved = safeObjectPath(this.root, objectKey);
     try {
       const content = await fs.readFile(resolved);
-      if (content.byteLength > MAXIMUM_CONTENT_BYTES) throw new Error('Asset exceeds the configured content limit.');
+      if (content.byteLength > MAX_ASSET_BYTES) throw new Error('Asset exceeds the configured content limit.');
       return content;
     } catch (error) {
       throw new AssetContentUnavailableError('Asset content is unavailable.', { cause: error });
     }
+  }
+
+  async put(networkId: string, siteId: string, content: Buffer): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }> {
+    if (!/^[1-9][0-9]*$/u.test(networkId) || !/^[1-9][0-9]*$/u.test(siteId)) throw new InvalidAssetInputError('Asset scope is invalid.');
+    if (content.byteLength === 0) throw new InvalidAssetInputError('The file is empty.');
+    if (content.byteLength > MAX_ASSET_BYTES) throw new AssetTooLargeError('The file is too large.');
+    const now = new Date();
+    const objectKey = `${networkId}/${siteId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}`;
+    const resolved = safeObjectPath(this.root, objectKey);
+    await fs.mkdir(path.dirname(resolved), { recursive: true, mode: 0o750 });
+    const temporary = `${resolved}.upload-${randomUUID()}`;
+    try {
+      const file = await fs.open(temporary, 'wx', 0o640);
+      try {
+        await file.writeFile(content);
+        await file.sync();
+      } finally {
+        await file.close();
+      }
+      await fs.rename(temporary, resolved);
+    } catch (error) {
+      await fs.rm(temporary, { force: true });
+      throw error;
+    }
+    return { object_key: objectKey, size_bytes: content.byteLength, checksum_sha256: createHash('sha256').update(content).digest('hex') };
+  }
+
+  async exists(objectKey: string): Promise<boolean> {
+    try { await fs.access(safeObjectPath(this.root, objectKey)); return true; }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false; throw error; }
+  }
+
+  async remove(objectKey: string): Promise<void> {
+    await fs.rm(safeObjectPath(this.root, objectKey), { force: true });
   }
 }
 
@@ -102,8 +217,69 @@ export class AdminAssetReadService {
     const asset = await this.runTransaction(transactionContext(tenant), (client) => this.repository.active(client, tenant, assetId));
     if (!asset) throw new AssetNotFoundError('Asset was not found.');
     const body = await this.objectStore.open(asset.object_key);
-    if (body.byteLength !== asset.size_bytes) throw new AssetContentUnavailableError('Asset content is unavailable.');
+    if (body.byteLength !== asset.size_bytes || createHash('sha256').update(body).digest('hex') !== asset.checksum_sha256) {
+      throw new AssetContentUnavailableError('Asset content is unavailable.');
+    }
     return { asset, body };
+  }
+}
+
+export class AdminAssetMutationService {
+  private readonly repository: AssetMutationRepository;
+  private readonly objectStore: AssetMutationObjectStore;
+  private readonly runTransaction: TransactionRunner;
+  constructor(repository: AssetMutationRepository = new AdminAssetRepository(),
+    objectStore: AssetMutationObjectStore = new FileAssetObjectStore(), runTransaction: TransactionRunner = withTransaction) {
+    this.repository = repository; this.objectStore = objectStore; this.runTransaction = runTransaction;
+  }
+
+  list(tenant: TenantContext, actor: AssetActor, input: AssetListInput): Promise<AdminAssetPage> {
+    return new AdminAssetReadService(this.repository, this.objectStore, this.runTransaction).list(tenant, actor, input);
+  }
+
+  content(tenant: TenantContext, assetId: string): Promise<{ asset: AssetMetadata; body: Buffer }> {
+    return new AdminAssetReadService(this.repository, this.objectStore, this.runTransaction).content(tenant, assetId);
+  }
+
+  async upload(tenant: TenantContext, actor: AssetActor, input: AssetUploadInput): Promise<AssetMetadata> {
+    requireActor(actor);
+    const inspected = inspectUpload(input);
+    const stored = await this.objectStore.put(tenant.network_id, tenant.site_id, inspected.content);
+    try {
+      return await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.create(client, tenant, actor, inspected, {
+        object_key: stored.object_key, size_bytes: stored.size_bytes, checksum_sha256: stored.checksum_sha256, mime_type: inspected.mime_type,
+      }));
+    } catch (error) {
+      try { await this.objectStore.remove(stored.object_key); } catch (cleanupError) { console.error('Asset cleanup failed.', cleanupError); }
+      throw error;
+    }
+  }
+
+  async updateMetadata(tenant: TenantContext, actor: AssetActor, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata> {
+    requireActor(actor); requireId(assetId); validateRevision(input.revision);
+    const current = await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.get(client, tenant, assetId));
+    if (!current) throw new AssetNotFoundError('Asset was not found.');
+    const fileName = normalizeFileName(input.file_name, current.mime_type);
+    const altText = normalizeAltText(input.alt_text, current.kind);
+    return this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.updateMetadata(client, tenant, assetId, {
+      file_name: fileName, alt_text: altText, revision: input.revision,
+    }));
+  }
+
+  async changeState(tenant: TenantContext, actor: AssetActor, input: AssetStateInput): Promise<{ updated: number }> {
+    requireActor(actor);
+    if (!input || !['active', 'deleted'].includes(input.status) || !Array.isArray(input.items) || input.items.length === 0 || input.items.length > 100) throw new InvalidAssetInputError('Asset state input is invalid.');
+    const seen = new Set<string>();
+    for (const item of input.items) { requireId(item.id); validateRevision(item.revision); if (seen.has(item.id)) throw new InvalidAssetInputError('Asset state input is invalid.'); seen.add(item.id); }
+    return this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.changeState(client, tenant, input, async (items) => {
+      if (input.status === 'active') for (const item of items) if (!(await this.objectStore.exists(item.object_key))) throw new AssetStateConflictError('Asset content is unavailable.');
+    }));
+  }
+
+  async delete(tenant: TenantContext, actor: AssetActor, assetId: string, revision: string): Promise<void> {
+    requireActor(actor); requireId(assetId); validateRevision(revision);
+    const deleted = await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.delete(client, tenant, assetId, revision));
+    try { await this.objectStore.remove(deleted.object_key); } catch (error) { console.error('Asset purge cleanup failed.', error); }
   }
 }
 
@@ -132,15 +308,21 @@ function requireActor(actor: AssetActor): void {
   if (!/^[1-9][0-9]*$/u.test(actor.userId)) throw new Error('Authenticated user is invalid.');
 }
 
-function assetFromRow(row: AssetRow): AdminAssetPage['items'][number] {
+function assetFromRow(row: AssetRow): AssetMetadata {
   const kind = row.mime_type.toLowerCase().startsWith('image/') ? 'image' : 'file';
   const value = {
     id: row.id, file_name: row.file_name, mime_type: row.mime_type, kind,
-    size_bytes: row.size_bytes, alt_text: row.alt_text, status: row.status,
+    size_bytes: row.size_bytes, alt_text: row.alt_text, status: row.status, checksum_sha256: row.checksum_sha256,
     content_url: `/api/v1/assets/${row.id}/content`, revision: revision(row),
     created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
-  } as AdminAssetPage['items'][number];
+    object_key: row.object_key,
+  } as AssetMetadata;
   return value;
+}
+
+export function publicAsset(item: AssetMetadata): AdminAssetPage['items'][number] {
+  const { checksum_sha256: _checksum, object_key: _objectKey, ...publicValue } = item;
+  return publicValue;
 }
 
 function asDate(value: Date): string {
@@ -151,7 +333,8 @@ function asDate(value: Date): string {
 
 function revision(row: AssetRow): string {
   return createHash('sha256').update(JSON.stringify({ id: row.id, file_name: row.file_name, mime_type: row.mime_type,
-    size_bytes: row.size_bytes, alt_text: row.alt_text, status: row.status, created_at: asDate(row.created_at), updated_at: asDate(row.updated_at) })).digest('base64url');
+    size_bytes: row.size_bytes, checksum_sha256: row.checksum_sha256, alt_text: row.alt_text, status: row.status,
+    created_at: asDate(row.created_at), updated_at: asDate(row.updated_at) })).digest('base64url');
 }
 
 function parseCount(raw: string | undefined): number {
@@ -169,3 +352,60 @@ function safeObjectPath(root: string, key: string): string {
 }
 
 function escapeLike(value: string): string { return value.replace(/[\\%_]/gu, (character) => `\\${character}`); }
+
+const ALLOWED_TYPES: Readonly<Record<string, string>> = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.pdf': 'application/pdf', '.txt': 'text/plain', '.md': 'text/plain', '.csv': 'text/csv', '.zip': 'application/zip',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+
+type InspectedUpload = AssetUploadInput & { mime_type: string };
+
+function inspectUpload(input: AssetUploadInput): InspectedUpload {
+  if (!input || typeof input.file_name !== 'string' || typeof input.declared_type !== 'string' || typeof input.alt_text !== 'string') throw new InvalidAssetInputError('Upload fields are invalid.');
+  const fileName = input.file_name.trim();
+  if (!fileName || fileName.length > 255 || /[\u0000-\u001f\u007f]/u.test(fileName) || /[/\\]/u.test(fileName) || fileName === '.' || fileName === '..' || fileName.startsWith('.')) throw new InvalidAssetInputError('File name is invalid.');
+  const expected = ALLOWED_TYPES[extension(fileName)];
+  if (!expected) throw new UnsupportedAssetError('File type is not supported.');
+  if (!Buffer.isBuffer(input.content) || input.content.byteLength === 0) throw new InvalidAssetInputError('The file is empty.');
+  if (input.content.byteLength > MAX_ASSET_BYTES) throw new AssetTooLargeError('The file is too large.');
+  const declared = input.declared_type.trim().toLowerCase().split(';', 1)[0] ?? '';
+  if (declared && declared !== expected && declared !== 'application/octet-stream' && !(expected === 'text/plain' && declared.startsWith('text/'))) throw new UnsupportedAssetError('Declared file type does not match the file.');
+  if (!matchesSignature(input.content, expected)) throw new UnsupportedAssetError('File content does not match its type.');
+  const kind = expected.startsWith('image/') ? 'image' : 'file';
+  const altText = normalizeAltText(input.alt_text, kind);
+  return { file_name: fileName, declared_type: input.declared_type, alt_text: altText, content: input.content, mime_type: expected };
+}
+
+function normalizeFileName(value: string, mimeType: string): string {
+  if (typeof value !== 'string' || typeof mimeType !== 'string') throw new InvalidAssetInputError('File name is invalid.');
+  const fileName = value.trim();
+  if (!fileName || fileName.length > 255 || /[\u0000-\u001f\u007f]/u.test(fileName) || /[/\\]/u.test(fileName) || fileName === '.' || fileName === '..' || fileName.startsWith('.')) throw new InvalidAssetInputError('File name is invalid.');
+  if (ALLOWED_TYPES[extension(fileName)] !== mimeType) throw new UnsupportedAssetError('File type does not match the stored media type.');
+  return fileName;
+}
+
+function normalizeAltText(value: string, kind: 'image' | 'file'): string {
+  if (typeof value !== 'string') throw new InvalidAssetInputError('Alternative text is invalid.');
+  const altText = value.trim();
+  if (altText.length > 500 || /[\u0000-\u001f\u007f]/u.test(altText) || (kind !== 'image' && altText !== '')) throw new InvalidAssetInputError('Alternative text is invalid.');
+  return altText;
+}
+
+function extension(fileName: string): string { const dot = fileName.lastIndexOf('.'); return dot < 0 ? '' : fileName.slice(dot).toLowerCase(); }
+
+function matchesSignature(content: Buffer, expected: string): boolean {
+  if (expected === 'image/jpeg') return content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff;
+  if (expected === 'image/png') return content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (expected === 'image/gif') return content.subarray(0, 6).toString('ascii') === 'GIF87a' || content.subarray(0, 6).toString('ascii') === 'GIF89a';
+  if (expected === 'image/webp') return content.subarray(0, 4).toString('ascii') === 'RIFF' && content.subarray(8, 12).toString('ascii') === 'WEBP';
+  if (expected === 'application/pdf') return content.subarray(0, 5).toString('ascii') === '%PDF-';
+  if (expected === 'application/zip' || expected.includes('openxmlformats')) return content[0] === 0x50 && content[1] === 0x4b;
+  if (content.subarray(0, 512).includes(0)) return false;
+  try { new TextDecoder('utf-8', { fatal: true }).decode(content); return true; } catch { return false; }
+}
+
+function requireId(value: string): void { if (typeof value !== 'string' || !/^[1-9][0-9]*$/u.test(value)) throw new InvalidAssetInputError('Asset identifier is invalid.'); }
+function validateRevision(value: string): void { if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{43}$/u.test(value)) throw new InvalidAssetInputError('Asset revision is invalid.'); }

@@ -116,6 +116,7 @@ export type CreateSiteInput = Schemas['CreateSite'];
 export type CreateNetworkSiteInput = Schemas['CreateNetworkSite'];
 export type UpdateSiteInput = Schemas['UpdateSite'];
 export type UpdateNetworkSiteInput = Schemas['UpdateNetworkSite'];
+export type Resource = Schemas['Resource'];
 export type NetworkSiteListQuery = NonNullable<operations['listNetworkSites']['parameters']['query']>;
 export type DatabaseTableColumn = Schemas['DatabaseTableColumn'];
 export type DatabaseTableIndex = Schemas['DatabaseTableIndex'];
@@ -124,6 +125,7 @@ export type DatabaseTablePolicy = Schemas['DatabaseTablePolicy'];
 export type DatabaseTableData = Schemas['DatabaseTableData'];
 export type DatabaseQueryResult = Schemas['DatabaseQueryResult'];
 export type PlatformDatabaseReport = Schemas['PlatformDatabaseReport'];
+export type DatabaseQueryInput = Schemas['DatabaseQueryInput'];
 
 export type ApiClientOptions = {
   baseUrl: string;

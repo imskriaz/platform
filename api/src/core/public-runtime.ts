@@ -16,7 +16,8 @@ import {
 import { PlatformDashboardService } from './admin-platform/index.ts';
 import { PlatformDatabaseReportService } from './admin-platform/database-report.ts';
 import { PlatformUserDirectoryService } from './admin-platform/users.ts';
-import { AdminAssetReadService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
+import { NetworkManagementService } from './admin-platform/network-management.ts';
+import { AdminAssetMutationService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
 import { AdminPackageService, AdminRoleService, PostgreSQLAdminPackageRepository, PostgreSQLAdminRoleRepository } from './admin-roles-packages/index.ts';
 
 export type PublicRuntime = ReturnType<typeof createPublicRuntime>;
@@ -33,6 +34,7 @@ function createPublicRuntime() {
   const languages = new ActiveLanguagesService(catalog.languages());
   const roleRegistry = new RoleCapabilityRegistry();
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
+  const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
   return Object.freeze({
     users: new UserDirectoryService(),
     networks: new AccessibleNetworksService(),
@@ -50,10 +52,11 @@ function createPublicRuntime() {
     adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization),
     dashboard: new PlatformDashboardService(),
     databaseReport: new PlatformDatabaseReportService(),
-    platformUsers: new PlatformUserDirectoryService(),
-    assets: new AdminAssetReadService(),
+    platformUsers: new PlatformUserDirectoryService(undefined, adminRoles),
+    networkManagement: new NetworkManagementService(),
+    assets: new AdminAssetMutationService(),
     networkSites: new AdminNetworkSiteReadService(),
-    adminRoles: new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository()),
+    adminRoles,
     adminPackages: new AdminPackageService(catalog, new PostgreSQLAdminPackageRepository()),
   });
 }

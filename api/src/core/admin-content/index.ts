@@ -1,10 +1,15 @@
 export {
   DefaultAdminPostService,
   DefaultAdminTermService,
+} from './service.ts';
+export {
+  AdminContentConflictError,
   AdminContentForbiddenError,
+  AdminContentInUseError,
+  AdminContentNotFoundError,
   InvalidAdminContentInputError,
   InvalidPostTypeCatalogError,
-} from './service.ts';
+} from './errors.ts';
 export {
   PostgresAdminPostRepository,
   PostgresAdminTermRepository,

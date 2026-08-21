@@ -27,12 +27,47 @@ export type AssetListRepository = {
   active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined>;
 };
 
+export type AssetUploadInput = {
+  file_name: string;
+  declared_type: string;
+  alt_text: string;
+  content: Buffer;
+};
+
+export type AssetMetadataInput = {
+  file_name: string;
+  alt_text: string;
+  revision: string;
+};
+
+export type AssetStateInput = {
+  status: 'active' | 'deleted';
+  items: Array<{ id: string; revision: string }>;
+};
+
+export type AssetMutationRepository = AssetListRepository & {
+  create(client: PoolClient, tenant: TenantContext, actor: AssetActor, input: AssetUploadInput, metadata: StoredAsset): Promise<AssetMetadata>;
+  get(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined>;
+  updateMetadata(client: PoolClient, tenant: TenantContext, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata>;
+  changeState(client: PoolClient, tenant: TenantContext, input: AssetStateInput, validate: (items: AssetMetadata[]) => Promise<void>): Promise<{ updated: number }>;
+  delete(client: PoolClient, tenant: TenantContext, assetId: string, revision: string): Promise<AssetMetadata>;
+};
+
+export type StoredAsset = { object_key: string; size_bytes: number; checksum_sha256: string; mime_type: string };
+
 export type AssetMetadata = AdminAssetPage['items'][number] & {
   object_key: string;
+  checksum_sha256: string;
 };
 
 export type AssetObjectStore = {
   open(objectKey: string): Promise<Buffer>;
+};
+
+export type AssetMutationObjectStore = AssetObjectStore & {
+  put(networkId: string, siteId: string, content: Buffer): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }>;
+  exists(objectKey: string): Promise<boolean>;
+  remove(objectKey: string): Promise<void>;
 };
 
 export type NetworkSiteListInput = {

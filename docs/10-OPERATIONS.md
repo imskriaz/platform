@@ -90,7 +90,7 @@ Request-time activation uses the indexed `packages` scope lookup. For modules, N
 ## Release gate
 
 1. Format, lint, type-check, test, and build every affected package.
-2. Regenerate sqlc and OpenAPI artifacts and confirm no drift.
+2. Run the migration and OpenAPI drift checks.
 3. Apply the migration to a clean database and seed development data.
 4. Verify the exact application table inventory, RLS, constraints, and query plans.
 5. For module-host changes, verify boot rejection, scope precedence, authorization, idempotent replay, revision conflict, dependency rejection, transaction rollback, unavailable code, and route gating.

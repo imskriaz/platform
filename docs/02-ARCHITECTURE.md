@@ -6,9 +6,9 @@ status: implemented
 
 # Architecture
 
-AlumniCommons runs a Node.js monolith with a Next.js web client and PostgreSQL. The Node API serves the web application, health checks, readiness, Site information, authentication, public resources, and the versioned API from one process. The retired Go implementation remains under `internal/core/...` only as a parity reference until every OpenAPI operation passes contract parity.
+AlumniCommons runs a Node.js monolith with a Next.js web client and PostgreSQL. The Node API serves the web application, health checks, readiness, Site information, authentication, public resources, administration, and the versioned API from one process.
 
-The production-mode runtime remains authoritative here. The direct Node.js development path is implemented, but the complete Node.js-only monolith is still the clean-cutover target in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md).
+The same direct Node.js application path is authoritative for development and production-mode operation. The completed clean cutover is recorded in [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md).
 
 ## Request path
 
@@ -39,7 +39,7 @@ Profile behavior is a future core capability under `internal/core/profile`, not 
 
 The host uses one immutable catalog compiled into the API binary to declare which package implementations are available. The database does not discover code and does not store manifests, dependencies, implementation versions, routes, or installation artifacts. Its existing `packages` table remains the sole scoped lifecycle authority. The current baseline contains 32 application tables.
 
-Each backend module belongs under `services/api/internal/modules/<module>/`. Its small registration entry point wires independently separated routes, service, repository, validation, types, and tests where those responsibilities apply. Routes are registered once during boot and use an indexed request-time lifecycle gate. This avoids per-tenant module processes, dynamic loading, and an unbounded activation cache.
+Each backend module belongs under `api/src/modules/<module>/`. Its small registration entry point wires independently separated routes, service, repository, validation, types, and tests where those responsibilities apply. Routes are registered once during boot and use an indexed request-time lifecycle gate. This avoids per-tenant module processes, dynamic loading, and an unbounded activation cache.
 
 Catalog validation is fail-fast before the server listens: invalid or duplicate manifests, unsupported host-contract versions, missing dependencies, dependency cycles, and route-registration conflicts reject boot. Once boot succeeds, an unavailable or failing module request fails closed without changing lifecycle state or disabling unrelated modules. See [Module system](11-MODULE_SYSTEM.md) for the complete contract.
 
@@ -51,4 +51,4 @@ Browser cookies remain host-only and therefore are never shared between unrelate
 
 HTTP handlers are stateless. Collection endpoints use deterministic bounded pagination. Errors use one structured contract. Retried commands must have explicit idempotency semantics. Notification delivery can be processed from durable `notifications` state; there is no generic outbox or separate worker authority in the current core.
 
-OpenAPI is the HTTP source of truth for both web and mobile. PostgreSQL migrations and generated sqlc code are the executable database source of truth.
+OpenAPI is the HTTP source of truth for both web and mobile. PostgreSQL migrations under `api/db/migrations` are the executable schema source of truth.

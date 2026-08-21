@@ -99,13 +99,25 @@ export const updateSitePermalinkSettingsOperation = Object.freeze({ operationId:
 export const getNetworkSettingsOperation = Object.freeze({ operationId: 'getNetworkSettings', method: 'GET', path: '/admin/network/settings' } satisfies OperationContract);
 export const updateNetworkSettingsOperation = Object.freeze({ operationId: 'updateNetworkSettings', method: 'PUT', path: '/admin/network/settings' } satisfies OperationContract);
 export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
+export const createAdminPostOperation = Object.freeze({ operationId: 'createAdminPost', method: 'POST', path: '/admin/posts' } satisfies OperationContract);
 export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
 export const listAdminPostTypesOperation = Object.freeze({ operationId: 'listAdminPostTypes', method: 'GET', path: '/admin/post-types' } satisfies OperationContract);
 export const listAdminTermsOperation = Object.freeze({ operationId: 'listAdminTerms', method: 'GET', path: '/admin/terms' } satisfies OperationContract);
 export const getAdminPostOperation = Object.freeze({ operationId: 'getAdminPost', method: 'GET', path: '/admin/posts/{postId}' } satisfies OperationContract);
+export const updateAdminPostOperation = Object.freeze({ operationId: 'updateAdminPost', method: 'PUT', path: '/admin/posts/{postId}' } satisfies OperationContract);
+export const deleteAdminPostOperation = Object.freeze({ operationId: 'deleteAdminPost', method: 'DELETE', path: '/admin/posts/{postId}' } satisfies OperationContract);
+export const getPostTermAssignmentOperation = Object.freeze({ operationId: 'getPostTermAssignment', method: 'GET', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
+export const replacePostTermAssignmentOperation = Object.freeze({ operationId: 'replacePostTermAssignment', method: 'PUT', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
 export const getAdminTermOperation = Object.freeze({ operationId: 'getAdminTerm', method: 'GET', path: '/admin/terms/{termId}' } satisfies OperationContract);
+export const createAdminTermOperation = Object.freeze({ operationId: 'createAdminTerm', method: 'POST', path: '/admin/terms' } satisfies OperationContract);
+export const updateAdminTermOperation = Object.freeze({ operationId: 'updateAdminTerm', method: 'PUT', path: '/admin/terms/{termId}' } satisfies OperationContract);
+export const deleteAdminTermOperation = Object.freeze({ operationId: 'deleteAdminTerm', method: 'DELETE', path: '/admin/terms/{termId}' } satisfies OperationContract);
 export const getPlatformDashboardOperation = Object.freeze({ operationId: 'getPlatformDashboard', method: 'GET', path: '/admin/platform/dashboard' } satisfies OperationContract);
 export const listAdminAssetsOperation = Object.freeze({ operationId: 'listAdminAssets', method: 'GET', path: '/admin/assets' } satisfies OperationContract);
+export const uploadAdminAssetOperation = Object.freeze({ operationId: 'uploadAdminAsset', method: 'POST', path: '/admin/assets' } satisfies OperationContract);
+export const updateAdminAssetStateOperation = Object.freeze({ operationId: 'updateAdminAssetState', method: 'PUT', path: '/admin/assets/state' } satisfies OperationContract);
+export const updateAdminAssetOperation = Object.freeze({ operationId: 'updateAdminAsset', method: 'PATCH', path: '/admin/assets/{assetId}' } satisfies OperationContract);
+export const deleteAdminAssetOperation = Object.freeze({ operationId: 'deleteAdminAsset', method: 'DELETE', path: '/admin/assets/{assetId}' } satisfies OperationContract);
 export const getAssetContentOperation = Object.freeze({ operationId: 'getAssetContent', method: 'GET', path: '/assets/{assetId}/content' } satisfies OperationContract);
 export const listPlatformNetworksOperation = Object.freeze({ operationId: 'listPlatformNetworks', method: 'GET', path: '/admin/platform/networks' } satisfies OperationContract);
 export const listPlatformSitesOperation = Object.freeze({ operationId: 'listPlatformSites', method: 'GET', path: '/admin/platform/sites' } satisfies OperationContract);
@@ -115,15 +127,37 @@ export const getAdminRoleOperation = Object.freeze({ operationId: 'getAdminRole'
 export const createAdminRoleOperation = Object.freeze({ operationId: 'createAdminRole', method: 'POST', path: '/admin/roles' } satisfies OperationContract);
 export const updateAdminRoleOperation = Object.freeze({ operationId: 'updateAdminRole', method: 'PUT', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
 export const deleteAdminRoleOperation = Object.freeze({ operationId: 'deleteAdminRole', method: 'DELETE', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
+export const bulkDeleteAdminRolesOperation = Object.freeze({ operationId: 'bulkDeleteAdminRoles', method: 'POST', path: '/admin/roles/bulk-delete' } satisfies OperationContract);
+export const bulkAssignAdminRoleOperation = Object.freeze({ operationId: 'bulkAssignAdminRole', method: 'PUT', path: '/admin/roles/assignments' } satisfies OperationContract);
 export const listAdminPackagesOperation = Object.freeze({ operationId: 'listAdminPackages', method: 'GET', path: '/admin/packages' } satisfies OperationContract);
 export const getAdminPackageOperation = Object.freeze({ operationId: 'getAdminPackage', method: 'GET', path: '/admin/packages/{packageKey}' } satisfies OperationContract);
 export const updateAdminPackageStateOperation = Object.freeze({ operationId: 'updateAdminPackageState', method: 'PUT', path: '/admin/packages/{packageKey}/state' } satisfies OperationContract);
 export const getPlatformDatabaseReportOperation = Object.freeze({ operationId: 'getPlatformDatabaseReport', method: 'GET', path: '/admin/platform/database' } satisfies OperationContract);
+export const getPlatformDatabaseTableOperation = Object.freeze({ operationId: 'getPlatformDatabaseTable', method: 'GET', path: '/admin/platform/database/tables/{table}' } satisfies OperationContract);
+export const executePlatformDatabaseQueryOperation = Object.freeze({ operationId: 'executePlatformDatabaseQuery', method: 'POST', path: '/admin/platform/database/query' } satisfies OperationContract);
 export const listPlatformUsersOperation = Object.freeze({ operationId: 'listPlatformUsers', method: 'GET', path: '/admin/platform/users' } satisfies OperationContract);
+export const listPlatformUserRoleOptionsOperation = Object.freeze({ operationId: 'listPlatformUserRoleOptions', method: 'GET', path: '/admin/platform/users/role-options' } satisfies OperationContract);
+export const getPlatformUserOperation = Object.freeze({ operationId: 'getPlatformUser', method: 'GET', path: '/admin/platform/users/{userId}' } satisfies OperationContract);
+export const updatePlatformUserOperation = Object.freeze({ operationId: 'updatePlatformUser', method: 'PATCH', path: '/admin/platform/users/{userId}' } satisfies OperationContract);
+export const updatePlatformUserMembershipOperation = Object.freeze({ operationId: 'updatePlatformUserMembership', method: 'PATCH', path: '/admin/platform/users/{userId}/memberships/{networkId}' } satisfies OperationContract);
+export const regeneratePlatformUserMemberSlugOperation = Object.freeze({ operationId: 'regeneratePlatformUserMemberSlug', method: 'POST', path: '/admin/platform/users/{userId}/memberships/{networkId}/member-slug' } satisfies OperationContract);
+export const assignPlatformUserNetworkRoleOperation = Object.freeze({ operationId: 'assignPlatformUserNetworkRole', method: 'PUT', path: '/admin/platform/users/{userId}/memberships/{networkId}/role' } satisfies OperationContract);
+export const assignPlatformUserSiteRoleOperation = Object.freeze({ operationId: 'assignPlatformUserSiteRole', method: 'PUT', path: '/admin/platform/users/{userId}/memberships/{networkId}/sites/{siteId}/role' } satisfies OperationContract);
 export const listNetworkAdminUsersOperation = Object.freeze({ operationId: 'listNetworkAdminUsers', method: 'GET', path: '/admin/network/users' } satisfies OperationContract);
 export const listSiteAdminUsersOperation = Object.freeze({ operationId: 'listSiteAdminUsers', method: 'GET', path: '/admin/site/users' } satisfies OperationContract);
 export const getNetworkAdminUserOperation = Object.freeze({ operationId: 'getNetworkAdminUser', method: 'GET', path: '/admin/network/users/{userId}' } satisfies OperationContract);
+export const updateNetworkUserMembershipOperation = Object.freeze({ operationId: 'updateNetworkUserMembership', method: 'PATCH', path: '/admin/network/users/{userId}' } satisfies OperationContract);
+export const regenerateNetworkUserMemberSlugOperation = Object.freeze({ operationId: 'regenerateNetworkUserMemberSlug', method: 'POST', path: '/admin/network/users/{userId}/member-slug' } satisfies OperationContract);
+export const assignNetworkUserSiteRoleOperation = Object.freeze({ operationId: 'assignNetworkUserSiteRole', method: 'PUT', path: '/admin/network/users/{userId}/sites/{siteId}/role' } satisfies OperationContract);
 export const getSiteAdminUserOperation = Object.freeze({ operationId: 'getSiteAdminUser', method: 'GET', path: '/admin/site/users/{userId}' } satisfies OperationContract);
+export const assignSiteAdminUserRoleOperation = Object.freeze({ operationId: 'assignSiteAdminUserRole', method: 'PUT', path: '/admin/site/users/{userId}/role' } satisfies OperationContract);
+export const createPlatformNetworkOperation = Object.freeze({ operationId: 'createPlatformNetwork', method: 'POST', path: '/admin/platform/networks' } satisfies OperationContract);
+export const createPlatformSiteOperation = Object.freeze({ operationId: 'createPlatformSite', method: 'POST', path: '/admin/platform/sites' } satisfies OperationContract);
+export const updatePlatformSiteOperation = Object.freeze({ operationId: 'updatePlatformSite', method: 'PATCH', path: '/admin/platform/sites/{siteId}' } satisfies OperationContract);
+export const deletePlatformSiteOperation = Object.freeze({ operationId: 'deletePlatformSite', method: 'DELETE', path: '/admin/platform/sites/{siteId}' } satisfies OperationContract);
+export const createNetworkSiteOperation = Object.freeze({ operationId: 'createNetworkSite', method: 'POST', path: '/admin/network/sites' } satisfies OperationContract);
+export const updateNetworkSiteOperation = Object.freeze({ operationId: 'updateNetworkSite', method: 'PATCH', path: '/admin/network/sites/{siteId}' } satisfies OperationContract);
+export const deleteNetworkSiteOperation = Object.freeze({ operationId: 'deleteNetworkSite', method: 'DELETE', path: '/admin/network/sites/{siteId}' } satisfies OperationContract);
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
@@ -147,13 +181,25 @@ export const implementedOperationContracts = Object.freeze([
   getNetworkSettingsOperation,
   updateNetworkSettingsOperation,
   listAdminPostsOperation,
+  createAdminPostOperation,
   getAdminPostEditorOptionsOperation,
   listAdminPostTypesOperation,
   listAdminTermsOperation,
   getAdminPostOperation,
+  updateAdminPostOperation,
+  deleteAdminPostOperation,
+  getPostTermAssignmentOperation,
+  replacePostTermAssignmentOperation,
   getAdminTermOperation,
+  createAdminTermOperation,
+  updateAdminTermOperation,
+  deleteAdminTermOperation,
   getPlatformDashboardOperation,
   listAdminAssetsOperation,
+  uploadAdminAssetOperation,
+  updateAdminAssetStateOperation,
+  updateAdminAssetOperation,
+  deleteAdminAssetOperation,
   getAssetContentOperation,
   listPlatformNetworksOperation,
   listPlatformSitesOperation,
@@ -163,15 +209,37 @@ export const implementedOperationContracts = Object.freeze([
   createAdminRoleOperation,
   updateAdminRoleOperation,
   deleteAdminRoleOperation,
+  bulkDeleteAdminRolesOperation,
+  bulkAssignAdminRoleOperation,
   listAdminPackagesOperation,
   getAdminPackageOperation,
   updateAdminPackageStateOperation,
   getPlatformDatabaseReportOperation,
+  getPlatformDatabaseTableOperation,
+  executePlatformDatabaseQueryOperation,
   listPlatformUsersOperation,
+  listPlatformUserRoleOptionsOperation,
+  getPlatformUserOperation,
+  updatePlatformUserOperation,
+  updatePlatformUserMembershipOperation,
+  regeneratePlatformUserMemberSlugOperation,
+  assignPlatformUserNetworkRoleOperation,
+  assignPlatformUserSiteRoleOperation,
   listNetworkAdminUsersOperation,
   listSiteAdminUsersOperation,
   getNetworkAdminUserOperation,
+  updateNetworkUserMembershipOperation,
+  regenerateNetworkUserMemberSlugOperation,
+  assignNetworkUserSiteRoleOperation,
   getSiteAdminUserOperation,
+  assignSiteAdminUserRoleOperation,
+  createPlatformNetworkOperation,
+  createPlatformSiteOperation,
+  updatePlatformSiteOperation,
+  deletePlatformSiteOperation,
+  createNetworkSiteOperation,
+  updateNetworkSiteOperation,
+  deleteNetworkSiteOperation,
 ]);
 
 export function matchImplementedOperation(

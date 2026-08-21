@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { InvalidSiteURLError, parseAbsoluteSiteURL } from './site-url.ts';
+import { InvalidSiteURLError, normalizeSiteURL, parseAbsoluteSiteURL } from './site-url.ts';
 
 test('derives routing fields from canonical Site URLs', () => {
   assert.deepEqual(parseAbsoluteSiteURL('http://my.ateb.localhost:3000/community'), {
@@ -37,4 +37,10 @@ test('permits HTTP only for bounded development addresses', () => {
     'https://example.com/%2e%2e/private',
     'localhost:3000',
   ]) assert.throws(() => parseAbsoluteSiteURL(value), InvalidSiteURLError);
+});
+
+test('normalizes scheme-less administrator input without weakening stored URL parsing', () => {
+  assert.equal(normalizeSiteURL('localhost:3000').url, 'http://localhost:3000');
+  assert.equal(normalizeSiteURL('www.example.com').url, 'https://www.example.com');
+  assert.throws(() => parseAbsoluteSiteURL('localhost:3000'), InvalidSiteURLError);
 });

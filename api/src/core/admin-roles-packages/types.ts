@@ -39,6 +39,8 @@ export type AdminRoleRepository = {
   create(scope: AdminScope, key: string, input: CreateAdminRoleInput, context: AdminRequestContext): Promise<void>;
   replace(scope: AdminScope, key: string, input: UpdateAdminRoleInput, overrides: readonly StoredRoleOverride[], context: AdminRequestContext): Promise<void>;
   delete(scope: AdminScope, key: string, context: AdminRequestContext): Promise<void>;
+  deleteMany(scope: AdminScope, keys: readonly string[], context: AdminRequestContext): Promise<void>;
+  assign(scope: AdminScope, roleKey: string, userIds: readonly string[], context: AdminRequestContext): Promise<void>;
 };
 
 export type StoredRoleDefinitionRow = StoredRoleDefinition & {

@@ -6,7 +6,7 @@ status: implemented
 
 # Data Model
 
-The executable baseline migration and generated sqlc contracts are the only schema authority. The current compact core has **32 application tables**.
+The executable baseline migration is the only schema authority. The current compact core has **32 application tables**.
 
 ## Tables
 

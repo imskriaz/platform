@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
-import { AdminPolicyConflictError, AdminPolicyNotFoundError } from './errors.ts';
+import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 import type { AdminRequestContext, AdminRoleRepository, AdminScope, StoredRoleDefinitionRow, TransactionRunner } from './types.ts';
 import type { CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
 import type { StoredRoleOverride } from '../roles/types.ts';
@@ -94,6 +94,30 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
         if (!inherited.rows[0]) throw new AdminPolicyNotFoundError('The role is not available at this scope.');
         await client.query(`INSERT INTO roles(scope_type,network_id,site_id,role_key,definition_state) VALUES($1,$2::BIGINT,$3::BIGINT,$4,'deleted') ON CONFLICT(scope_type,network_id,site_id,role_key) DO UPDATE SET definition_state='deleted',name=NULL,description=NULL,base_role_key=NULL,is_default=FALSE`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, key]);
       }
+    });
+  }
+
+  async deleteMany(scope: AdminScope, keys: readonly string[], context: AdminRequestContext): Promise<void> {
+    await this.runTransaction(roleContext(scope, context), async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`roles:${scope.scopeType}:${scope.networkId ?? ''}:${scope.siteId ?? ''}`]);
+      const result = await client.query<{ id: string }>(`SELECT role.id::TEXT AS id FROM roles role WHERE role.scope_type=$1 AND role.network_id IS NOT DISTINCT FROM $2::BIGINT AND role.site_id IS NOT DISTINCT FROM $3::BIGINT AND role.role_key=ANY($4::TEXT[]) AND role.definition_state='defined' AND NOT role.is_default AND NOT EXISTS (SELECT 1 FROM role_assignments assignment WHERE assignment.role_id=role.id) AND NOT EXISTS (SELECT 1 FROM roles dependent WHERE dependent.base_role_key=role.role_key AND dependent.definition_state='defined' AND (dependent.scope_type=role.scope_type OR dependent.network_id=role.network_id)) FOR UPDATE`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, [...keys]]);
+      await client.query(`UPDATE roles SET definition_state='deleted',name=NULL,description=NULL,base_role_key=NULL,is_default=FALSE WHERE id=ANY($1::BIGINT[])`, [result.rows.map((row) => row.id)]);
+      for (const key of keys) {
+        const inherited = await client.query<{ id: string }>(`SELECT id::TEXT AS id FROM roles WHERE role_key=$1 AND definition_state='defined' AND (scope_type='platform' OR (scope_type='network' AND network_id=$2::BIGINT) OR (scope_type='site' AND network_id=$2::BIGINT AND site_id=$3::BIGINT)) LIMIT 1`, [key, scope.networkId ?? null, scope.siteId ?? null]);
+        if (!inherited.rows[0]) throw new AdminPolicyDependencyError('One or more roles cannot be deleted.');
+        if (!result.rows.some((row) => row.id === inherited.rows[0]?.id)) await client.query(`INSERT INTO roles(scope_type,network_id,site_id,role_key,definition_state) VALUES($1,$2::BIGINT,$3::BIGINT,$4,'deleted') ON CONFLICT(scope_type,network_id,site_id,role_key) DO UPDATE SET definition_state='deleted',name=NULL,description=NULL,base_role_key=NULL,is_default=FALSE`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, key]);
+      }
+    });
+  }
+
+  async assign(scope: AdminScope, roleKey: string, userIds: readonly string[], context: AdminRequestContext): Promise<void> {
+    await this.runTransaction(roleContext(scope, context), async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`roles:${scope.scopeType}:${scope.networkId ?? ''}:${scope.siteId ?? ''}`]);
+      const role = await client.query<{ id: string; scope_type: string; network_id: string; site_id: string | null }>(`SELECT id::TEXT AS id, scope_type, network_id::TEXT AS network_id, site_id::TEXT AS site_id FROM roles WHERE role_key=$1 AND definition_state='defined' AND (scope_type='platform' OR (scope_type='network' AND network_id=$2::BIGINT) OR (scope_type='site' AND network_id=$2::BIGINT AND site_id=$3::BIGINT)) ORDER BY CASE scope_type WHEN 'site' THEN 0 WHEN 'network' THEN 1 ELSE 2 END LIMIT 1`, [roleKey, scope.networkId ?? null, scope.siteId ?? null]);
+      if (!role.rows[0]) throw new AdminPolicyNotFoundError('The role is not available.');
+      const membership = await client.query<{ user_id: string }>(`SELECT DISTINCT membership.user_id::TEXT AS user_id FROM user_data membership JOIN users account ON account.id=membership.user_id WHERE membership.record_type='membership' AND membership.network_id=$1::BIGINT AND membership.status='active' AND membership.role<>'administrator' AND NOT account.is_platform_admin AND membership.user_id=ANY($2::BIGINT[])`, [scope.networkId, [...userIds]]);
+      if (membership.rows.length !== userIds.length) throw new AdminPolicyInputError('One or more users cannot receive this role.');
+      await client.query(`INSERT INTO role_assignments(user_id,role_id,scope_type,network_id,site_id) SELECT value::BIGINT,$1::BIGINT,$2,$3::BIGINT,$4::BIGINT FROM unnest($5::TEXT[]) value ON CONFLICT(scope_type,network_id,site_id,user_id) DO UPDATE SET role_id=EXCLUDED.role_id,updated_at=now()`, [role.rows[0].id, scope.scopeType, scope.networkId ?? null, scope.siteId ?? null, [...userIds]]);
     });
   }
 }

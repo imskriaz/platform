@@ -80,10 +80,10 @@ Production uses the real canonical Site domains with HTTPS. Never place a produc
 Recommended Docker setup:
 
 ```powershell
-docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d postgres valkey
+docker compose --env-file .env -f infrastructure/compose/docker-compose.yml up -d postgres
 ```
 
-The first PostgreSQL container initialization creates the bootstrap database, the non-superuser runtime login, and the `app_runtime` role. On a native GAP PC, keep the existing PostgreSQL and Memurai services running and create the values named by `DB_NAME`, `DB_ADMIN_USER`, and `DB_USER` as separate AlumniCommons database/roles. The runtime login must be a member of `app_runtime`, remain `NOSUPERUSER NOBYPASSRLS`, and must not reuse GAP credentials.
+The first PostgreSQL container initialization creates the bootstrap database, the non-superuser runtime login, and the `app_runtime` role. On a native PC, keep the existing PostgreSQL service running and create the values named by `DB_NAME`, `DB_ADMIN_USER`, and `DB_USER` as separate AlumniCommons database/roles. The runtime login must be a member of `app_runtime`, remain `NOSUPERUSER NOBYPASSRLS`, and must not reuse other application credentials.
 
 Confirm prerequisites before changing the database:
 
@@ -109,9 +109,7 @@ $env:DEVELOPMENT_RESET_DATABASE = $env:DB_NAME
 Apply the authoritative migration and deterministic development seed:
 
 ```powershell
-Push-Location services/api
-go run ./cmd/migrate reset
-Pop-Location
+corepack pnpm --filter @alumnicommons/api db:reset
 Remove-Item Env:DEVELOPMENT_RESET_DATABASE
 ```
 

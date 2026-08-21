@@ -10,11 +10,17 @@
     "./http": "./src/http/response.ts"
   },
   "scripts": {
-    "test": "node --test src/**/*.test.mts && node scripts/check-openapi-operations.mjs",
+    "test": "node --test src/**/*.test.mts scripts/*.test.mjs && node scripts/check-openapi-operations.mjs",
     "check-types": "tsc --noEmit",
     "check:contracts": "node scripts/check-openapi-operations.mjs",
     "check:parity": "node scripts/check-openapi-operations.mjs --require-complete",
-    "smoke:browser-auth": "node scripts/smoke-browser-auth.mjs"
+    "check:query-plans": "node scripts/check-query-plans.mjs",
+    "smoke:browser-auth": "node scripts/smoke-browser-auth.mjs",
+    "smoke:migrations": "node scripts/smoke-migrations.mjs",
+    "smoke:runtime": "node scripts/smoke-runtime.mjs",
+    "db:migrate": "node scripts/migrate.mjs up",
+    "db:status": "node scripts/migrate.mjs status",
+    "db:reset": "node scripts/migrate.mjs reset"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",

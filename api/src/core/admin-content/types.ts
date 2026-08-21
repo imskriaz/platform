@@ -2,11 +2,17 @@ import type {
   AdminPostListQuery,
   AdminTerm,
   AdminTermListQuery,
+  CreateAdminTermInput,
+  CreatePostInput,
   PageInfo,
   Post,
   PostEditorOptions,
+  PostTermAssignment,
   PostTypeDefinition,
   PostTypeDefinitionPage,
+  ReplacePostTermAssignmentInput,
+  UpdateAdminTermInput,
+  UpdatePostInput,
 } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
@@ -28,6 +34,10 @@ export type EditorOptionsInput = {
 export type AdminTermListInput = Required<Pick<AdminTermListQuery, 'taxonomy'>> &
   Omit<AdminTermListQuery, 'taxonomy'> & { limit: number; offset: number };
 export type AdminTermPage = { items: AdminTerm[]; page: PageInfo };
+export type PostMutationInput = CreatePostInput & { excerpt: string };
+export type PostUpdateMutationInput = UpdatePostInput & { excerpt: string };
+export type TermMutationInput = Omit<CreateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
+export type TermUpdateMutationInput = Omit<UpdateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
 
 export type RoleAuthorization = {
   allowed(
@@ -62,6 +72,27 @@ export interface AdminPostRepository {
   permalinkSettings(tenant: TenantContext): Promise<{ structure: string; primaryLocale: string }>;
 }
 
+export interface AdminPostMutationRepository {
+  create(tenant: TenantContext, userId: string, input: PostMutationInput): Promise<Post>;
+  getForMutation(tenant: TenantContext, postId: string): Promise<Post | undefined>;
+  update(tenant: TenantContext, postId: string, input: PostUpdateMutationInput): Promise<Post>;
+  delete(tenant: TenantContext, postId: string, expectedRevision: string): Promise<void>;
+  owner(tenant: TenantContext, postId: string): Promise<{ authorUserId: string; postType: string } | undefined>;
+  assignment(tenant: TenantContext, postId: string, taxonomy: string): Promise<PostTermAssignment>;
+  replaceAssignment(
+    tenant: TenantContext,
+    postId: string,
+    input: ReplacePostTermAssignmentInput,
+  ): Promise<PostTermAssignment>;
+}
+
+export interface AdminTermMutationRepository {
+  create(tenant: TenantContext, input: TermMutationInput): Promise<AdminTerm>;
+  getForMutation(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined>;
+  update(tenant: TenantContext, termId: string, input: TermUpdateMutationInput): Promise<AdminTerm>;
+  delete(tenant: TenantContext, termId: string, expectedRevision: string): Promise<void>;
+}
+
 export interface AdminTermRepository {
   list(tenant: TenantContext, input: AdminTermListInput): Promise<AdminTermPage>;
   get(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined>;
@@ -84,11 +115,24 @@ export interface AdminPostService {
     input: EditorOptionsInput,
   ): Promise<PostEditorOptions>;
   listTypes(tenant: TenantContext, actor: RoleActor): Promise<PostTypeDefinitionPage>;
+  create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post>;
+  update(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostInput): Promise<Post>;
+  delete(tenant: TenantContext, actor: RoleActor, postId: string, expectedRevision: string): Promise<void>;
+  assignment(tenant: TenantContext, actor: RoleActor, postId: string, taxonomy: string): Promise<PostTermAssignment>;
+  replaceAssignment(
+    tenant: TenantContext,
+    actor: RoleActor,
+    postId: string,
+    input: ReplacePostTermAssignmentInput,
+  ): Promise<PostTermAssignment>;
 }
 
 export interface AdminTermService {
   list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput): Promise<AdminTermPage>;
   get(tenant: TenantContext, actor: RoleActor, termId: string): Promise<AdminTerm>;
+  create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput): Promise<AdminTerm>;
+  update(tenant: TenantContext, actor: RoleActor, termId: string, input: UpdateAdminTermInput): Promise<AdminTerm>;
+  delete(tenant: TenantContext, actor: RoleActor, termId: string, expectedRevision: string): Promise<void>;
 }
 
 export type AdminTransactionRunner = <T>(

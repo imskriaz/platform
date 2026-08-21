@@ -7,11 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  go:
+  node:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/api
     services:
       postgres:
         image: postgis/postgis:18-3.6
@@ -27,39 +24,11 @@ jobs:
           --health-retries 10
     env:
       MIGRATION_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
-      TEST_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.work
-          cache-dependency-path: services/api/go.sum
-
-      - name: Build and vet
-        run: |
-          go build ./...
-          go vet ./...
-
-      - name: Migration smoke (up, seeds, status)
-        run: |
-          go run ./cmd/migrate up
-          PGPASSWORD=ci-bootstrap-password psql -h localhost -U alumnicommons_bootstrap -d alumnicommons_platform -v ON_ERROR_STOP=1 -f db/seeds/seed.sql -f db/seeds/seed_local_domains.sql
-          go run ./cmd/migrate status
-
-      - name: Test
-        run: go test -race ./...
-
-      - name: sqlc drift check
-        run: |
-          go tool sqlc generate
-          git diff --exit-code -- internal/dbgen
-
-      - name: OpenAPI Go contract drift check
-        run: go run ./cmd/openapi-drift
-
-  web:
-    runs-on: ubuntu-latest
+      DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
+      PLATFORM_URL: http://localhost:3000
+      AUTH_OTP_PEPPER: ci-only-auth-token-pepper-with-at-least-32-characters
+      ASSET_STORAGE_ROOT: /tmp/alumnicommons-assets
+      DEVELOPMENT_RESET_DATABASE: alumnicommons_platform
     steps:
       - uses: actions/checkout@v7
 
@@ -75,8 +44,18 @@ jobs:
       - name: Dependency compatibility
         run: pnpm peers check
 
-      - name: Launcher tests
-        run: npm test
+      - name: Migration and seed smoke
+        run: |
+          pnpm --filter @alumnicommons/api db:reset
+          pnpm --filter @alumnicommons/api smoke:migrations
+
+      - name: Critical query plans
+        run: pnpm --filter @alumnicommons/api check:query-plans
+
+      - name: Tests
+        run: |
+          pnpm --filter @alumnicommons/api test
+          npm test
 
       - name: Design-token drift check
         run: |
@@ -105,14 +84,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [go, javascript-typescript]
+        language: [javascript-typescript]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        if: matrix.language == 'go'
-        with:
-          go-version-file: go.work
-          cache-dependency-path: services/api/go.sum
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}

@@ -19,6 +19,8 @@ class MemoryRoleRepository implements AdminRoleRepository {
   async create(scopeValue: AdminScope, key: string, input: CreateAdminRoleInput) { this.rows.push({ scope: scopeValue, roleKey: key, state: 'defined', default: input.is_default, baseRoleKey: input.base_role_key, name: input.name, description: input.description }); }
   async replace() {}
   async delete(_scope: AdminScope, key: string) { this.rows = this.rows.filter((row) => row.roleKey !== key); }
+  async deleteMany(_scope: AdminScope, keys: readonly string[]) { this.rows = this.rows.filter((row) => !keys.includes(row.roleKey)); }
+  async assign() {}
 }
 
 test('admin role service hides protected authorities and creates custom roles', async () => {
@@ -33,6 +35,14 @@ test('admin role service hides protected authorities and creates custom roles', 
 test('admin role service rejects stale revision before persistence', async () => {
   const service = new AdminRoleService(new RoleCapabilityRegistry(), new MemoryRoleRepository());
   await assert.rejects(() => service.update(context, scope, 'custom.editor', { scope_type: 'site', revision: 'A'.repeat(43), name: 'Editor', description: 'Writes content.', base_role_key: 'user', is_default: false, capabilities: [] }), { code: 'revision_conflict' });
+});
+
+test('admin role service bulk validates bounded deletes and assignments', async () => {
+  const service = new AdminRoleService(new RoleCapabilityRegistry(), new MemoryRoleRepository());
+  const deleted = await service.bulkDelete(context, scope, { scope_type: 'site', role_keys: ['custom.editor'] });
+  assert.deepEqual(deleted, { deleted_role_keys: ['custom.editor'] });
+  const assigned = await service.bulkAssign(context, scope, { scope_type: 'site', role_key: 'user', user_ids: ['8', '7'] });
+  assert.deepEqual(assigned, { updated_user_ids: ['7', '8'], role_key: 'user' });
 });
 
 class MemoryPackageRepository implements PackageRepository {

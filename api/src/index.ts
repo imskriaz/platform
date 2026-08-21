@@ -19,6 +19,7 @@ export {
   selectTenant,
 } from './core/tenancy/routing.ts';
 export { apiError, jsonResponse } from './http/response.ts';
+export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
 export { routeApiRequest } from './http/router.ts';
 export {
   AuthenticationService,

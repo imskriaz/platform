@@ -12,6 +12,20 @@ export type SiteURL = {
 
 export class InvalidSiteURLError extends Error {}
 
+export function normalizeSiteURL(raw: string): SiteURL {
+  const value = raw.trim();
+  if (value.includes('://')) return parseAbsoluteSiteURL(value);
+  let candidate: URL;
+  try {
+    candidate = new URL(`http://${value}`);
+  } catch {
+    throw invalidSiteURL();
+  }
+  if (!candidate.hostname || candidate.username || candidate.password) throw invalidSiteURL();
+  const scheme = isDevelopmentHTTPHost(candidate.hostname) ? 'http' : 'https';
+  return parseAbsoluteSiteURL(`${scheme}://${value}`);
+}
+
 export function parseAbsoluteSiteURL(raw: string): SiteURL {
   const value = raw.trim();
   if (

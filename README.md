@@ -18,12 +18,12 @@ Profile is a later core capability, not a module. Profile and the future Forms m
 
 ## Technology
 
-- Node.js, TypeScript, `pg`, PostgreSQL, Goose, and sqlc with forced RLS
+- Node.js, TypeScript, `pg`, PostgreSQL, and the repository migration runner with forced RLS
 - Next.js App Router, React, TypeScript, Tailwind CSS, pnpm, and Turbo
 - OpenAPI 3.1 as the web/mobile HTTP authority
-- OpenTelemetry in the API
+- Structured request identifiers and bounded server-side error logging
 
-The local runtime is Node.js-only: `npm run dev` and `npm start` start one Next.js process plus PostgreSQL. The Go implementation remains only as a temporary parity reference until all OpenAPI operations pass the clean-cutover gates documented in [Node.js-only monolith migration plan](docs/17-NODE_MONOLITH_RUNTIME.md).
+The runtime is Node.js-only: `npm run dev` and `npm start` start one Next.js process plus PostgreSQL. All 80 authoritative OpenAPI operations are served from the root `/api` workspace.
 
 ## Quick start
 
@@ -60,12 +60,12 @@ app/                           Reserved future application client workspace
 packages/api-client/           Generated shared API types and client
 packages/design-tokens/        Shared design tokens
 packages/ui/                   Shared UI primitives
-services/api/cmd/              API, migration, and schema-check commands
-services/api/db/migrations/    Executable schema authority
-services/api/db/queries/       sqlc query authority
-services/api/internal/core/    Reusable core packages
+api/db/migrations/             Executable schema authority
+api/db/seeds/                  Deterministic development seed
+api/src/core/                  Reusable core packages
+api/src/modules/               Product modules as they are added
 api/openapi/                   Authoritative shared web/mobile HTTP contract
-infrastructure/                PostgreSQL, proxy, and compose configuration
+infrastructure/                PostgreSQL and deployment configuration
 tools/                         Repository launcher and tests
 docs/                          Current product and engineering knowledge
 ```

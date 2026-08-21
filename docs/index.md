@@ -4,7 +4,7 @@ okf_version: "0.2"
 
 # AlumniCommons Knowledge Bundle
 
-This bundle describes the current compact core and clearly labels later product work. Executable migrations and generated sqlc contracts remain the schema authority; OpenAPI is the shared web and mobile HTTP authority.
+This bundle describes the current compact core and clearly labels later product work. Executable PostgreSQL migrations remain the schema authority; OpenAPI is the shared web and mobile HTTP authority.
 
 ## Implemented foundation
 

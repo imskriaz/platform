@@ -133,6 +133,26 @@ function runPackageManager(args, options = {}) {
   return run('corepack', ['pnpm', ...args], options);
 }
 
+export function validateRuntimeEnvironment(env) {
+  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PLATFORM_URL', 'ASSET_STORAGE_ROOT']) {
+    if (!env[name]) throw new Error(`${name} is required.`);
+  }
+  let platformURL;
+  try {
+    platformURL = new URL(env.PLATFORM_URL);
+  } catch {
+    throw new Error('PLATFORM_URL must be a canonical absolute root Site URL.');
+  }
+  if (!['http:', 'https:'].includes(platformURL.protocol) || platformURL.username || platformURL.password || platformURL.pathname !== '/' || platformURL.search || platformURL.hash || platformURL.origin !== env.PLATFORM_URL) {
+    throw new Error('PLATFORM_URL must be a canonical absolute root Site URL.');
+  }
+}
+
+function applyDatabaseMigrations(env) {
+  console.log('Applying PostgreSQL migrations...');
+  runPackageManager(['--filter', '@alumnicommons/api', 'db:migrate'], { env });
+}
+
 function processLogPaths(name) {
   return {
     stdout: path.join(logDirectory, `${name}.log`),
@@ -480,6 +500,7 @@ async function start(command = 'start') {
   const fingerprint = webMode === 'start' ? webFingerprint() : '';
   const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
   env.PLATFORM_RESOURCE_PROFILE = profile.name;
+  validateRuntimeEnvironment(env);
   installUserCommands(env);
   const state = loadState();
   const dockerAvailable = commandExists('docker', env);
@@ -497,6 +518,7 @@ async function start(command = 'start') {
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(env);
+  applyDatabaseMigrations(env);
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
@@ -529,6 +551,7 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable) {
   console.log('Application runtime: Node.js monolith');
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   await startNodeDevelopmentInfrastructure(env, dockerAvailable);
+  applyDatabaseMigrations(env);
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');

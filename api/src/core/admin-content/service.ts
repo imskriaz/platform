@@ -1,13 +1,27 @@
-import type { PostEditorOptions, PostTypeDefinitionPage } from '@alumnicommons/api-client';
+import type {
+  AdminTerm,
+  CreateAdminTermInput,
+  CreatePostInput,
+  Post,
+  PostEditorOptions,
+  PostTermAssignment,
+  PostTypeDefinition,
+  PostTypeDefinitionPage,
+  ReplacePostTermAssignmentInput,
+  UpdateAdminTermInput,
+  UpdatePostInput,
+} from '@alumnicommons/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type {
   ActiveLanguageProvider,
   AdminPostAccess,
   AdminPostListInput,
+  AdminPostMutationRepository,
   AdminPostPage,
   AdminPostRepository,
   AdminPostService,
   AdminTermListInput,
+  AdminTermMutationRepository,
   AdminTermPage,
   AdminTermRepository,
   EditorOptionsInput,
@@ -17,10 +31,27 @@ import type {
 import type { RoleActor, RoleScope } from '../roles/types.ts';
 import { publishedPostPermalink } from '../posts/permalink.ts';
 import type { PublishedPostRecord } from '../posts/types.ts';
+import {
+  AdminContentForbiddenError,
+  AdminContentNotFoundError,
+  InvalidAdminContentInputError,
+  InvalidPostTypeCatalogError,
+} from './errors.ts';
+import {
+  normalizeAssignment,
+  normalizeCreatePost,
+  normalizeCreateTerm,
+  normalizeUpdatePost,
+  normalizeUpdateTerm,
+} from './mutation-validation.ts';
 
-export class InvalidAdminContentInputError extends Error {}
-export class AdminContentForbiddenError extends Error {}
-export class InvalidPostTypeCatalogError extends Error {}
+export {
+  AdminContentConflictError,
+  AdminContentForbiddenError,
+  AdminContentNotFoundError,
+  InvalidAdminContentInputError,
+  InvalidPostTypeCatalogError,
+} from './errors.ts';
 
 const SITE_SCOPE = (tenant: TenantContext): RoleScope => ({
   scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id,
@@ -106,6 +137,100 @@ export class DefaultAdminPostService implements AdminPostService {
     return { items };
   }
 
+  async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post> {
+    const normalized = normalizeCreatePost(input);
+    const definition = this.definition(normalized.post_type);
+    if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)) {
+      throw new InvalidAdminContentInputError();
+    }
+    await this.requireAllowed(tenant, actor, definition.capability_key, 'create');
+    await this.requireActiveLocale(tenant, normalized.locale);
+    const repository = this.postMutationRepository();
+    return this.withPermalink(tenant, repository.create(tenant, actor.userId, normalized), definition);
+  }
+
+  async update(
+    tenant: TenantContext,
+    actor: RoleActor,
+    postId: string,
+    input: UpdatePostInput,
+  ): Promise<Post> {
+    if (!positiveId(postId)) throw new InvalidAdminContentInputError();
+    const normalized = normalizeUpdatePost(input);
+    const repository = this.postMutationRepository();
+    const current = await repository.getForMutation(tenant, postId);
+    if (!current) throw new AdminContentNotFoundError();
+    const definition = this.definition(current.post_type);
+    if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)
+      || !definitionSupportsAssignments(definition, normalized.expected_category_term_ids, normalized.expected_tag_term_ids)) {
+      throw new InvalidAdminContentInputError();
+    }
+    await this.requireOwnerAction(tenant, actor, current, 'edit_own', 'edit_others');
+    await this.requireActiveLocale(tenant, normalized.locale);
+    if (normalized.status === 'published' && current.status !== 'published') {
+      await this.requireAllowed(tenant, actor, definition.capability_key, 'publish');
+    }
+    if (normalized.status === 'archived' && current.status !== 'archived') {
+      await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
+    }
+    return this.withPermalink(tenant, repository.update(tenant, postId, normalized), definition);
+  }
+
+  async delete(
+    tenant: TenantContext,
+    actor: RoleActor,
+    postId: string,
+    expectedRevision: string,
+  ): Promise<void> {
+    if (!positiveId(postId) || !revision(expectedRevision)) throw new InvalidAdminContentInputError();
+    const repository = this.postMutationRepository();
+    const current = await repository.getForMutation(tenant, postId);
+    if (!current) throw new AdminContentNotFoundError();
+    await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
+    await repository.delete(tenant, postId, expectedRevision);
+  }
+
+  async assignment(
+    tenant: TenantContext,
+    actor: RoleActor,
+    postId: string,
+    taxonomy: string,
+  ): Promise<PostTermAssignment> {
+    if (!positiveId(postId) || !['category', 'tag'].includes(taxonomy)) {
+      throw new InvalidAdminContentInputError();
+    }
+    const repository = this.postMutationRepository();
+    const owner = await repository.owner(tenant, postId);
+    if (!owner) throw new AdminContentNotFoundError();
+    const definition = this.definition(owner.postType);
+    if (!definition.taxonomies.includes(taxonomy)) throw new InvalidAdminContentInputError();
+    await this.requireOwnerAction(tenant, actor, {
+      author_user_id: owner.authorUserId,
+      post_type: owner.postType,
+    }, 'edit_own', 'edit_others');
+    return repository.assignment(tenant, postId, taxonomy);
+  }
+
+  async replaceAssignment(
+    tenant: TenantContext,
+    actor: RoleActor,
+    postId: string,
+    input: ReplacePostTermAssignmentInput,
+  ): Promise<PostTermAssignment> {
+    if (!positiveId(postId)) throw new InvalidAdminContentInputError();
+    const normalized = normalizeAssignment(input);
+    const repository = this.postMutationRepository();
+    const owner = await repository.owner(tenant, postId);
+    if (!owner) throw new AdminContentNotFoundError();
+    const definition = this.definition(owner.postType);
+    if (!definition.taxonomies.includes(normalized.taxonomy)) throw new InvalidAdminContentInputError();
+    await this.requireOwnerAction(tenant, actor, {
+      author_user_id: owner.authorUserId,
+      post_type: owner.postType,
+    }, 'edit_own', 'edit_others');
+    return repository.replaceAssignment(tenant, postId, normalized);
+  }
+
   private definition(key: string) {
     if (!postTypeKey(key)) throw new InvalidAdminContentInputError();
     const definition = validatedTypes(this.postTypes.types()).find((value) => value.key === key);
@@ -127,6 +252,71 @@ export class DefaultAdminPostService implements AdminPostService {
       includeCreate ? this.roles.allowed(actor, scope, capability, 'create') : Promise.resolve(false),
     ]);
     return { userId: actor.userId, readOwn, readOthers, readPrivate, canCreate };
+  }
+
+  private postMutationRepository(): AdminPostMutationRepository {
+    const repository = this.repository as unknown as AdminPostMutationRepository;
+    if (
+      typeof repository.create !== 'function'
+      || typeof repository.getForMutation !== 'function'
+      || typeof repository.update !== 'function'
+      || typeof repository.delete !== 'function'
+      || typeof repository.owner !== 'function'
+      || typeof repository.assignment !== 'function'
+      || typeof repository.replaceAssignment !== 'function'
+    ) throw new Error('Admin post mutation repository is not configured.');
+    return repository;
+  }
+
+  private async requireAllowed(
+    tenant: TenantContext,
+    actor: RoleActor,
+    capability: string,
+    action: string,
+  ): Promise<void> {
+    if (!await this.roles.allowed(actor, SITE_SCOPE(tenant), capability, action)) {
+      throw new AdminContentForbiddenError();
+    }
+  }
+
+  private async requireOwnerAction(
+    tenant: TenantContext,
+    actor: RoleActor,
+    post: Pick<Post, 'author_user_id' | 'post_type'>,
+    own: string,
+    others: string,
+  ): Promise<void> {
+    const definition = this.definition(post.post_type);
+    const action = post.author_user_id === actor.userId ? own : others;
+    await this.requireAllowed(tenant, actor, definition.capability_key, action);
+  }
+
+  private async requireActiveLocale(tenant: TenantContext, locale: string): Promise<void> {
+    const languages = await this.languages.list(tenant);
+    if (!languages.some((language) => language.locale === locale)) {
+      throw new InvalidAdminContentInputError();
+    }
+  }
+
+  private async withPermalink(
+    tenant: TenantContext,
+    postPromise: Promise<Post>,
+    definition: PostTypeDefinition,
+  ): Promise<Post> {
+    const [post, settings, languages] = await Promise.all([
+      postPromise,
+      this.repository.permalinkSettings(tenant),
+      this.languages.list(tenant),
+    ]);
+    return {
+      ...post,
+      permalink_path: publishedPostPermalink(
+        toPermalinkRecord(post, settings.primaryLocale),
+        definition,
+        settings.structure,
+        languages,
+      ),
+    };
   }
 }
 
@@ -155,10 +345,80 @@ export class DefaultAdminTermService {
     if (!value) throw new InvalidAdminContentInputError();
     return value;
   }
+
+  async create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput): Promise<AdminTerm> {
+    const normalized = normalizeCreateTerm(input);
+    await this.requireManage(tenant, actor);
+    return this.termMutationRepository().create(tenant, normalized);
+  }
+
+  async update(
+    tenant: TenantContext,
+    actor: RoleActor,
+    termId: string,
+    input: UpdateAdminTermInput,
+  ): Promise<AdminTerm> {
+    if (!positiveId(termId)) throw new InvalidAdminContentInputError();
+    const repository = this.termMutationRepository();
+    const current = await repository.getForMutation(tenant, termId);
+    if (!current) throw new AdminContentNotFoundError();
+    const normalized = normalizeUpdateTerm(input);
+    if (current.taxonomy === 'tag' && normalized.parent_term_id !== null) {
+      throw new InvalidAdminContentInputError();
+    }
+    await this.requireManage(tenant, actor);
+    return repository.update(tenant, termId, normalized);
+  }
+
+  async delete(
+    tenant: TenantContext,
+    actor: RoleActor,
+    termId: string,
+    expectedRevision: string,
+  ): Promise<void> {
+    if (!positiveId(termId) || !revision(expectedRevision)) throw new InvalidAdminContentInputError();
+    await this.requireManage(tenant, actor);
+    return this.termMutationRepository().delete(tenant, termId, expectedRevision);
+  }
+
+  private async requireManage(tenant: TenantContext, actor: RoleActor): Promise<void> {
+    if (!await this.roles.allowed(actor, SITE_SCOPE(tenant), 'core.taxonomy', 'manage')) {
+      throw new AdminContentForbiddenError();
+    }
+  }
+
+  private termMutationRepository(): AdminTermMutationRepository {
+    const repository = this.repository as unknown as AdminTermMutationRepository;
+    if (
+      typeof repository.create !== 'function'
+      || typeof repository.getForMutation !== 'function'
+      || typeof repository.update !== 'function'
+      || typeof repository.delete !== 'function'
+    ) throw new Error('Admin term mutation repository is not configured.');
+    return repository;
+  }
 }
 
 function postTypeKey(value: string): boolean {
   return /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u.test(value) && value.length <= 60;
+}
+
+function positiveId(value: string): boolean {
+  return /^[1-9][0-9]*$/u.test(value);
+}
+
+function revision(value: string): boolean {
+  return /^[A-Za-z0-9_-]{43}$/u.test(value);
+}
+
+function definitionSupportsAssignments(
+  definition: PostTypeDefinition,
+  categoryTermIDs: readonly string[],
+  tagTermIDs: readonly string[],
+): boolean {
+  const supported = new Set(definition.taxonomies);
+  return (categoryTermIDs.length === 0 || supported.has('category'))
+    && (tagTermIDs.length === 0 || supported.has('tag'));
 }
 
 function validatedTypes(types: readonly ReturnType<PostTypeCatalog['types']>[number][]) {

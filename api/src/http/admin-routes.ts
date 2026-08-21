@@ -1,6 +1,25 @@
 import type {
   AuthUser,
   AdminPackageListQuery,
+  CreateNetworkInput,
+  CreateNetworkSiteInput,
+  CreateSiteInput,
+  BulkDeleteAdminRolesInput,
+  BulkAssignAdminRoleInput,
+  UpdateNetworkSiteInput,
+  UpdateSiteInput,
+  UpdateAdminAssetInput,
+  UpdateAdminAssetStateInput,
+  CreatePostInput,
+  UpdatePostInput,
+  CreateAdminTermInput,
+  UpdateAdminTermInput,
+  ReplacePostTermAssignmentInput,
+  DatabaseQueryInput,
+  AssignUserRoleInput,
+  RegenerateMemberSlugInput,
+  UpdatePlatformUserInput,
+  UpdateUserMembershipInput,
   UpdateNetworkSettingsInput,
   UpdateSitePermalinkSettingsInput,
   UpdateSiteSettingsInput,
@@ -8,7 +27,7 @@ import type {
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
-import { InvalidAdminContentInputError, AdminContentForbiddenError } from '../core/admin-content/index.ts';
+import { InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
 import { InvalidSettingsError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, InvalidRequestError } from './input.ts';
@@ -16,20 +35,26 @@ import { assertNoQuery, InvalidQueryError } from './query.ts';
 import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
-import { AssetContentUnavailableError, AssetNotFoundError, contentDisposition } from '../core/admin-assets-network/index.ts';
+import { AssetContentUnavailableError, AssetNotFoundError, AssetRevisionConflictError, AssetStateConflictError, AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError, MAX_ASSET_BYTES, contentDisposition, publicAsset } from '../core/admin-assets-network/index.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError, scopeFromSelection } from '../core/admin-roles-packages/index.ts';
-import { DatabaseReportForbiddenError } from '../core/admin-platform/database-report.ts';
+import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError } from '../core/admin-platform/database-report.ts';
+import { NetworkManagementForbiddenError, NetworkManagementInputError } from '../core/admin-platform/network-management.ts';
+import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
-  | 'listAdminPosts' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'getAdminPost' | 'getAdminTerm'
-  | 'getPlatformDashboard' | 'listAdminAssets' | 'getAssetContent'
+  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
+  | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
-  | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole'
+  | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
   | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
-  | 'getPlatformDatabaseReport' | 'listPlatformUsers' | 'listNetworkAdminUsers' | 'listSiteAdminUsers' | 'getNetworkAdminUser' | 'getSiteAdminUser';
+  | 'getPlatformDatabaseReport' | 'getPlatformDatabaseTable' | 'executePlatformDatabaseQuery'
+  | 'listPlatformUsers' | 'listPlatformUserRoleOptions' | 'getPlatformUser' | 'updatePlatformUser' | 'updatePlatformUserMembership' | 'regeneratePlatformUserMemberSlug' | 'assignPlatformUserNetworkRole' | 'assignPlatformUserSiteRole'
+  | 'listNetworkAdminUsers' | 'getNetworkAdminUser' | 'updateNetworkUserMembership' | 'regenerateNetworkUserMemberSlug' | 'assignNetworkUserSiteRole'
+  | 'listSiteAdminUsers' | 'getSiteAdminUser' | 'assignSiteAdminUserRole'
+  | 'createPlatformNetwork' | 'createPlatformSite' | 'updatePlatformSite' | 'deletePlatformSite' | 'createNetworkSite' | 'updateNetworkSite' | 'deleteNetworkSite';
 
 export async function routeAdminOperation(
   operationId: string,
@@ -83,6 +108,8 @@ export async function routeAdminOperation(
         ));
       case 'listAdminPosts':
         return jsonResponse(await runtime.adminPosts.list(tenant, actor, adminPostQuery(request)));
+      case 'createAdminPost':
+        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['post_type', 'locale', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'])), 201);
       case 'getAdminPostEditorOptions':
         return jsonResponse(await runtime.adminPosts.editorOptions(tenant, actor, editorOptionsQuery(request)));
       case 'listAdminPostTypes':
@@ -93,9 +120,25 @@ export async function routeAdminOperation(
       case 'getAdminPost':
         assertNoQuery(request);
         return jsonResponse(await runtime.adminPosts.get(tenant, actor, pathParameters.postId ?? ''));
+      case 'updateAdminPost':
+        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
+      case 'deleteAdminPost':
+        await runtime.adminPosts.delete(tenant, actor, pathParameters.postId ?? '', requiredRevision(request));
+        return new Response(null, { status: 204 });
+      case 'getPostTermAssignment':
+        return jsonResponse(await runtime.adminPosts.assignment(tenant, actor, pathParameters.postId ?? '', requiredTaxonomy(request)));
+      case 'replacePostTermAssignment':
+        return jsonResponse(await runtime.adminPosts.replaceAssignment(tenant, actor, pathParameters.postId ?? '', await readBody<ReplacePostTermAssignmentInput>(request, ['taxonomy', 'expected_term_ids', 'term_ids'])));
       case 'getAdminTerm':
         assertNoQuery(request);
         return jsonResponse(await runtime.adminTerms.get(tenant, actor, pathParameters.termId ?? ''));
+      case 'createAdminTerm':
+        return jsonResponse(await runtime.adminTerms.create(tenant, actor, await readBody<CreateAdminTermInput>(request, ['taxonomy', 'parent_term_id', 'name', 'slug', 'description', 'sort_order'])), 201);
+      case 'updateAdminTerm':
+        return jsonResponse(await runtime.adminTerms.update(tenant, actor, pathParameters.termId ?? '', await readBody<UpdateAdminTermInput>(request, ['parent_term_id', 'name', 'slug', 'description', 'sort_order', 'status', 'revision'])));
+      case 'deleteAdminTerm':
+        await runtime.adminTerms.delete(tenant, actor, pathParameters.termId ?? '', requiredRevision(request));
+        return new Response(null, { status: 204 });
       case 'getPlatformDashboard':
         assertNoQuery(request);
         return jsonResponse(await runtime.dashboard.read(tenant, {
@@ -105,23 +148,102 @@ export async function routeAdminOperation(
       case 'getPlatformDatabaseReport':
         assertNoQuery(request);
         return jsonResponse(await runtime.databaseReport.read(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }));
+      case 'getPlatformDatabaseTable':
+        return jsonResponse(await runtime.databaseReport.table(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.table ?? '', integerQuery(readKnownQuery(request, ['limit', 'offset']), 'limit', 100, 1, 500), integerQuery(readKnownQuery(request, ['limit', 'offset']), 'offset', 0, 0, Number.MAX_SAFE_INTEGER)));
+      case 'executePlatformDatabaseQuery': {
+        const input = await readBody<DatabaseQueryInput>(request, ['sql']);
+        return jsonResponse(await runtime.databaseReport.query(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, input.sql));
+      }
       case 'listPlatformUsers':
         return jsonResponse(await runtime.platformUsers.list(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, platformUserQuery(request)));
+      case 'listPlatformUserRoleOptions': {
+        const query = platformRoleOptionsQuery(request);
+        return jsonResponse(await runtime.platformUsers.listPlatformUserRoleOptions(tenant, networkActor(principal), query.scope_type, query.network_id, query.site_id));
+      }
+      case 'getPlatformUser':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.getPlatformUser(tenant, networkActor(principal), pathParameters.userId ?? ''));
+      case 'updatePlatformUser':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.updatePlatformUser(tenant, networkActor(principal), pathParameters.userId ?? '', await readBody<UpdatePlatformUserInput>(request, ['display_name', 'email', 'phone', 'status', 'locale', 'timezone'])));
+      case 'updatePlatformUserMembership':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.updatePlatformUserMembership(tenant, networkActor(principal), pathParameters.userId ?? '', pathParameters.networkId ?? '', await readBody<UpdateUserMembershipInput>(request, ['status'])));
+      case 'regeneratePlatformUserMemberSlug':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.regeneratePlatformUserMemberSlug(tenant, networkActor(principal), pathParameters.userId ?? '', pathParameters.networkId ?? '', await readBody<RegenerateMemberSlugInput>(request, ['expected_member_slug'])));
+      case 'assignPlatformUserNetworkRole':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.assignPlatformUserNetworkRole(tenant, networkActor(principal), pathParameters.userId ?? '', pathParameters.networkId ?? '', await readBody<AssignUserRoleInput>(request, ['role_key'])));
+      case 'assignPlatformUserSiteRole':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.assignPlatformUserSiteRole(tenant, networkActor(principal), pathParameters.userId ?? '', pathParameters.networkId ?? '', pathParameters.siteId ?? '', await readBody<AssignUserRoleInput>(request, ['role_key'])));
       case 'listNetworkAdminUsers':
-        return jsonResponse(await runtime.platformUsers.listNetwork(tenant, networkActor(principal), platformUserQuery(request)));
+        return jsonResponse(await runtime.platformUsers.listNetwork(tenant, networkActor(principal), networkAdminUserQuery(request)));
       case 'listSiteAdminUsers':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.directory');
         return jsonResponse(await runtime.platformUsers.listSite(tenant, { ...networkActor(principal), siteAdmin: true }, platformUserQuery(request)));
       case 'getNetworkAdminUser':
+        return jsonResponse(await runtime.platformUsers.getNetwork(tenant, networkActor(principal), pathParameters.userId ?? '', networkUserScope(request)));
+      case 'updateNetworkUserMembership':
+        networkUserScope(request);
+        return jsonResponse(await runtime.platformUsers.updateNetworkUserMembership(tenant, networkActor(principal), pathParameters.userId ?? '', await readBody<UpdateUserMembershipInput>(request, ['status'])));
+      case 'regenerateNetworkUserMemberSlug':
         assertNoQuery(request);
-        return jsonResponse(await runtime.platformUsers.getNetwork(tenant, networkActor(principal), pathParameters.userId ?? ''));
+        return jsonResponse(await runtime.platformUsers.regenerateNetworkUserMemberSlug(tenant, networkActor(principal), pathParameters.userId ?? '', await readBody<RegenerateMemberSlugInput>(request, ['expected_member_slug'])));
+      case 'assignNetworkUserSiteRole':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.platformUsers.assignNetworkUserSiteRole(tenant, networkActor(principal), pathParameters.userId ?? '', pathParameters.siteId ?? '', await readBody<AssignUserRoleInput>(request, ['role_key'])));
       case 'getSiteAdminUser':
         assertNoQuery(request);
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.directory');
         return jsonResponse(await runtime.platformUsers.getSite(tenant, { ...networkActor(principal), siteAdmin: true }, pathParameters.userId ?? ''));
+      case 'assignSiteAdminUserRole':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'site', 'manage', principal, 'core.directory');
+        return jsonResponse(await runtime.platformUsers.assignSiteAdminUserRole(tenant, { ...networkActor(principal), siteAdmin: true }, pathParameters.userId ?? '', await readBody<AssignUserRoleInput>(request, ['role_key'])));
+      case 'createPlatformNetwork':
+        return jsonResponse(await runtime.networkManagement.createNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateNetworkInput>(request, ['name', 'default_locale', 'default_timezone', 'root_site'])), 201);
+      case 'createPlatformSite':
+        return jsonResponse(await runtime.networkManagement.createPlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateSiteInput>(request, ['network_id', 'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
+      case 'updatePlatformSite':
+        return jsonResponse(await runtime.networkManagement.updatePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '', await readBody<UpdateSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
+      case 'deletePlatformSite':
+        await runtime.networkManagement.deletePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '');
+        return new Response(null, { status: 204 });
+      case 'createNetworkSite':
+        return jsonResponse(await runtime.networkManagement.createNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, await readBody<CreateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
+      case 'updateNetworkSite':
+        return jsonResponse(await runtime.networkManagement.updateNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '', await readBody<UpdateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
+      case 'deleteNetworkSite':
+        await runtime.networkManagement.deleteNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '');
+        return new Response(null, { status: 204 });
       case 'listAdminAssets':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal, 'core.assets');
         return jsonResponse(await runtime.assets.list(tenant, { ...assetActor(principal), siteAdmin: true }, assetQuery(request)));
+      case 'uploadAdminAsset': {
+        await requireAssetCapability(runtime, actor, tenant, principal, 'upload');
+        const form = await request.formData();
+        for (const [key] of (form as FormData & { entries(): IterableIterator<[string, FormDataEntryValue]> }).entries()) if (key !== 'file' && key !== 'alt_text') throw new InvalidAssetInputError('Unknown upload field.');
+        const file = form.get('file');
+        if (!(file instanceof File) || !file.name || file.size > MAX_ASSET_BYTES) throw new InvalidAssetInputError('The upload is invalid.');
+        const altText = form.get('alt_text');
+        if (altText !== null && typeof altText !== 'string') throw new InvalidAssetInputError('Alternative text is invalid.');
+        const value = await runtime.assets.upload(tenant, { ...assetActor(principal), siteAdmin: true }, { file_name: file.name, declared_type: file.type, alt_text: altText ?? '', content: Buffer.from(await file.arrayBuffer()) });
+        return jsonResponse(publicAsset(value), 201);
+      }
+      case 'updateAdminAssetState':
+        await requireAssetCapability(runtime, actor, tenant, principal, 'edit');
+        return jsonResponse(await runtime.assets.changeState(tenant, { ...assetActor(principal), siteAdmin: true }, await readBody<UpdateAdminAssetStateInput>(request, ['status', 'items'])));
+      case 'updateAdminAsset':
+        await requireAssetCapability(runtime, actor, tenant, principal, 'edit');
+        return jsonResponse(publicAsset(await runtime.assets.updateMetadata(tenant, { ...assetActor(principal), siteAdmin: true }, pathParameters.assetId ?? '', await readBody<UpdateAdminAssetInput>(request, ['file_name', 'alt_text', 'revision']))));
+      case 'deleteAdminAsset': {
+        await requireAssetCapability(runtime, actor, tenant, principal, 'delete');
+        const body = await readBody<{ revision: string }>(request, ['revision']);
+        await runtime.assets.delete(tenant, { ...assetActor(principal), siteAdmin: true }, pathParameters.assetId ?? '', body.revision);
+        return new Response(null, { status: 204 });
+      }
       case 'listPlatformNetworks':
         return jsonResponse(await runtime.networkSites.listPlatformNetworks(tenant, networkActor(principal), networkQuery(request)));
       case 'listPlatformSites':
@@ -156,6 +278,18 @@ export async function routeAdminOperation(
         await runtime.adminRoles.delete(context, scope, pathParameters.roleKey ?? '');
         return new Response(null, { status: 204 });
       }
+      case 'bulkDeleteAdminRoles': {
+        const input = await readBody<BulkDeleteAdminRolesInput>(request, ['scope_type', 'role_keys']);
+        const scope = scopeFromSelection(requireScopeType(input.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminRoles.bulkDelete(context, scope, input));
+      }
+      case 'bulkAssignAdminRole': {
+        const input = await readBody<BulkAssignAdminRoleInput>(request, ['scope_type', 'user_ids', 'role_key']);
+        const scope = scopeFromSelection(requireScopeType(input.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminRoles.bulkAssign(context, scope, input));
+      }
       case 'listAdminPackages': {
         const scope = selectedScope(request, tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
@@ -180,6 +314,8 @@ export async function routeAdminOperation(
     if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
+    if (error instanceof AdminContentNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
+    if (error instanceof AdminContentConflictError || error instanceof AdminContentInUseError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {
       return apiError(403, 'capability_required', 'You do not have access to this feature.');
     }
@@ -187,8 +323,20 @@ export async function routeAdminOperation(
     if (error instanceof AdminPolicyNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminPolicyConflictError || error instanceof AdminPolicyDependencyError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof DatabaseReportForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof DatabaseReportInputError) return apiError(400, 'invalid_request', 'Check the database request and try again.');
+    if (error instanceof DatabaseTableNotFoundError) return apiError(404, 'not_found', 'The requested table was not found.');
+    if (error instanceof NetworkManagementForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof NetworkManagementInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
+    if (error instanceof PlatformUsersForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof PlatformUsersInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
+    if (error instanceof PlatformUserNotFoundError) return apiError(404, 'not_found', 'The requested user was not found.');
+    if (error instanceof PlatformUsersConflictError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
     if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
+    if (error instanceof AssetTooLargeError) return apiError(413, 'file_too_large', 'The uploaded file is too large.');
+    if (error instanceof UnsupportedAssetError) return apiError(400, 'unsupported_file', 'This file type is not supported.');
+    if (error instanceof InvalidAssetInputError) return apiError(400, 'invalid_asset_request', 'Check the asset request and try again.');
+    if (error instanceof AssetRevisionConflictError || error instanceof AssetStateConflictError) return apiError(409, 'asset_conflict', 'The asset changed. Refresh and try again.');
     console.error(`Admin API operation ${operationId} failed.`, error);
     return apiError(503, 'admin_unavailable', 'Administration is temporarily unavailable.');
   }
@@ -207,6 +355,17 @@ async function requireCapability(
 ): Promise<void> {
   const scope = scopeType === 'site' ? siteScope(tenant) : { scopeType: 'network' as const, networkId: tenant.network_id };
   const allowed = await runtime.authorization.allowed(actor, scope, capabilityKey, action, principalTransactionContext(tenant, principal));
+  if (!allowed) throw new ForbiddenAdminError();
+}
+
+async function requireAssetCapability(
+  runtime: PublicRuntime,
+  actor: ReturnType<typeof actorFor>,
+  tenant: TenantContext,
+  principal: AuthUser,
+  action: 'view' | 'upload' | 'edit' | 'delete',
+): Promise<void> {
+  const allowed = await runtime.authorization.allowed(actor, siteScope(tenant), 'core.assets', action, principalTransactionContext(tenant, principal));
   if (!allowed) throw new ForbiddenAdminError();
 }
 
@@ -376,10 +535,61 @@ function packageQuery(request: Request): AdminPackageListQuery {
 }
 
 function platformUserQuery(request: Request) {
-  const query = readKnownQuery(request, ['search', 'status', 'limit', 'offset']);
-  const status = query.get('status') ?? undefined;
-  if (status !== undefined && !['active', 'inactive', 'blocked'].includes(status)) throw new InvalidQueryError('status is invalid.');
-  return { ...(query.has('search') ? { search: query.get('search') ?? '' } : {}), ...(status ? { status: status as 'active' | 'inactive' | 'blocked' } : {}), limit: integerQuery(query, 'limit', 100, 1, 200), offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER) };
+  const query = readKnownQuery(request, ['search', 'limit', 'offset']);
+  return {
+    ...(query.has('search') ? { search: boundedSearch(query) } : {}),
+    limit: integerQuery(query, 'limit', 100, 1, 200),
+    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function networkAdminUserQuery(request: Request) {
+  const query = readKnownQuery(request, ['scope_type', 'search', 'limit', 'offset']);
+  const scopeType = query.get('scope_type');
+  if (scopeType !== null && scopeType !== 'network' && scopeType !== 'site') throw new InvalidQueryError('scope_type is invalid.');
+  return {
+    roleScope: (scopeType ?? 'network') as 'network' | 'site',
+    ...(query.has('search') ? { search: boundedSearch(query) } : {}),
+    limit: integerQuery(query, 'limit', 100, 1, 200),
+    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+
+function boundedSearch(query: URLSearchParams): string {
+  const value = query.get('search')?.trim() ?? '';
+  if ([...value].length > 100) throw new InvalidQueryError('search is too long.');
+  return value;
+}
+
+function platformRoleOptionsQuery(request: Request): { scope_type: 'network' | 'site'; network_id: string; site_id?: string } {
+  const query = readKnownQuery(request, ['scope_type', 'network_id', 'site_id']);
+  const scopeType = query.get('scope_type');
+  const networkId = query.get('network_id');
+  const siteId = query.get('site_id') ?? undefined;
+  if ((scopeType !== 'network' && scopeType !== 'site') || !networkId || !/^[1-9][0-9]*$/u.test(networkId)) throw new InvalidQueryError('The role scope is invalid.');
+  if ((scopeType === 'site' && (!siteId || !/^[1-9][0-9]*$/u.test(siteId))) || (scopeType === 'network' && siteId !== undefined)) throw new InvalidQueryError('The role scope is invalid.');
+  return { scope_type: scopeType, network_id: networkId, ...(siteId ? { site_id: siteId } : {}) };
+}
+
+function networkUserScope(request: Request): 'network' | 'site' {
+  const query = readKnownQuery(request, ['scope_type']);
+  const value = query.get('scope_type') ?? 'network';
+  if (value !== 'network' && value !== 'site') throw new InvalidQueryError('scope_type is invalid.');
+  return value;
+}
+
+function requiredRevision(request: Request): string {
+  const query = readKnownQuery(request, ['revision']);
+  const value = query.get('revision');
+  if (!value || !/^[A-Za-z0-9_-]{43}$/u.test(value)) throw new InvalidQueryError('revision is required.');
+  return value;
+}
+
+function requiredTaxonomy(request: Request): 'category' | 'tag' {
+  const query = readKnownQuery(request, ['taxonomy']);
+  const value = query.get('taxonomy');
+  if (value !== 'category' && value !== 'tag') throw new InvalidQueryError('taxonomy is invalid.');
+  return value;
 }
 
 async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['content']>>): Promise<Response> {

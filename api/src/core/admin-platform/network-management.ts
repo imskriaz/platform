@@ -1,0 +1,112 @@
+import type { CreateNetworkInput, CreateNetworkSiteInput, CreateSiteInput, UpdateNetworkSiteInput, UpdateSiteInput } from '@alumnicommons/api-client';
+import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { normalizeSiteURL } from '../tenancy/site-url.ts';
+import type { TenantContext } from '../tenancy/resolver.ts';
+import type { PoolClient } from 'pg';
+
+type Actor = { userId: string; networkId?: string; platformAdmin?: boolean; networkAdmin?: boolean };
+type Resource = { id: string };
+type Runner = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
+export class NetworkManagementForbiddenError extends Error {}
+export class NetworkManagementInputError extends Error {}
+
+export class NetworkManagementService {
+  private readonly runTransaction: Runner;
+  private readonly platformURL: string;
+  constructor(runTransaction: Runner = withTransaction, platformURL = process.env.PLATFORM_URL ?? '') { this.runTransaction = runTransaction; this.platformURL = platformURL; }
+
+  async createNetwork(tenant: TenantContext, actor: Actor, input: CreateNetworkInput): Promise<Resource> {
+    requirePlatform(actor);
+    const root = normalizeSite(input.root_site, true);
+    const name = input.name.trim();
+    const locale = input.default_locale.trim();
+    const timezone = input.default_timezone.trim();
+    requireText(name, 160);
+    requireLocale(locale);
+    requireTimezone(timezone);
+    return this.runTransaction(context(tenant, actor), async (client) => {
+      const network = await client.query<{ id: string }>('INSERT INTO networks(name,default_locale,default_timezone) VALUES($1,$2,$3) RETURNING id::TEXT AS id', [name, locale, timezone]);
+      const id = network.rows[0]?.id; if (!id) throw new Error('Network creation failed.');
+      await createSite(client, id, root, 'active', true);
+      return { id };
+    });
+  }
+
+  async createPlatformSite(tenant: TenantContext, actor: Actor, input: CreateSiteInput): Promise<Resource> {
+    requirePlatform(actor); const config = normalizeSite(input, false); requireId(input.network_id); return this.runTransaction(context(tenant, actor), (client) => createSite(client, input.network_id, config, input.status, false));
+  }
+
+  async updatePlatformSite(tenant: TenantContext, actor: Actor, siteId: string, input: UpdateSiteInput): Promise<Resource> {
+    requirePlatform(actor); return this.update(tenant, actor, siteId, '', input);
+  }
+
+  async deletePlatformSite(tenant: TenantContext, actor: Actor, siteId: string): Promise<void> { requirePlatform(actor); return this.remove(tenant, actor, siteId, ''); }
+  async createNetworkSite(tenant: TenantContext, actor: Actor, input: CreateNetworkSiteInput): Promise<Resource> { requireNetwork(actor, tenant); return this.runTransaction(context(tenant, actor), (client) => createSite(client, tenant.network_id, normalizeSite(input, false), input.status, false)); }
+  async updateNetworkSite(tenant: TenantContext, actor: Actor, siteId: string, input: UpdateNetworkSiteInput): Promise<Resource> { requireNetwork(actor, tenant); return this.update(tenant, actor, siteId, tenant.network_id, input); }
+  async deleteNetworkSite(tenant: TenantContext, actor: Actor, siteId: string): Promise<void> { requireNetwork(actor, tenant); return this.remove(tenant, actor, siteId, tenant.network_id); }
+
+  private async update(tenant: TenantContext, actor: Actor, siteId: string, networkId: string, input: UpdateSiteInput | UpdateNetworkSiteInput): Promise<Resource> {
+    requireId(siteId); const config = normalizeSite(input, false); requireStatus(input.status);
+    return this.runTransaction(context(tenant, actor), async (client) => {
+      const row = await client.query<{ is_primary: boolean; url: string; network_id: string }>(`SELECT is_primary,url,network_id::TEXT AS network_id FROM sites WHERE id=$1::BIGINT AND ($2='' OR network_id=$2::BIGINT) FOR UPDATE`, [siteId, networkId]);
+      const current = row.rows[0]; if (!current) throw new Error('Site was not found.');
+      if (current.is_primary && input.status !== 'active') throw new NetworkManagementInputError('The root Site must remain active.');
+      if (this.platformURL && current.url === this.platformURL && (config.url !== current.url || input.status !== 'active')) throw new NetworkManagementInputError('The configured Platform Site must remain active.');
+      await updateSite(client, siteId, current.network_id, config, input.status, networkId);
+      return { id: siteId };
+    });
+  }
+
+  private async remove(tenant: TenantContext, actor: Actor, siteId: string, networkId: string): Promise<void> {
+    requireId(siteId); return this.runTransaction(context(tenant, actor), async (client) => {
+      const row = await client.query<{ is_primary: boolean; url: string }>(`SELECT is_primary,url FROM sites WHERE id=$1::BIGINT AND ($2='' OR network_id=$2::BIGINT) FOR UPDATE`, [siteId, networkId]);
+      const current = row.rows[0]; if (!current) throw new Error('Site was not found.');
+      if (current.is_primary || (this.platformURL && current.url === this.platformURL)) throw new NetworkManagementInputError('The protected Site cannot be deleted.');
+      await client.query('DELETE FROM sites WHERE id=$1::BIGINT AND ($2=\'\' OR network_id=$2::BIGINT)', [siteId, networkId]);
+    });
+  }
+}
+
+function context(tenant: TenantContext, actor: Actor): TransactionContext { return { networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, platformAdmin: Boolean(actor.platformAdmin), networkAdmin: Boolean(actor.networkAdmin) }; }
+function requirePlatform(actor: Actor): void { if (!actor.userId || !actor.platformAdmin) throw new NetworkManagementForbiddenError(); }
+function requireNetwork(actor: Actor, tenant: TenantContext): void { if (!actor.userId || (!actor.platformAdmin && (!actor.networkAdmin || actor.networkId !== tenant.network_id))) throw new NetworkManagementForbiddenError(); }
+function requireId(value: string): void { if (!/^[1-9][0-9]*$/u.test(value)) throw new NetworkManagementInputError('The identifier is invalid.'); }
+function requireText(value: string, max: number): void { if (!value || value.trim() !== value || [...value].length > max) throw new NetworkManagementInputError('The text value is invalid.'); }
+function requireStatus(value: string): void { if (!['active', 'inactive', 'archived'].includes(value)) throw new NetworkManagementInputError('The status is invalid.'); }
+function requireLocale(value: string): void { if (!value || value.length > 20 || /\s/u.test(value)) throw new NetworkManagementInputError('The locale is invalid.'); }
+function requireTimezone(value: string): void {
+  const timezone = value.trim();
+  if (!timezone || timezone.length > 64) throw new NetworkManagementInputError('The timezone is invalid.');
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: timezone }).format();
+  } catch {
+    throw new NetworkManagementInputError('The timezone is invalid.');
+  }
+}
+function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput | CreateNetworkSiteInput | UpdateSiteInput | UpdateNetworkSiteInput, creation: boolean) {
+  const value = input as CreateNetworkInput['root_site'];
+  let url: string;
+  let aliases: string[];
+  try {
+    url = normalizeSiteURL(value.url).url;
+    aliases = value.url_aliases.map((alias: string) => normalizeSiteURL(alias).url);
+  } catch {
+    throw new NetworkManagementInputError('The Site URL is invalid.');
+  }
+  requireText(value.name.trim(), 160);
+  requireLocale(value.locale);
+  requireTimezone(value.timezone);
+  if (!creation && value.icon_asset_id !== null && value.icon_asset_id !== undefined) requireId(value.icon_asset_id);
+  if (value.url_aliases.length > 20) throw new NetworkManagementInputError('Too many URL aliases.');
+  if (new Set([url, ...aliases]).size !== aliases.length + 1) throw new NetworkManagementInputError('URL aliases must be unique.');
+  const tagline = value.tagline.trim();
+  const administrationEmail = value.administration_email.trim();
+  const dateFormat = value.date_format.trim();
+  if ([...tagline].length > 240) throw new NetworkManagementInputError('The tagline is invalid.');
+  if (administrationEmail.length > 320 || (administrationEmail && !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/u.test(administrationEmail))) throw new NetworkManagementInputError('The administration email is invalid.');
+  if (!dateFormat || [...dateFormat].length > 40 || /[\u0000-\u001F\u007F]/u.test(dateFormat)) throw new NetworkManagementInputError('The date format is invalid.');
+  return { ...value, name: value.name.trim(), url, url_aliases: aliases, tagline, administration_email: administrationEmail, date_format: dateFormat, timezone: value.timezone.trim(), locale: value.locale.trim() };
+}
+async function createSite(client: PoolClient, networkId: string, config: ReturnType<typeof normalizeSite>, status: string, primary: boolean): Promise<Resource> { requireStatus(status); if (config.icon_asset_id !== null && config.icon_asset_id !== undefined) throw new NetworkManagementInputError('A new Site cannot select an icon asset.'); const result = await client.query<{ id: string }>('INSERT INTO sites(network_id,name,url,is_primary,status,default_locale) VALUES($1::BIGINT,$2,$3,$4,$5,$6) RETURNING id::TEXT AS id', [networkId, config.name, config.url, primary, status, config.locale]); const id = result.rows[0]?.id; if (!id) throw new Error('Site creation failed.'); await replaceConfiguration(client, networkId, id, config); return { id }; }
+async function updateSite(client: PoolClient, siteId: string, networkId: string, config: ReturnType<typeof normalizeSite>, status: string, filterNetwork: string): Promise<void> { if (config.icon_asset_id !== null && config.icon_asset_id !== undefined) { const asset = await client.query<{ valid: boolean }>(`SELECT EXISTS(SELECT 1 FROM assets WHERE id=$1::BIGINT AND site_id=$2::BIGINT AND status='active' AND mime_type LIKE 'image/%') AS valid`, [config.icon_asset_id, siteId]); if (!asset.rows[0]?.valid) throw new NetworkManagementInputError('The icon asset is invalid.'); } const updated = await client.query('UPDATE sites SET name=$2,url=$3,status=$4,default_locale=$5,icon_asset_id=$6::BIGINT WHERE id=$1::BIGINT AND ($7=\'\' OR network_id=$7::BIGINT)', [siteId, config.name, config.url, status, config.locale, config.icon_asset_id ?? null, filterNetwork]); if (updated.rowCount !== 1) throw new Error('Site was not found.'); await replaceConfiguration(client, networkId, siteId, config); }
+async function replaceConfiguration(client: PoolClient, networkId: string, siteId: string, config: ReturnType<typeof normalizeSite>): Promise<void> { await client.query(`DELETE FROM site_meta WHERE site_id=$1::BIGINT AND meta_key LIKE 'url_alias.%'`, [siteId]); for (const [index, alias] of config.url_aliases.entries()) await client.query(`INSERT INTO site_meta(network_id,site_id,meta_key,value_kind,value_text) VALUES($1::BIGINT,$2::BIGINT,$3,'text',$4)`, [networkId, siteId, `url_alias.${String(index + 1).padStart(3, '0')}`, alias]); for (const [key, value] of Object.entries({ tagline: config.tagline, administration_email: config.administration_email, timezone: config.timezone, date_format: config.date_format })) await client.query(`INSERT INTO setting(network_id,site_id,setting_key,value_kind,value_text) VALUES($1::BIGINT,$2::BIGINT,$3,'text',$4) ON CONFLICT(network_id,site_id,setting_key) DO UPDATE SET value_kind='text',value_text=EXCLUDED.value_text,value_integer=NULL,value_decimal=NULL,value_boolean=NULL,value_timestamp=NULL,value_json=NULL`, [networkId, siteId, key, value]); }

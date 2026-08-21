@@ -12,6 +12,7 @@ import { authenticationService, type AuthenticationServiceContract } from '../co
 import { publicRuntime } from '../core/public-runtime.ts';
 import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { routeAdminOperation } from './admin-routes.ts';
+import { randomUUID } from 'node:crypto';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -24,6 +25,26 @@ export async function routeApiRequest(
   request: Request,
   route: readonly string[],
   dependencies: RouteDependencies | ResolveTenant = {},
+): Promise<Response> {
+  const requestId = randomUUID();
+  const started = performance.now();
+  try {
+    const response = await routeRequest(request, route, dependencies);
+    response.headers.set('X-Request-Id', requestId);
+    if (response.status >= 500) logRequestFailure(requestId, request, route, response.status, started);
+    return response;
+  } catch (error) {
+    logRequestFailure(requestId, request, route, 503, started, error);
+    const response = apiError(503, 'api_unavailable', 'The service is temporarily unavailable.');
+    response.headers.set('X-Request-Id', requestId);
+    return response;
+  }
+}
+
+async function routeRequest(
+  request: Request,
+  route: readonly string[],
+  dependencies: RouteDependencies | ResolveTenant,
 ): Promise<Response> {
   const resolvedDependencies = typeof dependencies === 'function'
     ? { resolveTenant: dependencies }
@@ -59,6 +80,27 @@ export async function routeApiRequest(
   );
 }
 
+function logRequestFailure(
+  requestId: string,
+  request: Request,
+  route: readonly string[],
+  status: number,
+  started: number,
+  error?: unknown,
+): void {
+  const cause = error instanceof Error ? { error_name: error.name, error_message: error.message } : {};
+  console.error(JSON.stringify({
+    level: 'error',
+    event: 'api_request_failed',
+    request_id: requestId,
+    method: request.method,
+    route: `/api/v1/${route.join('/')}`,
+    status,
+    duration_ms: Math.max(0, Math.round(performance.now() - started)),
+    ...cause,
+  }));
+}
+
 function isAdminOperation(operationId: string): boolean {
   return operationId.startsWith('getAdmin')
     || operationId.startsWith('listAdmin')
@@ -68,7 +110,20 @@ function isAdminOperation(operationId: string): boolean {
     || operationId.startsWith('getSite')
     || operationId.startsWith('updateSite')
     || operationId.startsWith('getNetwork')
-    || operationId.startsWith('updateNetwork');
+    || operationId.startsWith('updateNetwork')
+    || operationId.startsWith('createPlatform')
+    || operationId.startsWith('updatePlatform')
+    || operationId.startsWith('deletePlatform')
+    || operationId.startsWith('createNetwork')
+    || operationId.startsWith('deleteNetwork')
+    || operationId.startsWith('createAdmin')
+    || operationId.startsWith('updateAdmin')
+    || operationId.startsWith('deleteAdmin')
+    || operationId.startsWith('regeneratePlatform')
+    || operationId.startsWith('assignPlatform')
+    || operationId.startsWith('regenerateNetwork')
+    || operationId.startsWith('assignNetwork')
+    || operationId.startsWith('assignSite');
 }
 
 function isPublicOperation(operationId: string): operationId is

@@ -11,6 +11,9 @@
     "lint": "turbo lint",
     "check-types": "turbo check-types",
     "test": "node --test tools/*.test.mjs",
+    "db:migrate": "corepack pnpm --filter @alumnicommons/api db:migrate",
+    "db:status": "corepack pnpm --filter @alumnicommons/api db:status",
+    "db:reset": "corepack pnpm --filter @alumnicommons/api db:reset",
     "generate:tokens": "corepack pnpm --filter @alumnicommons/design-tokens generate",
     "check:tokens": "corepack pnpm --filter @alumnicommons/design-tokens check-generated"
   },

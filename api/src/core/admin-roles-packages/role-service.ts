@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AdminRole, AdminRolePage, AdminRoleSummary, CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
+import type { AdminRole, AdminRolePage, AdminRoleSummary, BulkAssignAdminRoleInput, BulkAssignAdminRoleResult, BulkDeleteAdminRolesInput, BulkDeleteAdminRolesResult, CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
 import { RoleCapabilityRegistry, PROTECTED_ROLE_KEYS, type RoleCapability, type RoleScope, type StoredRoleOverride } from '../roles/index.ts';
 import type { AdminActor, AdminRequestContext, AdminRoleRepository, StoredRoleDefinitionRow } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
@@ -67,6 +67,37 @@ export class AdminRoleService {
       throw new AdminPolicyDependencyError('The role is still in use.');
     }
     await this.repository.delete(scope, key, context);
+  }
+
+  async bulkDelete(context: AdminRequestContext, scope: RoleScope, input: BulkDeleteAdminRolesInput): Promise<BulkDeleteAdminRolesResult> {
+    ensureManagementActor(context.actor, scope);
+    validateScope(scope);
+    if (input.scope_type !== scope.scopeType || input.role_keys.length < 1 || input.role_keys.length > 100) throw new AdminPolicyInputError('The role deletion list is invalid.');
+    const keys = [...new Set(input.role_keys)].sort();
+    if (keys.length !== input.role_keys.length || keys.some((key) => this.isProtected(key))) throw new AdminPolicyInputError('The role deletion list is invalid.');
+    const state = await this.readManaged(context, scope);
+    for (const key of keys) {
+      const definition = state.definitions.find((candidate) => candidate.roleKey === key);
+      if (!definition) throw new AdminPolicyNotFoundError('The role is not available.');
+      const assignmentCount = state.assignments.find((row) => row.roleKey === key)?.count ?? definition.assignmentCount ?? 0;
+      if (definition.default) throw new AdminPolicyDependencyError('The default role cannot be deleted.');
+      if (assignmentCount > 0) throw new AdminPolicyDependencyError('The role is still in use.');
+    }
+    await this.repository.deleteMany(scope, keys, context);
+    return { deleted_role_keys: keys };
+  }
+
+  async bulkAssign(context: AdminRequestContext, scope: RoleScope, input: BulkAssignAdminRoleInput): Promise<BulkAssignAdminRoleResult> {
+    ensureManagementActor(context.actor, scope);
+    validateScope(scope);
+    if (input.scope_type !== scope.scopeType || (scope.scopeType !== 'network' && scope.scopeType !== 'site') || input.role_key === PROTECTED_ROLE_KEYS.guest || input.user_ids.length < 1 || input.user_ids.length > 100) throw new AdminPolicyInputError('The role assignment input is invalid.');
+    const userIds = [...new Set(input.user_ids)];
+    if (userIds.length !== input.user_ids.length || userIds.some((id) => !positiveId(id))) throw new AdminPolicyInputError('The role assignment input is invalid.');
+    const state = await this.readManaged(context, scope);
+    const definition = state.definitions.find((candidate) => candidate.roleKey === input.role_key);
+    if (!definition || (definition.roleKey === PROTECTED_ROLE_KEYS.administrator && scope.scopeType !== 'site')) throw new AdminPolicyNotFoundError('The role is not available.');
+    await this.repository.assign(scope, input.role_key, userIds.sort(), context);
+    return { updated_user_ids: userIds.sort(), role_key: input.role_key };
   }
 
   private async readManaged(context: AdminRequestContext, scope: RoleScope): Promise<Awaited<ReturnType<AdminRoleRepository['read']>>> {

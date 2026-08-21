@@ -12,6 +12,7 @@ import {
   parseCommand,
   parseEnv,
   rotateLog,
+  validateRuntimeEnvironment,
 } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
 import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
@@ -38,9 +39,7 @@ test('parseCommand rejects unknown commands', () => {
 test('resource profile protects small development machines', () => {
   const profile = resolveResourceProfile('auto', { totalMemoryBytes: 8 * 1024 ** 3, logicalCPUs: 4 });
   assert.equal(profile.name, 'constrained');
-  assert.equal(profile.goBuildParallelism, 1);
   assert.equal(profile.webBundler, 'turbopack');
-  assert.equal(profile.apiMemoryMB, 128);
   assert.equal(profile.webDevelopmentMemoryMB, 768);
   assert.equal(profile.webRuntimeMemoryMB, 384);
 });
@@ -72,6 +71,19 @@ test('Node development routes internal API requests to the monolith listener', (
     API_INTERNAL_URL: 'http://localhost:8080',
   });
   assert.equal(environment.API_INTERNAL_URL, 'http://127.0.0.1:3000');
+});
+
+test('runtime startup requires one canonical Platform URL and durable authorities', () => {
+  const environment = {
+    DATABASE_URL: 'postgres://runtime@localhost/platform',
+    MIGRATION_DATABASE_URL: 'postgres://migrator@localhost/platform',
+    PLATFORM_URL: 'http://alumnicommons.localhost:3000',
+    ASSET_STORAGE_ROOT: 'D:/data/assets',
+  };
+  assert.doesNotThrow(() => validateRuntimeEnvironment(environment));
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: '' }), /DATABASE_URL/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'alumnicommons.localhost:3000' }), /PLATFORM_URL/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'http://alumnicommons.localhost:3000/admin' }), /PLATFORM_URL/u);
 });
 
 test('Node readiness requires the AlumniCommons API health contract', async () => {

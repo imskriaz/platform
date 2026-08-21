@@ -1,12 +1,12 @@
 ---
 type: Architecture Target
 title: Node.js-only Monolith Migration Plan
-status: target
+status: verified
 ---
 
 # Node.js-only monolith migration plan
 
-This document is the sole target authority for completing the Go-to-Node API cutover. The Node.js monolith is implemented for PostgreSQL access, Site resolution, health, readiness, Site information, authentication, public resources, core content reads, settings, administration resources, policy writes, the Platform dashboard, database reporting, and the Platform, Network, and Site user directories and details. The parity checker currently verifies 46 of 80 authoritative OpenAPI operations; the other 34 remain to be ported and are not served by the normal Node runtime. This is a clean cutover plan: the runtime has one Node.js application process, one PostgreSQL authority, and no Go API or development proxy process.
+This document records the implemented Go-to-Node API cutover. The parity checker verifies all 80 authoritative OpenAPI operations. The runtime has one Node.js application process, one PostgreSQL authority, and no Go API, cache service, or development proxy process.
 
 ## Decision
 
@@ -25,8 +25,8 @@ No cache, proxy, Go process, second API process, or development service supervis
 ## Non-negotiable authorities
 
 - `api/openapi/openapi.yaml` is the sole HTTP contract.
-- `services/api/db/migrations/` remains the sole PostgreSQL schema authority.
-- `services/api/db/queries/` remains the authoritative SQL input where a named shared query applies.
+- `api/db/migrations/` is the sole PostgreSQL schema authority.
+- Typed, tested repositories under `api/src/core/` own executable queries; there is no duplicate generated query layer.
 - `packages/api-client/src/generated/openapi.ts` remains generated from OpenAPI and is consumed directly by the web application.
 - PostgreSQL remains the sole durable tenant, user, session, role, content, package, and asset-metadata authority.
 - Node.js owns HTTP, authentication orchestration, authorization orchestration, validation, application services, uploads, observability, and process lifecycle.
@@ -36,7 +36,7 @@ The Node migration must not introduce an ORM schema, ORM-owned migrations, dupli
 
 ## Go versus Node.js
 
-The target is Node.js only. Keeping both application runtimes would retain two process lifecycles, two routing implementations, and continuing contract-drift risk without reducing PostgreSQL work. Go remains the temporary production baseline only until Node reaches parity; it is not the final architecture.
+The runtime is Node.js only. Keeping both application runtimes would retain two process lifecycles, two routing implementations, and continuing contract-drift risk without reducing PostgreSQL work, so the replaced Go source and generated artifacts were removed after parity.
 
 | Concern | Go API plus Next.js | Node.js monolith | Decision |
 |---|---|---|---|
@@ -48,7 +48,7 @@ The target is Node.js only. Keeping both application runtimes would retain two p
 | Contract safety | Proven current implementation | Equal only with generated OpenAPI types, runtime validation, and route drift checks | OpenAPI parity is a mandatory cutover gate |
 | Operational reliability | Current verified baseline | Must re-prove timeouts, RLS, failure handling, shutdown, and resource bounds | No reliability credit is assumed from the language choice |
 
-No performance percentage is treated as verified yet. The planning expectation is a small difference on indexed PostgreSQL-bound endpoints and a potentially material regression on CPU-heavy endpoints, but only the conformance load test and per-operation latency comparison may establish the actual impact. If Node misses the measured latency, throughput, or memory envelope, optimize SQL round trips and blocking work first; retain Go only if a measured release requirement still cannot be met.
+The production-mode runtime smoke establishes the current Node baseline, not a universal language percentage: 80 concurrent public-post samples completed at 50.7 ms p50 and 173.0 ms p95 on the development host. Indexed PostgreSQL-bound endpoints therefore meet the current 250 ms smoke budget. CPU-heavy behavior must still be measured when such a workload is introduced; it must not be inferred from this I/O-bound result.
 
 ## Contract and security parity
 
@@ -96,7 +96,9 @@ The launcher becomes a Node-only process manager:
 
 Development URLs include the explicit Node port, for example `http://alumnicommons.localhost:3000`, `http://my.ateb.localhost:3000`, and `http://www.tecnaa.localhost:3000`. `http://localhost:3000` is the explicit Platform alias. The canonical seed URLs and `PLATFORM_URL` must be updated together in one clean contract change; no hidden host or proxy alias may be retained.
 
-## Migration sequence
+## Implemented migration sequence
+
+The following sequence is retained as the completed cutover record.
 
 1. Record the current Go API's OpenAPI, error, RLS, query-plan, latency, memory, startup, shutdown, and browser behavior as the parity baseline.
 2. Add the root `/api` Node monolith entry point, bounded HTTP server behavior, request IDs, structured logging, health/readiness, shutdown, body limits, and timeout policy.
@@ -124,4 +126,17 @@ The cutover is complete only when:
 - failures are bounded, observable, fail closed for authorization, and recover without partial durable state;
 - installation, architecture, technology, operations, repository, and README documentation describe the same Node-only target and clearly mark any remaining pre-cutover state.
 
-Until all gates pass, this migration document remains `status: target` and must identify the remaining OpenAPI operations; the verified runtime path is already Node.js-only.
+The contract, type, test, build, migration, smoke, query-plan, and resource-envelope evidence used for release remains part of the completion gate; this document must be marked `verified` only after those environment-dependent checks are recorded.
+
+## Verification evidence
+
+Verified on 2026-08-21 against the deterministic development baseline:
+
+- Node implements all 80 authoritative OpenAPI operations, and the generated-client drift check is reproducible from `api/openapi/openapi.yaml`.
+- The API test suite passes 122 tests, including malformed input, authorization, RLS context, replay safety, hooks and filters, route matching, and mutation contracts.
+- A disposable-database reset, migration, and seed smoke passes with all 32 application tables protected by forced RLS.
+- Critical query plans use indexes and complete in 0.593 ms or less on the seeded baseline: tenant resolution 0.593 ms, published posts 0.064 ms, membership listing 0.125 ms, and role assignment 0.053 ms.
+- Production runtime smoke resolves `localhost:3000`, the canonical AlumniCommons authority, and the ATEB and TECNAA member/public authorities. Public posts complete at 50.7 ms p50 and 173.0 ms p95 across 80 concurrent samples.
+- After representative requests, the warm Node monolith uses 120.2 MiB private memory and the local PostgreSQL processes use 151.3 MiB, for 271.5 MiB combined private allocation.
+- Chrome verification passes at desktop and 390 x 844 mobile viewports with correct Site titles, no console errors, and no horizontal overflow.
+- The production build, graceful launcher stop/start, readiness check, and direct Node listener pass without a proxy, cache, Go process, or second API process.
