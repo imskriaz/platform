@@ -6,20 +6,14 @@ import {
   useAuthSession,
   useExchangeBrowserAuth,
   useApiInfo,
-  useRequestOtp,
   useStartBrowserAuth,
-  useVerifyOtp,
 } from '@alumnicommons/api-client';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Input,
-} from '@alumnicommons/ui';
 import { useEffect, useRef, useState } from 'react';
+import {
+  LoginErrorState,
+  LoginLoadingState,
+  OtpLogin,
+} from '@/components/auth/LoginExperience';
 import { useSiteHref } from '@/components/SitePathProvider';
 import { trustedBrowserHandoffURL } from '@/lib/siteApplicationURL';
 import { safeLocalPath } from '@/lib/safeLocalPath';
@@ -217,187 +211,16 @@ export default function LoginPage() {
   }
 
   if (!flowError) {
-    return (
-      <main aria-busy="true" className="grid min-h-screen place-items-center bg-slate-50 px-6">
-        <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm" role="status">
-          <div className="mx-auto size-8 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700" aria-hidden="true" />
-          <h1 className="mt-5 text-lg font-semibold text-slate-950">Opening your destination</h1>
-          <p className="mt-2 text-sm text-slate-600">Please wait while we finish signing you in.</p>
-        </div>
-      </main>
-    );
+    return <LoginLoadingState siteName={siteName} />;
   }
 
   return (
-    <AuthStatusCard
+    <LoginErrorState
       siteName={siteName}
       error={flowError}
       onRetry={retryFlow}
       onRestart={() => window.location.replace(siteHref('/login'))}
     />
-  );
-}
-
-function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedIn: () => void }) {
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [developmentCode, setDevelopmentCode] = useState('');
-  const [step, setStep] = useState<'email' | 'code'>('email');
-  const requestOtp = useRequestOtp({
-    onSuccess: (result) => {
-      setEmail(result.email);
-      setDevelopmentCode(result.dev_code ?? '');
-      setCode(result.dev_code ?? '');
-      setStep('code');
-    },
-  });
-  const verifyOtp = useVerifyOtp({ onSuccess: onSignedIn });
-
-  function useAnotherEmail() {
-    setStep('email');
-    setCode('');
-    setDevelopmentCode('');
-    requestOtp.reset();
-    verifyOtp.reset();
-  }
-
-  return (
-    <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
-      <Card className="w-full max-w-md border-slate-200 shadow-xl">
-        <CardHeader>
-          <CardTitle>Sign in to {siteName}</CardTitle>
-          <CardDescription>Use the email address connected to your account.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {step === 'email' ? (
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                requestOtp.mutate(email);
-              }}
-            >
-              <label className="block text-sm font-semibold text-slate-700">
-                Email
-                <Input
-                  autoComplete="email"
-                  autoFocus
-                  className="mt-2"
-                  disabled={requestOtp.isPending}
-                  inputMode="email"
-                  required
-                  type="text"
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    requestOtp.reset();
-                  }}
-                />
-              </label>
-              {requestOtp.error && (
-                <p className="text-sm text-red-700" role="alert">
-                  {authErrorMessage(requestOtp.error)}
-                </p>
-              )}
-              <Button className="w-full" disabled={requestOtp.isPending} type="submit">
-                {requestOtp.isPending ? 'Sending…' : 'Send sign-in code'}
-              </Button>
-            </form>
-          ) : (
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                verifyOtp.mutate({ email, code });
-              }}
-            >
-              <p className="text-sm text-slate-600">
-                Enter the code sent to <strong>{email}</strong>.
-              </p>
-              {developmentCode && (
-                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                  Test code: <strong>{developmentCode}</strong>
-                </p>
-              )}
-              <label className="block text-sm font-semibold text-slate-700">
-                Six-digit code
-                <Input
-                  autoComplete="one-time-code"
-                  autoFocus
-                  className="mt-2"
-                  disabled={verifyOtp.isPending}
-                  inputMode="numeric"
-                  maxLength={6}
-                  minLength={6}
-                  pattern="[0-9]{6}"
-                  required
-                  value={code}
-                  onChange={(event) => {
-                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6));
-                    verifyOtp.reset();
-                  }}
-                />
-              </label>
-              {verifyOtp.error && (
-                <p className="text-sm text-red-700" role="alert">
-                  {authErrorMessage(verifyOtp.error)}
-                </p>
-              )}
-              <Button className="w-full" disabled={verifyOtp.isPending} type="submit">
-                {verifyOtp.isPending ? 'Signing in…' : 'Sign in'}
-              </Button>
-              <Button
-                className="w-full"
-                disabled={verifyOtp.isPending}
-                type="button"
-                variant="outline"
-                onClick={useAnotherEmail}
-              >
-                Use another email
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </main>
-  );
-}
-
-function AuthStatusCard({
-  siteName,
-  error,
-  onRetry,
-  onRestart,
-}: {
-  siteName: string;
-  error: string;
-  onRetry?: () => void;
-  onRestart?: () => void;
-}) {
-  return (
-    <main className="grid min-h-screen place-items-center bg-slate-100 p-4">
-      <Card className="w-full max-w-md border-slate-200 shadow-xl">
-        <CardHeader>
-          <CardTitle>Sign in to {siteName}</CardTitle>
-          <CardDescription>We could not complete sign-in.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-red-700" role="alert">
-            {error}
-          </p>
-          {onRetry && (
-            <Button className="w-full" type="button" onClick={onRetry}>
-              Try again
-            </Button>
-          )}
-          {onRestart && (
-            <Button className="w-full" type="button" variant="outline" onClick={onRestart}>
-              Start again
-            </Button>
-          )}
-        </CardContent>
-      </Card>
-    </main>
   );
 }
 

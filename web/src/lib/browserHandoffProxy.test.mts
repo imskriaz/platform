@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const proxyURL = new URL('../proxy.ts', import.meta.url);
 const loginURL = new URL('../app/login/page.tsx', import.meta.url);
+const loginExperienceURL = new URL('../components/auth/LoginExperience.tsx', import.meta.url);
 
 test('completes successful browser handoffs as server redirects before rendering login', async () => {
   const source = await readFile(proxyURL, 'utf8');
@@ -19,11 +20,15 @@ test('completes successful browser handoffs as server redirects before rendering
 });
 
 test('keeps automatic client fallback silent and avoids redundant session checks', async () => {
-  const source = await readFile(loginURL, 'utf8');
+  const [source, experience] = await Promise.all([
+    readFile(loginURL, 'utf8'),
+    readFile(loginExperienceURL, 'utf8'),
+  ]);
 
   assert.match(source, /enabled: ready && flow\.current\?\.kind === 'direct'/);
   assert.match(source, /if \(current\.kind === 'authorize'\)[\s\S]*authorize\.mutate/);
-  assert.match(source, /if \(!flowError\)[\s\S]*Opening your destination/);
+  assert.match(source, /if \(!flowError\)[\s\S]*LoginLoadingState/);
+  assert.match(experience, /Opening your destination/);
   assert.doesNotMatch(source, /Preparing sign-in|Opening sign-in|Continuing to your Site|Completing sign-in/);
   assert.doesNotMatch(source, /Loader2/);
   assert.doesNotMatch(source, /window\.location\.assign/);
