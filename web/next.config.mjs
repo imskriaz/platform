@@ -2,7 +2,13 @@
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   cacheMaxMemorySize: 16 * 1024 * 1024,
-  transpilePackages: ['@alumnicommons/api', '@alumnicommons/ui', '@alumnicommons/api-client', '@alumnicommons/design-tokens'],
+  transpilePackages: [
+    '@alumnicommons/api',
+    '@alumnicommons/ui',
+    '@alumnicommons/api-client',
+    '@alumnicommons/design-tokens',
+    '@alumnicommons/field-engine',
+  ],
   experimental: {
     // TypeScript 7 provides a CLI but intentionally no compiler API.
     useTypeScriptCli: true,

@@ -30,8 +30,8 @@ The executable baseline migration is the only schema authority. The current comp
 - `otp` is the generic one-time challenge store. Typed columns identify purpose, channel, recipient, user, tenant, expiry, attempts, and consumption. Browser handoffs additionally bind the exact target origin, including any explicit port, and PKCE code challenge while retaining the same table authority.
 - `channels` and `channel_meta` define email, WhatsApp, SMS, push, in-app, and package-provided transports.
 - `notifications` owns delivery/read lifecycle; `notification_meta` is for non-queryable extension values only.
-- `field_groups`, `fields`, and `field_meta` are the only structured-input schema definition model.
-- Profile values belong only in `user_data`; non-profile form answers belong only in `form_data`.
+- `field_groups`, `fields`, and `field_meta` are the only structured-input schema definition model. Platform Profile definitions use Platform-scoped groups and fields; sparse Network behavior overrides use Network-scoped `field_meta` rows and never clone field identity or value type.
+- Profile values belong only in global `user_data` field rows unique by user and Platform field, so the same value is reused across Networks. Network membership rows remain Network-scoped. Non-profile form answers belong only in `form_data`.
 - `post`, `post_meta`, `page_block`, terms, and code rules supply dynamic navigation. There are no navigation tables.
 - `assets` owns Site-scoped Media and File metadata. Each row records its required global `users` uploader, one opaque object key, validated MIME type, byte size, SHA-256 checksum, optional image alternative text, and active/Trash lifecycle; durable bytes exist only in the configured object store. Platform authority does not require a lower-scope membership row merely to preserve uploader provenance. Content features reference assets instead of copying bytes or mutable asset facts.
 - `packages` is the only database lifecycle authority for modules, themes, and languages; `packages.package_type` is constrained to `module`, `theme`, or `language`. Package lifecycle contains only `enabled` and `disabled` rows.

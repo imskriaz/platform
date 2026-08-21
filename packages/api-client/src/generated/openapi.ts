@@ -994,6 +994,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/profile-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformProfileFields"];
+        put: operations["updatePlatformProfileFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/profile-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetworkProfileFields"];
+        put: operations["updateNetworkProfileFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1118,6 +1150,204 @@ export interface components {
         NetworkAccessPage: {
             items: components["schemas"]["NetworkAccess"][];
             page: components["schemas"]["PageInfo"];
+        };
+        ProfileFieldValue: string | number | boolean | null | (string | number | boolean | null)[];
+        ProfileFieldSourceEntry: {
+            value: string;
+            label: string;
+        };
+        ProfileFieldQueryFilter: {
+            field: components["schemas"]["ProfileFieldKey"];
+            operator: components["schemas"]["ProfileFieldConditionOperator"];
+            value: components["schemas"]["ProfileFieldValue"];
+        };
+        ProfileFieldQuery: {
+            resource: components["schemas"]["ProfileFieldKey"];
+            search_field?: components["schemas"]["ProfileFieldKey"];
+            label_field: components["schemas"]["ProfileFieldKey"];
+            value_field: components["schemas"]["ProfileFieldKey"];
+            filters?: components["schemas"]["ProfileFieldQueryFilter"][];
+            order?: {
+                field: components["schemas"]["ProfileFieldKey"];
+                /** @enum {string} */
+                direction: "asc" | "desc";
+            };
+            limit?: number;
+        };
+        ProfileFieldSource: {
+            /** @enum {string} */
+            type: "custom" | "entries" | "query" | "database" | "delegate";
+            provider_key?: components["schemas"]["ProfileFieldKey"];
+            entries?: components["schemas"]["ProfileFieldSourceEntry"][];
+            query?: components["schemas"]["ProfileFieldQuery"];
+            delegate_field_key?: components["schemas"]["ProfileFieldKey"];
+        };
+        ProfileFieldDefaultSource: {
+            /** @enum {string} */
+            type: "custom" | "entries" | "query" | "database" | "delegate";
+            provider_key?: components["schemas"]["ProfileFieldKey"];
+            entries?: components["schemas"]["ProfileFieldSourceEntry"][];
+            query?: components["schemas"]["ProfileFieldQuery"];
+            delegate_field_key?: components["schemas"]["ProfileFieldKey"];
+            value?: components["schemas"]["ProfileFieldValue"];
+        };
+        ProfileFieldGeneralSettings: {
+            label: string;
+            render_type: string;
+            description: string;
+            placeholder: string;
+            /** @enum {string} */
+            description_placement: "before" | "after";
+            /** @enum {string} */
+            size: "small" | "medium" | "large";
+            /** @enum {string} */
+            label_visibility: "visible" | "hidden";
+            /** @enum {integer} */
+            width: 3 | 4 | 6 | 8 | 9 | 12;
+            break_before: boolean;
+        };
+        ProfileFieldGeneralSettingsOverride: {
+            label?: string;
+            render_type?: string;
+            description?: string;
+            placeholder?: string;
+            /** @enum {string} */
+            description_placement?: "before" | "after";
+            /** @enum {string} */
+            size?: "small" | "medium" | "large";
+            /** @enum {string} */
+            label_visibility?: "visible" | "hidden";
+            /** @enum {integer} */
+            width?: 3 | 4 | 6 | 8 | 9 | 12;
+            break_before?: boolean;
+        };
+        ProfileFieldInputSettings: {
+            required: boolean;
+            mask: string;
+            read_only: boolean;
+            password: boolean;
+            /** @enum {string} */
+            edit_lock: "none" | "after_first_save" | "timed";
+            edit_lock_seconds?: number;
+            redact: boolean;
+            moderation: boolean;
+            remove_field: boolean;
+        };
+        ProfileFieldInputSettingsOverride: {
+            required?: boolean;
+            mask?: string;
+            read_only?: boolean;
+            password?: boolean;
+            /** @enum {string} */
+            edit_lock?: "none" | "after_first_save" | "timed";
+            edit_lock_seconds?: number | null;
+            redact?: boolean;
+            moderation?: boolean;
+            remove_field?: boolean;
+        };
+        ProfileFieldSuggestionMapping: {
+            source_field: components["schemas"]["ProfileFieldKey"];
+            target_field_key: components["schemas"]["ProfileFieldKey"];
+        };
+        ProfileFieldSuggestionSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            mode: "suggest" | "auto_fill";
+            source: components["schemas"]["ProfileFieldSource"];
+            mappings: components["schemas"]["ProfileFieldSuggestionMapping"][];
+        };
+        /** @enum {string} */
+        ProfileFieldConditionOperator: "equals" | "not_equals" | "contains" | "not_contains" | "starts_with" | "ends_with" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal" | "is_empty" | "is_not_empty" | "in" | "not_in";
+        ProfileFieldConditionRule: {
+            field_key: components["schemas"]["ProfileFieldKey"];
+            operator: components["schemas"]["ProfileFieldConditionOperator"];
+            value?: components["schemas"]["ProfileFieldValue"];
+        };
+        ProfileFieldConditionImpact: {
+            /** @enum {string} */
+            setting: "general.label" | "general.description" | "general.placeholder" | "general.description_placement" | "general.size" | "general.label_visibility" | "general.width" | "general.break_before" | "input.required" | "input.mask" | "input.read_only" | "input.password" | "input.edit_lock" | "input.redact" | "input.moderation" | "input.remove_field" | "display.visible" | "display.value";
+            value: components["schemas"]["ProfileFieldValue"];
+        };
+        ProfileFieldCondition: {
+            key: components["schemas"]["ProfileFieldKey"];
+            /** @enum {string} */
+            match: "all" | "any";
+            rules: components["schemas"]["ProfileFieldConditionRule"][];
+            impacts: components["schemas"]["ProfileFieldConditionImpact"][];
+        };
+        ProfileFieldVisibilityRule: {
+            /** @enum {string} */
+            audience: "role" | "membership";
+            values: components["schemas"]["ProfileFieldKey"][];
+            /** @enum {string} */
+            access: "editable" | "read_only" | "redacted" | "hidden";
+        };
+        ProfileFieldKey: string;
+        ProfileFieldDefinition: {
+            id?: string;
+            key: components["schemas"]["ProfileFieldKey"];
+            /** @enum {string} */
+            field_type: "text" | "textarea" | "email" | "phone" | "url" | "password" | "number" | "date" | "datetime" | "select" | "radio" | "checkbox" | "toggle" | "file" | "hidden";
+            /** @enum {string} */
+            value_kind: "text" | "integer" | "decimal" | "boolean" | "timestamp" | "json";
+            sort_order: number;
+            general: components["schemas"]["ProfileFieldGeneralSettings"];
+            input: components["schemas"]["ProfileFieldInputSettings"];
+            options?: components["schemas"]["ProfileFieldSource"];
+            default?: components["schemas"]["ProfileFieldDefaultSource"];
+            suggestions?: components["schemas"]["ProfileFieldSuggestionSettings"];
+            conditions: components["schemas"]["ProfileFieldCondition"][];
+            visibility: components["schemas"]["ProfileFieldVisibilityRule"][];
+        };
+        ProfileFieldGroupDefinition: {
+            id?: string;
+            key: components["schemas"]["ProfileFieldKey"];
+            label: string;
+            description: string;
+            sort_order: number;
+            step?: {
+                key: components["schemas"]["ProfileFieldKey"];
+                label: string;
+                sort_order: number;
+            };
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
+            fields: components["schemas"]["ProfileFieldDefinition"][];
+        };
+        ProfileFieldSchema: {
+            /** @constant */
+            context_key: "profile";
+            /** @constant */
+            schema_key: "default";
+            revision: string;
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
+        };
+        UpdateProfileFieldSchemaInput: {
+            revision: string;
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
+        };
+        ProfileFieldOverride: {
+            general?: components["schemas"]["ProfileFieldGeneralSettingsOverride"];
+            input?: components["schemas"]["ProfileFieldInputSettingsOverride"];
+            options?: components["schemas"]["ProfileFieldSource"] | null;
+            default?: components["schemas"]["ProfileFieldDefaultSource"] | null;
+            suggestions?: components["schemas"]["ProfileFieldSuggestionSettings"] | null;
+            conditions?: components["schemas"]["ProfileFieldCondition"][];
+            visibility?: components["schemas"]["ProfileFieldVisibilityRule"][];
+        };
+        NetworkProfileFieldOverrides: {
+            fields: {
+                [key: string]: components["schemas"]["ProfileFieldOverride"];
+            };
+        };
+        NetworkProfileFieldSchema: {
+            platform: components["schemas"]["ProfileFieldSchema"];
+            effective: components["schemas"]["ProfileFieldSchema"];
+            overrides: components["schemas"]["NetworkProfileFieldOverrides"];
+            revision: string;
+        };
+        UpdateNetworkProfileFieldSchemaInput: {
+            revision: string;
+            overrides: components["schemas"]["NetworkProfileFieldOverrides"];
         };
         Field: {
             id: string;
@@ -4177,6 +4407,106 @@ export interface operations {
                     "application/json": components["schemas"]["DatabaseQueryResult"];
                 };
             };
+        };
+    };
+    getPlatformProfileFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform-authoritative Profile field schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileFieldSchema"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updatePlatformProfileFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileFieldSchemaInput"];
+            };
+        };
+        responses: {
+            /** @description Updated Platform Profile field schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileFieldSchema"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getNetworkProfileFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform Profile schema, sparse current-Network overrides, and effective schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkProfileFieldSchema"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateNetworkProfileFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNetworkProfileFieldSchemaInput"];
+            };
+        };
+        responses: {
+            /** @description Updated current-Network Profile field overrides and effective schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkProfileFieldSchema"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
 }

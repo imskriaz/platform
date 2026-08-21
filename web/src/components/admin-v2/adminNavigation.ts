@@ -101,7 +101,17 @@ export const networkAdminNavigation: AdminNavigationItem[] = [
   { destination: 'packages', label: 'Packages', href: '/admin/network/packages', icon: 'packages' },
   { destination: 'users', label: 'Users', href: '/admin/network/users', icon: 'users', section: 'People' },
   { destination: 'roles', label: 'Roles', href: '/admin/network/roles', icon: 'roles' },
-  { destination: 'settings', label: 'Settings', href: '/admin/network/settings', icon: 'settings', section: 'Tools' },
+  {
+    destination: 'settings',
+    label: 'Settings',
+    href: '/admin/network/settings',
+    icon: 'settings',
+    section: 'Tools',
+    submenu: [
+      { label: 'General', href: '/admin/network/settings' },
+      { label: 'Profile fields', href: '/admin/network/settings/profile-fields' },
+    ],
+  },
 ];
 
 export const platformAdminNavigation: AdminNavigationItem[] = [
@@ -111,7 +121,16 @@ export const platformAdminNavigation: AdminNavigationItem[] = [
   { destination: 'packages', label: 'Packages', href: '/admin/platform/packages', icon: 'packages' },
   { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles' },
   { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Tools' },
-  { destination: 'settings', label: 'Settings', href: '/admin/platform/settings', icon: 'settings' },
+  {
+    destination: 'settings',
+    label: 'Settings',
+    href: '/admin/platform/settings',
+    icon: 'settings',
+    submenu: [
+      { label: 'General', href: '/admin/platform/settings' },
+      { label: 'Profile fields', href: '/admin/platform/settings/profile-fields' },
+    ],
+  },
 ];
 
 export function adminPath(area: AdminArea, destination: AdminDestination): string {

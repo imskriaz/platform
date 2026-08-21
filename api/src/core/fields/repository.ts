@@ -32,17 +32,19 @@ export class FieldGroupsRepository {
     const countResult = await client.query<CountRow>(`
       SELECT COUNT(*)::TEXT AS total
       FROM field_groups
-      WHERE network_id = $1::BIGINT
+      WHERE (network_id IS NULL OR network_id = $1::BIGINT)
         AND (site_id IS NULL OR site_id = $2::BIGINT)
         AND status = 'active'
+        AND NOT (network_id IS NULL AND context_key = 'profile' AND schema_key = 'default' AND parent_group_id IS NULL)
     `, [tenant.network_id, tenant.site_id]);
     const result = await client.query<FieldGroupRow>(`
       WITH selected_groups AS (
         SELECT *
         FROM field_groups
-        WHERE network_id = $1::BIGINT
+        WHERE (network_id IS NULL OR network_id = $1::BIGINT)
           AND (site_id IS NULL OR site_id = $2::BIGINT)
           AND status = 'active'
+          AND NOT (network_id IS NULL AND context_key = 'profile' AND schema_key = 'default' AND parent_group_id IS NULL)
         ORDER BY sort_order, id
         LIMIT $3 OFFSET $4
       )
@@ -62,7 +64,6 @@ export class FieldGroupsRepository {
       FROM selected_groups AS selected
       LEFT JOIN fields AS field
         ON field.field_group_id = selected.id
-       AND field.network_id = selected.network_id
        AND field.status = 'active'
       ORDER BY selected.sort_order, selected.id, field.sort_order, field.id
     `, [tenant.network_id, tenant.site_id, page.limit, page.offset]);

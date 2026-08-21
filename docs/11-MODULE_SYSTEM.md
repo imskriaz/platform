@@ -101,11 +101,11 @@ Technical facts required to diagnose compatibility or dependency problems are re
 
 The current admin navigation is an explicit code-defined list. The foundation does not claim package-driven navigation is already implemented. Any later package destination contribution must be code-defined, activation- and authorization-filtered, and must not create a database navigation registry.
 
-## Future Profile and Forms capabilities
+## Profile and Forms capabilities
 
-Profile and Forms are explicitly outside this foundation. Test-only module registrations may prove the generic host contract, but Profile is not one of them.
+Profile and Forms remain outside package lifecycle. Test-only module registrations may prove the generic host contract, but Profile is not one of them.
 
-- Profile will be a core capability under `internal/core/profile`. It will consume `field_groups`, `fields`, and `field_meta`, store values only in `user_data`, and have no package activation state.
+- Profile field-definition administration is a core capability under `api/src/core/profile`. It consumes `field_groups`, `fields`, `field_meta`, and `@alumnicommons/field-engine` and has no package activation state. Member value mutation remains a later stage and will store values only in global `user_data` field rows.
 - Forms will be a module under `internal/modules/forms`. It will consume the same field renderer and validation engine, retain definitions in `form` and `form_meta`, and store non-profile submissions only in `form_data`.
 
 Neither capability may add a private schema builder, answer store, package registry, authentication path, or client-specific API.

@@ -25,6 +25,7 @@ const PackagesWorkspace = dynamic(() => import('./PackagesWorkspace').then((modu
 const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((module) => module.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
 const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((module) => module.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
 const PlatformSettingsWorkspace = dynamic(() => import('./PlatformSettingsWorkspace').then((module) => module.PlatformSettingsWorkspace), { loading: WorkspaceLoading });
+const ProfileFieldsWorkspace = dynamic(() => import('./ProfileFieldsWorkspace').then((module) => module.ProfileFieldsWorkspace), { loading: WorkspaceLoading });
 const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.PlatformUsersWorkspace), { loading: WorkspaceLoading });
 const RolesWorkspace = dynamic(() => import('./RolesWorkspace').then((module) => module.RolesWorkspace), { loading: WorkspaceLoading });
 const ScopedDashboard = dynamic(() => import('./ScopedDashboard').then((module) => module.ScopedDashboard), { loading: WorkspaceLoading });
@@ -59,7 +60,7 @@ export function AdminEntry({
   contentId?: string;
   createContent?: boolean;
   taxonomy?: 'category' | 'tag';
-  settingsSection?: 'general' | 'permalinks';
+  settingsSection?: 'general' | 'permalinks' | 'profile-fields';
 }) {
   const environment = useAdminEnvironment();
 
@@ -99,9 +100,9 @@ export function AdminEntry({
   const content = userId && destination === 'users'
     ? <UserEditorWorkspace area={area} userId={userId} />
     : area === 'platform'
-    ? platformContent(destination, roleKey)
+    ? platformContent(destination, roleKey, settingsSection)
     : area === 'network'
-      ? networkContent(destination, roleKey)
+      ? networkContent(destination, roleKey, settingsSection)
       : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection);
 
   return (
@@ -115,7 +116,7 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' = 'general') {
+function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general') {
   if (destination === 'posts' || destination === 'pages') {
     if (destination === 'posts' && taxonomy) return <TaxonomyWorkspace taxonomy={taxonomy} />;
     const contentType = destination === 'pages' ? 'page' : 'post';
@@ -144,7 +145,7 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
   return <AdminPermissionWorkspace title="Site workspace unavailable" description="This destination does not belong to Site administration." />;
 }
 
-function networkContent(destination: AdminDestination, roleKey?: string) {
+function networkContent(destination: AdminDestination, roleKey?: string, settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general') {
   if (destination === 'dashboard') {
     return <ScopedDashboard area="network" />;
   }
@@ -161,12 +162,12 @@ function networkContent(destination: AdminDestination, roleKey?: string) {
     return <NetworkSitesWorkspace />;
   }
   if (destination === 'settings') {
-    return <NetworkSettingsWorkspace />;
+    return settingsSection === 'profile-fields' ? <ProfileFieldsWorkspace area="network" /> : <NetworkSettingsWorkspace />;
   }
   return <AdminPermissionWorkspace title="Network workspace unavailable" description="This destination does not belong to Network administration." />;
 }
 
-function platformContent(destination: AdminDestination, roleKey?: string) {
+function platformContent(destination: AdminDestination, roleKey?: string, settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general') {
   const workspaces: Partial<Record<AdminDestination, React.ReactNode>> = {
     dashboard: <AdminDashboard />,
     networks: <PlatformNetworksWorkspace />,
@@ -174,7 +175,7 @@ function platformContent(destination: AdminDestination, roleKey?: string) {
     packages: <PackagesWorkspace scopeType="platform" />,
     roles: <RolesWorkspace area="platform" roleKey={roleKey} />,
     database: <DatabaseWorkspace />,
-    settings: <PlatformSettingsWorkspace />,
+    settings: settingsSection === 'profile-fields' ? <ProfileFieldsWorkspace area="platform" /> : <PlatformSettingsWorkspace />,
   };
   const workspace = workspaces[destination];
   if (workspace) {

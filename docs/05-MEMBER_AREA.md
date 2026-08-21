@@ -14,9 +14,11 @@ Authentication begins with a generic `otp` challenge. Successful verification cr
 
 Because unrelated Site domains cannot share cookies, a target Site creates signed state and a PKCE verifier locally, the authenticated source Site confirms destination access and issues a target-scoped authorization code through `otp`, and the target consumes it once before minting its own cookie session. Every visible step remains on a participating Site `/login` route; the Platform URL is not part of login. The flow never moves an existing session token between domains.
 
-## Next capabilities
+## Profile definition foundation
 
-Profiles and forms are targets, not current profile/form APIs. The core Profile capability will live under `internal/core/profile`, render `field_groups` and `fields`, and save user-owned values only to `user_data`. The Forms module will reuse the same renderer and validation engine, saving non-profile submissions only to `form_data`.
+Platform and Network Profile field-definition administration is implemented through the shared OpenAPI contract. Platform owns field identity, value type, grouping, steps, and defaults; a Network stores only sparse display, input, source, visibility, and condition overrides. The runtime-neutral field engine validates the bounded nested definition and evaluates the same condition operators and setting impacts for future render and access consumers.
+
+Member Profile rendering and value mutation remain targets. They will use the effective schema from `api/src/core/profile` and save one global user-owned field value in `user_data`, reusable wherever that Platform field appears. The Forms module will reuse the same renderer and validation engine, saving non-profile submissions only to `form_data`.
 
 Notifications will use `channels`, `channel_meta`, `notifications`, and `notification_meta`. Future email, WhatsApp, SMS, push, and in-app delivery must use this shared contract.
 

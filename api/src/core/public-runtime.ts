@@ -1,4 +1,5 @@
 import { FieldGroupsService } from './fields/service.ts';
+import { ProfileFieldsService } from './profile/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
 import { compiledPackageCatalog } from './packages/catalog.ts';
@@ -39,6 +40,7 @@ function createPublicRuntime() {
     users: new UserDirectoryService(),
     networks: new AccessibleNetworksService(),
     fields: new FieldGroupsService(),
+    profileFields: new ProfileFieldsService(),
     languages,
     posts: new PublicPostService(new PublishedPostRepository(), catalog, languages),
     authorization,

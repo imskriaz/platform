@@ -36,7 +36,10 @@ const expectedNetworkNavigation = [
   ['Packages', '/admin/network/packages', []],
   ['Users', '/admin/network/users', []],
   ['Roles', '/admin/network/roles', []],
-  ['Settings', '/admin/network/settings', []],
+  ['Settings', '/admin/network/settings', [
+    ['General', '/admin/network/settings'],
+    ['Profile fields', '/admin/network/settings/profile-fields'],
+  ]],
 ] as const;
 
 const expectedPlatformNavigation = [
@@ -46,7 +49,10 @@ const expectedPlatformNavigation = [
   ['Packages', '/admin/platform/packages', []],
   ['Roles', '/admin/platform/roles', []],
   ['Database', '/admin/platform/database', []],
-  ['Settings', '/admin/platform/settings', []],
+  ['Settings', '/admin/platform/settings', [
+    ['General', '/admin/platform/settings'],
+    ['Profile fields', '/admin/platform/settings/profile-fields'],
+  ]],
 ] as const;
 
 function navigationContract(items: NavigationItem[]) {

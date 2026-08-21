@@ -98,6 +98,10 @@ export const getSitePermalinkSettingsOperation = Object.freeze({ operationId: 'g
 export const updateSitePermalinkSettingsOperation = Object.freeze({ operationId: 'updateSitePermalinkSettings', method: 'PUT', path: '/admin/site/settings/permalinks' } satisfies OperationContract);
 export const getNetworkSettingsOperation = Object.freeze({ operationId: 'getNetworkSettings', method: 'GET', path: '/admin/network/settings' } satisfies OperationContract);
 export const updateNetworkSettingsOperation = Object.freeze({ operationId: 'updateNetworkSettings', method: 'PUT', path: '/admin/network/settings' } satisfies OperationContract);
+export const getPlatformProfileFieldsOperation = Object.freeze({ operationId: 'getPlatformProfileFields', method: 'GET', path: '/admin/platform/profile-fields' } satisfies OperationContract);
+export const updatePlatformProfileFieldsOperation = Object.freeze({ operationId: 'updatePlatformProfileFields', method: 'PUT', path: '/admin/platform/profile-fields' } satisfies OperationContract);
+export const getNetworkProfileFieldsOperation = Object.freeze({ operationId: 'getNetworkProfileFields', method: 'GET', path: '/admin/network/profile-fields' } satisfies OperationContract);
+export const updateNetworkProfileFieldsOperation = Object.freeze({ operationId: 'updateNetworkProfileFields', method: 'PUT', path: '/admin/network/profile-fields' } satisfies OperationContract);
 export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
 export const createAdminPostOperation = Object.freeze({ operationId: 'createAdminPost', method: 'POST', path: '/admin/posts' } satisfies OperationContract);
 export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
@@ -180,6 +184,10 @@ export const implementedOperationContracts = Object.freeze([
   updateSitePermalinkSettingsOperation,
   getNetworkSettingsOperation,
   updateNetworkSettingsOperation,
+  getPlatformProfileFieldsOperation,
+  updatePlatformProfileFieldsOperation,
+  getNetworkProfileFieldsOperation,
+  updateNetworkProfileFieldsOperation,
   listAdminPostsOperation,
   createAdminPostOperation,
   getAdminPostEditorOptionsOperation,

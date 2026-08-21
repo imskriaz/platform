@@ -23,6 +23,8 @@ import type {
   UpdateNetworkSettingsInput,
   UpdateSitePermalinkSettingsInput,
   UpdateSiteSettingsInput,
+  UpdateProfileFieldSchemaInput,
+  UpdateNetworkProfileFieldSchemaInput,
 } from '@alumnicommons/api-client';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
@@ -40,11 +42,13 @@ import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbid
 import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError } from '../core/admin-platform/database-report.ts';
 import { NetworkManagementForbiddenError, NetworkManagementInputError } from '../core/admin-platform/network-management.ts';
 import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
+import { InvalidProfileFieldInputError, ProfileFieldDefinitionConflictError, ProfileFieldForbiddenError, ProfileFieldRevisionConflictError } from '../core/profile/service.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
+  | 'getPlatformProfileFields' | 'updatePlatformProfileFields' | 'getNetworkProfileFields' | 'updateNetworkProfileFields'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
@@ -105,6 +109,28 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.settings.updateNetwork(
           settingsTenant(tenant, principal, true),
           await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'locale', 'timezone']),
+        ));
+      case 'getPlatformProfileFields':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.profileFields.getPlatform(tenant, networkActor(principal)));
+      case 'updatePlatformProfileFields':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.profileFields.updatePlatform(
+          tenant,
+          networkActor(principal),
+          await readBody<UpdateProfileFieldSchemaInput>(request, ['revision', 'groups'], 1_000_000),
+        ));
+      case 'getNetworkProfileFields':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'network', 'view', principal);
+        return jsonResponse(await runtime.profileFields.getNetwork(tenant, networkActor(principal)));
+      case 'updateNetworkProfileFields':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'network', 'manage', principal);
+        return jsonResponse(await runtime.profileFields.updateNetwork(
+          tenant,
+          networkActor(principal),
+          await readBody<UpdateNetworkProfileFieldSchemaInput>(request, ['revision', 'overrides'], 1_000_000),
         ));
       case 'listAdminPosts':
         return jsonResponse(await runtime.adminPosts.list(tenant, actor, adminPostQuery(request)));
@@ -332,6 +358,10 @@ export async function routeAdminOperation(
     if (error instanceof PlatformUsersInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
     if (error instanceof PlatformUserNotFoundError) return apiError(404, 'not_found', 'The requested user was not found.');
     if (error instanceof PlatformUsersConflictError) return apiError(409, 'conflict', 'The requested change could not be applied.');
+    if (error instanceof InvalidProfileFieldInputError) return apiError(400, 'invalid_request', 'Check the field settings and try again.');
+    if (error instanceof ProfileFieldForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof ProfileFieldRevisionConflictError) return apiError(409, 'revision_conflict', 'The field settings changed. Refresh and try again.');
+    if (error instanceof ProfileFieldDefinitionConflictError) return apiError(409, 'field_definition_conflict', 'This field change conflicts with saved values or Network settings.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
     if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
     if (error instanceof AssetTooLargeError) return apiError(413, 'file_too_large', 'The uploaded file is too large.');
@@ -606,6 +636,7 @@ async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['
 async function readBody<T>(
   request: Request,
   keys: readonly string[],
+  bodyLimit?: number,
 ): Promise<T> {
-  return await readStrictJSONObject(request, keys, []) as T;
+  return await readStrictJSONObject(request, keys, [], bodyLimit) as T;
 }

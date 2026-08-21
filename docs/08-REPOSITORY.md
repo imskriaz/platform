@@ -11,6 +11,7 @@ web/                              Next.js web application
 api/                              Node.js API workspace and application services
 packages/api-client/              Shared generated OpenAPI client surface
 packages/design-tokens/           Shared design tokens
+packages/field-engine/             Runtime-neutral field definitions, validation, and conditions
 packages/ui/                      Shared UI primitives
 api/scripts/migrate.mjs            Migration runner
 api/db/migrations/                Executable schema authority
@@ -33,7 +34,7 @@ The generic module foundation keeps catalog, manifest validation, dependency res
 
 The catalog is an immutable code-level registration set compiled into the API binary. The repository must not contain runtime package scanning, remote installers, uploaded executables, generated per-tenant module code, or compatibility adapters.
 
-Profile is a future core capability under `api/src/core/profile/`, with focused routes, service, repository, validation, types, and tests as applicable. It composes the existing field engine and `user_data` authority but has no package manifest or activation lifecycle. Forms remains a future focused module under `api/src/modules/forms/` and shares the core field engine.
+Profile field-definition administration is implemented under `api/src/core/profile/` with focused service and repository responsibilities. It composes `@alumnicommons/field-engine`, the existing field authorities, and revisioned Platform/Network routes, but has no package manifest or activation lifecycle. Member Profile value routes remain future work and will use the global `user_data` field-value authority. Forms remains a future focused module under `api/src/modules/forms/` and shares the same field engine.
 
 ## Generated authorities
 

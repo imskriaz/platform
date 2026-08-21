@@ -23,14 +23,17 @@ status: target
 - Publish the shared web/mobile OpenAPI operations and implement WordPress-quality Site, Network, and Platform package-lifecycle controls at their canonical `/packages` destinations.
 - Verify authorization, tenant isolation, concurrency, rollback, unavailable-code handling, query plans, builds, browser behavior, and the constrained runtime envelope.
 
-This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile and Forms functionality remain separate later stages.
+This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile field-definition administration is a separate core stage; member Profile editing and Forms remain later stages.
 
-## 3. Profile core capability
+## 3. Profile core capability — definition administration implemented
 
-- Implement the focused `internal/core/profile` capability without package lifecycle state.
-- Render definitions from `field_groups`, `fields`, and `field_meta`.
-- Save profile values only in `user_data`.
-- Extend the existing OpenAPI contract for both web and mobile.
+The definition administration path passed its API, migration, query-plan, build, and desktop/mobile browser completion gate on 2026-08-21.
+
+- Implement the focused `api/src/core/profile` capability without package lifecycle state. **Implemented for definitions.**
+- Publish Platform definitions and sparse Network overrides from `field_groups`, `fields`, and `field_meta`. **Implemented.**
+- Share bounded nested validation, conditions, impacts, sources, and auto-fill mappings through `@alumnicommons/field-engine`. **Implemented.**
+- Provide revision-safe Platform and Network definition administration through the shared OpenAPI contract and reusable web builder. **Implemented.**
+- Render effective member Profiles and save one global user value per field only in `user_data`. **Target.**
 
 ## 4. Form module
 

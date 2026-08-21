@@ -46,6 +46,12 @@ export type ListAccessibleNetworksQuery = NonNullable<operations['listAccessible
 export type FieldGroup = Schemas['FieldGroup'];
 export type FieldGroupPage = Schemas['FieldGroupPage'];
 export type ListFieldGroupsQuery = NonNullable<operations['listFieldGroups']['parameters']['query']>;
+export type ProfileFieldSchema = Schemas['ProfileFieldSchema'];
+export type UpdateProfileFieldSchemaInput = Schemas['UpdateProfileFieldSchemaInput'];
+export type ProfileFieldOverride = Schemas['ProfileFieldOverride'];
+export type NetworkProfileFieldOverrides = Schemas['NetworkProfileFieldOverrides'];
+export type NetworkProfileFieldSchema = Schemas['NetworkProfileFieldSchema'];
+export type UpdateNetworkProfileFieldSchemaInput = Schemas['UpdateNetworkProfileFieldSchemaInput'];
 export type PostPage = Schemas['PostPage'];
 export type PublishedPostPage = Schemas['PublishedPostPage'];
 export type ListPostsQuery = NonNullable<operations['listPosts']['parameters']['query']>;
@@ -305,6 +311,8 @@ export const queryKeys = {
   networkSettings: ['api', 'admin', 'network', 'settings'] as const,
   siteSettings: ['api', 'admin', 'site', 'settings'] as const,
   sitePermalinkSettings: ['api', 'admin', 'site', 'settings', 'permalinks'] as const,
+  platformProfileFields: ['api', 'admin', 'platform', 'profile-fields'] as const,
+  networkProfileFields: ['api', 'admin', 'network', 'profile-fields'] as const,
   networks: ['api', 'admin', 'networks'] as const,
   sites: ['api', 'admin', 'sites'] as const,
   networkSites: ['api', 'admin', 'network', 'sites'] as const,
@@ -1038,6 +1046,61 @@ export function usePlatformDashboard() {
   return useQuery({
     queryKey: queryKeys.dashboard,
     queryFn: () => browserApi.request<PlatformDashboard>('/api/v1/admin/platform/dashboard'),
+  });
+}
+
+export function usePlatformProfileFields(
+  options?: Omit<UseQueryOptions<ProfileFieldSchema, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.platformProfileFields,
+    queryFn: () => browserApi.request<ProfileFieldSchema>('/api/v1/admin/platform/profile-fields'),
+    ...options,
+  });
+}
+
+export function useUpdatePlatformProfileFields(
+  options?: UseMutationOptions<ProfileFieldSchema, ApiError, UpdateProfileFieldSchemaInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<ProfileFieldSchema>('/api/v1/admin/platform/profile-fields', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.platformProfileFields, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.networkProfileFields });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useNetworkProfileFields(
+  options?: Omit<UseQueryOptions<NetworkProfileFieldSchema, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.networkProfileFields,
+    queryFn: () => browserApi.request<NetworkProfileFieldSchema>('/api/v1/admin/network/profile-fields'),
+    ...options,
+  });
+}
+
+export function useUpdateNetworkProfileFields(
+  options?: UseMutationOptions<NetworkProfileFieldSchema, ApiError, UpdateNetworkProfileFieldSchemaInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<NetworkProfileFieldSchema>('/api/v1/admin/network/profile-fields', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.networkProfileFields, data);
+      options?.onSuccess?.(data, ...arguments_);
+    },
   });
 }
 

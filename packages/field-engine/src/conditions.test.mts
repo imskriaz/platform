@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { matchesRule, resolveConditionalSetting, resolveConditionImpacts } from './conditions.ts';
+
+test('matches scalar, collection, empty, and numeric rules', () => {
+  assert.equal(matchesRule({ field_key: 'country', operator: 'equals', value: 'BD' }, 'BD'), true);
+  assert.equal(matchesRule({ field_key: 'tags', operator: 'contains', value: 'alumni' }, ['member', 'alumni']), true);
+  assert.equal(matchesRule({ field_key: 'age', operator: 'greater_than_or_equal', value: 18 }, 21), true);
+  assert.equal(matchesRule({ field_key: 'name', operator: 'is_empty' }, ''), true);
+});
+
+test('resolves matching impacts in declaration order with later settings winning', () => {
+  const impacts = resolveConditionImpacts([
+    {
+      key: 'student', match: 'all',
+      rules: [{ field_key: 'role', operator: 'equals', value: 'student' }],
+      impacts: [{ setting: 'display.visible', value: true }, { setting: 'input.required', value: false }],
+    },
+    {
+      key: 'adult-student', match: 'all',
+      rules: [
+        { field_key: 'role', operator: 'equals', value: 'student' },
+        { field_key: 'age', operator: 'greater_than_or_equal', value: 18 },
+      ],
+      impacts: [{ setting: 'input.required', value: true }],
+    },
+  ], { role: 'student', age: 22 });
+
+  assert.deepEqual(impacts, [
+    { setting: 'display.visible', value: true },
+    { setting: 'input.required', value: true },
+  ]);
+  assert.equal(resolveConditionalSetting('input.required', false, [{
+    key: 'adult', match: 'all',
+    rules: [{ field_key: 'age', operator: 'greater_than_or_equal', value: 18 }],
+    impacts: [{ setting: 'input.required', value: true }],
+  }], { age: 22 }), true);
+});
