@@ -53,6 +53,19 @@ test('Next development uses Turbopack with the constrained development ceiling',
   assert.equal(launch.env.NEXT_DIST_DIR, '.next-node-dev');
 });
 
+test('one ephemeral development authentication secret is shared by every Next runtime', () => {
+  const launch = nextLaunchConfiguration('dev', {
+    AUTH_OTP_DEV_ECHO: 'true', PLATFORM_RESOURCE_PROFILE: 'constrained',
+  });
+  assert.match(launch.env.AUTH_OTP_PEPPER, /^[A-Za-z0-9_-]{43}$/u);
+
+  const configured = nextLaunchConfiguration('start', {
+    AUTH_OTP_DEV_ECHO: 'true', AUTH_OTP_PEPPER: 'configured-secret',
+    PLATFORM_RESOURCE_PROFILE: 'constrained',
+  });
+  assert.equal(configured.env.AUTH_OTP_PEPPER, 'configured-secret');
+});
+
 test('Next production launch never enables a development bundler', () => {
   const launch = nextLaunchConfiguration('start', {
     PLATFORM_RESOURCE_PROFILE: 'constrained', WEB_HOST: '127.0.0.1', WEB_PORT: '3000',

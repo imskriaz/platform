@@ -38,3 +38,21 @@ test('rejects unsafe database inspection requests before opening a transaction',
   await assert.rejects(service.query(tenant, { userId: '7' }, 'SELECT 1'), DatabaseReportForbiddenError);
   await assert.rejects(service.table(tenant, { userId: '7', platformAdmin: true }, 'users;DROP', 100, 0), DatabaseReportInputError);
 });
+
+test('reads table indexes from the PostgreSQL index catalog', async () => {
+  const statements: string[] = [];
+  const service = new PlatformDatabaseReportService(async (_context, operation) => operation({
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes('to_regclass')) return { rows: [{ exists: true }] };
+      if (sql.includes('COUNT(*)::TEXT AS total')) return { rows: [{ total: '0' }] };
+      return { rows: [] };
+    },
+  } as never));
+
+  const result = await service.table(tenant, { userId: '7', platformAdmin: true }, 'users', 50, 0);
+
+  assert.equal(result.table_name, 'users');
+  assert.match(statements.find((sql) => sql.includes('pg_indexes')) ?? '', /JOIN pg_index index_meta/u);
+  assert.match(statements.find((sql) => sql.includes('pg_policy')) ?? '', /\)::TEXT\[\] AS roles/u);
+});

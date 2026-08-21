@@ -291,9 +291,10 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.adminRoles.bulkAssign(context, scope, input));
       }
       case 'listAdminPackages': {
-        const scope = selectedScope(request, tenant);
+        const query = packageQuery(request);
+        const scope = scopeFromSelection(requireScopeType(query.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
-        return jsonResponse(await runtime.adminPackages.list(context, scope, packageQuery(request)));
+        return jsonResponse(await runtime.adminPackages.list(context, scope, query));
       }
       case 'getAdminPackage': {
         const scope = selectedScope(request, tenant);

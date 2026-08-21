@@ -45,13 +45,15 @@ type UserRow = {
   date: string;
 };
 
+type Notice = { message: string; tone: 'success' | 'error' };
+
 export function PlatformUsersWorkspace() {
   const [offset, setOffset] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const users = usePlatformUsers({ limit: pageSize, offset, search });
   const items = users.data?.items ?? [];
   const selectedUsers = items.filter((user) => selectedIds.includes(user.id));
@@ -85,7 +87,7 @@ export function PlatformUsersWorkspace() {
               onActionChange={setBulkAction}
               onApply={() => {
                 downloadCSV(buildPlatformUserCSV(selectedUsers), 'platform-users');
-                setNotice(exportNotice(selectedUsers.length));
+                setNotice({ message: exportNotice(selectedUsers.length), tone: 'success' });
                 setBulkAction('');
                 setSelectedIds([]);
               }}
@@ -94,7 +96,7 @@ export function PlatformUsersWorkspace() {
         />
       }
     >
-      {notice && <AdminNotice message={notice} onDismiss={() => setNotice('')} />}
+      {notice && <AdminNotice notice={notice} onDismiss={() => setNotice(null)} />}
       {users.isLoading ? (
         <LoadingState message="Loading users…" />
       ) : users.error ? (
@@ -136,7 +138,7 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const users = useNetworkAdminUsers({ limit: pageSize, offset, search, scope_type: scope });
   const roles = useAdminRoles({ scope_type: scope });
   const assignRole = useBulkAssignAdminRole();
@@ -180,16 +182,16 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
               onApply={async () => {
                 if (bulkAction === 'export') {
                   downloadCSV(buildNetworkUserCSV(selectedUsers), 'network-users');
-                  setNotice(exportNotice(selectedUsers.length));
+                  setNotice({ message: exportNotice(selectedUsers.length), tone: 'success' });
                 } else if (bulkAction.startsWith('role:')) {
                   const role = selectedRole(bulkAction, roleOptions);
                   if (!role) return;
                   if (selectedUsers.some((user) => !user.role_editable)) {
-                    setNotice('Protected administrators cannot be reassigned at this level. Remove them from the selection and try again.');
+                    setNotice({ message: 'Protected administrators cannot be reassigned at this level. Remove them from the selection and try again.', tone: 'error' });
                     return;
                   }
                   if (selectedUsers.some((user) => user.status !== 'active')) {
-                    setNotice('Roles can be assigned only to active memberships. Remove inactive or blocked users and try again.');
+                    setNotice({ message: 'Roles can be assigned only to active memberships. Remove inactive or blocked users and try again.', tone: 'error' });
                     return;
                   }
                   try {
@@ -198,9 +200,9 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
                       user_ids: selectedUsers.map((user) => user.id),
                       role_key: role.key,
                     });
-                    setNotice(roleAssignmentNotice(selectedUsers.length, role.name));
+                    setNotice({ message: roleAssignmentNotice(selectedUsers.length, role.name), tone: 'success' });
                   } catch (error) {
-                    setNotice(roleAssignmentError(error));
+                    setNotice({ message: roleAssignmentError(error), tone: 'error' });
                     return;
                   }
                 }
@@ -212,7 +214,7 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
         />
       }
     >
-      {notice && <AdminNotice message={notice} onDismiss={() => setNotice('')} />}
+      {notice && <AdminNotice notice={notice} onDismiss={() => setNotice(null)} />}
       {users.isLoading ? (
         <LoadingState message="Loading users…" />
       ) : users.error ? (
@@ -438,10 +440,14 @@ function EmptyUsers({ search, onClear }: { search: string; onClear: () => void }
   );
 }
 
-function AdminNotice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+function AdminNotice({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
+  const error = notice.tone === 'error';
   return (
-    <div className="mb-2 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm shadow-sm" role="status">
-      <p>{message}</p>
+    <div
+      className={`mb-2 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 bg-white px-3 py-2 text-sm shadow-sm ${error ? 'border-l-red-600 text-red-900' : 'border-l-emerald-600'}`}
+      role={error ? 'alert' : 'status'}
+    >
+      <p>{notice.message}</p>
       <button type="button" className="min-h-11 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:min-h-9" onClick={onDismiss}>Dismiss</button>
     </div>
   );

@@ -2,32 +2,45 @@
 
 import { ApiError, useAdminEnvironment } from '@alumnicommons/api-client';
 import { ErrorState } from '@alumnicommons/ui';
+import dynamic from 'next/dynamic';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { canAccessAdminArea } from '@/lib/adminAccess';
-import { AdminPermissionWorkspace } from './AdminPermissionWorkspace';
-import { AdminDashboard } from './AdminDashboard';
 import {
   type AdminArea,
   type AdminDestination,
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
-import { DatabaseWorkspace } from './DatabaseWorkspace';
-import { CustomiserWorkspace } from './CustomiserWorkspace';
-import { MediaWorkspace } from './MediaWorkspace';
-import { PackagesWorkspace } from './PackagesWorkspace';
-import { PlatformNetworksWorkspace } from './PlatformWorkspaces';
-import { PlatformSettingsWorkspace } from './PlatformSettingsWorkspace';
-import { RolesWorkspace } from './RolesWorkspace';
-import { SiteSettingsWorkspace } from './SiteSettingsWorkspace';
-import { SiteUsersWorkspace } from './SiteUsersWorkspace';
-import { NetworkUsersWorkspace, PlatformUsersWorkspace } from './UserWorkspaces';
-import { NetworkSitesWorkspace } from './NetworkSitesWorkspace';
-import { NetworkSettingsWorkspace } from './NetworkSettingsWorkspace';
-import { UserEditorWorkspace } from './UserEditorWorkspaces';
-import { ContentEditorWorkspace, ContentListWorkspace } from './ContentWorkspace';
-import { ScopedDashboard } from './ScopedDashboard';
-import { TaxonomyWorkspace } from './TaxonomyWorkspace';
-import { PermalinkSettingsWorkspace } from './PermalinkSettingsWorkspace';
+
+const AdminPermissionWorkspace = dynamic(() => import('./AdminPermissionWorkspace').then((module) => module.AdminPermissionWorkspace), { loading: WorkspaceLoading });
+const AdminDashboard = dynamic(() => import('./AdminDashboard').then((module) => module.AdminDashboard), { loading: WorkspaceLoading });
+const ContentEditorWorkspace = dynamic(() => import('./ContentWorkspace').then((module) => module.ContentEditorWorkspace), { loading: WorkspaceLoading });
+const ContentListWorkspace = dynamic(() => import('./ContentWorkspace').then((module) => module.ContentListWorkspace), { loading: WorkspaceLoading });
+const CustomiserWorkspace = dynamic(() => import('./CustomiserWorkspace').then((module) => module.CustomiserWorkspace), { loading: WorkspaceLoading });
+const DatabaseWorkspace = dynamic(() => import('./DatabaseWorkspace').then((module) => module.DatabaseWorkspace), { loading: WorkspaceLoading });
+const MediaWorkspace = dynamic(() => import('./MediaWorkspace').then((module) => module.MediaWorkspace), { loading: WorkspaceLoading });
+const NetworkSettingsWorkspace = dynamic(() => import('./NetworkSettingsWorkspace').then((module) => module.NetworkSettingsWorkspace), { loading: WorkspaceLoading });
+const NetworkSitesWorkspace = dynamic(() => import('./NetworkSitesWorkspace').then((module) => module.NetworkSitesWorkspace), { loading: WorkspaceLoading });
+const NetworkUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.NetworkUsersWorkspace), { loading: WorkspaceLoading });
+const PackagesWorkspace = dynamic(() => import('./PackagesWorkspace').then((module) => module.PackagesWorkspace), { loading: WorkspaceLoading });
+const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((module) => module.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
+const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((module) => module.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
+const PlatformSettingsWorkspace = dynamic(() => import('./PlatformSettingsWorkspace').then((module) => module.PlatformSettingsWorkspace), { loading: WorkspaceLoading });
+const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.PlatformUsersWorkspace), { loading: WorkspaceLoading });
+const RolesWorkspace = dynamic(() => import('./RolesWorkspace').then((module) => module.RolesWorkspace), { loading: WorkspaceLoading });
+const ScopedDashboard = dynamic(() => import('./ScopedDashboard').then((module) => module.ScopedDashboard), { loading: WorkspaceLoading });
+const SiteSettingsWorkspace = dynamic(() => import('./SiteSettingsWorkspace').then((module) => module.SiteSettingsWorkspace), { loading: WorkspaceLoading });
+const SiteUsersWorkspace = dynamic(() => import('./SiteUsersWorkspace').then((module) => module.SiteUsersWorkspace), { loading: WorkspaceLoading });
+const TaxonomyWorkspace = dynamic(() => import('./TaxonomyWorkspace').then((module) => module.TaxonomyWorkspace), { loading: WorkspaceLoading });
+const UserEditorWorkspace = dynamic(() => import('./UserEditorWorkspaces').then((module) => module.UserEditorWorkspace), { loading: WorkspaceLoading });
+
+function WorkspaceLoading() {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading workspace">
+      <div className="h-7 w-48 animate-pulse rounded bg-slate-200" />
+      <div className="h-24 animate-pulse rounded border border-slate-200 bg-white" />
+    </div>
+  );
+}
 
 export function AdminEntry({
   area = 'site',

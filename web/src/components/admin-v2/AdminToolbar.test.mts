@@ -30,7 +30,8 @@ test('opens toolbar menus for mouse and keyboard users with touch click fallback
 
   assert.match(source, /onMouseEnter:/);
   assert.match(source, /onFocusCapture:/);
-  assert.match(source, /onClick=\{\(\) => toolbarMenu === 'networks'/);
+  assert.match(source, /onClick=\{\(\) => openToolbarMenu\('networks'\)\}/);
+  assert.doesNotMatch(source, /onClick=\{\(\) => toolbarMenu === '(?:networks|search|account)'/);
   assert.match(source, /onClick=\{\(\) => setActiveNetworkID\(active \? null : network\.id\)\}/);
   assert.match(source, /event\.key !== 'Escape'/);
   assert.match(source, /aria-haspopup="menu"/);

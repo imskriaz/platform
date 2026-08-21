@@ -27,7 +27,15 @@ export default function HomePage() {
   const user = session.data?.authenticated ? session.data.user : undefined;
 
   if (info.isLoading) {
-    return null;
+    return (
+      <main className="grid min-h-screen place-items-center bg-slate-50 px-6" aria-busy="true">
+        <div className="w-full max-w-6xl space-y-5" role="status">
+          <div className="h-8 w-52 animate-pulse rounded bg-slate-200" />
+          <div className="h-52 animate-pulse rounded-2xl bg-slate-200" />
+          <span className="sr-only">Loading Site…</span>
+        </div>
+      </main>
+    );
   }
 
   if (info.error || !info.data) {

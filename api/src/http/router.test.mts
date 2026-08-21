@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { routeApiRequest } from './router.ts';
+import { isAdminOperation, routeApiRequest } from './router.ts';
 
 const tenant = {
   network_id: 'network-1',
@@ -60,4 +60,12 @@ test('returns the structured contract error for an unsupported method', async ()
       message: 'The requested resource was not found.',
     },
   });
+});
+
+test('routes every scoped administration list through the admin runtime', () => {
+  assert.equal(isAdminOperation('listAdminPosts'), true);
+  assert.equal(isAdminOperation('listPlatformUsers'), true);
+  assert.equal(isAdminOperation('listNetworkAdminUsers'), true);
+  assert.equal(isAdminOperation('listSiteAdminUsers'), true);
+  assert.equal(isAdminOperation('listUsers'), false);
 });

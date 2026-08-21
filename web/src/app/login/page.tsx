@@ -218,8 +218,12 @@ export default function LoginPage() {
 
   if (!flowError) {
     return (
-      <main aria-busy="true" className="min-h-screen">
-        <p className="sr-only" role="status">Opening your destination…</p>
+      <main aria-busy="true" className="grid min-h-screen place-items-center bg-slate-50 px-6">
+        <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm" role="status">
+          <div className="mx-auto size-8 animate-spin rounded-full border-2 border-slate-200 border-t-teal-700" aria-hidden="true" />
+          <h1 className="mt-5 text-lg font-semibold text-slate-950">Opening your destination</h1>
+          <p className="mt-2 text-sm text-slate-600">Please wait while we finish signing you in.</p>
+        </div>
       </main>
     );
   }

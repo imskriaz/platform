@@ -2,10 +2,6 @@
 @source '../';
 @source '../../../../packages/ui/src';
 @import '@alumnicommons/design-tokens/tokens.css';
-@import '@uppy/core/css/style.min.css';
-@import '@uppy/dashboard/css/style.min.css';
-@import '@uppy/image-editor/css/style.min.css';
-@import '@mdxeditor/editor/style.css';
 
 @theme {
   --font-sans: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;

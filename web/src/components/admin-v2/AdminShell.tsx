@@ -260,6 +260,7 @@ export function AdminShell({
             <div key={href} className={section ? 'mt-2 border-t border-white/10 pt-2' : ''}>
               <Link
                 href={href}
+                prefetch={false}
                 aria-current={active ? 'page' : undefined}
                 title={!mobile && collapsed ? label : undefined}
                 onClick={() => setMobileOpen(false)}
@@ -301,6 +302,7 @@ export function AdminShell({
                       <Link
                         key={child.href}
                         href={child.href}
+                        prefetch={false}
                         aria-current={childCurrent ? 'page' : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={`flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
@@ -376,7 +378,7 @@ export function AdminShell({
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'networks'}
             className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
-            onClick={() => toolbarMenu === 'networks' ? closeToolbarMenu() : openToolbarMenu('networks')}
+            onClick={() => openToolbarMenu('networks')}
           >
             <Network size={16} aria-hidden="true" />
             <span className="hidden sm:inline">My Networks</span>
@@ -505,7 +507,7 @@ export function AdminShell({
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'search'}
             className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
-            onClick={() => toolbarMenu === 'search' ? closeToolbarMenu() : openToolbarMenu('search')}
+            onClick={() => openToolbarMenu('search')}
           >
             <Search size={16} aria-hidden="true" />
             <span className="hidden md:inline">Search</span>
@@ -548,10 +550,11 @@ export function AdminShell({
         <div className="relative ml-auto h-11 sm:h-8" {...toolbarMenuEvents('account')}>
           <button
             type="button"
+            aria-label="Account"
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'account'}
             className="flex h-11 items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
-            onClick={() => toolbarMenu === 'account' ? closeToolbarMenu() : openToolbarMenu('account')}
+            onClick={() => openToolbarMenu('account')}
           >
             <span className="hidden max-w-44 truncate sm:inline">
               Howdy, <strong>{environment.user.display_name}</strong>
@@ -559,7 +562,7 @@ export function AdminShell({
             <UserAvatar name={environment.user.display_name} />
           </button>
           {toolbarMenu === 'account' && (
-          <div className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
+          <div role="menu" aria-label="Account" className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
             <div className="flex gap-3">
               <UserAvatar name={environment.user.display_name} large />
               <div className="min-w-0">
@@ -570,6 +573,7 @@ export function AdminShell({
             <div className="mt-3 border-t border-white/10 pt-2">
               <button
                 type="button"
+                role="menuitem"
                 disabled={logout.isPending}
                 className="flex w-full items-center gap-2 px-2 py-2 text-left text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white disabled:opacity-60"
                 onClick={() => logout.mutate()}

@@ -24,6 +24,7 @@ import { AdminWorkspace } from './AdminWorkspace';
 import { assignableRoles, type AssignableRole } from './userRoleBulkModel';
 
 type Area = 'platform' | 'network' | 'site';
+type Notice = { message: string; tone: 'success' | 'error' };
 
 export function UserEditorWorkspace({ area, userId }: { area: Area; userId: string }) {
   return area === 'platform'
@@ -52,13 +53,19 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
     locale: user.locale,
     timezone: user.timezone,
   }));
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [tab, setTab] = useState<'networks' | 'sites'>('networks');
   const [selectedNetwork, setSelectedNetwork] = useState(user.memberships[0]?.network_id ?? '');
   const membership = user.memberships.find((item) => item.network_id === selectedNetwork);
   const [selectedSite, setSelectedSite] = useState(membership?.sites[0]?.site_id ?? '');
-  const networkRoleQuery = usePlatformUserRoleOptions({ scope_type: 'network', network_id: selectedNetwork });
-  const siteRoleQuery = usePlatformUserRoleOptions({ scope_type: 'site', network_id: selectedNetwork, site_id: selectedSite });
+  const networkRoleQuery = usePlatformUserRoleOptions(
+    { scope_type: 'network', network_id: selectedNetwork },
+    { enabled: tab === 'networks' && selectedNetwork !== '' },
+  );
+  const siteRoleQuery = usePlatformUserRoleOptions(
+    { scope_type: 'site', network_id: selectedNetwork, site_id: selectedSite },
+    { enabled: tab === 'sites' && selectedNetwork !== '' && selectedSite !== '' },
+  );
   const networkRoles = assignableRoles(networkRoleQuery.data?.items, 'network');
   const siteRoles = assignableRoles(siteRoleQuery.data?.items, 'site');
   const site = membership?.sites.find((item) => item.site_id === selectedSite);
@@ -81,7 +88,11 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
               <LabeledSelect label="Network" value={selectedNetwork} onChange={(networkId) => selectPlatformNetwork(networkId, user.memberships, setSelectedNetwork, setSelectedSite)}>
                 {user.memberships.map((item) => <option key={item.network_id} value={item.network_id}>{item.network_name}</option>)}
               </LabeledSelect>
-              {membership && (
+              {networkRoleQuery.isLoading ? (
+                <p className="text-sm text-[var(--text-secondary)]" role="status">Loading Network roles…</p>
+              ) : networkRoleQuery.error ? (
+                <ErrorState title="Network roles unavailable" onRetry={() => networkRoleQuery.refetch()} />
+              ) : membership && (
                 <MembershipRow
                   membership={membership}
                   roles={networkRoles}
@@ -89,20 +100,20 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
                   onStatus={async (status) => {
                     try {
                       await updateMembership.mutateAsync({ userId: user.id, networkId: membership.network_id, input: { status: status as 'active' | 'inactive' | 'blocked' } });
-                      setNotice(`${membership.network_name} membership updated.`);
-                    } catch (error) { setNotice(errorMessage(error)); }
+                      setNotice(successNotice(`${membership.network_name} membership updated.`));
+                    } catch (error) { setNotice(errorNotice(error)); }
                   }}
                   onRole={async (role_key) => {
                     try {
                       await assignNetworkRole.mutateAsync({ userId: user.id, networkId: membership.network_id, input: { role_key } });
-                      setNotice(`${membership.network_name} role updated.`);
-                    } catch (error) { setNotice(errorMessage(error)); }
+                      setNotice(successNotice(`${membership.network_name} role updated.`));
+                    } catch (error) { setNotice(errorNotice(error)); }
                   }}
                   onRegenerate={async () => {
                     try {
                       await regenerateSlug.mutateAsync({ userId: user.id, networkId: membership.network_id, input: { expected_member_slug: membership.member_slug } });
-                      setNotice(`${membership.network_name} member ID regenerated.`);
-                    } catch (error) { setNotice(errorMessage(error)); }
+                      setNotice(successNotice(`${membership.network_name} member ID regenerated.`));
+                    } catch (error) { setNotice(errorNotice(error)); }
                   }}
                 />
               )}
@@ -119,19 +130,25 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
                     {membership.sites.map((item) => <option key={item.site_id} value={item.site_id}>{item.site_name}</option>)}
                   </LabeledSelect>
                 </div>
-                <SiteAccessTable
-                  sites={site ? [site] : []}
-                  networkRole={membership.role}
-                  roles={siteRoles}
-                  editable={membership.role_editable && membership.status === 'active'}
-                  busy={assignSiteRole.isPending}
-                  onRole={async (siteId, role_key) => {
-                    try {
-                      await assignSiteRole.mutateAsync({ userId: user.id, networkId: membership.network_id, siteId, input: { role_key } });
-                      setNotice('Site role updated.');
-                    } catch (error) { setNotice(errorMessage(error)); }
-                  }}
-                />
+                {siteRoleQuery.isLoading ? (
+                  <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">Loading Site roles…</p>
+                ) : siteRoleQuery.error ? (
+                  <div className="mt-3"><ErrorState title="Site roles unavailable" onRetry={() => siteRoleQuery.refetch()} /></div>
+                ) : (
+                  <SiteAccessTable
+                    sites={site ? [site] : []}
+                    networkRole={membership.role}
+                    roles={siteRoles}
+                    editable={membership.role_editable && membership.status === 'active'}
+                    busy={assignSiteRole.isPending}
+                    onRole={async (siteId, role_key) => {
+                      try {
+                        await assignSiteRole.mutateAsync({ userId: user.id, networkId: membership.network_id, siteId, input: { role_key } });
+                        setNotice(successNotice('Site role updated.'));
+                      } catch (error) { setNotice(errorNotice(error)); }
+                    }}
+                  />
+                )}
                 </>
               )}
             </div>
@@ -151,8 +168,8 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
             onClick={async () => {
               try {
                 await updateIdentity.mutateAsync({ userId: user.id, input: identity });
-                setNotice('Global identity updated.');
-              } catch (error) { setNotice(errorMessage(error)); }
+                setNotice(successNotice('Global identity updated.'));
+              } catch (error) { setNotice(errorNotice(error)); }
             }}
           >Update User</Button>
         </div>
@@ -167,8 +184,10 @@ function NetworkUserEditor({ userId, area }: { userId: string; area: 'network' |
   const user = useNetworkAdminUser(userId, { scope_type: scope });
   const roles = useAdminRoles({ scope_type: scope });
   const roleOptions = assignableRoles(roles.data?.items, scope);
-  if (user.isLoading) return <EditorLoading />;
-  if (user.error || !user.data) return <EditorError onRetry={() => user.refetch()} />;
+  if (user.isLoading || roles.isLoading) return <EditorLoading />;
+  if (user.error || roles.error || !user.data) {
+    return <EditorError onRetry={() => { void user.refetch(); void roles.refetch(); }} />;
+  }
   return <NetworkUserEditorReady user={user.data} area={area} roles={roleOptions} />;
 }
 
@@ -178,7 +197,7 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
   const assignNetworkRole = useBulkAssignAdminRole();
   const assignSiteRole = useAssignUserSiteRole(area);
   const [status, setStatus] = useState(user.status);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const visibleSites = area === 'site' ? user.sites.slice(0, 1) : user.sites;
   const panels: AdminEditorPanelSpec[] = [
     {
@@ -200,8 +219,8 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
                 onChange={async (role_key) => {
                   try {
                     await assignNetworkRole.mutateAsync({ scope_type: 'network', user_ids: [user.id], role_key });
-                    setNotice('Network role updated.');
-                  } catch (error) { setNotice(errorMessage(error)); }
+                    setNotice(successNotice('Network role updated.'));
+                  } catch (error) { setNotice(errorNotice(error)); }
                 }}
               >
                 <RoleOptions roles={roles} current={user.role} />
@@ -217,8 +236,8 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
             onRole={async (siteId, role_key) => {
               try {
                 await assignSiteRole.mutateAsync({ userId: user.id, siteId, input: { role_key } });
-                setNotice('Site role updated.');
-              } catch (error) { setNotice(errorMessage(error)); }
+                setNotice(successNotice('Site role updated.'));
+              } catch (error) { setNotice(errorNotice(error)); }
             }}
           />
         </div>
@@ -237,8 +256,8 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
               onConfirm={async () => {
                 try {
                   await regenerateSlug.mutateAsync({ userId: user.id, input: { expected_member_slug: user.member_slug } });
-                  setNotice('Opaque member ID regenerated.');
-                } catch (error) { setNotice(errorMessage(error)); }
+                  setNotice(successNotice('Opaque member ID regenerated.'));
+                } catch (error) { setNotice(errorNotice(error)); }
               }}
             />
             <Button
@@ -247,8 +266,8 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
               onClick={async () => {
                 try {
                   await updateMembership.mutateAsync({ userId: user.id, input: { status } });
-                  setNotice('Network membership updated.');
-                } catch (error) { setNotice(errorMessage(error)); }
+                  setNotice(successNotice('Network membership updated.'));
+                } catch (error) { setNotice(errorNotice(error)); }
               }}
             >Update Membership</Button>
           </> : <Fact label="Scope" value="Current Site only" />}
@@ -260,7 +279,8 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
   return <EditorShell title={`Edit User ${user.display_name}`} back={back} notice={notice} panels={panels} />;
 }
 
-function EditorShell({ title, back, notice, panels }: { title: string; back: string; notice: string; panels: AdminEditorPanelSpec[] }) {
+function EditorShell({ title, back, notice, panels }: { title: string; back: string; notice: Notice | null; panels: AdminEditorPanelSpec[] }) {
+  const noticeError = notice?.tone === 'error';
   return (
     <AdminWorkspace
       title={title}
@@ -268,7 +288,14 @@ function EditorShell({ title, back, notice, panels }: { title: string; back: str
       help="Panels can be reordered and moved between columns. Higher authority remains hidden outside its owning level."
       action={<Link className="inline-flex min-h-9 items-center border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--teal-700)] hover:bg-slate-50" href={back}>Users</Link>}
     >
-      {notice && <p className="mb-3 border border-[var(--border)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm" role="status">{notice}</p>}
+      {notice && (
+        <p
+          className={`mb-3 border border-[var(--border)] border-l-4 bg-white px-3 py-2 text-sm ${noticeError ? 'border-l-red-600 text-red-900' : 'border-l-emerald-600'}`}
+          role={noticeError ? 'alert' : 'status'}
+        >
+          {notice.message}
+        </p>
+      )}
       <AdminEditor ariaLabel={title} panels={panels} />
     </AdminWorkspace>
   );
@@ -441,7 +468,11 @@ function displayRole(role: string) {
 }
 function capitalize(value: string) { return value ? `${value[0].toUpperCase()}${value.slice(1)}` : value; }
 function formatDate(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)); }
-function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'The update could not be completed.'; }
+function successNotice(message: string): Notice { return { message, tone: 'success' }; }
+function errorNotice(error: unknown): Notice {
+  void error;
+  return { message: 'The update could not be completed. Review the current values and try again.', tone: 'error' };
+}
 function selectPlatformNetwork(
   networkId: string,
   memberships: PlatformUserMembership[],

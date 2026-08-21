@@ -1242,8 +1242,8 @@ export function useNetworkAdminUsers(
     limit: String(page.limit),
     offset: String(page.offset),
     search,
-		scope_type: page.scope_type ?? 'network',
   });
+	if (page.scope_type !== 'site') query.set('scope_type', page.scope_type ?? 'network');
 	const path = page.scope_type === 'site' ? '/api/v1/admin/site/users' : '/api/v1/admin/network/users';
   return useQuery({
 		queryKey: [...queryKeys.networkAdminUsers, page.scope_type ?? 'network', page.limit, page.offset, search],
@@ -1261,7 +1261,9 @@ export function useNetworkAdminUser(
 	const path = scope.scope_type === 'site' ? '/api/v1/admin/site/users' : '/api/v1/admin/network/users';
   return useQuery({
 		queryKey: [...queryKeys.networkAdminUser(userId), scope.scope_type ?? 'network'],
-		queryFn: () => browserApi.request<NetworkAdminUser>(`${path}/${encodeURIComponent(userId)}?scope_type=${encodeURIComponent(scope.scope_type ?? 'network')}`),
+		queryFn: () => browserApi.request<NetworkAdminUser>(scope.scope_type === 'site'
+			? `${path}/${encodeURIComponent(userId)}`
+			: `${path}/${encodeURIComponent(userId)}?scope_type=${encodeURIComponent(scope.scope_type ?? 'network')}`),
     enabled: userId !== '',
     ...options,
   });

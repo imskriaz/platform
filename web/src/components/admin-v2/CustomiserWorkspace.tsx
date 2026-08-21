@@ -121,7 +121,7 @@ export function CustomiserWorkspace() {
           </Link>
           <div className="min-w-0 flex-1 px-3">
             <span className="block text-[11px] leading-4 text-[var(--text-secondary)]">You are customising</span>
-            <strong className="block truncate text-sm text-[var(--text-primary)]">{siteName}</strong>
+            <h1 className="block truncate text-sm font-semibold text-[var(--text-primary)]">{siteName}</h1>
           </div>
           <Button
             type="submit"

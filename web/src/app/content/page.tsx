@@ -32,8 +32,14 @@ export default function ContentPage() {
   const limit = 30;
   const posts = usePosts({ limit, offset });
   const session = useAuthSession();
-  const editorOptions = useAdminPostEditorOptions({ post_type: 'post', limit: 20 }, { enabled: Boolean(session.data?.authenticated) });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const canCreatePost =
+    session.data?.user?.platform_admin === true ||
+    session.data?.user?.network_role === 'administrator';
+  const editorOptions = useAdminPostEditorOptions(
+    { post_type: 'post', limit: 20 },
+    { enabled: Boolean(canCreatePost && isCreateOpen) },
+  );
   const [postInput, setPostInput] = useState(initialPost);
   const createPost = useCreatePost({
     onSuccess: () => {
@@ -48,10 +54,6 @@ export default function ContentPage() {
       setPostInput((current) => ({ ...current, locale: editorOptions.data!.primary_locale }));
     }
   }, [editorOptions.data, postInput.locale]);
-
-  const canCreatePost =
-    session.data?.user?.platform_admin === true ||
-    session.data?.user?.network_role === 'administrator';
 
   function closeCreateForm() {
     setIsCreateOpen(false);

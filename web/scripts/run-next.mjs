@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,10 @@ export function nextLaunchConfiguration(modeInput = 'dev', environment = process
   const memoryMB = mode === 'start' ? profile.webRuntimeMemoryMB : profile.webDevelopmentMemoryMB;
   const args = [nextBin, mode, '-p', environment.WEB_PORT || '3000', '-H', environment.WEB_HOST || '127.0.0.1'];
   if (mode === 'dev') args.push(`--${profile.webBundler}`);
+  const developmentPepper = environment.AUTH_OTP_DEV_ECHO === 'true'
+    && !environment.AUTH_OTP_PEPPER
+    ? randomBytes(32).toString('base64url')
+    : undefined;
   return {
     args,
     env: {
@@ -20,6 +25,7 @@ export function nextLaunchConfiguration(modeInput = 'dev', environment = process
       NEXT_DIST_DIR: mode === 'dev' ? '.next-node-dev' : '.next',
       NODE_OPTIONS: `--max-old-space-size=${memoryMB}`,
       PLATFORM_RESOURCE_PROFILE: profile.name,
+      ...(developmentPepper ? { AUTH_OTP_PEPPER: developmentPepper } : {}),
     },
   };
 }

@@ -101,10 +101,12 @@ function logRequestFailure(
   }));
 }
 
-function isAdminOperation(operationId: string): boolean {
+export function isAdminOperation(operationId: string): boolean {
   return operationId.startsWith('getAdmin')
     || operationId.startsWith('listAdmin')
     || operationId.startsWith('listPlatform')
+    || operationId.startsWith('listNetwork')
+    || operationId.startsWith('listSite')
     || operationId.startsWith('getPlatform')
     || operationId === 'getAssetContent'
     || operationId.startsWith('getSite')

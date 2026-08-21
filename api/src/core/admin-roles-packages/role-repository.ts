@@ -26,8 +26,7 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
 
   async read(scope: AdminScope, context: AdminRequestContext) {
     return this.runTransaction(roleContext(scope, context), async (client) => {
-      const [definitions, overrides, assignments] = await Promise.all([
-        client.query<DefinitionRow>(`
+      const definitions = await client.query<DefinitionRow>(`
           SELECT role.scope_type, role.network_id::TEXT AS network_id, role.site_id::TEXT AS site_id,
                  role.role_key, role.definition_state, role.name, role.description, role.base_role_key,
                  role.is_default,
@@ -39,17 +38,16 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
              OR (role.scope_type='network' AND role.network_id=$1::BIGINT)
              OR (role.scope_type='site' AND role.network_id=$1::BIGINT AND role.site_id=$2::BIGINT)
           ORDER BY role.role_key, CASE role.scope_type WHEN 'platform' THEN 0 WHEN 'network' THEN 1 ELSE 2 END
-          LIMIT 10001`, [scope.networkId ?? null, scope.siteId ?? null, scope.scopeType]),
-        client.query<OverrideRow>(`
+          LIMIT 10001`, [scope.networkId ?? null, scope.siteId ?? null, scope.scopeType]);
+      const overrides = await client.query<OverrideRow>(`
           SELECT role.scope_type, role.network_id::TEXT AS network_id, role.site_id::TEXT AS site_id,
                  role.role_key, decision.capability_key, decision.capability_action, decision.effect
           FROM roles role JOIN role_capabilities decision ON decision.role_id=role.id
           WHERE role.scope_type='platform'
              OR (role.scope_type='network' AND role.network_id=$1::BIGINT)
              OR (role.scope_type='site' AND role.network_id=$1::BIGINT AND role.site_id=$2::BIGINT)
-          ORDER BY role.role_key, decision.capability_key, decision.capability_action LIMIT 100001`, [scope.networkId ?? null, scope.siteId ?? null]),
-        client.query<AssignmentRow>(`SELECT role.role_key, COUNT(*)::TEXT AS count FROM role_assignments assignment JOIN roles role ON role.id=assignment.role_id WHERE ($1='platform' OR ($1='network' AND assignment.network_id=$2::BIGINT) OR ($1='site' AND assignment.network_id=$2::BIGINT AND assignment.site_id=$3::BIGINT)) GROUP BY role.role_key`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null]),
-      ]);
+          ORDER BY role.role_key, decision.capability_key, decision.capability_action LIMIT 100001`, [scope.networkId ?? null, scope.siteId ?? null]);
+      const assignments = await client.query<AssignmentRow>(`SELECT role.role_key, COUNT(*)::TEXT AS count FROM role_assignments assignment JOIN roles role ON role.id=assignment.role_id WHERE ($1='platform' OR ($1='network' AND assignment.network_id=$2::BIGINT) OR ($1='site' AND assignment.network_id=$2::BIGINT AND assignment.site_id=$3::BIGINT)) GROUP BY role.role_key`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null]);
       if (definitions.rows.length > 10_000 || overrides.rows.length > 100_000) throw new Error('Role policy exceeds the supported limit.');
       return {
         definitions: definitions.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, state: row.definition_state, default: row.is_default, ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}), ...(row.name !== null ? { name: row.name } : {}), ...(row.description !== null ? { description: row.description } : {}), assignmentCount: parseCount(row.assignment_count) })),

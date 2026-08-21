@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { request as httpRequest } from 'node:http';
+import { routeApiRequest } from '@alumnicommons/api';
 import type {
   AdminEnvironment,
   ApiInfo,
@@ -303,49 +304,40 @@ function resolveAdminEnvironment(
   ).then(({ status, value }) => ({ status, environment: value }));
 }
 
-function resolveInternal<T>(
+async function resolveInternal<T>(
   endpoint: string,
   headers: Record<string, string>,
   isValue: (value: unknown) => value is T,
   resource: string,
 ): Promise<{ status: number; value?: T }> {
+  const route = endpoint.replace(/^\/api\/v1\//u, '').split('/').filter(Boolean);
+  const response = await withTimeout(
+    routeApiRequest(new Request(`${apiInternalUrl}${endpoint}`, { method: 'GET', headers }), route),
+    2_000,
+    `${resource} resolution timed out.`,
+  );
+  if (response.status < 200 || response.status >= 300) return { status: response.status };
+
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength > 16 * 1024) throw new Error(`${resource} response exceeded 16 KiB.`);
+  const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  if (!isValue(value)) throw new Error(`${resource} response was incomplete.`);
+  return { status: response.status, value };
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
   return new Promise((resolve, reject) => {
-    const upstream = httpRequest(`${apiInternalUrl}${endpoint}`, {
-      method: 'GET',
-      headers,
-      signal: AbortSignal.timeout(2_000),
-    }, (response) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      response.on('data', (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 16 * 1024) {
-          response.destroy(new Error(`${resource} response exceeded 16 KiB.`));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      response.on('end', () => {
-        try {
-          const status = response.statusCode ?? 503;
-          if (status < 200 || status >= 300) {
-            resolve({ status });
-            return;
-          }
-          const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          if (!isValue(value)) {
-            reject(new Error(`${resource} response was incomplete.`));
-            return;
-          }
-          resolve({ status, value });
-        } catch (error) {
-          reject(error);
-        }
-      });
-      response.on('error', reject);
-    });
-    upstream.on('error', reject);
-    upstream.end();
+    const timeout = setTimeout(() => reject(new Error(message)), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      },
+    );
   });
 }
 
