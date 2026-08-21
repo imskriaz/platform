@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
 import {
+  AdminListBottomControls,
   AdminListEmpty,
   AdminListPagination,
   AdminListSearch,
@@ -58,6 +59,25 @@ export function PlatformUsersWorkspace() {
   const items = users.data?.items ?? [];
   const selectedUsers = items.filter((user) => selectedIds.includes(user.id));
 
+  function applyBulkAction() {
+    downloadCSV(buildPlatformUserCSV(selectedUsers), 'platform-users');
+    setNotice({ message: exportNotice(selectedUsers.length), tone: 'success' });
+    setBulkAction('');
+    setSelectedIds([]);
+  }
+
+  function bulkControls(id: string) {
+    return (
+      <UserBulkActions
+        id={id}
+        action={bulkAction}
+        selectedCount={selectedUsers.length}
+        onActionChange={setBulkAction}
+        onApply={applyBulkAction}
+      />
+    );
+  }
+
   return (
     <AdminWorkspace
       title="Users"
@@ -80,19 +100,7 @@ export function PlatformUsersWorkspace() {
         <AdminListToolbar
           label="Users"
           total={users.data?.page.total}
-          actions={
-            <UserBulkActions
-              action={bulkAction}
-              selectedCount={selectedUsers.length}
-              onActionChange={setBulkAction}
-              onApply={() => {
-                downloadCSV(buildPlatformUserCSV(selectedUsers), 'platform-users');
-                setNotice({ message: exportNotice(selectedUsers.length), tone: 'success' });
-                setBulkAction('');
-                setSelectedIds([]);
-              }}
-            />
-          }
+          actions={bulkControls('platform-user-bulk-action-top')}
         />
       }
     >
@@ -117,16 +125,19 @@ export function PlatformUsersWorkspace() {
         />
       )}
       {users.data && users.data.page.total > 0 && (
-        <AdminListPagination
-          label="Users"
-          limit={users.data.page.limit}
-          offset={users.data.page.offset}
-          total={users.data.page.total}
-          onOffsetChange={(nextOffset) => {
-            setOffset(nextOffset);
-            setSelectedIds([]);
-          }}
-        />
+        <AdminListBottomControls actions={bulkControls('platform-user-bulk-action-bottom')}>
+          <AdminListPagination
+            embedded
+            label="Users"
+            limit={users.data.page.limit}
+            offset={users.data.page.offset}
+            total={users.data.page.total}
+            onOffsetChange={(nextOffset) => {
+              setOffset(nextOffset);
+              setSelectedIds([]);
+            }}
+          />
+        </AdminListBottomControls>
       )}
     </AdminWorkspace>
   );
@@ -145,6 +156,51 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
   const items = users.data?.items ?? [];
   const selectedUsers = items.filter((user) => selectedIds.includes(user.id));
   const roleOptions = assignableRoles(roles.data?.items, scope);
+
+  async function applyBulkAction() {
+    if (bulkAction === 'export') {
+      downloadCSV(buildNetworkUserCSV(selectedUsers), 'network-users');
+      setNotice({ message: exportNotice(selectedUsers.length), tone: 'success' });
+    } else if (bulkAction.startsWith('role:')) {
+      const role = selectedRole(bulkAction, roleOptions);
+      if (!role) return;
+      if (selectedUsers.some((user) => !user.role_editable)) {
+        setNotice({ message: 'Protected administrators cannot be reassigned at this level. Remove them from the selection and try again.', tone: 'error' });
+        return;
+      }
+      if (selectedUsers.some((user) => user.status !== 'active')) {
+        setNotice({ message: 'Roles can be assigned only to active memberships. Remove inactive or blocked users and try again.', tone: 'error' });
+        return;
+      }
+      try {
+        await assignRole.mutateAsync({
+          scope_type: scope,
+          user_ids: selectedUsers.map((user) => user.id),
+          role_key: role.key,
+        });
+        setNotice({ message: roleAssignmentNotice(selectedUsers.length, role.name), tone: 'success' });
+      } catch (error) {
+        setNotice({ message: roleAssignmentError(error), tone: 'error' });
+        return;
+      }
+    }
+    setBulkAction('');
+    setSelectedIds([]);
+  }
+
+  function bulkControls(id: string) {
+    return (
+      <UserBulkActions
+        id={id}
+        action={bulkAction}
+        selectedCount={selectedUsers.length}
+        roles={roleOptions}
+        pending={assignRole.isPending}
+        onActionChange={setBulkAction}
+        onApply={applyBulkAction}
+      />
+    );
+  }
 
   return (
     <AdminWorkspace
@@ -172,45 +228,7 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
         <AdminListToolbar
           label="Users"
           total={users.data?.page.total}
-          actions={
-            <UserBulkActions
-              action={bulkAction}
-              selectedCount={selectedUsers.length}
-              roles={roleOptions}
-              pending={assignRole.isPending}
-              onActionChange={setBulkAction}
-              onApply={async () => {
-                if (bulkAction === 'export') {
-                  downloadCSV(buildNetworkUserCSV(selectedUsers), 'network-users');
-                  setNotice({ message: exportNotice(selectedUsers.length), tone: 'success' });
-                } else if (bulkAction.startsWith('role:')) {
-                  const role = selectedRole(bulkAction, roleOptions);
-                  if (!role) return;
-                  if (selectedUsers.some((user) => !user.role_editable)) {
-                    setNotice({ message: 'Protected administrators cannot be reassigned at this level. Remove them from the selection and try again.', tone: 'error' });
-                    return;
-                  }
-                  if (selectedUsers.some((user) => user.status !== 'active')) {
-                    setNotice({ message: 'Roles can be assigned only to active memberships. Remove inactive or blocked users and try again.', tone: 'error' });
-                    return;
-                  }
-                  try {
-                    await assignRole.mutateAsync({
-                      scope_type: scope,
-                      user_ids: selectedUsers.map((user) => user.id),
-                      role_key: role.key,
-                    });
-                    setNotice({ message: roleAssignmentNotice(selectedUsers.length, role.name), tone: 'success' });
-                  } catch (error) {
-                    setNotice({ message: roleAssignmentError(error), tone: 'error' });
-                    return;
-                  }
-                }
-                setBulkAction('');
-                setSelectedIds([]);
-              }}
-            />
-          }
+          actions={bulkControls(`${scope}-user-bulk-action-top`)}
         />
       }
     >
@@ -235,16 +253,19 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
         />
       )}
       {users.data && users.data.page.total > 0 && (
-        <AdminListPagination
-          label="Users"
-          limit={users.data.page.limit}
-          offset={users.data.page.offset}
-          total={users.data.page.total}
-          onOffsetChange={(nextOffset) => {
-            setOffset(nextOffset);
-            setSelectedIds([]);
-          }}
-        />
+        <AdminListBottomControls actions={bulkControls(`${scope}-user-bulk-action-bottom`)}>
+          <AdminListPagination
+            embedded
+            label="Users"
+            limit={users.data.page.limit}
+            offset={users.data.page.offset}
+            total={users.data.page.total}
+            onOffsetChange={(nextOffset) => {
+              setOffset(nextOffset);
+              setSelectedIds([]);
+            }}
+          />
+        </AdminListBottomControls>
       )}
     </AdminWorkspace>
   );
@@ -360,6 +381,7 @@ function UserTable({
 }
 
 function UserBulkActions({
+  id,
   action,
   selectedCount,
   roles = [],
@@ -367,6 +389,7 @@ function UserBulkActions({
   onActionChange,
   onApply,
 }: {
+  id: string;
   action: string;
   selectedCount: number;
   roles?: AssignableRole[];
@@ -376,9 +399,9 @@ function UserBulkActions({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <label className="sr-only" htmlFor="user-bulk-action">Bulk action</label>
+      <label className="sr-only" htmlFor={id}>Bulk action</label>
       <select
-        id="user-bulk-action"
+        id={id}
         className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-44"
         value={action}
         onChange={(event) => onActionChange(event.target.value)}

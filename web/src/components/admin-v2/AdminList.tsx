@@ -41,7 +41,7 @@ export function AdminListViewProvider({
   children: React.ReactNode;
   enabled?: boolean;
 }) {
-  const [view, setViewState] = useState<AdminListView>('table');
+  const [view, setViewState] = useState<AdminListView>('list');
 
   useEffect(() => {
     if (!enabled) return;
@@ -53,9 +53,7 @@ export function AdminListViewProvider({
     }
     if (stored === 'table' || stored === 'list') {
       setViewState(stored);
-      return;
     }
-    setViewState(window.matchMedia('(max-width: 767px)').matches ? 'list' : 'table');
   }, [enabled]);
 
   const value = useMemo<AdminListViewContextValue>(() => ({
@@ -74,9 +72,9 @@ export function AdminListViewProvider({
   return <AdminListViewContext.Provider value={value}>{children}</AdminListViewContext.Provider>;
 }
 
-// This is the canonical WordPress-density list frame for every administration
-// scope. Feature work owns its columns and actions; these primitives own table
-// borders, typography, row feedback, desktop/mobile visibility, and spacing.
+// This is the canonical two-view collection frame for every administration
+// scope. Feature work owns its columns and actions; these primitives own view
+// semantics, borders, density, row feedback, responsive behavior, and spacing.
 export function AdminListTable({
   className,
   children,
@@ -181,7 +179,7 @@ export function AdminListTableRow({
   return (
     <tr
       className={cn(
-        'group border-t border-[var(--border)] even:bg-slate-50/60 hover:bg-[var(--accent-subtle)] focus-within:bg-[var(--accent-subtle)]',
+        'group',
         className,
       )}
       {...properties}
@@ -286,11 +284,11 @@ export function AdminListViewSwitcher() {
       aria-label="View"
       role="group"
     >
-      <ViewButton active={view === 'table'} label="Table" onClick={() => setView('table')}>
-        <Table2 aria-hidden="true" size={14} strokeWidth={1.8} />
-      </ViewButton>
       <ViewButton active={view === 'list'} label="List" onClick={() => setView('list')}>
         <List aria-hidden="true" size={14} strokeWidth={1.8} />
+      </ViewButton>
+      <ViewButton active={view === 'table'} label="Table" onClick={() => setView('table')}>
+        <Table2 aria-hidden="true" size={14} strokeWidth={1.8} />
       </ViewButton>
     </div>
   );

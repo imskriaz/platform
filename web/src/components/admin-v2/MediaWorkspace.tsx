@@ -27,6 +27,7 @@ import { File, Image as ImageIcon, Upload } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import {
+  AdminListBottomControls,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
@@ -55,6 +56,7 @@ export function MediaWorkspace() {
   const [notice, setNotice] = useState('');
   const uploadButtonRef = useRef<HTMLButtonElement>(null);
   const bulkSelectRef = useRef<HTMLSelectElement>(null);
+  const bottomBulkSelectRef = useRef<HTMLSelectElement>(null);
   const allFilterRef = useRef<HTMLButtonElement>(null);
   const trashFilterRef = useRef<HTMLButtonElement>(null);
   const editTriggerRef = useRef<HTMLButtonElement>(null);
@@ -76,7 +78,7 @@ export function MediaWorkspace() {
     setBulkAction('');
   }
 
-  function applyBulkAction() {
+  function applyBulkAction(returnFocus: HTMLSelectElement | null) {
     if (!bulkAction || selectedItems.length === 0) return;
     const nextStatus: AssetStatus = bulkAction === 'restore' ? 'active' : 'deleted';
     updateState.mutate({
@@ -87,9 +89,38 @@ export function MediaWorkspace() {
         setNotice(`${selectedItems.length} ${selectedItems.length === 1 ? 'item' : 'items'} ${nextStatus === 'active' ? 'restored' : 'moved to Trash'}.`);
         setSelected([]);
         setBulkAction('');
-        requestAnimationFrame(() => bulkSelectRef.current?.focus());
+        requestAnimationFrame(() => returnFocus?.focus());
       },
     });
+  }
+
+  function bulkControls(id: string, selectRef?: React.RefObject<HTMLSelectElement | null>) {
+    return (
+      <div className="flex min-w-0 items-center gap-2">
+        <label className="sr-only" htmlFor={id}>Bulk actions</label>
+        <select
+          ref={selectRef}
+          id={id}
+          className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
+          value={bulkAction}
+          disabled={pending}
+          onChange={(event) => setBulkAction(event.target.value)}
+        >
+          <option value="">Bulk actions</option>
+          <option value={status === 'active' ? 'trash' : 'restore'}>{status === 'active' ? 'Move to Trash' : 'Restore'}</option>
+        </select>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="rounded-none"
+          disabled={!bulkAction || selectedItems.length === 0 || pending}
+          onClick={() => applyBulkAction(selectRef?.current ?? null)}
+        >
+          Apply
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -152,32 +183,7 @@ export function MediaWorkspace() {
       }
       listControls={
         <AdminListToolbar
-          actions={
-            <div className="flex min-w-0 items-center gap-2">
-              <label className="sr-only" htmlFor="media-bulk-action">Bulk actions</label>
-              <select
-                ref={bulkSelectRef}
-                id="media-bulk-action"
-                className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
-                value={bulkAction}
-                disabled={pending}
-                onChange={(event) => setBulkAction(event.target.value)}
-              >
-                <option value="">Bulk actions</option>
-                <option value={status === 'active' ? 'trash' : 'restore'}>{status === 'active' ? 'Move to Trash' : 'Restore'}</option>
-              </select>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="rounded-none"
-                disabled={!bulkAction || selectedItems.length === 0 || pending}
-                onClick={applyBulkAction}
-              >
-                Apply
-              </Button>
-            </div>
-          }
+          actions={bulkControls('media-bulk-action-top', bulkSelectRef)}
           label="Media"
           total={list.data?.page.total}
         />
@@ -323,7 +329,9 @@ export function MediaWorkspace() {
         </AdminListTable>
       )}
       {list.data && (
-        <AdminListPagination label="Media" limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(value) => { setOffset(value); setSelected([]); }} />
+        <AdminListBottomControls actions={list.data.items.length > 0 ? bulkControls('media-bulk-action-bottom', bottomBulkSelectRef) : undefined}>
+          <AdminListPagination embedded label="Media" limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(value) => { setOffset(value); setSelected([]); }} />
+        </AdminListBottomControls>
       )}
 
       <UploadDialog
