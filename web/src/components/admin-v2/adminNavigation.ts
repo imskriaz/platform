@@ -36,8 +36,32 @@ export type AdminNavigationItem = {
   href: string;
   icon: 'dashboard' | 'posts' | 'pages' | 'media' | 'users' | 'customiser' | 'packages' | 'settings' | 'networks' | 'sites' | 'roles' | 'database';
   section?: string;
-  submenu?: ReadonlyArray<{ label: string; href: string }>;
+  submenu?: ReadonlyArray<{ destination?: AdminDestination; label: string; href: string }>;
 };
+
+export function navigationItemIsActive(
+  item: AdminNavigationItem,
+  destination: AdminDestination,
+): boolean {
+  return item.destination === destination
+    || item.submenu?.some((child) => child.destination === destination) === true;
+}
+
+export function navigationDestinationLabel(
+  navigation: ReadonlyArray<AdminNavigationItem>,
+  destination: AdminDestination,
+): string | undefined {
+  for (const item of navigation) {
+    if (item.destination === destination) {
+      return item.label;
+    }
+    const child = item.submenu?.find((candidate) => candidate.destination === destination);
+    if (child) {
+      return child.label;
+    }
+  }
+  return undefined;
+}
 
 export const siteAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin', icon: 'dashboard' },
@@ -56,9 +80,7 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
   { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
   { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
   { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
-  { destination: 'customiser', label: 'Customiser', href: '/admin/customiser', icon: 'customiser', section: 'Appearance' },
   { destination: 'packages', label: 'Packages', href: '/admin/packages', icon: 'packages', section: 'Site tools' },
-  { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles' },
   {
     destination: 'settings',
     label: 'Settings',
@@ -66,6 +88,8 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
     icon: 'settings',
     submenu: [
       { label: 'General', href: '/admin/settings' },
+      { destination: 'customiser', label: 'Customiser', href: '/admin/customiser' },
+      { destination: 'roles', label: 'Roles', href: '/admin/roles' },
       { label: 'Permalinks', href: '/admin/settings/permalinks' },
     ],
   },

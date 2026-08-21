@@ -3,6 +3,8 @@ import test from 'node:test';
 import {
   adminPath,
   networkAdminNavigation,
+  navigationDestinationLabel,
+  navigationItemIsActive,
   platformAdminNavigation,
   siteAdminNavigation,
 } from './adminNavigation.ts';
@@ -19,11 +21,11 @@ const expectedSiteNavigation = [
   ['Pages', '/admin/pages', []],
   ['Media', '/admin/media', []],
   ['Users', '/admin/users', []],
-  ['Customiser', '/admin/customiser', []],
   ['Packages', '/admin/packages', []],
-  ['Roles', '/admin/roles', []],
   ['Settings', '/admin/settings', [
     ['General', '/admin/settings'],
+    ['Customiser', '/admin/customiser'],
+    ['Roles', '/admin/roles'],
     ['Permalinks', '/admin/settings/permalinks'],
   ]],
 ] as const;
@@ -63,6 +65,22 @@ function assertUniqueNavigation(items: NavigationItem[]) {
 test('keeps Site administration in the Site namespace', () => {
   assert.deepEqual(navigationContract(siteAdminNavigation), expectedSiteNavigation);
   assert.equal(adminPath('site', 'packages'), '/admin/packages');
+  assert.equal(siteAdminNavigation.length, 7);
+  assert.equal(navigationDestinationLabel(siteAdminNavigation, 'customiser'), 'Customiser');
+  assert.equal(navigationDestinationLabel(siteAdminNavigation, 'roles'), 'Roles');
+  assert.equal(navigationDestinationLabel(siteAdminNavigation, 'settings'), 'Settings');
+
+  const settings = siteAdminNavigation.find((item) => item.destination === 'settings');
+  assert.ok(settings);
+  assert.equal(navigationItemIsActive(settings, 'customiser'), true);
+  assert.equal(navigationItemIsActive(settings, 'roles'), true);
+  assert.equal(navigationItemIsActive(settings, 'posts'), false);
+});
+
+test('keeps every administration scope within the primary navigation limit', () => {
+  for (const navigation of [siteAdminNavigation, networkAdminNavigation, platformAdminNavigation]) {
+    assert.ok(navigation.length <= 7);
+  }
 });
 
 test('keeps Network administration in the Network namespace', () => {
@@ -92,7 +110,10 @@ test('keeps submenus only when they contain a distinct connected destination', (
 });
 
 test('exposes current-Network Users in Site administration without leaking Platform-only tools', () => {
-  const destinations = new Set(siteAdminNavigation.map((item) => item.destination));
+  const destinations = new Set(siteAdminNavigation.flatMap((item) => [
+    item.destination,
+    ...(item.submenu?.flatMap((child) => child.destination ? [child.destination] : []) ?? []),
+  ]));
 
   assert.equal(destinations.has('users'), true);
   assert.equal(destinations.has('customiser'), true);

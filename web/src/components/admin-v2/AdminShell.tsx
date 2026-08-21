@@ -38,6 +38,8 @@ import {
   type AdminArea,
   type AdminDestination,
   networkAdminNavigation,
+  navigationDestinationLabel,
+  navigationItemIsActive,
   platformAdminNavigation,
   siteAdminNavigation,
 } from './adminNavigation';
@@ -109,7 +111,7 @@ export function AdminShell({
   const toolbarSurfaceName = area === 'network'
     ? environment.network_name
     : environment.site_name;
-  const destinationLabel = navigation.find((item) => item.destination === destination)?.label
+  const destinationLabel = navigationDestinationLabel(navigation, destination)
     ?? 'Administration';
   const toolbarNetworks = accessibleNetworks.data?.items;
   const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
@@ -253,9 +255,10 @@ export function AdminShell({
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
       <nav className="flex-1 overflow-y-auto py-2" aria-label={`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`}>
-        {navigation.map(({ destination: item, label, href, icon, section, submenu }) => {
+        {navigation.map((navigationItem) => {
+          const { label, href, icon, section, submenu } = navigationItem;
           const Icon = navigationIcons[icon];
-          const active = item === destination;
+          const active = navigationItemIsActive(navigationItem, destination);
           return (
             <div key={href} className={section ? 'mt-2 border-t border-white/10 pt-2' : ''}>
               <Link
