@@ -49,6 +49,7 @@ import {
   rootSiteForNetwork,
   siteIconTarget,
 } from './adminToolbarModel';
+import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
@@ -65,7 +66,7 @@ const navigationIcons = {
   database: Database,
 };
 
-type ToolbarMenu = 'networks' | 'search' | 'account';
+type ToolbarMenu = 'networks' | 'search' | 'notifications' | 'account';
 
 export function AdminShell({
   children,
@@ -224,7 +225,11 @@ export function AdminShell({
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
-      if (toolbarMenu && !toolbarRef.current?.contains(event.target as Node)) {
+      if (
+        toolbarMenu
+        && !toolbarRef.current?.contains(event.target as Node)
+        && !(event.target instanceof Element && event.target.closest('[data-notification-popover]'))
+      ) {
         setToolbarMenu(null);
         setActiveNetworkID(null);
       }
@@ -550,7 +555,18 @@ export function AdminShell({
           )}
         </div>
 
-        <div className="relative ml-auto h-11 sm:h-8" {...toolbarMenuEvents('account')}>
+        <div className="ml-auto h-11 sm:h-8">
+          <NotificationCenter
+            admin
+            open={toolbarMenu === 'notifications'}
+            onOpenChange={(nextOpen) => {
+              if (nextOpen) openToolbarMenu('notifications');
+              else if (toolbarMenu === 'notifications') closeToolbarMenu();
+            }}
+          />
+        </div>
+
+        <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('account')}>
           <button
             type="button"
             aria-label="Account"

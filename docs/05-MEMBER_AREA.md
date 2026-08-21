@@ -20,6 +20,8 @@ Platform and Network Profile field-definition administration is implemented thro
 
 Member Profile rendering and value mutation remain targets. They will use the effective schema from `api/src/core/profile` and save one global user-owned field value in `user_data`, reusable wherever that Platform field appears. The Forms module will reuse the same renderer and validation engine, saving non-profile submissions only to `form_data`.
 
-Notifications will use `channels`, `channel_meta`, `notifications`, and `notification_meta`. Future email, WhatsApp, SMS, push, and in-app delivery must use this shared contract.
+The authenticated notification center is implemented through `channels` and `notifications`. A compact utility bell shows the five newest inbox items and unread count without changing read state merely by opening it. `/notifications` provides All, Unread, and Archived views, bounded keyset pagination, explicit read/unread/archive actions, and retry-safe mark-all-read through the currently observed inbox snapshot. Provider and delivery details remain internal and `notification_meta` is never exposed to recipients.
+
+Email, WhatsApp, SMS, and push dispatch remain targets. They must extend the same channel and notification authorities through bounded compiled drivers; they must not introduce transport-specific notification tables or fake a successful delivery when no driver exists.
 
 Later social, messaging, commerce, and organization capabilities require explicit approval and schema design; removed spaces and memberships are not part of the current implementation.

@@ -97,6 +97,24 @@ export const listActiveLanguagesOperation = Object.freeze({
   path: '/languages',
 } satisfies OperationContract);
 
+export const listNotificationsOperation = Object.freeze({
+  operationId: 'listNotifications',
+  method: 'GET',
+  path: '/notifications',
+} satisfies OperationContract);
+
+export const markAllNotificationsReadOperation = Object.freeze({
+  operationId: 'markAllNotificationsRead',
+  method: 'PUT',
+  path: '/notifications/read-all',
+} satisfies OperationContract);
+
+export const updateNotificationStateOperation = Object.freeze({
+  operationId: 'updateNotificationState',
+  method: 'PUT',
+  path: '/notifications/{notificationId}/state',
+} satisfies OperationContract);
+
 export const getAdminEnvironmentOperation = Object.freeze({ operationId: 'getAdminEnvironment', method: 'GET', path: '/admin/environment' } satisfies OperationContract);
 export const getSiteSettingsOperation = Object.freeze({ operationId: 'getSiteSettings', method: 'GET', path: '/admin/site/settings' } satisfies OperationContract);
 export const updateSiteSettingsOperation = Object.freeze({ operationId: 'updateSiteSettings', method: 'PUT', path: '/admin/site/settings' } satisfies OperationContract);
@@ -184,6 +202,9 @@ export const implementedOperationContracts = Object.freeze([
   listFieldGroupsOperation,
   listPostsOperation,
   listActiveLanguagesOperation,
+  listNotificationsOperation,
+  markAllNotificationsReadOperation,
+  updateNotificationStateOperation,
   getAdminEnvironmentOperation,
   getSiteSettingsOperation,
   updateSiteSettingsOperation,

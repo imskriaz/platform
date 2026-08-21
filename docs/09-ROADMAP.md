@@ -35,13 +35,23 @@ The definition administration path passed its API, migration, query-plan, build,
 - Provide revision-safe Platform and Network definition administration through the shared OpenAPI contract and reusable web builder. **Implemented.**
 - Render effective member Profiles and save one global user value per field only in `user_data`. **Target.**
 
-## 4. Form module
+## 4. Notification center — implemented
+
+- Provide a signed-in utility bell and compact recent-item panel without adding a primary navigation destination.
+- Provide a Site-local `/notifications` inbox with All, Unread, and Archived filters.
+- Enforce recipient-scoped reads and exact lifecycle updates through the canonical notification authority.
+- Keep pagination, unread summaries, and mark-all-read bounded and retry-safe.
+- Keep provider configuration, delivery state, internal type keys, and metadata out of member-facing contracts.
+
+The in-app inbox path is implemented. External transport drivers and producer dispatch remain targets.
+
+## 5. Form module
 
 - Register a focused Forms module using the same field renderer and validator.
 - Store definitions in `form` and `form_meta` and submissions in `form_data`.
 - Add retry-safe submission semantics and notification integration.
 
-## 5. Themes, languages, and clients
+## 6. Themes, languages, and clients
 
 - Extend the verified package host to built-in themes without creating a parallel registry.
 - Add language packages after the initial English package.

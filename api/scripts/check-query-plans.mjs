@@ -24,6 +24,16 @@ const checks = [
     sql: `SELECT role_id FROM role_assignments WHERE user_id=$1::BIGINT AND network_id=$2::BIGINT AND (scope_type='network' OR site_id=$3::BIGINT) ORDER BY CASE scope_type WHEN 'site' THEN 0 ELSE 1 END LIMIT 1`,
     values: ['1', '3', '31'],
   },
+  {
+    name: 'recipient notification inbox',
+    sql: `SELECT id,title,status,updated_at FROM notifications WHERE network_id=$1::BIGINT AND recipient_user_id=$2::BIGINT AND (site_id IS NULL OR site_id=$3::BIGINT) AND status<>'archived' AND id<$4::BIGINT ORDER BY id DESC LIMIT 21`,
+    values: ['1', '112', '11', '9223372036854775807'],
+  },
+  {
+    name: 'recipient notification unread summary',
+    sql: `SELECT id FROM notifications WHERE network_id=$1::BIGINT AND recipient_user_id=$2::BIGINT AND (site_id IS NULL OR site_id=$3::BIGINT) AND status='unread' ORDER BY id DESC LIMIT 101`,
+    values: ['1', '112', '11'],
+  },
 ];
 
 function planNodes(plan, output = []) {

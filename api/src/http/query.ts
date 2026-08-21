@@ -12,8 +12,8 @@ export function readPageQuery(
   }
   const query = readKnownQuery(request, ['limit', 'offset']);
   return {
-    limit: readInteger(query, 'limit', defaultLimit, 1, maximumLimit),
-    offset: readInteger(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    limit: readIntegerQuery(query, 'limit', defaultLimit, 1, maximumLimit),
+    offset: readIntegerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
   };
 }
 
@@ -35,7 +35,7 @@ export function readKnownQuery(
   return query;
 }
 
-function readInteger(
+export function readIntegerQuery(
   query: URLSearchParams,
   name: string,
   fallback: number,

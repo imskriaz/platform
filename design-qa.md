@@ -22,3 +22,26 @@ Implementation evidence: the local `/login` route inspected directly in Chrome a
 - The four route contracts, strict request parsing, scrypt hashing, phone normalization, and password RLS write context have focused automated coverage; migration smoke verifies the lockout and verification columns.
 
 Final result: passed
+
+# Notification center QA
+
+Implementation evidence: the authenticated local member and administration surfaces inspected directly in Chrome at 1600 × 900 and 390 × 800 on 2026-08-21.
+
+## Visual and interaction evidence
+
+- The notification bell is a signed-in utility beside account controls, not another primary navigation item.
+- The recent-items panel is bounded to five rows, 368px maximum width, restrained unread emphasis, one contextual “Mark all read” action, and one “View all notifications” destination.
+- The full inbox uses a compact header, All/Unread/Archived filters, explicit read/unread/archive actions, and bounded Previous/Next pagination without summary cards or provider detail.
+- Desktop member, mobile member, desktop administration, and mobile administration views had no horizontal overflow. The mobile popover remained within 8px viewport margins.
+- Unread state is communicated through text weight, background, a dot, a numeric badge, and screen-reader copy rather than color alone.
+- Chrome logs contained development information only, with no warnings or errors from the notification surfaces.
+
+## Functional evidence
+
+- The bell displayed the seeded unread count and opening it did not change state.
+- Exact read and unread changes updated the row and bell immediately; an initial browser check caught and corrected PostgreSQL microsecond revision loss before completion.
+- Archive moved the selected item out of the inbox and into the Archived filter.
+- The member API returned only recipient-visible content and safe local action paths; channel, driver, delivery, type, and metadata fields remained internal.
+- Database reset/seed, recipient RLS context, strict request validation, keyset pagination, capped unread summary, retry-safe exact-state writes, snapshot-bounded mark-all-read, generated contracts, and critical query plans passed focused verification.
+
+Final result: passed

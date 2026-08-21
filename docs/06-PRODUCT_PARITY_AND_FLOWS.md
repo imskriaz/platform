@@ -36,10 +36,13 @@ This document separates verified foundation flows from later product targets. It
 
 ### Notify
 
-1. Resolve an enabled `channels` record for the required transport.
-2. Create a durable `notifications` record with typed recipient, channel, and lifecycle state.
-3. Store only non-queryable provider extensions in `notification_meta`.
-4. Update delivery and read state on the authoritative notification.
+1. Require the authenticated principal and resolved Site for every inbox operation.
+2. List only the recipient's Network notifications that are Network-wide or belong to the resolved Site, using bounded keyset pagination.
+3. Keep unread count, read time, archive time, and optimistic revision on the authoritative `notifications` record.
+4. Apply exact read, unread, and archived states; mark all read only through the client's observed notification ID so concurrently newer items remain unread.
+5. Expose only safe member content and local action paths. Keep channel, driver, delivery, internal type, and provider metadata out of the member API.
+
+Transport resolution, durable producer idempotency, and bounded external-driver delivery remain targets. They must use `channels`, `channel_meta`, `notifications`, and `notification_meta` directly.
 
 ## Approved next capabilities
 

@@ -60,7 +60,7 @@ async function routeRequest(
     return routePublicOperation(operation.contract.operationId, request, resolved.tenant, {
       ...runtime,
       authentication: resolvedDependencies.authentication ?? authenticationService(),
-    });
+    }, operation.pathParameters);
   }
   if (isAdminOperation(operation.contract.operationId)) {
     return routeAdminOperation(
@@ -129,13 +129,23 @@ export function isAdminOperation(operationId: string): boolean {
 }
 
 function isPublicOperation(operationId: string): operationId is
-  'listUsers' | 'listAccessibleNetworks' | 'listFieldGroups' | 'listPosts' | 'listActiveLanguages' {
+  'listUsers'
+  | 'listAccessibleNetworks'
+  | 'listFieldGroups'
+  | 'listPosts'
+  | 'listActiveLanguages'
+  | 'listNotifications'
+  | 'updateNotificationState'
+  | 'markAllNotificationsRead' {
   return [
     'listUsers',
     'listAccessibleNetworks',
     'listFieldGroups',
     'listPosts',
     'listActiveLanguages',
+    'listNotifications',
+    'updateNotificationState',
+    'markAllNotificationsRead',
   ].includes(operationId);
 }
 

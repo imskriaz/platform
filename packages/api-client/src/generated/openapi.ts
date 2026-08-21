@@ -228,6 +228,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["markAllNotificationsRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateNotificationState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts": {
         parameters: {
             query?: never;
@@ -1512,6 +1560,42 @@ export interface components {
             items: components["schemas"]["PublishedPost"][];
             page: components["schemas"]["PageInfo"];
         };
+        Notification: {
+            id: string;
+            site_id: string | null;
+            title: string;
+            body: string;
+            action_path: string | null;
+            /** @enum {string} */
+            status: "unread" | "read" | "archived";
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            archived_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            revision: string;
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            next_before_id: string | null;
+            unread_count: number;
+            unread_overflow: boolean;
+            unread_through_id: string | null;
+        };
+        NotificationStateInput: {
+            /** @enum {string} */
+            status: "unread" | "read" | "archived";
+            /** Format: date-time */
+            revision: string;
+        };
+        NotificationReadAllInput: {
+            through_id: string;
+        };
+        NotificationReadAllResult: {
+            updated_count: number;
+        };
         CreatePost: {
             post_type: components["schemas"]["PostTypeKey"];
             locale: string;
@@ -2595,6 +2679,91 @@ export interface operations {
                     "application/json": components["schemas"]["ActiveLanguage"][];
                 };
             };
+            503: components["responses"]["Error"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                status?: "inbox" | "unread" | "archived";
+                before_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notifications visible to the authenticated user on the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationReadAllInput"];
+            };
+        };
+        responses: {
+            /** @description Unread notifications changed through the requested inbox snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationReadAllResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateNotificationState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationStateInput"];
+            };
+        };
+        responses: {
+            /** @description The notification with its updated inbox state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

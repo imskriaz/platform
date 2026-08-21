@@ -75,7 +75,8 @@ VALUES
 (1, 1, 111, 'membership', 'tecnaa-admin', 'administrator', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (2, 1, 112, 'membership', 'tecnaa-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (3, 2, 121, 'membership', 'ateb-admin', 'administrator', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(4, 2, 122, 'membership', 'ateb-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00')
+(4, 2, 122, 'membership', 'ateb-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(5, 3, 101, 'membership', 'skriaz', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     user_id = EXCLUDED.user_id,
@@ -87,6 +88,76 @@ ON CONFLICT (id) DO UPDATE SET
     updated_at = NOW()
 WHERE (user_data.network_id, user_data.user_id, user_data.record_type, user_data.member_slug, user_data.role, user_data.status, user_data.joined_at)
     IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.user_id, EXCLUDED.record_type, EXCLUDED.member_slug, EXCLUDED.role, EXCLUDED.status, EXCLUDED.joined_at);
+
+INSERT INTO channels
+    (id, network_id, site_id, channel_key, channel_type, driver_key, name, status, priority)
+VALUES
+(401, 1, NULL, 'in_app', 'in_app', 'core.in_app', 'In-app notifications', 'enabled', 10),
+(402, 2, NULL, 'in_app', 'in_app', 'core.in_app', 'In-app notifications', 'enabled', 10),
+(403, 3, NULL, 'in_app', 'in_app', 'core.in_app', 'In-app notifications', 'enabled', 10)
+ON CONFLICT (id) DO UPDATE SET
+    network_id = EXCLUDED.network_id,
+    site_id = EXCLUDED.site_id,
+    channel_key = EXCLUDED.channel_key,
+    channel_type = EXCLUDED.channel_type,
+    driver_key = EXCLUDED.driver_key,
+    name = EXCLUDED.name,
+    status = EXCLUDED.status,
+    priority = EXCLUDED.priority,
+    updated_at = NOW();
+
+INSERT INTO notifications
+    (id, network_id, site_id, channel_id, recipient_user_id, notification_type,
+     title, body, action_url, status, read_at, delivery_status, sent_at, delivered_at,
+     created_at, updated_at)
+VALUES
+(501, 1, NULL, 401, 112, 'core.welcome', 'Welcome to TECNAA',
+ 'Your member space is ready. Start by seeing what the community is sharing.', '/content',
+ 'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00',
+ TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00'),
+(502, 1, NULL, 401, 112, 'core.directory.ready', 'Find fellow members',
+ 'The member directory is available when you want to reconnect.', '/directory',
+ 'read', TIMESTAMPTZ '2026-08-19 10:00:00+00', 'delivered', TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00',
+ TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00'),
+(503, 2, NULL, 402, 122, 'core.welcome', 'Welcome to ATEB',
+ 'Your member space is ready. Start by seeing what the community is sharing.', '/content',
+ 'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00',
+ TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00'),
+(504, 2, NULL, 402, 122, 'core.directory.ready', 'Your member directory',
+ 'Browse the directory to find people across your alumni network.', '/directory',
+ 'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
+ TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00'),
+(505, 3, NULL, 403, 101, 'core.welcome', 'Welcome to AlumniCommons',
+ 'Your notification center is ready. Important updates will stay easy to find.', '/content',
+ 'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
+ TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00'),
+(506, 3, NULL, 403, 101, 'core.directory.ready', 'Your member space is ready',
+ 'Browse member content or return here whenever there is something new.', '/content',
+ 'read', TIMESTAMPTZ '2026-08-20 08:00:00+00', 'delivered', TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00',
+ TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00')
+ON CONFLICT (id) DO UPDATE SET
+    network_id = EXCLUDED.network_id,
+    site_id = EXCLUDED.site_id,
+    channel_id = EXCLUDED.channel_id,
+    recipient_user_id = EXCLUDED.recipient_user_id,
+    notification_type = EXCLUDED.notification_type,
+    title = EXCLUDED.title,
+    body = EXCLUDED.body,
+    action_url = EXCLUDED.action_url,
+    delivery_status = EXCLUDED.delivery_status,
+    sent_at = EXCLUDED.sent_at,
+    delivered_at = EXCLUDED.delivered_at,
+    failed_at = NULL,
+    created_at = EXCLUDED.created_at
+WHERE (notifications.network_id, notifications.site_id, notifications.channel_id,
+       notifications.recipient_user_id, notifications.notification_type, notifications.title,
+       notifications.body, notifications.action_url, notifications.delivery_status,
+       notifications.sent_at, notifications.delivered_at, notifications.failed_at,
+       notifications.created_at)
+    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.channel_id,
+       EXCLUDED.recipient_user_id, EXCLUDED.notification_type, EXCLUDED.title,
+       EXCLUDED.body, EXCLUDED.action_url, EXCLUDED.delivery_status,
+       EXCLUDED.sent_at, EXCLUDED.delivered_at, NULL, EXCLUDED.created_at);
 
 INSERT INTO post
 	(id, network_id, site_id, post_type, locale, title, slug, body_markdown, status, published_at)

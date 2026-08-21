@@ -17,11 +17,15 @@ test('keeps the requested WordPress toolbar order without a separate My Sites it
   const networks = toolbar.indexOf('aria-label="My Networks"');
   const create = toolbar.indexOf('href="/content"');
   const search = toolbar.indexOf('aria-label="Search administration"');
+  const notifications = toolbar.indexOf('<NotificationCenter');
+  const account = toolbar.indexOf('aria-label="Account"');
 
   assert.ok(identity >= 0);
   assert.ok(identity < networks);
   assert.ok(networks < create);
   assert.ok(create < search);
+  assert.ok(search < notifications);
+  assert.ok(notifications < account);
   assert.doesNotMatch(toolbar, />My Sites</);
 });
 

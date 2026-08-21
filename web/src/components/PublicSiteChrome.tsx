@@ -4,8 +4,9 @@ import { LogOut } from 'lucide-react';
 import { useApiInfo, useAuthSession, useLogout } from '@alumnicommons/api-client';
 import { Button, cn } from '@alumnicommons/ui';
 import { SiteLink as Link } from '@/components/SitePathProvider';
+import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 
-type PublicPath = '/' | '/content' | '/directory';
+type PublicPath = '/' | '/content' | '/directory' | '/notifications';
 
 const memberLinks: ReadonlyArray<{ href: PublicPath; label: string }> = [
   { href: '/', label: 'Home' },
@@ -57,6 +58,7 @@ export function PublicSiteHeader({
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {userDisplayName ? (
             <>
+              <NotificationCenter />
               {!website && (
                 <span className="hidden items-center gap-2 sm:flex">
                   <span className="grid h-8 w-8 place-items-center rounded-full bg-teal-600 text-[11px] font-bold text-white">

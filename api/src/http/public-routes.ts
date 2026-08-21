@@ -8,12 +8,30 @@ import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import type { FieldGroupsService } from '../core/fields/service.ts';
 import type { ActiveLanguagesService } from '../core/languages/service.ts';
 import type { AccessibleNetworksService } from '../core/networks/service.ts';
+import {
+  InvalidNotificationInputError,
+  NotificationNotFoundError,
+  NotificationRevisionConflictError,
+  type NotificationServiceContract,
+} from '../core/notifications/index.ts';
+import {
+  notificationListInput,
+  notificationReadAllInput,
+  notificationStateInput,
+} from '../core/notifications/validation.ts';
 import type { PublicPostServiceContract } from '../core/posts/service.ts';
 import { readPublicPostListQuery } from '../core/posts/validation.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import type { UserDirectoryService } from '../core/users/service.ts';
 import { apiError, jsonResponse } from './response.ts';
-import { assertNoQuery, InvalidQueryError, readPageQuery } from './query.ts';
+import { InvalidRequestError, readStrictJSONObject } from './input.ts';
+import {
+  assertNoQuery,
+  InvalidQueryError,
+  readIntegerQuery,
+  readKnownQuery,
+  readPageQuery,
+} from './query.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
@@ -40,6 +58,7 @@ export type PublicRouteServices = {
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
   languages: Pick<ActiveLanguagesService, 'list'>;
+  notifications: NotificationServiceContract;
 };
 
 export async function routePublicOperation(
@@ -47,6 +66,7 @@ export async function routePublicOperation(
   request: Request,
   tenant: TenantContext,
   services: PublicRouteServices,
+  pathParameters: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   try {
     switch (operationId) {
@@ -61,19 +81,65 @@ export async function routePublicOperation(
       case 'listActiveLanguages':
         assertNoQuery(request);
         return jsonResponse(await services.languages.list(tenant));
+      case 'listNotifications': {
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        return jsonResponse(await services.notifications.list(
+          tenant,
+          principal,
+          readNotificationListQuery(request),
+        ));
+      }
+      case 'updateNotificationState': {
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['status', 'revision'], ['status', 'revision']);
+        return jsonResponse(await services.notifications.updateState(
+          tenant,
+          principal,
+          pathParameters.notificationId ?? '',
+          notificationStateInput(body),
+        ));
+      }
+      case 'markAllNotificationsRead': {
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['through_id'], ['through_id']);
+        return jsonResponse(await services.notifications.markAllRead(
+          tenant,
+          principal,
+          notificationReadAllInput(body),
+        ));
+      }
       default:
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
     }
   } catch (error) {
-    if (error instanceof InvalidQueryError) {
+    if (
+      error instanceof InvalidQueryError
+      || error instanceof InvalidRequestError
+      || error instanceof InvalidNotificationInputError
+    ) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
     if (error instanceof AuthenticationRequiredError) {
       return apiError(401, 'authentication_required', 'Sign in to continue.');
     }
+    if (error instanceof NotificationNotFoundError) {
+      return apiError(404, 'notification_not_found', 'This notification is no longer available.');
+    }
+    if (error instanceof NotificationRevisionConflictError) {
+      return apiError(409, 'notification_changed', 'This notification changed. Refresh and try again.');
+    }
     console.error(`Public API operation ${operationId} failed.`, error);
     return unavailable(operationId);
   }
+}
+
+function readNotificationListQuery(request: Request) {
+  const query = readKnownQuery(request, ['status', 'before_id', 'limit']);
+  return notificationListInput(
+    query.get('status'),
+    query.get('before_id'),
+    readIntegerQuery(query, 'limit', 20, 1, 100),
+  );
 }
 
 async function listUsers(
@@ -132,6 +198,10 @@ function unavailable(operationId: string): Response {
       return apiError(503, 'posts_unavailable', 'Content is temporarily unavailable.');
     case 'listActiveLanguages':
       return apiError(503, 'packages_unavailable', 'Language choices are temporarily unavailable.');
+    case 'listNotifications':
+    case 'updateNotificationState':
+    case 'markAllNotificationsRead':
+      return apiError(503, 'notifications_unavailable', 'Notifications are temporarily unavailable.');
     default:
       return apiError(503, 'service_unavailable', 'The service is temporarily unavailable.');
   }

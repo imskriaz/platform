@@ -5,6 +5,8 @@ import { AccessibleNetworksService } from './networks/service.ts';
 import { compiledPackageCatalog } from './packages/catalog.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
+import { createPublicHooks } from './extensions/public-hooks.ts';
+import { NotificationRepository, NotificationService } from './notifications/index.ts';
 import { UserDirectoryService } from './users/service.ts';
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from './roles/index.ts';
 import { SettingsRepository, SettingsService } from './settings/index.ts';
@@ -32,6 +34,7 @@ export function publicRuntime(): PublicRuntime {
 
 function createPublicRuntime() {
   const catalog = compiledPackageCatalog();
+  const hooks = createPublicHooks();
   const languages = new ActiveLanguagesService(catalog.languages());
   const roleRegistry = new RoleCapabilityRegistry();
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
@@ -42,7 +45,8 @@ function createPublicRuntime() {
     fields: new FieldGroupsService(),
     profileFields: new ProfileFieldsService(),
     languages,
-    posts: new PublicPostService(new PublishedPostRepository(), catalog, languages),
+    posts: new PublicPostService(new PublishedPostRepository(), catalog, languages, hooks),
+    notifications: new NotificationService(new NotificationRepository(), hooks),
     authorization,
     settings: new SettingsService(new SettingsRepository()),
     adminPosts: new DefaultAdminPostService(

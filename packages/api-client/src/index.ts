@@ -57,6 +57,12 @@ export type PostPage = Schemas['PostPage'];
 export type PublishedPostPage = Schemas['PublishedPostPage'];
 export type ListPostsQuery = NonNullable<operations['listPosts']['parameters']['query']>;
 export type ActiveLanguage = Schemas['ActiveLanguage'];
+export type Notification = Schemas['Notification'];
+export type NotificationPage = Schemas['NotificationPage'];
+export type NotificationStateInput = Schemas['NotificationStateInput'];
+export type NotificationReadAllInput = Schemas['NotificationReadAllInput'];
+export type NotificationReadAllResult = Schemas['NotificationReadAllResult'];
+export type ListNotificationsQuery = NonNullable<operations['listNotifications']['parameters']['query']>;
 export type RoleCapabilityGroup = Schemas['RoleCapabilityGroup'];
 export type RolePermissionState = Schemas['RolePermissionState'];
 export type AdminPackage = Schemas['AdminPackage'];
@@ -252,6 +258,10 @@ export const queryKeys = {
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
+  notifications: ['api', 'notifications'] as const,
+  notificationList: (query: ListNotificationsQuery) => [
+    'api', 'notifications', 'list', query.status ?? 'inbox', query.before_id ?? '', query.limit ?? 20,
+  ] as const,
   activeLanguages: ['api', 'languages'] as const,
   adminPosts: ['api', 'admin', 'posts'] as const,
   adminPostTypes: ['api', 'admin', 'post-types'] as const,
@@ -542,6 +552,109 @@ export function useActiveLanguages(
     staleTime: 5 * 60 * 1000,
     ...options,
   });
+}
+
+export function useNotifications(
+  query: ListNotificationsQuery = {},
+  options?: Omit<UseQueryOptions<NotificationPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const parameters = new URLSearchParams();
+  if (query.status) parameters.set('status', query.status);
+  if (query.before_id) parameters.set('before_id', query.before_id);
+  parameters.set('limit', String(query.limit ?? 20));
+  return useQuery({
+    queryKey: queryKeys.notificationList(query),
+    queryFn: () => browserApi.request<NotificationPage>(`/api/v1/notifications?${parameters}`),
+    retry: false,
+    ...options,
+  });
+}
+
+export function useUpdateNotificationState(
+  options?: UseMutationOptions<
+    Notification,
+    ApiError,
+    { notificationId: string; input: NotificationStateInput }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ notificationId, input }) => browserApi.request<Notification>(
+      `/api/v1/notifications/${encodeURIComponent(notificationId)}/state`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueriesData<NotificationPage>(
+        { queryKey: queryKeys.notifications },
+        (current) => current ? notificationPageWithState(current, data) : current,
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+    onError: (...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      options?.onError?.(...arguments_);
+    },
+  });
+}
+
+export function useMarkAllNotificationsRead(
+  options?: UseMutationOptions<NotificationReadAllResult, ApiError, NotificationReadAllInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<NotificationReadAllResult>(
+      '/api/v1/notifications/read-all',
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, input, ...arguments_) => {
+      queryClient.setQueriesData<NotificationPage>(
+        { queryKey: queryKeys.notifications },
+        (current) => current ? notificationPageWithAllRead(current) : current,
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      options?.onSuccess?.(data, input, ...arguments_);
+    },
+    onError: (...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      options?.onError?.(...arguments_);
+    },
+  });
+}
+
+function notificationPageWithState(
+  page: NotificationPage,
+  notification: Notification,
+): NotificationPage {
+  const current = page.items.find((item) => item.id === notification.id);
+  if (!current) return page;
+  const unreadDelta = Number(notification.status === 'unread') - Number(current.status === 'unread');
+  const unreadCount = page.unread_overflow
+    ? page.unread_count
+    : Math.max(0, Math.min(100, page.unread_count + unreadDelta));
+  const items = notification.status === 'archived'
+    ? page.items.filter((item) => item.id !== notification.id)
+    : page.items.map((item) => item.id === notification.id ? notification : item);
+  return {
+    ...page,
+    items,
+    unread_count: unreadCount,
+    unread_through_id: unreadCount === 0 ? null : page.unread_through_id,
+  };
+}
+
+function notificationPageWithAllRead(
+  page: NotificationPage,
+): NotificationPage {
+  return {
+    ...page,
+    items: page.items,
+    unread_count: 0,
+    unread_overflow: false,
+    unread_through_id: null,
+  };
 }
 
 export function useCreatePost(

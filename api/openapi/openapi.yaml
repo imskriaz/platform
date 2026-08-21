@@ -204,6 +204,72 @@ paths:
                 maxItems: 1000
                 items: {$ref: '#/components/schemas/ActiveLanguage'}
         '503': {$ref: '#/components/responses/Error'}
+  /notifications:
+    get:
+      operationId: listNotifications
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [inbox, unread, archived], default: inbox}
+        - name: before_id
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Notifications visible to the authenticated user on the resolved Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /notifications/read-all:
+    put:
+      operationId: markAllNotificationsRead
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationReadAllInput'}
+      responses:
+        '200':
+          description: Unread notifications changed through the requested inbox snapshot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationReadAllResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /notifications/{notificationId}/state:
+    put:
+      operationId: updateNotificationState
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationStateInput'}
+      responses:
+        '200':
+          description: The notification with its updated inbox state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/posts:
     get:
       operationId: listAdminPosts
@@ -2229,6 +2295,53 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PublishedPost'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, site_id, title, body, action_path, status, read_at, archived_at, created_at, revision]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        site_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        title: {type: string, minLength: 1, maxLength: 240}
+        body: {type: string, maxLength: 4096}
+        action_path: {type: [string, 'null'], maxLength: 500, pattern: '^/(?!/)[^ #]*$'}
+        status: {type: string, enum: [unread, read, archived]}
+        read_at: {type: [string, 'null'], format: date-time}
+        archived_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+        revision: {type: string, format: date-time}
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_before_id, unread_count, unread_overflow, unread_through_id]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/Notification'}
+        next_before_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        unread_count: {type: integer, minimum: 0, maximum: 100}
+        unread_overflow: {type: boolean}
+        unread_through_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+    NotificationStateInput:
+      type: object
+      additionalProperties: false
+      required: [status, revision]
+      properties:
+        status: {type: string, enum: [unread, read, archived]}
+        revision: {type: string, format: date-time}
+    NotificationReadAllInput:
+      type: object
+      additionalProperties: false
+      required: [through_id]
+      properties:
+        through_id: {type: string, pattern: '^[1-9][0-9]*$'}
+    NotificationReadAllResult:
+      type: object
+      additionalProperties: false
+      required: [updated_count]
+      properties:
+        updated_count: {type: integer, minimum: 0}
     CreatePost:
       type: object
       additionalProperties: false
