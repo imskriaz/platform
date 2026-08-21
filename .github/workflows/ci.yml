@@ -75,6 +75,9 @@ jobs:
 
   codeql:
     name: CodeQL
+    # Private repositories can upload CodeQL results only after GitHub Code
+    # Security is enabled. Set the repository variable CODEQL_ENABLED=true then.
+    if: github.event.repository.visibility == 'public' || vars.CODEQL_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       actions: read

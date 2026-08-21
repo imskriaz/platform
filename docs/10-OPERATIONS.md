@@ -37,11 +37,9 @@ The production stack is designed to remain inside a 1–2 GiB application memory
 
 The API connection URL limits its PostgreSQL pool to eight idle-on-demand connections. Compose PostgreSQL uses 64 MiB shared buffers, bounded per-operation memory, 40 server connections, and limited parallel workers. Next.js keeps bounded in-memory request state. These are baseline limits, not substitutes for measuring production request concurrency and query latency.
 
-During the 2026-08-11 constrained-profile release check, a 30-second, eight-client, single-tenant workload completed 4,351 requests at 145.0 requests per second with zero errors. Overall p50/p95/p99 latency was 43.19/139.42/191.01 ms; individual API p95 latency remained between 59.62 and 80.75 ms. The API pool reached its configured ceiling of eight connections without exceeding it.
+During the 2026-08-21 production-mode release check, 80 public-post samples at concurrency eight completed with zero errors at 50.7 ms p50, 173.0 ms p95, and 238.4 ms maximum latency. The smoke budget rejects p95 latency above 250 ms.
 
-The legacy baseline peaked at 544.9 MiB of private memory with separate API, Next.js, proxy, and PostgreSQL processes. The Node-only runtime removes the duplicate API and proxy processes; a fresh representative Node/PostgreSQL measurement is required before release. Build and generation processes are intentionally excluded.
-
-The earlier module-management sample included separate API and proxy processes and is not evidence for the Node-only runtime. Capture a warm Node/PostgreSQL sample after the remaining operations are ported; the complete stack must remain within the 1–2 GiB envelope.
+The verified Node-only production-mode sample uses 120.2 MiB of private memory for the warm monolith and 151.3 MiB for local PostgreSQL after representative requests, for 271.5 MiB combined private allocation. Build and generation processes are intentionally excluded from the runtime envelope.
 
 ## Database boundary
 
@@ -51,21 +49,14 @@ The earlier module-management sample included separate API and proxy processes a
 - Schema changes use the consolidated migration baseline during development clean resets.
 - Critical routing, authentication, listing, and admin queries require recorded `EXPLAIN (ANALYZE, BUFFERS)` evidence.
 
-The isolated schema checker loads 4,096 representative Networks, Sites, sessions, and OTP challenges, analyzes the tables, and fails if a critical query misses its expected index or spills to disk. The 2026-08-11 release check recorded:
+The Node query-plan gate executes the current critical paths with `EXPLAIN (ANALYZE, BUFFERS)`, rejects disk sorts, rejects unexplained sequential scans above 1,000 rows, and enforces a 250 ms development budget. The 2026-08-21 Node-only release check recorded:
 
 | Critical path | Verified access path | Execution time |
 |---|---|---:|
-| Admin Network prefix search | `networks_name_search_idx` | 0.142 ms |
-| Canonical Site URL longest-path resolution | `sites_resolution_idx` | 0.478 ms |
-| Full URL alias longest-path resolution | `site_meta_url_alias_resolution_idx` | 0.195 ms |
-| Admin Site host prefix search | `sites_host_search_idx` | 0.096 ms |
-| Exact canonical Site URL | `sites_url_unique` | 0.049 ms |
-| Opaque session resolution | `user_session_token_unique` | 0.055 ms |
-| Active OTP resolution | `otp_active_lookup_idx` | 0.036 ms |
-| Site-scoped package resolution | `packages_scope_status_idx` | 0.084 ms |
-| Package lifecycle ancestor resolution | `packages_scope_status_idx` | 0.074 ms |
-| Package lifecycle descendant resolution | `packages_scope_status_idx` | 0.046 ms |
-| Site-scoped setting resolution | `setting_key_unique` | 0.031 ms |
+| Tenant resolution | Indexed resolution view plan | 0.593 ms |
+| Published post list | `post_list_idx` | 0.064 ms |
+| Network membership list | Indexed membership and user lookups | 0.125 ms |
+| Scoped role assignment | `role_assignments_scope_user_unique` | 0.053 ms |
 
 ## Authentication operations
 
