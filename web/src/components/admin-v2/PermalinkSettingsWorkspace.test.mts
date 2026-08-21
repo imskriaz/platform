@@ -26,6 +26,6 @@ test('saves revision-safe Site permalink and taxonomy archive settings', async (
   assert.match(source, /revision: draft\.revision/);
   assert.match(source, /category_base/);
   assert.match(source, /tag_base/);
-  assert.match(source, /beforeunload/);
+  assert.match(source, /useUnsavedChanges\(dirty && !update\.isPending/);
   assert.match(source, /Discard changes/);
 });

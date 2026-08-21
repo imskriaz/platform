@@ -12,7 +12,17 @@ import {
   useDeleteAdminPost,
   useUpdateAdminPost,
 } from '@alumnicommons/api-client';
-import { Button, ErrorState, Input } from '@alumnicommons/ui';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  ErrorState,
+  Input,
+} from '@alumnicommons/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -41,6 +51,7 @@ import {
   type AdminContentStatus as ContentStatus,
   type AdminContentType as ContentType,
 } from './contentModel';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 const emptyDraft = {
   locale: '',
@@ -69,6 +80,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState('');
   const [notice, setNotice] = useState('');
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const list = useAdminPosts({ post_type: contentType, status: status || undefined, search: search || undefined, limit: pageSize, offset });
   const update = useUpdateAdminPost();
   const remove = useDeleteAdminPost();
@@ -79,6 +91,10 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
 
   async function applyBulkAction() {
     if (!bulkAction || selectedItems.length === 0) return;
+    if (bulkAction === 'delete' && !confirmBulkDelete) {
+      setConfirmBulkDelete(true);
+      return;
+    }
     try {
       for (const item of selectedItems) {
         if (bulkAction === 'delete') {
@@ -93,6 +109,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       setNotice(`${selectedItems.length} ${selectedItems.length === 1 ? singular : label} updated.`);
       setSelected([]);
       setBulkAction('');
+      setConfirmBulkDelete(false);
     } catch {
       // The mutation error is rendered below and keeps the selection retryable.
     }
@@ -175,6 +192,20 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
           <AdminListBottomControls actions={actions}><AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(next) => { setOffset(next); setSelected([]); }} embedded /></AdminListBottomControls>
         </>
       )}
+      <Dialog open={confirmBulkDelete} onOpenChange={(open) => !pending && setConfirmBulkDelete(open)}>
+        <DialogContent closeDisabled={pending}>
+          <DialogHeader>
+            <DialogTitle>Delete {selectedItems.length === 1 ? `this ${singular.toLowerCase()}` : `${selectedItems.length} ${label.toLowerCase()}`} permanently?</DialogTitle>
+            <DialogDescription>This removes the selected content and cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmBulkDelete(false)}>Cancel</Button>
+            <Button type="button" variant="destructive" disabled={pending} onClick={applyBulkAction}>
+              {pending ? 'Deleting…' : 'Delete permanently'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminWorkspace>
   );
 }
@@ -194,6 +225,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [draft, setDraft] = useState(emptyDraft);
   const [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [editingSlug, setEditingSlug] = useState(false);
   const [slugInput, setSlugInput] = useState('');
   const item = detail.data;
@@ -203,6 +235,9 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     exclude_post_id: postId,
     limit: 50,
   });
+  const pending = create.isPending || update.isPending || remove.isPending;
+
+  useUnsavedChanges(dirty && !pending, `Discard your unsaved ${label.toLowerCase()} changes?`);
 
   useEffect(() => {
     if (!item) return;
@@ -263,7 +298,6 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   if (postId && detail.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">Loading {label}…</main>;
   if (postId && detail.error) return <main className="p-5"><ErrorState title={`${label} unavailable`} onRetry={() => detail.refetch()} /></main>;
 
-  const pending = create.isPending || update.isPending || remove.isPending;
   const error = create.error ?? update.error ?? remove.error;
   const listPath = contentCollectionPath(contentType);
   const panels = [
@@ -293,7 +327,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           onTrash={() => save('archived')}
           onDelete={() => {
             if (!item) return;
-            remove.mutate({ postId: item.id, revision: item.revision }, { onSuccess: () => router.replace(listPath) });
+            setDeleteOpen(true);
           }}
           details={<PublishLanguageAndSites draft={draft} options={editorOptions.data} onChange={change} />}
         />
@@ -366,6 +400,28 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
         )}
         panels={panels}
       />
+      <Dialog open={deleteOpen} onOpenChange={(open) => !pending && setDeleteOpen(open)}>
+        <DialogContent closeDisabled={pending}>
+          <DialogHeader>
+            <DialogTitle>Delete this {label.toLowerCase()} permanently?</DialogTitle>
+            <DialogDescription>“{draft.title || `Untitled ${label}`}” will be removed and cannot be restored.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending || !item}
+              onClick={() => item && remove.mutate(
+                { postId: item.id, revision: item.revision },
+                { onSuccess: () => router.replace(listPath) },
+              )}
+            >
+              {pending ? 'Deleting…' : 'Delete permanently'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

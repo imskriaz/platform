@@ -42,6 +42,7 @@ import {
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 import { adminPath, type AdminArea } from './adminNavigation';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 type RoleWorkspaceArea = Extract<AdminArea, 'site' | 'network' | 'platform'>;
 type ActionKey = string;
@@ -443,6 +444,11 @@ function RoleDetailWorkspace({ area, roleKey }: { area: RoleWorkspaceArea; roleK
     [draftDefault, draftDescription, draftName, draftChanges, role.data],
   );
   const changedCount = reviewChanges.length;
+
+  useUnsavedChanges(
+    changedCount > 0 && !updateRole.isPending,
+    'Discard your unsaved role changes?',
+  );
 
   useEffect(() => {
     if (!role.data || draftRevision !== '') return;

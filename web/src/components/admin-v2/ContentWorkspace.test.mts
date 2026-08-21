@@ -23,3 +23,12 @@ test('uses the WordPress permalink flow directly beneath the content title', asy
   assert.doesNotMatch(source, />← \{label\}s</);
   assert.match(source, /href=\{`\$\{listPath\}\/new`\}>Add New/);
 });
+
+test('protects unsaved work and confirms only permanent content deletion', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /useUnsavedChanges\(dirty && !pending/);
+  assert.match(source, /Delete this \{label\.toLowerCase\(\)\} permanently\?/);
+  assert.match(source, /This removes the selected content and cannot be undone\./);
+  assert.match(source, /onTrash=\{\(\) => save\('archived'\)\}/);
+});

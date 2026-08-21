@@ -22,6 +22,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AssetPickerDialog } from './AssetPickerDialog';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 /**
  * A focused, WordPress-style live customisation surface. Only identity values
@@ -51,27 +52,7 @@ export function CustomiserWorkspace() {
   );
   const dirty = Boolean(draft && savedInput && JSON.stringify(draft) !== JSON.stringify(savedInput));
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
-    const confirmInternalNavigation = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href]');
-      if (!anchor || anchor.target === '_blank') return;
-      const destination = new URL(anchor.href, window.location.href);
-      if (destination.origin !== window.location.origin) return;
-      if (!window.confirm('Discard unpublished Site identity changes?')) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    };
-    window.addEventListener('beforeunload', warnBeforeLeaving);
-    document.addEventListener('click', confirmInternalNavigation, true);
-    return () => {
-      window.removeEventListener('beforeunload', warnBeforeLeaving);
-      document.removeEventListener('click', confirmInternalNavigation, true);
-    };
-  }, [dirty]);
+  useUnsavedChanges(dirty && !updateSettings.isPending, 'Discard unpublished Site identity changes?');
 
   if (settings.isLoading || environment.isLoading) {
     return <CustomiserState><LoadingState message="Loading Customiser…" /></CustomiserState>;

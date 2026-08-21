@@ -9,6 +9,7 @@ import { Button, ErrorState, Input } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 const timezones = [
   'UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Karachi', 'Asia/Kathmandu',
@@ -28,12 +29,7 @@ export function NetworkSettingsWorkspace() {
 
   const dirty = Boolean(draft && settings.data && JSON.stringify(draft) !== JSON.stringify(settings.data));
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved Network settings?');
 
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">

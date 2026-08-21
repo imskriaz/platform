@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { AssetPickerDialog } from './AssetPickerDialog';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
 
@@ -54,12 +55,7 @@ export function SiteSettingsWorkspace() {
     draft && settings.data && comparable(draft) !== comparable(settings.data),
   );
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved Site settings?');
 
   if (settings.isLoading || !draft) {
     return (

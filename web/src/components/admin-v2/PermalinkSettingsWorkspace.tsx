@@ -11,6 +11,7 @@ import { Button, ErrorState, Input } from '@alumnicommons/ui';
 import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 const presets = [
   { label: 'Plain', structure: '', description: 'Uses the content ID.', example: '?p=123' },
@@ -38,12 +39,7 @@ export function PermalinkSettingsWorkspace() {
 
   const dirty = Boolean(draft && settings.data && comparable(draft) !== comparable(settings.data));
 
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved permalink settings?');
 
   if (settings.isLoading || !draft) {
     return (
