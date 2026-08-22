@@ -4,6 +4,7 @@ export type SiteAdminDestination =
   | 'dashboard'
   | 'posts'
   | 'pages'
+  | 'forms'
   | 'media'
   | 'users'
   | 'customiser'
@@ -34,7 +35,7 @@ export type AdminNavigationItem = {
   destination: AdminDestination;
   label: string;
   href: string;
-  icon: 'dashboard' | 'posts' | 'pages' | 'media' | 'users' | 'customiser' | 'packages' | 'settings' | 'networks' | 'sites' | 'roles' | 'database';
+  icon: 'dashboard' | 'posts' | 'pages' | 'forms' | 'media' | 'users' | 'customiser' | 'packages' | 'settings' | 'networks' | 'sites' | 'roles' | 'database';
   section?: string;
   submenu?: ReadonlyArray<{ destination?: AdminDestination; label: string; href: string }>;
 };
@@ -78,9 +79,9 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
     ],
   },
   { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
+  { destination: 'forms', label: 'Forms', href: '/admin/forms', icon: 'forms' },
   { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
   { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
-  { destination: 'packages', label: 'Packages', href: '/admin/packages', icon: 'packages', section: 'Site tools' },
   {
     destination: 'settings',
     label: 'Settings',
@@ -90,6 +91,7 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
       { label: 'General', href: '/admin/settings' },
       { destination: 'customiser', label: 'Customiser', href: '/admin/customiser' },
       { destination: 'roles', label: 'Roles', href: '/admin/roles' },
+      { destination: 'packages', label: 'Packages', href: '/admin/packages' },
       { label: 'Permalinks', href: '/admin/settings/permalinks' },
     ],
   },

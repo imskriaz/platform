@@ -2,39 +2,47 @@
 BEGIN;
 SELECT set_config('app.is_platform_admin', 'true', true);
 
-INSERT INTO networks (id, name, status) VALUES
-(1, 'TECN Alumni Association', 'active'),
-(2, 'Association of Textile Engineers, Bangladesh', 'active'),
-(3, 'AlumniCommons', 'active')
+INSERT INTO networks (id, name, phone, status) VALUES
+(1, 'TECN Alumni Association', '+8801700000111', 'active'),
+(2, 'Association of Textile Engineers, Bangladesh', '+8801700000121', 'active'),
+(3, 'AlumniCommons', '+8801700000101', 'active')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
+    phone = EXCLUDED.phone,
     status = EXCLUDED.status,
     updated_at = NOW()
-WHERE (networks.name, networks.status)
-    IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.status);
+WHERE (networks.name, networks.phone, networks.status)
+    IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.phone, EXCLUDED.status);
 
 INSERT INTO sites
-    (id, network_id, name, url, is_primary, status)
+    (id, network_id, name, url, is_primary, surface, access_mode, status)
 VALUES
-(11, 1, 'TECNAA Member Area', 'http://my.tecnaa.localhost:3000', TRUE, 'active'),
-(12, 1, 'TECNAA Public Site', 'http://www.tecnaa.localhost:3000', FALSE, 'active'),
-(21, 2, 'ATEB Member Area', 'http://my.ateb.localhost:3000', TRUE, 'active'),
-(22, 2, 'ATEB Public Site', 'http://www.ateb.localhost:3000', FALSE, 'active'),
-(31, 3, 'AlumniCommons Platform', 'http://alumnicommons.localhost:3000', TRUE, 'active')
+(11, 1, 'TECNAA Member Area', 'https://myn.tecnaa.org', TRUE, 'member', 'private', 'active'),
+(12, 1, 'TECNAA Public Site', 'https://new.tecnaa.org', FALSE, 'website', 'public', 'active'),
+(21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'member', 'private', 'active'),
+(22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'website', 'public', 'active'),
+(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'member', 'public', 'active')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,
     url = EXCLUDED.url,
     is_primary = EXCLUDED.is_primary,
+    surface = EXCLUDED.surface,
+    access_mode = EXCLUDED.access_mode,
     status = EXCLUDED.status,
     updated_at = NOW()
-WHERE (sites.network_id, sites.name, sites.url, sites.is_primary, sites.status)
-    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.name, EXCLUDED.url, EXCLUDED.is_primary, EXCLUDED.status);
+WHERE (sites.network_id, sites.name, sites.url, sites.is_primary, sites.surface, sites.access_mode, sites.status)
+    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.name, EXCLUDED.url, EXCLUDED.is_primary, EXCLUDED.surface, EXCLUDED.access_mode, EXCLUDED.status);
 
 INSERT INTO site_meta
     (network_id, site_id, meta_key, value_kind, value_text)
 VALUES
-(3, 31, 'url_alias.local', 'text', 'http://localhost:3000')
+(1, 11, 'url_alias.local', 'text', 'http://my.tecnaa.localhost:3000'),
+(1, 12, 'url_alias.local', 'text', 'http://www.tecnaa.localhost:3000'),
+(2, 21, 'url_alias.local', 'text', 'http://my.ateb.localhost:3000'),
+(2, 22, 'url_alias.local', 'text', 'http://www.ateb.localhost:3000'),
+(3, 31, 'url_alias.local', 'text', 'http://alumnicommons.localhost:3000'),
+(3, 31, 'url_alias.loopback', 'text', 'http://localhost:3000')
 ON CONFLICT (site_id, meta_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
     value_text = EXCLUDED.value_text,
@@ -43,8 +51,40 @@ WHERE (site_meta.value_kind, site_meta.value_text)
     IS DISTINCT FROM (EXCLUDED.value_kind, EXCLUDED.value_text);
 
 DELETE FROM site_meta
-WHERE meta_key = 'url_alias.local'
-  AND site_id <> 31;
+WHERE meta_key IN ('url_alias.local', 'url_alias.loopback')
+  AND (site_id, meta_key) NOT IN (
+    (11, 'url_alias.local'),
+    (12, 'url_alias.local'),
+    (21, 'url_alias.local'),
+    (22, 'url_alias.local'),
+    (31, 'url_alias.local'),
+    (31, 'url_alias.loopback')
+  );
+
+INSERT INTO setting
+    (network_id, site_id, setting_key, value_kind, value_text)
+VALUES
+(1, 11, 'administration_email', 'text', 'info@tecnaa.org'),
+(1, 11, 'phone', 'text', '+8801700000111'),
+(1, 12, 'administration_email', 'text', 'info@tecnaa.org'),
+(1, 12, 'phone', 'text', '+8801700000111'),
+(2, 21, 'administration_email', 'text', 'info@atebd.com'),
+(2, 21, 'phone', 'text', '+8801700000121'),
+(2, 22, 'administration_email', 'text', 'info@atebd.com'),
+(2, 22, 'phone', 'text', '+8801700000121'),
+(3, 31, 'administration_email', 'text', 'info@alumnicommons.com'),
+(3, 31, 'phone', 'text', '+8801700000101')
+ON CONFLICT (network_id, site_id, setting_key) DO UPDATE SET
+    value_kind = EXCLUDED.value_kind,
+    value_text = EXCLUDED.value_text,
+    value_integer = NULL,
+    value_decimal = NULL,
+    value_boolean = NULL,
+    value_timestamp = NULL,
+    value_json = NULL,
+    updated_at = NOW()
+WHERE (setting.value_kind, setting.value_text)
+    IS DISTINCT FROM (EXCLUDED.value_kind, EXCLUDED.value_text);
 
 -- The Platform Admin development fixture uses 123; other fixtures use Welcome123!.
 -- Production credentials are provisioned separately.
@@ -52,9 +92,9 @@ INSERT INTO users
     (id, email, phone, password_hash, display_name, status, is_platform_admin, email_verified_at, phone_verified_at)
 VALUES
 (101, 'skriaz@live.com', '+8801700000101', 'scrypt$16384$8$1$ZWVlZWVlZWVlZWVlZWVlZQ$aOMpjPiMWPGVHTbfjN7FR0XO9Tt6HlQ_FOSS06IdhcQ', 'Platform Admin', 'active', TRUE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(111, 'admin@tecnaa.org', '+8801700000111', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAbw$S3E9a6wMWXRWi6j_-oRshdX41mO45ntp0BtnGl5RCpI', 'TECNAA Admin', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(111, 'info@tecnaa.org', '+8801700000111', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAbw$S3E9a6wMWXRWi6j_-oRshdX41mO45ntp0BtnGl5RCpI', 'TECNAA Admin', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (112, 'member@tecnaa.org', '+8801700000112', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAcA$Whqu-Nsm8ym_WbX7blg95o_hCFbdg25zS-p4Kpq_8gI', 'TECNAA Member', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(121, 'admin@atebd.com', '+8801700000121', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAeQ$EcYX3JsOoc2vCAjVLmArQ4vdOnU-tcPrzOetKB-y7KY', 'ATEB Admin', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(121, 'info@atebd.com', '+8801700000121', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAeQ$EcYX3JsOoc2vCAjVLmArQ4vdOnU-tcPrzOetKB-y7KY', 'ATEB Admin', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (122, 'member@atebd.com', '+8801700000122', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAeg$PHNMjcptcfkMls893TN1z_qo68J5cE8UEdTELWCupTc', 'ATEB Member', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00')
 ON CONFLICT (id) DO UPDATE SET
     email = EXCLUDED.email,
@@ -247,7 +287,23 @@ INSERT INTO packages
     (id, package_key, package_type, status)
 VALUES
 (1, 'english', 'language', 'enabled'),
-(2, 'bangla', 'language', 'enabled')
+(2, 'bangla', 'language', 'enabled'),
+(3, 'alumnicommons', 'theme', 'enabled')
+ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
+    package_type = EXCLUDED.package_type,
+    status = EXCLUDED.status,
+    updated_at = NOW()
+WHERE (packages.package_type, packages.status)
+    IS DISTINCT FROM (EXCLUDED.package_type, EXCLUDED.status);
+
+-- The Forms module is enabled at Network scope in the development fixture so
+-- every seeded Site can exercise the complete authoring and submission flow.
+INSERT INTO packages
+    (id, network_id, site_id, package_key, package_type, status)
+VALUES
+(4, 1, NULL, 'forms', 'module', 'enabled'),
+(5, 2, NULL, 'forms', 'module', 'enabled'),
+(6, 3, NULL, 'forms', 'module', 'enabled')
 ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,

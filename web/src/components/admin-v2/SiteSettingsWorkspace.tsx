@@ -93,6 +93,9 @@ export function SiteSettingsWorkspace() {
             site_title: draft.site_title.trim(),
             tagline: draft.tagline.trim(),
             administration_email: draft.administration_email.trim(),
+            phone: draft.phone.trim(),
+            surface: draft.surface,
+            access_mode: draft.access_mode,
             primary_locale: draft.primary_locale,
             timezone: draft.timezone,
             date_format: draft.date_format.trim(),
@@ -157,6 +160,47 @@ export function SiteSettingsWorkspace() {
             onChange={(event) => changeDraft(setDraft, draft, { administration_email: event.target.value }, update.reset)}
           />
           <HelpText>This address is used for Site administration notices.</HelpText>
+        </SettingsRow>
+
+        <SettingsRow label="Site Phone Number" htmlFor="site-phone">
+          <Input
+            id="site-phone"
+            className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={16}
+            placeholder="+8801234567890"
+            value={draft.phone}
+            onChange={(event) => changeDraft(setDraft, draft, { phone: event.target.value }, update.reset)}
+          />
+          <HelpText>Optional. Use international format, beginning with + and the country code.</HelpText>
+        </SettingsRow>
+
+        <SettingsRow label="Site Experience" htmlFor="site-surface">
+          <select
+            id="site-surface"
+            className="h-10 w-full max-w-[350px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
+            value={draft.surface}
+            onChange={(event) => changeDraft(setDraft, draft, { surface: event.target.value as DraftSettings['surface'] }, update.reset)}
+          >
+            <option value="member">Member community</option>
+            <option value="website">Public website</option>
+          </select>
+          <HelpText>Controls the navigation and homepage experience. It does not control who may open the Site.</HelpText>
+        </SettingsRow>
+
+        <SettingsRow label="Site Access" htmlFor="site-access-mode">
+          <select
+            id="site-access-mode"
+            className="h-10 w-full max-w-[350px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
+            value={draft.access_mode}
+            onChange={(event) => changeDraft(setDraft, draft, { access_mode: event.target.value as DraftSettings['access_mode'] }, update.reset)}
+          >
+            <option value="private">Private — sign-in required</option>
+            <option value="public">Public — anyone can view</option>
+          </select>
+          <HelpText>Private Sites require an active member session before pages or public API resources are shown.</HelpText>
         </SettingsRow>
 
         <SettingsRow label="Primary Language" htmlFor="site-language">
@@ -270,6 +314,9 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     site_title: settings.site_title,
     tagline: settings.tagline,
     administration_email: settings.administration_email,
+    phone: settings.phone,
+    surface: settings.surface,
+    access_mode: settings.access_mode,
     primary_locale: settings.primary_locale,
     timezone: settings.timezone,
     date_format: settings.date_format,

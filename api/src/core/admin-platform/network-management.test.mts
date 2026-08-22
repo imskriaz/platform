@@ -9,6 +9,9 @@ const site = {
   url_aliases: ['www.community.localhost:3000'],
   tagline: 'A community',
   administration_email: 'admin@example.com',
+  phone: '+8801712345678',
+  surface: 'member' as const,
+  access_mode: 'private' as const,
   locale: 'en-US',
   timezone: 'Asia/Dhaka',
   date_format: 'yyyy-MM-dd',
@@ -23,8 +26,8 @@ test('creates a Network and permanent root Site in one platform RLS transaction'
     return operation({
       query: async (sql: string, values?: readonly unknown[]) => {
         statements.push({ sql, values });
-        if (sql.startsWith('INSERT INTO networks')) return { rowCount: 1, rows: [{ id: '11' }] };
-        if (sql.startsWith('INSERT INTO sites')) return { rowCount: 1, rows: [{ id: '21' }] };
+        if (sql.trimStart().startsWith('INSERT INTO networks')) return { rowCount: 1, rows: [{ id: '11' }] };
+        if (sql.trimStart().startsWith('INSERT INTO sites')) return { rowCount: 1, rows: [{ id: '21' }] };
         return { rowCount: 1, rows: [] };
       },
     } as never);
@@ -32,6 +35,7 @@ test('creates a Network and permanent root Site in one platform RLS transaction'
 
   const result = await service.createNetwork(tenant, { userId: '7', platformAdmin: true }, {
     name: 'Network',
+    phone: '+8801712345678',
     default_locale: 'en-US',
     default_timezone: 'Asia/Dhaka',
     root_site: site,
@@ -39,7 +43,9 @@ test('creates a Network and permanent root Site in one platform RLS transaction'
 
   assert.deepEqual(result, { id: '11' });
   assert.deepEqual(context, { networkId: '10', siteId: '20', userId: '7', platformAdmin: true, networkAdmin: false });
-  const siteInsert = statements.find((statement) => statement.sql.startsWith('INSERT INTO sites'));
+  const siteInsert = statements.find((statement) => statement.sql.trimStart().startsWith('INSERT INTO sites'));
+  const networkInsert = statements.find((statement) => statement.sql.trimStart().startsWith('INSERT INTO networks'));
+  assert.deepEqual(networkInsert?.values, ['Network', '+8801712345678', 'en-US', 'Asia/Dhaka']);
   assert.deepEqual(siteInsert?.values?.slice(0, 4), ['11', 'Community', 'http://community.localhost:3000', true]);
 });
 

@@ -1,0 +1,112 @@
+import {
+  assertFieldSubmissionSchemaSupported,
+  InvalidFieldSubmissionError,
+  processFieldSubmission,
+  type NormalizedFieldSubmissionAnswer,
+} from '@alumnicommons/field-engine';
+import { SiteFieldSchemaRepository } from '../../core/fields/schema-repository.ts';
+import { PostgreSQLPackageActivationRepository } from '../../core/packages/activation.ts';
+import type { RoleAuthorizationService } from '../../core/roles/service.ts';
+import { FormsInactiveError } from './errors.ts';
+import { PostgreSQLFormsRepository } from './repository.ts';
+import { registerForms } from './register.ts';
+import { FormsService } from './service.ts';
+import type {
+  FormsActor,
+  FormsFieldValueValidator,
+  NormalizedFormAnswer,
+} from './types.ts';
+
+export function createFormsRegistration(authorization: RoleAuthorizationService) {
+  const activationRepository = new PostgreSQLPackageActivationRepository();
+  const activation = {
+    assertActive: async (tenant: { network_id: string; site_id: string }, client?: Parameters<typeof activationRepository.enabled>[3]) => {
+      if (!await activationRepository.enabled(tenant, 'forms', 'module', client)) {
+        throw new FormsInactiveError();
+      }
+    },
+  };
+  const authorizer = {
+    allowed: (
+      actor: FormsActor,
+      scope: { scopeType: 'site'; networkId: string; siteId: string },
+      capability: 'forms.definitions' | 'forms.submissions',
+      action: 'view' | 'create' | 'edit' | 'publish' | 'archive',
+      transactionContext: Parameters<RoleAuthorizationService['allowed']>[4],
+    ) => authorization.allowed(
+      { ...actor, networkId: scope.networkId },
+      scope,
+      capability,
+      action,
+      transactionContext,
+    ),
+  };
+  const values: FormsFieldValueValidator = {
+    assertSupported(schema) {
+      assertFieldSubmissionSchemaSupported(schema);
+    },
+    validate(schema, answers) {
+      return processFieldSubmission(schema, answers).map(storedAnswer);
+    },
+  };
+  const service = new FormsService(
+    new PostgreSQLFormsRepository(new SiteFieldSchemaRepository('form', 'Form')),
+    activation,
+    authorizer,
+    values,
+  );
+  return registerForms(service);
+}
+
+function storedAnswer(answer: NormalizedFieldSubmissionAnswer): NormalizedFormAnswer {
+  if (!answer.field_id) {
+    throw new InvalidFieldSubmissionError([
+      { code: 'unsupported_field', field_key: answer.field_key },
+    ]);
+  }
+  const stored: NormalizedFormAnswer = {
+    fieldId: answer.field_id,
+    fieldKey: answer.field_key,
+    valueKind: answer.value_kind,
+    valueText: null,
+    valueInteger: null,
+    valueDecimal: null,
+    valueBoolean: null,
+    valueTimestamp: null,
+    valueJson: null,
+  };
+  switch (answer.value_kind) {
+    case 'text':
+      stored.valueText = scalarString(answer);
+      break;
+    case 'integer':
+      stored.valueInteger = scalarString(answer);
+      break;
+    case 'decimal':
+      stored.valueDecimal = scalarString(answer);
+      break;
+    case 'boolean':
+      if (typeof answer.value !== 'boolean') invalidNormalized(answer);
+      stored.valueBoolean = answer.value as boolean;
+      break;
+    case 'timestamp':
+      stored.valueTimestamp = scalarString(answer);
+      break;
+    case 'json':
+      if (!Array.isArray(answer.value)) invalidNormalized(answer);
+      stored.valueJson = answer.value;
+      break;
+  }
+  return stored;
+}
+
+function scalarString(answer: NormalizedFieldSubmissionAnswer): string {
+  if (typeof answer.value !== 'string') invalidNormalized(answer);
+  return answer.value as string;
+}
+
+function invalidNormalized(answer: NormalizedFieldSubmissionAnswer): never {
+  throw new InvalidFieldSubmissionError([
+    { code: 'invalid_value', field_key: answer.field_key },
+  ]);
+}

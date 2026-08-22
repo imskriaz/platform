@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-alumnicommons/manifest';
 import { databasePool } from '../../database/pool.ts';
 import {
   hasNonURLASCII,
@@ -20,6 +21,8 @@ export type TenantContext = {
   url: string;
   scope: 'site';
   surface: 'member' | 'website';
+  access_mode: 'public' | 'private';
+  theme_key?: string;
   origin: string;
   path_prefix: string;
 };
@@ -33,6 +36,8 @@ type ResolutionRow = {
   network_name: string;
   site_name: string;
   site_surface: string;
+  access_mode: string;
+  theme_key: string | null;
   icon_url: string | null;
 };
 
@@ -95,6 +100,8 @@ export class TenantResolver {
                network_name,
                site_name,
                site_surface,
+               access_mode,
+               theme_key,
                icon_url::TEXT AS icon_url
         FROM active_site_resolution
         WHERE origin = $1::TEXT
@@ -142,18 +149,28 @@ function normalizeOrigin(raw: string): string {
 }
 
 function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext {
-  let stored: URL;
+  let canonical: URL;
   try {
-    stored = new URL(row.url);
+    canonical = new URL(row.url);
   } catch (error) {
     throw new TenantRegistryUnavailableError('A stored Site URL is invalid.', { cause: error });
   }
-  const storedPath = stored.pathname === '/' ? '/' : stored.pathname.replace(/\/$/u, '');
+  let routePath: string;
+  try {
+    routePath = normalizeRequestPath(row.path_prefix);
+  } catch (error) {
+    throw new TenantRegistryUnavailableError('A stored Site route is invalid.', { cause: error });
+  }
   if (
-    stored.origin !== requestOrigin
+    !['http:', 'https:'].includes(canonical.protocol)
+    || canonical.username
+    || canonical.password
+    || canonical.search
+    || canonical.hash
     || row.origin !== requestOrigin
-    || row.path_prefix !== storedPath
+    || routePath !== row.path_prefix
     || !['member', 'website'].includes(row.site_surface)
+    || !['public', 'private'].includes(row.access_mode)
   ) {
     throw new TenantRegistryUnavailableError('Stored Site routing data is inconsistent.');
   }
@@ -166,6 +183,8 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     url: row.url,
     scope: 'site',
     surface: row.site_surface as TenantContext['surface'],
+    access_mode: row.access_mode as TenantContext['access_mode'],
+    theme_key: row.theme_key || DEFAULT_THEME_KEY,
     origin: row.origin,
     path_prefix: row.path_prefix,
   };

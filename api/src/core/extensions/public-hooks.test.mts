@@ -11,6 +11,7 @@ const tenant = {
   url: 'http://site.localhost:3000',
   scope: 'site' as const,
   surface: 'website' as const,
+  access_mode: 'public' as const,
   origin: 'http://site.localhost:3000',
   path_prefix: '/',
 };

@@ -14,6 +14,7 @@ import type { StoredProfileSchema } from './repository.ts';
 const tenant: TenantContext = {
   network_id: '2', network_name: 'Network', site_id: '20', site_name: 'Site',
   site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website',
+  access_mode: 'public',
   origin: 'http://example.test', path_prefix: '/',
 };
 const actor = { userId: '5', platformAdmin: true, networkAdmin: true };
@@ -23,7 +24,7 @@ const platform: StoredProfileSchema = {
     id: '10', key: 'identity', label: 'Identity', description: '', sort_order: 0, groups: [],
     fields: [{
       id: '11', key: 'name', field_type: 'text', value_kind: 'text', sort_order: 0,
-      general: { label: 'Name', render_type: 'input', description: '', placeholder: '', description_placement: 'after', size: 'medium', label_visibility: 'visible', width: 12, break_before: false },
+      general: { label: 'Name', render_type: 'text_input', description: '', placeholder: '', description_placement: 'after', size: 'medium', label_visibility: 'visible', width: 12, break_before: false },
       input: { required: true, mask: '', read_only: false, password: false, edit_lock: 'none', redact: false, moderation: false, remove_field: false },
       conditions: [], visibility: [],
     }],

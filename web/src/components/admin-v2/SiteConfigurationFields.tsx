@@ -12,6 +12,9 @@ export const initialSiteConfiguration: SiteConfigurationInput = {
   url_aliases: [],
   tagline: '',
   administration_email: '',
+  phone: '',
+  surface: 'member',
+  access_mode: 'private',
   locale: 'en',
   timezone: 'UTC',
   date_format: 'F j, Y',
@@ -83,6 +86,32 @@ export function SiteConfigurationFields({
       />
       <SiteField
         disabled={disabled}
+        label="Site phone number"
+        maxLength={16}
+        placeholder="+8801234567890"
+        phone
+        required={false}
+        value={value.phone}
+        onChange={(phone) => onChange({ ...value, phone })}
+      />
+      <SiteSelect
+        disabled={disabled}
+        help="Controls the navigation and homepage experience."
+        label="Site experience"
+        value={value.surface}
+        options={[['member', 'Member community'], ['website', 'Public website']]}
+        onChange={(surface) => onChange({ ...value, surface: surface as SiteConfigurationInput['surface'] })}
+      />
+      <SiteSelect
+        disabled={disabled}
+        help="Private Sites require sign-in before showing Site pages and public API resources."
+        label="Site access"
+        value={value.access_mode}
+        options={[['private', 'Private — sign-in required'], ['public', 'Public — anyone can view']]}
+        onChange={(access_mode) => onChange({ ...value, access_mode: access_mode as SiteConfigurationInput['access_mode'] })}
+      />
+      <SiteField
+        disabled={disabled}
         label="Timezone"
         maxLength={64}
         value={value.timezone}
@@ -116,6 +145,39 @@ export function SiteConfigurationFields({
   );
 }
 
+function SiteSelect({
+  disabled,
+  help,
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  disabled: boolean;
+  help: string;
+  label: string;
+  options: ReadonlyArray<readonly [string, string]>;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+      {label}
+      <select
+        className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
+        disabled={disabled}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {options.map(([optionValue, optionLabel]) => (
+          <option key={optionValue} value={optionValue}>{optionLabel}</option>
+        ))}
+      </select>
+      <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{help}</span>
+    </label>
+  );
+}
+
 function SiteField({
   autoFocus = false,
   disabled,
@@ -125,6 +187,7 @@ function SiteField({
   label,
   maxLength,
   placeholder,
+  phone = false,
   required = true,
   url = false,
   value,
@@ -138,6 +201,7 @@ function SiteField({
   label: string;
   maxLength: number;
   placeholder?: string;
+  phone?: boolean;
   required?: boolean;
   url?: boolean;
   value: string;
@@ -148,14 +212,14 @@ function SiteField({
       {label}
       <Input
         autoFocus={autoFocus}
-        autoComplete={email ? 'email' : url ? 'url' : undefined}
+        autoComplete={email ? 'email' : phone ? 'tel' : url ? 'url' : undefined}
         className="h-11 sm:h-10"
         disabled={disabled}
-        inputMode={email ? 'email' : url ? 'url' : undefined}
+        inputMode={email ? 'email' : phone ? 'tel' : url ? 'url' : undefined}
         maxLength={maxLength}
         placeholder={placeholder}
         required={required}
-        type={email ? 'email' : 'text'}
+        type={email ? 'email' : phone ? 'tel' : 'text'}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

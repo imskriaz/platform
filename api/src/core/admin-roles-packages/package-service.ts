@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AdminPackage, AdminPackagePage, AdminPackageListQuery, PackageScope, UpdateAdminPackageStateInput } from '@alumnicommons/api-client';
 import type { AdminRequestContext, AdminScope, PackageCatalog, PackageLifecycleRow, PackageManifest, PackageRepository } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
+import { resolveNearestPackageLifecycle } from '../packages/lifecycle.ts';
 
 const PACKAGE_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const REVISION = /^[A-Za-z0-9_-]{43}$/u;
@@ -104,13 +105,8 @@ function effectiveRow(scope: AdminScope, rows: readonly PackageLifecycleRow[], m
     if (siteRow) return siteRow.packageType === 'module' ? { state: siteRow.status, source: scope } : { state: 'disabled', source: null };
     return { state: 'disabled', source: null };
   }
-  const candidates: AdminScope[] = scope.scopeType === 'site' ? [scope, { scopeType: 'network', networkId: scope.networkId }, { scopeType: 'platform' }] : scope.scopeType === 'network' ? [scope, { scopeType: 'platform' }] : [scope];
-  for (const candidate of candidates) {
-    if (manifest && !manifest.allowedScopes.includes(candidate.scopeType)) continue;
-    const row = rows.find((candidateRow) => candidateRow.networkId === (candidate.networkId ?? null) && candidateRow.siteId === (candidate.siteId ?? null));
-    if (row) return { state: row.status, source: candidate };
-  }
-  return { state: 'disabled', source: null };
+  if (!manifest) return { state: 'disabled', source: null };
+  return resolveNearestPackageLifecycle(scope, rows, manifest);
 }
 
 function dependencies(scope: AdminScope, manifest: PackageManifest, effective: { state: AdminPackage['effective_state']; source: AdminScope | null }, rows: readonly PackageLifecycleRow[], manifests: ReadonlyMap<string, PackageManifest>): AdminPackage['blockers'] {

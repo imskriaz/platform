@@ -17,6 +17,7 @@ const tenant = {
   url: 'http://alumnicommons.localhost:3000',
   scope: 'site' as const,
   surface: 'member' as const,
+  access_mode: 'private' as const,
   origin: 'http://alumnicommons.localhost:3000',
   path_prefix: '/',
 };

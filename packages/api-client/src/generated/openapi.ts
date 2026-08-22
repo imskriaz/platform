@@ -276,6 +276,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/{formSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPublishedForm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/forms/{formSlug}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminForms"];
+        put?: never;
+        post: operations["createAdminForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms/{formId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAdminForm"];
+        put: operations["updateAdminForm"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/forms/{formId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminFormSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts": {
         parameters: {
             query?: never;
@@ -1112,6 +1192,9 @@ export interface components {
             scope: string;
             /** @enum {string} */
             surface: "member" | "website";
+            /** @enum {string} */
+            access_mode: "public" | "private";
+            theme_key: string;
         };
         AuthUser: {
             id: string;
@@ -1266,9 +1349,11 @@ export interface components {
             delegate_field_key?: components["schemas"]["ProfileFieldKey"];
             value?: components["schemas"]["ProfileFieldValue"];
         };
+        /** @enum {string} */
+        ProfileFieldRenderType: "text_input" | "textarea" | "email_input" | "phone_input" | "url_input" | "password_input" | "number_input" | "date_picker" | "datetime_picker" | "select" | "radio_group" | "checkbox_group" | "toggle" | "file_upload" | "hidden";
         ProfileFieldGeneralSettings: {
             label: string;
-            render_type: string;
+            render_type: components["schemas"]["ProfileFieldRenderType"];
             description: string;
             placeholder: string;
             /** @enum {string} */
@@ -1283,7 +1368,7 @@ export interface components {
         };
         ProfileFieldGeneralSettingsOverride: {
             label?: string;
-            render_type?: string;
+            render_type?: components["schemas"]["ProfileFieldRenderType"];
             description?: string;
             placeholder?: string;
             /** @enum {string} */
@@ -1338,10 +1423,93 @@ export interface components {
             operator: components["schemas"]["ProfileFieldConditionOperator"];
             value?: components["schemas"]["ProfileFieldValue"];
         };
-        ProfileFieldConditionImpact: {
+        ProfileFieldConditionImpact: components["schemas"]["ProfileFieldStringImpact"] | {
+            /** @constant */
+            setting: "general.render_type";
+            value: components["schemas"]["ProfileFieldRenderType"];
+        } | {
+            /** @constant */
+            setting: "general.description_placement";
             /** @enum {string} */
-            setting: "general.label" | "general.description" | "general.placeholder" | "general.description_placement" | "general.size" | "general.label_visibility" | "general.width" | "general.break_before" | "input.required" | "input.mask" | "input.read_only" | "input.password" | "input.edit_lock" | "input.redact" | "input.moderation" | "input.remove_field" | "display.visible" | "display.value";
+            value: "before" | "after";
+        } | {
+            /** @constant */
+            setting: "general.size";
+            /** @enum {string} */
+            value: "small" | "medium" | "large";
+        } | {
+            /** @constant */
+            setting: "general.label_visibility";
+            /** @enum {string} */
+            value: "visible" | "hidden";
+        } | {
+            /** @constant */
+            setting: "general.width";
+            /** @enum {integer} */
+            value: 3 | 4 | 6 | 8 | 9 | 12;
+        } | components["schemas"]["ProfileFieldBooleanImpact"] | {
+            /** @constant */
+            setting: "input.edit_lock";
+            /** @enum {string} */
+            value: "none" | "after_first_save" | "timed";
+        } | {
+            /** @constant */
+            setting: "input.edit_lock_seconds";
+            value: number | null;
+        } | {
+            /** @constant */
+            setting: "display.value";
             value: components["schemas"]["ProfileFieldValue"];
+        };
+        ProfileFieldStringImpact: {
+            /** @constant */
+            setting: "general.label";
+            value: string;
+        } | {
+            /** @constant */
+            setting: "general.description";
+            value: string;
+        } | {
+            /** @constant */
+            setting: "general.placeholder";
+            value: string;
+        } | {
+            /** @constant */
+            setting: "input.mask";
+            value: string;
+        };
+        ProfileFieldBooleanImpact: {
+            /** @constant */
+            setting: "general.break_before";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "input.required";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "input.read_only";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "input.password";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "input.redact";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "input.moderation";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "input.remove_field";
+            value: boolean;
+        } | {
+            /** @constant */
+            setting: "display.visible";
+            value: boolean;
         };
         ProfileFieldCondition: {
             key: components["schemas"]["ProfileFieldKey"];
@@ -1423,6 +1591,80 @@ export interface components {
         UpdateNetworkProfileFieldSchemaInput: {
             revision: string;
             overrides: components["schemas"]["NetworkProfileFieldOverrides"];
+        };
+        FormSlug: string;
+        /** @enum {string} */
+        FormStatus: "draft" | "published" | "archived";
+        FormSummary: {
+            id: string;
+            name: string;
+            slug: components["schemas"]["FormSlug"];
+            status: components["schemas"]["FormStatus"];
+            submission_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            revision: string;
+        };
+        FormFieldSchema: {
+            /** @constant */
+            context_key: "form";
+            schema_key: components["schemas"]["ProfileFieldKey"];
+            revision: string;
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
+        };
+        FormDefinition: components["schemas"]["FormSummary"] & {
+            description: string;
+            submit_label: string;
+            confirmation_message: string;
+            schema: components["schemas"]["FormFieldSchema"];
+        };
+        FormPage: {
+            items: components["schemas"]["FormSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        CreateForm: {
+            name: string;
+            slug: components["schemas"]["FormSlug"];
+        };
+        UpdateForm: {
+            revision: string;
+            name: string;
+            slug: components["schemas"]["FormSlug"];
+            status: components["schemas"]["FormStatus"];
+            description: string;
+            submit_label: string;
+            confirmation_message: string;
+            schema: components["schemas"]["FormFieldSchema"];
+        };
+        FormAnswer: {
+            field_key: components["schemas"]["ProfileFieldKey"];
+            value: components["schemas"]["ProfileFieldValue"];
+        };
+        SubmitForm: {
+            revision: string;
+            answers: components["schemas"]["FormAnswer"][];
+        };
+        FormSubmissionReceipt: {
+            form_id: string;
+            /** Format: uuid */
+            submission_key: string;
+            /** Format: date-time */
+            submitted_at: string;
+            replayed: boolean;
+        };
+        FormSubmissionSummary: {
+            /** Format: uuid */
+            submission_key: string;
+            submitted_by_user_id: string | null;
+            /** Format: date-time */
+            submitted_at: string;
+            answer_count: number;
+        };
+        FormSubmissionPage: {
+            items: components["schemas"]["FormSubmissionSummary"][];
+            page: components["schemas"]["PageInfo"];
         };
         Field: {
             id: string;
@@ -1953,11 +2195,13 @@ export interface components {
         };
         NetworkSettings: {
             network_name: string;
+            phone: string;
             locale: string;
             timezone: string;
         };
         UpdateNetworkSettings: {
             network_name: string;
+            phone: string;
             locale: string;
             timezone: string;
         };
@@ -1965,6 +2209,11 @@ export interface components {
             site_title: string;
             tagline: string;
             administration_email: string;
+            phone: string;
+            /** @enum {string} */
+            surface: "member" | "website";
+            /** @enum {string} */
+            access_mode: "public" | "private";
             primary_locale: string;
             timezone: string;
             date_format: string;
@@ -1975,6 +2224,11 @@ export interface components {
             site_title: string;
             tagline: string;
             administration_email: string;
+            phone: string;
+            /** @enum {string} */
+            surface: "member" | "website";
+            /** @enum {string} */
+            access_mode: "public" | "private";
             primary_locale: string;
             timezone: string;
             date_format: string;
@@ -2028,8 +2282,13 @@ export interface components {
             primary: boolean;
             /** @enum {string} */
             status: "active" | "inactive" | "archived";
+            /** @enum {string} */
+            surface: "member" | "website";
+            /** @enum {string} */
+            access_mode: "public" | "private";
             tagline: string;
             administration_email: string;
+            phone: string;
             locale: string;
             timezone: string;
             date_format: string;
@@ -2055,6 +2314,11 @@ export interface components {
             url_aliases: string[];
             tagline: string;
             administration_email: string;
+            phone: string;
+            /** @enum {string} */
+            surface: "member" | "website";
+            /** @enum {string} */
+            access_mode: "public" | "private";
             locale: string;
             timezone: string;
             date_format: string;
@@ -2186,6 +2450,7 @@ export interface components {
         };
         CreateNetwork: {
             name: string;
+            phone: string;
             default_locale: string;
             default_timezone: string;
             root_site: components["schemas"]["SiteConfiguration"];
@@ -2336,6 +2601,7 @@ export interface components {
         PackageKey: components["schemas"]["PackageKey"];
         RoleKey: components["schemas"]["RoleKey"];
         AssetId: string;
+        FormId: string;
         /** @description Administration level within the resolved request domain; tenant identifiers are never accepted from the client. */
         PackageScopeType: components["schemas"]["PackageScopeType"];
     };
@@ -2764,6 +3030,223 @@ export interface operations {
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPublishedForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formSlug: components["schemas"]["FormSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published Form definition for the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDefinition"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    submitForm: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                formSlug: components["schemas"]["FormSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitForm"];
+            };
+        };
+        responses: {
+            /** @description Exact retry of an accepted Form submission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionReceipt"];
+                };
+            };
+            /** @description Form submission accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionReceipt"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAdminForms: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FormStatus"];
+                search?: components["parameters"]["Search"];
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded Forms visible at the current Site administration scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createAdminForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForm"];
+            };
+        };
+        responses: {
+            /** @description Draft Form created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDefinition"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Editable Form definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDefinition"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateAdminForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForm"];
+            };
+        };
+        responses: {
+            /** @description Updated Form definition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormDefinition"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAdminFormSubmissions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                formId: components["parameters"]["FormId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded immutable submission summaries for one Form. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormSubmissionPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

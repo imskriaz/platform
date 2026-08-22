@@ -6,7 +6,7 @@ import { NotificationRevisionConflictError } from './errors.ts';
 const tenant = {
   network_id: '7', network_name: 'Network', site_id: '8', site_name: 'Site', site_icon_url: null,
   url: 'http://site.localhost:3000', scope: 'site' as const, surface: 'website' as const,
-  origin: 'http://site.localhost:3000', path_prefix: '/',
+  access_mode: 'public' as const, origin: 'http://site.localhost:3000', path_prefix: '/',
 };
 const actor = {
   userId: '12',

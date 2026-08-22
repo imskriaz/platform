@@ -5,15 +5,24 @@ import test from 'node:test';
 const chromeURL = new URL('../components/PublicSiteChrome.tsx', import.meta.url);
 const contentURL = new URL('./content/page.tsx', import.meta.url);
 const directoryURL = new URL('./directory/page.tsx', import.meta.url);
+const homeURL = new URL('./page.tsx', import.meta.url);
+const themeURL = new URL('../../../packages/theme-alumnicommons/src/theme.tsx', import.meta.url);
 
 test('keeps public navigation visible and identifies the current page', async () => {
-  const source = await readFile(chromeURL, 'utf8');
+  const [source, theme] = await Promise.all([readFile(chromeURL, 'utf8'), readFile(themeURL, 'utf8')]);
 
-  assert.match(source, /aria-current=\{active \? 'page' : undefined\}/);
-  assert.match(source, /md:hidden/);
-  assert.match(source, /hidden md:flex/);
+  assert.match(theme, /aria-current=\{active \? 'page' : undefined\}/);
+  assert.match(theme, /md:hidden/);
+  assert.match(theme, /hidden md:flex/);
   assert.match(source, /News & stories/);
   assert.match(source, /Members/);
+});
+
+test('does not infer member availability from root Site identity', async () => {
+  const [source, theme] = await Promise.all([readFile(homeURL, 'utf8'), readFile(themeURL, 'utf8')]);
+
+  assert.match(theme, /Sign in to use the directory/);
+  assert.doesNotMatch(`${source}\n${theme}`, /designated primary site/);
 });
 
 test('uses the shared public chrome on content and directory pages', async () => {
@@ -24,4 +33,18 @@ test('uses the shared public chrome on content and directory pages', async () =>
 
   assert.match(content, /<PublicPageChrome activePath="\/content">/);
   assert.match(directory, /<PublicPageChrome activePath="\/directory">/);
+});
+
+test('delegates ordinary Site structure to the compiled theme package', async () => {
+  const [chrome, home, theme] = await Promise.all([
+    readFile(chromeURL, 'utf8'),
+    readFile(homeURL, 'utf8'),
+    readFile(themeURL, 'utf8'),
+  ]);
+  assert.match(chrome, /<theme\.Header/);
+  assert.match(chrome, /<theme\.Footer/);
+  assert.match(chrome, /<SiteFormThemeProvider adapter=\{theme\.formAdapter\}/);
+  assert.match(home, /<theme\.Home/);
+  assert.match(theme, /data-site-theme=\{alumniCommonsThemeManifest\.key\}/);
+  assert.match(theme, /formAdapter: publicFormAdapter/);
 });

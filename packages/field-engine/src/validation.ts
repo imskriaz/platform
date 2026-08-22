@@ -1,5 +1,6 @@
 import {
   conditionOperators,
+  fieldRenderTypes,
   fieldSettingPaths,
   fieldTypes,
   fieldValueKinds,
@@ -11,11 +12,13 @@ import {
   type FieldInputSettings,
   type FieldSchemaDefinition,
   type FieldSchemaOverrides,
+  type FieldSettingPath,
   type FieldSource,
   type FieldSuggestionSettings,
   type FieldValue,
   type FieldVisibilityRule,
 } from './types.ts';
+import { flattenFields, isFieldContractCompatible } from './schema.ts';
 
 const limits = Object.freeze({
   bytes: 1_000_000,
@@ -118,20 +121,28 @@ function validateGroup(
 function validateField(value: unknown, fieldKeys: Set<string>): FieldDefinition {
   const field = object(value, 'field');
   exactKeys(field, ['id', 'key', 'field_type', 'value_kind', 'sort_order', 'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility'], 'field');
+  const fieldType = oneOf(field.field_type, fieldTypes, 'field.field_type');
+  const valueKind = oneOf(field.value_kind, fieldValueKinds, 'field.value_kind');
+  const general = validateGeneral(field.general, false) as FieldGeneralSettings;
   const result: FieldDefinition = {
     ...(field.id === undefined ? {} : { id: identifier(field.id, 'field.id') }),
     key: uniqueKey(field.key, fieldKeys, 'field.key'),
-    field_type: oneOf(field.field_type, fieldTypes, 'field.field_type'),
-    value_kind: oneOf(field.value_kind, fieldValueKinds, 'field.value_kind'),
+    field_type: fieldType,
+    value_kind: valueKind,
     sort_order: integer(field.sort_order, 'field.sort_order', 0, 100_000),
-    general: validateGeneral(field.general, false) as FieldGeneralSettings,
+    general,
     input: validateInput(field.input, false) as FieldInputSettings,
     conditions: validateConditions(field.conditions),
     visibility: validateVisibility(field.visibility),
   };
+  if (!isFieldContractCompatible(fieldType, valueKind, general.render_type)) fail('field contract');
   if (field.options !== undefined) result.options = validateSource(field.options);
   if (field.default !== undefined) result.default = validateDefault(field.default);
   if (field.suggestions !== undefined) result.suggestions = validateSuggestions(field.suggestions);
+  if (result.options !== undefined && !['select', 'radio', 'checkbox'].includes(fieldType)) {
+    fail('field.options');
+  }
+  if (result.input.password !== (fieldType === 'password')) fail('input.password');
   return result;
 }
 
@@ -156,7 +167,7 @@ function validateGeneral(value: unknown, partial: boolean): Partial<FieldGeneral
   exactKeys(input, keys, 'general');
   const result: Partial<FieldGeneralSettings> = {};
   set(input, result, 'label', (item) => string(item, 'general.label', 160, 1));
-  set(input, result, 'render_type', (item) => string(item, 'general.render_type', 80, 1));
+  set(input, result, 'render_type', (item) => oneOf(item, fieldRenderTypes, 'general.render_type'));
   set(input, result, 'description', (item) => string(item, 'general.description', 4_000));
   set(input, result, 'placeholder', (item) => string(item, 'general.placeholder', 500));
   set(input, result, 'description_placement', (item) => oneOf(item, ['before', 'after'] as const, 'general.description_placement'));
@@ -232,7 +243,8 @@ function validateSource(value: unknown, allowValue = false): FieldSource {
   }
   if ((type === 'custom' || type === 'entries') && result.entries === undefined && !allowValue) fail('source.entries');
   if (type === 'entries' && result.entries === undefined) fail('source.entries');
-  if ((type === 'query' || type === 'database') && result.query === undefined) fail('source.query');
+  if ((type === 'query' || type === 'database')
+    && (result.query === undefined || result.provider_key === undefined)) fail('source.query');
   if (type === 'delegate' && result.delegate_field_key === undefined) fail('source.delegate_field_key');
   return result;
 }
@@ -280,7 +292,8 @@ function validateConditions(value: unknown): FieldCondition[] {
       impacts: array(condition.impacts, 'condition.impacts', limits.impacts, 1).map((impactValue) => {
         const impact = object(impactValue, 'condition impact');
         exactKeys(impact, ['setting', 'value'], 'condition impact');
-        return { setting: oneOf(impact.setting, fieldSettingPaths, 'condition impact setting'), value: fieldValue(impact.value, 'condition impact value') };
+        const setting = oneOf(impact.setting, fieldSettingPaths, 'condition impact setting');
+        return { setting, value: settingValue(setting, impact.value) } as FieldCondition['impacts'][number];
       }),
     } satisfies FieldCondition;
   });
@@ -304,17 +317,46 @@ function validateFilter(value: unknown): NonNullable<NonNullable<FieldSource['qu
   return { field: key(filter.field, 'query filter field'), operator: oneOf(filter.operator, conditionOperators, 'query filter operator'), value: fieldValue(filter.value, 'query filter value') };
 }
 
+function settingValue(setting: FieldSettingPath, value: unknown): FieldCondition['impacts'][number]['value'] {
+  switch (setting) {
+    case 'general.label': return string(value, setting, 160, 1);
+    case 'general.render_type': return oneOf(value, fieldRenderTypes, setting);
+    case 'general.description': return string(value, setting, 4_000);
+    case 'general.placeholder': return string(value, setting, 500);
+    case 'general.description_placement': return oneOf(value, ['before', 'after'] as const, setting);
+    case 'general.size': return oneOf(value, ['small', 'medium', 'large'] as const, setting);
+    case 'general.label_visibility': return oneOf(value, ['visible', 'hidden'] as const, setting);
+    case 'general.width': return oneOf(value, [3, 4, 6, 8, 9, 12] as const, setting);
+    case 'general.break_before':
+    case 'input.required':
+    case 'input.read_only':
+    case 'input.password':
+    case 'input.redact':
+    case 'input.moderation':
+    case 'input.remove_field':
+    case 'display.visible': return boolean(value, setting);
+    case 'input.mask': return string(value, setting, 500);
+    case 'input.edit_lock': return oneOf(value, ['none', 'after_first_save', 'timed'] as const, setting);
+    case 'input.edit_lock_seconds': return value === null ? null : integer(value, setting, 1, 31_536_000);
+    case 'display.value': return fieldValue(value, setting);
+  }
+}
+
 function validateReferences(
   groups: readonly FieldGroupDefinition[],
   fieldKeys: ReadonlySet<string>,
 ): void {
-  const fields = groups.flatMap(flattenFields);
+  const fields = flattenFields(groups);
   const dependencies = new Map<string, Set<string>>();
   for (const field of fields) {
-    for (const condition of field.conditions) {
-      for (const rule of condition.rules) assertFieldReference(rule.field_key, fieldKeys);
-    }
     const targets = dependencies.get(field.key) ?? new Set<string>();
+    for (const condition of field.conditions) {
+      const changesValue = condition.impacts.some((impact) => impact.setting === 'display.value');
+      for (const rule of condition.rules) {
+        assertFieldReference(rule.field_key, fieldKeys);
+        if (changesValue) targets.add(rule.field_key);
+      }
+    }
     addDelegateTarget(field.options, targets, fieldKeys);
     addDelegateTarget(field.default, targets, fieldKeys);
     if (field.suggestions) {
@@ -339,7 +381,11 @@ function validateOverrideReferences(
   for (const [fieldKey, override] of Object.entries(overrides)) {
     const targets = new Set<string>();
     for (const condition of override.conditions ?? []) {
-      for (const rule of condition.rules) assertFieldReference(rule.field_key, fieldKeys);
+      const changesValue = condition.impacts.some((impact) => impact.setting === 'display.value');
+      for (const rule of condition.rules) {
+        assertFieldReference(rule.field_key, fieldKeys);
+        if (changesValue) targets.add(rule.field_key);
+      }
     }
     addDelegateTarget(override.options, targets, fieldKeys);
     addDelegateTarget(override.default, targets, fieldKeys);
@@ -355,10 +401,6 @@ function validateOverrideReferences(
     dependencies.set(fieldKey, targets);
   }
   assertAcyclic(dependencies);
-}
-
-function flattenFields(group: FieldGroupDefinition): FieldDefinition[] {
-  return [...group.fields, ...group.groups.flatMap(flattenFields)];
 }
 
 function addDelegateTarget(

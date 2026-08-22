@@ -6,7 +6,7 @@ import { AdminNetworkSiteReadService } from './network-sites.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 const tenant = { network_id: '7', network_name: 'Network', site_id: '9', site_name: 'Site', site_icon_url: null,
-  url: 'http://site.test', scope: 'site', surface: 'website', origin: 'http://site.test', path_prefix: '' } as TenantContext;
+  url: 'http://site.test', scope: 'site', surface: 'website', access_mode: 'public', origin: 'http://site.test', path_prefix: '' } as TenantContext;
 const runTransaction = async <T,>(_context: object, operation: (client: never) => Promise<T>): Promise<T> => operation({} as never);
 
 test('asset service validates actor and page input before repository access', async () => {

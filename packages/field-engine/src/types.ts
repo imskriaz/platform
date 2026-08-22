@@ -5,6 +5,14 @@ export const fieldTypes = [
 
 export type FieldType = typeof fieldTypes[number];
 
+export const fieldRenderTypes = [
+  'text_input', 'textarea', 'email_input', 'phone_input', 'url_input',
+  'password_input', 'number_input', 'date_picker', 'datetime_picker',
+  'select', 'radio_group', 'checkbox_group', 'toggle', 'file_upload', 'hidden',
+] as const;
+
+export type FieldRenderType = typeof fieldRenderTypes[number];
+
 export const fieldValueKinds = [
   'text', 'integer', 'decimal', 'boolean', 'timestamp', 'json',
 ] as const;
@@ -24,14 +32,37 @@ export type ConditionOperator = typeof conditionOperators[number];
 export type ConditionMatch = 'all' | 'any';
 
 export const fieldSettingPaths = [
-  'general.label', 'general.description', 'general.placeholder',
+  'general.label', 'general.render_type', 'general.description', 'general.placeholder',
   'general.description_placement', 'general.size', 'general.label_visibility',
   'general.width', 'general.break_before', 'input.required', 'input.mask',
-  'input.read_only', 'input.password', 'input.edit_lock', 'input.redact',
+  'input.read_only', 'input.password', 'input.edit_lock', 'input.edit_lock_seconds', 'input.redact',
   'input.moderation', 'input.remove_field', 'display.visible', 'display.value',
 ] as const;
 
 export type FieldSettingPath = typeof fieldSettingPaths[number];
+
+export type FieldSettingValueMap = {
+  'general.label': string;
+  'general.render_type': FieldRenderType;
+  'general.description': string;
+  'general.placeholder': string;
+  'general.description_placement': FieldGeneralSettings['description_placement'];
+  'general.size': FieldGeneralSettings['size'];
+  'general.label_visibility': FieldGeneralSettings['label_visibility'];
+  'general.width': FieldGeneralSettings['width'];
+  'general.break_before': boolean;
+  'input.required': boolean;
+  'input.mask': string;
+  'input.read_only': boolean;
+  'input.password': boolean;
+  'input.edit_lock': FieldInputSettings['edit_lock'];
+  'input.edit_lock_seconds': number | null;
+  'input.redact': boolean;
+  'input.moderation': boolean;
+  'input.remove_field': boolean;
+  'display.visible': boolean;
+  'display.value': FieldValue;
+};
 
 export type FieldConditionRule = {
   field_key: string;
@@ -40,9 +71,11 @@ export type FieldConditionRule = {
 };
 
 export type FieldConditionImpact = {
-  setting: FieldSettingPath;
-  value: FieldValue;
-};
+  [Setting in FieldSettingPath]: {
+    setting: Setting;
+    value: FieldSettingValueMap[Setting];
+  }
+}[FieldSettingPath];
 
 export type FieldCondition = {
   key: string;
@@ -71,7 +104,7 @@ export type FieldSource = {
 
 export type FieldGeneralSettings = {
   label: string;
-  render_type: string;
+  render_type: FieldRenderType;
   description: string;
   placeholder: string;
   description_placement: 'before' | 'after';
@@ -159,3 +192,34 @@ export type FieldSchemaOverrides = {
 };
 
 export type FieldValueMap = Readonly<Record<string, FieldValue | undefined>>;
+
+export type FieldSchemaDocument = Omit<FieldSchemaDefinition, 'revision'>;
+
+export type FieldAudienceContext = {
+  roles?: readonly string[];
+  memberships?: readonly string[];
+};
+
+export type EffectiveFieldAccess = FieldVisibilityRule['access'];
+
+export type EffectiveFieldState = {
+  field: FieldDefinition;
+  visible: boolean;
+  access: EffectiveFieldAccess;
+  value: FieldValue | undefined;
+};
+
+export type FieldSourceRecord = Readonly<Record<string, FieldScalarValue>>;
+
+export type FieldSourceRequest = {
+  resource: string;
+  search?: string;
+  filters: NonNullable<NonNullable<FieldSource['query']>['filters']>;
+  order?: NonNullable<FieldSource['query']>['order'];
+  limit: number;
+};
+
+export type FieldSourceProvider = {
+  key: string;
+  resolve(request: FieldSourceRequest, signal?: AbortSignal): Promise<readonly FieldSourceRecord[]>;
+};

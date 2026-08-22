@@ -18,8 +18,8 @@ import { resolveResourceProfile } from './resource-profile.mjs';
 import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
 
 test('parseEnv reads values without exposing comments or quotes', () => {
-  assert.deepEqual(parseEnv('# ignored\nAPI_PORT=8080\nNAME="Alumni Commons"\nEMPTY=\n'), {
-    API_PORT: '8080',
+  assert.deepEqual(parseEnv('# ignored\nWEB_PORT=3000\nNAME="Alumni Commons"\nEMPTY=\n'), {
+    WEB_PORT: '3000',
     NAME: 'Alumni Commons',
     EMPTY: '',
   });
@@ -81,7 +81,7 @@ test('Node development routes internal API requests to the monolith listener', (
   const environment = nodeDevelopmentEnvironment({
     WEB_HOST: '127.0.0.1',
     WEB_PORT: '3000',
-    API_INTERNAL_URL: 'http://localhost:8080',
+    API_INTERNAL_URL: 'http://other-service.invalid',
   });
   assert.equal(environment.API_INTERNAL_URL, 'http://127.0.0.1:3000');
 });

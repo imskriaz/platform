@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const experienceURL = new URL('./LoginExperience.tsx', import.meta.url);
 const codeInputURL = new URL('./OtpCodeInput.tsx', import.meta.url);
+const themeURL = new URL('../../../../packages/theme-alumnicommons/src/theme.tsx', import.meta.url);
 
 test('exposes the four implemented sign-in combinations through two compact controls', async () => {
   const source = await readFile(experienceURL, 'utf8');
@@ -36,12 +37,11 @@ test('provides an accessible six-place OTP input with paste and keyboard navigat
   assert.match(experienceSource, /autoFocus=\{!developmentCode\}/);
 });
 
-test('uses the reference split layout and a focused OTP dialog without heavy default chrome', async () => {
-  const source = await readFile(experienceURL, 'utf8');
+test('delegates the authentication frame to the Site theme and keeps a focused OTP dialog', async () => {
+  const [source, theme] = await Promise.all([readFile(experienceURL, 'utf8'), readFile(themeURL, 'utf8')]);
 
   assert.match(source, /<Dialog open=\{verificationOpen\}/);
-  assert.match(source, /lg:grid-cols-2/);
-  assert.match(source, /lg:hidden/);
-  assert.match(source, /hidden min-h-screen bg-neutral-300 lg:block/);
-  assert.doesNotMatch(source, /radial-gradient|shadow-2xl/);
+  assert.match(source, /<theme\.Auth siteName=\{siteName\}>/);
+  assert.match(theme, /aria-label=\{`Sign in to \$\{siteName\}`\}/);
+  assert.doesNotMatch(`${source}\n${theme}`, /radial-gradient|shadow-2xl/);
 });

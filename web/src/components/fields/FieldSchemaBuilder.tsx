@@ -3,9 +3,11 @@
 import {
   conditionOperators,
   fieldSettingPaths,
+  fieldRenderTypes,
   fieldTypes,
   type ConditionOperator,
   type FieldCondition,
+  type FieldConditionImpact,
   type FieldDefinition,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
@@ -47,10 +49,12 @@ export function FieldSchemaBuilder({
   definition,
   onChange,
   mode,
+  schemaLabel,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
-  mode: 'platform' | 'network';
+  mode: 'definition' | 'override';
+  schemaLabel: string;
 }) {
   const firstSelection = useMemo(() => definition.groups[0]
     ? { kind: 'group' as const, key: definition.groups[0].key }
@@ -80,10 +84,10 @@ export function FieldSchemaBuilder({
 
   return (
     <div className="grid min-h-[620px] border border-[var(--border-strong)] bg-white lg:grid-cols-[230px_minmax(320px,1fr)_minmax(360px,430px)]">
-      <aside className="border-b border-[var(--border)] bg-[#f6f7f7] lg:border-b-0 lg:border-r" aria-label="Profile field outline">
+      <aside className="border-b border-[var(--border)] bg-[#f6f7f7] lg:border-b-0 lg:border-r" aria-label={`${schemaLabel} field outline`}>
         <div className="flex min-h-12 items-center justify-between border-b border-[var(--border)] px-3">
-          <h2 className="text-[13px] font-semibold">Profile layout</h2>
-          {mode === 'platform' && (
+          <h2 className="text-[13px] font-semibold">{schemaLabel} layout</h2>
+          {mode === 'definition' && (
             <Button type="button" size="sm" variant="ghost" className="h-9 rounded-[2px] px-2" onClick={createSection}>
               <Plus className="h-4 w-4" aria-hidden="true" /> Section
             </Button>
@@ -91,8 +95,8 @@ export function FieldSchemaBuilder({
         </div>
         {definition.groups.length === 0 ? (
           <div className="p-4 text-[13px] text-[var(--text-secondary)]">
-            <p>No Profile sections yet.</p>
-            {mode === 'platform' && <Button type="button" size="sm" className="mt-3 rounded-[2px]" onClick={createSection}>Add first section</Button>}
+            <p>No {schemaLabel.toLocaleLowerCase()} sections yet.</p>
+            {mode === 'definition' && <Button type="button" size="sm" className="mt-3 rounded-[2px]" onClick={createSection}>Add first section</Button>}
           </div>
         ) : (
           <ol className="p-2">
@@ -102,7 +106,7 @@ export function FieldSchemaBuilder({
                 group={group}
                 selection={selection}
                 onSelect={setSelection}
-                onAddField={mode === 'platform' ? createFieldIn : undefined}
+                onAddField={mode === 'definition' ? createFieldIn : undefined}
               />
             ))}
           </ol>
@@ -120,7 +124,7 @@ export function FieldSchemaBuilder({
           {definition.groups.map((group) => (
             <PreviewGroup key={group.key} group={group} selection={selection} onSelect={setSelection} />
           ))}
-          {definition.groups.length === 0 && <div className="grid min-h-52 place-items-center border border-dashed border-[var(--border-strong)] text-sm text-[var(--text-secondary)]">Add a section to start the Profile form.</div>}
+          {definition.groups.length === 0 && <div className="grid min-h-52 place-items-center border border-dashed border-[var(--border-strong)] text-sm text-[var(--text-secondary)]">Add a section to start this {schemaLabel.toLocaleLowerCase()}.</div>}
         </div>
       </section>
 
@@ -129,15 +133,15 @@ export function FieldSchemaBuilder({
           <FieldInspector
             field={selectedField}
             allFields={allFields}
-            identityLocked={mode === 'network'}
+            identityLocked={mode === 'override'}
             onChange={(field) => onChange(updateField(definition, selectedField.key, () => field))}
           />
         ) : selectedGroup ? (
           <GroupInspector
             group={selectedGroup}
-            identityLocked={mode === 'network'}
+            identityLocked={mode === 'override'}
             onChange={(group) => onChange(updateGroup(definition, selectedGroup.key, () => group))}
-            onAddGroup={mode === 'platform' ? () => {
+            onAddGroup={mode === 'definition' ? () => {
               const result = addChildGroup(definition, selectedGroup.key);
               onChange(result.schema);
               setSelection({ kind: 'group', key: result.groupKey });
@@ -146,7 +150,7 @@ export function FieldSchemaBuilder({
         ) : (
           <div className="p-5 text-sm text-[var(--text-secondary)]">Select a section or field to view its settings.</div>
         )}
-        {selection && mode === 'platform' && (
+        {selection && mode === 'definition' && (
           <div className="flex items-center gap-1 border-t border-[var(--border)] p-3">
             <IconButton label="Move up" onClick={() => onChange(moveSelection(definition, selection, -1))}><ChevronUp /></IconButton>
             <IconButton label="Move down" onClick={() => onChange(moveSelection(definition, selection, 1))}><ChevronDown /></IconButton>
@@ -219,11 +223,11 @@ function PreviewGroup({ group, selection, onSelect }: { group: FieldGroupDefinit
 
 function GroupInspector({ group, identityLocked, onChange, onAddGroup }: { group: FieldGroupDefinition; identityLocked: boolean; onChange: (group: FieldGroupDefinition) => void; onAddGroup?: () => void }) {
   if (identityLocked) {
-    return <div><InspectorHeader title={group.label} detail="Platform definition" /><div className="p-4 text-[13px] leading-6 text-[var(--text-secondary)]">Sections and steps are managed by the Platform. Select a field to set Network wording, display, input, suggestion, or condition overrides.</div></div>;
+    return <div><InspectorHeader title={group.label} detail="Base definition" /><div className="p-4 text-[13px] leading-6 text-[var(--text-secondary)]">Sections and steps come from the base definition. Select a field to set wording, display, input, suggestion, or condition overrides.</div></div>;
   }
   return (
     <div>
-      <InspectorHeader title="Section settings" detail={identityLocked ? 'Network override' : 'Platform definition'} />
+      <InspectorHeader title="Section settings" detail={identityLocked ? 'Override' : 'Definition'} />
       <div className="space-y-4 p-4">
         <Control label="Section label" htmlFor="group-label"><Input id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value })} /></Control>
         <Control label="Description" htmlFor="group-description"><textarea id="group-description" className={controlClass} rows={3} maxLength={1000} value={group.description} onChange={(event) => onChange({ ...group, description: event.target.value })} /></Control>
@@ -239,7 +243,7 @@ function FieldInspector({ field, allFields, identityLocked, onChange }: { field:
   const [tab, setTab] = useState<InspectorTab>('general');
   return (
     <div>
-      <InspectorHeader title={field.general.label || 'Untitled field'} detail={identityLocked ? 'Network override' : 'Field settings'} />
+      <InspectorHeader title={field.general.label || 'Untitled field'} detail={identityLocked ? 'Override' : 'Field settings'} />
       <SettingsTabs selected={tab} onSelect={setTab} />
       <div id={`field-tabpanel-${tab}`} role="tabpanel" aria-labelledby={`field-tab-${tab}`} className="p-4">
         {tab === 'general' && <GeneralSettings field={field} identityLocked={identityLocked} onChange={onChange} />}
@@ -256,12 +260,12 @@ function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefi
   const supportsPlaceholder = !['checkbox', 'toggle', 'file', 'hidden'].includes(field.field_type);
   return <div className="space-y-4">
     <Control label="Field label" htmlFor="field-label"><Input id="field-label" value={field.general.label} maxLength={160} onChange={(event) => onChange({ ...field, general: { ...field.general, label: event.target.value } })} /></Control>
-    <Control label="Field type" htmlFor="field-type" hint={identityLocked ? 'Defined by the Platform so stored values remain compatible.' : undefined}>
+    <Control label="Field type" htmlFor="field-type" hint={identityLocked ? 'Defined by the base schema so stored values remain compatible.' : undefined}>
       <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => { const fieldType = event.target.value as FieldDefinition['field_type']; onChange({ ...field, field_type: fieldType, value_kind: storageKindForFieldType(fieldType) }); }}>
         {fieldTypes.map((type) => <option key={type} value={type}>{humanize(type)}</option>)}
       </select>
     </Control>
-    <Control label="Render type" htmlFor="render-type"><Input id="render-type" value={field.general.render_type} maxLength={80} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value } })} /></Control>
+    <Control label="Render type" htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{fieldRenderTypes.map((renderType) => <option key={renderType} value={renderType}>{humanize(renderType)}</option>)}</select></Control>
     <Control label="Description" htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={3} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control>
     {supportsPlaceholder && <Control label="Placeholder" htmlFor="field-placeholder"><Input id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
   </div>;
@@ -339,7 +343,7 @@ function RuleEditor({ rule, fields, onChange, onRemove }: { rule: FieldCondition
 }
 
 function ImpactEditor({ impact, onChange, onRemove }: { impact: FieldCondition['impacts'][number]; onChange: (impact: FieldCondition['impacts'][number]) => void; onRemove?: () => void }) {
-  return <div className="grid gap-2 border border-[var(--border)] bg-white p-2"><select aria-label="Setting to change" className={controlClass} value={impact.setting} onChange={(event) => onChange({ ...impact, setting: event.target.value as FieldSettingPath })}>{fieldSettingPaths.map((setting) => <option key={setting} value={setting}>{humanize(setting.replace('.', ' '))}</option>)}</select><Input aria-label="Setting value" value={String(impact.value ?? '')} onChange={(event) => onChange({ ...impact, value: parseImpactValue(event.target.value) })} />{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-red-700" onClick={onRemove}>Remove action</button>}</div>;
+  return <div className="grid gap-2 border border-[var(--border)] bg-white p-2"><select aria-label="Setting to change" className={controlClass} value={impact.setting} onChange={(event) => onChange(defaultImpact(event.target.value as FieldSettingPath))}>{fieldSettingPaths.map((setting) => <option key={setting} value={setting}>{humanize(setting.replace('.', ' '))}</option>)}</select><Input aria-label="Setting value" value={String(impact.value ?? '')} onChange={(event) => onChange(impactWithValue(impact, event.target.value))} />{onRemove && <button type="button" className="min-h-9 justify-self-start text-xs text-red-700" onClick={onRemove}>Remove action</button>}</div>;
 }
 
 function ValueSourceEditor({ value, onChange, compact = false }: { value: FieldSource; onChange: (source: FieldSource) => void; compact?: boolean }) {
@@ -410,6 +414,60 @@ function previewLabel(field: FieldDefinition): string {
 
 function humanize(value: string): string {
   return value.replaceAll('_', ' ').replace(/\b\w/gu, (character) => character.toUpperCase());
+}
+
+function defaultImpact(setting: FieldSettingPath): FieldConditionImpact {
+  switch (setting) {
+    case 'general.label': return { setting, value: '' };
+    case 'general.render_type': return { setting, value: 'text_input' };
+    case 'general.description': return { setting, value: '' };
+    case 'general.placeholder': return { setting, value: '' };
+    case 'general.description_placement': return { setting, value: 'after' };
+    case 'general.size': return { setting, value: 'medium' };
+    case 'general.label_visibility': return { setting, value: 'visible' };
+    case 'general.width': return { setting, value: 12 };
+    case 'general.break_before': return { setting, value: false };
+    case 'input.required': return { setting, value: false };
+    case 'input.mask': return { setting, value: '' };
+    case 'input.read_only': return { setting, value: false };
+    case 'input.password': return { setting, value: false };
+    case 'input.edit_lock': return { setting, value: 'none' };
+    case 'input.edit_lock_seconds': return { setting, value: null };
+    case 'input.redact': return { setting, value: false };
+    case 'input.moderation': return { setting, value: false };
+    case 'input.remove_field': return { setting, value: false };
+    case 'display.visible': return { setting, value: true };
+    case 'display.value': return { setting, value: '' };
+  }
+}
+
+function impactWithValue(impact: FieldConditionImpact, rawValue: string): FieldConditionImpact {
+  switch (impact.setting) {
+    case 'general.label': return { setting: impact.setting, value: rawValue };
+    case 'general.render_type': return { setting: impact.setting, value: fieldRenderTypes.find((value) => value === rawValue) ?? impact.value };
+    case 'general.description': return { setting: impact.setting, value: rawValue };
+    case 'general.placeholder': return { setting: impact.setting, value: rawValue };
+    case 'general.description_placement': return { setting: impact.setting, value: (['before', 'after'] as const).find((value) => value === rawValue) ?? impact.value };
+    case 'general.size': return { setting: impact.setting, value: (['small', 'medium', 'large'] as const).find((value) => value === rawValue) ?? impact.value };
+    case 'general.label_visibility': return { setting: impact.setting, value: (['visible', 'hidden'] as const).find((value) => value === rawValue) ?? impact.value };
+    case 'general.width': return { setting: impact.setting, value: ([3, 4, 6, 8, 9, 12] as const).find((value) => value === Number(rawValue)) ?? impact.value };
+    case 'general.break_before': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'input.required': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'input.mask': return { setting: impact.setting, value: rawValue };
+    case 'input.read_only': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'input.password': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'input.edit_lock': return { setting: impact.setting, value: (['none', 'after_first_save', 'timed'] as const).find((value) => value === rawValue) ?? impact.value };
+    case 'input.edit_lock_seconds': {
+      if (rawValue.trim() === '') return { setting: impact.setting, value: null };
+      const seconds = Number(rawValue);
+      return { setting: impact.setting, value: Number.isFinite(seconds) ? seconds : impact.value };
+    }
+    case 'input.redact': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'input.moderation': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'input.remove_field': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'display.visible': return { setting: impact.setting, value: rawValue === 'true' };
+    case 'display.value': return { setting: impact.setting, value: parseImpactValue(rawValue) };
+  }
 }
 
 function parseImpactValue(value: string): FieldValue {

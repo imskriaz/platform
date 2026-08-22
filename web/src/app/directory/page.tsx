@@ -2,21 +2,16 @@
 
 import { useState } from 'react';
 import { ApiError, useUsers } from '@alumnicommons/api-client';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  RemoteDataContainer,
-} from '@alumnicommons/ui';
+import { Button, RemoteDataContainer } from '@alumnicommons/ui';
 import { LoginRedirect } from '@/components/LoginRedirect';
 import { PublicPageChrome } from '@/components/PublicSiteChrome';
+import { useSiteTheme } from '@/themes/useSiteTheme';
 
 export default function DirectoryPage() {
   const [offset, setOffset] = useState(0);
   const limit = 30;
   const users = useUsers({ limit, offset });
+  const theme = useSiteTheme();
 
   if (users.error instanceof ApiError && users.error.status === 401) {
     return <LoginRedirect next="/directory" />;
@@ -24,11 +19,7 @@ export default function DirectoryPage() {
 
   return (
     <PublicPageChrome activePath="/directory">
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <h1 className="text-3xl font-bold text-slate-950">Users</h1>
-      <p className="mt-1 text-sm text-slate-500">Active users in this network.</p>
-
-      <div className="mt-6">
+    <theme.Page title="Users" description="Active users in this Network.">
         <RemoteDataContainer
           data={users.data}
           emptyDescription="Users will appear after they join this network."
@@ -40,37 +31,27 @@ export default function DirectoryPage() {
         >
           {(page) => (
             <>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <theme.Collection>
                 {page.items.map((user) => (
-                  <Card key={user.id} className="border-slate-200">
-                    <CardHeader>
-                      <CardTitle>{user.display_name}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-slate-600">{user.role}</p>
-                      <p className="mt-2 text-xs text-slate-400">@{user.member_slug}</p>
-                    </CardContent>
-                  </Card>
+                  <theme.Card
+                    key={user.id}
+                    title={user.display_name}
+                    description={user.role}
+                    metadata={`@${user.member_slug}`}
+                  />
                 ))}
-              </div>
-              <nav
-                aria-label="User directory pagination"
-                className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-sm text-slate-600"
-              >
-                <span className="mr-1">
-                  {page.page.offset + 1}–
-                  {Math.min(page.page.offset + page.page.limit, page.page.total)} of{' '}
-                  {page.page.total}
-                </span>
-                <Button
+              </theme.Collection>
+              <theme.Pagination
+                label={`${page.page.offset + 1}–${Math.min(page.page.offset + page.page.limit, page.page.total)} of ${page.page.total}`}
+                previous={<Button
                   disabled={page.page.offset === 0 || users.isFetching}
                   type="button"
                   variant="outline"
                   onClick={() => setOffset(Math.max(0, offset - limit))}
                 >
                   Previous
-                </Button>
-                <Button
+                </Button>}
+                next={<Button
                   disabled={
                     page.page.offset + page.page.limit >= page.page.total || users.isFetching
                   }
@@ -79,13 +60,12 @@ export default function DirectoryPage() {
                   onClick={() => setOffset(offset + limit)}
                 >
                   Next
-                </Button>
-              </nav>
+                </Button>}
+              />
             </>
           )}
         </RemoteDataContainer>
-      </div>
-    </main>
+    </theme.Page>
     </PublicPageChrome>
   );
 }

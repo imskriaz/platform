@@ -11,8 +11,10 @@ test('requires one canonical root Platform URL', () => {
 
 test('readiness requires the configured URL to resolve to an active root Site', async () => {
   const ready = await applicationReady({
-    query: async (_sql: string, values: readonly unknown[]) => {
+    query: async (sql: string, values: readonly unknown[]) => {
       assert.deepEqual(values, ['http://alumnicommons.localhost:3000']);
+      assert.match(sql, /path_prefix='\/' AND is_primary/u);
+      assert.doesNotMatch(sql, /site_surface/u);
       return { rows: [{ valid: true }] } as never;
     },
   } as never, 'http://alumnicommons.localhost:3000');

@@ -9,7 +9,11 @@ test('creates a Network atomically with complete root Site configuration', async
 
   assert.match(source, /type CreateNetworkInput/);
   assert.match(source, /root_site: initialSiteConfiguration/);
+  assert.match(source, /Network phone number/);
+  assert.match(source, /value=\{networkInput\.phone\}/);
   assert.match(source, /value=\{networkInput\.root_site\}/);
+  assert.match(source, /root_site: \{ \.\.\.current\.root_site, locale: event\.target\.value \}/);
+  assert.match(source, /root_site: \{ \.\.\.current\.root_site, timezone: event\.target\.value \}/);
   assert.match(source, /Both are created together/);
   assert.match(source, /root Site.*cannot be deleted/is);
 });
@@ -22,6 +26,8 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.match(source, /useDeletePlatformSite\(\)/);
   assert.match(source, /<SiteConfigurationFields/);
   assert.match(source, /url_aliases: site\.url_aliases/);
+  assert.match(source, /locale: network\?\.default_locale/);
+  assert.match(source, /timezone: network\?\.default_timezone/);
   assert.match(source, /Root Site protected/);
   assert.match(source, /root Site, so this Site cannot be deleted/);
   assert.match(source, /disabled=\{updateSite\.isPending \|\| editingSite\.primary\}/);

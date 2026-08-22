@@ -14,6 +14,8 @@ One-time-code authentication uses a generic `otp` challenge, while password auth
 
 Because unrelated Site domains cannot share cookies, a target Site creates signed state and a PKCE verifier locally, the authenticated source Site confirms destination access and issues a target-scoped authorization code through `otp`, and the target consumes it once before minting its own cookie session. Every visible step remains on a participating Site `/login` route; the Platform URL is not part of login. The flow never moves an existing session token between domains.
 
+Each Site has an explicit access setting. A `public` Site permits its ordinary pages and public API resources without a session, while resource-specific rules such as the user directory still apply. A `private` Site requires a valid Site-bound session before any ordinary page or public resource is served. An unauthenticated browser receives a host-local `303` to `/login` with a safe return path; an unauthenticated API client receives the structured `401 authentication_required` contract. Administration paths keep their separate fail-closed ordinary-404 behavior. Access is never inferred from the Site domain, name, Network, presentation type, or root identity.
+
 ## Profile definition foundation
 
 Platform and Network Profile field-definition administration is implemented through the shared OpenAPI contract. Platform owns field identity, value type, grouping, steps, and defaults; a Network stores only sparse display, input, source, visibility, and condition overrides. The runtime-neutral field engine validates the bounded nested definition and evaluates the same condition operators and setting impacts for future render and access consumers.

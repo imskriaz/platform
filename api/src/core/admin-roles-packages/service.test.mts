@@ -7,7 +7,7 @@ import type { AdminRequestContext, AdminRoleRepository, AdminScope, PackageCatal
 import type { CreateAdminRoleInput } from '@alumnicommons/api-client';
 
 const scope: AdminScope = { scopeType: 'site', networkId: '1', siteId: '2' };
-const context: AdminRequestContext = { tenant: { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website', origin: 'http://example.test', path_prefix: '/' }, actor: { userId: '10', networkId: '1', siteAdmin: true } };
+const context: AdminRequestContext = { tenant: { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website', access_mode: 'public', origin: 'http://example.test', path_prefix: '/' }, actor: { userId: '10', networkId: '1', siteAdmin: true } };
 
 class MemoryRoleRepository implements AdminRoleRepository {
   rows: StoredRoleDefinitionRow[] = [

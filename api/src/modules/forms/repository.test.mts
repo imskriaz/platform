@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { PoolClient, QueryResult } from 'pg';
+import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import { FormRevisionConflictError, FormSubmissionConflictError } from './errors.ts';
+import { PostgreSQLFormsRepository } from './repository.ts';
+import type {
+  FormsFieldSchemaStore,
+  FormsTransactionRunner,
+  NormalizedFormAnswer,
+} from './types.ts';
+
+const tenant: TenantContext = {
+  network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site',
+  site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website',
+  access_mode: 'public', origin: 'http://example.test', path_prefix: '/',
+};
+const timestamp = new Date('2026-08-22T00:00:00.000Z');
+const schema: FieldSchemaDefinition = {
+  context_key: 'form', schema_key: 'form-example', revision: 'A'.repeat(43), groups: [],
+};
+const formRow = {
+  id: '7', field_group_id: '70', name: 'Example', slug: 'example', status: 'published',
+  description: '', submit_label: 'Submit', confirmation_message: 'Received.',
+  submission_count: '0', schema_updated_at: timestamp, created_at: timestamp, updated_at: timestamp,
+};
+const answer: NormalizedFormAnswer = {
+  fieldId: '11', fieldKey: 'email', valueKind: 'text', valueText: 'member@example.test',
+  valueInteger: null, valueDecimal: null, valueBoolean: null,
+  valueTimestamp: null, valueJson: null,
+};
+const context = {
+  actor: {
+    userId: '101', platformAdmin: false, networkAdmin: false, siteAdmin: false,
+    networkMember: true,
+  },
+  transactionContext: { networkId: '3', siteId: '31', userId: '101' },
+};
+
+test('creates a draft with an empty core schema and bounded default metadata', async () => {
+  let groups: readonly unknown[] | undefined;
+  let metaWrites = 0;
+  const store = schemaStore();
+  store.create = async (_client, scope, _schemaKey, candidateGroups) => {
+    assert.deepEqual(scope, { networkId: '3', siteId: '31' });
+    groups = candidateGroups;
+    return { rootGroupId: '70', schema };
+  };
+  const client = clientWith(async (sql) => {
+    if (sql.includes('INSERT INTO form (')) return rows([{ id: '7' }]);
+    if (sql.includes('INSERT INTO form_meta')) {
+      metaWrites += 1;
+      return rows([]);
+    }
+    if (sql.includes('FROM form')) return rows([{ ...formRow, status: 'draft' }]);
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(store, runner(client));
+  const created = await repository.create(tenant, context, { name: 'Example', slug: 'example' });
+  assert.deepEqual(groups, []);
+  assert.equal(metaWrites, 3);
+  assert.equal(created.status, 'draft');
+});
+
+test('applies identical bounded status and escaped search filters to count and list queries', async () => {
+  const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
+  const client = clientWith(async (sql, values) => {
+    calls.push({ sql, values });
+    if (sql.includes('COUNT(*)::TEXT AS total')) return rows([{ total: '1' }]);
+    if (sql.includes('FROM form')) return rows([formRow]);
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  const page = await repository.list(tenant, context, {
+    status: 'published', search: 'Event_100%', limit: 20, offset: 40,
+  });
+  assert.equal(page.page.total, 1);
+  assert.equal(page.items[0]?.revision.length, 43);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0]?.values, ['3', '31', 'published', '%Event\\_100\\%%']);
+  assert.deepEqual(calls[1]?.values, ['3', '31', 'published', '%Event\\_100\\%%', 20, 40]);
+  assert.match(calls[1]?.sql ?? '', /ORDER BY form\.id DESC/u);
+});
+
+test('stores one or more answers atomically with Site-bounded queries', async () => {
+  const queries: string[] = [];
+  let insertCount = 0;
+  const client = clientWith(async (sql) => {
+    queries.push(sql);
+    if (sql.includes('JOIN fields AS field')) return rows([]);
+    if (sql.includes('FROM form')) return rows([formRow]);
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    if (sql.includes('INSERT INTO form_data')) {
+      insertCount += 1;
+      return rows([{ submitted_at: timestamp }]);
+    }
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  let transactionCount = 0;
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client, () => { transactionCount += 1; }));
+  const published = await repository.getPublished(tenant, context, 'example');
+  queries.length = 0;
+  const receipt = await repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    published.revision, async () => undefined, () => [answer],
+  );
+  assert.equal(receipt.replayed, false);
+  assert.equal(insertCount, 1);
+  assert.equal(transactionCount, 2);
+  for (const sql of queries.filter((value) => value.includes('FROM form') || value.includes('form_data'))) {
+    if (sql.includes('INSERT INTO form_data')) {
+      assert.match(sql, /network_id, site_id/u);
+      assert.match(sql, /\$1::BIGINT, \$2::BIGINT/u);
+    } else {
+      assert.match(sql, /network_id = \$1::BIGINT/u);
+      assert.match(sql, /site_id = \$2::BIGINT/u);
+    }
+  }
+});
+
+test('returns an exact replay without inserting or emitting a second durable write', async () => {
+  let insertCount = 0;
+  const stored = storedAnswer('member@example.test');
+  const client = clientWith(async (sql) => {
+    if (sql.includes('JOIN fields AS field')) return rows([stored]);
+    if (sql.includes('FROM form')) return rows([formRow]);
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    if (sql.includes('INSERT INTO form_data')) {
+      insertCount += 1;
+      return rows([{ submitted_at: timestamp }]);
+    }
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  const published = await repository.getPublished(tenant, context, 'example');
+  const receipt = await repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    published.revision, async () => undefined, () => [answer],
+  );
+  assert.equal(receipt.replayed, true);
+  assert.equal(insertCount, 0);
+});
+
+test('rejects a different payload using the same idempotency key', async () => {
+  const client = clientWith(async (sql) => {
+    if (sql.includes('JOIN fields AS field')) return rows([storedAnswer('different@example.test')]);
+    if (sql.includes('FROM form')) return rows([formRow]);
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  const published = await repository.getPublished(tenant, context, 'example');
+  await assert.rejects(repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    published.revision, async () => undefined, () => [answer],
+  ), FormSubmissionConflictError);
+});
+
+test('rejects a stale Form revision before validating or inserting answers', async () => {
+  let prepared = false;
+  const client = clientWith(async (sql) => {
+    if (sql.includes('FROM form')) return rows([formRow]);
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  await assert.rejects(repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    'Z'.repeat(43), async () => undefined, () => { prepared = true; return [answer]; },
+  ), FormRevisionConflictError);
+  assert.equal(prepared, false);
+});
+
+function schemaStore(): FormsFieldSchemaStore {
+  return {
+    lockForRead: async () => undefined,
+    lockForWrite: async () => undefined,
+    create: async () => ({ rootGroupId: '70', schema }),
+    read: async () => schema,
+    replace: async () => schema,
+  };
+}
+
+function storedAnswer(value: string) {
+  return {
+    field_id: '11', field_key: 'email', submitted_by_user_id: '101', value_kind: 'text',
+    value_text: value, value_integer: null, value_decimal: null, value_boolean: null,
+    value_timestamp: null, value_json: null, submitted_at: timestamp,
+  };
+}
+
+function runner(client: PoolClient, onRun: () => void = () => undefined): FormsTransactionRunner {
+  return async (_transactionContext, operation) => {
+    onRun();
+    return operation(client);
+  };
+}
+
+function clientWith(query: (sql: string, values: readonly unknown[]) => Promise<QueryResult<never>>): PoolClient {
+  return { query: (sql: string, values: readonly unknown[] = []) => query(sql, values) } as unknown as PoolClient;
+}
+
+function rows<T extends object>(resultRows: T[]): QueryResult<never> {
+  return { rows: resultRows, rowCount: resultRows.length } as unknown as QueryResult<never>;
+}

@@ -11,6 +11,7 @@ These rules apply to every file and implementation in this repository.
 - Avoid unnecessary abstractions, dependencies, and duplication.
 - Implement behavior through generic, reusable core or module contracts. Do not add tenant-, Network-, Site-, user-, route-instance-, or one-off feature-specific branches, hard-coded exceptions, or case-specific implementations.
 - Keep runtime behavior data-driven where configuration or stored definitions already provide the authority. Concrete names and identifiers belong only in explicit fixtures, seeds, and focused tests, never as hidden production logic.
+- Product behavior that legitimately varies between installations or Sites must use a declared typed configuration authority and an explicit safe default. Do not infer configurable behavior from a Site name, domain, identifier, primary-root status, or another incidental fact. Security and integrity invariants remain enforced in code and are not mutable settings.
 - Comment only when explaining why or non-obvious logic.
 - Reuse existing project patterns and utilities.
 - Make the smallest change necessary and avoid unrelated refactoring.
@@ -48,7 +49,7 @@ These rules apply to every file and implementation in this repository.
 - Deliver complete production paths. Do not leave placeholders, fake success states, disconnected controls, dead code, commented-out code, speculative abstractions, or TODO-only implementations.
 - Keep responsibilities separated and names precise. Comments explain intent or risk; they do not restate the code.
 - Remove unused imports, variables, dependencies, routes, components, configuration, and generated artifacts before considering work complete.
-- Use one canonical concept name across PostgreSQL tables and columns, Go packages and types, HTTP resources, generated contracts, TypeScript, documentation, and UI labels. Do not introduce synonyms, translation wrappers, or renamed transport models for the same concept.
+- Use one canonical concept name across PostgreSQL tables and columns, Node.js modules and types, HTTP resources, generated contracts, TypeScript, documentation, and UI labels. Do not introduce synonyms, translation wrappers, or renamed transport models for the same concept.
 
 ## Parallel delivery
 
@@ -81,10 +82,10 @@ These rules apply to every file and implementation in this repository.
 
 ## Modular code structure
 
-- Organize backend application code into explicit `internal/core/...` and `internal/modules/...` layers. Core packages own durable primitives and modules compose them into product capabilities.
+- Keep API implementation, OpenAPI, migrations, seeds, and API-specific tests under root `/api`; keep the browser application under root `/web`; and place a future application client only under root `/app`. Organize backend application code into explicit `/api/src/core/...` and `/api/src/modules/...` layers. Core packages own durable primitives and modules compose them into product capabilities.
 - Tenancy, users, Profile, the field engine (`field_groups`, `fields`, `field_meta`), posts, taxonomy, assets, settings, and the package registry are core. Their repositories, services, handlers, validation, and types remain reusable and independently expandable.
 - `assets` is the sole metadata authority for Site Media and Files. Durable object bytes live only below the configured `ASSET_STORAGE_ROOT`; database rows store the Site scope, required global uploader, opaque object key, validated media type, byte size, checksum, accessibility text, and lifecycle state. Do not place object bytes in PostgreSQL, require Platform administrators to hold lower-scope membership merely to preserve uploader provenance, duplicate asset metadata in post or module tables, or create a parallel upload registry. Site administration manages both images and downloadable files through `/admin/media`; consumers reference the canonical asset content URL.
-- Roles and Profiles are core capabilities; forms are modules; themes are presentation packages; translations are language packages. Role code belongs under `internal/core/roles`; Profile code belongs under `internal/core/profile`, composes the shared field engine directly, and is never package-activated. A module may consume multiple core packages, but it must not redefine, wrap, fork, or privately duplicate a core contract.
+- Roles and Profiles are core capabilities; forms are modules; themes are presentation packages; translations are language packages. Role code belongs under `/api/src/core/roles`; Profile code belongs under `/api/src/core/profile`, composes the shared field engine directly, and is never package-activated. A module may consume multiple core packages, but it must not redefine, wrap, fork, or privately duplicate a core contract.
 - Product capabilities such as forms are code modules even when they share generic database primitives. Each module lives in its own clearly named package directory and owns its routes, service behavior, persistence adapter, validation, types, and tests.
 - Every module exposes one small registration entry point. Registration wires the module into the host application; it does not contain the module's implementation logic.
 - Split code by cohesive responsibility. Do not place an entire module, unrelated workflows, route handlers, persistence queries, validation, and transport types in one file.

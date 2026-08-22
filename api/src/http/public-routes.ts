@@ -23,6 +23,16 @@ import type { PublicPostServiceContract } from '../core/posts/service.ts';
 import { readPublicPostListQuery } from '../core/posts/validation.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import type { UserDirectoryService } from '../core/users/service.ts';
+import { InvalidFieldSubmissionError } from '@alumnicommons/field-engine';
+import {
+  FormNotFoundError,
+  FormRevisionConflictError,
+  FormSubmissionConflictError,
+  FormsForbiddenError,
+  FormsInactiveError,
+  InvalidFormInputError,
+  type FormsService,
+} from '../modules/forms/index.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import {
@@ -59,6 +69,7 @@ export type PublicRouteServices = {
   posts: PublicPostServiceContract;
   languages: Pick<ActiveLanguagesService, 'list'>;
   notifications: NotificationServiceContract;
+  forms: Pick<FormsService, 'getPublished' | 'submit'>;
 };
 
 export async function routePublicOperation(
@@ -69,11 +80,14 @@ export async function routePublicOperation(
   pathParameters: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   try {
+    const sitePrincipal = tenant.access_mode === 'private'
+      ? await authenticatedPrincipal(request, tenant, services.authentication)
+      : undefined;
     switch (operationId) {
       case 'listUsers':
-        return await listUsers(request, tenant, services);
+        return await listUsers(request, tenant, services, sitePrincipal);
       case 'listAccessibleNetworks':
-        return await listAccessibleNetworks(request, tenant, services);
+        return await listAccessibleNetworks(request, tenant, services, sitePrincipal);
       case 'listFieldGroups':
         return jsonResponse(await services.fields.list(tenant, readPageQuery(request, MAXIMUM_PAGE_SIZE)));
       case 'listPosts':
@@ -88,6 +102,28 @@ export async function routePublicOperation(
           principal,
           readNotificationListQuery(request),
         ));
+      }
+      case 'getPublishedForm': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        return jsonResponse(await services.forms.getPublished(
+          tenant,
+          formsActor(principal),
+          pathParameters.formSlug ?? '',
+        ));
+      }
+      case 'submitForm': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['revision', 'answers'], ['revision', 'answers'], 300_000);
+        const receipt = await services.forms.submit(
+          tenant,
+          formsActor(principal),
+          pathParameters.formSlug ?? '',
+          request.headers.get('idempotency-key'),
+          body,
+        );
+        return jsonResponse(receipt, receipt.replayed ? 200 : 201);
       }
       case 'updateNotificationState': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -122,6 +158,21 @@ export async function routePublicOperation(
     if (error instanceof AuthenticationRequiredError) {
       return apiError(401, 'authentication_required', 'Sign in to continue.');
     }
+    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError) {
+      return apiError(404, 'form_not_found', 'This form is not available.');
+    }
+    if (error instanceof FormsForbiddenError) {
+      return apiError(403, 'form_access_required', 'You do not have access to this form.');
+    }
+    if (error instanceof FormRevisionConflictError || error instanceof FormSubmissionConflictError) {
+      return apiError(409, 'form_changed', 'This form changed. Refresh and try again.');
+    }
+    if (error instanceof InvalidFieldSubmissionError) {
+      return apiError(422, 'form_answers_invalid', 'Check the highlighted answers and try again.');
+    }
+    if (error instanceof InvalidFormInputError) {
+      return apiError(400, 'invalid_request', 'Check the request and try again.');
+    }
     if (error instanceof NotificationNotFoundError) {
       return apiError(404, 'notification_not_found', 'This notification is no longer available.');
     }
@@ -131,6 +182,16 @@ export async function routePublicOperation(
     console.error(`Public API operation ${operationId} failed.`, error);
     return unavailable(operationId);
   }
+}
+
+function formsActor(principal: AuthUser) {
+  return {
+    userId: principal.id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'administrator',
+    siteAdmin: false,
+    networkMember: principal.network_member,
+  };
 }
 
 function readNotificationListQuery(request: Request) {
@@ -146,8 +207,9 @@ async function listUsers(
   request: Request,
   tenant: TenantContext,
   services: PublicRouteServices,
+  sitePrincipal?: AuthUser,
 ): Promise<Response> {
-  const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
   if (!await directoryAllowed(principal, tenant, services.authorization)) {
     return apiError(403, 'capability_required', 'You do not have access to this feature.');
   }
@@ -161,8 +223,9 @@ async function listAccessibleNetworks(
   request: Request,
   tenant: TenantContext,
   services: PublicRouteServices,
+  sitePrincipal?: AuthUser,
 ): Promise<Response> {
-  const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
   return jsonResponse(await services.networks.list(tenant, {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
@@ -202,6 +265,9 @@ function unavailable(operationId: string): Response {
     case 'updateNotificationState':
     case 'markAllNotificationsRead':
       return apiError(503, 'notifications_unavailable', 'Notifications are temporarily unavailable.');
+    case 'getPublishedForm':
+    case 'submitForm':
+      return apiError(503, 'forms_unavailable', 'Forms are temporarily unavailable.');
     default:
       return apiError(503, 'service_unavailable', 'The service is temporarily unavailable.');
   }

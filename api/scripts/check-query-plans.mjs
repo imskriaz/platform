@@ -5,14 +5,34 @@ if (!connectionString) throw new Error('DATABASE_URL is required.');
 
 const checks = [
   {
-    name: 'tenant resolution',
+    name: 'canonical tenant resolution',
     sql: `SELECT url,origin,path_prefix,network_id,site_id FROM active_site_resolution WHERE origin=$1 ORDER BY LENGTH(path_prefix) DESC LIMIT 16`,
-    values: ['http://alumnicommons.localhost:3000'],
+    values: ['https://new.alumnicommons.com'],
+  },
+  {
+    name: 'local alias tenant resolution',
+    sql: `SELECT url,origin,path_prefix,network_id,site_id FROM active_site_resolution WHERE origin=$1 ORDER BY LENGTH(path_prefix) DESC LIMIT 16`,
+    values: ['http://localhost:3000'],
   },
   {
     name: 'published post list',
     sql: `SELECT id FROM post WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND status='published' ORDER BY COALESCE(published_at,created_at) DESC,id DESC LIMIT 50`,
     values: ['3', '31'],
+  },
+  {
+    name: 'Site Form list',
+    sql: `SELECT id,name,slug,status FROM form WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT ORDER BY id DESC LIMIT 100`,
+    values: ['3', '31'],
+  },
+  {
+    name: 'published Form lookup',
+    sql: `SELECT id,field_group_id FROM form WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND slug=$3 AND status='published' LIMIT 1`,
+    values: ['3', '31', 'member-feedback'],
+  },
+  {
+    name: 'Form submission list',
+    sql: `SELECT submission_key,MIN(submitted_at),COUNT(*) FROM form_data WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND form_id=$3::BIGINT GROUP BY submission_key,submitted_by_user_id ORDER BY MIN(submitted_at) DESC,submission_key DESC LIMIT 100`,
+    values: ['3', '31', '1'],
   },
   {
     name: 'Network membership list',

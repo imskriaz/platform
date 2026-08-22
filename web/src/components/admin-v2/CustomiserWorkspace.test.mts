@@ -15,3 +15,11 @@ test('provides accessible desktop, tablet, and mobile preview controls', async (
   assert.match(source, /max-w-\[768px\]/);
   assert.match(source, /max-w-\[390px\]/);
 });
+
+test('preserves settings that the Customiser does not edit', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /phone: settings\.phone/);
+  assert.match(source, /surface: settings\.surface/);
+  assert.match(source, /access_mode: settings\.access_mode/);
+});

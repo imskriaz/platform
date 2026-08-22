@@ -1,0 +1,205 @@
+import type {
+  FieldGroupDefinition,
+  FieldSchemaDefinition,
+  FieldValueKind,
+} from '@alumnicommons/field-engine';
+import type { PoolClient } from 'pg';
+import type { TransactionContext } from '../../database/pool.ts';
+import type { TenantContext } from '../../core/tenancy/resolver.ts';
+
+export const formStatuses = ['draft', 'published', 'archived'] as const;
+export type FormStatus = (typeof formStatuses)[number];
+
+export type FormsActor = {
+  userId: string;
+  platformAdmin: boolean;
+  networkAdmin: boolean;
+  siteAdmin: boolean;
+  networkMember: boolean;
+};
+
+export type FormSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  status: FormStatus;
+  submission_count: number;
+  created_at: string;
+  updated_at: string;
+  revision: string;
+};
+
+export type FormDefinition = FormSummary & {
+  description: string;
+  submit_label: string;
+  confirmation_message: string;
+  schema: FieldSchemaDefinition;
+};
+
+export type FormPage = {
+  items: FormSummary[];
+  page: { limit: number; offset: number; total: number };
+};
+
+export type CreateFormInput = {
+  name: string;
+  slug: string;
+};
+
+export type UpdateFormInput = CreateFormInput & {
+  status: FormStatus;
+  description: string;
+  submit_label: string;
+  confirmation_message: string;
+  schema: FieldSchemaDefinition;
+  revision: string;
+};
+
+export type FormAnswerInput = {
+  field_key: string;
+  value: unknown;
+};
+
+export type SubmitFormInput = {
+  revision: string;
+  answers: FormAnswerInput[];
+};
+
+export type NormalizedFormAnswer = {
+  fieldId: string;
+  fieldKey: string;
+  valueKind: FieldValueKind;
+  valueText: string | null;
+  valueInteger: string | null;
+  valueDecimal: string | null;
+  valueBoolean: boolean | null;
+  valueTimestamp: string | null;
+  valueJson: unknown | null;
+};
+
+export type FormSubmissionReceipt = {
+  form_id: string;
+  submission_key: string;
+  submitted_at: string;
+  replayed: boolean;
+};
+
+export type FormSubmissionSummary = {
+  submission_key: string;
+  submitted_by_user_id: string | null;
+  submitted_at: string;
+  answer_count: number;
+};
+
+export type FormSubmissionPage = {
+  items: FormSubmissionSummary[];
+  page: { limit: number; offset: number; total: number };
+};
+
+export type FormsPageInput = { limit: number; offset: number };
+export type FormsListInput = FormsPageInput & { status?: FormStatus; search?: string };
+
+export type FormsRequestContext = {
+  transactionContext: TransactionContext;
+  actor?: FormsActor;
+};
+
+export interface FormsFieldSchemaStore {
+  lockForRead(client: PoolClient, rootGroupId: string): Promise<void>;
+  lockForWrite(client: PoolClient, rootGroupId: string): Promise<void>;
+  create(
+    client: PoolClient,
+    scope: { networkId: string; siteId: string },
+    schemaKey: string,
+    groups: readonly FieldGroupDefinition[],
+  ): Promise<{ rootGroupId: string; schema: FieldSchemaDefinition }>;
+  read(client: PoolClient, rootGroupId: string): Promise<FieldSchemaDefinition>;
+  replace(
+    client: PoolClient,
+    rootGroupId: string,
+    groups: readonly FieldGroupDefinition[],
+  ): Promise<FieldSchemaDefinition>;
+}
+
+export interface FormsFieldValueValidator {
+  assertSupported(schema: FieldSchemaDefinition): void;
+  validate(
+    schema: FieldSchemaDefinition,
+    answers: readonly FormAnswerInput[],
+  ): readonly NormalizedFormAnswer[];
+}
+
+export interface FormsActivationGate {
+  assertActive(tenant: TenantContext, client?: PoolClient): Promise<void>;
+}
+
+export type FormsCapability = 'forms.definitions' | 'forms.submissions';
+export type FormsCapabilityAction = 'view' | 'create' | 'edit' | 'publish' | 'archive';
+
+export interface FormsAuthorizer {
+  allowed(
+    actor: FormsActor,
+    scope: { scopeType: 'site'; networkId: string; siteId: string },
+    capability: FormsCapability,
+    action: FormsCapabilityAction,
+    transactionContext: TransactionContext,
+  ): Promise<boolean>;
+}
+
+export interface FormsHooks {
+  submissionCreated(event: {
+    tenant: TenantContext;
+    formId: string;
+    submissionKey: string;
+    submittedByUserId: string | null;
+  }): Promise<void>;
+}
+
+export interface FormsRepositoryContract {
+  list(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    input: FormsListInput,
+  ): Promise<FormPage>;
+  get(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+  ): Promise<FormDefinition>;
+  getPublished(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    slug: string,
+  ): Promise<FormDefinition>;
+  create(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    input: CreateFormInput,
+  ): Promise<FormDefinition>;
+  replace(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    input: UpdateFormInput,
+  ): Promise<FormDefinition>;
+  submit(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    slug: string,
+    submissionKey: string,
+    revision: string,
+    assertActive: (client: PoolClient) => Promise<void>,
+    prepare: (schema: FieldSchemaDefinition) => readonly NormalizedFormAnswer[],
+  ): Promise<FormSubmissionReceipt>;
+  listSubmissions(
+    tenant: TenantContext,
+    context: FormsRequestContext,
+    formId: string,
+    page: FormsPageInput,
+  ): Promise<FormSubmissionPage>;
+}
+
+export type FormsTransactionRunner = <T>(
+  context: TransactionContext,
+  operation: (client: PoolClient) => Promise<T>,
+) => Promise<T>;

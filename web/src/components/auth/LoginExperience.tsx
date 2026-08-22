@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { OtpCodeInput } from './OtpCodeInput';
+import { useSiteTheme } from '@/themes/useSiteTheme';
 
 type IdentityType = 'phone' | 'email';
 type SignInMode = 'otp' | 'password';
@@ -382,29 +383,11 @@ export function LoginErrorState({ siteName, error, onRetry, onRestart }: {
 }
 
 function LoginFrame({ siteName, children }: { siteName: string; children: ReactNode }) {
+  const theme = useSiteTheme();
   return (
-    <main className="grid min-h-screen bg-white lg:grid-cols-2">
-      <section className="relative hidden min-h-screen bg-neutral-300 lg:block" aria-label={`${siteName} sign-in background`}>
-        <div className="absolute bottom-10 left-10 flex items-center gap-3 text-slate-700">
-          <span className="grid size-10 place-items-center rounded-md bg-slate-800 font-semibold text-white" aria-hidden="true">
-            {siteInitial(siteName)}
-          </span>
-          <span className="text-sm font-semibold">{siteName}</span>
-        </div>
-      </section>
-
-      <section className="flex min-h-screen items-start justify-center px-5 py-9 sm:px-10 sm:py-12 lg:items-center lg:px-12 lg:py-10">
-        <div className="w-full max-w-[400px]">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="grid size-10 place-items-center rounded-md bg-slate-800 font-semibold text-white" aria-hidden="true">
-              {siteInitial(siteName)}
-            </span>
-            <span className="font-semibold text-slate-950">{siteName}</span>
-          </div>
-          {children}
-        </div>
-      </section>
-    </main>
+    <theme.Root>
+      <theme.Auth siteName={siteName}>{children}</theme.Auth>
+    </theme.Root>
   );
 }
 
@@ -435,8 +418,4 @@ function authErrorMessage(
   return action === 'verify'
     ? 'We couldn’t verify that code. Please try again.'
     : 'We couldn’t complete sign-in right now. Please try again.';
-}
-
-function siteInitial(siteName: string): string {
-  return siteName.trim().charAt(0).toUpperCase() || 'A';
 }

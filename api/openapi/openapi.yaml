@@ -270,6 +270,163 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /forms/{formSlug}:
+    get:
+      operationId: getPublishedForm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: formSlug
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/FormSlug'}
+      responses:
+        '200':
+          description: Published Form definition for the resolved Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDefinition'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /forms/{formSlug}/submissions:
+    post:
+      operationId: submitForm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: formSlug
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/FormSlug'}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubmitForm'}
+      responses:
+        '201':
+          description: Form submission accepted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormSubmissionReceipt'}
+        '200':
+          description: Exact retry of an accepted Form submission.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormSubmissionReceipt'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms:
+    get:
+      operationId: listAdminForms
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/FormStatus'}
+        - {$ref: '#/components/parameters/Search'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Bounded Forms visible at the current Site administration scope.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createAdminForm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateForm'}
+      responses:
+        '201':
+          description: Draft Form created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDefinition'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}:
+    get:
+      operationId: getAdminForm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+      responses:
+        '200':
+          description: Editable Form definition.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDefinition'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateAdminForm
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateForm'}
+      responses:
+        '200':
+          description: Updated Form definition.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormDefinition'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/forms/{formId}/submissions:
+    get:
+      operationId: listAdminFormSubmissions
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FormId'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Bounded immutable submission summaries for one Form.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormSubmissionPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/posts:
     get:
       operationId: listAdminPosts
@@ -1627,6 +1784,11 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+    FormId:
+      name: formId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
     PackageScopeType:
       name: scope_type
       in: query
@@ -1654,7 +1816,7 @@ components:
             message: {type: string}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, surface]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, surface, access_mode, theme_key]
       properties:
         network_id: {type: string}
         network_name: {type: string}
@@ -1665,6 +1827,8 @@ components:
         url: {type: string, format: uri, maxLength: 2300}
         scope: {type: string}
         surface: {type: string, enum: [member, website]}
+        access_mode: {type: string, enum: [public, private]}
+        theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
     AuthUser:
       type: object
       required: [id, email, display_name, platform_admin, network_member]
@@ -1875,13 +2039,16 @@ components:
         query: {$ref: '#/components/schemas/ProfileFieldQuery'}
         delegate_field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
         value: {$ref: '#/components/schemas/ProfileFieldValue'}
+    ProfileFieldRenderType:
+      type: string
+      enum: [text_input, textarea, email_input, phone_input, url_input, password_input, number_input, date_picker, datetime_picker, select, radio_group, checkbox_group, toggle, file_upload, hidden]
     ProfileFieldGeneralSettings:
       type: object
       additionalProperties: false
       required: [label, render_type, description, placeholder, description_placement, size, label_visibility, width, break_before]
       properties:
         label: {type: string, minLength: 1, maxLength: 160}
-        render_type: {type: string, minLength: 1, maxLength: 80}
+        render_type: {$ref: '#/components/schemas/ProfileFieldRenderType'}
         description: {type: string, maxLength: 4000}
         placeholder: {type: string, maxLength: 500}
         description_placement: {type: string, enum: [before, after]}
@@ -1895,7 +2062,7 @@ components:
       minProperties: 1
       properties:
         label: {type: string, minLength: 1, maxLength: 160}
-        render_type: {type: string, minLength: 1, maxLength: 80}
+        render_type: {$ref: '#/components/schemas/ProfileFieldRenderType'}
         description: {type: string, maxLength: 4000}
         placeholder: {type: string, maxLength: 500}
         description_placement: {type: string, enum: [before, after]}
@@ -1962,14 +2129,73 @@ components:
         operator: {$ref: '#/components/schemas/ProfileFieldConditionOperator'}
         value: {$ref: '#/components/schemas/ProfileFieldValue'}
     ProfileFieldConditionImpact:
-      type: object
-      additionalProperties: false
-      required: [setting, value]
-      properties:
-        setting:
-          type: string
-          enum: [general.label, general.description, general.placeholder, general.description_placement, general.size, general.label_visibility, general.width, general.break_before, input.required, input.mask, input.read_only, input.password, input.edit_lock, input.redact, input.moderation, input.remove_field, display.visible, display.value]
-        value: {$ref: '#/components/schemas/ProfileFieldValue'}
+      oneOf:
+        - {$ref: '#/components/schemas/ProfileFieldStringImpact'}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: general.render_type}
+            value: {$ref: '#/components/schemas/ProfileFieldRenderType'}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: general.description_placement}
+            value: {type: string, enum: [before, after]}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: general.size}
+            value: {type: string, enum: [small, medium, large]}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: general.label_visibility}
+            value: {type: string, enum: [visible, hidden]}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: general.width}
+            value: {type: integer, enum: [3, 4, 6, 8, 9, 12]}
+        - {$ref: '#/components/schemas/ProfileFieldBooleanImpact'}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: input.edit_lock}
+            value: {type: string, enum: [none, after_first_save, timed]}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: input.edit_lock_seconds}
+            value: {type: [integer, 'null'], minimum: 1, maximum: 31536000}
+        - type: object
+          additionalProperties: false
+          required: [setting, value]
+          properties:
+            setting: {type: string, const: display.value}
+            value: {$ref: '#/components/schemas/ProfileFieldValue'}
+    ProfileFieldStringImpact:
+      oneOf:
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: general.label}, value: {type: string}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: general.description}, value: {type: string}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: general.placeholder}, value: {type: string}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.mask}, value: {type: string}}}
+    ProfileFieldBooleanImpact:
+      oneOf:
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: general.break_before}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.required}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.read_only}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.password}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.redact}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.moderation}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: input.remove_field}, value: {type: boolean}}}
+        - {type: object, additionalProperties: false, required: [setting, value], properties: {setting: {type: string, const: display.visible}, value: {type: boolean}}}
     ProfileFieldCondition:
       type: object
       additionalProperties: false
@@ -2120,6 +2346,125 @@ components:
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         overrides: {$ref: '#/components/schemas/NetworkProfileFieldOverrides'}
+    FormSlug:
+      type: string
+      minLength: 1
+      maxLength: 160
+      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+    FormStatus:
+      type: string
+      enum: [draft, published, archived]
+    FormSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, status, submission_count, created_at, updated_at, revision]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+        name: {type: string, minLength: 1, maxLength: 200}
+        slug: {$ref: '#/components/schemas/FormSlug'}
+        status: {$ref: '#/components/schemas/FormStatus'}
+        submission_count: {type: integer, minimum: 0}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    FormFieldSchema:
+      type: object
+      additionalProperties: false
+      required: [context_key, schema_key, revision, groups]
+      properties:
+        context_key: {type: string, const: form}
+        schema_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        groups:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
+    FormDefinition:
+      allOf:
+        - {$ref: '#/components/schemas/FormSummary'}
+        - type: object
+          required: [description, submit_label, confirmation_message, schema]
+          properties:
+            description: {type: string, maxLength: 4000}
+            submit_label: {type: string, minLength: 1, maxLength: 120}
+            confirmation_message: {type: string, minLength: 1, maxLength: 1000}
+            schema: {$ref: '#/components/schemas/FormFieldSchema'}
+    FormPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FormSummary'}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    CreateForm:
+      type: object
+      additionalProperties: false
+      required: [name, slug]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        slug: {$ref: '#/components/schemas/FormSlug'}
+    UpdateForm:
+      type: object
+      additionalProperties: false
+      required: [revision, name, slug, status, description, submit_label, confirmation_message, schema]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        slug: {$ref: '#/components/schemas/FormSlug'}
+        status: {$ref: '#/components/schemas/FormStatus'}
+        description: {type: string, maxLength: 4000}
+        submit_label: {type: string, minLength: 1, maxLength: 120}
+        confirmation_message: {type: string, minLength: 1, maxLength: 1000}
+        schema: {$ref: '#/components/schemas/FormFieldSchema'}
+    FormAnswer:
+      type: object
+      additionalProperties: false
+      required: [field_key, value]
+      properties:
+        field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        value: {$ref: '#/components/schemas/ProfileFieldValue'}
+    SubmitForm:
+      type: object
+      additionalProperties: false
+      required: [revision, answers]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
+    FormSubmissionReceipt:
+      type: object
+      additionalProperties: false
+      required: [form_id, submission_key, submitted_at, replayed]
+      properties:
+        form_id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+        submission_key: {type: string, format: uuid}
+        submitted_at: {type: string, format: date-time}
+        replayed: {type: boolean}
+    FormSubmissionSummary:
+      type: object
+      additionalProperties: false
+      required: [submission_key, submitted_by_user_id, submitted_at, answer_count]
+      properties:
+        submission_key: {type: string, format: uuid}
+        submitted_by_user_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', maxLength: 20}
+        submitted_at: {type: string, format: date-time}
+        answer_count: {type: integer, minimum: 1, maximum: 500}
+    FormSubmissionPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/FormSubmissionSummary'}
+        page: {$ref: '#/components/schemas/PageInfo'}
     Field:
       type: object
       required: [id, field_group_id, field_key, label, field_type, is_required, is_searchable, sort_order]
@@ -2905,26 +3250,31 @@ components:
     NetworkSettings:
       type: object
       additionalProperties: false
-      required: [network_name, locale, timezone]
+      required: [network_name, phone, locale, timezone]
       properties:
         network_name: {type: string, minLength: 1, maxLength: 160}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
     UpdateNetworkSettings:
       type: object
       additionalProperties: false
-      required: [network_name, locale, timezone]
+      required: [network_name, phone, locale, timezone]
       properties:
         network_name: {type: string, minLength: 1, maxLength: 160}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, primary_locale, timezone, date_format, icon_asset_id, icon_url]
+      required: [site_title, tagline, administration_email, phone, surface, access_mode, primary_locale, timezone, date_format, icon_asset_id, icon_url]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
+        surface: {type: string, enum: [member, website]}
+        access_mode: {type: string, enum: [public, private]}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
@@ -2933,11 +3283,14 @@ components:
     UpdateSiteSettings:
       type: object
       additionalProperties: false
-      required: [site_title, tagline, administration_email, primary_locale, timezone, date_format, icon_asset_id]
+      required: [site_title, tagline, administration_email, phone, surface, access_mode, primary_locale, timezone, date_format, icon_asset_id]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
+        surface: {type: string, enum: [member, website]}
+        access_mode: {type: string, enum: [public, private]}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
@@ -2986,7 +3339,7 @@ components:
         updated_at: {type: string, format: date-time}
     PlatformSite:
       type: object
-      required: [id, network_id, network_name, name, url, url_aliases, primary, status, tagline, administration_email, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
+      required: [id, network_id, network_name, name, url, url_aliases, primary, status, surface, access_mode, tagline, administration_email, phone, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
       properties:
         id: {type: string}
         network_id: {type: string}
@@ -3000,8 +3353,11 @@ components:
           items: {type: string, format: uri, maxLength: 2300}
         primary: {type: boolean}
         status: {type: string, enum: [active, inactive, archived]}
+        surface: {type: string, enum: [member, website]}
+        access_mode: {type: string, enum: [public, private]}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
@@ -3023,7 +3379,7 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     SiteConfiguration:
       type: object
-      required: [name, url, url_aliases, tagline, administration_email, locale, timezone, date_format, icon_asset_id]
+      required: [name, url, url_aliases, tagline, administration_email, phone, surface, access_mode, locale, timezone, date_format, icon_asset_id]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
         url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
@@ -3034,6 +3390,9 @@ components:
           items: {type: string, maxLength: 2300, description: Full canonical URL alias; scheme-less input is normalized by the API.}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
+        surface: {type: string, enum: [member, website]}
+        access_mode: {type: string, enum: [public, private]}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
@@ -3195,9 +3554,10 @@ components:
     CreateNetwork:
       type: object
       additionalProperties: false
-      required: [name, default_locale, default_timezone, root_site]
+      required: [name, phone, default_locale, default_timezone, root_site]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         default_locale: {type: string, minLength: 1, maxLength: 20}
         default_timezone: {type: string, minLength: 1, maxLength: 64}
         root_site: {$ref: '#/components/schemas/SiteConfiguration'}

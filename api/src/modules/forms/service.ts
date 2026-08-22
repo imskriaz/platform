@@ -1,0 +1,213 @@
+import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import {
+  FormsForbiddenError,
+} from './errors.ts';
+import type {
+  FormDefinition,
+  FormPage,
+  FormSubmissionPage,
+  FormSubmissionReceipt,
+  FormsActivationGate,
+  FormsActor,
+  FormsAuthorizer,
+  FormsFieldValueValidator,
+  FormsHooks,
+  FormsListInput,
+  FormsPageInput,
+  FormsRepositoryContract,
+} from './types.ts';
+import {
+  createFormInput,
+  formId,
+  formSlug,
+  formsListInput,
+  formsPageInput,
+  submissionKey,
+  submitFormInput,
+  updateFormInput,
+} from './validation.ts';
+
+const noHooks: FormsHooks = { submissionCreated: async () => undefined };
+
+export class FormsService {
+  readonly #repository: FormsRepositoryContract;
+  readonly #activation: FormsActivationGate;
+  readonly #authorization: FormsAuthorizer;
+  readonly #values: FormsFieldValueValidator;
+  readonly #hooks: FormsHooks;
+
+  constructor(
+    repository: FormsRepositoryContract,
+    activation: FormsActivationGate,
+    authorization: FormsAuthorizer,
+    values: FormsFieldValueValidator,
+    hooks: FormsHooks = noHooks,
+  ) {
+    this.#repository = repository;
+    this.#activation = activation;
+    this.#authorization = authorization;
+    this.#values = values;
+    this.#hooks = hooks;
+  }
+
+  async list(
+    tenant: TenantContext,
+    actor: FormsActor,
+    input: FormsListInput = { limit: 20, offset: 0 },
+  ): Promise<FormPage> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.definitions', 'view');
+    return this.#repository.list(tenant, adminRequestContext(tenant, actor), formsListInput(input));
+  }
+
+  async get(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+  ): Promise<FormDefinition> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.definitions', 'view');
+    return this.#repository.get(tenant, adminRequestContext(tenant, actor), formId(rawFormId));
+  }
+
+  async create(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawInput: unknown,
+  ): Promise<FormDefinition> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.definitions', 'create');
+    return this.#repository.create(tenant, adminRequestContext(tenant, actor), createFormInput(rawInput));
+  }
+
+  async replace(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    rawInput: unknown,
+  ): Promise<FormDefinition> {
+    await this.#activation.assertActive(tenant);
+    const input = updateFormInput(rawInput);
+    if (input.status === 'published') this.#values.assertSupported(input.schema);
+    await this.#require(
+      tenant,
+      actor,
+      'forms.definitions',
+      input.status === 'published' ? 'publish' : input.status === 'archived' ? 'archive' : 'edit',
+    );
+    return this.#repository.replace(
+      tenant,
+      adminRequestContext(tenant, actor),
+      formId(rawFormId),
+      input,
+    );
+  }
+
+  async getPublished(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawSlug: string,
+  ): Promise<FormDefinition> {
+    await this.#activation.assertActive(tenant);
+    requireMember(actor);
+    return this.#repository.getPublished(
+      tenant,
+      publicRequestContext(tenant, actor),
+      formSlug(rawSlug),
+    );
+  }
+
+  async submit(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawSlug: string,
+    rawSubmissionKey: unknown,
+    rawInput: unknown,
+  ): Promise<FormSubmissionReceipt> {
+    await this.#activation.assertActive(tenant);
+    requireMember(actor);
+    const input = submitFormInput(rawInput);
+    const receipt = await this.#repository.submit(
+      tenant,
+      publicRequestContext(tenant, actor),
+      formSlug(rawSlug),
+      submissionKey(rawSubmissionKey),
+      input.revision,
+      (client) => this.#activation.assertActive(tenant, client),
+      (schema) => this.#values.validate(schema, input.answers),
+    );
+    if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt);
+    return receipt;
+  }
+
+  async listSubmissions(
+    tenant: TenantContext,
+    actor: FormsActor,
+    rawFormId: string,
+    page: FormsPageInput = { limit: 20, offset: 0 },
+  ): Promise<FormSubmissionPage> {
+    await this.#activation.assertActive(tenant);
+    await this.#require(tenant, actor, 'forms.submissions', 'view');
+    return this.#repository.listSubmissions(
+      tenant,
+      adminRequestContext(tenant, actor),
+      formId(rawFormId),
+      formsPageInput(page.limit, page.offset),
+    );
+  }
+
+  async #require(
+    tenant: TenantContext,
+    actor: FormsActor,
+    capability: 'forms.definitions' | 'forms.submissions',
+    action: 'view' | 'create' | 'edit' | 'publish' | 'archive',
+  ): Promise<void> {
+    if (!await this.#authorization.allowed(
+      actor,
+      { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id },
+      capability,
+      action,
+      transactionContext(tenant, actor),
+    )) throw new FormsForbiddenError();
+  }
+
+  async #notifySubmission(
+    tenant: TenantContext,
+    actor: FormsActor,
+    receipt: FormSubmissionReceipt,
+  ): Promise<void> {
+    try {
+      await this.#hooks.submissionCreated({
+        tenant,
+        formId: receipt.form_id,
+        submissionKey: receipt.submission_key,
+        submittedByUserId: actor.userId,
+      });
+    } catch (error) {
+      console.error('Forms submission hook failed after the immutable submission was stored.', error);
+    }
+  }
+}
+
+function requireMember(actor: FormsActor): void {
+  if (!actor.userId || !actor.networkMember) throw new FormsForbiddenError();
+}
+
+function adminRequestContext(tenant: TenantContext, actor: FormsActor) {
+  return { actor, transactionContext: { ...transactionContext(tenant, actor), siteAdmin: true } };
+}
+
+function publicRequestContext(tenant: TenantContext, actor: FormsActor) {
+  return { actor, transactionContext: { ...transactionContext(tenant, actor), siteAdmin: false } };
+}
+
+function transactionContext(tenant: TenantContext, actor: FormsActor) {
+  return {
+    networkId: tenant.network_id,
+    siteId: tenant.site_id,
+    userId: actor.userId,
+    platformAdmin: actor.platformAdmin,
+    networkAdmin: actor.networkAdmin,
+    siteAdmin: actor.siteAdmin,
+  };
+}

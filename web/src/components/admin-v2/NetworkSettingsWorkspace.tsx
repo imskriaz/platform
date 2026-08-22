@@ -48,6 +48,7 @@ export function NetworkSettingsWorkspace() {
             if (!dirty || update.isPending) return;
             update.mutate({
               network_name: draft.network_name.trim(),
+              phone: draft.phone.trim(),
               locale: draft.locale,
               timezone: draft.timezone,
             }, { onSuccess: setDraft });
@@ -58,18 +59,23 @@ export function NetworkSettingsWorkspace() {
           <SettingsRow label="Network Name" htmlFor="network-name">
             <Input id="network-name" required maxLength={160} className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]" value={draft.network_name} onChange={(event) => { update.reset(); setDraft({ ...draft, network_name: event.target.value }); }} />
           </SettingsRow>
+          <SettingsRow label="Network Phone Number" htmlFor="network-phone">
+            <Input id="network-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={16} placeholder="+8801234567890" className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]" value={draft.phone} onChange={(event) => { update.reset(); setDraft({ ...draft, phone: event.target.value }); }} />
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">Optional. Use international format, beginning with + and the country code.</p>
+          </SettingsRow>
           <SettingsRow label="Network Language" htmlFor="network-language">
             <select id="network-language" className="h-10 w-[262px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2" value={draft.locale} onChange={(event) => { update.reset(); setDraft({ ...draft, locale: event.target.value }); }}>
               {draft.locale !== 'en' && <option value={draft.locale}>{draft.locale}</option>}
               <option value="en">English (United States)</option>
             </select>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">New Site forms start with this language. Existing Sites keep their own Site setting.</p>
           </SettingsRow>
           <SettingsRow label="Timezone" htmlFor="network-timezone">
             <select id="network-timezone" className="h-10 w-[220px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2" value={draft.timezone} onChange={(event) => { update.reset(); setDraft({ ...draft, timezone: event.target.value }); }}>
               {!timezones.includes(draft.timezone) && <option value={draft.timezone}>{draft.timezone}</option>}
               {timezones.map((timezone) => <option key={timezone} value={timezone}>{timezone.replaceAll('_', ' ')}</option>)}
             </select>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">New Sites inherit this timezone unless their Site settings override it.</p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">New Site forms start with this timezone. Existing Sites keep their own Site setting.</p>
           </SettingsRow>
           <div className="mt-6 border-t border-[var(--border)] pt-4">
             <Button type="submit" size="sm" className="rounded-[2px]" disabled={!dirty || update.isPending}>{update.isPending ? 'Saving…' : 'Save Changes'}</Button>

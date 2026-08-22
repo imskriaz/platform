@@ -33,6 +33,9 @@ test('provides real full add, edit, delete, error, empty, and loading states', a
   const source = await readFile(workspaceURL, 'utf8');
 
   assert.match(source, /useCreateNetworkSite\(\)/);
+  assert.match(source, /useNetworkSettings\(\{ retry: false \}\)/);
+  assert.match(source, /locale: networkSettings\.data\?\.locale/);
+  assert.match(source, /timezone: networkSettings\.data\?\.timezone/);
   assert.match(source, /useUpdateNetworkSite\(\)/);
   assert.match(source, /useDeleteNetworkSite\(\)/);
   assert.match(source, /<SiteConfigurationFields/);

@@ -17,6 +17,20 @@ export class PostgreSQLAdminPackageRepository implements PackageRepository {
   }
   async replaceState(scope: AdminScope, packageKey: string, packageType: 'module' | 'theme' | 'language', desiredState: 'inherit' | 'enabled' | 'disabled', _revision: string, context: AdminRequestContext): Promise<void> {
     await this.runTransaction(packageContext(scope, context), async (client) => {
+      if (packageType === 'theme' && desiredState === 'enabled') {
+        const scopeLock = `theme:${scope.networkId ?? 'platform'}:${scope.siteId ?? 'scope'}`;
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1::TEXT, 0))', [scopeLock]);
+        await client.query(
+          `UPDATE packages
+           SET status='disabled'
+           WHERE network_id IS NOT DISTINCT FROM $1::BIGINT
+             AND site_id IS NOT DISTINCT FROM $2::BIGINT
+             AND package_type='theme'
+             AND package_key<>$3
+             AND status='enabled'`,
+          [scope.networkId ?? null, scope.siteId ?? null, packageKey],
+        );
+      }
       const row = await client.query<{ id: string; status: 'enabled' | 'disabled'; updated_at: string }>('SELECT id::TEXT AS id, status, updated_at::TEXT AS updated_at FROM packages WHERE network_id IS NOT DISTINCT FROM $1::BIGINT AND site_id IS NOT DISTINCT FROM $2::BIGINT AND package_key=$3 FOR UPDATE', [scope.networkId ?? null, scope.siteId ?? null, packageKey]);
       const current = row.rows[0];
       if (desiredState === 'inherit') {

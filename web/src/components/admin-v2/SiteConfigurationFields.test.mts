@@ -10,7 +10,7 @@ test('derives the complete Site form from the generated configuration type', asy
 
   assert.match(source, /type SiteConfigurationInput/);
   for (const field of [
-    'name', 'url', 'url_aliases', 'tagline', 'administration_email',
+    'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode',
     'locale', 'timezone', 'date_format', 'icon_asset_id',
   ]) {
     assert.match(source, new RegExp(field));

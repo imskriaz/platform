@@ -12,7 +12,7 @@ function field(key: string, overrides: Partial<FieldDefinition> = {}): FieldDefi
     value_kind: 'text',
     sort_order: 0,
     general: {
-      label: key, render_type: 'input', description: '', placeholder: '',
+      label: key, render_type: 'text_input', description: '', placeholder: '',
       description_placement: 'after', size: 'medium', label_visibility: 'visible',
       width: 12, break_before: false,
     },
@@ -58,11 +58,11 @@ test('rejects delegate and enabled auto-fill dependency cycles', () => {
   ])), InvalidFieldSchemaError);
   assert.throws(() => validateFieldSchemaDefinition(schema([
     field('first', { suggestions: {
-      enabled: true, mode: 'auto_fill', source: { type: 'query', query: { resource: 'users', label_field: 'name', value_field: 'id' } },
+      enabled: true, mode: 'auto_fill', source: { type: 'query', provider_key: 'core.users', query: { resource: 'users', label_field: 'name', value_field: 'id' } },
       mappings: [{ source_field: 'name', target_field_key: 'second' }],
     } }),
     field('second', { suggestions: {
-      enabled: true, mode: 'auto_fill', source: { type: 'query', query: { resource: 'users', label_field: 'name', value_field: 'id' } },
+      enabled: true, mode: 'auto_fill', source: { type: 'query', provider_key: 'core.users', query: { resource: 'users', label_field: 'name', value_field: 'id' } },
       mappings: [{ source_field: 'name', target_field_key: 'first' }],
     } }),
   ])), InvalidFieldSchemaError);
@@ -70,6 +70,6 @@ test('rejects delegate and enabled auto-fill dependency cycles', () => {
 
 test('requires at least one mapping for enabled auto-fill', () => {
   assert.throws(() => validateFieldSchemaDefinition(schema([field('name', { suggestions: {
-    enabled: true, mode: 'auto_fill', source: { type: 'query', query: { resource: 'users', label_field: 'name', value_field: 'id' } }, mappings: [],
+    enabled: true, mode: 'auto_fill', source: { type: 'query', provider_key: 'core.users', query: { resource: 'users', label_field: 'name', value_field: 'id' } }, mappings: [],
   } })])), InvalidFieldSchemaError);
 });

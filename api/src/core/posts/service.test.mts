@@ -19,6 +19,7 @@ const tenant: TenantContext = {
   url: 'http://www.example.localhost:3000',
   scope: 'site',
   surface: 'website',
+  access_mode: 'public',
   origin: 'http://www.example.localhost:3000',
   path_prefix: '/',
 };

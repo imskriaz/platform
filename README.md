@@ -23,7 +23,7 @@ Profile is a later core capability, not a module. Profile and the future Forms m
 - OpenAPI 3.1 as the web/mobile HTTP authority
 - Structured request identifiers and bounded server-side error logging
 
-The runtime is Node.js-only: `npm run dev` and `npm start` start one Next.js process plus PostgreSQL. All 80 authoritative OpenAPI operations are served from the root `/api` workspace.
+The runtime is Node.js-only: `npm run dev` and `npm start` start one Next.js process plus PostgreSQL. All 88 authoritative OpenAPI operations are served from the root `/api` workspace.
 
 ## Quick start
 

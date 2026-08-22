@@ -9,6 +9,7 @@ import {
   useAdminEnvironment,
   useCreateNetworkSite,
   useDeleteNetworkSite,
+  useNetworkSettings,
   useNetworkSites,
   useUpdateNetworkSite,
 } from '@alumnicommons/api-client';
@@ -69,6 +70,7 @@ export function NetworkSitesWorkspace() {
   const createTriggerRef = useRef<HTMLButtonElement>(null);
   const rowTriggerRef = useRef<HTMLButtonElement>(null);
   const sites = useNetworkSites({ limit: pageSize, offset, search });
+  const networkSettings = useNetworkSettings({ retry: false });
   const environment = useAdminEnvironment();
   const createSite = useCreateNetworkSite();
   const updateSite = useUpdateNetworkSite();
@@ -104,6 +106,9 @@ export function NetworkSitesWorkspace() {
       status: site.status as UpdateNetworkSiteInput['status'],
       tagline: site.tagline,
       administration_email: site.administration_email,
+      phone: site.phone,
+      surface: site.surface,
+      access_mode: site.access_mode,
       locale: site.locale,
       timezone: site.timezone,
       date_format: site.date_format,
@@ -124,7 +129,7 @@ export function NetworkSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Sites in the current Network."
-      help="Each Site has one canonical address. The permanent primary root Site is the Network’s main administration and member destination."
+      help="Each Site has one canonical address. The permanent primary root Site identifies the Network; its experience and access remain configurable like any other Site."
       screenOptions={
         <label className="flex items-center gap-3 text-sm">
           Sites per page
@@ -161,7 +166,11 @@ export function NetworkSitesWorkspace() {
           size="sm"
           variant="outline"
           onClick={() => {
-            setCreateInput(initialCreateInput);
+            setCreateInput({
+              ...initialCreateInput,
+              locale: networkSettings.data?.locale ?? initialCreateInput.locale,
+              timezone: networkSettings.data?.timezone ?? initialCreateInput.timezone,
+            });
             createSite.reset();
             setCreateOpen(true);
           }}

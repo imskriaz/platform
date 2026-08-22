@@ -7,6 +7,7 @@ import type {
 } from '@alumnicommons/api-client';
 import {
   InvalidFieldSchemaError,
+  flattenFields,
   validateFieldSchemaDefinition,
   validateFieldSchemaOverrides,
   type FieldDefinition,
@@ -223,10 +224,6 @@ function applyOptional<K extends 'options' | 'default' | 'suggestions'>(
   if (value === undefined) return;
   if (value === null) delete target[key];
   else Object.assign(target, { [key]: structuredClone(value) });
-}
-
-function flattenFields(groups: readonly FieldGroupDefinition[]): FieldDefinition[] {
-  return groups.flatMap((group) => [...group.fields, ...flattenFields(group.groups)]);
 }
 
 function containsReservedRoot(groups: readonly FieldGroupDefinition[]): boolean {

@@ -43,12 +43,15 @@ import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNo
 import { NetworkManagementForbiddenError, NetworkManagementInputError } from '../core/admin-platform/network-management.ts';
 import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
 import { InvalidProfileFieldInputError, ProfileFieldDefinitionConflictError, ProfileFieldForbiddenError, ProfileFieldRevisionConflictError } from '../core/profile/service.ts';
+import { InvalidFieldSubmissionError } from '@alumnicommons/field-engine';
+import { FormNotFoundError, FormRevisionConflictError, FormSlugConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
   | 'getPlatformProfileFields' | 'updatePlatformProfileFields' | 'getNetworkProfileFields' | 'updateNetworkProfileFields'
+  | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
@@ -70,6 +73,9 @@ export async function routeAdminOperation(
   try {
     if (operationId === 'getAssetContent') {
       assertNoQuery(request);
+      if (tenant.access_mode === 'private') {
+        await authenticatedPrincipal(request, tenant, runtime.authentication);
+      }
       return assetResponse(await runtime.assets.content(tenant, pathParameters.assetId ?? ''));
     }
     const principal = await authenticatedPrincipal(request, tenant, runtime.authentication);
@@ -90,7 +96,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'primary_locale', 'timezone', 'date_format', 'icon_asset_id']),
+          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'primary_locale', 'timezone', 'date_format', 'icon_asset_id']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
@@ -108,7 +114,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'network', 'manage', principal);
         return jsonResponse(await runtime.settings.updateNetwork(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'locale', 'timezone']),
+          await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'phone', 'locale', 'timezone']),
         ));
       case 'getPlatformProfileFields':
         assertNoQuery(request);
@@ -131,6 +137,32 @@ export async function routeAdminOperation(
           tenant,
           networkActor(principal),
           await readBody<UpdateNetworkProfileFieldSchemaInput>(request, ['revision', 'overrides'], 1_000_000),
+        ));
+      case 'listAdminForms':
+        return jsonResponse(await runtime.forms.list(tenant, formsActor(principal), formsListQuery(request)));
+      case 'createAdminForm':
+        return jsonResponse(await runtime.forms.create(
+          tenant,
+          formsActor(principal),
+          await readBody(request, ['name', 'slug']),
+        ), 201);
+      case 'getAdminForm':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.get(tenant, formsActor(principal), pathParameters.formId ?? ''));
+      case 'updateAdminForm':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.forms.replace(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          await readBody(request, ['revision', 'name', 'slug', 'status', 'description', 'submit_label', 'confirmation_message', 'schema'], 1_000_000),
+        ));
+      case 'listAdminFormSubmissions':
+        return jsonResponse(await runtime.forms.listSubmissions(
+          tenant,
+          formsActor(principal),
+          pathParameters.formId ?? '',
+          formsPageQuery(request),
         ));
       case 'listAdminPosts':
         return jsonResponse(await runtime.adminPosts.list(tenant, actor, adminPostQuery(request)));
@@ -229,18 +261,18 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal, 'core.directory');
         return jsonResponse(await runtime.platformUsers.assignSiteAdminUserRole(tenant, { ...networkActor(principal), siteAdmin: true }, pathParameters.userId ?? '', await readBody<AssignUserRoleInput>(request, ['role_key'])));
       case 'createPlatformNetwork':
-        return jsonResponse(await runtime.networkManagement.createNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateNetworkInput>(request, ['name', 'default_locale', 'default_timezone', 'root_site'])), 201);
+        return jsonResponse(await runtime.networkManagement.createNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateNetworkInput>(request, ['name', 'phone', 'default_locale', 'default_timezone', 'root_site'])), 201);
       case 'createPlatformSite':
-        return jsonResponse(await runtime.networkManagement.createPlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateSiteInput>(request, ['network_id', 'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
+        return jsonResponse(await runtime.networkManagement.createPlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateSiteInput>(request, ['network_id', 'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
       case 'updatePlatformSite':
-        return jsonResponse(await runtime.networkManagement.updatePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '', await readBody<UpdateSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
+        return jsonResponse(await runtime.networkManagement.updatePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '', await readBody<UpdateSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
       case 'deletePlatformSite':
         await runtime.networkManagement.deletePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '');
         return new Response(null, { status: 204 });
       case 'createNetworkSite':
-        return jsonResponse(await runtime.networkManagement.createNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, await readBody<CreateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
+        return jsonResponse(await runtime.networkManagement.createNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, await readBody<CreateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
       case 'updateNetworkSite':
-        return jsonResponse(await runtime.networkManagement.updateNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '', await readBody<UpdateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
+        return jsonResponse(await runtime.networkManagement.updateNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '', await readBody<UpdateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
       case 'deleteNetworkSite':
         await runtime.networkManagement.deleteNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '');
         return new Response(null, { status: 204 });
@@ -362,6 +394,11 @@ export async function routeAdminOperation(
     if (error instanceof ProfileFieldForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof ProfileFieldRevisionConflictError) return apiError(409, 'revision_conflict', 'The field settings changed. Refresh and try again.');
     if (error instanceof ProfileFieldDefinitionConflictError) return apiError(409, 'field_definition_conflict', 'This field change conflicts with saved values or Network settings.');
+    if (error instanceof FormsInactiveError || error instanceof FormNotFoundError) return apiError(404, 'not_found', 'The requested form was not found.');
+    if (error instanceof FormsForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');
+    if (error instanceof InvalidFieldSubmissionError) return apiError(400, 'unsupported_form_fields', 'Review the form fields before publishing.');
+    if (error instanceof FormRevisionConflictError || error instanceof FormSlugConflictError) return apiError(409, 'form_conflict', 'This form changed or its address is already in use.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
     if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
     if (error instanceof AssetTooLargeError) return apiError(413, 'file_too_large', 'The uploaded file is too large.');
@@ -503,6 +540,36 @@ function networkActor(principal: AuthUser) {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
     networkAdmin: principal.network_role === 'administrator',
+  };
+}
+
+function formsActor(principal: AuthUser) {
+  return {
+    userId: principal.id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'administrator',
+    siteAdmin: false,
+    networkMember: principal.network_member,
+  };
+}
+
+function formsListQuery(request: Request) {
+  const query = readKnownQuery(request, ['status', 'search', 'limit', 'offset']);
+  const status = query.get('status') ?? undefined;
+  if (status !== undefined && !['draft', 'published', 'archived'].includes(status)) throw new InvalidQueryError('status is invalid.');
+  return {
+    ...(status ? { status: status as 'draft' | 'published' | 'archived' } : {}),
+    ...(query.has('search') ? { search: boundedSearch(query) } : {}),
+    limit: integerQuery(query, 'limit', 20, 1, 100),
+    offset: integerQuery(query, 'offset', 0, 0, 1_000_000),
+  };
+}
+
+function formsPageQuery(request: Request) {
+  const query = readKnownQuery(request, ['limit', 'offset']);
+  return {
+    limit: integerQuery(query, 'limit', 20, 1, 100),
+    offset: integerQuery(query, 'offset', 0, 0, 1_000_000),
   };
 }
 

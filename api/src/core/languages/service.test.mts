@@ -20,6 +20,7 @@ const manifests: LanguageManifest[] = [
 const tenant: TenantContext = {
   network_id: '2', network_name: 'Network', site_id: '20', site_name: 'Site',
   site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website',
+  access_mode: 'public',
   origin: 'http://example.test', path_prefix: '/',
 };
 

@@ -18,7 +18,7 @@ export function createField(key: string, label = 'Untitled field'): FieldDefinit
     sort_order: 0,
     general: {
       label,
-      render_type: 'input',
+      render_type: 'text_input',
       description: '',
       placeholder: '',
       description_placement: 'after',

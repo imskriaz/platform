@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import {
+  displayFieldValue,
+  errorMessages,
+  resolveFormField,
+} from './form-runtime.ts';
+
+function field(overrides = {}) {
+  return {
+    key: 'name',
+    field_type: 'text',
+    value_kind: 'text',
+    sort_order: 0,
+    general: {
+      label: 'Name',
+      render_type: 'text_input',
+      description: 'Shown publicly.',
+      placeholder: 'Enter a name',
+      description_placement: 'after',
+      size: 'medium',
+      label_visibility: 'visible',
+      width: 12,
+      break_before: false,
+    },
+    input: {
+      required: false,
+      mask: '',
+      read_only: false,
+      password: false,
+      edit_lock: 'none',
+      redact: false,
+      moderation: false,
+      remove_field: false,
+    },
+    conditions: [],
+    visibility: [],
+    ...overrides,
+  };
+}
+
+test('conditional settings resolve from the shared field values', () => {
+  const definition = field({
+    conditions: [{
+      key: 'require_name',
+      match: 'all',
+      rules: [{ field_key: 'account_type', operator: 'equals', value: 'member' }],
+      impacts: [
+        { setting: 'input.required', value: true },
+        { setting: 'general.placeholder', value: 'Required for members' },
+        { setting: 'display.value', value: 'Suggested name' },
+      ],
+    }],
+  });
+
+  const resolved = resolveFormField(
+    definition,
+    { account_type: 'member', name: 'Original name' },
+    'edit',
+  );
+
+  assert.equal(resolved.required, true);
+  assert.equal(resolved.general.placeholder, 'Required for members');
+  assert.equal(resolved.value, 'Suggested name');
+});
+
+test('visibility rules apply the most restrictive matching access', () => {
+  const definition = field({
+    visibility: [
+      { audience: 'role', values: ['member'], access: 'read_only' },
+      { audience: 'membership', values: ['suspended'], access: 'hidden' },
+    ],
+  });
+
+  assert.equal(resolveFormField(definition, {}, 'edit', { roles: ['member'], memberships: [] }).readOnly, true);
+  assert.equal(resolveFormField(
+    definition,
+    {},
+    'edit',
+    { roles: ['member'], memberships: ['suspended'] },
+  ).hidden, true);
+});
+
+test('read mode and redaction never expose editable values', () => {
+  const definition = field({
+    input: { ...field().input, redact: true },
+  });
+  const resolved = resolveFormField(definition, { name: 'Private' }, 'read');
+
+  assert.equal(resolved.readOnly, true);
+  assert.equal(resolved.redacted, true);
+});
+
+test('field errors and read values have deterministic plain-language output', () => {
+  assert.deepEqual(errorMessages(undefined), []);
+  assert.deepEqual(errorMessages('Required'), ['Required']);
+  assert.deepEqual(errorMessages(['Required', 'Too long']), ['Required', 'Too long']);
+  assert.equal(displayFieldValue(undefined), 'Not provided');
+  assert.equal(displayFieldValue(false), 'No');
+  assert.equal(displayFieldValue(['Alumni', 'Donor']), 'Alumni, Donor');
+});
+
+test('schema renderer exposes fixed admin entry points and safe unsupported state', async () => {
+  const source = await readFile(new URL('./schema-form.tsx', import.meta.url), 'utf8');
+  const adapters = await readFile(new URL('./form-adapters.tsx', import.meta.url), 'utf8');
+
+  assert.match(source, /export function SchemaForm/);
+  assert.match(source, /export function FormControl/);
+  assert.match(source, /export function SiteFormThemeProvider/);
+  assert.match(source, /export function AdminSchemaForm/);
+  assert.match(source, /adapter=\{adminFormAdapter\}/);
+  assert.match(source, /<adapter\.Unsupported/);
+  assert.match(source, /disabled \|\| pending \|\| unsupported/);
+  assert.match(adapters, /role="alert"/);
+  assert.match(adapters, /Administration does not participate in Site theme switching/);
+});

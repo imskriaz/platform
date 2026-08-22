@@ -5,6 +5,7 @@ import { routeApiRequest } from '@alumnicommons/api';
 import type {
   AdminEnvironment,
   ApiInfo,
+  AuthSession,
   BrowserAuthAuthorizeResult,
   BrowserAuthExchangeResult,
   BrowserAuthStartResult,
@@ -100,6 +101,19 @@ export async function proxy(request: NextRequest) {
         'x-alumnicommons-admin-environment',
         encodeURIComponent(JSON.stringify(resolved.environment)),
       );
+    }
+  }
+
+  if (!adminRequest && applicationPath !== '/login' && site.access_mode === 'private') {
+    let resolved: { status: number; session?: AuthSession };
+    try {
+      resolved = await resolveAuthSession(host, originalPath, scheme, request.headers.get('cookie'));
+    } catch {
+      return unavailableResponse();
+    }
+    if (resolved.status < 200 || resolved.status >= 300) return unavailableResponse();
+    if (!resolved.session?.authenticated) {
+      return privateSiteLoginResponse(request, siteBasePath, applicationPath);
     }
   }
 
@@ -304,6 +318,22 @@ function resolveAdminEnvironment(
   ).then(({ status, value }) => ({ status, environment: value }));
 }
 
+function resolveAuthSession(
+  host: string,
+  path: string,
+  scheme: 'http' | 'https',
+  cookie: string | null,
+): Promise<{ status: number; session?: AuthSession }> {
+  const headers: Record<string, string> = {
+    host,
+    'X-AlumniCommons-Site-Path': path,
+    'X-Forwarded-Proto': scheme,
+  };
+  if (cookie) headers.cookie = cookie;
+  return resolveInternal('/api/v1/auth/session', headers, isAuthSession, 'Session')
+    .then(({ status, value }) => ({ status, session: value }));
+}
+
 async function resolveInternal<T>(
   endpoint: string,
   headers: Record<string, string>,
@@ -364,6 +394,20 @@ function websiteNotFoundResponse(requestHeaders: Headers): NextResponse {
   return response;
 }
 
+function privateSiteLoginResponse(
+  request: NextRequest,
+  siteBasePath: string,
+  applicationPath: string,
+): NextResponse {
+  const destination = request.nextUrl.clone();
+  destination.pathname = siteBasePath === '/' ? '/login' : `${siteBasePath}/login`;
+  destination.search = '';
+  destination.searchParams.set('next', `${applicationPath}${request.nextUrl.search}`);
+  const response = NextResponse.redirect(destination, 303);
+  preventSharedCaching(response);
+  return response;
+}
+
 function preventSharedCaching(response: NextResponse): void {
   response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('Vary', 'Cookie');
@@ -382,8 +426,17 @@ function isApiInfo(value: unknown): value is ApiInfo {
     typeof site.site_name === 'string' &&
     siteURL !== undefined &&
     typeof site.scope === 'string' &&
-    (site.surface === 'member' || site.surface === 'website')
+    (site.surface === 'member' || site.surface === 'website') &&
+    (site.access_mode === 'public' || site.access_mode === 'private') &&
+    typeof site.theme_key === 'string' &&
+    /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(site.theme_key)
   );
+}
+
+function isAuthSession(value: unknown): value is AuthSession {
+  if (!value || typeof value !== 'object') return false;
+  const session = value as Record<string, unknown>;
+  return typeof session.authenticated === 'boolean';
 }
 
 export const config = {

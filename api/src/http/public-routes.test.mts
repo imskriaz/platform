@@ -11,6 +11,7 @@ const tenant = {
   url: 'http://site.localhost:3000',
   scope: 'site' as const,
   surface: 'website' as const,
+  access_mode: 'public' as const,
   origin: 'http://site.localhost:3000',
   path_prefix: '/',
 };
@@ -57,6 +58,33 @@ function services(authenticated = true): PublicRouteServices {
       }),
       markAllRead: async () => ({ updated_count: 1 }),
     },
+    forms: {
+      getPublished: async () => ({
+        id: '11',
+        name: 'Registration',
+        slug: 'registration',
+        status: 'published',
+        description: '',
+        submit_label: 'Submit',
+        confirmation_message: 'Response received.',
+        submission_count: 0,
+        created_at: '2026-08-22T00:00:00.000Z',
+        updated_at: '2026-08-22T00:00:00.000Z',
+        revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        schema: {
+          context_key: 'form',
+          schema_key: 'registration',
+          revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          groups: [],
+        },
+      }),
+      submit: async (_tenant, _actor, _slug, submissionKey) => ({
+        form_id: '11',
+        submission_key: String(submissionKey),
+        submitted_at: '2026-08-22T00:00:00.000Z',
+        replayed: false,
+      }),
+    },
   };
 }
 
@@ -85,6 +113,34 @@ test('routes public resources through generated shapes and strict queries', asyn
     services(),
   );
   assert.equal(invalid.status, 400);
+});
+
+test('routes authenticated published Forms and keeps idempotency outside the JSON body', async () => {
+  const published = await routePublicOperation(
+    'getPublishedForm',
+    new Request('http://site.localhost/forms/registration'),
+    tenant,
+    services(),
+    { formSlug: 'registration' },
+  );
+  assert.equal(published.status, 200);
+
+  const submitted = await routePublicOperation(
+    'submitForm',
+    new Request('http://site.localhost/forms/registration/submissions', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': '550e8400-e29b-41d4-a716-446655440000' },
+      body: JSON.stringify({
+        revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        answers: [{ field_key: 'name', value: 'Member' }],
+      }),
+    }),
+    tenant,
+    services(),
+    { formSlug: 'registration' },
+  );
+  assert.equal(submitted.status, 201);
+  assert.equal((await submitted.json() as { submission_key: string }).submission_key, '550e8400-e29b-41d4-a716-446655440000');
 });
 
 test('routes strict notification state changes for the authenticated recipient', async () => {
@@ -131,4 +187,31 @@ test('requires authentication and capability only for the directory', async () =
     denied,
   );
   assert.equal(forbidden.status, 403);
+});
+
+test('requires authentication for every resource on a private Site', async () => {
+  const privateSite = { ...tenant, access_mode: 'private' as const };
+  const operations = [
+    ['listFieldGroups', '/fields'],
+    ['listPosts', '/posts'],
+    ['listActiveLanguages', '/languages'],
+  ] as const;
+
+  for (const [operation, path] of operations) {
+    const response = await routePublicOperation(
+      operation,
+      new Request(`http://site.localhost${path}`),
+      privateSite,
+      services(false),
+    );
+    assert.equal(response.status, 401, operation);
+  }
+
+  const authenticated = await routePublicOperation(
+    'listPosts',
+    new Request('http://site.localhost/posts'),
+    privateSite,
+    services(),
+  );
+  assert.equal(authenticated.status, 200);
 });

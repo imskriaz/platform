@@ -31,6 +31,7 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 const tenant: TenantContext = {
   network_id: '2', network_name: 'Network', site_id: '20', site_name: 'Site',
   site_icon_url: null, url: 'http://site.test', scope: 'site', surface: 'website',
+  access_mode: 'public',
   origin: 'http://site.test', path_prefix: '/',
 };
 const actor: RoleActor = { userId: '7', networkId: '2' };

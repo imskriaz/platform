@@ -53,10 +53,10 @@ The Node query-plan gate executes the current critical paths with `EXPLAIN (ANAL
 
 | Critical path | Verified access path | Execution time |
 |---|---|---:|
-| Tenant resolution | Indexed resolution view plan | 0.593 ms |
-| Published post list | `post_list_idx` | 0.064 ms |
-| Network membership list | Indexed membership and user lookups | 0.125 ms |
-| Scoped role assignment | `role_assignments_scope_user_unique` | 0.053 ms |
+| Tenant resolution | Indexed resolution view plan | 0.764 ms |
+| Published post list | `post_list_idx` | 0.036 ms |
+| Network membership list | Indexed membership and user lookups | 0.240 ms |
+| Scoped role assignment | `role_assignments_scope_user_unique` | 0.123 ms |
 
 ## Authentication operations
 

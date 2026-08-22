@@ -63,6 +63,18 @@ export type NotificationStateInput = Schemas['NotificationStateInput'];
 export type NotificationReadAllInput = Schemas['NotificationReadAllInput'];
 export type NotificationReadAllResult = Schemas['NotificationReadAllResult'];
 export type ListNotificationsQuery = NonNullable<operations['listNotifications']['parameters']['query']>;
+export type FormStatus = Schemas['FormStatus'];
+export type FormSummary = Schemas['FormSummary'];
+export type FormDefinition = Schemas['FormDefinition'];
+export type FormPage = Schemas['FormPage'];
+export type CreateFormInput = Schemas['CreateForm'];
+export type UpdateFormInput = Schemas['UpdateForm'];
+export type FormAnswer = Schemas['FormAnswer'];
+export type SubmitFormInput = Schemas['SubmitForm'];
+export type FormSubmissionReceipt = Schemas['FormSubmissionReceipt'];
+export type FormSubmissionSummary = Schemas['FormSubmissionSummary'];
+export type FormSubmissionPage = Schemas['FormSubmissionPage'];
+export type AdminFormListQuery = NonNullable<operations['listAdminForms']['parameters']['query']>;
 export type RoleCapabilityGroup = Schemas['RoleCapabilityGroup'];
 export type RolePermissionState = Schemas['RolePermissionState'];
 export type AdminPackage = Schemas['AdminPackage'];
@@ -246,7 +258,8 @@ async function apiError(response: Response): Promise<ApiError> {
 const browserApi = new ApiClient({
   baseUrl:
     typeof window === 'undefined'
-      ? process.env.API_INTERNAL_URL || `http://localhost:${process.env.API_PORT || '8080'}`
+      ? process.env.API_INTERNAL_URL
+        || `http://127.0.0.1:${process.env.WEB_PORT || process.env.PORT || '3000'}`
       : '',
   credentials: 'include',
   sitePath: () => (typeof window === 'undefined' ? undefined : window.location.pathname),

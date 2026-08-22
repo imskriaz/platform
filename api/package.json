@@ -25,6 +25,7 @@
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/field-engine": "workspace:*",
+    "@alumnicommons/theme-alumnicommons": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {

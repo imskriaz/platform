@@ -1,0 +1,221 @@
+import { createHash } from 'node:crypto';
+import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { PoolClient } from 'pg';
+import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import { InvalidStoredFormError } from './errors.ts';
+import type { FormDefinition, FormStatus, FormSummary, UpdateFormInput } from './types.ts';
+
+export type FormRow = {
+  id: string;
+  field_group_id: string;
+  name: string;
+  slug: string;
+  status: FormStatus;
+  description: string;
+  submit_label: string;
+  confirmation_message: string;
+  submission_count: string;
+  schema_updated_at: Date;
+  created_at: Date;
+  updated_at: Date;
+};
+
+export async function formById(
+  client: PoolClient,
+  tenant: TenantContext,
+  formId: string,
+): Promise<FormRow | undefined> {
+  const result = await client.query<FormRow>(`
+    ${formSelect()}
+    WHERE form.id = $1::BIGINT AND form.network_id = $2::BIGINT AND form.site_id = $3::BIGINT
+  `, [formId, tenant.network_id, tenant.site_id]);
+  return result.rows[0];
+}
+
+export async function lockedFormById(
+  client: PoolClient,
+  tenant: TenantContext,
+  formId: string,
+): Promise<FormRow | undefined> {
+  const result = await client.query<FormRow>(`
+    ${formSelect()}
+    WHERE form.id = $1::BIGINT AND form.network_id = $2::BIGINT AND form.site_id = $3::BIGINT
+    FOR UPDATE
+  `, [formId, tenant.network_id, tenant.site_id]);
+  return result.rows[0];
+}
+
+export async function publishedFormBySlug(
+  client: PoolClient,
+  tenant: TenantContext,
+  slug: string,
+): Promise<FormRow | undefined> {
+  const result = await client.query<FormRow>(`
+    ${formSelect()}
+    WHERE form.network_id = $1::BIGINT AND form.site_id = $2::BIGINT
+      AND form.slug = $3 AND form.status = 'published'
+  `, [tenant.network_id, tenant.site_id, slug]);
+  return result.rows[0];
+}
+
+export async function lockedPublishedFormBySlug(
+  client: PoolClient,
+  tenant: TenantContext,
+  slug: string,
+): Promise<FormRow | undefined> {
+  const result = await client.query<FormRow>(`
+    ${formSelect()}
+    WHERE form.network_id = $1::BIGINT AND form.site_id = $2::BIGINT
+      AND form.slug = $3 AND form.status = 'published'
+    FOR SHARE
+  `, [tenant.network_id, tenant.site_id, slug]);
+  return result.rows[0];
+}
+
+export function formSelect(): string {
+  return `
+    SELECT form.id::TEXT,
+           form.field_group_id::TEXT,
+           form.name,
+           form.slug,
+           form.status,
+           COALESCE((
+             SELECT meta.value_text FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'description' AND meta.value_kind = 'text'
+           ), '') AS description,
+           COALESCE((
+             SELECT meta.value_text FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'submit_label' AND meta.value_kind = 'text'
+           ), 'Submit') AS submit_label,
+           COALESCE((
+             SELECT meta.value_text FROM form_meta AS meta
+             WHERE meta.form_id = form.id AND meta.meta_key = 'confirmation_message' AND meta.value_kind = 'text'
+           ), 'Your response has been received.') AS confirmation_message,
+           (SELECT COUNT(DISTINCT data.submission_key)::TEXT
+            FROM form_data AS data WHERE data.form_id = form.id) AS submission_count,
+           COALESCE((
+             SELECT MAX(schema_change.changed_at)
+             FROM (
+               SELECT schema_group.updated_at AS changed_at
+               FROM field_groups AS schema_group
+               JOIN field_groups AS root_group ON root_group.id = form.field_group_id
+               WHERE schema_group.network_scope_id = root_group.network_scope_id
+                 AND schema_group.site_scope_id = root_group.site_scope_id
+                 AND schema_group.context_key = root_group.context_key
+                 AND schema_group.schema_key = root_group.schema_key
+               UNION ALL
+               SELECT schema_field.updated_at
+               FROM fields AS schema_field
+               WHERE schema_field.root_group_id = form.field_group_id
+               UNION ALL
+               SELECT schema_meta.updated_at
+               FROM field_meta AS schema_meta
+               JOIN fields AS schema_field ON schema_field.id = schema_meta.field_id
+               WHERE schema_field.root_group_id = form.field_group_id
+             ) AS schema_change
+           ), form.updated_at) AS schema_updated_at,
+           form.created_at,
+           form.updated_at
+    FROM form
+  `;
+}
+
+export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDefinition {
+  const summary = formSummary(row);
+  const { submission_count: _submissionCount, revision: _summaryRevision, ...stable } = summary;
+  const metadata = {
+    description: row.description,
+    submit_label: row.submit_label,
+    confirmation_message: row.confirmation_message,
+  };
+  return { ...summary, ...metadata, schema, revision: revisionFor({ ...stable, ...metadata, schema }) };
+}
+
+export function formSummary(row: FormRow): FormSummary {
+  if (!row.id || !row.field_group_id || !row.name || !row.slug || !['draft', 'published', 'archived'].includes(row.status)) {
+    throw new InvalidStoredFormError();
+  }
+  const summary = {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    status: row.status,
+    submission_count: databaseCount(row.submission_count),
+    created_at: databaseTimestamp(row.created_at),
+    updated_at: databaseTimestamp(row.updated_at),
+  };
+  return {
+    ...summary,
+    revision: revisionFor({
+      ...summary,
+      description: row.description,
+      submit_label: row.submit_label,
+      confirmation_message: row.confirmation_message,
+      schema_updated_at: databaseTimestamp(row.schema_updated_at),
+    }),
+  };
+}
+
+export function matchesReplacement(current: FormDefinition, input: UpdateFormInput): boolean {
+  return current.name === input.name
+    && current.slug === input.slug
+    && current.status === input.status
+    && current.description === input.description
+    && current.submit_label === input.submit_label
+    && current.confirmation_message === input.confirmation_message
+    && JSON.stringify(current.schema) === JSON.stringify(input.schema);
+}
+
+export function defaultFormMeta(): Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message'> {
+  return {
+    description: '',
+    submit_label: 'Submit',
+    confirmation_message: 'Your response has been received.',
+  };
+}
+
+export async function replaceFormMeta(
+  client: PoolClient,
+  tenant: TenantContext,
+  formId: string,
+  input: Pick<UpdateFormInput, 'description' | 'submit_label' | 'confirmation_message'>,
+): Promise<void> {
+  const entries = [
+    ['description', input.description],
+    ['submit_label', input.submit_label],
+    ['confirmation_message', input.confirmation_message],
+  ] as const;
+  for (const [key, value] of entries) {
+    await client.query(`
+      INSERT INTO form_meta (
+        network_id, site_id, form_id, meta_key, value_kind, value_text
+      ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, 'text', $5)
+      ON CONFLICT (form_id, meta_key)
+      DO UPDATE SET value_kind = 'text', value_text = EXCLUDED.value_text,
+                    value_integer = NULL, value_decimal = NULL,
+                    value_boolean = NULL, value_timestamp = NULL, value_json = NULL
+    `, [tenant.network_id, tenant.site_id, formId, key, value]);
+  }
+}
+
+export function databaseTimestamp(value: Date): string {
+  if (!(value instanceof Date) || Number.isNaN(value.valueOf())) throw new InvalidStoredFormError();
+  return value.toISOString();
+}
+
+export function databaseCount(value: string | undefined): number {
+  if (value === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(value)) throw new InvalidStoredFormError();
+  const count = Number(value);
+  if (!Number.isSafeInteger(count) || count < 0) throw new InvalidStoredFormError();
+  return count;
+}
+
+export function databaseErrorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code)
+    : undefined;
+}
+
+function revisionFor(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(value)).digest('base64url');
+}

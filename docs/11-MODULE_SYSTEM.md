@@ -65,6 +65,12 @@ The only persisted statuses are `enabled` and `disabled`. Inheritance is represe
 
 Scope must be allowed by the manifest, and a Site scope always belongs to the specified Network. Themes and languages may use nearest-scope resolution in the order Site, Network, Platform when their manifest permits those scopes. Modules follow WordPress Network lifecycle semantics instead of a generic nearest-row override.
 
+Exactly one theme may be enabled at an exact Platform, Network, or Site scope. Enabling a theme atomically disables the previously enabled theme at that same scope. For each compiled theme key, a nearer explicit `disabled` row prevents inheritance of a broader enable; among the remaining enabled themes, the nearest scope owns presentation. An unavailable, missing, or ambiguous activation resolves to the one compiled default theme so a Site never renders an untrusted package key or a blank shell.
+
+The resolved theme package owns the complete ordinary Site presentation contract: public/member layout, navigation, page templates, content collections, authentication frame, component styling, and its shared-form render adapter. Controllers continue to own typed data loading and commands. The framework-neutral field engine continues to own conditions, normalization, validation, access, redaction, and persistence; a theme cannot redefine those behaviors. Administration is deliberately outside theme resolution and always renders with the fixed core admin design system and immutable admin form adapter.
+
+Frontend modules participate through the same boundary: they use generated API hooks and typed public actions/filters for data and behavior, then render their contribution through the active theme's slots (`Page`, `Collection`, `Card`, `Auth`, and form adapter). A module may provide a namespaced contribution or override a declared slot through the compiled theme registration contract; it may not inject global CSS, replace the theme registry, create a second form renderer, or reach around authorization and field-engine processing. Theme activation changes presentation only and does not change module API contracts.
+
 `/admin` is the current-Site administration surface, with the Site resolved from the request domain; package lifecycle controls live at `/admin/packages`. `/admin/network` is the Network administration surface; package lifecycle controls live at `/admin/network/packages`. Platform controls live at `/admin/platform/packages`. All three use the same Modules, Themes, and Languages work surface. A module manifest may allow Site scope, allow Site and Network scopes, or be Network-only. Network activation is offered only when the manifest permits it and the administrator is authorized for that Network.
 
 An `enabled` Network row forces the module active for every Site in that Network. No Site row may disable, inherit around, or otherwise override that state. When the module is not Network-enabled, each Site may activate it independently only when the manifest permits Site scope. A Network-only module is inactive across the Network until Network-enabled and never exposes a Site action. Platform-wide activation is not a normal module option. Generic package resolution still supports Platform scope for built-in themes, languages, or another appropriate package implementation whose manifest explicitly permits it.
@@ -103,10 +109,10 @@ The current admin navigation is an explicit code-defined list. The foundation do
 
 ## Profile and Forms capabilities
 
-Profile and Forms remain outside package lifecycle. Test-only module registrations may prove the generic host contract, but Profile is not one of them.
+Profile remains a core capability outside package lifecycle. Forms is an independently registered module whose Site and Network activation uses the shared package lifecycle.
 
 - Profile field-definition administration is a core capability under `api/src/core/profile`. It consumes `field_groups`, `fields`, `field_meta`, and `@alumnicommons/field-engine` and has no package activation state. Member value mutation remains a later stage and will store values only in global `user_data` field rows.
-- Forms will be a module under `internal/modules/forms`. It will consume the same field renderer and validation engine, retain definitions in `form` and `form_meta`, and store non-profile submissions only in `form_data`.
+- Forms is registered under `api/src/modules/forms`. It combines core field definitions through the shared renderer and validation engine, retains Form lifecycle and presentation in `form` and `form_meta`, and stores immutable non-profile answers only in `form_data`.
 
 Neither capability may add a private schema builder, answer store, package registry, authentication path, or client-specific API.
 

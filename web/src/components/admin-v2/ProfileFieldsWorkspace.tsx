@@ -67,7 +67,7 @@ function PlatformProfileFields() {
     >
       {draft && <>
         <StatusNotice mutation={update} dirty={dirty} />
-        <FieldSchemaBuilder definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="platform" />
+        <FieldSchemaBuilder definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Profile" />
         <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={draft} pending={update.isPending} onPublish={publish} />
       </>}
     </ProfileWorkspaceFrame>
@@ -121,7 +121,7 @@ function NetworkProfileFields() {
           <Button type="button" size="sm" variant="ghost" className="h-9 rounded-[2px]" disabled={inherited && !dirty} onClick={() => { update.reset(); setDraft(source.platform); }}>Reset all to Platform</Button>
         </div>
         <StatusNotice mutation={update} dirty={dirty} />
-        <FieldSchemaBuilder definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="network" />
+        <FieldSchemaBuilder definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Profile" />
         <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={draft} pending={update.isPending} onPublish={publish} network />
       </>}
     </ProfileWorkspaceFrame>

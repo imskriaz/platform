@@ -40,7 +40,7 @@ Edit `.env` before starting anything:
 
 - replace `DB_ADMIN_PASSWORD`, `DB_PASSWORD`, and `AUTH_OTP_PEPPER` with different long random values;
 - keep `DATABASE_URL` and `MIGRATION_DATABASE_URL` synchronized with those values;
-- keep `PLATFORM_URL=http://alumnicommons.localhost:3000` for direct Node.js development;
+- keep `PLATFORM_URL=https://new.alumnicommons.com`, the canonical Platform Site URL;
 - choose an absolute durable `ASSET_STORAGE_ROOT` and include it in backups;
 - enable `AUTH_OTP_DEV_ECHO` only on a private development machine.
 
@@ -136,7 +136,7 @@ platform stop
 platform doctor
 ```
 
-Open `http://alumnicommons.localhost:3000` in development. `http://localhost:3000` is the explicit Platform alias. The launcher owns one Node.js process; `platform stop` deliberately leaves PostgreSQL running.
+Open `http://alumnicommons.localhost:3000` or `http://localhost:3000` for direct development. Both are explicit aliases of canonical `https://new.alumnicommons.com`; all local Sites share the one Node.js listener on port `3000`. The launcher owns one Node.js process; `platform stop` deliberately leaves PostgreSQL running.
 
 ## Export an existing database
 
@@ -194,7 +194,7 @@ foreach ($section in @('pre-data', 'data', 'post-data')) {
 Remove-Item Env:PGPASSWORD
 ```
 
-Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database; for direct Node.js development it is `http://alumnicommons.localhost:3000`.
+Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database. The current canonical value is `https://new.alumnicommons.com`; local development authorities remain aliases rather than replacement Platform URLs.
 
 ## Final verification
 

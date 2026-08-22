@@ -23,8 +23,7 @@ test('keeps the notification center compact, explicit, and signed-in only', asyn
   assert.match(center, /View all notifications/);
   assert.match(center, /data-notification-popover/);
   assert.match(center, /99\+/);
-  const signedInBranch = chrome.slice(chrome.indexOf('{userDisplayName ? ('), chrome.indexOf(') : ('));
-  assert.match(signedInBranch, /<NotificationCenter \/>/);
+  assert.match(chrome, /notification=\{userDisplayName \? <NotificationCenter \/> : undefined\}/);
 });
 
 test('offers focused inbox filters and secondary archive controls on the full page', async () => {

@@ -13,6 +13,7 @@ const tenant: TenantContext = {
   url: 'https://new.alumnicommons.com',
   scope: 'site',
   surface: 'member',
+  access_mode: 'private',
   origin: 'http://alumnicommons.localhost:3000',
   path_prefix: '/',
 };

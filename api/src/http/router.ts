@@ -135,6 +135,8 @@ function isPublicOperation(operationId: string): operationId is
   | 'listPosts'
   | 'listActiveLanguages'
   | 'listNotifications'
+  | 'getPublishedForm'
+  | 'submitForm'
   | 'updateNotificationState'
   | 'markAllNotificationsRead' {
   return [
@@ -144,6 +146,8 @@ function isPublicOperation(operationId: string): operationId is
     'listPosts',
     'listActiveLanguages',
     'listNotifications',
+    'getPublishedForm',
+    'submitForm',
     'updateNotificationState',
     'markAllNotificationsRead',
   ].includes(operationId);

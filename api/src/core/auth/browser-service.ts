@@ -68,7 +68,7 @@ export async function startBrowserFlow(
 ): Promise<BrowserStart> {
   const origin = exactOrigin(requestOrigin);
   const returnPath = safeReturnPath(input.return_path);
-  const target = exactSiteURL(tenant.url);
+  const target = tenantRouteURL(tenant);
   if (!matchesTenant(target, tenant) || target.origin !== origin) throw new InvalidBrowserFlowError();
 
   const sourceURL = exactSiteURL(input.source_url);
@@ -228,9 +228,13 @@ export async function exchangeBrowserFlow(
 }
 
 function matchesTenant(address: ReturnType<typeof exactSiteURL>, tenant: TenantContext): boolean {
-  return address.url === tenant.url
-    && address.origin === tenant.origin
+  return address.origin === tenant.origin
     && address.pathPrefix === tenant.path_prefix;
+}
+
+function tenantRouteURL(tenant: TenantContext): ReturnType<typeof exactSiteURL> {
+  const path = tenant.path_prefix === '/' ? '' : tenant.path_prefix;
+  return exactSiteURL(`${tenant.origin}${path}`);
 }
 
 function authenticationContext(tenant: TenantContext) {

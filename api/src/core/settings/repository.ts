@@ -30,7 +30,7 @@ export class SettingsRepository implements SettingsStore {
       transactionContext(tenant),
       async (client) => {
         const result = await client.query<NetworkSettingsRow>(`
-          SELECT name AS network_name, default_locale AS locale, default_timezone AS timezone
+          SELECT name AS network_name, phone, default_locale AS locale, default_timezone AS timezone
           FROM networks
           WHERE id = $1::BIGINT
         `, [tenant.network_id]);
@@ -47,10 +47,10 @@ export class SettingsRepository implements SettingsStore {
       async (client) => {
         const result = await client.query<NetworkSettingsRow>(`
           UPDATE networks
-          SET name = $2, default_locale = $3, default_timezone = $4
+          SET name = $2, phone = $3, default_locale = $4, default_timezone = $5
           WHERE id = $1::BIGINT
-          RETURNING name AS network_name, default_locale AS locale, default_timezone AS timezone
-        `, [tenant.network_id, input.network_name, input.locale, input.timezone]);
+          RETURNING name AS network_name, phone, default_locale AS locale, default_timezone AS timezone
+        `, [tenant.network_id, input.network_name, input.phone, input.locale, input.timezone]);
         const row = result.rows[0];
         if (!row) throw new Error('Network settings were not found.');
         return row;
@@ -84,13 +84,15 @@ export class SettingsRepository implements SettingsStore {
         }
         const updated = await client.query(`
           UPDATE sites
-          SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT
+          SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT,
+              surface = $6, access_mode = $7
           WHERE id = $1::BIGINT AND network_id = $2::BIGINT
-        `, [tenant.site_id, tenant.network_id, input.site_title, input.primary_locale, input.icon_asset_id]);
+        `, [tenant.site_id, tenant.network_id, input.site_title, input.primary_locale, input.icon_asset_id, input.surface, input.access_mode]);
         if (updated.rowCount !== 1) throw new Error('Site settings were not found.');
         for (const [key, value] of Object.entries({
           tagline: input.tagline,
           administration_email: input.administration_email,
+          phone: input.phone,
           timezone: input.timezone,
           date_format: input.date_format,
         })) {
@@ -147,6 +149,9 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
     SELECT site.name AS site_title,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'tagline'), '') AS tagline,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'administration_email'), '') AS administration_email,
+           COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'phone'), '') AS phone,
+           site.surface,
+           site.access_mode,
            site.default_locale AS primary_locale,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'timezone'), network.default_timezone) AS timezone,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'date_format'), 'F j, Y') AS date_format,
@@ -158,7 +163,7 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
     LEFT JOIN setting
       ON setting.network_id = site.network_id AND setting.site_id = site.id
      AND setting.value_kind = 'text'
-     AND setting.setting_key IN ('tagline', 'administration_email', 'timezone', 'date_format')
+     AND setting.setting_key IN ('tagline', 'administration_email', 'phone', 'timezone', 'date_format')
     WHERE site.id = $1::BIGINT AND site.network_id = $2::BIGINT
     GROUP BY site.id, network.default_timezone
   `, [tenant.site_id, tenant.network_id]);

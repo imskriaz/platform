@@ -115,6 +115,14 @@ export const updateNotificationStateOperation = Object.freeze({
   path: '/notifications/{notificationId}/state',
 } satisfies OperationContract);
 
+export const getPublishedFormOperation = Object.freeze({ operationId: 'getPublishedForm', method: 'GET', path: '/forms/{formSlug}' } satisfies OperationContract);
+export const submitFormOperation = Object.freeze({ operationId: 'submitForm', method: 'POST', path: '/forms/{formSlug}/submissions' } satisfies OperationContract);
+export const listAdminFormsOperation = Object.freeze({ operationId: 'listAdminForms', method: 'GET', path: '/admin/forms' } satisfies OperationContract);
+export const createAdminFormOperation = Object.freeze({ operationId: 'createAdminForm', method: 'POST', path: '/admin/forms' } satisfies OperationContract);
+export const getAdminFormOperation = Object.freeze({ operationId: 'getAdminForm', method: 'GET', path: '/admin/forms/{formId}' } satisfies OperationContract);
+export const updateAdminFormOperation = Object.freeze({ operationId: 'updateAdminForm', method: 'PUT', path: '/admin/forms/{formId}' } satisfies OperationContract);
+export const listAdminFormSubmissionsOperation = Object.freeze({ operationId: 'listAdminFormSubmissions', method: 'GET', path: '/admin/forms/{formId}/submissions' } satisfies OperationContract);
+
 export const getAdminEnvironmentOperation = Object.freeze({ operationId: 'getAdminEnvironment', method: 'GET', path: '/admin/environment' } satisfies OperationContract);
 export const getSiteSettingsOperation = Object.freeze({ operationId: 'getSiteSettings', method: 'GET', path: '/admin/site/settings' } satisfies OperationContract);
 export const updateSiteSettingsOperation = Object.freeze({ operationId: 'updateSiteSettings', method: 'PUT', path: '/admin/site/settings' } satisfies OperationContract);
@@ -205,6 +213,13 @@ export const implementedOperationContracts = Object.freeze([
   listNotificationsOperation,
   markAllNotificationsReadOperation,
   updateNotificationStateOperation,
+  getPublishedFormOperation,
+  submitFormOperation,
+  listAdminFormsOperation,
+  createAdminFormOperation,
+  getAdminFormOperation,
+  updateAdminFormOperation,
+  listAdminFormSubmissionsOperation,
   getAdminEnvironmentOperation,
   getSiteSettingsOperation,
   updateSiteSettingsOperation,

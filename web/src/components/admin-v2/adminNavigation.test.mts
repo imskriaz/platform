@@ -19,13 +19,14 @@ const expectedSiteNavigation = [
     ['Tags', '/admin/posts/tags'],
   ]],
   ['Pages', '/admin/pages', []],
+  ['Forms', '/admin/forms', []],
   ['Media', '/admin/media', []],
   ['Users', '/admin/users', []],
-  ['Packages', '/admin/packages', []],
   ['Settings', '/admin/settings', [
     ['General', '/admin/settings'],
     ['Customiser', '/admin/customiser'],
     ['Roles', '/admin/roles'],
+    ['Packages', '/admin/packages'],
     ['Permalinks', '/admin/settings/permalinks'],
   ]],
 ] as const;
@@ -72,6 +73,7 @@ test('keeps Site administration in the Site namespace', () => {
   assert.deepEqual(navigationContract(siteAdminNavigation), expectedSiteNavigation);
   assert.equal(adminPath('site', 'packages'), '/admin/packages');
   assert.equal(siteAdminNavigation.length, 7);
+  assert.equal(navigationDestinationLabel(siteAdminNavigation, 'forms'), 'Forms');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'customiser'), 'Customiser');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'roles'), 'Roles');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'settings'), 'Settings');

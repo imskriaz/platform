@@ -17,6 +17,9 @@ const ContentEditorWorkspace = dynamic(() => import('./ContentWorkspace').then((
 const ContentListWorkspace = dynamic(() => import('./ContentWorkspace').then((module) => module.ContentListWorkspace), { loading: WorkspaceLoading });
 const CustomiserWorkspace = dynamic(() => import('./CustomiserWorkspace').then((module) => module.CustomiserWorkspace), { loading: WorkspaceLoading });
 const DatabaseWorkspace = dynamic(() => import('./DatabaseWorkspace').then((module) => module.DatabaseWorkspace), { loading: WorkspaceLoading });
+const FormEditorWorkspace = dynamic(() => import('@/features/forms/FormEditorWorkspace').then((module) => module.FormEditorWorkspace), { loading: WorkspaceLoading });
+const FormsWorkspace = dynamic(() => import('@/features/forms/FormsWorkspace').then((module) => module.FormsWorkspace), { loading: WorkspaceLoading });
+const FormSubmissionsWorkspace = dynamic(() => import('@/features/forms/FormSubmissionsWorkspace').then((module) => module.FormSubmissionsWorkspace), { loading: WorkspaceLoading });
 const MediaWorkspace = dynamic(() => import('./MediaWorkspace').then((module) => module.MediaWorkspace), { loading: WorkspaceLoading });
 const NetworkSettingsWorkspace = dynamic(() => import('./NetworkSettingsWorkspace').then((module) => module.NetworkSettingsWorkspace), { loading: WorkspaceLoading });
 const NetworkSitesWorkspace = dynamic(() => import('./NetworkSitesWorkspace').then((module) => module.NetworkSitesWorkspace), { loading: WorkspaceLoading });
@@ -51,6 +54,8 @@ export function AdminEntry({
   contentId,
   createContent = false,
   taxonomy,
+  formId,
+  formsSection = 'definition',
   settingsSection = 'general',
 }: {
   area?: AdminArea;
@@ -60,6 +65,8 @@ export function AdminEntry({
   contentId?: string;
   createContent?: boolean;
   taxonomy?: 'category' | 'tag';
+  formId?: string;
+  formsSection?: 'definition' | 'submissions';
   settingsSection?: 'general' | 'permalinks' | 'profile-fields';
 }) {
   const environment = useAdminEnvironment();
@@ -103,7 +110,7 @@ export function AdminEntry({
     ? platformContent(destination, roleKey, settingsSection)
     : area === 'network'
       ? networkContent(destination, roleKey, settingsSection)
-      : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection);
+      : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection, formId, formsSection);
 
   return (
     <AdminShell
@@ -116,7 +123,7 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general') {
+function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition') {
   if (destination === 'posts' || destination === 'pages') {
     if (destination === 'posts' && taxonomy) return <TaxonomyWorkspace taxonomy={taxonomy} />;
     const contentType = destination === 'pages' ? 'page' : 'post';
@@ -126,6 +133,12 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
   }
   if (destination === 'dashboard') {
     return <ScopedDashboard area="site" />;
+  }
+  if (destination === 'forms') {
+    if (!formId) return <FormsWorkspace />;
+    return formsSection === 'submissions'
+      ? <FormSubmissionsWorkspace formId={formId} />
+      : <FormEditorWorkspace formId={formId} />;
   }
   if (destination === 'packages') {
     return <PackagesWorkspace scopeType="site" />;

@@ -35,6 +35,15 @@ export class FieldGroupsRepository {
       WHERE (network_id IS NULL OR network_id = $1::BIGINT)
         AND (site_id IS NULL OR site_id = $2::BIGINT)
         AND status = 'active'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM form
+          JOIN field_groups AS form_root ON form_root.id = form.field_group_id
+          WHERE form_root.network_id IS NOT DISTINCT FROM field_groups.network_id
+            AND form_root.site_id IS NOT DISTINCT FROM field_groups.site_id
+            AND form_root.context_key = field_groups.context_key
+            AND form_root.schema_key = field_groups.schema_key
+        )
         AND NOT (network_id IS NULL AND context_key = 'profile' AND schema_key = 'default' AND parent_group_id IS NULL)
     `, [tenant.network_id, tenant.site_id]);
     const result = await client.query<FieldGroupRow>(`
@@ -44,6 +53,15 @@ export class FieldGroupsRepository {
         WHERE (network_id IS NULL OR network_id = $1::BIGINT)
           AND (site_id IS NULL OR site_id = $2::BIGINT)
           AND status = 'active'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM form
+            JOIN field_groups AS form_root ON form_root.id = form.field_group_id
+            WHERE form_root.network_id IS NOT DISTINCT FROM field_groups.network_id
+              AND form_root.site_id IS NOT DISTINCT FROM field_groups.site_id
+              AND form_root.context_key = field_groups.context_key
+              AND form_root.schema_key = field_groups.schema_key
+          )
           AND NOT (network_id IS NULL AND context_key = 'profile' AND schema_key = 'default' AND parent_group_id IS NULL)
         ORDER BY sort_order, id
         LIMIT $3 OFFSET $4

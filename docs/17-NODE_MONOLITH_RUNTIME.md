@@ -6,7 +6,7 @@ status: verified
 
 # Node.js-only monolith migration plan
 
-This document records the implemented Go-to-Node API cutover. The parity checker verifies all 80 authoritative OpenAPI operations. The runtime has one Node.js application process, one PostgreSQL authority, and no Go API, cache service, or development proxy process.
+This document records the implemented Go-to-Node API cutover. The parity checker verifies all 88 authoritative OpenAPI operations. The runtime has one Node.js application process, one PostgreSQL authority, and no Go API, cache service, or development proxy process.
 
 ## Decision
 
@@ -48,7 +48,7 @@ The runtime is Node.js only. Keeping both application runtimes would retain two 
 | Contract safety | Proven current implementation | Equal only with generated OpenAPI types, runtime validation, and route drift checks | OpenAPI parity is a mandatory cutover gate |
 | Operational reliability | Current verified baseline | Must re-prove timeouts, RLS, failure handling, shutdown, and resource bounds | No reliability credit is assumed from the language choice |
 
-The production-mode runtime smoke establishes the current Node baseline, not a universal language percentage: 80 public-post samples at concurrency eight completed at 50.7 ms p50 and 173.0 ms p95 on the development host. Indexed PostgreSQL-bound endpoints therefore meet the current 250 ms smoke budget. CPU-heavy behavior must still be measured when such a workload is introduced; it must not be inferred from this I/O-bound result.
+The production-mode runtime smoke establishes the current Node baseline, not a universal language percentage: 80 public-post samples at concurrency eight completed at 44.6 ms p50 and 171.8 ms p95 on the development host. Indexed PostgreSQL-bound endpoints therefore meet the current 750 ms constrained-host smoke budget. CPU-heavy behavior must still be measured when such a workload is introduced; it must not be inferred from this I/O-bound result.
 
 ## Contract and security parity
 
@@ -94,7 +94,7 @@ The launcher becomes a Node-only process manager:
 5. Preserve the request `Host`, scheme, port, and path so direct `.localhost` Site URLs resolve exactly as they do behind the current proxy.
 6. Make `platform status`, `logs`, `stop`, and `doctor` report only the Node process and PostgreSQL dependency.
 
-Development URLs include the explicit Node port, for example `http://alumnicommons.localhost:3000`, `http://my.ateb.localhost:3000`, and `http://www.tecnaa.localhost:3000`. `http://localhost:3000` is the explicit Platform alias. The canonical seed URLs and `PLATFORM_URL` must be updated together in one clean contract change; no hidden host or proxy alias may be retained.
+Cloudflare-facing Site URLs are canonical: `https://new.alumnicommons.com`, `https://myn.atebd.com`, `https://new.atebd.com`, `https://myn.tecnaa.org`, and `https://new.tecnaa.org`. Direct development URLs such as `http://alumnicommons.localhost:3000`, `http://my.ateb.localhost:3000`, and `http://www.tecnaa.localhost:3000` are explicit Site aliases. Every local authority reaches the same Node.js listener on port `3000`; no second web/API port or local proxy process is part of the development stack.
 
 ## Implemented migration sequence
 
@@ -132,11 +132,11 @@ The contract, type, test, build, migration, smoke, query-plan, and resource-enve
 
 Verified on 2026-08-21 against the deterministic development baseline:
 
-- Node implements all 80 authoritative OpenAPI operations, and the generated-client drift check is reproducible from `api/openapi/openapi.yaml`.
-- The API test suite passes 122 tests, including malformed input, authorization, RLS context, replay safety, hooks and filters, route matching, and mutation contracts.
+- Node implements all 88 authoritative OpenAPI operations, and the generated-client drift check is reproducible from `api/openapi/openapi.yaml`.
+- The API test suite passes 153 tests, the web suite passes 116 tests, and the runtime-tool suite passes 13 tests, including malformed input, authorization, RLS context, replay safety, hooks and filters, route matching, and mutation contracts.
 - A disposable-database reset, migration, and seed smoke passes with all 32 application tables protected by forced RLS.
-- Critical query plans use indexes and complete in 0.593 ms or less on the seeded baseline: tenant resolution 0.593 ms, published posts 0.064 ms, membership listing 0.125 ms, and role assignment 0.053 ms.
-- Production runtime smoke resolves `localhost:3000`, the canonical AlumniCommons authority, and the ATEB and TECNAA member/public authorities. Public posts complete at 50.7 ms p50 and 173.0 ms p95 across 80 samples at concurrency eight.
-- After representative requests, the warm Node monolith uses 120.2 MiB private memory and the local PostgreSQL processes use 151.3 MiB, for 271.5 MiB combined private allocation.
-- Chrome verification passes at desktop and 390 x 844 mobile viewports with correct Site titles, no console errors, and no horizontal overflow.
+- Critical query plans use indexes and complete in 0.764 ms or less on the seeded baseline: tenant resolution 0.764 ms, published posts 0.036 ms, membership listing 0.240 ms, and role assignment 0.123 ms. The local alias tenant plan completes in 0.228 ms.
+- Fresh-development runtime smoke resolves all six local aliases and all five canonical Cloudflare authorities through the single port `3000` listener. Public posts completed at 48.5 ms p50 and 65.6 ms p95 across 80 samples at concurrency eight.
+- After representative requests, the warm Node monolith uses 107.1 MiB private memory and the local PostgreSQL processes use 182.4 MiB, for 289.6 MiB combined private allocation.
+- Chrome verification passes at desktop and 390 x 800 mobile viewports with correct Site titles, no console errors, and no horizontal overflow.
 - The production build, graceful launcher stop/start, readiness check, and direct Node listener pass without a proxy, cache, Go process, or second API process.

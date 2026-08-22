@@ -47,6 +47,7 @@ import {
 
 const initialNetworkInput: CreateNetworkInput = {
   name: '',
+  phone: '',
   default_locale: 'en',
   default_timezone: 'UTC',
   root_site: initialSiteConfiguration,
@@ -268,6 +269,25 @@ export function PlatformNetworksWorkspace() {
                 />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                Network phone number
+                <Input
+                  autoComplete="tel"
+                  className="h-11 sm:h-10"
+                  disabled={createNetwork.isPending}
+                  inputMode="tel"
+                  maxLength={16}
+                  placeholder="+8801234567890"
+                  type="tel"
+                  value={networkInput.phone}
+                  onChange={(event) =>
+                    setNetworkInput((current) => ({
+                      ...current,
+                      phone: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                 Network language
                 <Input
                   className="h-11 sm:h-10"
@@ -279,6 +299,7 @@ export function PlatformNetworksWorkspace() {
                     setNetworkInput((current) => ({
                       ...current,
                       default_locale: event.target.value,
+                      root_site: { ...current.root_site, locale: event.target.value },
                     }))
                   }
                 />
@@ -295,6 +316,7 @@ export function PlatformNetworksWorkspace() {
                     setNetworkInput((current) => ({
                       ...current,
                       default_timezone: event.target.value,
+                      root_site: { ...current.root_site, timezone: event.target.value },
                     }))
                   }
                 />
@@ -597,7 +619,7 @@ export function PlatformSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Site URLs and Network ownership."
-      help="A Site uses one canonical URL. Each Network’s permanent primary root Site represents its member surface."
+      help="A Site uses one canonical URL. Each Network keeps one permanent primary root Site; its experience and access remain configurable Site settings."
       screenOptions={
         <PageSizeOption
           label="Sites per page"
@@ -675,8 +697,13 @@ export function PlatformSitesWorkspace() {
               <NetworkPicker
                 disabled={createSite.isPending}
                 value={siteInput.network_id}
-                onChange={(networkId) =>
-                  setSiteInput((current) => ({ ...current, network_id: networkId }))
+                onChange={(network) =>
+                  setSiteInput((current) => ({
+                    ...current,
+                    network_id: network?.id ?? '',
+                    locale: network?.default_locale ?? initialSiteConfiguration.locale,
+                    timezone: network?.default_timezone ?? initialSiteConfiguration.timezone,
+                  }))
                 }
               />
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
@@ -979,7 +1006,7 @@ function NetworkPicker({
 }: {
   disabled: boolean;
   value: string;
-  onChange: (networkId: string) => void;
+  onChange: (network: PlatformNetwork | undefined) => void;
 }) {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -1030,7 +1057,7 @@ function NetworkPicker({
             (network) => network.id === event.target.value,
           );
           setSelectedName(selected?.name ?? '');
-          onChange(event.target.value);
+          onChange(selected);
         }}
       >
         <option value="">Select Network</option>
@@ -1186,6 +1213,9 @@ function startEditingSite(
     status: site.status,
     tagline: site.tagline,
     administration_email: site.administration_email,
+    phone: site.phone,
+    surface: site.surface,
+    access_mode: site.access_mode,
     locale: site.locale,
     timezone: site.timezone,
     date_format: site.date_format,

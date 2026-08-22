@@ -3,6 +3,7 @@ import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePerma
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
+const PHONE_PATTERN = /^\+[1-9][0-9]{1,14}$/u;
 const TIMEZONE_PATTERN = /^[A-Za-z0-9_+./-]{1,64}$/u;
 const DATE_FORMAT_MAX = 40;
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
@@ -18,6 +19,7 @@ export function normalizeNetworkSettings(
 ): UpdateNetworkSettingsInput {
   const value = {
     network_name: requireText(input.network_name, 160),
+    phone: requirePhone(input.phone),
     locale: requireLocale(input.locale, false),
     timezone: requireTimezone(input.timezone),
   };
@@ -34,6 +36,9 @@ export function normalizeSiteSettings(
     site_title: requireText(input.site_title, 160),
     tagline: requireText(input.tagline, 240, true),
     administration_email: requireEmail(input.administration_email),
+    phone: requirePhone(input.phone),
+    surface: requireSurface(input.surface),
+    access_mode: requireAccessMode(input.access_mode),
     primary_locale: requireLocale(input.primary_locale, true),
     timezone: requireTimezone(input.timezone),
     date_format: requireText(input.date_format, DATE_FORMAT_MAX),
@@ -126,4 +131,26 @@ function requireEmail(value: string): string {
     throw new InvalidSettingsError('The administration email is invalid.');
   }
   return normalized;
+}
+
+function requirePhone(value: string): string {
+  const normalized = requireText(value, 16, true);
+  if (normalized && !PHONE_PATTERN.test(normalized)) {
+    throw new InvalidSettingsError('The phone number is invalid.');
+  }
+  return normalized;
+}
+
+function requireSurface(value: string): 'member' | 'website' {
+  if (value !== 'member' && value !== 'website') {
+    throw new InvalidSettingsError('The Site presentation is invalid.');
+  }
+  return value;
+}
+
+function requireAccessMode(value: string): 'public' | 'private' {
+  if (value !== 'public' && value !== 'private') {
+    throw new InvalidSettingsError('The Site access setting is invalid.');
+  }
+  return value;
 }

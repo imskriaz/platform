@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { LoginRedirect } from '@/components/LoginRedirect';
 import { PublicPageChrome } from '@/components/PublicSiteChrome';
+import { useSiteTheme } from '@/themes/useSiteTheme';
 import { useSiteHref } from '@/components/SitePathProvider';
 import { NotificationItems } from './NotificationItems';
 
@@ -25,6 +26,7 @@ const filters: ReadonlyArray<{ label: string; value: InboxFilter }> = [
 ];
 
 export function NotificationsPage() {
+  const theme = useSiteTheme();
   const [filter, setFilter] = useState<InboxFilter>('inbox');
   const [pageStarts, setPageStarts] = useState<Array<string | undefined>>([undefined]);
   const beforeId = pageStarts.at(-1);
@@ -67,13 +69,10 @@ export function NotificationsPage() {
 
   return (
     <PublicPageChrome activePath="/notifications">
-      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
-        <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-5">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-950 sm:text-3xl">Notifications</h1>
-            <p className="mt-1 text-sm text-slate-500">Updates that need your attention.</p>
-          </div>
-          {notifications.data?.unread_through_id && (
+      <theme.Page
+        title="Notifications"
+        description="Updates that need your attention."
+        action={notifications.data?.unread_through_id ? (
             <Button
               type="button"
               variant="outline"
@@ -85,8 +84,8 @@ export function NotificationsPage() {
             >
               {markAllRead.isPending ? 'Updating…' : 'Mark all as read'}
             </Button>
-          )}
-        </header>
+        ) : undefined}
+      >
 
         <div className="mt-4 flex items-center gap-1" role="tablist" aria-label="Notification filters">
           {filters.map((item) => (
@@ -145,7 +144,7 @@ export function NotificationsPage() {
             </Button>
           </nav>
         )}
-      </main>
+      </theme.Page>
     </PublicPageChrome>
   );
 }

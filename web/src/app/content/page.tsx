@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { type CreatePostInput, useAdminPostEditorOptions, useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -13,6 +12,7 @@ import {
   RemoteDataContainer,
 } from '@alumnicommons/ui';
 import { PublicPageChrome } from '@/components/PublicSiteChrome';
+import { useSiteTheme } from '@/themes/useSiteTheme';
 
 const initialPost: CreatePostInput = {
   post_type: 'post',
@@ -48,6 +48,7 @@ export default function ContentPage() {
       setOffset(0);
     },
   });
+  const theme = useSiteTheme();
 
   useEffect(() => {
     if (!postInput.locale && editorOptions.data?.primary_locale) {
@@ -62,16 +63,11 @@ export default function ContentPage() {
 
   return (
     <PublicPageChrome activePath="/content">
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-950">Posts</h1>
-          <p className="mt-1 text-sm text-slate-500">Content published for this site.</p>
-        </div>
-        {canCreatePost && (
-          <Button onClick={() => setIsCreateOpen(true)}>New post</Button>
-        )}
-      </header>
+    <theme.Page
+      title="Posts"
+      description="Content published for this Site."
+      action={canCreatePost ? <Button onClick={() => setIsCreateOpen(true)}>New post</Button> : undefined}
+    >
 
       {isCreateOpen && (
         <Card className="mb-6 border-slate-200">
@@ -168,42 +164,27 @@ export default function ContentPage() {
       >
         {(page) => (
           <>
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <theme.Collection>
               {page.items.map((post) => (
-                <Card key={post.id} className="border-slate-200">
-                  <CardHeader>
-                    <div className="flex justify-between gap-2">
-                      <Badge variant="outline">{post.post_type}</Badge>
-                      <Badge variant="secondary">{post.status}</Badge>
-                    </div>
-                    <CardTitle className="pt-3">{post.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="line-clamp-5 whitespace-pre-wrap text-sm text-slate-600">
-                      {post.body_markdown}
-                    </p>
-                  </CardContent>
-                </Card>
+                <theme.Card
+                  key={post.id}
+                  eyebrow={`${post.post_type} · ${post.status}`}
+                  title={post.title}
+                  description={<p className="whitespace-pre-wrap">{post.body_markdown}</p>}
+                />
               ))}
-            </div>
-            <nav
-              aria-label="Post pagination"
-              className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4 text-sm text-slate-600"
-            >
-              <span className="mr-1">
-                {page.page.offset + 1}–
-                {Math.min(page.page.offset + page.page.limit, page.page.total)} of{' '}
-                {page.page.total}
-              </span>
-              <Button
+            </theme.Collection>
+            <theme.Pagination
+              label={`${page.page.offset + 1}–${Math.min(page.page.offset + page.page.limit, page.page.total)} of ${page.page.total}`}
+              previous={<Button
                 disabled={page.page.offset === 0 || posts.isFetching}
                 type="button"
                 variant="outline"
                 onClick={() => setOffset(Math.max(0, offset - limit))}
               >
                 Previous
-              </Button>
-              <Button
+              </Button>}
+              next={<Button
                 disabled={
                   page.page.offset + page.page.limit >= page.page.total || posts.isFetching
                 }
@@ -212,12 +193,12 @@ export default function ContentPage() {
                 onClick={() => setOffset(offset + limit)}
               >
                 Next
-              </Button>
-            </nav>
+              </Button>}
+            />
           </>
         )}
       </RemoteDataContainer>
-    </main>
+    </theme.Page>
     </PublicPageChrome>
   );
 }

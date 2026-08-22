@@ -16,7 +16,7 @@ type NetworkRow = {
 type SiteRow = {
   id: string; network_id: string; network_name: string; name: string; url: string; icon_url: string | null;
   url_aliases: string[]; primary: boolean; status: 'active' | 'inactive' | 'archived'; locale: string;
-  timezone: string; tagline: string; administration_email: string; date_format: string; icon_asset_id: string | null;
+  timezone: string; tagline: string; administration_email: string; phone: string; surface: 'member' | 'website'; access_mode: 'public' | 'private'; date_format: string; icon_asset_id: string | null;
   created_at: Date; updated_at: Date;
 };
 
@@ -62,22 +62,23 @@ export class NetworkSiteRepositoryImpl implements NetworkSiteRepository {
       CASE WHEN site.icon_asset_id IS NULL THEN NULL ELSE '/api/v1/assets/' || site.icon_asset_id::TEXT || '/content' END AS icon_url,
       COALESCE((SELECT ARRAY_AGG(meta.value_text ORDER BY meta.meta_key) FROM site_meta meta
         WHERE meta.site_id=site.id AND LEFT(meta.meta_key,10)='url_alias.'), ARRAY[]::TEXT[]) AS url_aliases,
-      site.is_primary AS primary, site.status, site.default_locale AS locale,
+      site.is_primary AS primary, site.status, site.surface, site.access_mode, site.default_locale AS locale,
       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='timezone'), network.default_timezone) AS timezone,
       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='tagline'), '') AS tagline,
       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='administration_email'), '') AS administration_email,
+      COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='phone'), '') AS phone,
       COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key='date_format'), 'F j, Y') AS date_format,
       site.icon_asset_id::TEXT AS icon_asset_id, site.created_at, site.updated_at
       FROM sites AS site JOIN networks AS network ON network.id=site.network_id
       LEFT JOIN setting ON setting.site_id=site.id AND setting.network_id=site.network_id
-        AND setting.value_kind='text' AND setting.setting_key IN ('timezone','tagline','administration_email','date_format')
+        AND setting.value_kind='text' AND setting.setting_key IN ('timezone','tagline','administration_email','phone','date_format')
       WHERE ${where} GROUP BY site.id, network.id ORDER BY network.name, site.name, site.id
       LIMIT $3 OFFSET $4`, [...args, input.limit, input.offset]);
     return {
       items: result.rows.map((row) => ({
         id: row.id, network_id: row.network_id, network_name: row.network_name, name: row.name, url: row.url,
-        url_aliases: row.url_aliases ?? [], primary: row.primary, status: row.status, tagline: row.tagline,
-        administration_email: row.administration_email, locale: row.locale, timezone: row.timezone,
+        url_aliases: row.url_aliases ?? [], primary: row.primary, status: row.status, surface: row.surface, access_mode: row.access_mode, tagline: row.tagline,
+        administration_email: row.administration_email, phone: row.phone, locale: row.locale, timezone: row.timezone,
         date_format: row.date_format, icon_asset_id: row.icon_asset_id, icon_url: row.icon_url,
         created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
       })),

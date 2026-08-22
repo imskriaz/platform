@@ -27,7 +27,7 @@ export async function applicationReady(pool: Pick<Pool, 'query'> = databasePool(
     const result = await pool.query<{ valid: boolean }>(`
       SELECT EXISTS(
         SELECT 1 FROM active_site_resolution
-        WHERE url=$1 AND path_prefix='/' AND site_surface='member'
+        WHERE url=$1 AND path_prefix='/' AND is_primary
       ) AS valid`, [url]);
     return result.rows[0]?.valid === true;
   } catch {

@@ -5,7 +5,8 @@ import { authenticatedPrincipal, AuthenticationRequiredError } from './principal
 const tenant = {
   network_id: '1', network_name: 'Network', site_id: '11', site_name: 'Site',
   site_icon_url: null, url: 'http://site.localhost:3000', scope: 'site' as const,
-  surface: 'member' as const, origin: 'http://site.localhost:3000', path_prefix: '/',
+  surface: 'member' as const, access_mode: 'private' as const,
+  origin: 'http://site.localhost:3000', path_prefix: '/',
 };
 
 test('returns only a server-verified authenticated principal', async () => {
