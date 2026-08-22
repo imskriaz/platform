@@ -4,8 +4,8 @@ import type {
   NotificationPage,
   NotificationReadAllResult,
 } from '@alumnicommons/api-client';
-import type { PublicHooks } from '../extensions/public-hooks.ts';
-import { createPublicHooks } from '../extensions/public-hooks.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
+import { createCoreHooks } from '../extensions/core-hooks.ts';
 import { principalTransactionContext } from '../auth/principal.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { InvalidNotificationInputError } from './errors.ts';
@@ -34,11 +34,11 @@ export interface NotificationServiceContract {
 
 export class NotificationService implements NotificationServiceContract {
   private readonly repository: NotificationRepositoryContract;
-  private readonly hooks: PublicHooks;
+  private readonly hooks: CoreHooks;
 
   constructor(
     repository: NotificationRepositoryContract,
-    hooks: PublicHooks = createPublicHooks(),
+    hooks: CoreHooks = createCoreHooks(),
   ) {
     this.repository = repository;
     this.hooks = hooks;
@@ -89,7 +89,7 @@ export class NotificationService implements NotificationServiceContract {
   ): Promise<void> {
     try {
       await this.hooks.doAction(
-        'core.notifications.inbox_state_changed',
+        'core.notifications.inbox.state_changed',
         tenant,
         principal,
         notificationId,

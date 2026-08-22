@@ -97,9 +97,22 @@ test('bounds registrations and freezes the registry before runtime execution', a
 
 test('validates registry limits, hook names, and priorities', () => {
   assert.throws(() => new Hooks({ maxCallbacks: 0 }), /positive safe integer/u);
+  assert.throws(() => new Hooks({ callbackTimeoutMs: 60_001 }), /between 1 and 60000/u);
 
   const hooks = new Hooks<Record<string, readonly unknown[]>, TestFilters>();
   assert.throws(() => hooks.addAction('', () => undefined), /between 1 and 160/u);
   assert.throws(() => hooks.addAction('a'.repeat(161), () => undefined), /between 1 and 160/u);
   assert.throws(() => hooks.addAction('saved', () => undefined, 1.5), /safe integer/u);
+});
+
+test('bounds asynchronous callback execution', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>({ callbackTimeoutMs: 5 });
+  hooks.addAction('saved', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  hooks.freeze();
+  await assert.rejects(
+    hooks.doAction('saved', 'post-1', 1),
+    /exceeded its execution time limit/u,
+  );
 });

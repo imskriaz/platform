@@ -146,15 +146,6 @@ export interface FormsAuthorizer {
   ): Promise<boolean>;
 }
 
-export interface FormsHooks {
-  submissionCreated(event: {
-    tenant: TenantContext;
-    formId: string;
-    submissionKey: string;
-    submittedByUserId: string | null;
-  }): Promise<void>;
-}
-
 export interface FormsRepositoryContract {
   list(
     tenant: TenantContext,

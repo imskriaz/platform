@@ -1,6 +1,6 @@
 import type { PostTypeDefinition, PublishedPostPage } from '@alumnicommons/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
-import { createPublicHooks, type PublicHooks } from '../extensions/public-hooks.ts';
+import { createCoreHooks, type CoreHooks } from '../extensions/core-hooks.ts';
 import { InvalidPublishedPostError, publishedPostPermalink } from './permalink.ts';
 import type {
   ActiveLanguageProvider,
@@ -23,13 +23,13 @@ export class PublicPostService implements PublicPostServiceContract {
   private readonly repository: PublishedPostRepositoryContract;
   private readonly postTypes: PostTypeCatalog;
   private readonly languages: ActiveLanguageProvider;
-  private readonly hooks: PublicHooks;
+  private readonly hooks: CoreHooks;
 
   constructor(
     repository: PublishedPostRepositoryContract,
     postTypes: PostTypeCatalog,
     languages: ActiveLanguageProvider,
-    hooks: PublicHooks = createPublicHooks(),
+    hooks: CoreHooks = createCoreHooks(),
   ) {
     this.repository = repository;
     this.postTypes = postTypes;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPublicHooks } from './public-hooks.ts';
+import { createCoreHooks } from './core-hooks.ts';
 
 const tenant = {
   network_id: '1',
@@ -16,8 +16,8 @@ const tenant = {
   path_prefix: '/',
 };
 
-test('registers public filters at boot and freezes the runtime registry', async () => {
-  const hooks = createPublicHooks([
+test('registers Core filters at boot and freezes the runtime registry', async () => {
+  const hooks = createCoreHooks([
     (registry) => registry.addFilter('core.posts.public.list', (page) => ({
       ...page,
       items: [],
@@ -34,4 +34,19 @@ test('registers public filters at boot and freezes the runtime registry', async 
     items: [],
     page: { limit: 1, offset: 0, total: 1 },
   });
+});
+
+test('rejects a callback outside the owning namespace', () => {
+  assert.throws(() => createCoreHooks([
+    (registry) => registry.addFilter('posts.public.list' as 'core.posts.public.list', async () => ({
+      items: [],
+      page: { limit: 1, offset: 0, total: 0 },
+    })),
+  ]), /outside the core\./u);
+});
+
+test('rejects an undeclared Core hook even when its namespace is valid', () => {
+  assert.throws(() => createCoreHooks([
+    (registry) => registry.addFilter('core.unknown.event' as never, async () => undefined as never),
+  ]), /not declared by this package/u);
 });

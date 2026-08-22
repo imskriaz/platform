@@ -11,7 +11,6 @@ import type {
   FormsActor,
   FormsAuthorizer,
   FormsFieldValueValidator,
-  FormsHooks,
   FormsListInput,
   FormsPageInput,
   FormsRepositoryContract,
@@ -26,8 +25,9 @@ import {
   submitFormInput,
   updateFormInput,
 } from './validation.ts';
+import { createFormsHooks, type FormsHooks } from './hooks.ts';
 
-const noHooks: FormsHooks = { submissionCreated: async () => undefined };
+const noHooks = createFormsHooks();
 
 export class FormsService {
   readonly #repository: FormsRepositoryContract;
@@ -126,11 +126,16 @@ export class FormsService {
   ): Promise<FormSubmissionReceipt> {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
-    const input = submitFormInput(rawInput);
+    const slug = formSlug(rawSlug);
+    const input = await this.#hooks.applyFilters(
+      'forms.submission.beforeValidate',
+      submitFormInput(rawInput),
+      { tenant, actor, slug },
+    );
     const receipt = await this.#repository.submit(
       tenant,
       publicRequestContext(tenant, actor),
-      formSlug(rawSlug),
+      slug,
       submissionKey(rawSubmissionKey),
       input.revision,
       (client) => this.#activation.assertActive(tenant, client),
@@ -177,7 +182,7 @@ export class FormsService {
     receipt: FormSubmissionReceipt,
   ): Promise<void> {
     try {
-      await this.#hooks.submissionCreated({
+      await this.#hooks.doAction('forms.submission.created', {
         tenant,
         formId: receipt.form_id,
         submissionKey: receipt.submission_key,

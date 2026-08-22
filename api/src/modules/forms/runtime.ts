@@ -7,9 +7,11 @@ import {
 import { SiteFieldSchemaRepository } from '../../core/fields/schema-repository.ts';
 import { PostgreSQLPackageActivationRepository } from '../../core/packages/activation.ts';
 import type { RoleAuthorizationService } from '../../core/roles/service.ts';
+import type { CoreHooks } from '../../core/extensions/core-hooks.ts';
 import { FormsInactiveError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { registerForms } from './register.ts';
+import { createFormsHooks } from './hooks.ts';
 import { FormsService } from './service.ts';
 import type {
   FormsActor,
@@ -17,7 +19,10 @@ import type {
   NormalizedFormAnswer,
 } from './types.ts';
 
-export function createFormsRegistration(authorization: RoleAuthorizationService) {
+export function createFormsRegistration(
+  authorization: RoleAuthorizationService,
+  coreHooks: CoreHooks,
+) {
   const activationRepository = new PostgreSQLPackageActivationRepository();
   const activation = {
     assertActive: async (tenant: { network_id: string; site_id: string }, client?: Parameters<typeof activationRepository.enabled>[3]) => {
@@ -49,13 +54,15 @@ export function createFormsRegistration(authorization: RoleAuthorizationService)
       return processFieldSubmission(schema, answers).map(storedAnswer);
     },
   };
+  const hooks = createFormsHooks();
   const service = new FormsService(
     new PostgreSQLFormsRepository(new SiteFieldSchemaRepository('form', 'Form')),
     activation,
     authorizer,
     values,
+    hooks,
   );
-  return registerForms(service);
+  return registerForms(service, { hooks, coreHooks });
 }
 
 function storedAnswer(answer: NormalizedFieldSubmissionAnswer): NormalizedFormAnswer {

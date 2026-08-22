@@ -1,15 +1,19 @@
 export {
   Hooks,
+  HookScope,
   type ActionCallback,
   type ActionDefinitions,
   type FilterCallback,
   type FilterDefinition,
   type FilterDefinitions,
+  type HookOwner,
+  type HookScopeOptions,
   type HooksOptions,
 } from './hooks.ts';
 export {
-  createPublicHooks,
-  type PublicFilterDefinitions,
-  type PublicHooks,
-  type RegisterPublicHooks,
-} from './public-hooks.ts';
+  createCoreHooks,
+  type CoreActionDefinitions,
+  type CoreFilterDefinitions,
+  type CoreHooks,
+  type RegisterCoreHooks,
+} from './core-hooks.ts';

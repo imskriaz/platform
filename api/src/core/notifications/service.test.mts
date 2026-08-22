@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPublicHooks } from '../extensions/public-hooks.ts';
+import { createCoreHooks } from '../extensions/core-hooks.ts';
 import { NotificationService } from './service.ts';
 import { InvalidNotificationInputError } from './errors.ts';
 
@@ -40,9 +40,9 @@ test('uses the authenticated principal as the only notification recipient author
 
 test('emits state hooks after durable changes and keeps hook failures non-destructive', async () => {
   const actions: string[] = [];
-  const hooks = createPublicHooks([
+  const hooks = createCoreHooks([
     (registry) => registry.addAction(
-      'core.notifications.inbox_state_changed',
+      'core.notifications.inbox.state_changed',
       async (_tenant, _principal, id, status) => {
         actions.push(`${id}:${status}`);
         throw new Error('observer unavailable');

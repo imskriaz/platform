@@ -41,6 +41,12 @@ Implementation metadata stays in this manifest and is never copied into `package
 
 The catalog is constructed explicitly at compile time. Ordering is deterministic. Keys and route ownership are unique. Adding a module requires a reviewed code change, not a database row.
 
+### WordPress-style hooks
+
+Core and modules use the typed hook runtime under `api/src/core/extensions`. Actions (`addAction`/`doAction`) announce events without returning a value; filters (`addFilter`/`applyFilters`) transform a declared value in priority order. Core hooks use the `core.*` namespace. A module owns only its package namespace, such as `forms.*`, and receives a scoped registrar from its registration entry point. Hook names, arguments, callback ownership, and visibility are compiled contracts rather than database data or arbitrary runtime strings.
+
+All callbacks register during boot and the host freezes the registry before serving requests. Lower priorities run first, ties preserve registration order, duplicate callbacks are rejected, and callback counts are bounded. Before-operation filters may transform or reject work inside the operation boundary. Post-commit actions run after durable persistence; their failures are contained and recorded without undoing the committed fact. Hooks never replace authorization, tenant resolution, field validation, or other Core integrity rules. Frontend Themes use typed presentation slots and frontend filters separately; they do not execute server hooks or gain business-data authority.
+
 ## Discovery and boot
 
 At process boot, the host validates the entire catalog before accepting traffic:

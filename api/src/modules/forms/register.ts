@@ -1,5 +1,7 @@
 import type { FormsService } from './service.ts';
 import { formsManifest, formsRoleContribution } from './manifest.ts';
+import type { FormsHooks } from './hooks.ts';
+import type { CoreHooks } from '../../core/extensions/core-hooks.ts';
 
 export const formsOperationIds = Object.freeze({
   public: Object.freeze(['getPublishedForm', 'submitForm'] as const),
@@ -17,13 +19,20 @@ export type FormsRegistration = {
   roleContribution: typeof formsRoleContribution;
   operationIds: typeof formsOperationIds;
   service: FormsService;
+  hooks: FormsHooks;
+  coreHooks: CoreHooks;
 };
 
-export function registerForms(service: FormsService): FormsRegistration {
+export function registerForms(
+  service: FormsService,
+  context: { hooks: FormsHooks; coreHooks: CoreHooks },
+): FormsRegistration {
   return Object.freeze({
     manifest: formsManifest,
     roleContribution: formsRoleContribution,
     operationIds: formsOperationIds,
     service,
+    hooks: context.hooks,
+    coreHooks: context.coreHooks,
   });
 }

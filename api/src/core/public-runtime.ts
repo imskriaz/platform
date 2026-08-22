@@ -5,7 +5,7 @@ import { AccessibleNetworksService } from './networks/service.ts';
 import { compiledPackageCatalog } from './packages/catalog.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
-import { createPublicHooks } from './extensions/public-hooks.ts';
+import { createCoreHooks } from './extensions/core-hooks.ts';
 import { NotificationRepository, NotificationService } from './notifications/index.ts';
 import { UserDirectoryService } from './users/service.ts';
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from './roles/index.ts';
@@ -35,11 +35,11 @@ export function publicRuntime(): PublicRuntime {
 
 function createPublicRuntime() {
   const catalog = compiledPackageCatalog();
-  const hooks = createPublicHooks();
+  const hooks = createCoreHooks();
   const languages = new ActiveLanguagesService(catalog.languages());
   const roleRegistry = new RoleCapabilityRegistry(catalog.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
-  const forms = createFormsRegistration(authorization);
+  const forms = createFormsRegistration(authorization, hooks);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
   return Object.freeze({
     users: new UserDirectoryService(),

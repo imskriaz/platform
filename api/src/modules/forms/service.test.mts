@@ -4,6 +4,7 @@ import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormsForbiddenError } from './errors.ts';
 import { FormsService } from './service.ts';
+import { createFormsHooks } from './hooks.ts';
 import type {
   FormDefinition,
   FormsActor,
@@ -51,6 +52,7 @@ function service(
     allowed?: boolean;
     assertSupported?: (schema: FieldSchemaDefinition) => void;
     hook?: () => Promise<void>;
+    filter?: (input: import('./types.ts').SubmitFormInput) => import('./types.ts').SubmitFormInput | Promise<import('./types.ts').SubmitFormInput>;
   } = {},
 ) {
   const actions: string[] = [];
@@ -65,7 +67,12 @@ function service(
       assertSupported: options.assertSupported ?? (() => undefined),
       validate: () => [normalizedAnswer()],
     },
-    { submissionCreated: options.hook ?? (async () => undefined) },
+    createFormsHooks([
+      (hooks) => {
+        if (options.hook) hooks.addAction('forms.submission.created', options.hook);
+        if (options.filter) hooks.addFilter('forms.submission.beforeValidate', (input) => options.filter!(input));
+      },
+    ]),
   );
   return { instance, actions };
 }
