@@ -61,8 +61,10 @@ test('falls back to the compiled default when equally near themes conflict', () 
 
 function theme(key: string, isDefault: boolean): CompiledPackageRegistration {
   return {
-    key,
-    theme: {
+    type: 'theme',
+    manifest: {
+      key,
+      type: 'theme',
       name: key,
       summary: `${key} theme.`,
       version: '1.0.0',

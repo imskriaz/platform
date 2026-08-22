@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./manifest": "./src/manifest.ts",
-    "./theme": "./src/theme.tsx"
+    "./theme": "./src/theme.tsx",
+    "./registration": "./src/registration.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit"

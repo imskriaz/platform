@@ -39,6 +39,8 @@ The smallest manifest contains:
 
 Implementation metadata stays in this manifest and is never copied into `packages`. A registration binds one manifest to one small registration function. A module may also contribute bounded namespaced capability groups and capabilities through that same registration; boot rejects duplicate definitions, wrong ownership, unsupported scopes, or invalid defaults. Backend module code lives under `api/src/modules/<module>/`, with routes, service, repository, validation, types, and tests separated wherever applicable. Core owns tenancy, authentication, fields, users, roles, settings, packages, and other durable primitives; modules consume those contracts directly and do not wrap or duplicate them.
 
+Compiled registrations are discriminated by `type`; a module, theme, and language cannot be represented by a partially populated optional-field object. The backend catalog and frontend theme registry consume the same compiled theme package registration, and startup rejects mismatched manifest/implementation keys, duplicate keys, invalid default-theme counts, or a role contribution owned by another package.
+
 The catalog is constructed explicitly at compile time. Ordering is deterministic. Keys and route ownership are unique. Adding a module requires a reviewed code change, not a database row.
 
 ### WordPress-style hooks

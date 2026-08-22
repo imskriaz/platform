@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_THEME_KEY, compiledPackageCatalog } from './catalog.ts';
+import { CompiledPackageCatalog, DEFAULT_THEME_KEY, compiledPackageCatalog } from './catalog.ts';
 
 test('exposes immutable core post types and compiled package manifests', () => {
   const catalog = compiledPackageCatalog();
@@ -15,4 +15,33 @@ test('exposes immutable core post types and compiled package manifests', () => {
   assert.equal(Object.isFrozen(catalog.languages()), true);
   assert.equal(Object.isFrozen(catalog.themes()), true);
   assert.equal(Object.isFrozen(catalog.defaultTheme().theme), true);
+});
+
+test('rejects mismatched package discriminants and role ownership', () => {
+  const theme = {
+    type: 'theme',
+    manifest: {
+      key: 'default-theme', type: 'theme', name: 'Default', summary: 'Default theme.',
+      version: '1.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [],
+      theme: { isDefault: true },
+    },
+  } as const;
+  assert.throws(() => new CompiledPackageCatalog([], [
+    theme,
+    {
+      type: 'module',
+      manifest: { ...theme.manifest, key: 'broken', type: 'theme' },
+    } as never,
+  ]), /Compiled module registration.*invalid/u);
+  assert.throws(() => new CompiledPackageCatalog([], [
+    theme,
+    {
+      type: 'module',
+      manifest: {
+        key: 'forms', type: 'module', name: 'Forms', summary: 'Forms.', version: '1.0.0',
+        hostApi: 1, allowedScopes: ['site'], dependencies: [],
+      },
+      roleContribution: { owner: 'other', groups: [], capabilities: [] },
+    } as never,
+  ]), /must own its role contribution/u);
 });

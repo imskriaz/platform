@@ -6,17 +6,26 @@ import type { PackageManifest } from '../admin-roles-packages/types.ts';
 import type { RoleCapabilityContribution } from '../roles/types.ts';
 import { formsManifest, formsRoleContribution } from '../../modules/forms/manifest.ts';
 
-export type CompiledThemeRegistration = Omit<PackageManifest, 'key' | 'type' | 'language'> & {
-  theme: CompiledThemeManifest['theme'];
-};
-
-export type CompiledPackageRegistration = {
-  key: string;
-  language?: Omit<LanguageManifest, 'key'>;
-  theme?: CompiledThemeRegistration;
-  manifest?: Omit<PackageManifest, 'key'>;
+export type CompiledModuleRegistration = {
+  type: 'module';
+  manifest: PackageManifest & { type: 'module' };
   roleContribution?: RoleCapabilityContribution;
 };
+
+export type CompiledThemeRegistration = {
+  type: 'theme';
+  manifest: CompiledThemeManifest;
+};
+
+export type CompiledLanguageRegistration = {
+  type: 'language';
+  manifest: LanguageManifest;
+};
+
+export type CompiledPackageRegistration =
+  | CompiledModuleRegistration
+  | CompiledThemeRegistration
+  | CompiledLanguageRegistration;
 
 export type CompiledThemeManifest = PackageManifest & {
   type: 'theme';
@@ -36,22 +45,22 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
     postTypes: readonly PostTypeDefinition[],
     packages: readonly CompiledPackageRegistration[],
   ) {
+    for (const registration of packages) validateCompiledRegistration(registration);
     this.postTypeDefinitions = Object.freeze(postTypes.map(clonePostType));
-    this.languageDefinitions = Object.freeze(packages.flatMap((registration) => {
-      if (!registration.language) return [];
-      return [Object.freeze({ key: registration.key, ...registration.language })];
-    }));
-    this.themeDefinitions = Object.freeze(packages.flatMap((registration) => {
-      if (!registration.theme) return [];
-      return [freezeThemeManifest({ key: registration.key, type: 'theme', ...registration.theme })];
-    }));
+    this.languageDefinitions = Object.freeze(packages.flatMap((registration) =>
+      registration.type === 'language' ? [freezeLanguageManifest(registration.manifest)] : []));
+    this.themeDefinitions = Object.freeze(packages.flatMap((registration) =>
+      registration.type === 'theme' ? [freezeThemeManifest(registration.manifest)] : []));
     const packageKeys = new Set<string>();
     for (const registration of packages) {
-      if (packageKeys.has(registration.key)) throw new Error(`Duplicate compiled package key "${registration.key}".`);
-      packageKeys.add(registration.key);
+      const key = registration.manifest.key;
+      if (packageKeys.has(key)) throw new Error(`Duplicate compiled package key "${key}".`);
+      packageKeys.add(key);
     }
     this.roleCapabilityContributions = Object.freeze(packages.flatMap((registration) =>
-      registration.roleContribution ? [registration.roleContribution] : []));
+      registration.type === 'module' && registration.roleContribution
+        ? [registration.roleContribution]
+        : []));
     const defaultThemes = this.themeDefinitions.filter((theme) => theme.theme.isDefault);
     if (defaultThemes.length !== 1) throw new Error('The compiled package catalog must declare exactly one default theme.');
     this.packageDefinitions = Object.freeze([
@@ -67,8 +76,8 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
         language: Object.freeze({ locale: language.locale, pathSegment: language.pathSegment }),
       })),
       ...this.themeDefinitions,
-      ...packages.flatMap((registration) => registration.manifest
-        ? [freezePackageManifest({ key: registration.key, ...registration.manifest })]
+      ...packages.flatMap((registration) => registration.type === 'module'
+        ? [freezePackageManifest(registration.manifest)]
         : []),
     ]);
   }
@@ -142,15 +151,19 @@ const corePostTypes = Object.freeze([
 ] satisfies readonly PostTypeDefinition[]);
 
 const compiledPackages = Object.freeze([
-  themeRegistration(alumniCommonsThemeManifest),
   {
-    key: formsManifest.key,
-    manifest: withoutKey(formsManifest),
+    type: 'theme',
+    manifest: alumniCommonsThemeManifest,
+  },
+  {
+    type: 'module',
+    manifest: formsManifest,
     roleContribution: formsRoleContribution,
   },
   {
-    key: 'english',
-    language: {
+    type: 'language',
+    manifest: {
+      key: 'english',
       name: 'English',
       locale: 'en',
       pathSegment: 'en',
@@ -158,8 +171,9 @@ const compiledPackages = Object.freeze([
     },
   },
   {
-    key: 'bangla',
-    language: {
+    type: 'language',
+    manifest: {
+      key: 'bangla',
       name: 'Bangla',
       locale: 'bn',
       pathSegment: 'bn',
@@ -201,12 +215,30 @@ function freezePackageManifest(manifest: PackageManifest): PackageManifest {
   });
 }
 
-function withoutKey(manifest: PackageManifest): Omit<PackageManifest, 'key'> {
-  const { key: _key, ...definition } = manifest;
-  return definition;
+function freezeLanguageManifest(manifest: LanguageManifest): LanguageManifest {
+  return Object.freeze({
+    ...manifest,
+    allowedScopes: Object.freeze([...manifest.allowedScopes]),
+  });
 }
 
-function themeRegistration(manifest: CompiledThemeManifest): CompiledPackageRegistration {
-  const { key, type: _type, ...theme } = manifest;
-  return { key, theme };
+function validateCompiledRegistration(registration: CompiledPackageRegistration): void {
+  const type = (registration as { type?: unknown }).type;
+  if (registration.type === 'module') {
+    if (registration.manifest.type !== 'module' || registration.manifest.language !== undefined) {
+      throw new Error(`Compiled module registration ${JSON.stringify(registration.manifest.key)} is invalid.`);
+    }
+    if (registration.roleContribution && registration.roleContribution.owner !== registration.manifest.key) {
+      throw new Error(`Module ${JSON.stringify(registration.manifest.key)} must own its role contribution.`);
+    }
+    return;
+  }
+  if (registration.type === 'theme') {
+    if (registration.manifest.type !== 'theme' || !registration.manifest.theme) {
+      throw new Error(`Compiled theme registration ${JSON.stringify(registration.manifest.key)} is invalid.`);
+    }
+    return;
+  }
+  if (type === 'language') return;
+  throw new Error(`Compiled package registration type ${JSON.stringify(type)} is invalid.`);
 }
