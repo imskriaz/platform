@@ -4,6 +4,7 @@
 
 import type { AdminEnvironment } from '@alumnicommons/api-client';
 import {
+  useAdminPostTypes,
   useAccessibleNetworks,
   useLogout,
 } from '@alumnicommons/api-client';
@@ -39,11 +40,11 @@ import {
 import {
   type AdminArea,
   type AdminDestination,
+  createSiteAdminNavigation,
   networkAdminNavigation,
   navigationDestinationLabel,
   navigationItemIsActive,
   platformAdminNavigation,
-  siteAdminNavigation,
 } from './adminNavigation';
 import {
   adminSiteTarget,
@@ -77,11 +78,13 @@ export function AdminShell({
   destination,
   area,
   environment,
+  postType,
 }: {
   children: React.ReactNode;
   destination: AdminDestination;
   area: AdminArea;
   environment: AdminEnvironment;
+  postType?: string;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -97,14 +100,15 @@ export function AdminShell({
   const siteHref = useSiteHref();
   const pathname = usePathname();
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
+  const postTypes = useAdminPostTypes({ enabled: area === 'site' });
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
-  const navigation = area === 'platform'
+  const navigation = useMemo(() => area === 'platform'
     ? platformAdminNavigation
     : area === 'network'
       ? networkAdminNavigation
-      : siteAdminNavigation;
+      : createSiteAdminNavigation(postTypes.data?.items ?? []), [area, postTypes.data?.items]);
   const surfaceName = area === 'network'
     ? environment.network_name
     : environment.site_name;
@@ -116,7 +120,7 @@ export function AdminShell({
   const toolbarSurfaceName = area === 'network'
     ? environment.network_name
     : environment.site_name;
-  const destinationLabel = navigationDestinationLabel(navigation, destination)
+  const destinationLabel = navigationDestinationLabel(navigation, destination, postType)
     ?? 'Administration';
   const toolbarNetworks = accessibleNetworks.data?.items;
   const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
@@ -267,7 +271,7 @@ export function AdminShell({
         {navigation.map((navigationItem) => {
           const { label, href, icon, section, submenu } = navigationItem;
           const Icon = navigationIcons[icon];
-          const active = navigationItemIsActive(navigationItem, destination);
+          const active = navigationItemIsActive(navigationItem, destination, postType);
           return (
             <div key={href} className={section ? 'mt-2 border-t border-white/10 pt-2' : ''}>
               <Link

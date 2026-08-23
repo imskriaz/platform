@@ -2766,6 +2766,16 @@ components:
           uniqueItems: true
           items: {type: string, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
         menu_order: {type: integer, minimum: 0, maximum: 1000000}
+        description: {type: string, maxLength: 4000}
+        show_ui: {type: boolean}
+        show_in_menu: {oneOf: [{type: boolean}, {type: string, maxLength: 160}]}
+        show_in_nav_menus: {type: boolean}
+        show_in_admin_bar: {type: boolean}
+        show_in_rest: {type: boolean}
+        rest_base: {type: string, maxLength: 120, pattern: '^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$'}
+        menu_position: {type: [integer, 'null'], minimum: 0, maximum: 1000000}
+        menu_icon: {type: [string, 'null'], maxLength: 512}
+        has_archive: {oneOf: [{type: boolean}, {type: string, maxLength: 120}]}
     PostTypeDefinitionPage:
       type: object
       additionalProperties: false

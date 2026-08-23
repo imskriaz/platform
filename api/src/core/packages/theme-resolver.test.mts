@@ -10,7 +10,7 @@ const packages = [
   theme('community', false),
   theme('network-brand', false),
 ] satisfies readonly CompiledPackageRegistration[];
-const catalog = new CompiledPackageCatalog([], packages);
+const catalog = new CompiledPackageCatalog(packages);
 
 test('resolves the nearest enabled compiled theme for a Site', () => {
   const rows: PackageLifecycleRow[] = [

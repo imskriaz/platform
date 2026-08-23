@@ -52,6 +52,7 @@ export function AdminEntry({
   roleKey,
   userId,
   contentId,
+  postType,
   createContent = false,
   taxonomy,
   formId,
@@ -63,6 +64,7 @@ export function AdminEntry({
   roleKey?: string;
   userId?: string;
   contentId?: string;
+  postType?: string;
   createContent?: boolean;
   taxonomy?: 'category' | 'tag';
   formId?: string;
@@ -110,12 +112,13 @@ export function AdminEntry({
     ? platformContent(destination, roleKey, settingsSection)
     : area === 'network'
       ? networkContent(destination, roleKey, settingsSection)
-      : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection, formId, formsSection);
+      : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection, formId, formsSection, postType);
 
   return (
     <AdminShell
       area={area}
       destination={destination}
+      postType={postType}
       environment={environment.data}
     >
       {content}
@@ -123,10 +126,10 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition') {
+function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition', postType?: string) {
   if (destination === 'posts' || destination === 'pages') {
     if (destination === 'posts' && taxonomy) return <TaxonomyWorkspace taxonomy={taxonomy} />;
-    const contentType = destination === 'pages' ? 'page' : 'post';
+    const contentType = postType || (destination === 'pages' ? 'page' : 'post');
     return contentId || createContent
       ? <ContentEditorWorkspace contentType={contentType} postId={contentId} />
       : <ContentListWorkspace contentType={contentType} />;

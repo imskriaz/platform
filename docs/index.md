@@ -27,6 +27,6 @@ This bundle describes the current compact core and clearly labels later product 
 - [Node.js-only monolith migration plan](17-NODE_MONOLITH_RUNTIME.md)
 - [UI experience rules](15-UI_EXPERIENCE_RULESET.md)
 
-The generic module-management foundation is implemented and verified. Package-contributed navigation is deliberately not implemented; current Site and Network destination lists are explicit code-defined shell contracts.
+The generic module-management foundation is implemented and verified. Site, Network, and Platform shells start from explicit core destinations and accept authorized package navigation through the shared WordPress-shaped menu registration API.
 
 Historical audits, phase reports, project logs, and the duplicated engineering rules were removed because they described a retired entity/membership/outbox implementation. Repository-wide implementation rules live only in [`AGENTS.md`](../AGENTS.md).

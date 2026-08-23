@@ -72,6 +72,8 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const router = useRouter();
   const label = contentType === 'page' ? 'Pages' : 'Posts';
   const singular = contentType === 'page' ? 'Page' : 'Post';
+  const listPath = contentCollectionPath(contentType);
+  const listQuery = contentType === 'post' || contentType === 'page' ? '' : `?post_type=${encodeURIComponent(contentType)}`;
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [status, setStatus] = useState<ContentStatus | ''>('');
@@ -144,7 +146,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       title={label}
       description={`Create and manage ${contentType === 'page' ? 'permanent Site pages' : 'dated Site content'}.`}
       help={`Use filters and search to find ${label.toLowerCase()}. Trash is reversible until an item is permanently deleted.`}
-      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)]"><Link href={`/admin/${label.toLowerCase()}/new`}>Add New</Link></Button>}
+      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)]"><Link href={`${listPath}/new${listQuery}`}>Add New</Link></Button>}
       screenOptions={
         <label className="grid gap-1 text-xs font-semibold text-slate-700">
           Items per page
@@ -169,7 +171,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       {(update.error || remove.error) && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{contentError(update.error ?? remove.error)}</p>}
       {list.isLoading && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">Loading {label}…</p>}
       {list.error && <ErrorState title={`${label} unavailable`} onRetry={() => list.refetch()} />}
-      {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(`/admin/${label.toLowerCase()}/new`) } : undefined} />}
+      {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(`${listPath}/new${listQuery}`) } : undefined} />}
       {list.data && list.data.items.length > 0 && (
         <>
           <AdminListTable className="min-w-[760px]">
@@ -179,8 +181,8 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
               <AdminListTableRow key={item.id}>
                 <td className="w-10 px-3 py-2 align-top"><input aria-label={`Select ${item.title}`} type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, item.id])] : current.filter((id) => id !== item.id))} /></td>
                 <td className="px-3 py-2 align-top">
-                  <Link className="font-semibold text-[var(--teal-700)] hover:underline" href={`/admin/${label.toLowerCase()}/${item.id}`}>{item.title}</Link>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]"><Link className="text-[var(--teal-700)] hover:underline" href={`/admin/${label.toLowerCase()}/${item.id}`}>Edit</Link>{item.status !== 'archived' && <> <span aria-hidden="true">|</span> <button className="text-red-700 hover:underline" type="button" onClick={() => update.mutate({ postId: item.id, input: postUpdate(item, 'archived') })}>Trash</button></>}</div>
+                  <Link className="font-semibold text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>{item.title}</Link>
+                  <div className="mt-1 text-xs text-[var(--text-secondary)]"><Link className="text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>Edit</Link>{item.status !== 'archived' && <> <span aria-hidden="true">|</span> <button className="text-red-700 hover:underline" type="button" onClick={() => update.mutate({ postId: item.id, input: postUpdate(item, 'archived') })}>Trash</button></>}</div>
                 </td>
                 <td className="px-3 py-2 align-top">{item.status[0].toUpperCase() + item.status.slice(1)}</td>
                 <td className="px-3 py-2 align-top font-mono text-xs">{item.permalink_path}</td>
@@ -217,7 +219,6 @@ function ContentTableHeader({ contentType, checked, onChecked }: { contentType: 
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {
   const router = useRouter();
   const environment = useAdminEnvironment();
-  const label = contentType === 'page' ? 'Page' : 'Post';
   const detail = useAdminPost(postId ?? '', { enabled: Boolean(postId) });
   const create = useCreatePost();
   const update = useUpdateAdminPost();
@@ -229,8 +230,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [editingSlug, setEditingSlug] = useState(false);
   const [slugInput, setSlugInput] = useState('');
   const item = detail.data;
+  const resolvedContentType = item?.post_type ?? contentType;
+  const label = resolvedContentType === 'page' ? 'Page' : resolvedContentType === 'post' ? 'Post' : resolvedContentType;
   const editorOptions = useAdminPostEditorOptions({
-    post_type: contentType,
+    post_type: resolvedContentType,
     locale: draft.locale || undefined,
     exclude_post_id: postId,
     limit: 50,
@@ -241,10 +244,6 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
 
   useEffect(() => {
     if (!item) return;
-    if (item.post_type !== contentType) {
-      router.replace(`/admin/${contentType === 'page' ? 'pages' : 'posts'}`);
-      return;
-    }
     setDraft({
       locale: item.locale,
       translation_post_id: null,
@@ -262,7 +261,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     setEditingSlug(false);
     setSlugInput(item.slug);
     setDirty(false);
-  }, [contentType, item, router]);
+  }, [item, resolvedContentType, router]);
 
   useEffect(() => {
     if (!item && !draft.locale && editorOptions.data?.primary_locale) {
@@ -279,14 +278,14 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   async function save(status: ContentStatus) {
     try {
       if (!item) {
-        const created = await create.mutateAsync({ post_type: contentType, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: contentType === 'post' ? draft.category_term_ids : [], tag_term_ids: contentType === 'post' ? draft.tag_term_ids : [] });
+        const created = await create.mutateAsync({ post_type: resolvedContentType, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: resolvedContentType === 'post' ? draft.category_term_ids : [], tag_term_ids: resolvedContentType === 'post' ? draft.tag_term_ids : [] });
         if (status !== 'draft') {
           await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...draft }, status) });
         }
-        router.replace(`/admin/${contentType === 'page' ? 'pages' : 'posts'}/${created.id}`);
+        router.replace(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`);
         return;
       }
-      const saved = await update.mutateAsync({ postId: item.id, input: { revision: item.revision, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, published_at: draft.published_at, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: contentType === 'post' ? draft.category_term_ids : [], tag_term_ids: contentType === 'post' ? draft.tag_term_ids : [] } });
+      const saved = await update.mutateAsync({ postId: item.id, input: { revision: item.revision, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, published_at: draft.published_at, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: resolvedContentType === 'post' ? draft.category_term_ids : [], tag_term_ids: resolvedContentType === 'post' ? draft.tag_term_ids : [] } });
       setDraft({ locale: saved.locale, translation_post_id: null, visibility: saved.visibility, published_at: saved.published_at ?? null, distribution_site_ids: saved.distribution_site_ids, title: saved.title, slug: saved.slug, excerpt: saved.excerpt ?? '', body_markdown: saved.body_markdown, status: saved.status as ContentStatus, category_term_ids: saved.category_term_ids, tag_term_ids: saved.tag_term_ids });
       setDirty(false);
       setNotice(`${label} updated.`);
@@ -299,7 +298,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   if (postId && detail.error) return <main className="p-5"><ErrorState title={`${label} unavailable`} onRetry={() => detail.refetch()} /></main>;
 
   const error = create.error ?? update.error ?? remove.error;
-  const listPath = contentCollectionPath(contentType);
+  const listPath = contentCollectionPath(resolvedContentType);
+  const listQuery = resolvedContentType === 'post' || resolvedContentType === 'page'
+    ? ''
+    : `?post_type=${encodeURIComponent(resolvedContentType)}`;
   const panels = [
     {
       id: 'content', title: `${label} content`, immovable: true,
@@ -333,7 +335,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
         />
       ),
     },
-    ...(contentType === 'post' ? [
+    ...(resolvedContentType === 'post' ? [
       {
         id: 'categories', title: 'Categories', region: 'sidebar' as const,
         content: <PostCategoriesPanel value={draft.category_term_ids} onChange={(value) => change('category_term_ids', value)} />,
@@ -354,7 +356,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           <>
             <AdminPageHeader
               title={`${item ? 'Edit' : 'Add New'} ${label}`}
-              action={item ? <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new`}>Add New</Link></Button> : undefined}
+              action={item ? <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>Add New</Link></Button> : undefined}
             />
             <label className="sr-only" htmlFor="content-title">Title</label>
             <Input
@@ -414,7 +416,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               disabled={pending || !item}
               onClick={() => item && remove.mutate(
                 { postId: item.id, revision: item.revision },
-                { onSuccess: () => router.replace(listPath) },
+                { onSuccess: () => router.replace(`${listPath}${listQuery}`) },
               )}
             >
               {pending ? 'Deleting…' : 'Delete permanently'}

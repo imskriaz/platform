@@ -1,4 +1,4 @@
-export type AdminContentType = 'post' | 'page';
+export type AdminContentType = string;
 export type AdminContentStatus = 'draft' | 'published' | 'archived';
 
 export function contentCollectionPath(contentType: AdminContentType) {

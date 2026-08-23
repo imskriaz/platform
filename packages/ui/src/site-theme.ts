@@ -145,15 +145,15 @@ export type ThemeSidebarDefinition = Readonly<{
 export type AdminMenuContribution = Readonly<{
   key: string;
   area: AdminExtensionArea;
-  destination?: string;
-  parentKey?: string;
-  pageTitle: string;
-  menuTitle: string;
-  slug: string;
+  page_title: string;
+  menu_title: string;
+  capability: string;
+  menu_slug: string;
   href: string;
-  capability?: string;
-  icon?: string;
-  position?: number;
+  callback?: () => ReactNode;
+  parent_slug?: string;
+  icon_url?: string;
+  position?: number | null;
 }>;
 
 export type ShortcodeContribution = Readonly<{
@@ -264,10 +264,10 @@ export function createSiteExtensionRegistry(
 
 export type SiteExtensionRegistrar = Readonly<{
   add_region(contribution: ThemeRegionContribution): string;
-  add_menu_page(contribution: AdminMenuContribution): string;
-  add_submenu_page(contribution: AdminMenuContribution): string;
-  add_options_page(contribution: AdminMenuContribution): string;
-  add_management_page(contribution: AdminMenuContribution): string;
+  add_menu_page(page_title: string, menu_title: string, capability: string, menu_slug: string, callback?: (() => ReactNode), icon_url?: string, position?: number | null): string;
+  add_submenu_page(parent_slug: string, page_title: string, menu_title: string, capability: string, menu_slug: string, callback?: (() => ReactNode)): string;
+  add_options_page(page_title: string, menu_title: string, capability: string, menu_slug: string, callback?: (() => ReactNode)): string;
+  add_management_page(page_title: string, menu_title: string, capability: string, menu_slug: string, callback?: (() => ReactNode)): string;
   register_sidebar(sidebar: ThemeSidebarDefinition): void;
   wp_register_sidebar_widget(widget: ThemeWidgetContribution): void;
   add_shortcode(shortcode: ShortcodeContribution): void;
@@ -278,6 +278,7 @@ export type SiteExtensionRegistrar = Readonly<{
 export function createSiteExtensionPackage(
   key: string,
   register: (registrar: SiteExtensionRegistrar) => void,
+  area: AdminExtensionArea = 'site',
 ): SiteExtensionPackage {
   const regions: ThemeRegionContribution[] = [];
   const adminMenus: AdminMenuContribution[] = [];
@@ -286,10 +287,26 @@ export function createSiteExtensionPackage(
   const shortcodes: ShortcodeContribution[] = [];
   const registrar: SiteExtensionRegistrar = Object.freeze({
     add_region(contribution) { regions.push(contribution); return contribution.key; },
-    add_menu_page(contribution) { adminMenus.push(contribution); return contribution.key; },
-    add_submenu_page(contribution) { adminMenus.push(contribution); return contribution.key; },
-    add_options_page(contribution) { adminMenus.push({ ...contribution, parentKey: contribution.parentKey ?? 'settings' }); return contribution.key; },
-    add_management_page(contribution) { adminMenus.push({ ...contribution, parentKey: contribution.parentKey ?? 'tools' }); return contribution.key; },
+    add_menu_page(page_title, menu_title, capability, menu_slug, callback, icon_url = '', position = null) {
+      const contribution = menuContribution(key, area, page_title, menu_title, capability, menu_slug, icon_url, position, undefined, callback);
+      adminMenus.push(contribution);
+      return contribution.key;
+    },
+    add_submenu_page(parent_slug, page_title, menu_title, capability, menu_slug, callback) {
+      const contribution = menuContribution(key, area, page_title, menu_title, capability, menu_slug, '', null, parent_slug, callback);
+      adminMenus.push(contribution);
+      return contribution.key;
+    },
+    add_options_page(page_title, menu_title, capability, menu_slug, callback) {
+      const contribution = menuContribution(key, area, page_title, menu_title, capability, menu_slug, '', null, 'settings', callback);
+      adminMenus.push(contribution);
+      return contribution.key;
+    },
+    add_management_page(page_title, menu_title, capability, menu_slug, callback) {
+      const contribution = menuContribution(key, area, page_title, menu_title, capability, menu_slug, '', null, 'tools', callback);
+      adminMenus.push(contribution);
+      return contribution.key;
+    },
     register_sidebar(sidebar) { sidebars.push(sidebar); },
     wp_register_sidebar_widget(widget) { widgets.push(widget); },
     add_shortcode(shortcode) { shortcodes.push(shortcode); },
@@ -310,6 +327,35 @@ export function createSiteExtensionPackage(
     sidebars: Object.freeze(sidebars),
     widgets: Object.freeze(widgets),
     shortcodes: Object.freeze(shortcodes),
+  });
+}
+
+function menuContribution(
+  owner: string,
+  area: AdminExtensionArea,
+  page_title: string,
+  menu_title: string,
+  capability: string,
+  menu_slug: string,
+  icon_url: string,
+  position: number | null,
+  parent_slug?: string,
+  callback?: () => ReactNode,
+): AdminMenuContribution {
+  if (!/^[a-z][a-z0-9_-]{0,63}$/u.test(menu_slug)) throw new TypeError('The admin menu slug is invalid.');
+  if (parent_slug !== undefined && !/^[a-z][a-z0-9_-]{0,63}(?:\/[^/]+)?$/u.test(parent_slug)) throw new TypeError('The admin parent menu slug is invalid.');
+  return Object.freeze({
+    key: `${owner}.${menu_slug}`,
+    area,
+    page_title,
+    menu_title,
+    capability,
+    menu_slug,
+    href: `/admin/${menu_slug}`,
+    ...(callback ? { callback } : {}),
+    ...(parent_slug ? { parent_slug } : {}),
+    ...(icon_url ? { icon_url } : {}),
+    ...(position !== null ? { position } : {}),
   });
 }
 

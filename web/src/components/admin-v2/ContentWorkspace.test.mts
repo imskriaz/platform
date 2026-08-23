@@ -21,7 +21,7 @@ test('uses the WordPress permalink flow directly beneath the content title', asy
   assert.match(source, /expected_tag_term_ids/);
   assert.doesNotMatch(source, /id: 'address'/);
   assert.doesNotMatch(source, />← \{label\}s</);
-  assert.match(source, /href=\{`\$\{listPath\}\/new`\}>Add New/);
+  assert.match(source, /href=\{`\$\{listPath\}\/new\$\{listQuery\}`\}>Add New/);
 });
 
 test('protects unsaved work and confirms only permanent content deletion', async () => {

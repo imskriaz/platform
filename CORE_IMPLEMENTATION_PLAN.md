@@ -229,21 +229,26 @@ GET /api/v1/admin/post-types/{post_type}
 ### Registration contract
 
 ```ts
-registerPostType({
-  key,
-  owner,
+register_post_type('event', {
   labels,
-  capabilityKey,
   public,
+  publicly_queryable,
+  show_ui,
+  show_in_menu,
+  show_in_nav_menus,
+  show_in_admin_bar,
+  show_in_rest,
   hierarchical,
-  rewriteBase,
-  editorFeatures,
-  fieldSchemaKey,
-  blockTypes,
+  rewrite,
+  menu_position,
+  menu_icon,
+  supports,
   taxonomies,
-  menuOrder,
+  has_archive,
 });
 ```
+
+The Core/package registration callback receives the scoped `register_post_type` function. Its argument names and default behavior follow WordPress; package ownership and the platform capability key are added by the scoped Core registry, while the normalized API response exposes the menu controls used by administration.
 
 ### Hooks
 

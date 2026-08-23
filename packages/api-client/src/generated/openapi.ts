@@ -1893,6 +1893,16 @@ export interface components {
             editor_features: string[];
             taxonomies: string[];
             menu_order: number;
+            description?: string;
+            show_ui?: boolean;
+            show_in_menu?: boolean | string;
+            show_in_nav_menus?: boolean;
+            show_in_admin_bar?: boolean;
+            show_in_rest?: boolean;
+            rest_base?: string;
+            menu_position?: number | null;
+            menu_icon?: string | null;
+            has_archive?: boolean | string;
         };
         PostTypeDefinitionPage: {
             items: components["schemas"]["PostTypeDefinition"][];

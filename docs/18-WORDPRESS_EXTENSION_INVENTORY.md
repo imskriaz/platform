@@ -100,7 +100,7 @@ These names describe frontend regions. They are not server string concatenation 
 | `wp_footer` | immediately before the public document root closes |
 | `admin_head` | admin document head |
 | `admin_notices` | authorized notice region above admin content |
-| `admin_menu` | admin menu registration phase |
+| `admin_menu` | admin menu registration phase; package callbacks use `add_menu_page(page_title, menu_title, capability, menu_slug, callback, icon_url, position)` and `add_submenu_page(parent_slug, page_title, menu_title, capability, menu_slug, callback)` |
 | `admin_enqueue_scripts` | admin asset registration phase |
 | `login_header` | login frame before fields |
 | `login_footer` | login frame footer |
@@ -115,14 +115,14 @@ These names describe frontend regions. They are not server string concatenation 
 | Function | Input | Output |
 |---|---|---|
 | `add_menu_page` | `(page_title, menu_title, capability, menu_slug, callback?, icon?, position?)` | stable menu key |
-| `add_submenu_page` | `(parent_slug, page_title, menu_title, capability, menu_slug, callback?, position?)` | stable submenu key |
+| `add_submenu_page` | `(parent_slug, page_title, menu_title, capability, menu_slug, callback?)` | stable submenu key |
 | `remove_menu_page` | `(menu_slug)` | `boolean` |
 | `remove_submenu_page` | `(parent_slug, menu_slug)` | `boolean` |
 | `menu_page_url` | `(menu_slug, echo?)` | URL or `undefined` |
 | `add_options_page` | WordPress convenience signature | `add_menu_page` result under the Settings parent |
 | `add_management_page` | WordPress convenience signature | `add_menu_page` result under the Tools parent |
 
-Admin menu callbacks render a typed component in the current Theme-independent admin shell. A callback cannot grant its own capability; the host filters the contribution through the current Platform, Network, or Site authorization before it appears or routes.
+Admin menu callbacks are retained as typed package registrations for the host route surface; the current shell navigates to the canonical menu URL and does not execute arbitrary callback output inside the shell. A callback cannot grant its own capability; the host filters the contribution through the current Platform, Network, or Site authorization before it appears or routes.
 
 ### Widget functions
 

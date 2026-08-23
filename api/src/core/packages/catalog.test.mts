@@ -26,14 +26,14 @@ test('rejects mismatched package discriminants and role ownership', () => {
       theme: { isDefault: true, slotApiVersion: 1 },
     },
   } as const;
-  assert.throws(() => new CompiledPackageCatalog([], [
+  assert.throws(() => new CompiledPackageCatalog([
     theme,
     {
       type: 'module',
       manifest: { ...theme.manifest, key: 'broken', type: 'theme' },
     } as never,
   ]), /Compiled module registration.*invalid/u);
-  assert.throws(() => new CompiledPackageCatalog([], [
+  assert.throws(() => new CompiledPackageCatalog([
     theme,
     {
       type: 'module',
@@ -65,14 +65,27 @@ test('accepts module-owned post types through the compiled Core registry', () =>
     capability_key: 'events.content', public: true, hierarchical: false, rewrite_base: 'events',
     editor_features: ['title', 'editor'] as string[], taxonomies: [] as string[], menu_order: 300,
   } as const;
-  const catalog = new CompiledPackageCatalog([], [
+  const catalog = new CompiledPackageCatalog([
     theme,
     {
       type: 'module',
       manifest: { key: 'events', type: 'module', name: 'Events', summary: 'Events.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'], dependencies: [] },
-      postTypes: [postType],
+      registerPostTypes: ({ register_post_type }) => register_post_type(postType.key, {
+        labels: postType.labels,
+        capability_key: postType.capability_key,
+        public: postType.public,
+        hierarchical: postType.hierarchical,
+        rewrite: { slug: postType.rewrite_base },
+        supports: postType.editor_features,
+        taxonomies: postType.taxonomies,
+        menu_position: postType.menu_order,
+      }),
     },
   ]);
-  assert.deepEqual(catalog.types().map(({ key, owner }) => ({ key, owner })), [{ key: 'event', owner: 'events' }]);
+  assert.deepEqual(catalog.types().map(({ key, owner }) => ({ key, owner })), [
+    { key: 'post', owner: 'core' },
+    { key: 'page', owner: 'core' },
+    { key: 'event', owner: 'events' },
+  ]);
   assert.equal(Object.isFrozen(catalog.types()[0]), true);
 });

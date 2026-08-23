@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   adminPath,
+  createSiteAdminNavigation,
   networkAdminNavigation,
   navigationDestinationLabel,
   navigationItemIsActive,
   platformAdminNavigation,
   siteAdminNavigation,
 } from './adminNavigation.ts';
+import type { PostTypeDefinition } from '@alumnicommons/api-client';
 
 type NavigationItem = (typeof siteAdminNavigation)[number];
 
@@ -145,4 +147,42 @@ test('does not expose Platform-only tools or the Networks collection in Network 
 
 test('keeps every Platform destination below the Platform namespace', () => {
   assert.equal(platformAdminNavigation.every((item) => item.href === '/admin/platform' || item.href.startsWith('/admin/platform/')), true);
+});
+
+test('projects WordPress post-type menu controls into the Site shell', () => {
+  const navigation = createSiteAdminNavigation([
+    {
+      key: 'event',
+      owner: 'events',
+      labels: { name: 'Events', singular_name: 'Event', add_new_item: 'Add Event' },
+      public: true,
+      show_ui: true,
+      show_in_menu: true,
+      menu_position: 15,
+      menu_icon: 'dashicons-calendar',
+      supports: ['title'],
+      taxonomies: [],
+      rewrite: { slug: 'events' },
+      capability_key: 'events.event',
+    } satisfies PostTypeDefinition,
+    {
+      key: 'internal',
+      owner: 'events',
+      labels: { name: 'Internal', singular_name: 'Internal' },
+      public: false,
+      show_ui: false,
+      show_in_menu: false,
+      supports: [],
+      taxonomies: [],
+      rewrite: false,
+      capability_key: 'events.internal',
+    } satisfies PostTypeDefinition,
+  ]);
+  const event = navigation.find((item) => item.postType === 'event');
+  assert.ok(event);
+  assert.equal(event.href, '/admin/posts?post_type=event');
+  assert.equal(event.submenu?.[0]?.href, '/admin/posts/new?post_type=event');
+  assert.equal(navigation.some((item) => item.postType === 'internal'), false);
+  assert.equal(navigationItemIsActive(event, 'posts', 'event'), true);
+  assert.equal(navigationDestinationLabel(navigation, 'posts', 'event'), 'Events');
 });

@@ -9,13 +9,14 @@ import type { PostTypeCatalog } from '../posts/types.ts';
 import type { PackageManifest } from '../admin-roles-packages/types.ts';
 import type { RoleCapabilityContribution } from '../roles/types.ts';
 import type { RegisterCoreHooks } from '../extensions/core-hooks.ts';
+import { compilePostTypes, type PostTypeRegistrar } from '../post-type/index.ts';
 import { formsManifest, formsRoleContribution } from '../../modules/forms/manifest.ts';
 
 export type CompiledModuleRegistration = {
   type: 'module';
   manifest: PackageManifest & { type: 'module' };
   roleContribution?: RoleCapabilityContribution;
-  postTypes?: readonly PostTypeDefinition[];
+  registerPostTypes?: PostTypeRegistrar;
   registerCoreHooks?: RegisterCoreHooks;
 };
 
@@ -46,12 +47,12 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
   private readonly roleCapabilityContributions: readonly RoleCapabilityContribution[];
   private readonly coreHookRegistrationsValue: readonly RegisterCoreHooks[];
 
-  constructor(
-    postTypes: readonly PostTypeDefinition[],
-    packages: readonly CompiledPackageRegistration[],
-  ) {
+  constructor(packages: readonly CompiledPackageRegistration[]) {
     for (const registration of packages) validateCompiledRegistration(registration);
-    this.postTypeDefinitions = freezePostTypes(postTypes, packages);
+    this.postTypeDefinitions = compilePostTypes(registerCorePostTypes, packages.flatMap((registration) =>
+      registration.type === 'module' && registration.registerPostTypes
+        ? [{ owner: registration.manifest.key, registrar: registration.registerPostTypes }]
+        : []));
     this.languageDefinitions = Object.freeze(packages.flatMap((registration) =>
       registration.type === 'language' ? [freezeLanguageManifest(registration.manifest)] : []));
     this.themeDefinitions = Object.freeze(packages.flatMap((registration) =>
@@ -120,48 +121,16 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
   }
 }
 
-const corePostTypes = Object.freeze([
-  {
-    key: 'post',
-    owner: 'core',
-    labels: {
-      name: 'Posts',
-      singular_name: 'Post',
-      add_new_item: 'Add new post',
-      edit_item: 'Edit post',
-      view_item: 'View post',
-      search_items: 'Search posts',
-      not_found: 'No posts found',
-    },
-    capability_key: 'core.posts',
-    public: true,
-    hierarchical: false,
-    rewrite_base: '',
-    editor_features: ['title', 'editor', 'excerpt', 'author', 'revisions'],
-    taxonomies: ['category', 'tag'],
-    menu_order: 100,
-  },
-  {
-    key: 'page',
-    owner: 'core',
-    labels: {
-      name: 'Pages',
-      singular_name: 'Page',
-      add_new_item: 'Add new page',
-      edit_item: 'Edit page',
-      view_item: 'View page',
-      search_items: 'Search pages',
-      not_found: 'No pages found',
-    },
-    capability_key: 'core.pages',
-    public: true,
-    hierarchical: true,
-    rewrite_base: '',
-    editor_features: ['title', 'editor', 'excerpt', 'author', 'revisions', 'page-attributes'],
-    taxonomies: [],
-    menu_order: 200,
-  },
-] satisfies readonly PostTypeDefinition[]);
+function registerCorePostTypes(scope: { register_post_type(postType: string, args?: import('../post-type/types.ts').WordPressPostTypeArgs): PostTypeDefinition }): void {
+  scope.register_post_type('post', {
+    labels: { name: 'Posts', singular_name: 'Post', add_new_item: 'Add new post', edit_item: 'Edit post', view_item: 'View post', search_items: 'Search posts', not_found: 'No posts found' },
+    capability_key: 'core.posts', public: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'revisions'], taxonomies: ['category', 'tag'], menu_position: 100, menu_icon: 'dashicons-admin-post', show_in_rest: true,
+  });
+  scope.register_post_type('page', {
+    labels: { name: 'Pages', singular_name: 'Page', add_new_item: 'Add new page', edit_item: 'Edit page', view_item: 'View page', search_items: 'Search pages', not_found: 'No pages found' },
+    capability_key: 'core.pages', public: true, hierarchical: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'revisions', 'page-attributes'], menu_position: 200, menu_icon: 'dashicons-admin-page', show_in_rest: true,
+  });
+}
 
 const compiledPackages = Object.freeze([
   {
@@ -198,46 +167,8 @@ const compiledPackages = Object.freeze([
 let catalog: CompiledPackageCatalog | undefined;
 
 export function compiledPackageCatalog(): CompiledPackageCatalog {
-  catalog ??= new CompiledPackageCatalog(corePostTypes, compiledPackages);
+  catalog ??= new CompiledPackageCatalog(compiledPackages);
   return catalog;
-}
-
-function clonePostType(definition: PostTypeDefinition): PostTypeDefinition {
-  return Object.freeze({
-    ...definition,
-    labels: Object.freeze({ ...definition.labels }),
-    editor_features: Object.freeze([...definition.editor_features]) as string[],
-    taxonomies: Object.freeze([...definition.taxonomies]) as string[],
-  });
-}
-
-function freezePostTypes(
-  coreDefinitions: readonly PostTypeDefinition[],
-  packages: readonly CompiledPackageRegistration[],
-): readonly PostTypeDefinition[] {
-  const definitions = [
-    ...coreDefinitions,
-    ...packages.flatMap((registration) => registration.type === 'module' ? [...(registration.postTypes ?? [])] : []),
-  ];
-  const seen = new Set<string>();
-  for (const definition of definitions) {
-    if (!/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u.test(definition.key) || seen.has(definition.key)) {
-      throw new Error(`Duplicate or invalid compiled post type ${JSON.stringify(definition.key)}.`);
-    }
-    seen.add(definition.key);
-    if (!definition.owner || !definition.capability_key) {
-      throw new Error(`Compiled post type ${JSON.stringify(definition.key)} is missing ownership or capability.`);
-    }
-  }
-  for (const registration of packages) {
-    if (registration.type !== 'module') continue;
-    for (const definition of registration.postTypes ?? []) {
-      if (definition.owner !== registration.manifest.key) {
-        throw new Error(`Module ${JSON.stringify(registration.manifest.key)} must own its post type ${JSON.stringify(definition.key)}.`);
-      }
-    }
-  }
-  return Object.freeze(definitions.map(clonePostType));
 }
 
 function freezeThemeManifest(manifest: CompiledThemeManifest): CompiledThemeManifest {

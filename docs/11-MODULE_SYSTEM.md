@@ -113,7 +113,7 @@ The package-management workspaces follow the existing WordPress-quality admin sh
 
 Technical facts required to diagnose compatibility or dependency problems are restricted to authorized administrators. General-user navigation and surfaces show only active capabilities and plain-language recovery guidance; they never expose package keys, versions, routes, tables, stack traces, or infrastructure failures.
 
-The current admin navigation is an explicit code-defined list. The foundation does not claim package-driven navigation is already implemented. Any later package destination contribution must be code-defined, activation- and authorization-filtered, and must not create a database navigation registry.
+The current admin navigation is the code-defined core shell plus authorized, active package contributions registered through the shared WordPress-shaped admin menu API. Package contributions remain code-owned and activation-scoped; they do not create a database navigation registry.
 
 ## Profile and Forms capabilities
 
