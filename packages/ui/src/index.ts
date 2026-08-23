@@ -7,3 +7,5 @@ export * from './form-adapters';
 export * from './form-controls';
 export * from './form-runtime';
 export * from './schema-form';
+export * from './site-theme';
+export * from './site-extension-renderer';

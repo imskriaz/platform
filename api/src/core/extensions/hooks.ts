@@ -36,6 +36,7 @@ type Registration = {
   order: number;
   priority: number;
   owner: HookOwner;
+  acceptedArgs?: number;
 };
 
 const DEFAULT_PRIORITY = 10;
@@ -51,6 +52,9 @@ export class Hooks<
   readonly #filters = new Map<string, Registration[]>();
   readonly #maxCallbacks: number;
   readonly #callbackTimeoutMs: number;
+  readonly #actionCounts = new Map<string, number>();
+  readonly #actionStack: string[] = [];
+  readonly #filterStack: string[] = [];
   #callbackCount = 0;
   #nextOrder = 0;
   #frozen = false;
@@ -80,8 +84,9 @@ export class Hooks<
     name: Name,
     callback: ActionCallback<Actions[Name]>,
     priority = DEFAULT_PRIORITY,
+    acceptedArgs?: number,
   ): boolean {
-    return this.#add(this.#actions, name, callback, priority, 'core');
+    return this.#add(this.#actions, name, callback, priority, 'core', acceptedArgs);
   }
 
   removeAction<Name extends keyof Actions & string>(
@@ -96,8 +101,9 @@ export class Hooks<
     name: Name,
     callback: FilterCallback<Filters[Name]>,
     priority = DEFAULT_PRIORITY,
+    acceptedArgs?: number,
   ): boolean {
-    return this.#add(this.#filters, name, callback, priority, 'core');
+    return this.#add(this.#filters, name, callback, priority, 'core', acceptedArgs);
   }
 
   removeFilter<Name extends keyof Filters & string>(
@@ -128,9 +134,17 @@ export class Hooks<
   ): Promise<void> {
     this.#requireFrozen();
     const callbacks = this.#ordered(this.#actions.get(name));
-    for (const registration of callbacks) {
-      const callback = registration.callback as ActionCallback<Actions[Name]>;
-      await this.#withTimeout(Promise.resolve(callback(...args)));
+    this.#actionCounts.set(name, (this.#actionCounts.get(name) ?? 0) + 1);
+    this.#actionStack.push(name);
+    try {
+      for (const registration of callbacks) {
+        const callback = registration.callback as ActionCallback<Actions[Name]>;
+        await this.#withTimeout(Promise.resolve(callback(...(registration.acceptedArgs === undefined
+          ? args
+          : args.slice(0, registration.acceptedArgs) as unknown as Actions[Name]))));
+      }
+    } finally {
+      this.#actionStack.pop();
     }
   }
 
@@ -142,11 +156,128 @@ export class Hooks<
     this.#requireFrozen();
     let filteredValue = value;
     const callbacks = this.#ordered(this.#filters.get(name));
-    for (const registration of callbacks) {
-      const callback = registration.callback as FilterCallback<Filters[Name]>;
-      filteredValue = await this.#withTimeout(Promise.resolve(callback(filteredValue, ...args)));
+    this.#filterStack.push(name);
+    try {
+      for (const registration of callbacks) {
+        const callback = registration.callback as FilterCallback<Filters[Name]>;
+        filteredValue = await this.#withTimeout(Promise.resolve(callback(filteredValue, ...(
+          registration.acceptedArgs === undefined
+            ? args
+            : args.slice(0, Math.max(0, registration.acceptedArgs - 1)) as unknown as Filters[Name]['args']
+        ))));
+      }
+    } finally {
+      this.#filterStack.pop();
     }
     return filteredValue;
+  }
+
+  add_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority = DEFAULT_PRIORITY, acceptedArgs?: number): boolean {
+    return this.addAction(name, callback, priority, acceptedArgs);
+  }
+
+  remove_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority = DEFAULT_PRIORITY): boolean {
+    return this.removeAction(name, callback, priority);
+  }
+
+  do_action<Name extends keyof Actions & string>(name: Name, ...args: Actions[Name]): Promise<void> {
+    return this.doAction(name, ...args);
+  }
+
+  add_filter<Name extends keyof Filters & string>(name: Name, callback: FilterCallback<Filters[Name]>, priority = DEFAULT_PRIORITY, acceptedArgs?: number): boolean {
+    return this.addFilter(name, callback, priority, acceptedArgs);
+  }
+
+  remove_filter<Name extends keyof Filters & string>(name: Name, callback: FilterCallback<Filters[Name]>, priority = DEFAULT_PRIORITY): boolean {
+    return this.removeFilter(name, callback, priority);
+  }
+
+  apply_filters<Name extends keyof Filters & string>(name: Name, value: Filters[Name]['value'], ...args: Filters[Name]['args']): Promise<Filters[Name]['value']> {
+    return this.applyFilters(name, value, ...args);
+  }
+
+  has_action<Name extends keyof Actions & string>(name: Name): number | false {
+    return this.hasAction(name);
+  }
+
+  has_filter<Name extends keyof Filters & string>(name: Name): number | false {
+    return this.hasFilter(name);
+  }
+
+  did_action<Name extends keyof Actions & string>(name: Name): number {
+    return this.didAction(name);
+  }
+
+  doing_action(name?: string): boolean | string {
+    return this.doingAction(name);
+  }
+
+  doing_filter(name?: string): boolean | string {
+    return this.doingFilter(name);
+  }
+
+  current_action(): string | undefined {
+    return this.currentAction();
+  }
+
+  current_filter(): string | undefined {
+    return this.currentFilter();
+  }
+
+  remove_all_actions<Name extends keyof Actions & string>(name?: Name): void {
+    this.removeAllActions(name);
+  }
+
+  remove_all_filters<Name extends keyof Filters & string>(name?: Name): void {
+    this.removeAllFilters(name);
+  }
+
+  hasAction<Name extends keyof Actions & string>(name: Name): number | false {
+    return this.#priority(this.#actions.get(name));
+  }
+
+  hasFilter<Name extends keyof Filters & string>(name: Name): number | false {
+    return this.#priority(this.#filters.get(name));
+  }
+
+  didAction<Name extends keyof Actions & string>(name: Name): number {
+    return this.#actionCounts.get(name) ?? 0;
+  }
+
+  doingAction(name?: string): boolean | string {
+    const current = this.#actionStack.at(-1);
+    return name === undefined ? current !== undefined : current === name;
+  }
+
+  doingFilter(name?: string): boolean | string {
+    const current = this.#filterStack.at(-1);
+    return name === undefined ? current !== undefined : current === name;
+  }
+
+  currentAction(): string | undefined {
+    return this.#actionStack.at(-1);
+  }
+
+  currentFilter(): string | undefined {
+    return this.#filterStack.at(-1);
+  }
+
+  removeAllActions<Name extends keyof Actions & string>(name?: Name): void {
+    this.#removeAll(this.#actions, name);
+  }
+
+  removeAllFilters<Name extends keyof Filters & string>(name?: Name): void {
+    this.#removeAll(this.#filters, name);
+  }
+
+  removeAllActionsFor<Name extends keyof Actions & string>(token: typeof hookScopeToken, owner: HookOwner, name?: Name): void {
+    if (token !== hookScopeToken) throw new Error('Hook scope token is invalid');
+    this.#removeAllOwned(this.#actions, owner, name);
+  }
+
+  removeAllFiltersFor<Name extends keyof Filters & string>(token: typeof hookScopeToken, owner: HookOwner, name?: Name): void {
+    if (token !== hookScopeToken) throw new Error('Hook scope token is invalid');
+    this.#removeAllOwned(this.#filters, owner, name);
   }
 
   #add(
@@ -155,10 +286,12 @@ export class Hooks<
     callback: StoredCallback,
     priority: number,
     owner: HookOwner,
+    acceptedArgs?: number,
   ): boolean {
     this.#requireMutable();
     this.#validateName(name);
     this.#validatePriority(priority);
+    this.#validateAcceptedArgs(acceptedArgs);
 
     const registrations = registry.get(name) ?? [];
     if (registrations.some((entry) => entry.callback === callback && entry.priority === priority && entry.owner === owner)) {
@@ -168,7 +301,7 @@ export class Hooks<
       throw new RangeError(`Hook registry cannot exceed ${this.#maxCallbacks} callbacks`);
     }
 
-    registrations.push({ callback, priority, order: this.#nextOrder, owner });
+    registrations.push({ callback, priority, order: this.#nextOrder, owner, acceptedArgs });
     this.#nextOrder += 1;
     this.#callbackCount += 1;
     registry.set(name, registrations);
@@ -205,6 +338,35 @@ export class Hooks<
     );
   }
 
+  #priority(registrations: Registration[] | undefined): number | false {
+    if (!registrations || registrations.length === 0) return false;
+    return Math.min(...registrations.map((registration) => registration.priority));
+  }
+
+  #removeAll(registry: Map<string, Registration[]>, name?: string): void {
+    this.#requireMutable();
+    if (name !== undefined) {
+      this.#callbackCount -= registry.get(name)?.length ?? 0;
+      registry.delete(name);
+      return;
+    }
+    this.#callbackCount -= [...registry.values()].reduce((total, callbacks) => total + callbacks.length, 0);
+    registry.clear();
+  }
+
+  #removeAllOwned(registry: Map<string, Registration[]>, owner: HookOwner, name?: string): void {
+    this.#requireMutable();
+    const names = name === undefined ? [...registry.keys()] : [name];
+    for (const hookName of names) {
+      const registrations = registry.get(hookName);
+      if (!registrations) continue;
+      const remaining = registrations.filter((registration) => registration.owner !== owner);
+      this.#callbackCount -= registrations.length - remaining.length;
+      if (remaining.length === 0) registry.delete(hookName);
+      else registry.set(hookName, remaining);
+    }
+  }
+
   #requireMutable(): void {
     if (this.#frozen) throw new Error('Hook registry is frozen');
   }
@@ -221,6 +383,12 @@ export class Hooks<
 
   #validatePriority(priority: number): void {
     if (!Number.isSafeInteger(priority)) throw new TypeError('Hook priority must be a safe integer');
+  }
+
+  #validateAcceptedArgs(acceptedArgs: number | undefined): void {
+    if (acceptedArgs !== undefined && (!Number.isSafeInteger(acceptedArgs) || acceptedArgs < 0)) {
+      throw new TypeError('accepted_args must be a non-negative safe integer');
+    }
   }
 
   async #withTimeout<T>(operation: Promise<T>): Promise<T> {
@@ -241,9 +409,10 @@ export class Hooks<
     name: Name,
     callback: ActionCallback<Actions[Name]>,
     priority = DEFAULT_PRIORITY,
+    acceptedArgs?: number,
   ): boolean {
     if (token !== hookScopeToken) throw new Error('Hook scope token is invalid');
-    return this.#add(this.#actions, name, callback, priority, owner);
+    return this.#add(this.#actions, name, callback, priority, owner, acceptedArgs);
   }
 
   removeActionFor<Name extends keyof Actions & string>(
@@ -263,9 +432,10 @@ export class Hooks<
     name: Name,
     callback: FilterCallback<Filters[Name]>,
     priority = DEFAULT_PRIORITY,
+    acceptedArgs?: number,
   ): boolean {
     if (token !== hookScopeToken) throw new Error('Hook scope token is invalid');
-    return this.#add(this.#filters, name, callback, priority, owner);
+    return this.#add(this.#filters, name, callback, priority, owner, acceptedArgs);
   }
 
   removeFilterFor<Name extends keyof Filters & string>(
@@ -313,9 +483,10 @@ export class HookScope<
     name: Name,
     callback: ActionCallback<Actions[Name]>,
     priority = DEFAULT_PRIORITY,
+    acceptedArgs?: number,
   ): boolean {
     this.#assertName(name);
-    return this.registry.addActionFor(hookScopeToken, this.owner, name, callback, priority);
+    return this.registry.addActionFor(hookScopeToken, this.owner, name, callback, priority, acceptedArgs);
   }
 
   removeAction<Name extends keyof Actions & string>(
@@ -331,9 +502,10 @@ export class HookScope<
     name: Name,
     callback: FilterCallback<Filters[Name]>,
     priority = DEFAULT_PRIORITY,
+    acceptedArgs?: number,
   ): boolean {
     this.#assertName(name);
-    return this.registry.addFilterFor(hookScopeToken, this.owner, name, callback, priority);
+    return this.registry.addFilterFor(hookScopeToken, this.owner, name, callback, priority, acceptedArgs);
   }
 
   removeFilter<Name extends keyof Filters & string>(
@@ -359,6 +531,68 @@ export class HookScope<
     return this.registry.applyFilters(name, value, ...args);
   }
 
+  add_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority = DEFAULT_PRIORITY, acceptedArgs?: number): boolean {
+    return this.addAction(name, callback, priority, acceptedArgs);
+  }
+
+  remove_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority = DEFAULT_PRIORITY): boolean {
+    return this.removeAction(name, callback, priority);
+  }
+
+  add_filter<Name extends keyof Filters & string>(name: Name, callback: FilterCallback<Filters[Name]>, priority = DEFAULT_PRIORITY, acceptedArgs?: number): boolean {
+    return this.addFilter(name, callback, priority, acceptedArgs);
+  }
+
+  remove_filter<Name extends keyof Filters & string>(name: Name, callback: FilterCallback<Filters[Name]>, priority = DEFAULT_PRIORITY): boolean {
+    return this.removeFilter(name, callback, priority);
+  }
+
+  do_action<Name extends keyof Actions & string>(name: Name, ...args: Actions[Name]): Promise<void> {
+    return this.doAction(name, ...args);
+  }
+
+  apply_filters<Name extends keyof Filters & string>(name: Name, value: Filters[Name]['value'], ...args: Filters[Name]['args']): Promise<Filters[Name]['value']> {
+    return this.applyFilters(name, value, ...args);
+  }
+
+  has_action<Name extends keyof Actions & string>(name: Name): number | false {
+    return this.registry.hasAction(name);
+  }
+
+  has_filter<Name extends keyof Filters & string>(name: Name): number | false {
+    return this.registry.hasFilter(name);
+  }
+
+  did_action<Name extends keyof Actions & string>(name: Name): number {
+    return this.registry.didAction(name);
+  }
+
+  doing_action(name?: string): boolean | string {
+    return this.registry.doingAction(name);
+  }
+
+  doing_filter(name?: string): boolean | string {
+    return this.registry.doingFilter(name);
+  }
+
+  current_action(): string | undefined {
+    return this.registry.currentAction();
+  }
+
+  current_filter(): string | undefined {
+    return this.registry.currentFilter();
+  }
+
+  remove_all_actions<Name extends keyof Actions & string>(name?: Name): void {
+    this.#assertOptionalName(name);
+    this.registry.removeAllActionsFor(hookScopeToken, this.owner, name);
+  }
+
+  remove_all_filters<Name extends keyof Filters & string>(name?: Name): void {
+    this.#assertOptionalName(name);
+    this.registry.removeAllFiltersFor(hookScopeToken, this.owner, name);
+  }
+
   #assertName(name: string): void {
     if (!name.startsWith(this.prefix)) {
       throw new TypeError(`Hook ${name} is outside the ${this.prefix} namespace`);
@@ -366,5 +600,9 @@ export class HookScope<
     if (this.names && !this.names.has(name)) {
       throw new TypeError(`Hook ${name} is not declared by this package`);
     }
+  }
+
+  #assertOptionalName(name: string | undefined): void {
+    if (name !== undefined) this.#assertName(name);
   }
 }

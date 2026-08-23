@@ -29,6 +29,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { ThemeRegion } from '@alumnicommons/ui';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -51,6 +52,7 @@ import {
   siteIconTarget,
 } from './adminToolbarModel';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
+import { siteExtensionRegistry } from '@/extensions/registry';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
@@ -346,6 +348,16 @@ export function AdminShell({
 
   return (
     <div className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
+      <ThemeRegion
+        context={{
+          area,
+          path: pathname,
+          site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+          surface: 'admin',
+        }}
+        registry={siteExtensionRegistry}
+        region="admin.before"
+      />
       <a
         href="#admin-main"
         className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
@@ -614,6 +626,16 @@ export function AdminShell({
       </header>
 
       <div className="flex min-h-0 flex-1">
+        <ThemeRegion
+          context={{
+            area,
+            path: pathname,
+            site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+            surface: 'admin',
+          }}
+          registry={siteExtensionRegistry}
+          region="admin.navigation.before"
+        />
         <aside
           className={`hidden shrink-0 transition-[width] duration-150 md:block ${
             collapsed ? 'w-9' : 'w-9 lg:w-40'
@@ -652,12 +674,42 @@ export function AdminShell({
         )}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <ThemeRegion
+            context={{
+              area,
+              path: pathname,
+              site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+              surface: 'admin',
+            }}
+            registry={siteExtensionRegistry}
+            region="admin.content.before"
+          />
           {children}
+          <ThemeRegion
+            context={{
+              area,
+              path: pathname,
+              site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+              surface: 'admin',
+            }}
+            registry={siteExtensionRegistry}
+            region="admin.content.after"
+          />
           <footer
             role="contentinfo"
             className="mt-auto px-5 py-3 text-xs text-[var(--text-secondary)]"
           >
             <p>Thank you for creating with {environment.site_name}.</p>
+            <ThemeRegion
+              context={{
+                area,
+                path: pathname,
+                site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+                surface: 'admin',
+              }}
+              registry={siteExtensionRegistry}
+              region="admin.footer"
+            />
           </footer>
         </div>
       </div>

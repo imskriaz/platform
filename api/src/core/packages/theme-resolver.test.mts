@@ -70,7 +70,8 @@ function theme(key: string, isDefault: boolean): CompiledPackageRegistration {
       version: '1.0.0',
       hostApi: 1,
       allowedScopes: ['platform', 'network', 'site'],
-      theme: { isDefault },
+      dependencies: [],
+      theme: { isDefault, slotApiVersion: 1 },
     },
   };
 }

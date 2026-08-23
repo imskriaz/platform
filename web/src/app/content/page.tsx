@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { type CreatePostInput, useAdminPostEditorOptions, useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
+import { type CreatePostInput, useAdminPostEditorOptions, useApiInfo, useAuthSession, useCreatePost, usePosts } from '@alumnicommons/api-client';
 import {
   Button,
   Card,
@@ -10,9 +10,11 @@ import {
   CardTitle,
   Input,
   RemoteDataContainer,
+  do_shortcode,
 } from '@alumnicommons/ui';
 import { PublicPageChrome } from '@/components/PublicSiteChrome';
 import { useSiteTheme } from '@/themes/useSiteTheme';
+import { siteExtensionRegistry } from '@/extensions/registry';
 
 const initialPost: CreatePostInput = {
   post_type: 'post',
@@ -31,6 +33,7 @@ export default function ContentPage() {
   const [offset, setOffset] = useState(0);
   const limit = 30;
   const posts = usePosts({ limit, offset });
+  const info = useApiInfo();
   const session = useAuthSession();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const canCreatePost =
@@ -170,7 +173,19 @@ export default function ContentPage() {
                   key={post.id}
                   eyebrow={`${post.post_type} · ${post.status}`}
                   title={post.title}
-                  description={<p className="whitespace-pre-wrap">{post.body_markdown}</p>}
+                  description={(
+                    <p className="whitespace-pre-wrap">
+                      {do_shortcode(post.body_markdown, siteExtensionRegistry, {
+                        path: '/content',
+                        site: {
+                          networkName: info.data?.network_name ?? '',
+                          siteName: info.data?.site_name ?? '',
+                          surface: info.data?.surface ?? 'website',
+                        },
+                        surface: 'public',
+                      })}
+                    </p>
+                  )}
                 />
               ))}
             </theme.Collection>

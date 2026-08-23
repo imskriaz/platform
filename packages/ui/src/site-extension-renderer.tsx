@@ -1,0 +1,102 @@
+import * as React from 'react';
+import type {
+  SiteExtensionRegistry,
+  SiteThemeRegion,
+  ThemeExtensionContext,
+} from './site-theme';
+
+export function ThemeRegion({
+  registry,
+  region,
+  context,
+}: {
+  registry: SiteExtensionRegistry;
+  region: SiteThemeRegion;
+  context: ThemeExtensionContext;
+}) {
+  return (
+    <>
+      {registry.regions(region).map(({ key, render: Render }) => (
+        <Render key={key} context={context} />
+      ))}
+    </>
+  );
+}
+
+export function renderShortcodes(
+  content: string,
+  registry: SiteExtensionRegistry,
+  context: ThemeExtensionContext,
+): React.ReactNode {
+  if (content.length > 20_000) return content;
+  const parts: React.ReactNode[] = [];
+  const pattern = /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})([^\]]*)\]([\s\S]*?)\[\/\1\]/gu;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(content)) !== null) {
+    if (match.index > cursor) parts.push(content.slice(cursor, match.index));
+    const shortcode = registry.shortcode(match[1]);
+    if (!shortcode) {
+      parts.push(match[0]);
+    } else {
+      const Render = shortcode.render;
+      parts.push(
+        <Render
+          key={`${match.index}:${match[1]}`}
+          attributes={parseShortcodeAttributes(match[2])}
+          context={context}
+        >
+          {match[3]}
+        </Render>,
+      );
+    }
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < content.length) parts.push(content.slice(cursor));
+  return parts.length === 0 ? content : parts;
+}
+
+export const do_shortcode = renderShortcodes;
+
+export function shortcode_exists(tag: string, registry: SiteExtensionRegistry): boolean {
+  return registry.shortcode(tag) !== undefined;
+}
+
+export function has_shortcode(content: string, tag: string): boolean {
+  if (content.length > 20_000) return false;
+  return new RegExp(`\\[${escapeRegExp(tag)}(?:\\s|\\])`, 'u').test(content);
+}
+
+export function get_shortcode_tags(registry: SiteExtensionRegistry): readonly string[] {
+  return registry.shortcodeTags();
+}
+
+export function shortcode_atts(
+  defaults: Readonly<Record<string, string>>,
+  supplied: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  return Object.freeze(Object.fromEntries(
+    Object.keys(defaults).map((key) => [key, supplied[key] ?? defaults[key]]),
+  ));
+}
+
+export function strip_shortcodes(content: string, registry: SiteExtensionRegistry): string {
+  if (content.length > 20_000) return content;
+  return content.replace(/\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})(?:\s[^\]]*)?\][\s\S]*?\[\/\1\]/gu, (full, tag: string) => (
+    registry.shortcode(tag) ? '' : full
+  ));
+}
+
+function parseShortcodeAttributes(source: string): Readonly<Record<string, string>> {
+  const attributes: Record<string, string> = {};
+  const pattern = /([a-z][a-z0-9_-]{0,31})=(?:"([^"]{0,512})"|'([^']{0,512})'|([^\s]+))/giu;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(source)) !== null && Object.keys(attributes).length < 32) {
+    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
+  }
+  return Object.freeze(attributes);
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}

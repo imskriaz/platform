@@ -1,10 +1,11 @@
 'use client';
 
 import { useApiInfo, useAuthSession, useLogout } from '@alumnicommons/api-client';
-import { SiteFormThemeProvider } from '@alumnicommons/ui';
+import { SiteFormThemeProvider, ThemeRegion } from '@alumnicommons/ui';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { useSiteTheme } from '@/themes/useSiteTheme';
+import { siteExtensionRegistry } from '@/extensions/registry';
 
 type PublicPath = '/' | '/content' | '/directory' | '/notifications';
 
@@ -70,6 +71,17 @@ export function PublicPageChrome({
     <theme.Root>
       <SiteFormThemeProvider adapter={theme.formAdapter}>
       {info.data && (
+        <ThemeRegion
+          context={{
+            path: window.location.pathname,
+            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            surface: 'public',
+          }}
+          registry={siteExtensionRegistry}
+          region="wp_body_open"
+        />
+      )}
+      {info.data && (
         <PublicSiteHeader
           activePath={activePath}
           networkName={info.data.network_name}
@@ -80,7 +92,29 @@ export function PublicPageChrome({
           onLogout={() => logout.mutate()}
         />
       )}
+      {info.data && (
+        <ThemeRegion
+          context={{
+            path: window.location.pathname,
+            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            surface: 'public',
+          }}
+          registry={siteExtensionRegistry}
+          region="content.before"
+        />
+      )}
       {children}
+      {info.data && (
+        <ThemeRegion
+          context={{
+            path: window.location.pathname,
+            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            surface: 'public',
+          }}
+          registry={siteExtensionRegistry}
+          region="content.after"
+        />
+      )}
       {logout.error && (
         <p
           className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 shadow-lg"
@@ -95,6 +129,17 @@ export function PublicPageChrome({
           siteName: info.data.site_name,
           surface: info.data.surface,
         }} />
+      )}
+      {info.data && (
+        <ThemeRegion
+          context={{
+            path: window.location.pathname,
+            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            surface: 'public',
+          }}
+          registry={siteExtensionRegistry}
+          region="wp_footer"
+        />
       )}
       </SiteFormThemeProvider>
     </theme.Root>

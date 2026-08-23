@@ -1,0 +1,356 @@
+import type { ComponentType, ReactNode } from 'react';
+import type { FormThemeAdapter } from './form-theme';
+
+export const SITE_THEME_SLOT_API_VERSION = 1;
+export const SITE_EXTENSION_API_VERSION = 1;
+
+export type ThemeLinkProps = {
+  href: string;
+  children: ReactNode;
+  className?: string;
+  'aria-current'?: 'page';
+};
+
+export type ThemeLink = ComponentType<ThemeLinkProps>;
+
+export type ThemeSite = {
+  networkName: string;
+  siteName: string;
+  surface: 'member' | 'website';
+};
+
+export type ThemeNavigationItem = {
+  href: string;
+  label: string;
+};
+
+export type ThemePostSummary = {
+  id: string;
+  title: string;
+  body: string;
+  type: string;
+  status: string;
+  slug: string;
+  publishedLabel: string;
+};
+
+export type SiteThemeDefinition = Readonly<{
+  key: string;
+  slotApiVersion: number;
+  formAdapter: FormThemeAdapter;
+  Root: ComponentType<{ children: ReactNode }>;
+  Header: ComponentType<{
+    site: ThemeSite;
+    activePath: string;
+    navigation: readonly ThemeNavigationItem[];
+    userDisplayName?: string;
+    notification?: ReactNode;
+    logoutPending: boolean;
+    onLogout: () => void;
+    Link: ThemeLink;
+  }>;
+  Footer: ComponentType<{ site: ThemeSite }>;
+  Home: ComponentType<{
+    site: ThemeSite;
+    posts: readonly ThemePostSummary[];
+    postsState: ReactNode;
+    Link: ThemeLink;
+  }>;
+  Page: ComponentType<{
+    title: string;
+    description?: string;
+    action?: ReactNode;
+    children: ReactNode;
+  }>;
+  Collection: ComponentType<{ children: ReactNode }>;
+  Card: ComponentType<{
+    eyebrow?: ReactNode;
+    title: ReactNode;
+    description?: ReactNode;
+    metadata?: ReactNode;
+  }>;
+  Pagination: ComponentType<{
+    label: string;
+    previous: ReactNode;
+    next: ReactNode;
+  }>;
+  Auth: ComponentType<{ siteName: string; children: ReactNode }>;
+}>;
+
+export type SiteThemePackageManifest = Readonly<{
+  key: string;
+  theme: Readonly<{
+    isDefault: boolean;
+    slotApiVersion: number;
+  }>;
+}>;
+
+export type SiteThemePackage<Manifest extends SiteThemePackageManifest = SiteThemePackageManifest> = Readonly<{
+  manifest: Manifest;
+  theme: SiteThemeDefinition;
+}>;
+
+export type SiteThemeRegistry = Readonly<{
+  resolve(key: string | null | undefined): SiteThemeDefinition;
+  keys(): readonly string[];
+}>;
+
+export type ExtensionSurface = 'public' | 'admin';
+export type AdminExtensionArea = 'site' | 'network' | 'platform';
+export type SiteThemeRegion =
+  | 'wp_body_open'
+  | 'wp_head'
+  | 'wp_footer'
+  | 'header.before'
+  | 'header.after'
+  | 'content.before'
+  | 'content.after'
+  | 'footer.before'
+  | 'footer.after'
+  | 'dynamic_sidebar_before'
+  | 'dynamic_sidebar_after'
+  | 'admin.before'
+  | 'admin.navigation.before'
+  | 'admin.navigation.after'
+  | 'admin.content.before'
+  | 'admin.content.after'
+  | 'admin.footer';
+
+export type ThemeExtensionContext = Readonly<{
+  surface: ExtensionSurface;
+  area?: AdminExtensionArea;
+  site: ThemeSite;
+  path: string;
+}>;
+
+export type ThemeRegionContribution = Readonly<{
+  key: string;
+  region: SiteThemeRegion;
+  priority?: number;
+  render: ComponentType<{ context: ThemeExtensionContext }>;
+}>;
+
+export type ThemeWidgetContribution = Readonly<{
+  key: string;
+  sidebarId: string;
+  priority?: number;
+  render: ComponentType<{ context: ThemeExtensionContext }>;
+}>;
+
+export type ThemeSidebarDefinition = Readonly<{
+  id: string;
+  label: string;
+}>;
+
+export type AdminMenuContribution = Readonly<{
+  key: string;
+  area: AdminExtensionArea;
+  destination?: string;
+  parentKey?: string;
+  pageTitle: string;
+  menuTitle: string;
+  slug: string;
+  href: string;
+  capability?: string;
+  icon?: string;
+  position?: number;
+}>;
+
+export type ShortcodeContribution = Readonly<{
+  tag: string;
+  render: ComponentType<{
+    attributes: Readonly<Record<string, string>>;
+    children: ReactNode;
+    context: ThemeExtensionContext;
+  }>;
+}>;
+
+export type SiteExtensionPackage = Readonly<{
+  key: string;
+  apiVersion: number;
+  regions?: readonly ThemeRegionContribution[];
+  sidebars?: readonly ThemeSidebarDefinition[];
+  widgets?: readonly ThemeWidgetContribution[];
+  adminMenus?: readonly AdminMenuContribution[];
+  shortcodes?: readonly ShortcodeContribution[];
+}>;
+
+export type SiteExtensionRegistry = Readonly<{
+  regions(region: SiteThemeRegion): readonly ThemeRegionContribution[];
+  adminMenus(area: AdminExtensionArea): readonly AdminMenuContribution[];
+  sidebar(id: string): ThemeSidebarDefinition | undefined;
+  widgets(sidebarId: string): readonly ThemeWidgetContribution[];
+  shortcode(tag: string): ShortcodeContribution | undefined;
+  shortcodeTags(): readonly string[];
+}>;
+
+export function createSiteExtensionRegistry(
+  packages: readonly SiteExtensionPackage[],
+): SiteExtensionRegistry {
+  const regionMap = new Map<SiteThemeRegion, ThemeRegionContribution[]>();
+  const menuMap = new Map<AdminExtensionArea, AdminMenuContribution[]>();
+  const sidebarMap = new Map<string, ThemeSidebarDefinition>();
+  const widgetMap = new Map<string, ThemeWidgetContribution[]>();
+  const shortcodeMap = new Map<string, ShortcodeContribution>();
+  const keys = new Set<string>();
+
+  for (const extension of packages) {
+    if (keys.has(extension.key)) throw new Error(`Frontend extension ${extension.key} is registered more than once.`);
+    if (extension.apiVersion !== SITE_EXTENSION_API_VERSION) {
+      throw new Error(`Frontend extension ${extension.key} requires an unsupported extension API version.`);
+    }
+    keys.add(extension.key);
+    for (const contribution of extension.regions ?? []) {
+      assertContributionKey(extension.key, contribution.key);
+      const list = regionMap.get(contribution.region) ?? [];
+      if (list.some((item) => item.key === contribution.key)) throw new Error(`Frontend region contribution ${contribution.key} is registered more than once.`);
+      list.push(contribution);
+      regionMap.set(contribution.region, list);
+    }
+    for (const contribution of extension.adminMenus ?? []) {
+      assertContributionKey(extension.key, contribution.key);
+      const list = menuMap.get(contribution.area) ?? [];
+      if (list.some((item) => item.key === contribution.key)) throw new Error(`Admin menu contribution ${contribution.key} is registered more than once.`);
+      list.push(contribution);
+      menuMap.set(contribution.area, list);
+    }
+    for (const sidebar of extension.sidebars ?? []) {
+      assertContributionKey(extension.key, sidebar.id);
+      if (sidebarMap.has(sidebar.id)) throw new Error(`Sidebar ${sidebar.id} is registered more than once.`);
+      sidebarMap.set(sidebar.id, sidebar);
+    }
+    for (const widget of extension.widgets ?? []) {
+      assertContributionKey(extension.key, widget.key);
+      if (!sidebarMap.has(widget.sidebarId) && !(extension.sidebars ?? []).some((sidebar) => sidebar.id === widget.sidebarId)) {
+        throw new Error(`Widget ${widget.key} references an unregistered sidebar ${widget.sidebarId}.`);
+      }
+      const list = widgetMap.get(widget.sidebarId) ?? [];
+      if (list.some((item) => item.key === widget.key)) throw new Error(`Widget ${widget.key} is registered more than once.`);
+      list.push(widget);
+      widgetMap.set(widget.sidebarId, list);
+    }
+    for (const contribution of extension.shortcodes ?? []) {
+      assertShortcodeTag(extension.key, contribution.tag);
+      if (shortcodeMap.has(contribution.tag)) throw new Error(`Shortcode ${contribution.tag} is registered more than once.`);
+      shortcodeMap.set(contribution.tag, contribution);
+    }
+  }
+
+  for (const list of regionMap.values()) list.sort((left, right) => (left.priority ?? 10) - (right.priority ?? 10));
+  for (const list of menuMap.values()) list.sort((left, right) => (left.position ?? 100) - (right.position ?? 100));
+  for (const list of widgetMap.values()) list.sort((left, right) => (left.priority ?? 10) - (right.priority ?? 10));
+
+  return Object.freeze({
+    regions(region) {
+      return Object.freeze([...(regionMap.get(region) ?? [])]);
+    },
+    adminMenus(area) {
+      return Object.freeze([...(menuMap.get(area) ?? [])]);
+    },
+    sidebar(id) {
+      return sidebarMap.get(id);
+    },
+    widgets(sidebarId) {
+      return Object.freeze([...(widgetMap.get(sidebarId) ?? [])]);
+    },
+    shortcode(tag) {
+      return shortcodeMap.get(tag);
+    },
+    shortcodeTags() {
+      return Object.freeze([...shortcodeMap.keys()]);
+    },
+  });
+}
+
+export type SiteExtensionRegistrar = Readonly<{
+  add_region(contribution: ThemeRegionContribution): string;
+  add_menu_page(contribution: AdminMenuContribution): string;
+  add_submenu_page(contribution: AdminMenuContribution): string;
+  add_options_page(contribution: AdminMenuContribution): string;
+  add_management_page(contribution: AdminMenuContribution): string;
+  register_sidebar(sidebar: ThemeSidebarDefinition): void;
+  wp_register_sidebar_widget(widget: ThemeWidgetContribution): void;
+  add_shortcode(shortcode: ShortcodeContribution): void;
+}>;
+
+export function createSiteExtensionPackage(
+  key: string,
+  register: (registrar: SiteExtensionRegistrar) => void,
+): SiteExtensionPackage {
+  const regions: ThemeRegionContribution[] = [];
+  const adminMenus: AdminMenuContribution[] = [];
+  const sidebars: ThemeSidebarDefinition[] = [];
+  const widgets: ThemeWidgetContribution[] = [];
+  const shortcodes: ShortcodeContribution[] = [];
+  const registrar: SiteExtensionRegistrar = Object.freeze({
+    add_region(contribution) { regions.push(contribution); return contribution.key; },
+    add_menu_page(contribution) { adminMenus.push(contribution); return contribution.key; },
+    add_submenu_page(contribution) { adminMenus.push(contribution); return contribution.key; },
+    add_options_page(contribution) { adminMenus.push({ ...contribution, parentKey: contribution.parentKey ?? 'settings' }); return contribution.key; },
+    add_management_page(contribution) { adminMenus.push({ ...contribution, parentKey: contribution.parentKey ?? 'tools' }); return contribution.key; },
+    register_sidebar(sidebar) { sidebars.push(sidebar); },
+    wp_register_sidebar_widget(widget) { widgets.push(widget); },
+    add_shortcode(shortcode) { shortcodes.push(shortcode); },
+  });
+  register(registrar);
+  return Object.freeze({
+    key,
+    apiVersion: SITE_EXTENSION_API_VERSION,
+    regions: Object.freeze(regions),
+    adminMenus: Object.freeze(adminMenus),
+    sidebars: Object.freeze(sidebars),
+    widgets: Object.freeze(widgets),
+    shortcodes: Object.freeze(shortcodes),
+  });
+}
+
+function assertContributionKey(owner: string, key: string): void {
+  if (!key.startsWith(`${owner}.`)) throw new Error(`Frontend contribution ${key} must be owned by ${owner}.`);
+}
+
+function assertShortcodeTag(owner: string, tag: string): void {
+  if (!/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63}$/u.test(tag) || !tag.startsWith(`${owner}.`)) {
+    throw new Error(`Shortcode ${tag} must use the ${owner}. namespace.`);
+  }
+}
+
+export function createSiteThemeRegistry(packages: readonly SiteThemePackage[]): SiteThemeRegistry {
+  const themes = new Map<string, SiteThemeDefinition>();
+  let defaultTheme: SiteThemeDefinition | undefined;
+
+  for (const registration of packages) {
+    const { manifest, theme } = registration;
+    if (manifest.key !== theme.key) {
+      throw new Error(`Theme implementation ${theme.key} does not match manifest ${manifest.key}.`);
+    }
+    if (
+      manifest.theme.slotApiVersion !== SITE_THEME_SLOT_API_VERSION
+      || theme.slotApiVersion !== SITE_THEME_SLOT_API_VERSION
+    ) {
+      throw new Error(`Theme ${manifest.key} requires an unsupported Site Theme slot API version.`);
+    }
+    if (themes.has(manifest.key)) {
+      throw new Error(`Theme ${manifest.key} is registered more than once.`);
+    }
+    if (manifest.theme.isDefault) {
+      if (defaultTheme) {
+        throw new Error('The compiled frontend theme registry must declare exactly one default theme.');
+      }
+      defaultTheme = theme;
+    }
+    themes.set(manifest.key, theme);
+  }
+
+  if (!defaultTheme) {
+    throw new Error('The compiled frontend theme registry must declare exactly one default theme.');
+  }
+
+  return Object.freeze({
+    resolve(key: string | null | undefined) {
+      return themes.get(key ?? '') ?? defaultTheme;
+    },
+    keys() {
+      return Object.freeze([...themes.keys()]);
+    },
+  });
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCoreHooks } from './core-hooks.ts';
+import { createWordPressHookApi } from './wordpress.ts';
 
 const tenant = {
   network_id: '1',
@@ -49,4 +50,17 @@ test('rejects an undeclared Core hook even when its namespace is valid', () => {
   assert.throws(() => createCoreHooks([
     (registry) => registry.addFilter('core.unknown.event' as never, async () => undefined as never),
   ]), /not declared by this package/u);
+});
+
+test('exposes the same frozen Core scope through WordPress-shaped function names', async () => {
+  const hooks = createCoreHooks();
+  const api = createWordPressHookApi(hooks);
+  assert.equal(api.has_filter('core.posts.public.list'), false);
+  const page = await api.apply_filters(
+    'core.posts.public.list',
+    { items: [], page: { limit: 1, offset: 0, total: 0 } },
+    tenant,
+    { limit: 1, offset: 0 },
+  );
+  assert.deepEqual(page.items, []);
 });

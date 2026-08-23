@@ -1,3 +1,5 @@
+import { siteExtensionRegistry } from '../../extensions/registry.ts';
+
 export type AdminArea = 'site' | 'network' | 'platform';
 
 export type SiteAdminDestination =
@@ -40,6 +42,7 @@ export type AdminNavigationItem = {
   submenu?: ReadonlyArray<{ destination?: AdminDestination; label: string; href: string }>;
 };
 
+
 export function navigationItemIsActive(
   item: AdminNavigationItem,
   destination: AdminDestination,
@@ -64,7 +67,7 @@ export function navigationDestinationLabel(
   return undefined;
 }
 
-export const siteAdminNavigation: AdminNavigationItem[] = [
+const siteAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin', icon: 'dashboard' },
   {
     destination: 'posts',
@@ -79,7 +82,6 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
     ],
   },
   { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
-  { destination: 'forms', label: 'Forms', href: '/admin/forms', icon: 'forms' },
   { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
   { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
   {
@@ -96,6 +98,8 @@ export const siteAdminNavigation: AdminNavigationItem[] = [
     ],
   },
 ];
+
+export const siteAdminNavigation: AdminNavigationItem[] = withExtensionMenus(siteAdminCoreNavigation, 'site');
 
 export const networkAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/network', icon: 'dashboard' },
@@ -143,4 +147,49 @@ export function adminPath(area: AdminArea, destination: AdminDestination): strin
     return destination === 'dashboard' ? '/admin/network' : `/admin/network/${destination}`;
   }
   return destination === 'dashboard' ? '/admin/platform' : `/admin/platform/${destination}`;
+}
+
+function withExtensionMenus(navigation: AdminNavigationItem[], area: 'site' | 'network' | 'platform'): AdminNavigationItem[] {
+  const contributions = siteExtensionRegistry.adminMenus(area);
+  const extensions: AdminNavigationItem[] = contributions.flatMap((contribution): AdminNavigationItem[] => {
+    if (contribution.parentKey) return [];
+    if (!contribution.destination || !isAdminDestination(contribution.destination)) return [];
+    return [{
+      destination: contribution.destination,
+      label: contribution.menuTitle,
+      href: contribution.href,
+      icon: isAdminIcon(contribution.icon) ? contribution.icon : 'settings',
+      section: area === 'site' ? 'Content' : undefined,
+    } satisfies AdminNavigationItem];
+  });
+  const corePositions: Partial<Record<AdminDestination, number>> = {
+    dashboard: 0,
+    posts: 10,
+    pages: 20,
+    forms: 30,
+    media: 40,
+    users: 50,
+    settings: 60,
+  };
+  const withSubmenus: AdminNavigationItem[] = [...navigation, ...extensions].map((item): AdminNavigationItem => {
+    const children = contributions
+      .filter((contribution) => contribution.parentKey === item.destination)
+      .filter((contribution) => contribution.destination && isAdminDestination(contribution.destination))
+      .map((contribution) => ({
+        destination: contribution.destination as AdminDestination,
+        label: contribution.menuTitle,
+        href: contribution.href,
+      }));
+    return children.length === 0 ? item : { ...item, submenu: [...(item.submenu ?? []), ...children] };
+  });
+  return withSubmenus.sort((left, right) =>
+    (corePositions[left.destination] ?? 100) - (corePositions[right.destination] ?? 100));
+}
+
+function isAdminDestination(value: string): value is AdminDestination {
+  return ['dashboard', 'posts', 'pages', 'forms', 'media', 'users', 'customiser', 'packages', 'roles', 'settings', 'networks', 'sites', 'database'].includes(value);
+}
+
+function isAdminIcon(value: string | undefined): value is AdminNavigationItem['icon'] {
+  return value === 'dashboard' || value === 'posts' || value === 'pages' || value === 'forms' || value === 'media' || value === 'users' || value === 'customiser' || value === 'packages' || value === 'settings' || value === 'networks' || value === 'sites' || value === 'roles' || value === 'database';
 }

@@ -116,3 +116,33 @@ test('bounds asynchronous callback execution', async () => {
     /exceeded its execution time limit/u,
   );
 });
+
+test('supports WordPress-shaped names and accepted argument limits', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>();
+  const seen: string[] = [];
+  hooks.add_action('saved', (identifier) => { seen.push(identifier); }, 10, 1);
+  hooks.add_filter('label', (value) => `${value}!`, 10, 1);
+  hooks.freeze();
+
+  await hooks.do_action('saved', 'post-1', 3);
+  assert.equal(await hooks.apply_filters('label', 'alumni', '?'), 'alumni!');
+  assert.deepEqual(seen, ['post-1']);
+  assert.equal(hooks.has_action('saved'), 10);
+  assert.equal(hooks.has_filter('label'), 10);
+  assert.equal(hooks.did_action('saved'), 1);
+  assert.equal(hooks.doing_action(), false);
+  assert.equal(hooks.current_action(), undefined);
+});
+
+test('scoped remove-all operations cannot remove another owner\'s callbacks', () => {
+  const hooks = new Hooks<TestActions, TestFilters>();
+  const core = hooks.scope({ owner: 'core', prefix: 'core.' });
+  const moduleHooks = hooks.scope({ owner: 'module:forms', prefix: 'forms.' });
+  const coreCallback = () => undefined;
+  const moduleCallback = () => undefined;
+  core.addAction('core.saved' as never, coreCallback as never);
+  moduleHooks.addAction('forms.saved' as never, moduleCallback as never);
+  moduleHooks.remove_all_actions();
+  assert.equal(hooks.callbackCount, 1);
+  assert.equal(hooks.hasAction('core.saved' as never), 10);
+});

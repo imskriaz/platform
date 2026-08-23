@@ -1,3 +1,5 @@
+import { SITE_THEME_SLOT_API_VERSION, type SiteThemePackageManifest } from '@alumnicommons/ui/site-theme';
+
 export type ThemePackageManifest = Readonly<{
   key: string;
   type: 'theme';
@@ -7,8 +9,7 @@ export type ThemePackageManifest = Readonly<{
   hostApi: number;
   allowedScopes: readonly ('platform' | 'network' | 'site')[];
   dependencies: readonly Readonly<{ key: string; version: string }>[];
-  theme: Readonly<{ isDefault: boolean }>;
-}>;
+}> & SiteThemePackageManifest;
 
 export const DEFAULT_THEME_KEY = 'alumnicommons';
 
@@ -21,7 +22,7 @@ export const alumniCommonsThemeManifest: ThemePackageManifest = deepFreeze({
   hostApi: 1,
   allowedScopes: ['platform', 'network', 'site'],
   dependencies: [],
-  theme: { isDefault: true },
+  theme: { isDefault: true, slotApiVersion: SITE_THEME_SLOT_API_VERSION },
 });
 
 function deepFreeze(manifest: ThemePackageManifest): ThemePackageManifest {

@@ -23,7 +23,7 @@ test('rejects mismatched package discriminants and role ownership', () => {
     manifest: {
       key: 'default-theme', type: 'theme', name: 'Default', summary: 'Default theme.',
       version: '1.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [],
-      theme: { isDefault: true },
+      theme: { isDefault: true, slotApiVersion: 1 },
     },
   } as const;
   assert.throws(() => new CompiledPackageCatalog([], [

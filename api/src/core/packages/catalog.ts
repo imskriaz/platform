@@ -1,5 +1,9 @@
 import type { PostTypeDefinition } from '@alumnicommons/api-client';
-import { alumniCommonsThemeManifest, DEFAULT_THEME_KEY } from '@alumnicommons/theme-alumnicommons/manifest';
+import {
+  alumniCommonsThemeManifest,
+  DEFAULT_THEME_KEY,
+  type ThemePackageManifest,
+} from '@alumnicommons/theme-alumnicommons/manifest';
 import type { LanguageManifest } from '../languages/service.ts';
 import type { PostTypeCatalog } from '../posts/types.ts';
 import type { PackageManifest } from '../admin-roles-packages/types.ts';
@@ -27,10 +31,7 @@ export type CompiledPackageRegistration =
   | CompiledThemeRegistration
   | CompiledLanguageRegistration;
 
-export type CompiledThemeManifest = PackageManifest & {
-  type: 'theme';
-  theme: Readonly<{ isDefault: boolean }>;
-};
+export type CompiledThemeManifest = ThemePackageManifest;
 
 export { DEFAULT_THEME_KEY } from '@alumnicommons/theme-alumnicommons/manifest';
 
@@ -234,7 +235,12 @@ function validateCompiledRegistration(registration: CompiledPackageRegistration)
     return;
   }
   if (registration.type === 'theme') {
-    if (registration.manifest.type !== 'theme' || !registration.manifest.theme) {
+    if (
+      registration.manifest.type !== 'theme'
+      || !registration.manifest.theme
+      || !Number.isSafeInteger(registration.manifest.theme.slotApiVersion)
+      || registration.manifest.theme.slotApiVersion < 1
+    ) {
       throw new Error(`Compiled theme registration ${JSON.stringify(registration.manifest.key)} is invalid.`);
     }
     return;

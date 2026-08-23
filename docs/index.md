@@ -16,6 +16,7 @@ This bundle describes the current compact core and clearly labels later product 
 - [Operations](10-OPERATIONS.md)
 - [Installation and PC transfer](16-INSTALLATION.md)
 - [Module system](11-MODULE_SYSTEM.md)
+- [WordPress-style extension inventory](18-WORDPRESS_EXTENSION_INVENTORY.md)
 - [Admin system](04-ADMIN_SYSTEM.md)
 
 ## Product targets

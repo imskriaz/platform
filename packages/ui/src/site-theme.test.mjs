@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  createSiteThemeRegistry,
+  SITE_THEME_SLOT_API_VERSION,
+} from './site-theme.ts';
+
+function theme(key, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
+  const Component = () => null;
+  return {
+    key,
+    slotApiVersion,
+    formAdapter: {},
+    Root: Component,
+    Header: Component,
+    Footer: Component,
+    Home: Component,
+    Page: Component,
+    Collection: Component,
+    Card: Component,
+    Pagination: Component,
+    Auth: Component,
+  };
+}
+
+function registration(key, isDefault = false, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
+  return { manifest: { key, theme: { isDefault, slotApiVersion } }, theme: theme(key, slotApiVersion) };
+}
+
+test('resolves a compiled theme and falls back to its single default', () => {
+  const registry = createSiteThemeRegistry([
+    registration('default', true),
+    registration('alternate'),
+  ]);
+
+  assert.equal(registry.resolve('alternate').key, 'alternate');
+  assert.equal(registry.resolve('missing').key, 'default');
+  assert.deepEqual(registry.keys(), ['default', 'alternate']);
+});
+
+test('rejects incompatible, duplicate, and ambiguous theme registrations', () => {
+  assert.throws(() => createSiteThemeRegistry([registration('broken', true, 2)]), /unsupported Site Theme/u);
+  assert.throws(() => createSiteThemeRegistry([registration('default', true), registration('default')]), /registered more than once/u);
+  assert.throws(() => createSiteThemeRegistry([registration('one', true), registration('two', true)]), /exactly one default/u);
+});

@@ -16,6 +16,49 @@ The current foundation is intentionally compact. It has one 32-table baseline, o
 
 Profile is a later core capability, not a module. Profile and the future Forms module will consume the shared field engine; Profile saves answers in `user_data`, while non-profile Forms submissions save typed answers in `form_data`.
 
+## Developer map
+
+The repository has one shared runtime and one set of contracts for browser and future mobile clients.
+
+| Area | Location | Responsibility |
+|---|---|---|
+| Browser frontend | `web/` | Next.js routes, server/client components, generated API hooks, admin UI, and public Site composition |
+| API host | `api/src/` | HTTP handlers, authentication, tenancy, authorization, validation, services, repositories, and startup registration |
+| Core capabilities | `api/src/core/` | Users, Sites, Networks, roles, Profile, fields, posts, taxonomy, settings, assets, packages, hooks, and other reusable authorities |
+| Product modules | `api/src/modules/` | Feature workflows such as Forms; each module owns its routes, service, persistence adapter, validation, types, tests, and one registration entry point |
+| Shared API contract | `api/openapi/openapi.yaml` | Versioned HTTP authority consumed by web and mobile; generated client output lives in `packages/api-client/` |
+| Field engine | `packages/field-engine/` | Shared field definitions, groups, conditions, normalization, access, redaction, validation, and value handling |
+| Shared UI and form runtime | `packages/ui/` | Admin/public primitives, form adapters, schema rendering, field controls, states, the versioned Site Theme slot contract, and WordPress-shaped menu/widget/shortcode registrars |
+| Default frontend Theme | `packages/theme-alumnicommons/` | Complete public layout, CSS classes, navigation, content templates, auth frame, components, and public form presentation |
+| Design tokens | `packages/design-tokens/` | Generated semantic colors, typography, spacing, radii, shadows, and focus tokens used by UI and Themes |
+| Database authority | `api/db/migrations/` | Executable PostgreSQL schema, constraints, indexes, forced RLS policies, and migration history |
+| Seed authority | `api/db/seeds/` | Deterministic development data only; never production configuration or secrets |
+| Operations | `tools/`, `infrastructure/` | Local launcher, health checks, migration helpers, PostgreSQL and deployment configuration |
+| Knowledge and contracts | `docs/`, `AGENTS.md` | Product boundaries, API/module/theme rules, UI acceptance rules, and completion gates |
+
+### Core, modules, and Themes
+
+Core owns durable facts and integrity. Modules compose Core contracts to implement product features. Themes own the complete ordinary frontend presentation: page structure, layout, responsive behavior, CSS, visual components, navigation frame, content templates, auth frame, and form rendering. Core and modules do not inject global CSS or create a second renderer; they provide typed data, commands, generated API hooks, and namespaced hooks/actions that the active Theme consumes through `@alumnicommons/ui/site-theme` slots.
+
+The fixed admin design system is not theme-resolved. Public Themes are registered through `packages` with `package_type = 'theme'`, declare a `slotApiVersion`, and implement the shared `SiteThemeDefinition`. The host validates the manifest key, implementation key, slot API version, duplicate keys, and exactly one default Theme before serving traffic. A Theme package must be self-contained at the presentation boundary and may use the shared UI and field engine without copying their contracts.
+
+### HTTP API map
+
+`api/openapi/openapi.yaml` is authoritative; do not hand-maintain a second transport contract. API implementation is grouped by responsibility under `api/src/core/` and `api/src/modules/`, with route files delegating to validation, services, and repositories. The main resource families are:
+
+- authentication and sessions (`/api/v1/auth/*`), including the cross-Site authorization-code handoff;
+- Site, Network, Platform, tenancy, users, roles, settings, media/assets, posts, pages, taxonomy, notifications, and package lifecycle;
+- Profile and shared field definitions under Core; and
+- module-owned resources such as Forms under their module namespace.
+
+Use generated types and clients from `@alumnicommons/api-client`. Browser-only session handoff endpoints are the only transport exceptions; there are no mobile-only resource duplicates or compatibility aliases. Structured API errors are safe for general users, while detailed diagnostics remain in protected server logs.
+
+### Extension points
+
+Server code uses the typed WordPress-style hook runtime in `api/src/core/extensions`: actions announce events and filters transform declared values. Core owns `core.*` hooks; a module registers only its package namespace (for example `forms.*`) during boot. Registries freeze before traffic, callbacks are ordered deterministically, and hooks never bypass authorization, tenancy, field validation, or persistence boundaries.
+
+Frontend extension happens through generated API hooks, typed feature contracts, and the active Theme's public slots. A module may contribute to a declared slot or use a namespaced filter, but it cannot replace the Theme registry, own global styling, or introduce a private field/form engine.
+
 ## Technology
 
 - Node.js, TypeScript, `pg`, PostgreSQL, and the repository migration runner with forced RLS
@@ -70,4 +113,23 @@ tools/                         Repository launcher and tests
 docs/                          Current product and engineering knowledge
 ```
 
+## Verification commands
+
+Run the smallest affected package checks while developing, then the full completion gate before committing:
+
+```powershell
+corepack pnpm check-types
+corepack pnpm lint
+corepack pnpm --filter @alumnicommons/ui test
+corepack pnpm --filter @alumnicommons/api test
+corepack pnpm --filter web test
+corepack pnpm build
+corepack pnpm --filter web build
+corepack pnpm --filter @alumnicommons/api smoke:runtime
+```
+
+For UI work, verify the rendered public and admin states in the local Chrome DevTools MCP at desktop and mobile viewports. Keep generated contracts, migrations, and design tokens drift-free before committing.
+
 Start with the [documentation index](docs/index.md). Repository-wide implementation and completion rules live only in [AGENTS.md](AGENTS.md).
+
+The WordPress-style hook, admin menu, widget, and shortcode compatibility inventory is maintained in [docs/18-WORDPRESS_EXTENSION_INVENTORY.md](docs/18-WORDPRESS_EXTENSION_INVENTORY.md). Treat its function names and argument/return tables as the developer-facing target contract; the typed registries and OpenAPI remain the executable authorities.

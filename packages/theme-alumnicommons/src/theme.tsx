@@ -1,78 +1,14 @@
-import type { ComponentType, ReactNode } from 'react';
-import { publicFormAdapter, type FormThemeAdapter } from '@alumnicommons/ui';
+import type { ReactNode } from 'react';
+import { publicFormAdapter } from '@alumnicommons/ui';
+import {
+  SITE_THEME_SLOT_API_VERSION,
+  type SiteThemeDefinition,
+  type ThemeLink,
+  type ThemeNavigationItem,
+  type ThemePostSummary,
+  type ThemeSite,
+} from '@alumnicommons/ui/site-theme';
 import { alumniCommonsThemeManifest } from './manifest.ts';
-
-export type ThemeLinkProps = {
-  href: string;
-  children: ReactNode;
-  className?: string;
-  'aria-current'?: 'page';
-};
-
-export type ThemeLink = ComponentType<ThemeLinkProps>;
-
-export type ThemeSite = {
-  networkName: string;
-  siteName: string;
-  surface: 'member' | 'website';
-};
-
-export type ThemeNavigationItem = {
-  href: string;
-  label: string;
-};
-
-export type ThemePostSummary = {
-  id: string;
-  title: string;
-  body: string;
-  type: string;
-  status: string;
-  slug: string;
-  publishedLabel: string;
-};
-
-export type SiteThemeDefinition = Readonly<{
-  key: string;
-  formAdapter: FormThemeAdapter;
-  Root: ComponentType<{ children: ReactNode }>;
-  Header: ComponentType<{
-    site: ThemeSite;
-    activePath: string;
-    navigation: readonly ThemeNavigationItem[];
-    userDisplayName?: string;
-    notification?: ReactNode;
-    logoutPending: boolean;
-    onLogout: () => void;
-    Link: ThemeLink;
-  }>;
-  Footer: ComponentType<{ site: ThemeSite }>;
-  Home: ComponentType<{
-    site: ThemeSite;
-    posts: readonly ThemePostSummary[];
-    postsState: ReactNode;
-    Link: ThemeLink;
-  }>;
-  Page: ComponentType<{
-    title: string;
-    description?: string;
-    action?: ReactNode;
-    children: ReactNode;
-  }>;
-  Collection: ComponentType<{ children: ReactNode }>;
-  Card: ComponentType<{
-    eyebrow?: ReactNode;
-    title: ReactNode;
-    description?: ReactNode;
-    metadata?: ReactNode;
-  }>;
-  Pagination: ComponentType<{
-    label: string;
-    previous: ReactNode;
-    next: ReactNode;
-  }>;
-  Auth: ComponentType<{ siteName: string; children: ReactNode }>;
-}>;
 
 function Root({ children }: { children: ReactNode }) {
   return (
@@ -271,6 +207,7 @@ function initials(value: string): string {
 
 export const alumniCommonsSiteTheme: SiteThemeDefinition = Object.freeze({
   key: alumniCommonsThemeManifest.key,
+  slotApiVersion: SITE_THEME_SLOT_API_VERSION,
   formAdapter: publicFormAdapter,
   Root,
   Header,
