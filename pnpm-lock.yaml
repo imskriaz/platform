@@ -131,6 +131,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@alumnicommons/api-client':
+        specifier: workspace:*
+        version: link:../api-client
       '@alumnicommons/field':
         specifier: workspace:*
         version: link:../field

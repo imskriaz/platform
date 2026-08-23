@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { FormThemeAdapter } from './form-theme';
+import { BLOCK_THEME_API_VERSION, type BlockThemeDefinition } from './block-theme.ts';
 
 export const SITE_THEME_SLOT_API_VERSION = 1;
 export const SITE_EXTENSION_API_VERSION = 1;
@@ -37,6 +38,7 @@ export type ThemePostSummary = {
 export type SiteThemeDefinition = Readonly<{
   key: string;
   slotApiVersion: number;
+  blockTheme: BlockThemeDefinition;
   formAdapter: FormThemeAdapter;
   Root: ComponentType<{ children: ReactNode }>;
   Header: ComponentType<{
@@ -377,6 +379,9 @@ export function createSiteThemeRegistry(packages: readonly SiteThemePackage[]): 
     const { manifest, theme } = registration;
     if (manifest.key !== theme.key) {
       throw new Error(`Theme implementation ${theme.key} does not match manifest ${manifest.key}.`);
+    }
+    if (theme.blockTheme.key !== theme.key || theme.blockTheme.apiVersion !== BLOCK_THEME_API_VERSION) {
+      throw new Error(`Theme ${manifest.key} has an incompatible block renderer contract.`);
     }
     if (
       manifest.theme.slotApiVersion !== SITE_THEME_SLOT_API_VERSION

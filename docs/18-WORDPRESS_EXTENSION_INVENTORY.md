@@ -140,6 +140,17 @@ Admin menu callbacks are retained as typed package registrations for the host ro
 | `GET /admin/posts/{post_id}/blocks` | Authorized Site block tree |
 | `PUT /admin/posts/{post_id}/blocks` | Revision-safe, bounded tree replacement using the shared `page_block` authority |
 
+### Theme block renderer contract
+
+Themes own block presentation through `@alumnicommons/ui/block-theme`:
+
+| Contract | Purpose |
+|---|---|
+| `createBlockTheme(theme_key, register)` | Creates one immutable Theme renderer definition |
+| `register_block_renderer(block_type, render)` | Maps a Core or package block type to Theme UI |
+| `createBlockThemeRegistry(theme)` | Builds the active Theme renderer lookup |
+| `renderBlockTree(tree, context, renderers)` | Renders bounded, validated block trees without allowing unregistered block output |
+
 ### Widget functions
 
 | Function | Input | Output |

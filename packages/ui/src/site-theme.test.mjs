@@ -4,12 +4,14 @@ import {
   createSiteThemeRegistry,
   SITE_THEME_SLOT_API_VERSION,
 } from './site-theme.ts';
+import { createBlockTheme } from './block-theme.ts';
 
 function theme(key, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
   const Component = () => null;
   return {
     key,
     slotApiVersion,
+    blockTheme: createBlockTheme(key, () => {}),
     formAdapter: {},
     Root: Component,
     Header: Component,
@@ -40,6 +42,10 @@ test('resolves a compiled theme and falls back to its single default', () => {
 
 test('rejects incompatible, duplicate, and ambiguous theme registrations', () => {
   assert.throws(() => createSiteThemeRegistry([registration('broken', true, 2)]), /unsupported Site Theme/u);
+  assert.throws(() => createSiteThemeRegistry([{
+    manifest: { key: 'broken', theme: { isDefault: true, slotApiVersion: SITE_THEME_SLOT_API_VERSION } },
+    theme: { ...theme('broken'), blockTheme: { key: 'other', apiVersion: 1, renderers: [] } },
+  }]), /incompatible block renderer contract/u);
   assert.throws(() => createSiteThemeRegistry([registration('default', true), registration('default')]), /registered more than once/u);
   assert.throws(() => createSiteThemeRegistry([registration('one', true), registration('two', true)]), /exactly one default/u);
 });

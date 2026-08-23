@@ -7,13 +7,15 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./block-theme": "./src/block-theme.ts",
     "./site-theme": "./src/site-theme.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
-    "test": "node --test src/*.test.mjs"
+    "test": "node --test src/*.test.mjs src/*.test.mts"
   },
   "dependencies": {
+    "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/field": "workspace:*",
     "@radix-ui/react-dialog": "1.1.23",
     "@radix-ui/react-popover": "1.1.23",

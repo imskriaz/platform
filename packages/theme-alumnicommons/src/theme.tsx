@@ -9,6 +9,7 @@ import {
   type ThemeSite,
 } from '@alumnicommons/ui/site-theme';
 import { alumniCommonsThemeManifest } from './manifest.ts';
+import { alumniCommonsBlockTheme } from './block-theme.tsx';
 
 function Root({ children }: { children: ReactNode }) {
   return (
@@ -222,6 +223,7 @@ function initials(value: string): string {
 export const alumniCommonsSiteTheme: SiteThemeDefinition = Object.freeze({
   key: alumniCommonsThemeManifest.key,
   slotApiVersion: SITE_THEME_SLOT_API_VERSION,
+  blockTheme: alumniCommonsBlockTheme,
   formAdapter: publicFormAdapter,
   Root,
   Header,
