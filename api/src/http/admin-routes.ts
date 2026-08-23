@@ -43,7 +43,7 @@ import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNo
 import { NetworkManagementForbiddenError, NetworkManagementInputError } from '../core/admin-platform/network-management.ts';
 import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
 import { InvalidProfileFieldInputError, ProfileFieldDefinitionConflictError, ProfileFieldForbiddenError, ProfileFieldRevisionConflictError } from '../core/profile/service.ts';
-import { InvalidFieldSubmissionError } from '@alumnicommons/field-engine';
+import { InvalidFieldSubmissionError } from '@alumnicommons/field';
 import { FormNotFoundError, FormRevisionConflictError, FormSlugConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
 
 type AdminOperation =

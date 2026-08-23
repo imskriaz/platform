@@ -34,7 +34,7 @@ The public compatibility names are snake_case. The internal typed API keeps the 
 | `add_action` | `(hook_name, callback, priority?, accepted_args?)` | `boolean` registration result | implemented in the typed hook runtime |
 | `remove_action` | `(hook_name, callback, priority?)` | `boolean` | implemented |
 | `do_action` | `(hook_name, ...args)` | `Promise<void>` | implemented |
-| `has_action` | `(hook_name, callback?)` | `number \| false` | implemented for hook presence; callback-specific lookup is next |
+| `has_action` | `(hook_name, callback?)` | `number \| false` | implemented |
 | `did_action` | `(hook_name)` | `number` | implemented |
 | `doing_action` | `(hook_name?)` | `boolean \| string` | implemented |
 | `current_action` | `()` | `string \| undefined` | implemented |
@@ -42,8 +42,8 @@ The public compatibility names are snake_case. The internal typed API keeps the 
 | `add_filter` | `(hook_name, callback, priority?, accepted_args?)` | `boolean` registration result | implemented in the typed hook runtime |
 | `remove_filter` | `(hook_name, callback, priority?)` | `boolean` | implemented |
 | `apply_filters` | `(hook_name, value, ...args)` | `Promise<T>` | implemented |
-| `apply_filters_ref_array` | `(hook_name, args[])` | `Promise<args[0]>` | target; must preserve tuple typing |
-| `has_filter` | `(hook_name, callback?)` | `number \| false` | implemented for hook presence; callback-specific lookup is next |
+| `apply_filters_ref_array` | `(hook_name, args[])` | `Promise<args[0]>` | implemented with tuple typing |
+| `has_filter` | `(hook_name, callback?)` | `number \| false` | implemented |
 | `doing_filter` | `(hook_name?)` | `boolean \| string` | implemented |
 | `current_filter` | `()` | `string \| undefined` | implemented |
 | `remove_all_filters` | `(hook_name?)` | `void` | implemented before freeze |
@@ -57,21 +57,31 @@ These are the first stable names exposed by Core. Each name must have a typed va
 | `core.posts.public.list` | filter | Published post page, tenant, bounded list input |
 | `core.notifications.inbox.list` | filter | Notification page, tenant, principal, bounded list input |
 | `core.notifications.inbox.state_changed` | action | Tenant, principal, notification ID, new status |
-| `core.posts.beforeCreate` | filter | Post command and tenant |
 | `core.posts.created` | action | Created post, tenant, actor |
-| `core.posts.beforeUpdate` | filter | Post command, existing post, tenant, actor |
 | `core.posts.updated` | action | Updated post, tenant, actor |
-| `core.posts.beforeDelete` | filter | Delete command, existing post, tenant, actor |
 | `core.posts.deleted` | action | Deleted post ID, tenant, actor |
-| `core.fields.beforeValidate` | filter | Field schema and submitted value context |
-| `core.fields.afterValidate` | filter | Validation result and field context |
-| `core.userData.beforeWrite` | filter | User-data write command and tenant/actor |
-| `core.userData.written` | action | User-data change event |
-| `core.auth.sessionCreated` | action | Tenant, user, session metadata |
-| `core.auth.sessionRevoked` | action | Tenant, user, session ID, reason |
-| `core.admin.navigation` | filter | Authorized navigation contribution list and admin environment |
-| `core.admin.beforeRender` | action | Authorized admin environment and route |
-| `core.admin.afterRender` | action | Authorized admin environment and route |
+| `core.field.schema.before_validate` | filter | Field schema and Core field context before validation |
+| `core.field.schema.validated` | action | Validated field schema and Core field context |
+| `core.field.values.before_validate` | filter | Submitted field answers, schema, and Core field context |
+| `core.field.values.validated` | action | Normalized field answers, schema, and Core field context |
+| `core.field.conditions.evaluate` | filter | Conditional impacts, field, values, and Core field context |
+| `core.field.source.records` | filter | Bounded option/suggestion source records and Core field context |
+| `core.field.state.resolve` | filter | Effective field state and audience context |
+| `core.field.default.resolve` | filter | Resolved default value and source records |
+| `core.field.autofill.resolve` | filter | Auto-fill mapping and source record |
+| `core.admin.posts.get` | filter | Authorized admin post and tenant/actor |
+| `core.admin.posts.list` | filter | Authorized admin post page and tenant/actor/input |
+| `core.admin.posts.editor_options` | filter | Post editor options and tenant/actor/input |
+| `core.admin.posts.types` | filter | Authorized post-type page and tenant/actor |
+| `core.admin.terms.list` | filter | Authorized term page and tenant/actor/input |
+| `core.users.list` | filter | User page and tenant/actor/input |
+| `core.networks.list` | filter | Network page and tenant/actor/input |
+| `core.languages.list` | filter | Active language list and tenant |
+| `core.field.list` | filter | Field-group page and tenant/input |
+| `core.profile.platform.get` | filter | Platform Profile schema and tenant/actor |
+| `core.profile.network.get` | filter | Network Profile schema and tenant/actor |
+| `core.settings.site.get` | filter | Site settings and resolved tenant |
+| `core.settings.network.get` | filter | Network settings and resolved tenant |
 
 The exact TypeScript definitions remain the source of truth in `api/src/core/extensions/core-hooks.ts`; this table is the developer inventory and must be updated with every new declaration.
 
@@ -129,13 +139,13 @@ Themes declare the available regions. Modules and Themes register widgets for th
 
 | Function | Input | Output |
 |---|---|---|
-| `add_shortcode` | `(tag, callback)` | `void` |
-| `remove_shortcode` | `(tag)` | `void` |
-| `remove_all_shortcodes` | `()` | `void` |
+| `add_shortcode` | `(tag, callback)` | `void` | implemented during package registration |
+| `remove_shortcode` | `(tag)` | `boolean` | implemented during package registration |
+| `remove_all_shortcodes` | `()` | `void` | implemented during package registration |
 | `shortcode_exists` | `(tag)` | `boolean` |
 | `has_shortcode` | `(content, tag)` | `boolean` |
-| `do_shortcode` | `(content, tags?)` | `Promise<ReactNode>` |
-| `strip_shortcodes` | `(content, tags?)` | plain content model |
+| `do_shortcode` | `(content, registry, context, tags?)` | `ReactNode` | bounded paired and self-closing tags |
+| `strip_shortcodes` | `(content, registry, tags?)` | plain content model |
 | `shortcode_atts` | `(defaults, supplied, shortcode?)` | merged typed attributes |
 | `get_shortcode_tags` | `()` | readonly registered tag list |
 

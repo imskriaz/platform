@@ -100,7 +100,7 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
                 <ConditionalContents
                   options={[
                     {
-                      when: (editor: { editorType?: string } | undefined) => editor?.editorType === 'codeblock',
+                      when: (editor: { editorType?: string } | null) => editor?.editorType === 'codeblock',
                       contents: () => (
                         <>
                           <UndoRedo />

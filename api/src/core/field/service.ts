@@ -4,6 +4,7 @@ import { withTransaction, type TransactionContext } from '../../database/pool.ts
 import { normalizePageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { FieldGroupsRepository } from './repository.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
@@ -16,13 +17,16 @@ export type TransactionRunner = <T>(
 export class FieldGroupsService {
   private readonly repository: FieldGroupsRepositoryContract;
   private readonly runTransaction: TransactionRunner;
+  private readonly hooks?: CoreHooks;
 
   constructor(
     repository: FieldGroupsRepositoryContract = new FieldGroupsRepository(),
     runTransaction: TransactionRunner = withTransaction,
+    hooks?: CoreHooks,
   ) {
     this.repository = repository;
     this.runTransaction = runTransaction;
+    this.hooks = hooks;
   }
 
   async list(
@@ -30,9 +34,11 @@ export class FieldGroupsService {
     input: ListFieldGroupsQuery = {},
   ): Promise<FieldGroupPage> {
     const page = normalizePageInput(input, MAXIMUM_PAGE_SIZE);
-    return this.runTransaction({
+    const result = await this.runTransaction({
       networkId: tenant.network_id,
       siteId: tenant.site_id,
     }, (client) => this.repository.list(client, tenant, page));
+    await this.hooks?.doAction('core.field.listed', tenant, result);
+    return this.hooks ? this.hooks.applyFilters('core.field.list', result, tenant, input) : result;
   }
 }

@@ -9,7 +9,7 @@ import {
   useUpdateNetworkProfileFields,
   useUpdatePlatformProfileFields,
 } from '@alumnicommons/api-client';
-import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldSchemaDefinition } from '@alumnicommons/field';
 import {
   Button,
   Dialog,

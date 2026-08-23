@@ -1,15 +1,86 @@
 import type {
+  ActiveLanguage,
+  ListAccessibleNetworksQuery,
+  ListUsersQuery,
+  AdminTerm,
+  AdminTermPage,
   AuthUser,
+  FieldGroupPage,
+  NetworkAccessPage,
+  NetworkProfileFieldSchema,
   Notification,
   NotificationPage,
+  Post,
+  PostEditorOptions,
+  PostTypeDefinitionPage,
+  ProfileFieldSchema,
   PublishedPostPage,
+  SitePermalinkSettings,
+  SiteSettings,
+  NetworkSettings,
+  UserPage,
 } from '@alumnicommons/api-client';
+import type {
+  FieldAudienceContext,
+  FieldConditionImpact,
+  FieldDefinition,
+  EffectiveFieldState,
+  FieldScalarValue,
+  FieldSchemaDefinition,
+  FieldSource,
+  FieldSourceRecord,
+  FieldValue,
+  FieldValueMap,
+  FieldSubmissionAnswer,
+  NormalizedFieldSubmissionAnswer,
+  FieldRuntimeContext,
+} from '@alumnicommons/field';
 import type { NotificationListInput } from '../notifications/types.ts';
 import type { PublicPostListInput } from '../posts/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
+import type { UserDirectoryActor } from '../users/service.ts';
+import type { NetworkActor } from '../networks/repository.ts';
+import type { ListFieldGroupsQuery } from '@alumnicommons/api-client';
+import type { AdminPostListInput, AdminPostPage, AdminTermListInput, EditorOptionsInput } from '../admin-content/types.ts';
+import type { RoleActor } from '../roles/types.ts';
+import type { ProfileFieldActor } from '../profile/service.ts';
+import type {
+  SettingsTenant,
+  UpdateNetworkSettingsInput,
+  UpdateSitePermalinkSettingsInput,
+  UpdateSiteSettingsInput,
+} from '../settings/types.ts';
 import { Hooks, type HookScope } from './hooks.ts';
 
 export type CoreFilterDefinitions = {
+  'core.field.schema.before_validate': {
+    value: FieldSchemaDefinition;
+    args: readonly [context: CoreFieldContext];
+  };
+  'core.field.values.before_validate': {
+    value: readonly FieldSubmissionAnswer[];
+    args: readonly [schema: FieldSchemaDefinition, context: CoreFieldContext];
+  };
+  'core.field.conditions.evaluate': {
+    value: readonly FieldConditionImpact[];
+    args: readonly [field: FieldDefinition, values: FieldValueMap, context: CoreFieldContext];
+  };
+  'core.field.source.records': {
+    value: readonly FieldSourceRecord[];
+    args: readonly [source: FieldSource, context: CoreFieldContext];
+  };
+  'core.field.state.resolve': {
+    value: EffectiveFieldState;
+    args: readonly [field: FieldDefinition, values: FieldValueMap, audience: FieldAudienceContext, context: CoreFieldContext];
+  };
+  'core.field.default.resolve': {
+    value: FieldValue | undefined;
+    args: readonly [field: FieldDefinition, values: FieldValueMap, records: readonly FieldSourceRecord[], context: CoreFieldContext];
+  };
+  'core.field.autofill.resolve': {
+    value: Readonly<Record<string, FieldScalarValue>>;
+    args: readonly [field: FieldDefinition, record: FieldSourceRecord, context: CoreFieldContext];
+  };
   'core.posts.public.list': {
     value: PublishedPostPage;
     args: readonly [tenant: TenantContext, input: PublicPostListInput];
@@ -18,16 +89,91 @@ export type CoreFilterDefinitions = {
     value: NotificationPage;
     args: readonly [tenant: TenantContext, principal: AuthUser, input: NotificationListInput];
   };
+  'core.users.list': {
+    value: UserPage;
+    args: readonly [tenant: TenantContext, actor: UserDirectoryActor, input: ListUsersQuery];
+  };
+  'core.networks.list': {
+    value: NetworkAccessPage;
+    args: readonly [tenant: TenantContext, actor: NetworkActor, input: ListAccessibleNetworksQuery];
+  };
+  'core.field.list': {
+    value: FieldGroupPage;
+    args: readonly [tenant: TenantContext, input: ListFieldGroupsQuery];
+  };
+  'core.languages.list': {
+    value: ActiveLanguage[];
+    args: readonly [tenant: TenantContext];
+  };
+  'core.admin.posts.list': {
+    value: AdminPostPage;
+    args: readonly [tenant: TenantContext, actor: RoleActor, input: AdminPostListInput];
+  };
+  'core.admin.posts.get': {
+    value: AdminPostPage['items'][number];
+    args: readonly [tenant: TenantContext, actor: RoleActor, postId: string];
+  };
+  'core.admin.posts.editor_options': {
+    value: PostEditorOptions;
+    args: readonly [tenant: TenantContext, actor: RoleActor, input: EditorOptionsInput];
+  };
+  'core.admin.posts.types': {
+    value: PostTypeDefinitionPage;
+    args: readonly [tenant: TenantContext, actor: RoleActor];
+  };
+  'core.admin.terms.list': {
+    value: AdminTermPage;
+    args: readonly [tenant: TenantContext, actor: RoleActor, input: AdminTermListInput];
+  };
+  'core.settings.network.get': {
+    value: NetworkSettings;
+    args: readonly [tenant: SettingsTenant];
+  };
+  'core.settings.site.get': {
+    value: SiteSettings;
+    args: readonly [tenant: SettingsTenant];
+  };
+  'core.settings.permalinks.get': {
+    value: SitePermalinkSettings;
+    args: readonly [tenant: SettingsTenant];
+  };
+  'core.profile.platform.get': {
+    value: ProfileFieldSchema;
+    args: readonly [tenant: TenantContext, actor: ProfileFieldActor];
+  };
+  'core.profile.network.get': {
+    value: NetworkProfileFieldSchema;
+    args: readonly [tenant: TenantContext, actor: ProfileFieldActor];
+  };
 };
 
 export type CoreActionDefinitions = {
+  'core.field.schema.validated': readonly [schema: FieldSchemaDefinition, context: CoreFieldContext];
+  'core.field.values.validated': readonly [schema: FieldSchemaDefinition, values: readonly NormalizedFieldSubmissionAnswer[], context: CoreFieldContext];
   'core.notifications.inbox.state_changed': readonly [
     tenant: TenantContext,
     principal: AuthUser,
     notificationId: string,
     status: Notification['status'],
   ];
+  'core.users.listed': readonly [tenant: TenantContext, actor: UserDirectoryActor, result: UserPage];
+  'core.networks.listed': readonly [tenant: TenantContext, actor: NetworkActor, result: NetworkAccessPage];
+  'core.field.listed': readonly [tenant: TenantContext, result: FieldGroupPage];
+  'core.languages.listed': readonly [tenant: TenantContext, result: readonly ActiveLanguage[]];
+  'core.posts.created': readonly [tenant: TenantContext, actor: RoleActor, post: Post];
+  'core.posts.updated': readonly [tenant: TenantContext, actor: RoleActor, post: Post];
+  'core.posts.deleted': readonly [tenant: TenantContext, actor: RoleActor, postId: string];
+  'core.taxonomy.created': readonly [tenant: TenantContext, actor: RoleActor, term: AdminTerm];
+  'core.taxonomy.updated': readonly [tenant: TenantContext, actor: RoleActor, term: AdminTerm];
+  'core.taxonomy.deleted': readonly [tenant: TenantContext, actor: RoleActor, termId: string];
+  'core.settings.network.updated': readonly [tenant: SettingsTenant, input: UpdateNetworkSettingsInput, result: NetworkSettings];
+  'core.settings.site.updated': readonly [tenant: SettingsTenant, input: UpdateSiteSettingsInput, result: SiteSettings];
+  'core.settings.permalinks.updated': readonly [tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput, result: SitePermalinkSettings];
+  'core.profile.platform.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: ProfileFieldSchema];
+  'core.profile.network.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: NetworkProfileFieldSchema];
 };
+
+export type CoreFieldContext = FieldRuntimeContext & { tenant?: TenantContext };
 
 export type CoreHooks = HookScope<CoreActionDefinitions, CoreFilterDefinitions>;
 export type RegisterCoreHooks = (hooks: CoreHooks) => void;
@@ -41,8 +187,46 @@ export function createCoreHooks(
     prefix: 'core.',
     names: [
       'core.posts.public.list',
+      'core.field.schema.before_validate',
+      'core.field.values.before_validate',
+      'core.field.conditions.evaluate',
+      'core.field.source.records',
+      'core.field.state.resolve',
+      'core.field.default.resolve',
+      'core.field.autofill.resolve',
+      'core.field.schema.validated',
+      'core.field.values.validated',
       'core.notifications.inbox.list',
       'core.notifications.inbox.state_changed',
+      'core.users.list',
+      'core.networks.list',
+      'core.field.list',
+      'core.languages.list',
+      'core.admin.posts.list',
+      'core.admin.posts.get',
+      'core.admin.posts.editor_options',
+      'core.admin.posts.types',
+      'core.admin.terms.list',
+      'core.settings.network.get',
+      'core.settings.site.get',
+      'core.settings.permalinks.get',
+      'core.profile.platform.get',
+      'core.profile.network.get',
+      'core.users.listed',
+      'core.networks.listed',
+      'core.field.listed',
+      'core.languages.listed',
+      'core.posts.created',
+      'core.posts.updated',
+      'core.posts.deleted',
+      'core.taxonomy.created',
+      'core.taxonomy.updated',
+      'core.taxonomy.deleted',
+      'core.settings.network.updated',
+      'core.settings.site.updated',
+      'core.settings.permalinks.updated',
+      'core.profile.platform.updated',
+      'core.profile.network.updated',
     ],
   });
   for (const register of registrations) register(hooks);

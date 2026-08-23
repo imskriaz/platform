@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldSchemaDefinition } from '@alumnicommons/field';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormRevisionConflictError, FormSubmissionConflictError } from './errors.ts';
@@ -103,7 +103,7 @@ test('stores one or more answers atomically with Site-bounded queries', async ()
   queries.length = 0;
   const receipt = await repository.submit(
     tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
-    published.revision, async () => undefined, () => [answer],
+    published.revision, async () => undefined, async () => [answer],
   );
   assert.equal(receipt.replayed, false);
   assert.equal(insertCount, 1);
@@ -136,7 +136,7 @@ test('returns an exact replay without inserting or emitting a second durable wri
   const published = await repository.getPublished(tenant, context, 'example');
   const receipt = await repository.submit(
     tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
-    published.revision, async () => undefined, () => [answer],
+    published.revision, async () => undefined, async () => [answer],
   );
   assert.equal(receipt.replayed, true);
   assert.equal(insertCount, 0);
@@ -153,7 +153,7 @@ test('rejects a different payload using the same idempotency key', async () => {
   const published = await repository.getPublished(tenant, context, 'example');
   await assert.rejects(repository.submit(
     tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
-    published.revision, async () => undefined, () => [answer],
+    published.revision, async () => undefined, async () => [answer],
   ), FormSubmissionConflictError);
 });
 
@@ -167,7 +167,7 @@ test('rejects a stale Form revision before validating or inserting answers', asy
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
   await assert.rejects(repository.submit(
     tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
-    'Z'.repeat(43), async () => undefined, () => { prepared = true; return [answer]; },
+    'Z'.repeat(43), async () => undefined, async () => { prepared = true; return [answer]; },
   ), FormRevisionConflictError);
   assert.equal(prepared, false);
 });

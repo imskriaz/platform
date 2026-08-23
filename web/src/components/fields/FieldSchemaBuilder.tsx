@@ -16,7 +16,7 @@ import {
   type FieldSourceKind,
   type FieldScalarValue,
   type FieldValue,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import { Button, Input } from '@alumnicommons/ui';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';

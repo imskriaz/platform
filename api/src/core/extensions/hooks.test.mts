@@ -120,15 +120,18 @@ test('bounds asynchronous callback execution', async () => {
 test('supports WordPress-shaped names and accepted argument limits', async () => {
   const hooks = new Hooks<TestActions, TestFilters>();
   const seen: string[] = [];
+  const filter = (value: string) => `${value}!`;
   hooks.add_action('saved', (identifier) => { seen.push(identifier); }, 10, 1);
-  hooks.add_filter('label', (value) => `${value}!`, 10, 1);
+  hooks.add_filter('label', filter, 10, 1);
   hooks.freeze();
 
   await hooks.do_action('saved', 'post-1', 3);
   assert.equal(await hooks.apply_filters('label', 'alumni', '?'), 'alumni!');
+  assert.equal(await hooks.apply_filters_ref_array('label', ['alumni', '?']), 'alumni!');
   assert.deepEqual(seen, ['post-1']);
   assert.equal(hooks.has_action('saved'), 10);
   assert.equal(hooks.has_filter('label'), 10);
+  assert.equal(hooks.has_filter('label', filter), 10);
   assert.equal(hooks.did_action('saved'), 1);
   assert.equal(hooks.doing_action(), false);
   assert.equal(hooks.current_action(), undefined);

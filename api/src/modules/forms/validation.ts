@@ -1,4 +1,4 @@
-import { validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import { validateFieldSchemaDefinition, type FieldSchemaDefinition } from '@alumnicommons/field';
 import { InvalidFormInputError } from './errors.ts';
 import { formStatuses, type CreateFormInput, type FormsListInput, type FormsPageInput, type SubmitFormInput, type UpdateFormInput } from './types.ts';
 

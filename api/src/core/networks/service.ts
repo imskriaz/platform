@@ -7,6 +7,7 @@ import {
   AccessibleNetworksRepository,
   type NetworkActor,
 } from './repository.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
@@ -19,13 +20,16 @@ export type TransactionRunner = <T>(
 export class AccessibleNetworksService {
   private readonly repository: AccessibleNetworksRepositoryContract;
   private readonly runTransaction: TransactionRunner;
+  private readonly hooks?: CoreHooks;
 
   constructor(
     repository: AccessibleNetworksRepositoryContract = new AccessibleNetworksRepository(),
     runTransaction: TransactionRunner = withTransaction,
+    hooks?: CoreHooks,
   ) {
     this.repository = repository;
     this.runTransaction = runTransaction;
+    this.hooks = hooks;
   }
 
   async list(
@@ -35,12 +39,16 @@ export class AccessibleNetworksService {
   ): Promise<NetworkAccessPage> {
     requirePositiveIdentifier(actor.userId);
     const page = normalizePageInput(input, MAXIMUM_PAGE_SIZE);
-    return this.runTransaction({
+    const result = await this.runTransaction({
       networkId: tenant.network_id,
       siteId: tenant.site_id,
       userId: actor.userId,
       platformAdmin: actor.platformAdmin,
     }, (client) => this.repository.list(client, actor, page));
+    await this.hooks?.doAction('core.networks.listed', tenant, actor, result);
+    return this.hooks
+      ? this.hooks.applyFilters('core.networks.list', result, tenant, actor, input)
+      : result;
   }
 }
 

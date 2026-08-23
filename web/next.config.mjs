@@ -7,7 +7,7 @@ const nextConfig = {
     '@alumnicommons/ui',
     '@alumnicommons/api-client',
     '@alumnicommons/design-tokens',
-    '@alumnicommons/field-engine',
+    '@alumnicommons/field',
   ],
   experimental: {
     // TypeScript 7 provides a CLI but intentionally no compiler API.

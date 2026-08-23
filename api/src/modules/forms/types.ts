@@ -2,7 +2,7 @@ import type {
   FieldGroupDefinition,
   FieldSchemaDefinition,
   FieldValueKind,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
@@ -122,11 +122,11 @@ export interface FormsFieldSchemaStore {
 }
 
 export interface FormsFieldValueValidator {
-  assertSupported(schema: FieldSchemaDefinition): void;
+  assertSupported(schema: FieldSchemaDefinition): Promise<void>;
   validate(
     schema: FieldSchemaDefinition,
     answers: readonly FormAnswerInput[],
-  ): readonly NormalizedFormAnswer[];
+  ): Promise<readonly NormalizedFormAnswer[]>;
 }
 
 export interface FormsActivationGate {
@@ -180,7 +180,7 @@ export interface FormsRepositoryContract {
     submissionKey: string,
     revision: string,
     assertActive: (client: PoolClient) => Promise<void>,
-    prepare: (schema: FieldSchemaDefinition) => readonly NormalizedFormAnswer[],
+    prepare: (schema: FieldSchemaDefinition) => Promise<readonly NormalizedFormAnswer[]>,
   ): Promise<FormSubmissionReceipt>;
   listSubmissions(
     tenant: TenantContext,

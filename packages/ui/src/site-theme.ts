@@ -271,6 +271,8 @@ export type SiteExtensionRegistrar = Readonly<{
   register_sidebar(sidebar: ThemeSidebarDefinition): void;
   wp_register_sidebar_widget(widget: ThemeWidgetContribution): void;
   add_shortcode(shortcode: ShortcodeContribution): void;
+  remove_shortcode(tag: string): boolean;
+  remove_all_shortcodes(): void;
 }>;
 
 export function createSiteExtensionPackage(
@@ -291,6 +293,13 @@ export function createSiteExtensionPackage(
     register_sidebar(sidebar) { sidebars.push(sidebar); },
     wp_register_sidebar_widget(widget) { widgets.push(widget); },
     add_shortcode(shortcode) { shortcodes.push(shortcode); },
+    remove_shortcode(tag) {
+      const index = shortcodes.findIndex((shortcode) => shortcode.tag === tag);
+      if (index === -1) return false;
+      shortcodes.splice(index, 1);
+      return true;
+    },
+    remove_all_shortcodes() { shortcodes.length = 0; },
   });
   register(registrar);
   return Object.freeze({

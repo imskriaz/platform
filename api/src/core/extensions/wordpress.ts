@@ -17,7 +17,7 @@ export type WordPressHookApi<
   add_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority?: number, acceptedArgs?: number): boolean;
   remove_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority?: number): boolean;
   do_action<Name extends keyof Actions & string>(name: Name, ...args: Actions[Name]): Promise<void>;
-  has_action<Name extends keyof Actions & string>(name: Name): number | false;
+  has_action<Name extends keyof Actions & string>(name: Name, callback?: ActionCallback<Actions[Name]>): number | false;
   did_action<Name extends keyof Actions & string>(name: Name): number;
   doing_action(name?: string): boolean | string;
   current_action(): string | undefined;
@@ -25,7 +25,8 @@ export type WordPressHookApi<
   add_filter<Name extends keyof Filters & string>(name: Name, callback: FilterCallback<Filters[Name]>, priority?: number, acceptedArgs?: number): boolean;
   remove_filter<Name extends keyof Filters & string>(name: Name, callback: FilterCallback<Filters[Name]>, priority?: number): boolean;
   apply_filters<Name extends keyof Filters & string>(name: Name, value: Filters[Name]['value'], ...args: Filters[Name]['args']): Promise<Filters[Name]['value']>;
-  has_filter<Name extends keyof Filters & string>(name: Name): number | false;
+  has_filter<Name extends keyof Filters & string>(name: Name, callback?: FilterCallback<Filters[Name]>): number | false;
+  apply_filters_ref_array<Name extends keyof Filters & string>(name: Name, args: readonly [Filters[Name]['value'], ...Filters[Name]['args']]): Promise<Filters[Name]['value']>;
   doing_filter(name?: string): boolean | string;
   current_filter(): string | undefined;
   remove_all_filters<Name extends keyof Filters & string>(name?: Name): void;
@@ -51,5 +52,6 @@ export function createWordPressHookApi<
     doing_filter: hooks.doing_filter.bind(hooks),
     current_filter: hooks.current_filter.bind(hooks),
     remove_all_filters: hooks.remove_all_filters.bind(hooks),
+    apply_filters_ref_array: hooks.apply_filters_ref_array.bind(hooks),
   });
 }

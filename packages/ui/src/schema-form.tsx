@@ -7,7 +7,7 @@ import type {
   FieldSchemaDefinition,
   FieldValue,
   FieldValueMap,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import {
   adminFormAdapter,
   coreFormAdapter,

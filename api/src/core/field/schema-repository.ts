@@ -4,7 +4,7 @@ import {
   type FieldDefinition,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 
 const DEFINITION_META_KEY = 'definition';

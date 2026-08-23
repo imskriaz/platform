@@ -88,7 +88,7 @@ export class FormsService {
   ): Promise<FormDefinition> {
     await this.#activation.assertActive(tenant);
     const input = updateFormInput(rawInput);
-    if (input.status === 'published') this.#values.assertSupported(input.schema);
+    if (input.status === 'published') await this.#values.assertSupported(input.schema);
     await this.#require(
       tenant,
       actor,

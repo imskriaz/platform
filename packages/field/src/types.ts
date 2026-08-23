@@ -200,6 +200,15 @@ export type FieldAudienceContext = {
   memberships?: readonly string[];
 };
 
+/** Execution context shared by every schema-driven input surface. */
+export type FieldRuntimeContext = {
+  operation: string;
+  contextKey: string;
+  schemaKey: string;
+  actor?: { userId: string };
+  audience?: FieldAudienceContext;
+};
+
 export type EffectiveFieldAccess = FieldVisibilityRule['access'];
 
 export type EffectiveFieldState = {

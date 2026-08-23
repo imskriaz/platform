@@ -4,6 +4,7 @@ import { withTransaction, type TransactionContext } from '../../database/pool.ts
 import { normalizePageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { UserDirectoryRepository } from './repository.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
@@ -21,13 +22,16 @@ export type TransactionRunner = <T>(
 export class UserDirectoryService {
   private readonly repository: UserDirectoryRepositoryContract;
   private readonly runTransaction: TransactionRunner;
+  private readonly hooks?: CoreHooks;
 
   constructor(
     repository: UserDirectoryRepositoryContract = new UserDirectoryRepository(),
     runTransaction: TransactionRunner = withTransaction,
+    hooks?: CoreHooks,
   ) {
     this.repository = repository;
     this.runTransaction = runTransaction;
+    this.hooks = hooks;
   }
 
   async list(
@@ -37,12 +41,16 @@ export class UserDirectoryService {
   ): Promise<UserPage> {
     requirePositiveIdentifier(actor.userId, 'Authenticated user');
     const page = normalizePageInput(input, MAXIMUM_PAGE_SIZE);
-    return this.runTransaction({
+    const result = await this.runTransaction({
       networkId: tenant.network_id,
       siteId: tenant.site_id,
       userId: actor.userId,
       platformAdmin: actor.platformAdmin,
     }, (client) => this.repository.list(client, tenant, page));
+    await this.hooks?.doAction('core.users.listed', tenant, actor, result);
+    return this.hooks
+      ? this.hooks.applyFilters('core.users.list', result, tenant, actor, input)
+      : result;
   }
 }
 

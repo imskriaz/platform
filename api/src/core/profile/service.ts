@@ -14,11 +14,13 @@ import {
   type FieldDefinitionOverride,
   type FieldGroupDefinition,
   type FieldSchemaOverrides,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { ProfileFieldIdentityConflictError, ProfileFieldOverrideAuditLimitError, ProfileFieldTypeInUseError, ProfileFieldsRepository, type StoredProfileSchema } from './repository.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
+import type { FieldRuntime } from '../field/runtime.ts';
 
 export type ProfileFieldActor = {
   userId: string;
@@ -40,19 +42,26 @@ export type ProfileFieldTransactionRunner = <T>(
 export class ProfileFieldsService {
   private readonly repository: ProfileFieldsRepositoryContract;
   private readonly runTransaction: ProfileFieldTransactionRunner;
+  private readonly hooks?: CoreHooks;
+  private readonly fieldRuntime?: FieldRuntime;
 
   constructor(
     repository: ProfileFieldsRepositoryContract = new ProfileFieldsRepository(),
     runTransaction: ProfileFieldTransactionRunner = withTransaction,
+    hooks?: CoreHooks,
+    fieldRuntime?: FieldRuntime,
   ) {
     this.repository = repository;
     this.runTransaction = runTransaction;
+    this.hooks = hooks;
+    this.fieldRuntime = fieldRuntime;
   }
 
   async getPlatform(tenant: TenantContext, actor: ProfileFieldActor): Promise<ProfileFieldSchema> {
     this.requirePlatform(actor);
-    return this.runTransaction(transactionContext(tenant, actor), async (client) =>
+    const result = await this.runTransaction(transactionContext(tenant, actor), async (client) =>
       versioned(await this.repository.readPlatform(client)));
+    return this.hooks ? this.hooks.applyFilters('core.profile.platform.get', result, tenant, actor) : result;
   }
 
   async updatePlatform(
@@ -61,16 +70,25 @@ export class ProfileFieldsService {
     input: UpdateProfileFieldSchemaInput,
   ): Promise<ProfileFieldSchema> {
     this.requirePlatform(actor);
-    const candidate = validateFieldSchemaDefinition({
+    const candidateInput = {
       context_key: 'profile',
       schema_key: 'default',
       revision: input.revision,
       groups: input.groups,
-    }, { contextKey: 'profile', schemaKey: 'default' });
+    };
+    const candidate = this.fieldRuntime
+      ? await this.fieldRuntime.validateSchema(candidateInput, {
+        operation: 'profile.platform.update',
+        contextKey: 'profile',
+        schemaKey: 'default',
+        tenant,
+        actor: { userId: actor.userId },
+      }, { contextKey: 'profile', schemaKey: 'default' })
+      : validateFieldSchemaDefinition(candidateInput, { contextKey: 'profile', schemaKey: 'default' });
     if (containsReservedRoot(candidate.groups)) {
       throw new InvalidFieldSchemaError('The profile schema root is reserved.');
     }
-    return this.runTransaction(transactionContext(tenant, actor), async (client) => {
+    const result = await this.runTransaction(transactionContext(tenant, actor), async (client) => {
       await this.repository.lockPlatform(client);
       const current = versioned(await this.repository.readPlatform(client));
       if (current.revision !== input.revision) throw new ProfileFieldRevisionConflictError();
@@ -105,15 +123,18 @@ export class ProfileFieldsService {
         throw error;
       }
     });
+    await this.hooks?.doAction('core.profile.platform.updated', tenant, actor, result);
+    return result;
   }
 
   async getNetwork(tenant: TenantContext, actor: ProfileFieldActor): Promise<NetworkProfileFieldSchema> {
     this.requireNetwork(actor);
-    return this.runTransaction(transactionContext(tenant, actor), async (client) => {
+    const result = await this.runTransaction(transactionContext(tenant, actor), async (client) => {
       const platform = versioned(await this.repository.readPlatform(client));
       const overrides = await this.repository.readNetworkOverrides(client, tenant.network_id);
       return storedNetworkSchema(platform, overrides);
     });
+    return this.hooks ? this.hooks.applyFilters('core.profile.network.get', result, tenant, actor) : result;
   }
 
   async updateNetwork(
@@ -122,7 +143,7 @@ export class ProfileFieldsService {
     input: UpdateNetworkProfileFieldSchemaInput,
   ): Promise<NetworkProfileFieldSchema> {
     this.requireNetwork(actor);
-    return this.runTransaction(transactionContext(tenant, actor), async (client) => {
+    const result = await this.runTransaction(transactionContext(tenant, actor), async (client) => {
       await this.repository.lockNetwork(client, tenant.network_id);
       const platform = versioned(await this.repository.readPlatform(client));
       const currentOverrides = await this.repository.readNetworkOverrides(client, tenant.network_id);
@@ -136,6 +157,8 @@ export class ProfileFieldsService {
       const stored = await this.repository.replaceNetworkOverrides(client, tenant.network_id, overrides);
       return networkSchema(platform, stored);
     });
+    await this.hooks?.doAction('core.profile.network.updated', tenant, actor, result);
+    return result;
   }
 
   private requirePlatform(actor: ProfileFieldActor): void {

@@ -44,9 +44,9 @@ importers:
       '@alumnicommons/api-client':
         specifier: workspace:*
         version: link:../packages/api-client
-      '@alumnicommons/field-engine':
+      '@alumnicommons/field':
         specifier: workspace:*
-        version: link:../packages/field-engine
+        version: link:../packages/field
       '@alumnicommons/theme-alumnicommons':
         specifier: workspace:*
         version: link:../packages/theme-alumnicommons
@@ -101,7 +101,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/field-engine:
+  packages/field:
     devDependencies:
       '@types/node':
         specifier: 24.13.3
@@ -131,9 +131,9 @@ importers:
 
   packages/ui:
     dependencies:
-      '@alumnicommons/field-engine':
+      '@alumnicommons/field':
         specifier: workspace:*
-        version: link:../field-engine
+        version: link:../field
       '@radix-ui/react-dialog':
         specifier: 1.1.23
         version: 1.1.23(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -186,9 +186,9 @@ importers:
       '@alumnicommons/design-tokens':
         specifier: workspace:*
         version: link:../packages/design-tokens
-      '@alumnicommons/field-engine':
+      '@alumnicommons/field':
         specifier: workspace:*
-        version: link:../packages/field-engine
+        version: link:../packages/field
       '@alumnicommons/theme-alumnicommons':
         specifier: workspace:*
         version: link:../packages/theme-alumnicommons

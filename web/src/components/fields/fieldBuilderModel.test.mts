@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldSchemaDefinition } from '@alumnicommons/field';
 import { addChildGroup, addField, addGroup, createGroup, moveSelection, storageKindForFieldType } from './fieldBuilderModel.ts';
 
 const empty: FieldSchemaDefinition = { context_key: 'profile', schema_key: 'profile', revision: 'revision', groups: [] };

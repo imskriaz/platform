@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldSchemaDefinition } from '@alumnicommons/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormsForbiddenError } from './errors.ts';
 import { FormsService } from './service.ts';
@@ -50,7 +50,7 @@ function service(
   formsRepository: FormsRepositoryContract,
   options: {
     allowed?: boolean;
-    assertSupported?: (schema: FieldSchemaDefinition) => void;
+    assertSupported?: (schema: FieldSchemaDefinition) => Promise<void>;
     hook?: () => Promise<void>;
     filter?: (input: import('./types.ts').SubmitFormInput) => import('./types.ts').SubmitFormInput | Promise<import('./types.ts').SubmitFormInput>;
   } = {},
@@ -64,8 +64,8 @@ function service(
       return options.allowed ?? true;
     } },
     {
-      assertSupported: options.assertSupported ?? (() => undefined),
-      validate: () => [normalizedAnswer()],
+      assertSupported: options.assertSupported ?? (async () => undefined),
+      validate: async () => [normalizedAnswer()],
     },
     createFormsHooks([
       (hooks) => {
@@ -109,7 +109,7 @@ test('checks the shared field contract before publishing', async () => {
       return form;
     },
   }), {
-    assertSupported: (candidate) => {
+    assertSupported: async (candidate) => {
       supportedSchema = candidate;
       throw new Error('unsupported schema');
     },
@@ -145,7 +145,7 @@ test('passes the idempotency header separately and emits one post-commit hook', 
       receivedKey = key;
       receivedRevision = revision;
       await assertActive({} as never);
-      assert.equal(prepare(schema).length, 1);
+      assert.equal((await prepare(schema)).length, 1);
       return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false };
     },
   }), { hook: async () => { hookCount += 1; } });

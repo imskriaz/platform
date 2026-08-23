@@ -7,7 +7,7 @@ import {
   type FieldSchemaDefinition,
   type FieldValue,
   type FieldValueMap,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import { Button, ErrorState, SchemaForm } from '@alumnicommons/ui';
 import { CheckCircle2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';

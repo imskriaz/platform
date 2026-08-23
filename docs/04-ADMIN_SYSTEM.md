@@ -87,7 +87,7 @@ Lifecycle writes use the desired values `inherit`, `enabled`, and `disabled`. `i
 
 ## Later capabilities
 
-Profile field-definition administration is implemented as a core capability under `api/src/core/profile`, not as a registered module. Platform administrators publish the canonical nested schema and Network administrators store only sparse behavior overrides. Both surfaces use `@alumnicommons/field-engine`; member Profile rendering and value mutation remain a later stage and will store values only in global `user_data` field rows. Forms is an independently registered module using the same engine; its lifecycle uses `form` and `form_meta`, and immutable submissions use only `form_data`.
+Profile field-definition administration is implemented as a core capability under `api/src/core/profile`, not as a registered module. Platform administrators publish the canonical nested schema and Network administrators store only sparse behavior overrides. Both surfaces use `@alumnicommons/field`; member Profile rendering and value mutation remain a later stage and will store values only in global `user_data` field rows. Forms is an independently registered module using the same engine; its lifecycle uses `form` and `form_meta`, and immutable submissions use only `form_data`.
 
 Themes, modules, and languages share the `packages` registry. The current admin shell uses an explicit code-defined destination list. Package-contributed admin navigation is not currently implemented; if later introduced, it must be assembled in code from authorized, active registrations and must not create navigation tables or a second package authority.
 

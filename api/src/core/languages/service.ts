@@ -6,6 +6,7 @@ import {
   ActiveLanguagesRepository,
   type LanguageLifecycleRow,
 } from './repository.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 const MAXIMUM_LANGUAGE_PACKAGES = 1_000;
 const packageKeyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
@@ -32,15 +33,18 @@ export class ActiveLanguagesService {
   private readonly manifests: readonly LanguageManifest[];
   private readonly repository: ActiveLanguagesRepositoryContract;
   private readonly runTransaction: TransactionRunner;
+  private readonly hooks?: CoreHooks;
 
   constructor(
     manifests: readonly LanguageManifest[],
     repository: ActiveLanguagesRepositoryContract = new ActiveLanguagesRepository(),
     runTransaction: TransactionRunner = withTransaction,
+    hooks?: CoreHooks,
   ) {
     this.manifests = validateLanguageCatalog(manifests);
     this.repository = repository;
     this.runTransaction = runTransaction;
+    this.hooks = hooks;
   }
 
   async list(tenant: TenantContext): Promise<ActiveLanguage[]> {
@@ -52,7 +56,9 @@ export class ActiveLanguagesService {
       tenant,
       this.manifests.map((manifest) => manifest.key),
     ));
-    return activeLanguages(this.manifests, lifecycle, tenant);
+    const result = activeLanguages(this.manifests, lifecycle, tenant);
+    await this.hooks?.doAction('core.languages.listed', tenant, result);
+    return this.hooks ? this.hooks.applyFilters('core.languages.list', result, tenant) : result;
   }
 }
 

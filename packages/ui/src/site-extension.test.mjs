@@ -43,6 +43,9 @@ test('builds a WordPress-shaped package registrar for menus, widgets, and shortc
     api.register_sidebar({ id: 'forms.sidebar', label: 'Forms sidebar' });
     api.wp_register_sidebar_widget({ key: 'forms.widget', sidebarId: 'forms.sidebar', render: Component });
     api.add_shortcode({ tag: 'forms.registration', render: Component });
+    assert.equal(api.remove_shortcode('forms.missing'), false);
+    api.add_shortcode({ tag: 'forms.removed', render: Component });
+    assert.equal(api.remove_shortcode('forms.removed'), true);
   });
   const registry = createSiteExtensionRegistry([extension]);
   assert.equal(registry.adminMenus('site')[0].key, 'forms.menu');

@@ -196,12 +196,12 @@ export class Hooks<
     return this.applyFilters(name, value, ...args);
   }
 
-  has_action<Name extends keyof Actions & string>(name: Name): number | false {
-    return this.hasAction(name);
+  has_action<Name extends keyof Actions & string>(name: Name, callback?: ActionCallback<Actions[Name]>): number | false {
+    return this.hasAction(name, callback);
   }
 
-  has_filter<Name extends keyof Filters & string>(name: Name): number | false {
-    return this.hasFilter(name);
+  has_filter<Name extends keyof Filters & string>(name: Name, callback?: FilterCallback<Filters[Name]>): number | false {
+    return this.hasFilter(name, callback);
   }
 
   did_action<Name extends keyof Actions & string>(name: Name): number {
@@ -232,12 +232,19 @@ export class Hooks<
     this.removeAllFilters(name);
   }
 
-  hasAction<Name extends keyof Actions & string>(name: Name): number | false {
-    return this.#priority(this.#actions.get(name));
+  apply_filters_ref_array<Name extends keyof Filters & string>(
+    name: Name,
+    args: readonly [Filters[Name]['value'], ...Filters[Name]['args']],
+  ): Promise<Filters[Name]['value']> {
+    return this.applyFiltersRefArray(name, args);
   }
 
-  hasFilter<Name extends keyof Filters & string>(name: Name): number | false {
-    return this.#priority(this.#filters.get(name));
+  hasAction<Name extends keyof Actions & string>(name: Name, callback?: ActionCallback<Actions[Name]>): number | false {
+    return this.#priority(this.#actions.get(name), callback as StoredCallback | undefined);
+  }
+
+  hasFilter<Name extends keyof Filters & string>(name: Name, callback?: FilterCallback<Filters[Name]>): number | false {
+    return this.#priority(this.#filters.get(name), callback as StoredCallback | undefined);
   }
 
   didAction<Name extends keyof Actions & string>(name: Name): number {
@@ -278,6 +285,14 @@ export class Hooks<
   removeAllFiltersFor<Name extends keyof Filters & string>(token: typeof hookScopeToken, owner: HookOwner, name?: Name): void {
     if (token !== hookScopeToken) throw new Error('Hook scope token is invalid');
     this.#removeAllOwned(this.#filters, owner, name);
+  }
+
+  async applyFiltersRefArray<Name extends keyof Filters & string>(
+    name: Name,
+    args: readonly [Filters[Name]['value'], ...Filters[Name]['args']],
+  ): Promise<Filters[Name]['value']> {
+    const [value, ...extra] = args;
+    return this.applyFilters(name, value, ...extra as Filters[Name]['args']);
   }
 
   #add(
@@ -338,9 +353,12 @@ export class Hooks<
     );
   }
 
-  #priority(registrations: Registration[] | undefined): number | false {
+  #priority(registrations: Registration[] | undefined, callback?: StoredCallback): number | false {
     if (!registrations || registrations.length === 0) return false;
-    return Math.min(...registrations.map((registration) => registration.priority));
+    const matching = callback === undefined
+      ? registrations
+      : registrations.filter((registration) => registration.callback === callback);
+    return matching.length === 0 ? false : Math.min(...matching.map((registration) => registration.priority));
   }
 
   #removeAll(registry: Map<string, Registration[]>, name?: string): void {
@@ -531,6 +549,14 @@ export class HookScope<
     return this.registry.applyFilters(name, value, ...args);
   }
 
+  async applyFiltersRefArray<Name extends keyof Filters & string>(
+    name: Name,
+    args: readonly [Filters[Name]['value'], ...Filters[Name]['args']],
+  ): Promise<Filters[Name]['value']> {
+    this.#assertName(name);
+    return this.registry.applyFiltersRefArray(name, args);
+  }
+
   add_action<Name extends keyof Actions & string>(name: Name, callback: ActionCallback<Actions[Name]>, priority = DEFAULT_PRIORITY, acceptedArgs?: number): boolean {
     return this.addAction(name, callback, priority, acceptedArgs);
   }
@@ -555,12 +581,16 @@ export class HookScope<
     return this.applyFilters(name, value, ...args);
   }
 
-  has_action<Name extends keyof Actions & string>(name: Name): number | false {
-    return this.registry.hasAction(name);
+  apply_filters_ref_array<Name extends keyof Filters & string>(name: Name, args: readonly [Filters[Name]['value'], ...Filters[Name]['args']]): Promise<Filters[Name]['value']> {
+    return this.applyFiltersRefArray(name, args);
   }
 
-  has_filter<Name extends keyof Filters & string>(name: Name): number | false {
-    return this.registry.hasFilter(name);
+  has_action<Name extends keyof Actions & string>(name: Name, callback?: ActionCallback<Actions[Name]>): number | false {
+    return this.registry.hasAction(name, callback);
+  }
+
+  has_filter<Name extends keyof Filters & string>(name: Name, callback?: FilterCallback<Filters[Name]>): number | false {
+    return this.registry.hasFilter(name, callback);
   }
 
   did_action<Name extends keyof Actions & string>(name: Name): number {

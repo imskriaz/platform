@@ -4,7 +4,7 @@ import type {
   FieldSchemaDefinition,
   FieldType,
   FieldValueKind,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 
 export type FieldSelection =
   | { kind: 'group'; key: string }

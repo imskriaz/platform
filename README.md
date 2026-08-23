@@ -27,7 +27,7 @@ The repository has one shared runtime and one set of contracts for browser and f
 | Core capabilities | `api/src/core/` | Users, Sites, Networks, roles, Profile, fields, posts, taxonomy, settings, assets, packages, hooks, and other reusable authorities |
 | Product modules | `api/src/modules/` | Feature workflows such as Forms; each module owns its routes, service, persistence adapter, validation, types, tests, and one registration entry point |
 | Shared API contract | `api/openapi/openapi.yaml` | Versioned HTTP authority consumed by web and mobile; generated client output lives in `packages/api-client/` |
-| Field engine | `packages/field-engine/` | Shared field definitions, groups, conditions, normalization, access, redaction, validation, and value handling |
+| Field | `packages/field/` | Shared field definitions, groups, conditions, normalization, access, redaction, validation, and value handling |
 | Shared UI and form runtime | `packages/ui/` | Admin/public primitives, form adapters, schema rendering, field controls, states, the versioned Site Theme slot contract, and WordPress-shaped menu/widget/shortcode registrars |
 | Default frontend Theme | `packages/theme-alumnicommons/` | Complete public layout, CSS classes, navigation, content templates, auth frame, components, and public form presentation |
 | Design tokens | `packages/design-tokens/` | Generated semantic colors, typography, spacing, radii, shadows, and focus tokens used by UI and Themes |

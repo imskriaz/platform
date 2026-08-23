@@ -31,7 +31,7 @@ The definition administration path passed its API, migration, query-plan, build,
 
 - Implement the focused `api/src/core/profile` capability without package lifecycle state. **Implemented for definitions.**
 - Publish Platform definitions and sparse Network overrides from `field_groups`, `fields`, and `field_meta`. **Implemented.**
-- Share bounded nested validation, conditions, impacts, sources, and auto-fill mappings through `@alumnicommons/field-engine`. **Implemented.**
+- Share bounded nested validation, conditions, impacts, sources, and auto-fill mappings through `@alumnicommons/field`. **Implemented.**
 - Provide revision-safe Platform and Network definition administration through the shared OpenAPI contract and reusable web builder. **Implemented.**
 - Render effective member Profiles and save one global user value per field only in `user_data`. **Target.**
 

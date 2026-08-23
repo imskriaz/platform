@@ -14,7 +14,7 @@
     "test": "node --test src/*.test.mjs"
   },
   "dependencies": {
-    "@alumnicommons/field-engine": "workspace:*",
+    "@alumnicommons/field": "workspace:*",
     "@radix-ui/react-dialog": "1.1.23",
     "@radix-ui/react-popover": "1.1.23",
     "@radix-ui/react-slot": "^1.1.0",

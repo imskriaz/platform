@@ -1,4 +1,4 @@
-import type { FieldValueMap } from '@alumnicommons/field-engine';
+import type { FieldValueMap } from '@alumnicommons/field';
 import type { FormAnswer, FormStatus } from './types';
 
 export function formSlug(value: string): string {

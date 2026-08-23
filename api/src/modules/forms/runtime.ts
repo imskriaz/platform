@@ -1,13 +1,13 @@
 import {
   assertFieldSubmissionSchemaSupported,
   InvalidFieldSubmissionError,
-  processFieldSubmission,
   type NormalizedFieldSubmissionAnswer,
-} from '@alumnicommons/field-engine';
-import { SiteFieldSchemaRepository } from '../../core/fields/schema-repository.ts';
+} from '@alumnicommons/field';
+import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts';
 import { PostgreSQLPackageActivationRepository } from '../../core/packages/activation.ts';
 import type { RoleAuthorizationService } from '../../core/roles/service.ts';
 import type { CoreHooks } from '../../core/extensions/core-hooks.ts';
+import { FieldRuntime } from '../../core/field/runtime.ts';
 import { FormsInactiveError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { registerForms } from './register.ts';
@@ -46,12 +46,17 @@ export function createFormsRegistration(
       transactionContext,
     ),
   };
+  const field = new FieldRuntime(coreHooks);
   const values: FormsFieldValueValidator = {
-    assertSupported(schema) {
+    async assertSupported(schema) {
       assertFieldSubmissionSchemaSupported(schema);
     },
-    validate(schema, answers) {
-      return processFieldSubmission(schema, answers).map(storedAnswer);
+    async validate(schema, answers) {
+      return (await field.processSubmission(schema, answers, {
+        operation: 'forms.submit',
+        contextKey: schema.context_key,
+        schemaKey: schema.schema_key,
+      })).map(storedAnswer);
     },
   };
   const hooks = createFormsHooks();

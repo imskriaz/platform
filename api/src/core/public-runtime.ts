@@ -1,4 +1,4 @@
-import { FieldGroupsService } from './fields/service.ts';
+import { FieldGroupsService, FieldRuntime } from './field/index.ts';
 import { ProfileFieldsService } from './profile/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
@@ -35,30 +35,33 @@ export function publicRuntime(): PublicRuntime {
 
 function createPublicRuntime() {
   const catalog = compiledPackageCatalog();
-  const hooks = createCoreHooks();
-  const languages = new ActiveLanguagesService(catalog.languages());
+  const hooks = createCoreHooks(catalog.coreHookRegistrations());
+  const field = new FieldRuntime(hooks);
+  const languages = new ActiveLanguagesService(catalog.languages(), undefined, undefined, hooks);
   const roleRegistry = new RoleCapabilityRegistry(catalog.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
   const forms = createFormsRegistration(authorization, hooks);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
   return Object.freeze({
-    users: new UserDirectoryService(),
-    networks: new AccessibleNetworksService(),
-    fields: new FieldGroupsService(),
-    profileFields: new ProfileFieldsService(),
+    users: new UserDirectoryService(undefined, undefined, hooks),
+    networks: new AccessibleNetworksService(undefined, undefined, hooks),
+    fields: new FieldGroupsService(undefined, undefined, hooks),
+    field,
+    profileFields: new ProfileFieldsService(undefined, undefined, hooks, field),
     languages,
     posts: new PublicPostService(new PublishedPostRepository(), catalog, languages, hooks),
     notifications: new NotificationService(new NotificationRepository(), hooks),
     forms: forms.service,
     authorization,
-    settings: new SettingsService(new SettingsRepository()),
+    settings: new SettingsService(new SettingsRepository(), hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),
       authorization,
       catalog,
       languages,
+      hooks,
     ),
-    adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization),
+    adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization, hooks),
     dashboard: new PlatformDashboardService(),
     databaseReport: new PlatformDatabaseReportService(),
     platformUsers: new PlatformUserDirectoryService(undefined, adminRoles),

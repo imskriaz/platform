@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { FieldDefinition, FieldGroupDefinition } from '@alumnicommons/field-engine';
+import type { FieldDefinition, FieldGroupDefinition } from '@alumnicommons/field';
 import type { FormMode, FormPlacement, ResolvedFormField } from './form-runtime';
 
 export type FormRootSlotProps = {

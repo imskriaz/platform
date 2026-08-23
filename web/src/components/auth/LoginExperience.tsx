@@ -100,31 +100,35 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
 
   return (
     <LoginFrame siteName={siteName}>
-      <h1 className="mb-3 text-2xl font-semibold tracking-tight text-slate-950">Sign in</h1>
+      <h1 className="mb-3 text-[20px] font-semibold tracking-tight text-[#48625f]">Sign in</h1>
 
-      <p className="mb-5 text-sm leading-5 text-slate-600">
-        Use the phone number or email address connected to your account.
-      </p>
+      <div className="mb-3 text-[13px] leading-[1.35] text-[#536b69]">
+        <p className="font-semibold">Important Instructions:</p>
+        <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
+          <li>Use the phone number or email address connected to your account.</li>
+          <li>If you have multiple identities, try another one you may have used.</li>
+          <li>Switch between phone and email with the tabs below.</li>
+          <li>Use the password option if you remember your password.</li>
+        </ul>
+      </div>
 
       <div className="grid grid-cols-2" aria-label="Sign-in identity">
         <IdentityTab
           active={identityType === 'phone'}
           disabled={busy}
-          icon={<Phone className="size-4" aria-hidden="true" />}
           label="Phone"
           onClick={() => selectIdentityType('phone')}
         />
         <IdentityTab
           active={identityType === 'email'}
           disabled={busy}
-          icon={<Mail className="size-4" aria-hidden="true" />}
           label="Email"
           onClick={() => selectIdentityType('email')}
         />
       </div>
 
       <form
-        className="mt-3 space-y-4"
+        className="mt-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (mode === 'otp') {
@@ -145,9 +149,9 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
         />
 
         {mode === 'password' && (
-          <div>
-            <label className="block text-sm font-semibold text-slate-800" htmlFor="sign-in-password">
-              Password
+          <div className="mt-3">
+            <label className="block" htmlFor="sign-in-password">
+              <span className="sr-only">Password</span>
             </label>
             <span className="relative mt-2 block">
               <LockKeyhole
@@ -157,7 +161,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
               <Input
                 id="sign-in-password"
                 autoComplete="current-password"
-                className="h-12 rounded-md pl-11 pr-12 text-[15px]"
+                className="h-10 rounded-none pl-11 pr-12 text-[15px]"
                 disabled={busy}
                 maxLength={256}
                 required
@@ -183,13 +187,15 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
         )}
 
         {(requestOtp.error || verifyPassword.error) && (
-          <AuthAlert>
-            {authErrorMessage(requestOtp.error ?? verifyPassword.error, mode === 'otp' ? 'request' : 'password')}
-          </AuthAlert>
+          <div className="mt-3">
+            <AuthAlert>
+              {authErrorMessage(requestOtp.error ?? verifyPassword.error, mode === 'otp' ? 'request' : 'password')}
+            </AuthAlert>
+          </div>
         )}
 
         <button
-          className="min-h-11 text-sm font-medium text-slate-600 hover:text-[var(--teal-700)] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-2 min-h-0 py-0 text-[16px] font-normal text-[#536b69] hover:text-[#48625f] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           disabled={busy}
           type="button"
           onClick={() => selectMode(mode === 'otp' ? 'password' : 'otp')}
@@ -197,7 +203,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
           {mode === 'otp' ? 'Use Password Instead' : 'Use OTP Instead'}
         </button>
 
-        <Button className="h-12 w-full rounded-md text-[15px] shadow-none" disabled={busy} type="submit">
+        <Button className="mt-2 h-[54px] w-full rounded-none bg-[#48625f] text-[15px] font-semibold shadow-none hover:bg-[#3d5552]" disabled={busy} type="submit">
           {busy ? (
             <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Please wait…</>
           ) : mode === 'otp' ? 'Get OTP' : 'Sign in'}
@@ -297,10 +303,9 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
   );
 }
 
-function IdentityTab({ active, disabled, icon, label, onClick }: {
+function IdentityTab({ active, disabled, label, onClick }: {
   active: boolean;
   disabled: boolean;
-  icon: ReactNode;
   label: string;
   onClick: () => void;
 }) {
@@ -309,14 +314,14 @@ function IdentityTab({ active, disabled, icon, label, onClick }: {
       aria-pressed={active}
       className={`flex h-11 items-center justify-center gap-2 border text-sm font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] ${
         active
-          ? 'border-[var(--teal-700)] bg-[var(--teal-700)] text-white'
-          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+          ? 'border-[#dd3b2b] bg-[#dd3b2b] text-white'
+          : 'border-[#48625f] bg-[#48625f] text-white hover:bg-[#3d5552]'
       } first:rounded-l-md last:rounded-r-md`}
       disabled={disabled}
       type="button"
       onClick={onClick}
     >
-      {icon}{label}
+      {label}
     </button>
   );
 }
@@ -329,15 +334,15 @@ function IdentityField({ disabled, identityType, value, onChange }: {
 }) {
   const email = identityType === 'email';
   return (
-    <label className="block text-sm font-semibold text-slate-800">
-      {email ? 'Email address' : 'Phone number'}
-      <span className="relative mt-2 block">
+    <label className="block">
+      <span className="sr-only">{email ? 'Email address' : 'Phone number'}</span>
+      <span className="relative block">
         {email
           ? <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
           : <Phone className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />}
         <Input
           autoComplete={email ? 'email' : 'tel'}
-          className="h-12 rounded-md pl-11 text-[15px]"
+          className="h-10 rounded-none pl-11 text-[15px]"
           disabled={disabled}
           inputMode={email ? 'email' : 'tel'}
           placeholder={email ? 'you@example.com' : '+880 1XXXXXXXXX'}

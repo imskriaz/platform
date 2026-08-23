@@ -7,7 +7,7 @@ import {
   type FieldInputSettings,
   type FieldValue,
   type FieldValueMap,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 
 export type FormMode = 'edit' | 'read';
 export type FormPlacement = 'page' | 'dialog' | 'sidebar' | 'inline';

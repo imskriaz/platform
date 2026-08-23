@@ -44,6 +44,7 @@ import {
   normalizeUpdatePost,
   normalizeUpdateTerm,
 } from './mutation-validation.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 export {
   AdminContentConflictError,
@@ -62,12 +63,14 @@ export class DefaultAdminPostService implements AdminPostService {
   private readonly roles: RoleAuthorization;
   private readonly postTypes: PostTypeCatalog;
   private readonly languages: ActiveLanguageProvider;
+  private readonly hooks?: CoreHooks;
   constructor(
     repository: AdminPostRepository,
     roles: RoleAuthorization,
     postTypes: PostTypeCatalog,
     languages: ActiveLanguageProvider,
-  ) { this.repository = repository; this.roles = roles; this.postTypes = postTypes; this.languages = languages; }
+    hooks?: CoreHooks,
+  ) { this.repository = repository; this.roles = roles; this.postTypes = postTypes; this.languages = languages; this.hooks = hooks; }
 
   async list(tenant: TenantContext, actor: RoleActor, input: AdminPostListInput): Promise<AdminPostPage> {
     const definition = this.definition(input.post_type);
@@ -78,7 +81,7 @@ export class DefaultAdminPostService implements AdminPostService {
       this.repository.permalinkSettings(tenant),
       this.languages.list(tenant),
     ]);
-    return {
+    const result = {
       ...page,
       items: page.items.map((post) => ({
         ...post,
@@ -90,6 +93,7 @@ export class DefaultAdminPostService implements AdminPostService {
         ),
       })),
     };
+    return this.hooks ? this.hooks.applyFilters('core.admin.posts.list', result, tenant, actor, input) : result;
   }
 
   async get(tenant: TenantContext, actor: RoleActor, postId: string): Promise<AdminPostPage['items'][number]> {
@@ -102,7 +106,8 @@ export class DefaultAdminPostService implements AdminPostService {
     const value = await this.repository.get(tenant, postId, access);
     if (!value) throw new AdminContentForbiddenError();
     const settings = await this.repository.permalinkSettings(tenant);
-    return { ...value, permalink_path: publishedPostPermalink(toPermalinkRecord(value, settings.primaryLocale), definition, settings.structure, await this.languages.list(tenant)) };
+    const result = { ...value, permalink_path: publishedPostPermalink(toPermalinkRecord(value, settings.primaryLocale), definition, settings.structure, await this.languages.list(tenant)) };
+    return this.hooks ? this.hooks.applyFilters('core.admin.posts.get', result, tenant, actor, postId) : result;
   }
 
   async editorOptions(
@@ -118,7 +123,8 @@ export class DefaultAdminPostService implements AdminPostService {
     }
     const value = await this.repository.editorOptions(tenant, input, access);
     const languages = await this.languages.list(tenant);
-    return { ...value, languages: [...languages] };
+    const result = { ...value, languages: [...languages] };
+    return this.hooks ? this.hooks.applyFilters('core.admin.posts.editor_options', result, tenant, actor, input) : result;
   }
 
   async listTypes(tenant: TenantContext, actor: RoleActor): Promise<PostTypeDefinitionPage> {
@@ -134,7 +140,8 @@ export class DefaultAdminPostService implements AdminPostService {
       const access = await accessPromise;
       if (access.readOwn || access.readOthers || access.canCreate) items.push(definition);
     }
-    return { items };
+    const result = { items };
+    return this.hooks ? this.hooks.applyFilters('core.admin.posts.types', result, tenant, actor) : result;
   }
 
   async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post> {
@@ -146,7 +153,9 @@ export class DefaultAdminPostService implements AdminPostService {
     await this.requireAllowed(tenant, actor, definition.capability_key, 'create');
     await this.requireActiveLocale(tenant, normalized.locale);
     const repository = this.postMutationRepository();
-    return this.withPermalink(tenant, repository.create(tenant, actor.userId, normalized), definition);
+    const result = await this.withPermalink(tenant, repository.create(tenant, actor.userId, normalized), definition);
+    await this.hooks?.doAction('core.posts.created', tenant, actor, result);
+    return result;
   }
 
   async update(
@@ -173,7 +182,9 @@ export class DefaultAdminPostService implements AdminPostService {
     if (normalized.status === 'archived' && current.status !== 'archived') {
       await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     }
-    return this.withPermalink(tenant, repository.update(tenant, postId, normalized), definition);
+    const result = await this.withPermalink(tenant, repository.update(tenant, postId, normalized), definition);
+    await this.hooks?.doAction('core.posts.updated', tenant, actor, result);
+    return result;
   }
 
   async delete(
@@ -188,6 +199,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (!current) throw new AdminContentNotFoundError();
     await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     await repository.delete(tenant, postId, expectedRevision);
+    await this.hooks?.doAction('core.posts.deleted', tenant, actor, postId);
   }
 
   async assignment(
@@ -323,7 +335,8 @@ export class DefaultAdminPostService implements AdminPostService {
 export class DefaultAdminTermService {
   private readonly repository: AdminTermRepository;
   private readonly roles: RoleAuthorization;
-  constructor(repository: AdminTermRepository, roles: RoleAuthorization) { this.repository = repository; this.roles = roles; }
+  private readonly hooks?: CoreHooks;
+  constructor(repository: AdminTermRepository, roles: RoleAuthorization, hooks?: CoreHooks) { this.repository = repository; this.roles = roles; this.hooks = hooks; }
 
   async list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput): Promise<AdminTermPage> {
     if (!['category', 'tag'].includes(input.taxonomy)) throw new InvalidAdminContentInputError();
@@ -334,7 +347,8 @@ export class DefaultAdminTermService {
       'view',
     );
     if (!allowed) throw new AdminContentForbiddenError();
-    return this.repository.list(tenant, input);
+    const result = await this.repository.list(tenant, input);
+    return this.hooks ? this.hooks.applyFilters('core.admin.terms.list', result, tenant, actor, input) : result;
   }
 
   async get(tenant: TenantContext, actor: RoleActor, termId: string): Promise<AdminTermPage['items'][number]> {
@@ -349,7 +363,9 @@ export class DefaultAdminTermService {
   async create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput): Promise<AdminTerm> {
     const normalized = normalizeCreateTerm(input);
     await this.requireManage(tenant, actor);
-    return this.termMutationRepository().create(tenant, normalized);
+    const result = await this.termMutationRepository().create(tenant, normalized);
+    await this.hooks?.doAction('core.taxonomy.created', tenant, actor, result);
+    return result;
   }
 
   async update(
@@ -367,7 +383,9 @@ export class DefaultAdminTermService {
       throw new InvalidAdminContentInputError();
     }
     await this.requireManage(tenant, actor);
-    return repository.update(tenant, termId, normalized);
+    const result = await repository.update(tenant, termId, normalized);
+    await this.hooks?.doAction('core.taxonomy.updated', tenant, actor, result);
+    return result;
   }
 
   async delete(
@@ -378,7 +396,8 @@ export class DefaultAdminTermService {
   ): Promise<void> {
     if (!positiveId(termId) || !revision(expectedRevision)) throw new InvalidAdminContentInputError();
     await this.requireManage(tenant, actor);
-    return this.termMutationRepository().delete(tenant, termId, expectedRevision);
+    await this.termMutationRepository().delete(tenant, termId, expectedRevision);
+    await this.hooks?.doAction('core.taxonomy.deleted', tenant, actor, termId);
   }
 
   private async requireManage(tenant: TenantContext, actor: RoleActor): Promise<void> {

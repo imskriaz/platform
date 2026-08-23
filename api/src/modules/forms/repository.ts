@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldSchemaDefinition } from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
@@ -204,7 +204,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     submissionKey: string,
     expectedRevision: string,
     assertActive: (client: PoolClient) => Promise<void>,
-    prepare: (schema: FieldSchemaDefinition) => readonly NormalizedFormAnswer[],
+    prepare: (schema: FieldSchemaDefinition) => Promise<readonly NormalizedFormAnswer[]>,
   ): Promise<FormSubmissionReceipt> {
     return this.#runTransaction(context.transactionContext, async (client) => {
       const row = await lockedPublishedFormBySlug(client, tenant, slug);
@@ -220,7 +220,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (current.revision !== expectedRevision) throw new FormRevisionConflictError();
       const submitterId = context.actor?.networkMember === true ? context.actor.userId : undefined;
       if (!submitterId) throw new InvalidStoredFormError();
-      return storeSubmission(client, tenant, row.id, submissionKey, submitterId, prepare(schema));
+      return storeSubmission(client, tenant, row.id, submissionKey, submitterId, await prepare(schema));
     });
   }
 

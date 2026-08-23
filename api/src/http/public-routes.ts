@@ -5,7 +5,7 @@ import {
   principalTransactionContext,
 } from '../core/auth/principal.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
-import type { FieldGroupsService } from '../core/fields/service.ts';
+import type { FieldGroupsService } from '../core/field/service.ts';
 import type { ActiveLanguagesService } from '../core/languages/service.ts';
 import type { AccessibleNetworksService } from '../core/networks/service.ts';
 import {
@@ -23,7 +23,7 @@ import type { PublicPostServiceContract } from '../core/posts/service.ts';
 import { readPublicPostListQuery } from '../core/posts/validation.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import type { UserDirectoryService } from '../core/users/service.ts';
-import { InvalidFieldSubmissionError } from '@alumnicommons/field-engine';
+import { InvalidFieldSubmissionError } from '@alumnicommons/field';
 import {
   FormNotFoundError,
   FormRevisionConflictError,

@@ -27,16 +27,21 @@ export function renderShortcodes(
   content: string,
   registry: SiteExtensionRegistry,
   context: ThemeExtensionContext,
+  allowedTags?: readonly string[],
 ): React.ReactNode {
   if (content.length > 20_000) return content;
   const parts: React.ReactNode[] = [];
-  const pattern = /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})([^\]]*)\]([\s\S]*?)\[\/\1\]/gu;
+  const allowed = allowedTags ? new Set(allowedTags) : undefined;
+  const pattern = /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})([^\]]*?)(?:\/)?\](?:([\s\S]*?)\[\/\1\])?/gu;
   let cursor = 0;
+  let matchCount = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(content)) !== null) {
+    matchCount += 1;
+    if (matchCount > 32) break;
     if (match.index > cursor) parts.push(content.slice(cursor, match.index));
     const shortcode = registry.shortcode(match[1]);
-    if (!shortcode) {
+    if (!shortcode || (allowed && !allowed.has(match[1]))) {
       parts.push(match[0]);
     } else {
       const Render = shortcode.render;
@@ -46,7 +51,7 @@ export function renderShortcodes(
           attributes={parseShortcodeAttributes(match[2])}
           context={context}
         >
-          {match[3]}
+          {match[3] ?? null}
         </Render>,
       );
     }
@@ -80,10 +85,11 @@ export function shortcode_atts(
   ));
 }
 
-export function strip_shortcodes(content: string, registry: SiteExtensionRegistry): string {
+export function strip_shortcodes(content: string, registry: SiteExtensionRegistry, tags?: readonly string[]): string {
   if (content.length > 20_000) return content;
+  const allowed = tags ? new Set(tags) : undefined;
   return content.replace(/\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})(?:\s[^\]]*)?\][\s\S]*?\[\/\1\]/gu, (full, tag: string) => (
-    registry.shortcode(tag) ? '' : full
+    registry.shortcode(tag) && (!allowed || allowed.has(tag)) ? '' : full
   ));
 }
 

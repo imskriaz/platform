@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldDefinition, FieldGroupDefinition } from '@alumnicommons/field-engine';
+import type { FieldDefinition, FieldGroupDefinition } from '@alumnicommons/field';
 import type { PoolClient, QueryResult } from 'pg';
 import {
   SiteFieldSchemaIdentityConflictError,

@@ -8,12 +8,14 @@ import type { LanguageManifest } from '../languages/service.ts';
 import type { PostTypeCatalog } from '../posts/types.ts';
 import type { PackageManifest } from '../admin-roles-packages/types.ts';
 import type { RoleCapabilityContribution } from '../roles/types.ts';
+import type { RegisterCoreHooks } from '../extensions/core-hooks.ts';
 import { formsManifest, formsRoleContribution } from '../../modules/forms/manifest.ts';
 
 export type CompiledModuleRegistration = {
   type: 'module';
   manifest: PackageManifest & { type: 'module' };
   roleContribution?: RoleCapabilityContribution;
+  registerCoreHooks?: RegisterCoreHooks;
 };
 
 export type CompiledThemeRegistration = {
@@ -41,6 +43,7 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
   private readonly packageDefinitions: readonly PackageManifest[];
   private readonly themeDefinitions: readonly CompiledThemeManifest[];
   private readonly roleCapabilityContributions: readonly RoleCapabilityContribution[];
+  private readonly coreHookRegistrationsValue: readonly RegisterCoreHooks[];
 
   constructor(
     postTypes: readonly PostTypeDefinition[],
@@ -61,6 +64,10 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
     this.roleCapabilityContributions = Object.freeze(packages.flatMap((registration) =>
       registration.type === 'module' && registration.roleContribution
         ? [registration.roleContribution]
+        : []));
+    this.coreHookRegistrationsValue = Object.freeze(packages.flatMap((registration) =>
+      registration.type === 'module' && registration.registerCoreHooks
+        ? [registration.registerCoreHooks]
         : []));
     const defaultThemes = this.themeDefinitions.filter((theme) => theme.theme.isDefault);
     if (defaultThemes.length !== 1) throw new Error('The compiled package catalog must declare exactly one default theme.');
@@ -105,6 +112,10 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
 
   roleContributions(): readonly RoleCapabilityContribution[] {
     return this.roleCapabilityContributions;
+  }
+
+  coreHookRegistrations(): readonly RegisterCoreHooks[] {
+    return this.coreHookRegistrationsValue;
   }
 }
 

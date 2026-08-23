@@ -6,7 +6,7 @@ import {
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
   type FieldValueMap,
-} from '@alumnicommons/field-engine';
+} from '@alumnicommons/field';
 import {
   Button,
   AdminSchemaForm,

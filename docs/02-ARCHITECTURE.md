@@ -33,7 +33,7 @@ The same direct Node.js application path is authoritative for development and pr
 - `database` and `admin`: platform operations
 - `observability`: request telemetry
 
-Profile is a core capability under `api/src/core/profile`, not a module. Its implemented administration contract stores Platform definitions in `field_groups`, `fields`, and Platform `field_meta`, with sparse Network behavior overrides in Network `field_meta`. The runtime-neutral `@alumnicommons/field-engine` owns the nested definition, source, validation, and condition contracts. Member Profile rendering and value mutation remain a later stage and will persist values only through global field rows in `user_data`. Forms remains a future module under `api/src/modules/forms`; it will register one small entry point and consume the same contracts directly.
+Profile is a core capability under `api/src/core/profile`, not a module. Its implemented administration contract stores Platform definitions in `field_groups`, `fields`, and Platform `field_meta`, with sparse Network behavior overrides in Network `field_meta`. The runtime-neutral `@alumnicommons/field` owns the nested definition, source, validation, and condition contracts. Member Profile rendering and value mutation remain a later stage and will persist values only through global field rows in `user_data`. Forms remains a future module under `api/src/modules/forms`; it will register one small entry point and consume the same contracts directly.
 
 ## Module host
 

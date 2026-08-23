@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaOverrides } from '@alumnicommons/field-engine';
+import type { FieldSchemaOverrides } from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import {

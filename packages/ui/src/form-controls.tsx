@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { FieldDefinition, FieldValue } from '@alumnicommons/field-engine';
+import type { FieldDefinition, FieldValue } from '@alumnicommons/field';
 import type { FormThemeAdapter } from './form-adapters';
 import type { ResolvedFormField } from './form-runtime';
 

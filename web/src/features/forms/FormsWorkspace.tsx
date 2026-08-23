@@ -1,6 +1,6 @@
 'use client';
 
-import type { FieldDefinition, FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldDefinition, FieldSchemaDefinition } from '@alumnicommons/field';
 import {
   AdminSchemaForm,
   Button,

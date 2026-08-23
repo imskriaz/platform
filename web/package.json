@@ -15,7 +15,7 @@
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/api": "workspace:*",
     "@alumnicommons/design-tokens": "workspace:*",
-    "@alumnicommons/field-engine": "workspace:*",
+    "@alumnicommons/field": "workspace:*",
     "@alumnicommons/theme-alumnicommons": "workspace:*",
     "@alumnicommons/ui": "workspace:*",
     "@mdxeditor/editor": "4.2.0",

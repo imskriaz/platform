@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { FieldSchemaDefinition } from '@alumnicommons/field-engine';
+import type { FieldSchemaDefinition } from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { InvalidStoredFormError } from './errors.ts';
