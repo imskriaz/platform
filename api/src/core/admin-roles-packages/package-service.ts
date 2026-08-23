@@ -3,6 +3,7 @@ import type { AdminPackage, AdminPackagePage, AdminPackageListQuery, PackageScop
 import type { AdminRequestContext, AdminScope, PackageCatalog, PackageLifecycleRow, PackageManifest, PackageRepository } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 import { resolveNearestPackageLifecycle } from '../packages/lifecycle.ts';
+import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 const PACKAGE_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const REVISION = /^[A-Za-z0-9_-]{43}$/u;
@@ -10,7 +11,12 @@ const REVISION = /^[A-Za-z0-9_-]{43}$/u;
 export class AdminPackageService {
   private readonly catalog: PackageCatalog;
   private readonly repository: PackageRepository;
-  constructor(catalog: PackageCatalog, repository: PackageRepository) { this.catalog = catalog; this.repository = repository; }
+  private readonly hooks?: CoreHooks;
+  constructor(catalog: PackageCatalog, repository: PackageRepository, hooks?: CoreHooks) {
+    this.catalog = catalog;
+    this.repository = repository;
+    this.hooks = hooks;
+  }
 
   async list(context: AdminRequestContext, scope: AdminScope, query: AdminPackageListQuery): Promise<AdminPackagePage> {
     ensureScope(context, scope, false);
@@ -24,28 +30,42 @@ export class AdminPackageService {
     });
     const offset = query.offset ?? 0;
     const limit = query.limit ?? 50;
-    return { items: items.slice(offset, offset + limit), page: { limit, offset, total: items.length } };
+    const result = { items: items.slice(offset, offset + limit), page: { limit, offset, total: items.length } };
+    return this.hooks ? this.hooks.applyFilters('core.packages.list', result, context, scope, query) : result;
   }
 
   async get(context: AdminRequestContext, scope: AdminScope, key: string): Promise<AdminPackage> {
     ensureScope(context, scope, false);
     if (!PACKAGE_KEY.test(key)) throw new AdminPolicyInputError('The package key is invalid.');
-    const item = this.buildItems(scope, await this.repository.list(scope, context)).find((candidate) => candidate.key === key);
-    if (!item) throw new AdminPolicyNotFoundError('The package is not available at this scope.');
-    return item;
+    const item = await this.readRaw(context, scope, key);
+    return this.hooks ? this.hooks.applyFilters('core.packages.get', item, context, scope, key) : item;
   }
 
   async updateState(context: AdminRequestContext, scope: AdminScope, key: string, input: UpdateAdminPackageStateInput): Promise<AdminPackage> {
     ensureScope(context, scope, true);
     if (!REVISION.test(input.revision) || input.scope.scope_type !== scope.scopeType) throw new AdminPolicyInputError('The package state input is invalid.');
-    const current = await this.get(context, scope, key);
+    const current = await this.readRaw(context, scope, key);
     if (!current.available) throw new AdminPolicyNotFoundError('The package code is unavailable.');
-    if (current.revision !== input.revision) throw new AdminPolicyConflictError();
+    const candidate = this.hooks
+      ? await this.hooks.applyFilters('core.packages.state.before_update', input, context, scope, key, current)
+      : input;
+    if (!REVISION.test(candidate.revision) || candidate.scope.scope_type !== scope.scopeType) throw new AdminPolicyInputError('The package state input is invalid.');
+    if (current.revision !== candidate.revision) throw new AdminPolicyConflictError();
     if (!current.allowed_scopes.includes(scope.scopeType)) throw new AdminPolicyForbiddenError();
-    if (input.desired_state === 'enabled' && current.blockers.length) throw new AdminPolicyDependencyError('Package dependencies must be active first.');
-    if (input.desired_state === 'disabled' && current.blockers.some((blocker) => blocker.code === 'active_dependent')) throw new AdminPolicyDependencyError('Active packages depend on this package.');
-    await this.repository.replaceState(scope, key, current.type, input.desired_state, input.revision, context);
-    return this.get(context, scope, key);
+    if (candidate.desired_state === 'enabled' && current.blockers.length) throw new AdminPolicyDependencyError('Package dependencies must be active first.');
+    if (candidate.desired_state === 'disabled' && current.blockers.some((blocker) => blocker.code === 'active_dependent')) throw new AdminPolicyDependencyError('Active packages depend on this package.');
+    await this.repository.replaceState(scope, key, current.type, candidate.desired_state, candidate.revision, context);
+    const result = await this.readRaw(context, scope, key);
+    await this.hooks?.doAction('core.packages.state.updated', context, scope, key, result);
+    return this.hooks ? this.hooks.applyFilters('core.packages.get', result, context, scope, key) : result;
+  }
+
+  private async readRaw(context: AdminRequestContext, scope: AdminScope, key: string): Promise<AdminPackage> {
+    ensureScope(context, scope, false);
+    if (!PACKAGE_KEY.test(key)) throw new AdminPolicyInputError('The package key is invalid.');
+    const item = this.buildItems(scope, await this.repository.list(scope, context)).find((candidate) => candidate.key === key);
+    if (!item) throw new AdminPolicyNotFoundError('The package is not available at this scope.');
+    return item;
   }
 
   private buildItems(scope: AdminScope, rows: readonly PackageLifecycleRow[]): AdminPackage[] {

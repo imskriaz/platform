@@ -82,6 +82,10 @@ These are the first stable names exposed by Core. Each name must have a typed va
 | `core.profile.network.get` | filter | Network Profile schema and tenant/actor |
 | `core.settings.site.get` | filter | Site settings and resolved tenant |
 | `core.settings.network.get` | filter | Network settings and resolved tenant |
+| `core.packages.list` | filter | Package page, request context, scope, and query |
+| `core.packages.get` | filter | Package detail, request context, scope, and key |
+| `core.packages.state.before_update` | filter | Validated package state command before persistence |
+| `core.packages.state.updated` | action | Authoritative package state after persistence |
 
 The exact TypeScript definitions remain the source of truth in `api/src/core/extensions/core-hooks.ts`; this table is the developer inventory and must be updated with every new declaration.
 

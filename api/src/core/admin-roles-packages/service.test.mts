@@ -5,6 +5,7 @@ import { AdminRoleService } from './role-service.ts';
 import { AdminPackageService } from './package-service.ts';
 import type { AdminRequestContext, AdminRoleRepository, AdminScope, PackageCatalog, PackageLifecycleRow, PackageRepository, StoredRoleDefinitionRow } from './types.ts';
 import type { CreateAdminRoleInput } from '@alumnicommons/api-client';
+import { createCoreHooks } from '../extensions/core-hooks.ts';
 
 const scope: AdminScope = { scopeType: 'site', networkId: '1', siteId: '2' };
 const context: AdminRequestContext = { tenant: { network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website', access_mode: 'public', origin: 'http://example.test', path_prefix: '/' }, actor: { userId: '10', networkId: '1', siteAdmin: true } };
@@ -61,4 +62,16 @@ test('admin package service resolves inherited state and bounded pagination', as
   const page = await service.list({ ...context, actor: { userId: '10', networkId: '1', networkAdmin: true } }, scope, { scope_type: 'site', limit: 50, offset: 0 });
   assert.equal(page.items[0]?.effective_state, 'enabled');
   assert.deepEqual(page.items[0]?.effective_source_scope, { scope_type: 'platform' });
+});
+
+test('admin package service exposes typed package filters without changing authority checks', async () => {
+  const hooks = createCoreHooks([(scope) => {
+    scope.addFilter('core.packages.list', (value) => ({
+      ...value,
+      items: value.items.map((item) => ({ ...item, summary: `${item.summary} filtered` })),
+    }));
+  }]);
+  const service = new AdminPackageService(packageCatalog, new MemoryPackageRepository(), hooks);
+  const page = await service.list({ ...context, actor: { userId: '10', networkId: '1', networkAdmin: true } }, scope, { scope_type: 'site', limit: 50, offset: 0 });
+  assert.equal(page.items[0]?.summary, 'English language. filtered');
 });

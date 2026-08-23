@@ -19,6 +19,10 @@ import type {
   SiteSettings,
   NetworkSettings,
   UserPage,
+  AdminPackage,
+  AdminPackagePage,
+  AdminPackageListQuery,
+  UpdateAdminPackageStateInput,
 } from '@alumnicommons/api-client';
 import type {
   FieldAudienceContext,
@@ -44,6 +48,7 @@ import type { ListFieldGroupsQuery } from '@alumnicommons/api-client';
 import type { AdminPostListInput, AdminPostPage, AdminTermListInput, EditorOptionsInput } from '../admin-content/types.ts';
 import type { RoleActor } from '../roles/types.ts';
 import type { ProfileFieldActor } from '../profile/service.ts';
+import type { AdminRequestContext, AdminScope } from '../admin-roles-packages/types.ts';
 import type {
   SettingsTenant,
   UpdateNetworkSettingsInput,
@@ -125,6 +130,18 @@ export type CoreFilterDefinitions = {
     value: AdminTermPage;
     args: readonly [tenant: TenantContext, actor: RoleActor, input: AdminTermListInput];
   };
+  'core.packages.list': {
+    value: AdminPackagePage;
+    args: readonly [context: AdminRequestContext, scope: AdminScope, query: AdminPackageListQuery];
+  };
+  'core.packages.get': {
+    value: AdminPackage;
+    args: readonly [context: AdminRequestContext, scope: AdminScope, key: string];
+  };
+  'core.packages.state.before_update': {
+    value: UpdateAdminPackageStateInput;
+    args: readonly [context: AdminRequestContext, scope: AdminScope, key: string, current: AdminPackage];
+  };
   'core.settings.network.get': {
     value: NetworkSettings;
     args: readonly [tenant: SettingsTenant];
@@ -171,6 +188,7 @@ export type CoreActionDefinitions = {
   'core.settings.permalinks.updated': readonly [tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput, result: SitePermalinkSettings];
   'core.profile.platform.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: ProfileFieldSchema];
   'core.profile.network.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: NetworkProfileFieldSchema];
+  'core.packages.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminPackage];
 };
 
 export type CoreFieldContext = FieldRuntimeContext & { tenant?: TenantContext };
@@ -207,6 +225,9 @@ export function createCoreHooks(
       'core.admin.posts.editor_options',
       'core.admin.posts.types',
       'core.admin.terms.list',
+      'core.packages.list',
+      'core.packages.get',
+      'core.packages.state.before_update',
       'core.settings.network.get',
       'core.settings.site.get',
       'core.settings.permalinks.get',
@@ -227,6 +248,7 @@ export function createCoreHooks(
       'core.settings.permalinks.updated',
       'core.profile.platform.updated',
       'core.profile.network.updated',
+      'core.packages.state.updated',
     ],
   });
   for (const register of registrations) register(hooks);

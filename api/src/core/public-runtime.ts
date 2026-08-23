@@ -69,6 +69,6 @@ function createPublicRuntime() {
     assets: new AdminAssetMutationService(),
     networkSites: new AdminNetworkSiteReadService(),
     adminRoles,
-    adminPackages: new AdminPackageService(catalog, new PostgreSQLAdminPackageRepository()),
+    adminPackages: new AdminPackageService(catalog, new PostgreSQLAdminPackageRepository(), hooks),
   });
 }
