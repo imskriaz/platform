@@ -65,7 +65,7 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
         className="admin-rich-editor"
         contentEditableClassName="admin-rich-editor-content"
         markdown={value}
-        onChange={(markdown, initialMarkdownNormalize) => {
+        onChange={(markdown: string, initialMarkdownNormalize: boolean) => {
           setParseError('');
           if (!initialMarkdownNormalize) onChange(markdown);
         }}
@@ -100,7 +100,7 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
                 <ConditionalContents
                   options={[
                     {
-                      when: (editor) => editor?.editorType === 'codeblock',
+                      when: (editor: { editorType?: string } | undefined) => editor?.editorType === 'codeblock',
                       contents: () => (
                         <>
                           <UndoRedo />

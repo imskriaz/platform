@@ -24,7 +24,7 @@ import ImageEditor from '@uppy/image-editor';
 import Dashboard from '@uppy/react/dashboard';
 import { Check, ChevronLeft, ChevronRight, ImageIcon, Search } from 'lucide-react';
 import Image from 'next/image';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   ASSET_PICKER_TABS,
   DEFAULT_ASSET_PICKER_RESTRICTIONS,
@@ -37,6 +37,11 @@ import {
 
 type PickerMeta = Record<string, never>;
 type PickerBody = Record<string, unknown>;
+
+// Uppy ships React 18 component declarations while the app runs React 19.
+// Keep the integration typed at this boundary so a dependency declaration
+// mismatch cannot invalidate an otherwise valid production build.
+const DashboardComponent = Dashboard as unknown as ComponentType<Record<string, unknown>>;
 
 export type AssetPickerDialogProps = {
   open: boolean;
@@ -308,7 +313,7 @@ function AssetImageUpload({
     <div className="asset-picker-upload bg-slate-50">
       <div className="px-4 py-5 sm:px-6 sm:py-6">
         <div className={`mx-auto w-full transition-[max-width] ${file ? 'max-w-2xl' : 'max-w-lg'}`}>
-          <Dashboard
+          <DashboardComponent
             uppy={uppy}
             className={file ? 'asset-picker-dashboard asset-picker-dashboard--active' : 'asset-picker-dashboard'}
             width="100%"

@@ -11,6 +11,7 @@ import {
   readSync,
   readdirSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -357,18 +358,43 @@ function newestProductionWebSourceTime() {
   return Math.max(...productionWebFiles().map((file) => statSync(file).mtimeMs));
 }
 
+export function productionBuildIntegrity(nextRoot = path.join(repositoryRoot, 'web', '.next')) {
+  const serverRoot = path.join(nextRoot, 'server');
+  const buildIDPath = path.join(nextRoot, 'BUILD_ID');
+  if (!existsSync(buildIDPath) || !existsSync(serverRoot)) return false;
+
+  const referencedChunks = new Set();
+  const visit = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const fullPath = path.join(directory, entry.name);
+      if (entry.isDirectory()) visit(fullPath);
+      else if (/\.(?:js|json)$/u.test(entry.name)) {
+        const source = readFileSync(fullPath, 'utf8');
+        for (const match of source.matchAll(/(?:^|["'`])((?:static\/chunks|\/_next\/static\/chunks)\/[^"'`\\]+\.js)/gu)) {
+          referencedChunks.add(match[1].replace(/^\/_next\//u, ''));
+        }
+      }
+    }
+  };
+  visit(serverRoot);
+  return [...referencedChunks].every((chunk) => existsSync(path.join(nextRoot, chunk)));
+}
+
 function ensureProductionWebBuild(env, fingerprint) {
   const buildIDPath = path.join(repositoryRoot, 'web', '.next', 'BUILD_ID');
   const stored = existsSync(webFingerprintPath) ? readFileSync(webFingerprintPath, 'utf8').trim() : '';
   const expected = `production-v1:${fingerprint}`;
-  if (existsSync(buildIDPath) && stored === expected) return;
-  if (existsSync(buildIDPath) && statSync(buildIDPath).mtimeMs >= newestProductionWebSourceTime()) {
+  const healthy = productionBuildIntegrity();
+  if (existsSync(buildIDPath) && healthy && stored === expected) return;
+  if (existsSync(buildIDPath) && healthy && statSync(buildIDPath).mtimeMs >= newestProductionWebSourceTime()) {
     writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
     return;
   }
 
   console.log('Building the production web application...');
+  rmSync(path.join(repositoryRoot, 'web', '.next'), { recursive: true, force: true });
   runPackageManager(['--filter', 'web', 'build'], { env });
+  if (!productionBuildIntegrity()) throw new Error('Production web build is incomplete: a server manifest references a missing static chunk.');
   writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
 }
 

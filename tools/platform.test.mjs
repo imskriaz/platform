@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,7 @@ import {
   nodeDevelopmentEnvironment,
   parseCommand,
   parseEnv,
+  productionBuildIntegrity,
   rotateLog,
   validateRuntimeEnvironment,
 } from './platform.mjs';
@@ -75,6 +76,21 @@ test('Next production launch never enables a development bundler', () => {
   assert.ok(!launch.args.includes('--webpack'));
   assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=384');
   assert.equal(launch.env.NEXT_DIST_DIR, '.next');
+});
+
+test('production build integrity rejects manifests that reference missing chunks', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-'));
+  try {
+    mkdirSync(path.join(directory, 'server'), { recursive: true });
+    writeFileSync(path.join(directory, 'BUILD_ID'), 'test-build');
+    writeFileSync(path.join(directory, 'server', 'manifest.js'), '"static/chunks/required.js"');
+    assert.equal(productionBuildIntegrity(directory), false);
+    mkdirSync(path.join(directory, 'static', 'chunks'), { recursive: true });
+    writeFileSync(path.join(directory, 'static', 'chunks', 'required.js'), 'export {};');
+    assert.equal(productionBuildIntegrity(directory), true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('Node development routes internal API requests to the monolith listener', () => {
