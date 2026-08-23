@@ -1793,9 +1793,23 @@ export interface components {
             block_type: string;
             parent_client_id: string | null;
             sort_order: number;
-            content: {
-                [key: string]: unknown;
-            };
+            content: components["schemas"]["BlockContent"];
+        };
+        BlockContent: {
+            conditions?: components["schemas"]["BlockCondition"][];
+        } & {
+            [key: string]: unknown;
+        };
+        BlockCondition: {
+            /** @enum {string} */
+            match: "all" | "any";
+            visible: boolean;
+            rules: components["schemas"]["BlockConditionRule"][];
+        };
+        BlockConditionRule: {
+            field_key: components["schemas"]["ProfileFieldKey"];
+            operator: components["schemas"]["ProfileFieldConditionOperator"];
+            value?: components["schemas"]["ProfileFieldValue"];
         };
         BlockTree: {
             post_id: string;

@@ -12,9 +12,17 @@ export function matchesCondition(
   condition: FieldCondition,
   values: FieldValueMap,
 ): boolean {
-  if (condition.rules.length === 0) return false;
-  const results = condition.rules.map((rule) => matchesRule(rule, values[rule.field_key]));
-  return condition.match === 'all' ? results.every(Boolean) : results.some(Boolean);
+  return matchesConditionGroup(condition.match, condition.rules, values);
+}
+
+export function matchesConditionGroup(
+  match: 'all' | 'any',
+  rules: readonly FieldConditionRule[],
+  values: FieldValueMap,
+): boolean {
+  if (rules.length === 0) return false;
+  const results = rules.map((rule) => matchesRule(rule, values[rule.field_key]));
+  return match === 'all' ? results.every(Boolean) : results.some(Boolean);
 }
 
 export function resolveConditionImpacts(

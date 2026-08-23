@@ -38,4 +38,10 @@ test('validates bounded block trees, parents, cycles, and registered types', () 
   assert.throws(() => normalizeBlockTree({ ...input, blocks: [{ ...input.blocks[0], block_type: 'events.unknown' }] }, catalog), /not registered/u);
   assert.throws(() => normalizeBlockTree({ ...input, blocks: [{ ...input.blocks[0], parent_client_id: 'heading' }, input.blocks[1]] }, catalog), /cycle/u);
   assert.throws(() => normalizeBlockTree({ ...input, blocks: [{ ...input.blocks[0], parent_client_id: 'missing' }] }, catalog), /parent/u);
+  const withCondition = normalizeBlockTree({
+    ...input,
+    blocks: [{ ...input.blocks[0], content: { conditions: [{ match: 'all', visible: false, rules: [{ field_key: 'role', operator: 'equals', value: 'guest' }] }] } }],
+  }, catalog);
+  assert.equal((withCondition.blocks[0]?.content.conditions as Array<{ visible: boolean }>)[0]?.visible, false);
+  assert.throws(() => normalizeBlockTree({ ...input, blocks: [{ ...input.blocks[0], content: { conditions: [{ match: 'all', visible: false, rules: [{ field_key: 'role', operator: 'unsafe' }] }] } }] } as unknown as ReplaceBlocks, catalog), /condition rule is invalid/u);
 });

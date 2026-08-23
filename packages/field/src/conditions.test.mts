@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { matchesRule, resolveConditionalSetting, resolveConditionImpacts } from './conditions.ts';
+import { matchesConditionGroup, matchesRule, resolveConditionalSetting, resolveConditionImpacts } from './conditions.ts';
 
 test('matches scalar, collection, empty, and numeric rules', () => {
   assert.equal(matchesRule({ field_key: 'country', operator: 'equals', value: 'BD' }, 'BD'), true);
   assert.equal(matchesRule({ field_key: 'tags', operator: 'contains', value: 'alumni' }, ['member', 'alumni']), true);
   assert.equal(matchesRule({ field_key: 'age', operator: 'greater_than_or_equal', value: 18 }, 21), true);
   assert.equal(matchesRule({ field_key: 'name', operator: 'is_empty' }, ''), true);
+});
+
+test('reuses the same operator processor for arbitrary condition groups', () => {
+  assert.equal(matchesConditionGroup('all', [
+    { field_key: 'role', operator: 'equals', value: 'admin' },
+    { field_key: 'active', operator: 'equals', value: true },
+  ], { role: 'admin', active: true }), true);
+  assert.equal(matchesConditionGroup('any', [
+    { field_key: 'role', operator: 'equals', value: 'admin' },
+    { field_key: 'role', operator: 'equals', value: 'editor' },
+  ], { role: 'editor' }), true);
+  assert.equal(matchesConditionGroup('all', [], {}), false);
 });
 
 test('resolves matching impacts in declaration order with later settings winning', () => {

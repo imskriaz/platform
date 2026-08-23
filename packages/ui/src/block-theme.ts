@@ -1,8 +1,9 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
-import type { Block, BlockTree } from '@alumnicommons/api-client';
+import type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
+import { conditionOperators, matchesConditionGroup, type FieldConditionRule, type FieldValueMap } from '@alumnicommons/field';
 import type { ThemeSite } from './site-theme.ts';
 
-export type { Block, BlockTree } from '@alumnicommons/api-client';
+export type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
 
 export const BLOCK_THEME_API_VERSION = 1;
 const PACKAGE_KEY = /^[a-z][a-z0-9_-]{0,63}$/u;
@@ -19,6 +20,7 @@ export type BlockRenderContext = Readonly<{
   path: string;
   site: ThemeSite;
   postId?: string;
+  values?: FieldValueMap;
 }>;
 
 export type BlockRendererProps = Readonly<{
@@ -112,6 +114,7 @@ export function renderBlockTree(
   const renderNode = (block: Block): ReactNode => {
     if (rendered.has(block.client_id)) return null;
     rendered.add(block.client_id);
+    if (!isBlockVisible(block, context.values ?? {})) return null;
     const Renderer = renderers.get(block.block_type);
     if (!Renderer) return null;
     return createElement(
@@ -120,6 +123,35 @@ export function renderBlockTree(
     );
   };
   return renderChildren(null);
+}
+
+function isBlockVisible(block: Block, values: FieldValueMap): boolean {
+  const conditions = block.content.conditions;
+  if (!Array.isArray(conditions)) return true;
+  let visible = true;
+  for (const condition of conditions) {
+    if (!isBlockCondition(condition) || !matchesConditionGroup(condition.match, condition.rules, values)) continue;
+    visible = condition.visible;
+  }
+  return visible;
+}
+
+function isBlockCondition(value: unknown): value is BlockCondition {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const condition = value as Partial<BlockCondition>;
+  return (condition.match === 'all' || condition.match === 'any')
+    && typeof condition.visible === 'boolean'
+    && Array.isArray(condition.rules)
+    && condition.rules.every(isConditionRule);
+}
+
+function isConditionRule(value: unknown): value is FieldConditionRule {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const rule = value as Partial<FieldConditionRule>;
+  return typeof rule.field_key === 'string'
+    && /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(rule.field_key)
+    && typeof rule.operator === 'string'
+    && conditionOperators.includes(rule.operator as typeof conditionOperators[number]);
 }
 
 function assertPackageKey(value: string): void {

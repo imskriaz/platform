@@ -152,6 +152,7 @@ Themes own block presentation through `@alumnicommons/ui/block-theme`:
 | `renderBlockTree(tree, context, renderers)` | Renders bounded, validated block trees without allowing unregistered block output |
 
 Each Core `BlockTypeDefinition` may expose `editor_schema.groups`. Those groups are the canonical Field definitions from `@alumnicommons/field`; block-specific control models are not permitted.
+Block renderer visibility conditions use the same `matchesConditionGroup` operator processor as fields. A renderer receives bounded `context.values` and may only hide a block through validated `match`, `rules`, and `visible` condition entries in its content.
 
 ### Widget functions
 

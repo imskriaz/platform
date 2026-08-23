@@ -44,3 +44,27 @@ test('rejects duplicate and unnamespaced renderer registrations', () => {
     renderers: [{ key: 'other-theme.core-heading', block_type: 'core.heading', render: () => null }],
   }), /not owned by theme/u);
 });
+
+test('uses the shared Field operator processor for block visibility', () => {
+  const theme = createBlockTheme('default-theme', ({ register_block_renderer }) => {
+    register_block_renderer('core.heading', ({ block }) => createElement('h1', null, block.content.text as string));
+  });
+  const registry = createBlockThemeRegistry(theme);
+  const tree: BlockTree = {
+    post_id: '12', revision: 'A'.repeat(43), blocks: [{
+      client_id: 'heading', block_type: 'core.heading', parent_client_id: null, sort_order: 0,
+      content: {
+        text: 'Private',
+        conditions: [{ match: 'all', visible: false, rules: [{ field_key: 'role', operator: 'equals', value: 'guest' }] }],
+      },
+    }],
+  };
+  assert.deepEqual(registry.render(tree, { ...context, values: { role: 'guest' } }), []);
+  const visible = registry.render(tree, { ...context, values: { role: 'admin' } });
+  assert.ok(Array.isArray(visible));
+  assert.equal(visible.length, 1);
+  const malformed = { ...tree, blocks: [{ ...tree.blocks[0], content: { conditions: [{ match: 'all', visible: false, rules: [{ field_key: 'role', operator: 'unsafe' }] }] } }] } as unknown as BlockTree;
+  const safe = registry.render(malformed, { ...context, values: { role: 'guest' } });
+  assert.ok(Array.isArray(safe));
+  assert.equal(safe.length, 1);
+});
