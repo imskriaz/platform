@@ -45,3 +45,34 @@ test('rejects mismatched package discriminants and role ownership', () => {
     } as never,
   ]), /must own its role contribution/u);
 });
+
+test('accepts module-owned post types through the compiled Core registry', () => {
+  const theme = {
+    type: 'theme',
+    manifest: {
+      key: 'default-theme', type: 'theme', name: 'Default', summary: 'Default theme.',
+      version: '1.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [],
+      theme: { isDefault: true, slotApiVersion: 1 },
+    },
+  } as const;
+  const postType = {
+    key: 'event',
+    owner: 'events',
+    labels: {
+      name: 'Events', singular_name: 'Event', add_new_item: 'Add new event', edit_item: 'Edit event',
+      view_item: 'View event', search_items: 'Search events', not_found: 'No events found',
+    },
+    capability_key: 'events.content', public: true, hierarchical: false, rewrite_base: 'events',
+    editor_features: ['title', 'editor'] as string[], taxonomies: [] as string[], menu_order: 300,
+  } as const;
+  const catalog = new CompiledPackageCatalog([], [
+    theme,
+    {
+      type: 'module',
+      manifest: { key: 'events', type: 'module', name: 'Events', summary: 'Events.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'], dependencies: [] },
+      postTypes: [postType],
+    },
+  ]);
+  assert.deepEqual(catalog.types().map(({ key, owner }) => ({ key, owner })), [{ key: 'event', owner: 'events' }]);
+  assert.equal(Object.isFrozen(catalog.types()[0]), true);
+});

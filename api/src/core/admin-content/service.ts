@@ -141,7 +141,8 @@ export class DefaultAdminPostService implements AdminPostService {
       if (access.readOwn || access.readOthers || access.canCreate) items.push(definition);
     }
     const result = { items };
-    return this.hooks ? this.hooks.applyFilters('core.admin.posts.types', result, tenant, actor) : result;
+    const postTypes = this.hooks ? await this.hooks.applyFilters('core.post_type.list', result, tenant, actor) : result;
+    return this.hooks ? this.hooks.applyFilters('core.admin.posts.types', postTypes, tenant, actor) : postTypes;
   }
 
   async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post> {

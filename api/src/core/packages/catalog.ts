@@ -15,6 +15,7 @@ export type CompiledModuleRegistration = {
   type: 'module';
   manifest: PackageManifest & { type: 'module' };
   roleContribution?: RoleCapabilityContribution;
+  postTypes?: readonly PostTypeDefinition[];
   registerCoreHooks?: RegisterCoreHooks;
 };
 
@@ -50,7 +51,7 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
     packages: readonly CompiledPackageRegistration[],
   ) {
     for (const registration of packages) validateCompiledRegistration(registration);
-    this.postTypeDefinitions = Object.freeze(postTypes.map(clonePostType));
+    this.postTypeDefinitions = freezePostTypes(postTypes, packages);
     this.languageDefinitions = Object.freeze(packages.flatMap((registration) =>
       registration.type === 'language' ? [freezeLanguageManifest(registration.manifest)] : []));
     this.themeDefinitions = Object.freeze(packages.flatMap((registration) =>
@@ -208,6 +209,35 @@ function clonePostType(definition: PostTypeDefinition): PostTypeDefinition {
     editor_features: Object.freeze([...definition.editor_features]) as string[],
     taxonomies: Object.freeze([...definition.taxonomies]) as string[],
   });
+}
+
+function freezePostTypes(
+  coreDefinitions: readonly PostTypeDefinition[],
+  packages: readonly CompiledPackageRegistration[],
+): readonly PostTypeDefinition[] {
+  const definitions = [
+    ...coreDefinitions,
+    ...packages.flatMap((registration) => registration.type === 'module' ? [...(registration.postTypes ?? [])] : []),
+  ];
+  const seen = new Set<string>();
+  for (const definition of definitions) {
+    if (!/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u.test(definition.key) || seen.has(definition.key)) {
+      throw new Error(`Duplicate or invalid compiled post type ${JSON.stringify(definition.key)}.`);
+    }
+    seen.add(definition.key);
+    if (!definition.owner || !definition.capability_key) {
+      throw new Error(`Compiled post type ${JSON.stringify(definition.key)} is missing ownership or capability.`);
+    }
+  }
+  for (const registration of packages) {
+    if (registration.type !== 'module') continue;
+    for (const definition of registration.postTypes ?? []) {
+      if (definition.owner !== registration.manifest.key) {
+        throw new Error(`Module ${JSON.stringify(registration.manifest.key)} must own its post type ${JSON.stringify(definition.key)}.`);
+      }
+    }
+  }
+  return Object.freeze(definitions.map(clonePostType));
 }
 
 function freezeThemeManifest(manifest: CompiledThemeManifest): CompiledThemeManifest {

@@ -126,6 +126,10 @@ export type CoreFilterDefinitions = {
     value: PostTypeDefinitionPage;
     args: readonly [tenant: TenantContext, actor: RoleActor];
   };
+  'core.post_type.list': {
+    value: PostTypeDefinitionPage;
+    args: readonly [tenant: TenantContext, actor: RoleActor];
+  };
   'core.admin.terms.list': {
     value: AdminTermPage;
     args: readonly [tenant: TenantContext, actor: RoleActor, input: AdminTermListInput];
@@ -224,6 +228,7 @@ export function createCoreHooks(
       'core.admin.posts.get',
       'core.admin.posts.editor_options',
       'core.admin.posts.types',
+      'core.post_type.list',
       'core.admin.terms.list',
       'core.packages.list',
       'core.packages.get',
