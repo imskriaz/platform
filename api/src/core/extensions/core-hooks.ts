@@ -23,6 +23,9 @@ import type {
   AdminPackagePage,
   AdminPackageListQuery,
   UpdateAdminPackageStateInput,
+  BlockTree,
+  BlockTypePage,
+  ReplaceBlocks,
 } from '@alumnicommons/api-client';
 import type {
   FieldAudienceContext,
@@ -130,6 +133,26 @@ export type CoreFilterDefinitions = {
     value: PostTypeDefinitionPage;
     args: readonly [tenant: TenantContext, actor: RoleActor];
   };
+  'core.block.types': {
+    value: BlockTypePage;
+    args: readonly [];
+  };
+  'core.block.tree': {
+    value: BlockTree;
+    args: readonly [tenant: TenantContext, actor: RoleActor, postId: string, postType: string];
+  };
+  'core.block.before_validate': {
+    value: ReplaceBlocks;
+    args: readonly [tenant: TenantContext, actor: RoleActor, postId: string, postType: string];
+  };
+  'core.block.before_save': {
+    value: ReplaceBlocks;
+    args: readonly [tenant: TenantContext, actor: RoleActor, postId: string, postType: string];
+  };
+  'core.block.render': {
+    value: BlockTree;
+    args: readonly [tenant: TenantContext, postId: string];
+  };
   'core.admin.terms.list': {
     value: AdminTermPage;
     args: readonly [tenant: TenantContext, actor: RoleActor, input: AdminTermListInput];
@@ -193,6 +216,8 @@ export type CoreActionDefinitions = {
   'core.profile.platform.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: ProfileFieldSchema];
   'core.profile.network.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: NetworkProfileFieldSchema];
   'core.packages.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminPackage];
+  'core.block.validated': readonly [tenant: TenantContext, actor: RoleActor, postId: string, input: ReplaceBlocks];
+  'core.block.saved': readonly [tenant: TenantContext, actor: RoleActor, postId: string, result: BlockTree];
 };
 
 export type CoreFieldContext = FieldRuntimeContext & { tenant?: TenantContext };
@@ -229,6 +254,11 @@ export function createCoreHooks(
       'core.admin.posts.editor_options',
       'core.admin.posts.types',
       'core.post_type.list',
+      'core.block.types',
+      'core.block.tree',
+      'core.block.before_validate',
+      'core.block.before_save',
+      'core.block.render',
       'core.admin.terms.list',
       'core.packages.list',
       'core.packages.get',
@@ -254,6 +284,8 @@ export function createCoreHooks(
       'core.profile.platform.updated',
       'core.profile.network.updated',
       'core.packages.state.updated',
+      'core.block.validated',
+      'core.block.saved',
     ],
   });
   for (const register of registrations) register(hooks);

@@ -25,6 +25,7 @@ import type {
   UpdateSiteSettingsInput,
   UpdateProfileFieldSchemaInput,
   UpdateNetworkProfileFieldSchemaInput,
+  ReplaceBlocks,
 } from '@alumnicommons/api-client';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
@@ -45,6 +46,7 @@ import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersFor
 import { InvalidProfileFieldInputError, ProfileFieldDefinitionConflictError, ProfileFieldForbiddenError, ProfileFieldRevisionConflictError } from '../core/profile/service.ts';
 import { InvalidFieldSubmissionError } from '@alumnicommons/field';
 import { FormNotFoundError, FormRevisionConflictError, FormSlugConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
+import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
@@ -52,7 +54,7 @@ type AdminOperation =
   | 'getNetworkSettings' | 'updateNetworkSettings'
   | 'getPlatformProfileFields' | 'updatePlatformProfileFields' | 'getNetworkProfileFields' | 'updateNetworkProfileFields'
   | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
-  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
+  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
@@ -178,6 +180,17 @@ export async function routeAdminOperation(
       case 'getAdminPost':
         assertNoQuery(request);
         return jsonResponse(await runtime.adminPosts.get(tenant, actor, pathParameters.postId ?? ''));
+      case 'getAdminPostBlocks':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.blocks.get(tenant, actor, pathParameters.postId ?? ''));
+      case 'replaceAdminPostBlocks':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.blocks.replace(
+          tenant,
+          actor,
+          pathParameters.postId ?? '',
+          await readBody<ReplaceBlocks>(request, ['revision', 'blocks'], 500_000),
+        ));
       case 'updateAdminPost':
         return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
       case 'deleteAdminPost':
@@ -378,6 +391,10 @@ export async function routeAdminOperation(
     if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {
       return apiError(403, 'capability_required', 'You do not have access to this feature.');
     }
+    if (error instanceof BlockNotFoundError) return apiError(404, 'not_found', 'The requested block tree was not found.');
+    if (error instanceof BlockForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof InvalidBlockInputError) return apiError(400, 'invalid_request', 'Check the block content and try again.');
+    if (error instanceof BlockRevisionConflictError) return apiError(409, 'revision_conflict', 'The block content changed. Refresh and try again.');
     if (error instanceof AdminPolicyInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
     if (error instanceof AdminPolicyNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminPolicyConflictError || error instanceof AdminPolicyDependencyError) return apiError(409, 'conflict', 'The requested change could not be applied.');

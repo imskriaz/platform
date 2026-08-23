@@ -31,6 +31,11 @@ export type PostEditorOptions = Schemas['PostEditorOptions'];
 export type PostEditorOptionsQuery = NonNullable<operations['getAdminPostEditorOptions']['parameters']['query']>;
 export type PostTypeDefinition = Schemas['PostTypeDefinition'];
 export type PostTypeDefinitionPage = Schemas['PostTypeDefinitionPage'];
+export type Block = Schemas['Block'];
+export type BlockTree = Schemas['BlockTree'];
+export type BlockTypeDefinition = Schemas['BlockTypeDefinition'];
+export type BlockTypePage = Schemas['BlockTypePage'];
+export type ReplaceBlocks = Schemas['ReplaceBlocks'];
 export type Taxonomy = Schemas['Taxonomy'];
 export type AdminTerm = Schemas['AdminTerm'];
 export type AdminTermPage = Schemas['AdminTermPage'];
@@ -287,6 +292,9 @@ export const queryKeys = {
     'api', 'admin', 'posts', 'editor-options', query.post_type, query.locale ?? '',
     query.search?.trim() ?? '', query.exclude_post_id ?? '', query.limit ?? 20,
   ] as const,
+  blockTypes: ['api', 'blocks', 'types'] as const,
+  publicPostBlocks: (postId: string) => ['api', 'posts', postId, 'blocks'] as const,
+  adminPostBlocks: (postId: string) => ['api', 'admin', 'posts', postId, 'blocks'] as const,
   adminTerms: ['api', 'admin', 'terms'] as const,
   adminTermList: (query: AdminTermListQuery) => [
     'api', 'admin', 'terms', 'list', query.taxonomy, query.status ?? '',
@@ -739,6 +747,59 @@ export function useAdminPostEditorOptions(
     queryKey: queryKeys.adminPostEditorOptions(normalized),
     queryFn: () => browserApi.request<PostEditorOptions>(`/api/v1/admin/posts/editor-options?${parameters}`),
     ...options,
+  });
+}
+
+export function useBlockTypes(
+  options?: Omit<UseQueryOptions<BlockTypePage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.blockTypes,
+    queryFn: () => browserApi.request<BlockTypePage>('/api/v1/blocks/types'),
+    staleTime: 5 * 60 * 1000,
+    ...options,
+  });
+}
+
+export function usePublicPostBlocks(
+  postId: string,
+  options?: Omit<UseQueryOptions<BlockTree, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.publicPostBlocks(postId),
+    queryFn: () => browserApi.request<BlockTree>(`/api/v1/posts/${encodeURIComponent(postId)}/blocks`),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useAdminPostBlocks(
+  postId: string,
+  options?: Omit<UseQueryOptions<BlockTree, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPostBlocks(postId),
+    queryFn: () => browserApi.request<BlockTree>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks`),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useReplaceAdminPostBlocks(
+  options?: UseMutationOptions<BlockTree, ApiError, { postId: string; input: ReplaceBlocks }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<BlockTree>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/blocks`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminPostBlocks(variables.postId), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.publicPostBlocks(variables.postId) });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
   });
 }
 

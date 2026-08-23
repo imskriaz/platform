@@ -11,6 +11,20 @@ test('exposes immutable core post types and compiled package manifests', () => {
   assert.equal(catalog.defaultTheme().key, DEFAULT_THEME_KEY);
   assert.deepEqual(catalog.manifests().map(({ key }) => key), ['english', 'bangla', DEFAULT_THEME_KEY, 'forms']);
   assert.deepEqual(catalog.roleContributions().map(({ owner }) => owner), ['forms']);
+  assert.deepEqual(catalog.blocks().types().map(({ key, owner }) => ({ key, owner })), [
+    { key: 'core.container', owner: 'core' },
+    { key: 'core.section', owner: 'core' },
+    { key: 'core.columns', owner: 'core' },
+    { key: 'core.heading', owner: 'core' },
+    { key: 'core.text', owner: 'core' },
+    { key: 'core.rich-text', owner: 'core' },
+    { key: 'core.image', owner: 'core' },
+    { key: 'core.button', owner: 'core' },
+    { key: 'core.query', owner: 'core' },
+    { key: 'core.post-card', owner: 'core' },
+    { key: 'core.form', owner: 'core' },
+    { key: 'core.input', owner: 'core' },
+  ]);
   assert.equal(Object.isFrozen(catalog.types()), true);
   assert.equal(Object.isFrozen(catalog.languages()), true);
   assert.equal(Object.isFrozen(catalog.themes()), true);
@@ -88,4 +102,27 @@ test('accepts module-owned post types through the compiled Core registry', () =>
     { key: 'event', owner: 'events' },
   ]);
   assert.equal(Object.isFrozen(catalog.types()[0]), true);
+});
+
+test('accepts module-owned blocks through the compiled Core registry', () => {
+  const theme = {
+    type: 'theme',
+    manifest: {
+      key: 'default-theme', type: 'theme', name: 'Default', summary: 'Default theme.',
+      version: '1.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [],
+      theme: { isDefault: true, slotApiVersion: 1 },
+    },
+  } as const;
+  const catalog = new CompiledPackageCatalog([
+    theme,
+    {
+      type: 'module',
+      manifest: { key: 'events', type: 'module', name: 'Events', summary: 'Events.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'], dependencies: [] },
+      registerBlocks: ({ register_block }) => register_block({
+        key: 'events.event-card', owner: 'events', category: 'Content', label: 'Event card', icon: 'event',
+        supports: ['responsive'], schema: {}, render_type: 'component',
+      }),
+    },
+  ]);
+  assert.equal(catalog.blocks().get('events.event-card')?.owner, 'events');
 });

@@ -86,6 +86,13 @@ These are the first stable names exposed by Core. Each name must have a typed va
 | `core.packages.get` | filter | Package detail, request context, scope, and key |
 | `core.packages.state.before_update` | filter | Validated package state command before persistence |
 | `core.packages.state.updated` | action | Authoritative package state after persistence |
+| `core.block.types` | filter | Compiled block type page |
+| `core.block.tree` | filter | Authorized Site block tree, tenant, actor, post, and post type |
+| `core.block.before_validate` | filter | Submitted block tree before validation |
+| `core.block.before_save` | filter | Validated block tree before persistence |
+| `core.block.render` | filter | Public block tree before Theme rendering |
+| `core.block.validated` | action | Validated block tree before persistence |
+| `core.block.saved` | action | Persisted block tree after the transaction |
 
 The exact TypeScript definitions remain the source of truth in `api/src/core/extensions/core-hooks.ts`; this table is the developer inventory and must be updated with every new declaration.
 
@@ -123,6 +130,15 @@ These names describe frontend regions. They are not server string concatenation 
 | `add_management_page` | WordPress convenience signature | `add_menu_page` result under the Tools parent |
 
 Admin menu callbacks are retained as typed package registrations for the host route surface; the current shell navigates to the canonical menu URL and does not execute arbitrary callback output inside the shell. A callback cannot grant its own capability; the host filters the contribution through the current Platform, Network, or Site authorization before it appears or routes.
+
+### Core block APIs
+
+| API | Contract |
+|---|---|
+| `GET /blocks/types` | Frozen Core and package block type definitions |
+| `GET /posts/{post_id}/blocks` | Published public block tree for the resolved Site |
+| `GET /admin/posts/{post_id}/blocks` | Authorized Site block tree |
+| `PUT /admin/posts/{post_id}/blocks` | Revision-safe, bounded tree replacement using the shared `page_block` authority |
 
 ### Widget functions
 

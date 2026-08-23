@@ -223,18 +223,19 @@ WHERE (post.network_id, post.site_id, post.post_type, post.locale, post.title, p
 	IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_type, EXCLUDED.locale, EXCLUDED.title, EXCLUDED.slug, EXCLUDED.body_markdown, EXCLUDED.status, EXCLUDED.published_at);
 
 INSERT INTO page_block
-    (id, network_id, site_id, post_id, block_type, sort_order, content_json)
+    (id, network_id, site_id, post_id, client_id, block_type, sort_order, content_json)
 VALUES
-(1, 1, 12, 311, 'HeroBanner', 1, '{"heading":"TECNAA"}'),
-(2, 1, 12, 311, 'ArticleGrid', 2, '{}'),
-(3, 2, 22, 321, 'HeroBanner', 1, '{"heading":"ATEB"}'),
-(4, 2, 22, 321, 'ArticleGrid', 2, '{}'),
-(5, 3, 31, 331, 'HeroBanner', 1, '{"heading":"AlumniCommons"}')
+(1, 1, 12, 311, 'hero', 'core.heading', 1, '{"text":"TECNAA"}'),
+(2, 1, 12, 311, 'grid', 'core.query', 2, '{}'),
+(3, 2, 22, 321, 'hero', 'core.heading', 1, '{"text":"ATEB"}'),
+(4, 2, 22, 321, 'grid', 'core.query', 2, '{}'),
+(5, 3, 31, 331, 'hero', 'core.heading', 1, '{"text":"AlumniCommons"}')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     site_id = EXCLUDED.site_id,
     post_id = EXCLUDED.post_id,
     block_type = EXCLUDED.block_type,
+    client_id = EXCLUDED.client_id,
     sort_order = EXCLUDED.sort_order,
     content_json = EXCLUDED.content_json,
     updated_at = NOW()

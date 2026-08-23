@@ -91,6 +91,18 @@ export const listPostsOperation = Object.freeze({
   path: '/posts',
 } satisfies OperationContract);
 
+export const listBlockTypesOperation = Object.freeze({
+  operationId: 'listBlockTypes',
+  method: 'GET',
+  path: '/blocks/types',
+} satisfies OperationContract);
+
+export const getPublicPostBlocksOperation = Object.freeze({
+  operationId: 'getPublicPostBlocks',
+  method: 'GET',
+  path: '/posts/{postId}/blocks',
+} satisfies OperationContract);
+
 export const listActiveLanguagesOperation = Object.freeze({
   operationId: 'listActiveLanguages',
   method: 'GET',
@@ -143,6 +155,8 @@ export const getAdminPostOperation = Object.freeze({ operationId: 'getAdminPost'
 export const updateAdminPostOperation = Object.freeze({ operationId: 'updateAdminPost', method: 'PUT', path: '/admin/posts/{postId}' } satisfies OperationContract);
 export const deleteAdminPostOperation = Object.freeze({ operationId: 'deleteAdminPost', method: 'DELETE', path: '/admin/posts/{postId}' } satisfies OperationContract);
 export const getPostTermAssignmentOperation = Object.freeze({ operationId: 'getPostTermAssignment', method: 'GET', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
+export const getAdminPostBlocksOperation = Object.freeze({ operationId: 'getAdminPostBlocks', method: 'GET', path: '/admin/posts/{postId}/blocks' } satisfies OperationContract);
+export const replaceAdminPostBlocksOperation = Object.freeze({ operationId: 'replaceAdminPostBlocks', method: 'PUT', path: '/admin/posts/{postId}/blocks' } satisfies OperationContract);
 export const replacePostTermAssignmentOperation = Object.freeze({ operationId: 'replacePostTermAssignment', method: 'PUT', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
 export const getAdminTermOperation = Object.freeze({ operationId: 'getAdminTerm', method: 'GET', path: '/admin/terms/{termId}' } satisfies OperationContract);
 export const createAdminTermOperation = Object.freeze({ operationId: 'createAdminTerm', method: 'POST', path: '/admin/terms' } satisfies OperationContract);
@@ -209,6 +223,8 @@ export const implementedOperationContracts = Object.freeze([
   listAccessibleNetworksOperation,
   listFieldGroupsOperation,
   listPostsOperation,
+  listBlockTypesOperation,
+  getPublicPostBlocksOperation,
   listActiveLanguagesOperation,
   listNotificationsOperation,
   markAllNotificationsReadOperation,
@@ -240,6 +256,8 @@ export const implementedOperationContracts = Object.freeze([
   updateAdminPostOperation,
   deleteAdminPostOperation,
   getPostTermAssignmentOperation,
+  getAdminPostBlocksOperation,
+  replaceAdminPostBlocksOperation,
   replacePostTermAssignmentOperation,
   getAdminTermOperation,
   createAdminTermOperation,

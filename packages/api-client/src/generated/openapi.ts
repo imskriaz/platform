@@ -228,6 +228,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/blocks/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listBlockTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getPublicPostBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -417,6 +451,24 @@ export interface paths {
         put: operations["updateAdminPost"];
         post?: never;
         delete: operations["deleteAdminPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminPostBlocks"];
+        put: operations["replaceAdminPostBlocks"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1716,6 +1768,40 @@ export interface components {
             updated_at: string;
             revision: string;
         };
+        BlockTypeDefinition: {
+            key: string;
+            owner: string;
+            category: string;
+            label: string;
+            icon: string;
+            supports: string[];
+            schema?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            render_type: "component" | "markdown" | "html";
+        };
+        BlockTypePage: {
+            items: components["schemas"]["BlockTypeDefinition"][];
+        };
+        Block: {
+            client_id: string;
+            block_type: string;
+            parent_client_id: string | null;
+            sort_order: number;
+            content: {
+                [key: string]: unknown;
+            };
+        };
+        BlockTree: {
+            post_id: string;
+            blocks: components["schemas"]["Block"][];
+            revision: string;
+        };
+        ReplaceBlocks: {
+            revision: string;
+            blocks: components["schemas"]["Block"][];
+        };
         /** @enum {string} */
         Taxonomy: "category" | "tag";
         TermIDs: string[];
@@ -2958,6 +3044,52 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listBlockTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compiled block types available to the current Core build. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockTypePage"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    getPublicPostBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocks for a published public post on the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockTree"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listNotifications: {
         parameters: {
             query?: {
@@ -3441,6 +3573,63 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAdminPostBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized block tree for a Site post. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockTree"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    replaceAdminPostBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceBlocks"];
+            };
+        };
+        responses: {
+            /** @description Replaced block tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockTree"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];

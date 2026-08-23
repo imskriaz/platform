@@ -23,6 +23,7 @@ import { NetworkManagementService } from './admin-platform/network-management.ts
 import { AdminAssetMutationService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
 import { AdminPackageService, AdminRoleService, PostgreSQLAdminPackageRepository, PostgreSQLAdminRoleRepository } from './admin-roles-packages/index.ts';
 import { createFormsRegistration } from '../modules/forms/runtime.ts';
+import { DefaultBlockService, PostgresBlockRepository } from './blocks/index.ts';
 
 export type PublicRuntime = ReturnType<typeof createPublicRuntime>;
 
@@ -41,6 +42,7 @@ function createPublicRuntime() {
   const roleRegistry = new RoleCapabilityRegistry(catalog.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
   const forms = createFormsRegistration(authorization, hooks);
+  const blocks = new DefaultBlockService(new PostgresBlockRepository(), catalog.blocks(), catalog, authorization, hooks);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
   return Object.freeze({
     users: new UserDirectoryService(undefined, undefined, hooks),
@@ -62,6 +64,7 @@ function createPublicRuntime() {
       hooks,
     ),
     adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization, hooks),
+    blocks,
     dashboard: new PlatformDashboardService(),
     databaseReport: new PlatformDatabaseReportService(),
     platformUsers: new PlatformUserDirectoryService(undefined, adminRoles),

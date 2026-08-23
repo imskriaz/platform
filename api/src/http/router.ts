@@ -113,6 +113,7 @@ export function isAdminOperation(operationId: string): boolean {
     || operationId.startsWith('updateSite')
     || operationId.startsWith('getNetwork')
     || operationId.startsWith('updateNetwork')
+    || operationId.startsWith('replaceAdmin')
     || operationId.startsWith('createPlatform')
     || operationId.startsWith('updatePlatform')
     || operationId.startsWith('deletePlatform')
@@ -133,6 +134,8 @@ function isPublicOperation(operationId: string): operationId is
   | 'listAccessibleNetworks'
   | 'listFieldGroups'
   | 'listPosts'
+  | 'listBlockTypes'
+  | 'getPublicPostBlocks'
   | 'listActiveLanguages'
   | 'listNotifications'
   | 'getPublishedForm'
@@ -144,6 +147,8 @@ function isPublicOperation(operationId: string): operationId is
     'listAccessibleNetworks',
     'listFieldGroups',
     'listPosts',
+    'listBlockTypes',
+    'getPublicPostBlocks',
     'listActiveLanguages',
     'listNotifications',
     'getPublishedForm',

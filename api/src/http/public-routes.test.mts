@@ -85,6 +85,10 @@ function services(authenticated = true): PublicRouteServices {
         replayed: false,
       }),
     },
+    blocks: {
+      types: async () => ({ items: [] }),
+      getPublic: async (_tenant, postId) => ({ post_id: postId, blocks: [], revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }),
+    },
   };
 }
 
@@ -94,6 +98,8 @@ test('routes public resources through generated shapes and strict queries', asyn
     ['listAccessibleNetworks', '/networks?offset=1', 200],
     ['listFieldGroups', '/fields?limit=2', 200],
     ['listPosts', '/posts?limit=2', 200],
+    ['listBlockTypes', '/blocks/types', 200],
+    ['getPublicPostBlocks', '/posts/12/blocks', 200],
     ['listActiveLanguages', '/languages', 200],
     ['listNotifications', '/notifications?status=unread&limit=5', 200],
   ] as const;

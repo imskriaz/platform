@@ -20,6 +20,8 @@ import {
   notificationStateInput,
 } from '../core/notifications/validation.ts';
 import type { PublicPostServiceContract } from '../core/posts/service.ts';
+import type { BlockService } from '../core/blocks/types.ts';
+import { BlockNotFoundError } from '../core/blocks/index.ts';
 import { readPublicPostListQuery } from '../core/posts/validation.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import type { UserDirectoryService } from '../core/users/service.ts';
@@ -70,6 +72,7 @@ export type PublicRouteServices = {
   languages: Pick<ActiveLanguagesService, 'list'>;
   notifications: NotificationServiceContract;
   forms: Pick<FormsService, 'getPublished' | 'submit'>;
+  blocks: Pick<BlockService, 'types' | 'getPublic'>;
 };
 
 export async function routePublicOperation(
@@ -92,6 +95,12 @@ export async function routePublicOperation(
         return jsonResponse(await services.fields.list(tenant, readPageQuery(request, MAXIMUM_PAGE_SIZE)));
       case 'listPosts':
         return jsonResponse(await services.posts.listPublished(tenant, readPublicPostListQuery(request)));
+      case 'listBlockTypes':
+        assertNoQuery(request);
+        return jsonResponse(await services.blocks.types());
+      case 'getPublicPostBlocks':
+        assertNoQuery(request);
+        return jsonResponse(await services.blocks.getPublic(tenant, pathParameters.postId ?? ''));
       case 'listActiveLanguages':
         assertNoQuery(request);
         return jsonResponse(await services.languages.list(tenant));
@@ -173,6 +182,7 @@ export async function routePublicOperation(
     if (error instanceof InvalidFormInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
+    if (error instanceof BlockNotFoundError) return apiError(404, 'post_not_found', 'This content is not available.');
     if (error instanceof NotificationNotFoundError) {
       return apiError(404, 'notification_not_found', 'This notification is no longer available.');
     }

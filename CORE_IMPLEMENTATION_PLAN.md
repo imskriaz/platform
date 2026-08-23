@@ -83,7 +83,7 @@ The same rule applies to blocks, conditions, dynamic data, revisions, and editor
 |---|---|---|
 | `field` | Shared `@alumnicommons/field`, `field_groups`, `fields`, `field_meta`, profile services, and form schema usage exist | One short `@alumnicommons/field` package and one Core field API used everywhere; feature-specific field transport types are removed |
 | `post-type` | Compiled Core catalog contains `post` and `page` definitions | Frozen registration API with editor schema, block support, taxonomies, capabilities, and permalink rules |
-| `block` | `page_block` table exists without a Core service or API | Core block registry, validation, repository, service, API, renderer contract, and editor integration |
+| `block` | Core registry, validation, repository, service, API, typed hooks, and client queries now use `page_block`; editor insertion and Theme renderer composition remain the next Block substage | Core block registry, validation, repository, service, API, renderer contract, and editor integration |
 | `editor` | Admin has separate post, form, and rich-content experiences | One Core visual editor for posts, pages, templates, and module resources |
 | `template` | Theme/package contracts exist | Core template documents, conditions, hierarchy, and Theme rendering |
 | `dynamic data` | Field sources and conditions exist in shared packages | One Core source registry used by fields, blocks, loops, and templates |
@@ -267,6 +267,8 @@ core.post_type.permalink
 - A module can add a post type without creating a separate content table.
 - Post type, post, taxonomy, and permalink audits confirm no module-specific duplicate content authority exists.
 
+The next Block substage has now established the registry, bounded tree validator, RLS repository, revision-safe replacement service, public/admin routes, generated client queries, and Core filters/actions. Theme renderer composition and visual editor insertion remain explicitly tracked under Phase 3 rather than being claimed as complete here.
+
 ## Phase 3 — Blocks
 
 ### Core responsibilities
@@ -306,7 +308,7 @@ GET /api/v1/posts/{post_id}/blocks
 ### Registration contract
 
 ```ts
-registerBlock({
+register_block({
   key,
   owner,
   category,
@@ -318,6 +320,8 @@ registerBlock({
   editor,
 });
 ```
+
+The implemented Core callback is the scoped WordPress-shaped `register_block({ ... })` contract. Core owns the `core.*` block definitions; package blocks must use the package namespace and are compiled into the same frozen registry. Block content is persisted only in `page_block`, and the generated `BlockTree` contract is shared by admin, public, and future editor clients.
 
 ### Hooks
 

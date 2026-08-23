@@ -10,6 +10,7 @@ import type { PackageManifest } from '../admin-roles-packages/types.ts';
 import type { RoleCapabilityContribution } from '../roles/types.ts';
 import type { RegisterCoreHooks } from '../extensions/core-hooks.ts';
 import { compilePostTypes, type PostTypeRegistrar } from '../post-type/index.ts';
+import { compileBlocks, registerCoreBlocks, type BlockRegistrar, type BlockCatalog } from '../blocks/index.ts';
 import { formsManifest, formsRoleContribution } from '../../modules/forms/manifest.ts';
 
 export type CompiledModuleRegistration = {
@@ -17,6 +18,7 @@ export type CompiledModuleRegistration = {
   manifest: PackageManifest & { type: 'module' };
   roleContribution?: RoleCapabilityContribution;
   registerPostTypes?: PostTypeRegistrar;
+  registerBlocks?: BlockRegistrar;
   registerCoreHooks?: RegisterCoreHooks;
 };
 
@@ -41,6 +43,7 @@ export { DEFAULT_THEME_KEY } from '@alumnicommons/theme-alumnicommons/manifest';
 
 export class CompiledPackageCatalog implements PostTypeCatalog {
   private readonly postTypeDefinitions: readonly PostTypeDefinition[];
+  private readonly blockCatalog: BlockCatalog;
   private readonly languageDefinitions: readonly LanguageManifest[];
   private readonly packageDefinitions: readonly PackageManifest[];
   private readonly themeDefinitions: readonly CompiledThemeManifest[];
@@ -52,6 +55,10 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
     this.postTypeDefinitions = compilePostTypes(registerCorePostTypes, packages.flatMap((registration) =>
       registration.type === 'module' && registration.registerPostTypes
         ? [{ owner: registration.manifest.key, registrar: registration.registerPostTypes }]
+        : []));
+    this.blockCatalog = compileBlocks(registerCoreBlocks, packages.flatMap((registration) =>
+      registration.type === 'module' && registration.registerBlocks
+        ? [{ owner: registration.manifest.key, registrar: registration.registerBlocks }]
         : []));
     this.languageDefinitions = Object.freeze(packages.flatMap((registration) =>
       registration.type === 'language' ? [freezeLanguageManifest(registration.manifest)] : []));
@@ -94,6 +101,10 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
 
   types(): readonly PostTypeDefinition[] {
     return this.postTypeDefinitions;
+  }
+
+  blocks(): BlockCatalog {
+    return this.blockCatalog;
   }
 
   languages(): readonly LanguageManifest[] {
