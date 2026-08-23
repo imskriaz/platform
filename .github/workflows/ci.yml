@@ -25,10 +25,12 @@ jobs:
     env:
       MIGRATION_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
       DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
-      PLATFORM_URL: http://localhost:3000
+      PLATFORM_URL: https://new.alumnicommons.com
       AUTH_OTP_PEPPER: ci-only-auth-token-pepper-with-at-least-32-characters
       ASSET_STORAGE_ROOT: /tmp/alumnicommons-assets
       DEVELOPMENT_RESET_DATABASE: alumnicommons_platform
+      DB_BIND_ADDRESS: 127.0.0.1
+      DB_PORT: 5432
     steps:
       - uses: actions/checkout@v7
 
@@ -48,6 +50,9 @@ jobs:
         run: |
           pnpm --filter @alumnicommons/api db:reset
           pnpm --filter @alumnicommons/api smoke:migrations
+
+      - name: Complete OpenAPI parity
+        run: pnpm --filter @alumnicommons/api check:parity
 
       - name: Critical query plans
         run: pnpm --filter @alumnicommons/api check:query-plans
@@ -72,6 +77,19 @@ jobs:
           pnpm lint
           pnpm check-types
           pnpm build
+
+      - name: Runtime smoke and bounded-concurrency check
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/platform.mjs start > /tmp/alumnicommons-platform.log 2>&1 &
+          launcher_pid=$!
+          cleanup() {
+            node tools/platform.mjs stop || true
+            kill "$launcher_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          pnpm --filter @alumnicommons/api smoke:runtime
 
   codeql:
     name: CodeQL

@@ -6,7 +6,7 @@ status: verified
 
 # Node.js-only monolith migration plan
 
-This document records the implemented Go-to-Node API cutover. The parity checker verifies all 88 authoritative OpenAPI operations. The runtime has one Node.js application process, one PostgreSQL authority, and no Go API, cache service, or development proxy process.
+This document records the implemented Go-to-Node API cutover. The parity checker verifies all 99 authoritative OpenAPI operations. The runtime has one Node.js application process, one PostgreSQL authority, and no Go API, cache service, or development proxy process.
 
 ## Decision
 
@@ -130,10 +130,10 @@ The contract, type, test, build, migration, smoke, query-plan, and resource-enve
 
 ## Verification evidence
 
-Verified on 2026-08-21 against the deterministic development baseline:
+Verified on 2026-08-23 against the deterministic development baseline:
 
-- Node implements all 88 authoritative OpenAPI operations, and the generated-client drift check is reproducible from `api/openapi/openapi.yaml`.
-- The API test suite passes 153 tests, the web suite passes 116 tests, and the runtime-tool suite passes 13 tests, including malformed input, authorization, RLS context, replay safety, hooks and filters, route matching, and mutation contracts.
+- Node implements all 99 authoritative OpenAPI operations, and the generated-client drift check is reproducible from `api/openapi/openapi.yaml`.
+- The API test suite passes 210 tests, the web suite passes 129 tests, and the runtime-tool suite passes 15 tests, including malformed input, authorization, RLS context, replay safety, hooks and filters, route matching, and mutation contracts.
 - A disposable-database reset, migration, and seed smoke passes with all 32 application tables protected by forced RLS.
 - Critical query plans use indexes and complete in 0.764 ms or less on the seeded baseline: tenant resolution 0.764 ms, published posts 0.036 ms, membership listing 0.240 ms, and role assignment 0.123 ms. The local alias tenant plan completes in 0.228 ms.
 - Fresh-development runtime smoke resolves all six local aliases and all five canonical Cloudflare authorities through the single port `3000` listener. Public posts completed at 48.5 ms p50 and 65.6 ms p95 across 80 samples at concurrency eight.

@@ -40,6 +40,7 @@ Edit `.env` before starting anything:
 
 - replace `DB_ADMIN_PASSWORD`, `DB_PASSWORD`, and `AUTH_OTP_PEPPER` with different long random values;
 - keep `DATABASE_URL` and `MIGRATION_DATABASE_URL` synchronized with those values;
+- keep `DB_BIND_ADDRESS=127.0.0.1` and `DB_PORT` aligned with the host and port in those connection URLs;
 - keep `PLATFORM_URL=https://new.alumnicommons.com`, the canonical Platform Site URL;
 - choose an absolute durable `ASSET_STORAGE_ROOT` and include it in backups;
 - enable `AUTH_OTP_DEV_ECHO` only on a private development machine.

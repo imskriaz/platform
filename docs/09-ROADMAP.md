@@ -8,7 +8,7 @@ status: target
 
 ## 1. Compact core
 
-- Verify the 31-table baseline, forced RLS, constraints, and critical query plans.
+- Verify the 32-table baseline, forced RLS, constraints, and critical query plans.
 - Complete the versioned OpenAPI contract and consume generated types in web code.
 - Verify multi-session cookie/Bearer authentication and generic OTP behavior.
 - Verify admin, login, directory, posts, and database UI on desktop and mobile breakpoints.

@@ -7,12 +7,14 @@ import test from 'node:test';
 
 import {
   apiHealthReady,
+  databaseEndpoint,
   discoverStaticPageRoutes,
   nodeDevelopmentEnvironment,
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
   rotateLog,
+  runtimeNodeEnvironment,
   validateRuntimeEnvironment,
 } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
@@ -100,6 +102,12 @@ test('Node development routes internal API requests to the monolith listener', (
     API_INTERNAL_URL: 'http://other-service.invalid',
   });
   assert.equal(environment.API_INTERNAL_URL, 'http://127.0.0.1:3000');
+  assert.equal(environment.NODE_ENV, 'development');
+});
+
+test('launcher explicitly separates development and production Node environments', () => {
+  assert.equal(runtimeNodeEnvironment({ NODE_ENV: 'development' }, 'start').NODE_ENV, 'production');
+  assert.equal(runtimeNodeEnvironment({ NODE_ENV: 'production' }, 'dev').NODE_ENV, 'development');
 });
 
 test('runtime startup requires one canonical Platform URL and durable authorities', () => {
@@ -113,6 +121,10 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: '' }), /DATABASE_URL/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'alumnicommons.localhost:3000' }), /PLATFORM_URL/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'http://alumnicommons.localhost:3000/admin' }), /PLATFORM_URL/u);
+  assert.deepEqual(databaseEndpoint(environment.DATABASE_URL), { host: 'localhost', port: 5432 });
+  assert.deepEqual(databaseEndpoint('postgres://runtime@[::1]:5433/platform'), { host: '::1', port: 5433 });
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: 'mysql://runtime:secret@localhost/platform' }), /PostgreSQL/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, ASSET_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
 });
 
 test('Node readiness requires the AlumniCommons API health contract', async () => {

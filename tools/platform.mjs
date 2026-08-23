@@ -66,6 +66,9 @@ function runtimeEnvironment() {
   const env = { ...fileValues, ...process.env };
   env.WEB_HOST ||= '127.0.0.1';
   env.WEB_PORT ||= '3000';
+  if (!env.DB_PORT && env.DATABASE_URL) {
+    try { env.DB_PORT = String(databaseEndpoint(env.DATABASE_URL).port); } catch { /* validation reports the malformed URL */ }
+  }
   env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
@@ -84,15 +87,22 @@ function runtimeEnvironment() {
 function loadState() {
   if (!existsSync(statePath)) return { processes: {} };
   try {
-    return JSON.parse(readFileSync(statePath, 'utf8'));
-  } catch {
-    return { processes: {} };
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    if (!state || typeof state !== 'object' || !state.processes || typeof state.processes !== 'object') {
+      throw new Error('launcher state must contain a processes object');
+    }
+    return state;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`launcher state is unreadable (${statePath}): ${detail}. Remove it only after confirming no owned process is running.`);
   }
 }
 
 function saveState(state) {
   ensureStateDirectories();
-  writeFileSync(statePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  const temporaryPath = `${statePath}.${process.pid}.tmp`;
+  writeFileSync(temporaryPath, `${JSON.stringify(state, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  renameSync(temporaryPath, statePath);
 }
 
 function pidIsRunning(pid) {
@@ -100,6 +110,21 @@ function pidIsRunning(pid) {
   try {
     process.kill(pid, 0);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function processMatchesRecord(record) {
+  if (!record || !pidIsRunning(record.pid)) return false;
+  if (isWindows) return true;
+  try {
+    const procPath = `/proc/${record.pid}/cmdline`;
+    const commandLine = String(existsSync(procPath)
+      ? readFileSync(procPath, 'utf8').replaceAll('\u0000', ' ')
+      : spawnSync('ps', ['-p', String(record.pid), '-o', 'command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).stdout ?? '');
+    const command = path.basename(record.command || '');
+    return Boolean(command && (commandLine.includes(record.command) || commandLine.includes(command)));
   } catch {
     return false;
   }
@@ -147,11 +172,41 @@ export function validateRuntimeEnvironment(env) {
   if (!['http:', 'https:'].includes(platformURL.protocol) || platformURL.username || platformURL.password || platformURL.pathname !== '/' || platformURL.search || platformURL.hash || platformURL.origin !== env.PLATFORM_URL) {
     throw new Error('PLATFORM_URL must be a canonical absolute root Site URL.');
   }
+  for (const [name, value] of [['DATABASE_URL', env.DATABASE_URL], ['MIGRATION_DATABASE_URL', env.MIGRATION_DATABASE_URL]]) {
+    let databaseURL;
+    try {
+      databaseURL = new URL(value);
+    } catch {
+      throw new Error(`${name} must be a valid PostgreSQL connection URL.`);
+    }
+    if (!['postgres:', 'postgresql:'].includes(databaseURL.protocol) || !databaseURL.hostname) {
+      throw new Error(`${name} must include a PostgreSQL host and use the postgres:// protocol.`);
+    }
+    if (databaseURL.port && (!/^\d+$/u.test(databaseURL.port) || Number(databaseURL.port) < 1 || Number(databaseURL.port) > 65535)) {
+      throw new Error(`${name} has an invalid port.`);
+    }
+  }
+  const assetRoot = path.resolve(env.ASSET_STORAGE_ROOT);
+  if (assetRoot === path.parse(assetRoot).root) throw new Error('ASSET_STORAGE_ROOT must not be a filesystem root.');
+}
+
+export function databaseEndpoint(connectionString) {
+  const value = new URL(connectionString);
+  return { host: (value.hostname || '127.0.0.1').replace(/^\[|\]$/gu, ''), port: Number(value.port || 5432) };
+}
+
+function localDatabaseHost(host) {
+  return ['localhost', '127.0.0.1', '::1'].includes(host.replace(/^\[|\]$/gu, '').toLowerCase());
 }
 
 function applyDatabaseMigrations(env) {
   console.log('Applying PostgreSQL migrations...');
-  runPackageManager(['--filter', '@alumnicommons/api', 'db:migrate'], { env });
+  try {
+    runPackageManager(['--filter', '@alumnicommons/api', 'db:migrate'], { env });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Database migration failed. Check MIGRATION_DATABASE_URL, migration checksums, and database locks. ${detail}`);
+  }
 }
 
 function processLogPaths(name) {
@@ -201,8 +256,8 @@ function trimLogFile(logPath, maxBytes) {
 
 function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot, identity = '') {
   const existing = state.processes[name];
-  if (existing && pidIsRunning(existing.pid) && (!identity || existing.identity === identity)) return existing;
-  if (existing && pidIsRunning(existing.pid)) stopProcess(existing);
+  if (existing && processMatchesRecord(existing) && (!identity || existing.identity === identity)) return existing;
+  if (existing && processMatchesRecord(existing)) stopProcess(existing);
 
   ensureStateDirectories();
   const logs = processLogPaths(name);
@@ -255,7 +310,7 @@ function acquireStartLock() {
 }
 
 function stopProcess(record) {
-  if (!record || !pidIsRunning(record.pid)) return;
+  if (!processMatchesRecord(record)) return;
   if (isWindows) {
     spawnSync('taskkill.exe', ['/PID', String(record.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     return;
@@ -325,7 +380,10 @@ function productionWebFiles() {
     path.join(repositoryRoot, 'packages', 'ui'),
   ];
   const files = roots.flatMap((root) => walkFiles(root, (file) => !file.endsWith('.tsbuildinfo')));
-  for (const name of ['.env', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json']) {
+  // Runtime secrets and credentials are deliberately excluded from the build
+  // fingerprint. Rotating a secret must not force a web rebuild or persist a
+  // secret-derived digest in launcher state.
+  for (const name of ['.env.example', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json']) {
     const file = path.join(repositoryRoot, name);
     if (existsSync(file)) files.push(file);
   }
@@ -406,7 +464,7 @@ function webProcessIdentity(mode, env, profile, fingerprint = '') {
 
 function stopOwnedProcessWhenIdentityChanges(state, name, identity) {
   const existing = state.processes[name];
-  if (!existing || !pidIsRunning(existing.pid) || existing.identity === identity) return;
+  if (!existing || !processMatchesRecord(existing) || existing.identity === identity) return;
   stopProcess(existing);
   delete state.processes[name];
   saveState(state);
@@ -455,31 +513,50 @@ export function nodeDevelopmentEnvironment(environment) {
   return {
     ...environment,
     API_INTERNAL_URL: `http://${environment.WEB_HOST}:${environment.WEB_PORT}`,
+    NODE_ENV: 'development',
+  };
+}
+
+export function runtimeNodeEnvironment(environment, mode = 'start') {
+  return {
+    ...environment,
+    NODE_ENV: mode === 'dev' ? 'development' : 'production',
   };
 }
 
 async function startNativeInfrastructure(env) {
-  if (!(await tcpReady('127.0.0.1', 5432))) {
-    throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
+  const endpoint = databaseEndpoint(env.DATABASE_URL);
+  if (!(await tcpReady(endpoint.host, endpoint.port))) {
+    throw new Error(`PostgreSQL is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured local service or install Docker.`);
   }
 }
 
 async function startDockerInfrastructure(env) {
   const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
   const missing = [];
-  if (!(await tcpReady('127.0.0.1', 5432))) missing.push('postgres');
-  if (missing.length > 0) run('docker', [...compose, 'up', '-d', ...missing], { env });
-  await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
+  const endpoint = databaseEndpoint(env.DATABASE_URL);
+  if (!(await tcpReady(endpoint.host, endpoint.port))) missing.push('postgres');
+  if (missing.length > 0) {
+    if (!localDatabaseHost(endpoint.host)) {
+      throw new Error(`Configured PostgreSQL host ${endpoint.host}:${endpoint.port} is unavailable; Docker fallback is limited to local database hosts.`);
+    }
+    run('docker', [...compose, 'up', '-d', ...missing], { env });
+  }
+  await waitFor('PostgreSQL', () => tcpReady(endpoint.host, endpoint.port));
 }
 
 async function startNodeDevelopmentInfrastructure(env, dockerAvailable) {
-  if (await tcpReady('127.0.0.1', 5432)) return;
+  const endpoint = databaseEndpoint(env.DATABASE_URL);
+  if (await tcpReady(endpoint.host, endpoint.port)) return;
   if (!dockerAvailable) {
-    throw new Error('PostgreSQL is unavailable on 127.0.0.1:5432. Start the configured local service or install Docker.');
+    throw new Error(`PostgreSQL is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured local service or install Docker.`);
+  }
+  if (!localDatabaseHost(endpoint.host)) {
+    throw new Error(`Configured PostgreSQL host ${endpoint.host}:${endpoint.port} is unavailable; Docker fallback is limited to local database hosts.`);
   }
   const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
   run('docker', [...compose, 'up', '-d', 'postgres'], { env });
-  await waitFor('PostgreSQL', () => tcpReady('127.0.0.1', 5432));
+  await waitFor('PostgreSQL', () => tcpReady(endpoint.host, endpoint.port));
 }
 
 function installUserCommands(env) {
@@ -520,7 +597,7 @@ function installUserCommands(env) {
 
 async function start(command = 'start') {
   ensureStateDirectories();
-  const env = runtimeEnvironment();
+  const env = runtimeNodeEnvironment(runtimeEnvironment(), command);
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const webMode = command === 'dev' ? 'dev' : 'start';
   const fingerprint = webMode === 'start' ? webFingerprint() : '';
@@ -548,7 +625,7 @@ async function start(command = 'start') {
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
-    const launch = nextLaunchConfiguration(webMode, nodeDevelopmentEnvironment(env));
+    const launch = nextLaunchConfiguration(webMode, runtimeNodeEnvironment(env, webMode));
     startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
   }
 
@@ -601,16 +678,16 @@ async function status() {
   const nodeDevelopment = state.processes.web?.identity?.startsWith('web:dev:') ?? false;
   const checks = nodeDevelopment
     ? [
-        ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
+        ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port)],
         ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
       ]
     : [
-        ['PostgreSQL', await tcpReady('127.0.0.1', 5432)],
+        ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port)],
         ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
       ];
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
-    console.log(`${pidIsRunning(record.pid) ? 'owned' : 'stale'}  ${name} (pid ${record.pid})`);
+    console.log(`${processMatchesRecord(record) ? 'owned' : 'stale'}  ${name} (pid ${record.pid})`);
   }
   if (checks.some(([, ready]) => !ready)) process.exitCode = 1;
 }
@@ -642,7 +719,7 @@ async function doctor() {
     ['Node.js', true, process.version],
     ['Corepack', commandExists('corepack', env), 'required for pnpm'],
     ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
-    ['PostgreSQL', await tcpReady('127.0.0.1', 5432), '127.0.0.1:5432'],
+    ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port), `${databaseEndpoint(env.DATABASE_URL).host}:${databaseEndpoint(env.DATABASE_URL).port}`],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
     ['Resource profile', true, `${profile.name}; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],
   ];
