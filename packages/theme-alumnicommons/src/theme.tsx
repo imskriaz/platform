@@ -208,7 +208,7 @@ function Auth({ siteName, children }: { siteName: string; children: ReactNode })
         <div className="absolute -right-28 -top-24 size-80 rounded-full bg-[var(--teal-700)]/40" />
         <div className="absolute -bottom-36 -left-20 size-80 rounded-full border-[48px] border-[var(--teal-800)]/50" />
       </aside>
-      <section className="flex min-h-screen items-start justify-center bg-[var(--surface)] px-6 pb-10 pt-[clamp(2.5rem,10vh,7rem)] sm:px-10" aria-label={`Sign in to ${siteName}`}>
+      <section className="flex min-h-screen items-center justify-center bg-[var(--surface)] px-6 py-10 sm:px-10" aria-label={`Sign in to ${siteName}`}>
         <div className="w-full max-w-[420px]">{children}</div>
       </section>
     </main>
