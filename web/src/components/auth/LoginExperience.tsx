@@ -100,9 +100,9 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
 
   return (
     <LoginFrame siteName={siteName}>
-      <h1 className="mb-3 text-[20px] font-semibold tracking-tight text-[#48625f]">Sign in</h1>
+      <h1 className="mb-3 text-[22px] font-semibold tracking-tight text-[var(--text-primary)]">Sign in</h1>
 
-      <div className="mb-3 text-[13px] leading-[1.35] text-[#536b69]">
+      <div className="mb-4 text-[13px] leading-[1.4] text-[var(--text-secondary)]">
         <p className="font-semibold">Important Instructions:</p>
         <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
           <li>Use the phone number or email address connected to your account.</li>
@@ -112,7 +112,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
         </ul>
       </div>
 
-      <div className="grid grid-cols-2" aria-label="Sign-in identity">
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--surface-2)] p-1" aria-label="Sign-in identity">
         <IdentityTab
           active={identityType === 'phone'}
           disabled={busy}
@@ -156,14 +156,15 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
             <span className="relative mt-2 block">
               <LockKeyhole
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--text-muted)]"
               />
               <Input
                 id="sign-in-password"
                 autoComplete="current-password"
-                className="h-10 rounded-none pl-11 pr-12 text-[15px]"
+                className="h-10 rounded-md border-[var(--border-strong)] bg-[var(--surface)] pl-11 pr-12 text-[15px] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--teal-600)]"
                 disabled={busy}
                 maxLength={256}
+                placeholder="Enter your password"
                 required
                 type={passwordVisible ? 'text' : 'password'}
                 value={password}
@@ -174,7 +175,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
               />
               <button
                 aria-label={passwordVisible ? 'Hide password' : 'Show password'}
-                className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
                 type="button"
                 onClick={() => setPasswordVisible((visible) => !visible)}
               >
@@ -195,7 +196,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
         )}
 
         <button
-          className="mt-2 min-h-0 py-0 text-[16px] font-normal text-[#536b69] hover:text-[#48625f] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-2 min-h-0 py-0 text-sm font-medium text-[var(--accent)] hover:text-[var(--accent-hover)] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           disabled={busy}
           type="button"
           onClick={() => selectMode(mode === 'otp' ? 'password' : 'otp')}
@@ -203,7 +204,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
           {mode === 'otp' ? 'Use Password Instead' : 'Use OTP Instead'}
         </button>
 
-        <Button className="mt-2 h-[54px] w-full rounded-none bg-[#48625f] text-[15px] font-semibold shadow-none hover:bg-[#3d5552]" disabled={busy} type="submit">
+        <Button className="mt-2 !h-11 w-full rounded-md bg-[var(--accent)] text-[15px] font-semibold shadow-none hover:bg-[var(--accent-hover)]" disabled={busy} type="submit">
           {busy ? (
             <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Please wait…</>
           ) : mode === 'otp' ? 'Get OTP' : 'Sign in'}
@@ -312,11 +313,11 @@ function IdentityTab({ active, disabled, label, onClick }: {
   return (
     <button
       aria-pressed={active}
-      className={`flex h-11 items-center justify-center gap-2 border text-sm font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] ${
+      className={`flex h-10 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] ${
         active
-          ? 'border-[#dd3b2b] bg-[#dd3b2b] text-white'
-          : 'border-[#48625f] bg-[#48625f] text-white hover:bg-[#3d5552]'
-      } first:rounded-l-md last:rounded-r-md`}
+          ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+          : 'text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)]'
+      }`}
       disabled={disabled}
       type="button"
       onClick={onClick}
@@ -338,11 +339,11 @@ function IdentityField({ disabled, identityType, value, onChange }: {
       <span className="sr-only">{email ? 'Email address' : 'Phone number'}</span>
       <span className="relative block">
         {email
-          ? <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          : <Phone className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />}
+          ? <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+          : <Phone className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />}
         <Input
           autoComplete={email ? 'email' : 'tel'}
-          className="h-10 rounded-none pl-11 text-[15px]"
+          className="h-10 rounded-md border-[var(--border-strong)] bg-[var(--surface)] pl-11 text-[15px] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--teal-600)]"
           disabled={disabled}
           inputMode={email ? 'email' : 'tel'}
           placeholder={email ? 'you@example.com' : '+880 1XXXXXXXXX'}
