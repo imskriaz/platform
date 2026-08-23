@@ -10,5 +10,6 @@ export * from './schema-form';
 export * from './site-theme';
 export * from './block-theme';
 export * from './block-editor';
+export * from './block-editor-model';
 export * from './block-inspector';
 export * from './site-extension-renderer';
