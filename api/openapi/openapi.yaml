@@ -2601,7 +2601,17 @@ components:
         icon: {type: string, maxLength: 100}
         supports: {type: array, maxItems: 50, uniqueItems: true, items: {type: string, maxLength: 80}}
         schema: {type: object, additionalProperties: true, maxProperties: 100}
+        editor_schema: {$ref: '#/components/schemas/BlockEditorSchema'}
         render_type: {type: string, enum: [component, markdown, html]}
+    BlockEditorSchema:
+      type: object
+      additionalProperties: false
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
     BlockTypePage:
       type: object
       additionalProperties: false

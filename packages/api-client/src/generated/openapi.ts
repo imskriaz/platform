@@ -1778,8 +1778,12 @@ export interface components {
             schema?: {
                 [key: string]: unknown;
             };
+            editor_schema?: components["schemas"]["BlockEditorSchema"];
             /** @enum {string} */
             render_type: "component" | "markdown" | "html";
+        };
+        BlockEditorSchema: {
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
         };
         BlockTypePage: {
             items: components["schemas"]["BlockTypeDefinition"][];

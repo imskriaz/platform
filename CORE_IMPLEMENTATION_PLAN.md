@@ -83,7 +83,7 @@ The same rule applies to blocks, conditions, dynamic data, revisions, and editor
 |---|---|---|
 | `field` | Shared `@alumnicommons/field`, `field_groups`, `fields`, `field_meta`, profile services, and form schema usage exist | One short `@alumnicommons/field` package and one Core field API used everywhere; feature-specific field transport types are removed |
 | `post-type` | Compiled Core catalog contains `post` and `page` definitions | Frozen registration API with editor schema, block support, taxonomies, capabilities, and permalink rules |
-| `block` | Core registry, validation, repository, service, API, typed hooks, client queries, and the Theme-owned renderer contract now use `page_block`; editor insertion, dynamic values, and display conditions remain | Core block registry, validation, repository, service, API, renderer contract, and editor integration |
+| `block` | Core registry, validation, repository, service, API, typed hooks, client queries, shared Field-powered editor schemas, and the Theme-owned renderer contract now use `page_block`; editor insertion, dynamic values, and display conditions remain | Core block registry, validation, repository, service, API, renderer contract, and editor integration |
 | `editor` | Admin has separate post, form, and rich-content experiences | One Core visual editor for posts, pages, templates, and module resources |
 | `template` | Theme/package contracts exist | Core template documents, conditions, hierarchy, and Theme rendering |
 | `dynamic data` | Field sources and conditions exist in shared packages | One Core source registry used by fields, blocks, loops, and templates |
@@ -321,7 +321,7 @@ register_block({
 });
 ```
 
-The implemented Core callback is the scoped WordPress-shaped `register_block({ ... })` contract. Core owns the `core.*` block definitions; package blocks must use the package namespace and are compiled into the same frozen registry. Block content is persisted only in `page_block`, and the generated `BlockTree` contract is shared by admin, public, and future editor clients. The active Theme supplies a `blockTheme` with namespaced `register_block_renderer(block_type, render)` callbacks; Core data never contains frontend components or CSS.
+The implemented Core callback is the scoped WordPress-shaped `register_block({ ... })` contract. Core owns the `core.*` block definitions; package blocks must use the package namespace and are compiled into the same frozen registry. Block content is persisted only in `page_block`, and the generated `BlockTree` contract is shared by admin, public, and future editor clients. Block editor controls are represented by the same Field group/field definitions used by every other input surface. The active Theme supplies a `blockTheme` with namespaced `register_block_renderer(block_type, render)` callbacks; Core data never contains frontend components or CSS.
 
 ### Hooks
 

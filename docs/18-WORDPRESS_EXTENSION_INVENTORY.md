@@ -151,6 +151,8 @@ Themes own block presentation through `@alumnicommons/ui/block-theme`:
 | `createBlockThemeRegistry(theme)` | Builds the active Theme renderer lookup |
 | `renderBlockTree(tree, context, renderers)` | Renders bounded, validated block trees without allowing unregistered block output |
 
+Each Core `BlockTypeDefinition` may expose `editor_schema.groups`. Those groups are the canonical Field definitions from `@alumnicommons/field`; block-specific control models are not permitted.
+
 ### Widget functions
 
 | Function | Input | Output |

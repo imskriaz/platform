@@ -1,4 +1,5 @@
-import type { BlockTypeDefinition } from '@alumnicommons/api-client';
+import type { BlockEditorSchema, BlockTypeDefinition } from '@alumnicommons/api-client';
+import { createFieldDefinition, createFieldGroupDefinition, validateFieldSchemaDefinition } from '@alumnicommons/field';
 import type { BlockCatalog, BlockRegistrar, BlockRegistrationScope } from './types.ts';
 
 const BLOCK_KEY = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
@@ -14,6 +15,7 @@ export function createBlockRegistry(owner: string, state: BlockTypeDefinition[] 
       ...block,
       supports: [...block.supports],
       schema: block.schema ? { ...block.schema } : undefined,
+      ...(block.editor_schema ? { editor_schema: normalizeEditorSchema(block.editor_schema, block.key) } : {}),
     } satisfies BlockTypeDefinition;
     state.push(normalized);
     return normalized;
@@ -52,6 +54,7 @@ export function registerCoreBlocks(scope: BlockRegistrationScope): void {
     scope.register_block({
       key: `core.${key}`, owner: 'core', category, label, icon: key,
       supports: ['align', 'spacing', 'responsive', 'conditions'], schema: {}, render_type: 'component',
+      ...(coreEditorSchemas[key] ? { editor_schema: coreEditorSchemas[key] } : {}),
     });
   }
 }
@@ -61,5 +64,46 @@ function cloneBlock(block: BlockTypeDefinition): BlockTypeDefinition {
     ...block,
     supports: [...block.supports],
     ...(block.schema ? { schema: { ...block.schema } } : {}),
+    ...(block.editor_schema ? { editor_schema: structuredClone(block.editor_schema) } : {}),
   });
+}
+
+const coreEditorSchemas: Readonly<Record<string, BlockEditorSchema>> = Object.freeze({
+  heading: editorSchema([
+    createFieldDefinition({ key: 'text', label: 'Heading text', field_type: 'text' }),
+    createFieldDefinition({ key: 'level', label: 'Heading level', field_type: 'number', value_kind: 'integer' }),
+  ]),
+  text: editorSchema([
+    createFieldDefinition({ key: 'text', label: 'Text', field_type: 'textarea' }),
+  ]),
+  'rich-text': editorSchema([
+    createFieldDefinition({ key: 'markdown', label: 'Rich text', field_type: 'textarea' }),
+  ]),
+  image: editorSchema([
+    createFieldDefinition({ key: 'src', label: 'Image URL', field_type: 'url' }),
+    createFieldDefinition({ key: 'alt', label: 'Alternative text', field_type: 'text' }),
+  ]),
+  button: editorSchema([
+    createFieldDefinition({ key: 'text', label: 'Button label', field_type: 'text' }),
+    createFieldDefinition({ key: 'href', label: 'Button link', field_type: 'url' }),
+  ]),
+});
+
+function editorSchema(fields: readonly ReturnType<typeof createFieldDefinition>[]): BlockEditorSchema {
+  return {
+    groups: [createFieldGroupDefinition({
+      key: 'content', label: 'Content', fields, groups: [],
+    })],
+  };
+}
+
+function normalizeEditorSchema(schema: BlockEditorSchema, blockKey: string): BlockEditorSchema {
+  try {
+    const normalized = validateFieldSchemaDefinition({
+      context_key: 'block', schema_key: blockKey, revision: 'A'.repeat(43), groups: schema.groups,
+    }, { contextKey: 'block', schemaKey: blockKey });
+    return { groups: normalized.groups };
+  } catch (error) {
+    throw new TypeError(`Block ${JSON.stringify(blockKey)} has an invalid editor schema.`, { cause: error });
+  }
 }

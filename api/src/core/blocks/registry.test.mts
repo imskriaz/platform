@@ -13,11 +13,16 @@ test('compiles immutable Core blocks and rejects invalid ownership or duplicates
     }),
   }]);
   assert.ok(catalog.get('core.heading'));
+  assert.deepEqual(catalog.get('core.heading')?.editor_schema?.groups[0]?.fields.map(({ key }) => key), ['text', 'level']);
   assert.ok(catalog.get('events.event-card'));
   assert.equal(catalog.types().length, 13);
   assert.throws(() => createBlockRegistry('events').register_block({
     key: 'core.bad', owner: 'core', category: 'x', label: 'Bad', icon: 'x', supports: [], render_type: 'component',
   }), /must be owned/u);
+  assert.throws(() => createBlockRegistry('events').register_block({
+    key: 'events.invalid', owner: 'events', category: 'x', label: 'Invalid', icon: 'x', supports: [], render_type: 'component',
+    editor_schema: { groups: [{ key: 'content', label: 'Content', description: '', sort_order: 0, groups: [], fields: [{}] }] },
+  } as never), /invalid editor schema/u);
 });
 
 test('validates bounded block trees, parents, cycles, and registered types', () => {

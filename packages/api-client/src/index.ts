@@ -35,6 +35,7 @@ export type Block = Schemas['Block'];
 export type BlockTree = Schemas['BlockTree'];
 export type BlockTypeDefinition = Schemas['BlockTypeDefinition'];
 export type BlockTypePage = Schemas['BlockTypePage'];
+export type BlockEditorSchema = Schemas['BlockEditorSchema'];
 export type ReplaceBlocks = Schemas['ReplaceBlocks'];
 export type Taxonomy = Schemas['Taxonomy'];
 export type AdminTerm = Schemas['AdminTerm'];
