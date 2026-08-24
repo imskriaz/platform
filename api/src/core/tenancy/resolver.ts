@@ -61,7 +61,7 @@ export class TenantResolver {
   async resolve(origin: string, rawPath: string): Promise<TenantContext> {
     const canonicalOrigin = normalizeOrigin(origin);
     const path = normalizeRequestPath(rawPath);
-    const routes = await this.routesForOrigin(canonicalOrigin);
+    const routes = await this.routesForRequest(canonicalOrigin, path);
     const tenant = selectTenant(routes, path);
     if (!tenant) throw new UnknownSiteError('No active Site matches this URL.');
     return tenant;
@@ -71,24 +71,25 @@ export class TenantResolver {
     this.cache.clear();
   }
 
-  private async routesForOrigin(origin: string): Promise<TenantContext[]> {
-    const cached = this.cache.get(origin);
+  private async routesForRequest(origin: string, path: string): Promise<TenantContext[]> {
+    const cacheKey = `${origin}\0${path}`;
+    const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      this.cache.delete(origin);
-      this.cache.set(origin, cached);
+      this.cache.delete(cacheKey);
+      this.cache.set(cacheKey, cached);
       return cached.routes;
     }
-    if (cached) this.cache.delete(origin);
+    if (cached) this.cache.delete(cacheKey);
 
-    const existing = this.pending.get(origin);
+    const existing = this.pending.get(cacheKey);
     if (existing) return existing;
 
-    const query = this.loadRoutes(origin).finally(() => this.pending.delete(origin));
-    this.pending.set(origin, query);
+    const query = this.loadRoutes(origin, path).finally(() => this.pending.delete(cacheKey));
+    this.pending.set(cacheKey, query);
     return query;
   }
 
-  private async loadRoutes(origin: string): Promise<TenantContext[]> {
+  private async loadRoutes(origin: string, path: string): Promise<TenantContext[]> {
     let rows: ResolutionRow[];
     try {
       const result = await this.pool.query<ResolutionRow>(`
@@ -105,9 +106,14 @@ export class TenantResolver {
                icon_url::TEXT AS icon_url
         FROM active_site_resolution
         WHERE origin = $1::TEXT
+          AND (
+            path_prefix = '/'
+            OR path_prefix = $2::TEXT
+            OR $2::TEXT LIKE path_prefix || '/%'
+          )
         ORDER BY LENGTH(path_prefix) DESC
-        LIMIT 16
-      `, [origin]);
+        LIMIT 1
+      `, [origin, path]);
       rows = result.rows;
     } catch (error) {
       throw new TenantRegistryUnavailableError('Site verification is unavailable.', { cause: error });
@@ -115,7 +121,7 @@ export class TenantResolver {
 
     if (rows.length === 0) throw new UnknownSiteError('No active Site matches this URL.');
     const routes = rows.map((row) => tenantFromRow(row, origin));
-    this.cache.set(origin, { expiresAt: Date.now() + CACHE_TTL_MS, routes });
+    this.cache.set(`${origin}\0${path}`, { expiresAt: Date.now() + CACHE_TTL_MS, routes });
     while (this.cache.size > CACHE_CAPACITY) {
       const oldest = this.cache.keys().next().value as string | undefined;
       if (oldest === undefined) break;

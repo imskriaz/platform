@@ -43,11 +43,13 @@ export class MarketplaceService {
     return item;
   }
 
-  async publicDownload(rawSlug: string): Promise<{ filename: string; content: Buffer }> {
+  async publicDownload(rawSlug: string): Promise<{ filename: string; object_key: string }> {
     const release = await this.#repository.public_release(key(rawSlug));
     if (!release) throw new MarketplaceNotFoundError();
-    const content = await this.#artifacts.read(release.artifact_object_key);
-    return { filename: `${release.package_key}-${release.version}.zip`, content };
+    return {
+      filename: `${release.package_key}-${release.version}.zip`,
+      object_key: release.artifact_object_key,
+    };
   }
 
   async publicRelease(rawSlug: string, rawReleaseId: string) {
@@ -57,12 +59,12 @@ export class MarketplaceService {
     return published;
   }
 
-  async publicReleaseDownload(rawSlug: string, rawReleaseId: string): Promise<{ filename: string; content: Buffer }> {
+  async publicReleaseDownload(rawSlug: string, rawReleaseId: string): Promise<{ filename: string; object_key: string }> {
     const release = await this.#repository.public_release(key(rawSlug), id(rawReleaseId));
     if (!release) throw new MarketplaceNotFoundError();
     return {
       filename: `${release.package_key}-${release.version}.zip`,
-      content: await this.#artifacts.read(release.artifact_object_key),
+      object_key: release.artifact_object_key,
     };
   }
 

@@ -171,7 +171,44 @@ test('processes fair bounded outbox slices and contains provider failures', asyn
   assert.equal(attempts, 2);
   assert.deepEqual(scheduled.sort(), ['44', '45']);
   assert.deepEqual(failed, []);
-  assert.deepEqual(shares, [8, 14]);
+  assert.deepEqual(shares, [4, 6]);
+});
+
+test('claims the next delivery wave only after the current wave settles', async () => {
+  const pendingClaims = Array.from({ length: 9 }, (_value, index) => claim(String(100 + index)));
+  let claimCalls = 0;
+  let started = 0;
+  let releaseFirstWave: (() => void) | undefined;
+  let firstWaveStarted: (() => void) | undefined;
+  const firstWaveGate = new Promise<void>((resolve) => { releaseFirstWave = resolve; });
+  const startedGate = new Promise<void>((resolve) => { firstWaveStarted = resolve; });
+  const repository = stubRepository({
+    discoverDueNetworks: async () => ['3'],
+    claimDue: async (_networkId, limit) => {
+      claimCalls += 1;
+      return pendingClaims.splice(0, limit);
+    },
+  });
+  const service = serviceWith(repository, {
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
+    send: async () => {
+      started += 1;
+      if (started === 8) firstWaveStarted?.();
+      if (started <= 8) await firstWaveGate;
+      return {};
+    },
+  });
+
+  const processing = service.processOutboxBatch(9);
+  await startedGate;
+  assert.equal(claimCalls, 1);
+  assert.equal(started, 8);
+
+  releaseFirstWave?.();
+  assert.deepEqual(await processing, {
+    processed: 9, sent: 9, terminalFailures: 0, retryableFailures: 0,
+  });
+  assert.equal(claimCalls, 2);
 });
 
 test('a non-settling package driver cannot block the outbox worker', async () => {

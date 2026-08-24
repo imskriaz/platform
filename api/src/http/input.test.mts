@@ -4,7 +4,7 @@ import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 
 test('accepts one bounded object with exactly the declared fields', async () => {
   const value = await readStrictJSONObject(
-    new Request('http://localhost', { method: 'POST', body: '{"email":"member@example.com"}' }),
+    new Request('http://localhost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":"member@example.com"}' }),
     ['email'],
     ['email'],
   );
@@ -15,7 +15,7 @@ test('rejects malformed, incomplete, unknown, and oversized request bodies', asy
   for (const body of ['', '{}', '{"email":"a@b.test","extra":true}', '[]']) {
     await assert.rejects(
       readStrictJSONObject(
-        new Request('http://localhost', { method: 'POST', body }),
+        new Request('http://localhost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }),
         ['email'],
         ['email'],
       ),
@@ -25,7 +25,7 @@ test('rejects malformed, incomplete, unknown, and oversized request bodies', asy
 
   await assert.rejects(
     readStrictJSONObject(
-      new Request('http://localhost', { method: 'POST', body: '{"email":"a@b.test"}' }),
+      new Request('http://localhost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":"a@b.test"}' }),
       ['email'],
       ['email'],
       4,
@@ -44,10 +44,25 @@ test('bounds a chunked body before materializing the complete payload', async ()
   });
   await assert.rejects(
     readStrictJSONObject(
-      new Request('http://localhost', { method: 'POST', body, ...( { duplex: 'half' } as RequestInit) }),
+      new Request('http://localhost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, ...( { duplex: 'half' } as RequestInit) }),
       ['email'],
       ['email'],
       32,
+    ),
+    InvalidRequestError,
+  );
+});
+
+test('rejects JSON carried by a simple cross-origin content type', async () => {
+  await assert.rejects(
+    readStrictJSONObject(
+      new Request('http://localhost', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: '{"email":"member@example.com"}',
+      }),
+      ['email'],
+      ['email'],
     ),
     InvalidRequestError,
   );

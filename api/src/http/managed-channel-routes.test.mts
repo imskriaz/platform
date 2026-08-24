@@ -62,6 +62,7 @@ test('returns the bounded artifact only from start', async () => {
     'startNetworkManagedChannelConnection',
     new Request('http://network.localhost:3000/api/v1/admin/network/channels/12/connections/community-provider.web', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ artifact_kind: 'pairing_code', recipient: '+8801712345678', revision: '4' }),
     }),
     tenant,
@@ -86,7 +87,7 @@ test('maps provider conflicts without exposing provider details', async () => {
   const response = await routeManagedChannelConnectionOperation(
     'startNetworkManagedChannelConnection',
     new Request('http://network.localhost:3000/api/v1/admin/network/channels/12/connections/community-provider.web', {
-      method: 'POST', body: JSON.stringify({ artifact_kind: 'qr', revision: '4' }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ artifact_kind: 'qr', revision: '4' }),
     }),
     tenant,
     parameters,

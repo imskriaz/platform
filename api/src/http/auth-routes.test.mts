@@ -93,6 +93,7 @@ test('web OTP verification sets an HttpOnly session cookie and omits the token b
     'verifyOtp',
     new Request('http://127.0.0.1/api/v1/auth/otp/verify', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         identity_type: 'phone',
         identity: '+8801700000101',
@@ -130,6 +131,7 @@ test('OTP requests preserve email and phone identity contracts', async () => {
       'requestOtp',
       new Request('http://127.0.0.1/api/v1/auth/otp/request', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       }),
       tenant,
@@ -175,6 +177,7 @@ test('password verification accepts email and phone identities for web and mobil
       'verifyPassword',
       new Request('http://127.0.0.1/api/v1/auth/password/verify', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       }),
       tenant,
@@ -200,6 +203,7 @@ test('authentication routes reject unknown JSON fields and clear sessions on log
     'requestOtp',
     new Request('http://127.0.0.1/api/v1/auth/otp/request', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identity_type: 'email', identity: 'admin@example.com', extra: true }),
     }),
     tenant,
@@ -240,6 +244,7 @@ test('browser handoff routes set and replace host-only HttpOnly cookies', async 
     'startBrowserAuth',
     new Request('http://127.0.0.1/api/v1/auth/browser/start', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ source_url: 'http://my.ateb.localhost:3000', return_path: '/admin' }),
     }),
     tenant,
@@ -253,7 +258,7 @@ test('browser handoff routes set and replace host-only HttpOnly cookies', async 
     'exchangeBrowserAuth',
     new Request('http://127.0.0.1/api/v1/auth/browser/exchange', {
       method: 'POST',
-      headers: { cookie: 'alumnicommons_auth_flow=signed-flow' },
+      headers: { cookie: 'alumnicommons_auth_flow=signed-flow', 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: `17.${'C'.repeat(43)}`, state: 'T'.repeat(43) }),
     }),
     tenant,
@@ -278,7 +283,7 @@ test('maps browser flow errors by stable code across bundle boundaries', async (
     'exchangeBrowserAuth',
     new Request('http://127.0.0.1/api/v1/auth/browser/exchange', {
       method: 'POST',
-      headers: { cookie: 'alumnicommons_auth_flow=signed-flow' },
+      headers: { cookie: 'alumnicommons_auth_flow=signed-flow', 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: `17.${'C'.repeat(43)}`, state: 'T'.repeat(43) }),
     }),
     tenant,

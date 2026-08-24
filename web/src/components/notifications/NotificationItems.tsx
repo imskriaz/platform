@@ -7,6 +7,8 @@ import { formatNotificationTime } from './model';
 
 export function NotificationItems({
   compact = false,
+  emptyDescription = 'New updates will appear here.',
+  emptyTitle = 'You’re all caught up.',
   error,
   isLoading,
   items,
@@ -17,6 +19,8 @@ export function NotificationItems({
   onStateChange,
 }: {
   compact?: boolean;
+  emptyDescription?: string;
+  emptyTitle?: string;
   error: unknown;
   isLoading: boolean;
   items: readonly Notification[];
@@ -58,8 +62,8 @@ export function NotificationItems({
     return (
       <div className="px-5 py-10 text-center">
         <Check aria-hidden="true" className="mx-auto text-teal-700" size={22} />
-        <p className="mt-2 text-sm font-semibold text-slate-900">You’re all caught up.</p>
-        <p className="mt-1 text-xs text-slate-500">New updates will appear here.</p>
+        <p className="mt-2 text-sm font-semibold text-slate-900">{emptyTitle}</p>
+        <p className="mt-1 text-xs text-slate-500">{emptyDescription}</p>
       </div>
     );
   }

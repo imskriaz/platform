@@ -139,6 +139,7 @@ test('creates the first exact Network override from revision zero with a write-o
     'updateNetworkChannel',
     new Request('http://network.localhost:3000/api/v1/admin/network/channels/mail', {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         status: 'enabled',
         driver_key: 'core.http-json',
@@ -179,6 +180,7 @@ test('clears a credential only through explicit null and rejects empty secrets',
     'updateNetworkChannel',
     new Request('http://network.localhost:3000/api/v1/admin/network/channels/sms', {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         status: 'disabled', driver_key: 'core.http-json', name: 'SMS', credential: null, revision: '2',
       }),
@@ -199,6 +201,7 @@ test('clears a credential only through explicit null and rejects empty secrets',
     'updateNetworkChannel',
     new Request('http://network.localhost:3000/api/v1/admin/network/channels/sms', {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         status: 'disabled', driver_key: 'core.http-json', name: 'SMS', credential: '   ', revision: '3',
       }),
@@ -346,6 +349,7 @@ test('allows Platform channel GET and PUT on the configured root Site', async ()
 function platformChannelUpdateRequest(origin: string): Request {
   return new Request(`${origin}/api/v1/admin/platform/channels/mail`, {
     method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       status: 'enabled',
       driver_key: 'core.http-json',

@@ -43,14 +43,10 @@ export function NotificationCenter({
 
   async function activate(notification: Notification) {
     if (notification.status === 'unread') {
-      try {
-        await updateState.mutateAsync({
-          notificationId: notification.id,
-          input: { status: 'read', revision: notification.revision },
-        });
-      } catch {
-        return;
-      }
+      await updateState.mutateAsync({
+        notificationId: notification.id,
+        input: { status: 'read', revision: notification.revision },
+      }).catch(() => undefined);
     }
     if (notification.action_path) {
       setOpen(false);

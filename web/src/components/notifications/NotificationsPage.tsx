@@ -48,14 +48,10 @@ export function NotificationsPage() {
 
   async function activate(notification: Notification) {
     if (notification.status === 'unread') {
-      try {
-        await updateState.mutateAsync({
-          notificationId: notification.id,
-          input: { status: 'read', revision: notification.revision },
-        });
-      } catch {
-        return;
-      }
+      await updateState.mutateAsync({
+        notificationId: notification.id,
+        input: { status: 'read', revision: notification.revision },
+      }).catch(() => undefined);
     }
     if (notification.action_path) router.push(siteHref(notification.action_path));
   }
@@ -124,6 +120,8 @@ export function NotificationsPage() {
             isLoading={notifications.isLoading}
             items={notifications.data?.items ?? []}
             mutationError={updateState.error ?? markAllRead.error}
+            emptyTitle={filter === 'archived' ? 'No archived notifications.' : filter === 'unread' ? 'No unread notifications.' : undefined}
+            emptyDescription={filter === 'archived' ? 'Notifications you archive will appear here.' : filter === 'unread' ? 'You have read every notification.' : undefined}
             pendingId={updateState.isPending ? updateState.variables?.notificationId : undefined}
             onActivate={activate}
             onRetry={() => notifications.refetch()}

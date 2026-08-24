@@ -34,6 +34,7 @@ test('uses the shared public chrome on content and directory pages', async () =>
   ]);
 
   assert.match(content, /<PublicPageChrome activePath="\/content">/);
+  assert.doesNotMatch(content, /useCreatePost|Create post|Save draft/u);
   assert.match(directory, /<PublicPageChrome activePath="\/directory">/);
 });
 

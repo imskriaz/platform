@@ -8,6 +8,10 @@ export async function readStrictJSONObject(
   requiredKeys: readonly string[],
   bodyLimit = DEFAULT_BODY_LIMIT,
 ): Promise<Record<string, unknown>> {
+  const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
+  if (contentType !== 'application/json') {
+    throw new InvalidRequestError('The request content type is invalid.');
+  }
   const declaredLength = request.headers.get('content-length');
   if (declaredLength && (!/^\d+$/u.test(declaredLength) || Number(declaredLength) > bodyLimit)) {
     throw new InvalidRequestError('The request body is too large.');

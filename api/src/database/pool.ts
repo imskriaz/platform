@@ -47,11 +47,27 @@ export async function withTransaction<T>(
   context: TransactionContext,
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
+  return runTransaction(context, false, operation);
+}
+
+export async function withReadOnlyTransaction<T>(
+  context: TransactionContext,
+  operation: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  return runTransaction(context, true, operation);
+}
+
+async function runTransaction<T>(
+  context: TransactionContext,
+  readOnly: boolean,
+  operation: (client: PoolClient) => Promise<T>,
+): Promise<T> {
   const client = await databasePool().connect();
   let transactionStarted = false;
   try {
     await client.query('BEGIN');
     transactionStarted = true;
+    if (readOnly) await client.query('SET TRANSACTION READ ONLY');
     await setTransactionContext(client, context);
     const result = await operation(client);
     await client.query('COMMIT');

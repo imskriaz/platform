@@ -31,3 +31,11 @@ test('Marketplace search has bounded offset pagination and reports the result ra
   assert.match(source, /<AdminListPagination[\s\S]*label="Marketplace packages"[\s\S]*total=\{total\}/u);
   assert.match(source, /setSearch\(searchInput\.trim\(\)\);\s*setOffset\(0\);/u);
 });
+
+test('Marketplace package types are explicit and Languages has no incompatible add action', () => {
+  assert.match(source, /scopeType === 'platform' && packageType !== 'language'/u);
+  assert.match(source, /role="group" aria-label="Marketplace package type"/u);
+  assert.match(source, /\(\['module', 'theme'\] as const\)\.map/u);
+  assert.match(source, /aria-pressed=\{type === item\}/u);
+  assert.doesNotMatch(source, /setType\(type === 'module' \? 'theme' : 'module'\)/u);
+});

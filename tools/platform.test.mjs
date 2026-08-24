@@ -17,6 +17,7 @@ import {
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
+  requireConstrainedDatabaseEnvelope,
   rotateLog,
   runtimeNodeEnvironment,
   validateRuntimeEnvironment,
@@ -50,6 +51,20 @@ test('resource profile protects small development machines', () => {
   assert.equal(profile.webBundler, 'turbopack');
   assert.equal(profile.webDevelopmentMemoryMB, 768);
   assert.equal(profile.webRuntimeMemoryMB, 384);
+});
+
+test('constrained startup fails closed when PostgreSQL exceeds its resource envelope', () => {
+  assert.throws(
+    () => requireConstrainedDatabaseEnvelope(
+      { name: 'constrained' },
+      { ready: false, detail: 'shared_buffers is 1 GiB' },
+    ),
+    /shared_buffers is 1 GiB/u,
+  );
+  assert.doesNotThrow(() => requireConstrainedDatabaseEnvelope(
+    { name: 'balanced' },
+    { ready: false, detail: 'operator-selected larger profile' },
+  ));
 });
 
 test('Next development uses Turbopack with the constrained development ceiling', () => {

@@ -139,6 +139,7 @@ async function continueBrowserHandoff(
   const requestHeaders: Record<string, string> = {
     host: request.headers.get('host') ?? new URL(site.url).host,
     'Content-Type': 'application/json',
+    Origin: `${scheme}://${request.headers.get('host') ?? new URL(site.url).host}`,
     'X-AlumniCommons-Site-Path': request.nextUrl.pathname,
     'X-Forwarded-Proto': scheme,
   };

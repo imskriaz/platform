@@ -1973,21 +1973,6 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DatabaseTableData'}
-  /admin/platform/database/query:
-    post:
-      operationId: executePlatformDatabaseQuery
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/DatabaseQueryInput'}
-      responses:
-        '200':
-          description: Bounded query result.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/DatabaseQueryResult'}
   /admin/platform/profile-fields:
     get:
       operationId: getPlatformProfileFields
@@ -4833,20 +4818,3 @@ components:
             offset: {type: integer}
             total: {type: integer, format: int64, minimum: 0}
             has_more: {type: boolean}
-    DatabaseQueryInput:
-      type: object
-      additionalProperties: false
-      required: [sql]
-      properties:
-        sql: {type: string, maxLength: 102400}
-    DatabaseQueryResult:
-      type: object
-      required: [columns, rows, row_count, command, duration_ms, truncated, execution_id]
-      properties:
-        columns: {type: array, items: {type: string}}
-        rows: {type: array, items: {type: object, additionalProperties: true}}
-        row_count: {type: integer, format: int64}
-        command: {type: string}
-        duration_ms: {type: integer, format: int64}
-        truncated: {type: boolean}
-        execution_id: {type: string}

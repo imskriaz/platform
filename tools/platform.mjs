@@ -763,6 +763,7 @@ async function start(command = 'start') {
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(env);
+  requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
   applyDatabaseMigrations(env);
   const notificationWorker = startNotificationWorker(state, workerLaunch);
   await waitForNotificationWorker(state, notificationWorker);
@@ -798,6 +799,7 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable, worker
   console.log('Application runtime: Node.js monolith');
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   await startNodeDevelopmentInfrastructure(env, dockerAvailable);
+  requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
   applyDatabaseMigrations(env);
   const notificationWorker = startNotificationWorker(state, workerLaunch);
   await waitForNotificationWorker(state, notificationWorker);
@@ -826,6 +828,7 @@ export function applyNotificationWorkerHealthEnvironment(environment, workerEnvi
 
 async function status() {
   const env = runtimeEnvironment();
+  const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const state = loadState();
   const nodeDevelopment = state.processes.web?.identity?.startsWith('web:dev:') ?? false;
   const notificationWorker = state.processes['notification-worker'];
@@ -845,17 +848,25 @@ async function status() {
       environment: workerHealthEnvironment,
     }),
   );
+  const databaseReady = await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port);
   const checks = nodeDevelopment
     ? [
-        ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port)],
+        ['PostgreSQL', databaseReady],
         ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
         ['Notification worker', notificationWorkerRunning],
       ]
     : [
-        ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port)],
+        ['PostgreSQL', databaseReady],
         ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
         ['Notification worker', notificationWorkerRunning],
       ];
+  if (profile.name === 'constrained') {
+    const envelope = databaseReady
+      ? databaseEnvelopeStatus(env)
+      : { ready: false, detail: 'PostgreSQL is unavailable.' };
+    checks.push(['PostgreSQL resource envelope', envelope.ready]);
+    if (!envelope.ready) console.log(`detail ${envelope.detail}`);
+  }
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
     console.log(`${processMatchesRecord(record) ? 'owned' : 'stale'}  ${name} (pid ${record.pid})`);
@@ -923,6 +934,11 @@ export function databaseEnvelopeStatus(env) {
     ready: false,
     detail: output || (result.error ? result.error.message : `check exited with status ${result.status}`),
   };
+}
+
+export function requireConstrainedDatabaseEnvelope(profile, status) {
+  if (profile.name !== 'constrained' || status.ready) return;
+  throw new Error(`PostgreSQL does not fit the constrained runtime envelope. ${status.detail}`);
 }
 
 export function parseCommand(args) {

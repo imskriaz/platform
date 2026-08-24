@@ -119,31 +119,41 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
       : 16;
     const networkIds = await this.repository.discoverDueNetworks(Math.min(16, limit), this.dueNetworkCursor);
     if (networkIds.length > 0) this.dueNetworkCursor = networkIds.at(-1);
-    const claims: DeliveryClaim[] = [];
     let candidates = [...networkIds];
-    for (let round = 0; round < 2 && claims.length < limit && candidates.length > 0; round += 1) {
-      const nextRound: string[] = [];
-      for (let index = 0; index < candidates.length && claims.length < limit; index += 1) {
-        const remainingNetworks = candidates.length - index;
-        const share = Math.ceil((limit - claims.length) / remainingNetworks);
-        const networkClaims = await this.repository.claimDue(candidates[index]!, share);
-        claims.push(...networkClaims);
-        if (networkClaims.length === share) nextRound.push(candidates[index]!);
-      }
-      candidates = nextRound;
-    }
+    let summary: OutboxBatchResult = {
+      processed: 0, sent: 0, terminalFailures: 0, retryableFailures: 0,
+    };
     const cleanupNetworks = await this.repository.discoverCleanupNetworks(4, this.cleanupNetworkCursor);
     if (cleanupNetworks.length > 0) this.cleanupNetworkCursor = cleanupNetworks.at(-1);
     for (const networkId of cleanupNetworks) {
       await this.repository.cleanupTerminal(networkId, Math.max(16, limit));
     }
-    const outcomes = await mapConcurrent(claims, DELIVERY_CONCURRENCY, (claim) => this.processClaim(claim));
-    return outcomes.reduce<OutboxBatchResult>((summary, outcome) => ({
-      processed: summary.processed + 1,
-      sent: summary.sent + (outcome === 'sent' ? 1 : 0),
-      terminalFailures: summary.terminalFailures + (outcome === 'terminal' ? 1 : 0),
-      retryableFailures: summary.retryableFailures + (outcome === 'retryable' ? 1 : 0),
-    }), { processed: 0, sent: 0, terminalFailures: 0, retryableFailures: 0 });
+    while (summary.processed < limit && candidates.length > 0) {
+      const waveLimit = Math.min(DELIVERY_CONCURRENCY, limit - summary.processed);
+      const claims: DeliveryClaim[] = [];
+      const nextRound: string[] = [];
+      for (let index = 0; index < candidates.length && claims.length < waveLimit; index += 1) {
+        const remainingNetworks = candidates.length - index;
+        const share = Math.ceil((waveLimit - claims.length) / remainingNetworks);
+        const networkClaims = await this.repository.claimDue(candidates[index]!, share);
+        claims.push(...networkClaims);
+        if (networkClaims.length === share) nextRound.push(candidates[index]!);
+      }
+      candidates = nextRound;
+      if (claims.length === 0) break;
+      const outcomes = await mapConcurrent(
+        claims,
+        DELIVERY_CONCURRENCY,
+        (claim) => this.processClaim(claim),
+      );
+      summary = outcomes.reduce<OutboxBatchResult>((current, outcome) => ({
+        processed: current.processed + 1,
+        sent: current.sent + (outcome === 'sent' ? 1 : 0),
+        terminalFailures: current.terminalFailures + (outcome === 'terminal' ? 1 : 0),
+        retryableFailures: current.retryableFailures + (outcome === 'retryable' ? 1 : 0),
+      }), summary);
+    }
+    return summary;
   }
 
   private async processClaim(claim: DeliveryClaim): Promise<'sent' | 'terminal' | 'retryable'> {

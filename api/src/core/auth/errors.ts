@@ -4,6 +4,7 @@ const authenticationErrorCodes = [
   'otp_request_throttled',
   'otp_request_limited',
   'otp_delivery_unavailable',
+  'authentication_busy',
   'invalid_browser_flow',
   'browser_authentication_required',
   'browser_access_denied',
@@ -40,6 +41,10 @@ export class OtpRequestLimitedError extends AuthenticationError {
 
 export class OtpDeliveryUnavailableError extends AuthenticationError {
   constructor(message = '') { super('otp_delivery_unavailable', message); }
+}
+
+export class AuthenticationBusyError extends AuthenticationError {
+  constructor(message = '') { super('authentication_busy', message); }
 }
 
 export class InvalidBrowserFlowError extends AuthenticationError {

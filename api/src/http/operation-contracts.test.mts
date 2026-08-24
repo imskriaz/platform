@@ -15,3 +15,14 @@ test('keeps managed connection routes generic and parameterized', () => {
     'getPlatformManagedChannelConnection',
   );
 });
+
+test('does not expose an arbitrary Platform database query operation', () => {
+  assert.equal(
+    matchImplementedOperation('POST', ['admin', 'platform', 'database', 'query']),
+    undefined,
+  );
+  assert.equal(
+    matchImplementedOperation('GET', ['admin', 'platform', 'database', 'tables', 'users'])?.contract.operationId,
+    'getPlatformDatabaseTable',
+  );
+});

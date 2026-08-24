@@ -1320,22 +1320,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/platform/database/query": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["executePlatformDatabaseQuery"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/platform/profile-fields": {
         parameters: {
             query?: never;
@@ -3555,22 +3539,6 @@ export interface components {
                 total: number;
                 has_more: boolean;
             };
-        };
-        DatabaseQueryInput: {
-            sql: string;
-        };
-        DatabaseQueryResult: {
-            columns: string[];
-            rows: {
-                [key: string]: unknown;
-            }[];
-            /** Format: int64 */
-            row_count: number;
-            command: string;
-            /** Format: int64 */
-            duration_ms: number;
-            truncated: boolean;
-            execution_id: string;
         };
     };
     responses: {
@@ -6567,30 +6535,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatabaseTableData"];
-                };
-            };
-        };
-    };
-    executePlatformDatabaseQuery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabaseQueryInput"];
-            };
-        };
-        responses: {
-            /** @description Bounded query result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatabaseQueryResult"];
                 };
             };
         };

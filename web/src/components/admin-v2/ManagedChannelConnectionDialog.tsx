@@ -71,6 +71,8 @@ export function ManagedChannelConnectionDialog({
   packagesHref: string;
 }) {
   const initialKind = provider?.artifact_kinds[0] ?? 'qr';
+  const providerKey = provider?.provider_key ?? '';
+  const artifactKindsKey = provider?.artifact_kinds.join(',') ?? '';
   const [method, setMethod] = useState<PairingArtifactKind>(initialKind);
   const [phone, setPhone] = useState('');
   const [localError, setLocalError] = useState('');
@@ -79,11 +81,11 @@ export function ManagedChannelConnectionDialog({
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const pending = startPending || disconnectPending;
+  const methodSupported = provider?.artifact_kinds.includes(method) ?? false;
   const exactConnection = ownsManagedConnection(area, connection);
   const inheritedConnected = area === 'network' && connection?.status === 'connected' && !exactConnection;
 
   useEffect(() => {
-    if (open) return;
     setMethod(initialKind);
     setPhone('');
     setLocalError('');
@@ -91,7 +93,7 @@ export function ManagedChannelConnectionDialog({
     setAttemptEnd(null);
     setConfirmDisconnect(false);
     setCopyStatus('');
-  }, [initialKind, open]);
+  }, [artifactKindsKey, initialKind, open, providerKey]);
 
   useEffect(() => {
     if (!artifact) return;
@@ -124,6 +126,10 @@ export function ManagedChannelConnectionDialog({
     if (!channel || !provider) return;
     setLocalError('');
     setCopyStatus('');
+    if (!provider.artifact_kinds.includes(method)) {
+      setLocalError('Choose one of the linking methods available for this provider.');
+      return;
+    }
     const normalizedPhone = phone.replace(/[\s()-]/g, '');
     if (method === 'pairing_code' && !/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setLocalError('Enter a complete phone number with country code, such as +8801712345678.');
@@ -258,11 +264,11 @@ export function ManagedChannelConnectionDialog({
               {connection?.available && connection.status === 'connected' && exactConnection ? (
                 <Button type="button" variant="destructive" disabled={pending} onClick={() => setConfirmDisconnect(true)}>Disconnect</Button>
               ) : connection?.available && inheritedConnected && !artifactMatches ? (
-                <Button type="button" disabled={pending || !channel} onClick={startPairing}>
+                <Button type="button" disabled={pending || !channel || !methodSupported} onClick={startPairing}>
                   {startPending ? 'Preparing…' : method === 'qr' ? 'Show Network QR code' : 'Get Network pairing code'}
                 </Button>
               ) : connection?.available && !artifactMatches && canStartPairing(connection.status) ? (
-                <Button type="button" disabled={pending || !channel} onClick={startPairing}>
+                <Button type="button" disabled={pending || !channel || !methodSupported} onClick={startPairing}>
                   {startPending ? 'Preparing…' : method === 'qr' ? 'Show QR code' : 'Get pairing code'}
                 </Button>
               ) : null}

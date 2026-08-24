@@ -27,6 +27,7 @@ test('registers the complete compiled core capability contract', () => {
     ],
   );
   assert.deepEqual(registry.capability('core.settings')?.scopes, ['platform', 'network', 'site']);
+  assert.deepEqual(registry.capability('core.database')?.actions.map((action) => action.key), ['view']);
   assert.equal(registry.defaultAllowed('user', 'core.directory', 'view'), true);
   assert.equal(registry.defaultAllowed('guest', 'core.directory', 'view'), false);
   assert.deepEqual(registry.roleLineage('platform_admin'), [

@@ -170,6 +170,13 @@ export function AdminShell({
     }
   };
 
+  const toggleToolbarMenu = (menu: ToolbarMenu) => {
+    cancelToolbarClose();
+    setToolbarMenu((current) => current === menu ? null : menu);
+    if (menu === 'networks') setNetworksMenuOpened(true);
+    setActiveNetworkID(null);
+  };
+
   const closeToolbarMenu = () => {
     cancelToolbarClose();
     setToolbarMenu(null);
@@ -184,7 +191,9 @@ export function AdminShell({
   const toolbarMenuEvents = (menu: ToolbarMenu) => ({
     onMouseEnter: () => openToolbarMenu(menu),
     onMouseLeave: scheduleToolbarClose,
-    onFocusCapture: () => openToolbarMenu(menu),
+    onFocusCapture: (event: React.FocusEvent<HTMLElement>) => {
+      if ((event.target as HTMLElement).matches(':focus-visible')) openToolbarMenu(menu);
+    },
     onBlurCapture: (event: React.FocusEvent<HTMLElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
         scheduleToolbarClose();
@@ -443,7 +452,7 @@ export function AdminShell({
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'networks'}
             className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
-            onClick={() => openToolbarMenu('networks')}
+            onClick={() => toggleToolbarMenu('networks')}
           >
             <Network size={16} aria-hidden="true" />
             <span className="hidden sm:inline">My Networks</span>
@@ -559,7 +568,7 @@ export function AdminShell({
           )}
         </div>
         <Link
-          href="/content"
+          href="/admin/posts/new"
           className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:h-8 sm:px-3"
         >
           <Plus size={16} aria-hidden="true" />
@@ -569,17 +578,17 @@ export function AdminShell({
           <button
             type="button"
             aria-label="Search administration"
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
             aria-expanded={toolbarMenu === 'search'}
             className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
-            onClick={() => openToolbarMenu('search')}
+            onClick={() => toggleToolbarMenu('search')}
           >
             <Search size={16} aria-hidden="true" />
             <span className="hidden md:inline">Search</span>
             <kbd className="hidden font-sans text-[11px] text-[#a7aaad] lg:inline">Ctrl+K</kbd>
           </button>
           {toolbarMenu === 'search' && (
-            <div role="menu" aria-label="Search administration" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] p-2 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
+            <div role="dialog" aria-label="Search administration" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] p-2 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
               <label className="sr-only" htmlFor="admin-toolbar-search">Search administration</label>
               <div className="relative">
                 <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#646970]" aria-hidden="true" />
@@ -597,7 +606,6 @@ export function AdminShell({
                 {searchDestinations.length > 0 ? searchDestinations.map((item) => (
                   <Link
                     key={item.href}
-                    role="menuitem"
                     href={item.href}
                     className="flex h-8 items-center px-2 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
                     onClick={closeToolbarMenu}
@@ -630,7 +638,7 @@ export function AdminShell({
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'account'}
             className="flex h-11 items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
-            onClick={() => openToolbarMenu('account')}
+            onClick={() => toggleToolbarMenu('account')}
           >
             <span className="hidden max-w-44 truncate sm:inline">
               Howdy, <strong>{environment.user.display_name}</strong>

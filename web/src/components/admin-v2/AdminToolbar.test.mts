@@ -15,7 +15,7 @@ test('keeps the requested WordPress toolbar order without a separate My Sites it
   const toolbar = source.slice(source.indexOf('<header ref={toolbarRef}'), source.indexOf('</header>'));
   const identity = toolbar.indexOf('href={siteHref(surfaceHref)}');
   const networks = toolbar.indexOf('aria-label="My Networks"');
-  const create = toolbar.indexOf('href="/content"');
+  const create = toolbar.indexOf('href="/admin/posts/new"');
   const search = toolbar.indexOf('aria-label="Search administration"');
   const notifications = toolbar.indexOf('<NotificationCenter');
   const account = toolbar.indexOf('aria-label="Account"');
@@ -34,11 +34,15 @@ test('opens toolbar menus for mouse and keyboard users with touch click fallback
 
   assert.match(source, /onMouseEnter:/);
   assert.match(source, /onFocusCapture:/);
-  assert.match(source, /onClick=\{\(\) => openToolbarMenu\('networks'\)\}/);
-  assert.doesNotMatch(source, /onClick=\{\(\) => toolbarMenu === '(?:networks|search|account)'/);
+  assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('networks'\)\}/);
+  assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('search'\)\}/);
+  assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('account'\)\}/);
+  assert.match(source, /setToolbarMenu\(\(current\) => current === menu \? null : menu\)/);
   assert.match(source, /onClick=\{\(\) => setActiveNetworkID\(active \? null : network\.id\)\}/);
   assert.match(source, /event\.key !== 'Escape'/);
   assert.match(source, /aria-haspopup="menu"/);
+  assert.match(source, /aria-haspopup="dialog"/);
+  assert.match(source, /role="dialog" aria-label="Search administration"/);
 });
 
 test('keeps the Network cascade scoped to Sites and authorized administration links', async () => {

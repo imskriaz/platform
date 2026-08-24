@@ -135,7 +135,7 @@ test('routes authenticated published Forms and keeps idempotency outside the JSO
     'submitForm',
     new Request('http://site.localhost/forms/registration/submissions', {
       method: 'POST',
-      headers: { 'Idempotency-Key': '550e8400-e29b-41d4-a716-446655440000' },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': '550e8400-e29b-41d4-a716-446655440000' },
       body: JSON.stringify({
         revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         answers: [{ field_key: 'name', value: 'Member' }],
@@ -154,6 +154,7 @@ test('routes strict notification state changes for the authenticated recipient',
     'updateNotificationState',
     new Request('http://site.localhost/notifications/18/state', {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'read', revision: '2026-08-21T00:00:00.000Z' }),
     }),
     tenant,
@@ -167,6 +168,7 @@ test('routes strict notification state changes for the authenticated recipient',
     'markAllNotificationsRead',
     new Request('http://site.localhost/notifications/read-all', {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ through_id: '0' }),
     }),
     tenant,

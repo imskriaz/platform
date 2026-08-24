@@ -225,7 +225,6 @@ export const getAdminPackageOperation = Object.freeze({ operationId: 'getAdminPa
 export const updateAdminPackageStateOperation = Object.freeze({ operationId: 'updateAdminPackageState', method: 'PUT', path: '/admin/packages/{packageKey}/state' } satisfies OperationContract);
 export const getPlatformDatabaseReportOperation = Object.freeze({ operationId: 'getPlatformDatabaseReport', method: 'GET', path: '/admin/platform/database' } satisfies OperationContract);
 export const getPlatformDatabaseTableOperation = Object.freeze({ operationId: 'getPlatformDatabaseTable', method: 'GET', path: '/admin/platform/database/tables/{table}' } satisfies OperationContract);
-export const executePlatformDatabaseQueryOperation = Object.freeze({ operationId: 'executePlatformDatabaseQuery', method: 'POST', path: '/admin/platform/database/query' } satisfies OperationContract);
 export const listPlatformUsersOperation = Object.freeze({ operationId: 'listPlatformUsers', method: 'GET', path: '/admin/platform/users' } satisfies OperationContract);
 export const listPlatformUserRoleOptionsOperation = Object.freeze({ operationId: 'listPlatformUserRoleOptions', method: 'GET', path: '/admin/platform/users/role-options' } satisfies OperationContract);
 export const getPlatformUserOperation = Object.freeze({ operationId: 'getPlatformUser', method: 'GET', path: '/admin/platform/users/{userId}' } satisfies OperationContract);
@@ -363,7 +362,6 @@ export const implementedOperationContracts = Object.freeze([
   updateAdminPackageStateOperation,
   getPlatformDatabaseReportOperation,
   getPlatformDatabaseTableOperation,
-  executePlatformDatabaseQueryOperation,
   listPlatformUsersOperation,
   listPlatformUserRoleOptionsOperation,
   getPlatformUserOperation,

@@ -152,7 +152,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
       title={`${scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'} Packages`}
       description={`Manage packages available to ${scopeLabel}.`}
       help={`${help} Technical package details are available from each row.`}
-      action={scopeType === 'platform' ? (
+      action={scopeType === 'platform' && packageType !== 'language' ? (
         <Button type="button" size="sm" onClick={() => setMarketplaceOpen(true)}>
           <Download size={15} aria-hidden="true" /> Add package
         </Button>
@@ -443,17 +443,23 @@ function PackageMarketplaceDialog({
                       }}
                     />
                   </label>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setType(type === 'module' ? 'theme' : 'module');
-                        setOffset(0);
-                      }}
-                    >
-                      {type === 'module' ? 'Modules' : 'Themes'}
-                    </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <div className="inline-flex rounded-[2px] border border-[var(--border-strong)] bg-white p-0.5" role="group" aria-label="Marketplace package type">
+                      {(['module', 'theme'] as const).map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-pressed={type === item}
+                          className={`min-h-9 rounded-[2px] px-3 text-sm font-medium ${type === item ? 'bg-[var(--teal-700)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)]'}`}
+                          onClick={() => {
+                            setType(item);
+                            setOffset(0);
+                          }}
+                        >
+                          {item === 'module' ? 'Modules' : 'Themes'}
+                        </button>
+                      ))}
+                    </div>
                     <Button
                       type="button"
                       onClick={() => {

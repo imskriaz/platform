@@ -88,3 +88,63 @@ test('does not trust a forwarded scheme on a browser-facing request URL', async 
   assert.equal(response.status, 200);
   assert.equal(origin, 'http://alumnicommons.localhost:3000');
 });
+
+test('rejects a sibling Origin before cookie-authenticated mutation dispatch', async () => {
+  let authenticationCalls = 0;
+  const response = await routeApiRequest(
+    new Request('http://127.0.0.1/api/v1/auth/logout', {
+      method: 'POST',
+      headers: {
+        host: 'alumnicommons.localhost:3000',
+        cookie: 'alumnicommons_session=session-token',
+        origin: 'http://sibling.alumnicommons.localhost:3000',
+      },
+    }),
+    ['auth', 'logout'],
+    {
+      resolveTenant: async () => tenant,
+      authentication: {
+        logout: async () => { authenticationCalls += 1; },
+      } as never,
+    },
+  );
+
+  assert.equal(response.status, 403);
+  assert.equal(authenticationCalls, 0);
+  assert.equal((await response.json()).error.code, 'request_origin_invalid');
+});
+
+test('accepts same-origin cookie mutations and Origin-less Bearer mutations', async () => {
+  let authenticationCalls = 0;
+  const authentication = {
+    logout: async () => { authenticationCalls += 1; },
+  } as never;
+  const resolveTenant = async () => tenant;
+  const sameOrigin = await routeApiRequest(
+    new Request('http://127.0.0.1/api/v1/auth/logout', {
+      method: 'POST',
+      headers: {
+        host: 'alumnicommons.localhost:3000',
+        cookie: 'alumnicommons_session=session-token',
+        origin: tenant.origin,
+      },
+    }),
+    ['auth', 'logout'],
+    { resolveTenant, authentication },
+  );
+  const bearer = await routeApiRequest(
+    new Request('http://127.0.0.1/api/v1/auth/logout', {
+      method: 'POST',
+      headers: {
+        host: 'alumnicommons.localhost:3000',
+        authorization: 'Bearer mobile-session-token',
+      },
+    }),
+    ['auth', 'logout'],
+    { resolveTenant, authentication },
+  );
+
+  assert.equal(sameOrigin.status, 204);
+  assert.equal(bearer.status, 204);
+  assert.equal(authenticationCalls, 2);
+});

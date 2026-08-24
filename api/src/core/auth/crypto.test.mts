@@ -6,6 +6,8 @@ import {
   hashOtp,
   hashesMatch,
   hashPassword,
+  PasswordKdfAdmission,
+  PasswordKdfBusyError,
   validOpaqueValue,
   verifyPassword,
 } from './crypto.ts';
@@ -62,4 +64,25 @@ test('rejects malformed and unsupported password hashes', async () => {
   ]) {
     assert.equal(await verifyPassword('Welcome123!', encoded), false);
   }
+});
+
+test('bounds active and queued password KDF work', async () => {
+  const admission = new PasswordKdfAdmission(1, 1);
+  let releaseActive: (() => void) | undefined;
+  let started = 0;
+  const activeGate = new Promise<void>((resolve) => { releaseActive = resolve; });
+  const first = admission.run(async () => {
+    started += 1;
+    await activeGate;
+  });
+  const second = admission.run(async () => { started += 1; });
+
+  await assert.rejects(
+    admission.run(async () => undefined),
+    PasswordKdfBusyError,
+  );
+  assert.equal(started, 1);
+  releaseActive?.();
+  await Promise.all([first, second]);
+  assert.equal(started, 2);
 });

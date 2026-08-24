@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { MarketplaceArtifactStore, MarketplaceInstallCandidate } from '@alumnicommons/marketplace-client';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
-import { MarketplaceClientService } from './runtime.ts';
+import { MarketplaceClientIntegrityError, MarketplaceClientService, MarketplaceClientUnavailableError } from './runtime.ts';
 
 test('requires a public Marketplace URL without an exposed listener port', () => {
   assert.throws(
@@ -15,8 +15,10 @@ test('requires a public Marketplace URL without an exposed listener port', () =>
 
 test('searches only the configured public Marketplace origin', async () => {
   const requests: string[] = [];
-  const fetchImplementation = (async (input: URL | RequestInfo) => {
+  const redirects: Array<RequestRedirect | undefined> = [];
+  const fetchImplementation = (async (input: URL | RequestInfo, init?: RequestInit) => {
     requests.push(String(input));
+    redirects.push(init?.redirect);
     return Response.json({ items: [], page: { limit: 20, offset: 0, total: 0 } });
   }) as typeof fetch;
   const service = new MarketplaceClientService(
@@ -30,6 +32,29 @@ test('searches only the configured public Marketplace origin', async () => {
   assert.deepEqual(requests, [
     'https://market.alumnicommons.com/api/v1/marketplace?type=module&search=directory&limit=20&offset=0',
   ]);
+  assert.deepEqual(redirects, ['error']);
+});
+
+test('bounds Marketplace JSON responses when the server omits Content-Length', async () => {
+  const halfMegabyte = new Uint8Array(512 * 1024);
+  let pulls = 0;
+  let cancelled = false;
+  const fetchImplementation = (async () => new Response(new ReadableStream({
+    pull(controller) {
+      pulls += 1;
+      controller.enqueue(halfMegabyte);
+    },
+    cancel() { cancelled = true; },
+  }))) as typeof fetch;
+  const service = new MarketplaceClientService(
+    { MARKETPLACE_URL: 'https://market.alumnicommons.com' },
+    unusedArtifacts(),
+    fetchImplementation,
+  );
+
+  await assert.rejects(service.search({ limit: 20, offset: 0 }), MarketplaceClientUnavailableError);
+  assert.ok(pulls >= 3 && pulls <= 4, `expected a bounded stream read, received ${pulls} chunks`);
+  assert.equal(cancelled, true);
 });
 
 test('verifies and stages one exact approved release locally', async () => {
@@ -107,6 +132,54 @@ test('verifies and stages one exact approved release locally', async () => {
     status: 'staged',
     restart_required: true,
   });
+});
+
+test('stops an oversized Marketplace download without trusting Content-Length', async () => {
+  const megabyte = new Uint8Array(1024 * 1024);
+  let pulls = 0;
+  let cancelled = false;
+  const fetchImplementation = (async (input: URL | RequestInfo) => {
+    if (!String(input).endsWith('/download')) {
+      return Response.json({
+        release_id: '42',
+        package_id: '7',
+        package_key: 'community-directory',
+        package_type: 'module',
+        version: '1.2.3',
+        artifact_sha256: 'a'.repeat(64),
+        manifest: {
+          key: 'community-directory',
+          type: 'module',
+          name: 'Community Directory',
+          summary: 'A directory module.',
+          version: '1.2.3',
+          hostApi: 1,
+          allowedScopes: ['network'],
+          dependencies: [],
+          serverEntry: 'server.mjs',
+        },
+      });
+    }
+    return new Response(new ReadableStream({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(megabyte);
+      },
+      cancel() { cancelled = true; },
+    }));
+  }) as typeof fetch;
+  const service = new MarketplaceClientService(
+    { MARKETPLACE_URL: 'https://market.alumnicommons.com' },
+    unusedArtifacts(),
+    fetchImplementation,
+  );
+
+  await assert.rejects(
+    service.install('9', 'community-directory', '42'),
+    MarketplaceClientIntegrityError,
+  );
+  assert.ok(pulls >= 51 && pulls <= 52, `expected a bounded stream read, received ${pulls} chunks`);
+  assert.equal(cancelled, true);
 });
 
 function unusedArtifacts(): MarketplaceArtifactStore {

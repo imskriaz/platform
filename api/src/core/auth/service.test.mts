@@ -65,3 +65,36 @@ test('queues delivery only for a known user while returning the same public resp
   ]);
   assert.deepEqual(Object.keys(knownResponse), Object.keys(unknownResponse));
 });
+
+test('uses a unique delivery command identity independent of the six-digit OTP value', async () => {
+  const idempotencyKeys: string[] = [];
+  const repository = {
+    userByIdentity: async () => ({
+      id: '101', email: 'member@example.com', phone: null, display_name: 'Member',
+      platform_admin: false, network_member: true, network_role: 'member', site_role: null,
+    }),
+    storeOtp: async () => 'stored' as const,
+    invalidateLoginOtp: async () => undefined,
+  } as unknown as AuthenticationRepository;
+  const service = new AuthenticationService(repository, {
+    NODE_ENV: 'production', AUTH_OTP_DEV_ECHO: 'false', AUTH_OTP_PEPPER: 'x'.repeat(32),
+  }, undefined, () => ({
+    available: async () => true,
+    sendNotification: async (_tenant, input) => {
+      idempotencyKeys.push(input.idempotencyKey);
+      return { notificationId: String(idempotencyKeys.length), status: 'sent', deduplicated: false };
+    },
+    processOutboxBatch: async () => ({ processed: 0, sent: 0, terminalFailures: 0, retryableFailures: 0 }),
+  }), async (_context, operation) => operation({} as never));
+  const tenant = {
+    network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
+    url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site' as const,
+    surface: 'website' as const, access_mode: 'public' as const,
+  };
+
+  await service.requestOtp(tenant, { identity_type: 'email', identity: 'member@example.com' });
+  await service.requestOtp(tenant, { identity_type: 'email', identity: 'member@example.com' });
+
+  assert.equal(new Set(idempotencyKeys).size, 2);
+  assert.ok(idempotencyKeys.every((key) => /^auth\.login-otp\.[0-9a-f]{32}$/u.test(key)));
+});

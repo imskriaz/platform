@@ -14,6 +14,11 @@ import {
   type MarketplacePackage,
 } from './index.ts';
 import { marketDatabasePool, withMarketTransaction } from './database.ts';
+import {
+  FileMarketplaceDownloadStore,
+  MarketplaceDownloadGate,
+  pipeMarketplaceDownload,
+} from './download.ts';
 import { publicMarketplaceDetailSlug } from './routing.ts';
 import { renderMarketplaceDirectory, renderMarketplacePackage } from './views.ts';
 import { extractMarketplaceUpload, MarketplaceUploadGate, MAX_MARKETPLACE_UPLOAD_BYTES } from './upload.ts';
@@ -23,6 +28,7 @@ const port = integer(process.env.MARKETPLACE_PORT ?? '3010', 1, 65_535, 'MARKETP
 const marketplaceURL = configuredMarketplaceURL();
 const platformURL = configuredPlatformURL();
 const artifacts = new FileMarketplaceArtifactStore();
+const downloads = new FileMarketplaceDownloadStore();
 const eligibility = new PostgreSQLMarketplaceSubmitterEligibility(undefined, withMarketTransaction);
 const service = new MarketplaceService(
   new PostgreSQLMarketplaceRepository(withMarketTransaction),
@@ -33,6 +39,7 @@ const service = new MarketplaceService(
   },
 );
 const uploadGate = new MarketplaceUploadGate(2);
+const downloadGate = new MarketplaceDownloadGate();
 
 const server = createServer(async (request, response) => {
   try {
@@ -74,17 +81,14 @@ async function api(request: IncomingMessage, response: ServerResponse, url: URL)
     if (request.method === 'GET' && exactRelease) return sendJSON(response, 200, await service.publicRelease(exactRelease[1] ?? '', exactRelease[2] ?? ''));
     const exactDownload = /^\/api\/v1\/marketplace\/([a-z][a-z0-9-]*)\/releases\/([1-9][0-9]*)\/download$/u.exec(url.pathname);
     if (request.method === 'GET' && exactDownload) {
-      const file = await service.publicReleaseDownload(exactDownload[1] ?? '', exactDownload[2] ?? '');
-      response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${file.filename}"`, 'X-Content-Type-Options': 'nosniff' });
-      response.end(file.content);
-      return;
+      return publicArtifactDownload(response, () => service.publicReleaseDownload(
+        exactDownload[1] ?? '',
+        exactDownload[2] ?? '',
+      ));
     }
     const download = /^\/api\/v1\/marketplace\/([a-z][a-z0-9-]*)\/download$/u.exec(url.pathname);
     if (request.method === 'GET' && download) {
-      const file = await service.publicDownload(download[1] ?? '');
-      response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${file.filename}"`, 'X-Content-Type-Options': 'nosniff' });
-      response.end(file.content);
-      return;
+      return publicArtifactDownload(response, () => service.publicDownload(download[1] ?? ''));
     }
     const tenant = await marketTenant();
     const actor = await authenticatedActor(request, tenant);
@@ -110,6 +114,10 @@ async function api(request: IncomingMessage, response: ServerResponse, url: URL)
     if (request.method === 'PUT' && review) return sendJSON(response, 200, await service.review(actor, review[1] ?? '', await jsonBody(request)));
     sendJSON(response, 404, { error: { code: 'not_found', message: 'The requested Marketplace resource was not found.' } });
   } catch (error) {
+    if (response.headersSent) {
+      response.destroy(error instanceof Error ? error : undefined);
+      return;
+    }
     if (error instanceof AuthenticationError) return sendJSON(response, 401, { error: { code: 'authentication_required', message: 'Sign in to continue.' } });
     if (error instanceof InvalidMarketplaceInputError || error instanceof SyntaxError) return sendJSON(response, 400, { error: { code: 'invalid_marketplace_request', message: 'Check the package details and try again.' } });
     if (error instanceof MarketplaceForbiddenError) return sendJSON(response, 403, { error: { code: 'capability_required', message: 'You do not have access to this Marketplace action.' } });
@@ -117,6 +125,35 @@ async function api(request: IncomingMessage, response: ServerResponse, url: URL)
     if (error instanceof MarketplaceConflictError) return sendJSON(response, 409, { error: { code: 'marketplace_conflict', message: 'This Marketplace package changed. Refresh and try again.' } });
     if (error instanceof MarketplaceArtifactError) return sendJSON(response, 503, { error: { code: 'marketplace_storage_unavailable', message: 'Package storage is temporarily unavailable.' } });
     throw error;
+  }
+}
+
+async function publicArtifactDownload(
+  response: ServerResponse,
+  resolve: () => Promise<{ filename: string; object_key: string }>,
+): Promise<void> {
+  const releaseSlot = downloadGate.acquire();
+  if (!releaseSlot) {
+    sendJSON(response, 429, {
+      error: {
+        code: 'marketplace_busy',
+        message: 'Package downloads are busy. Try again shortly.',
+      },
+    });
+    return;
+  }
+  try {
+    const file = await resolve();
+    const download = await downloads.open(file.object_key);
+    response.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Length': String(download.size),
+      'Content-Disposition': `attachment; filename="${file.filename}"`,
+      'X-Content-Type-Options': 'nosniff',
+    });
+    await pipeMarketplaceDownload(download, response);
+  } finally {
+    releaseSlot();
   }
 }
 

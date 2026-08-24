@@ -273,6 +273,12 @@ function authenticationError(error: unknown): Response {
   if (errorCode === 'otp_delivery_unavailable') {
     return apiError(503, 'authentication_unavailable', 'Authentication is temporarily unavailable.', authHeaders());
   }
+  if (errorCode === 'authentication_busy') {
+    return apiError(503, 'authentication_unavailable', 'Authentication is temporarily unavailable.', {
+      ...authHeaders(),
+      'Retry-After': '1',
+    });
+  }
   console.error('Authentication operation failed.', error);
   return apiError(503, 'authentication_unavailable', 'Authentication is temporarily unavailable.', authHeaders());
 }

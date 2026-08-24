@@ -63,6 +63,10 @@ test('keeps QR and pairing material ephemeral while providing accessible recover
   assert.match(source, /min-h-11/u);
   assert.match(source, /provider\.admin_notice/u);
   assert.match(source, /independently published community provider/u);
+  assert.match(source, /provider\?\.provider_key \?\? ''/u);
+  assert.match(source, /provider\?\.artifact_kinds\.join\(','\) \?\? ''/u);
+  assert.match(source, /provider\.artifact_kinds\.includes\(method\)/u);
+  assert.match(source, /disabled=\{pending \|\| !channel \|\| !methodSupported\}/u);
 });
 
 test('never disconnects an inherited connection and gives safe failure guidance', async () => {

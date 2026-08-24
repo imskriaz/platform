@@ -16,7 +16,6 @@ import type {
   CreateAdminTermInput,
   UpdateAdminTermInput,
   ReplacePostTermAssignmentInput,
-  DatabaseQueryInput,
   AssignUserRoleInput,
   RegenerateMemberSlugInput,
   UpdatePlatformUserInput,
@@ -97,7 +96,7 @@ type AdminOperation =
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
   | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
-  | 'getPlatformDatabaseReport' | 'getPlatformDatabaseTable' | 'executePlatformDatabaseQuery'
+  | 'getPlatformDatabaseReport' | 'getPlatformDatabaseTable'
   | 'listPlatformUsers' | 'listPlatformUserRoleOptions' | 'getPlatformUser' | 'updatePlatformUser' | 'updatePlatformUserMembership' | 'regeneratePlatformUserMemberSlug' | 'assignPlatformUserNetworkRole' | 'assignPlatformUserSiteRole'
   | 'listNetworkAdminUsers' | 'getNetworkAdminUser' | 'updateNetworkUserMembership' | 'regenerateNetworkUserMemberSlug' | 'assignNetworkUserSiteRole'
   | 'listSiteAdminUsers' | 'getSiteAdminUser' | 'assignSiteAdminUserRole'
@@ -447,10 +446,6 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.databaseReport.read(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }));
       case 'getPlatformDatabaseTable':
         return jsonResponse(await runtime.databaseReport.table(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.table ?? '', integerQuery(readKnownQuery(request, ['limit', 'offset']), 'limit', 100, 1, 500), integerQuery(readKnownQuery(request, ['limit', 'offset']), 'offset', 0, 0, Number.MAX_SAFE_INTEGER)));
-      case 'executePlatformDatabaseQuery': {
-        const input = await readBody<DatabaseQueryInput>(request, ['sql']);
-        return jsonResponse(await runtime.databaseReport.query(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, input.sql));
-      }
       case 'listPlatformUsers':
         return jsonResponse(await runtime.platformUsers.list(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, platformUserQuery(request)));
       case 'listPlatformUserRoleOptions': {

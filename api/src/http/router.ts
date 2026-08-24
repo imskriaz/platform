@@ -15,6 +15,7 @@ import { routeAdminOperation } from './admin-routes.ts';
 import { randomUUID } from 'node:crypto';
 import { routeMarketplaceOperation } from './marketplace-routes.ts';
 import { routeManagedChannelConnectionOperation } from './managed-channel-routes.ts';
+import { requestCookie, SESSION_COOKIE } from '../core/auth/credentials.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -56,6 +57,9 @@ async function routeRequest(
 
   const resolved = await resolveRequestTenant(request, resolvedDependencies.resolveTenant ?? defaultTenantResolver);
   if (resolved instanceof Response) return resolved;
+  if (!validCookieRequestOrigin(request, resolved.tenant)) {
+    return apiError(403, 'request_origin_invalid', 'The request could not be verified.');
+  }
   if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
   if (isMarketplaceOperation(operation.contract.operationId)) {
     const defaultRuntime = await publicRuntime();
@@ -109,6 +113,13 @@ async function routeRequest(
     resolved.secure,
     authentication,
   );
+}
+
+function validCookieRequestOrigin(request: Request, tenant: TenantContext): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())) return true;
+  if (/^Bearer\s+\S+/iu.test(request.headers.get('authorization')?.trim() ?? '')) return true;
+  if (!requestCookie(request, SESSION_COOKIE)) return true;
+  return request.headers.get('origin') === tenant.origin;
 }
 
 function isManagedChannelConnectionOperation(operationId: string): boolean {

@@ -12,6 +12,55 @@ const PASSWORD_KEY_LENGTH = 32;
 const PASSWORD_SCRYPT_N = 16_384;
 const PASSWORD_SCRYPT_R = 8;
 const PASSWORD_SCRYPT_P = 1;
+const PASSWORD_KDF_CONCURRENCY = 2;
+const PASSWORD_KDF_QUEUE_LIMIT = 8;
+
+export class PasswordKdfBusyError extends Error {}
+
+export class PasswordKdfAdmission {
+  private active = 0;
+  private readonly waiting: Array<() => void> = [];
+  private readonly concurrency: number;
+  private readonly queueLimit: number;
+
+  constructor(concurrency: number, queueLimit: number) {
+    if (!Number.isSafeInteger(concurrency) || concurrency < 1
+      || !Number.isSafeInteger(queueLimit) || queueLimit < 0) {
+      throw new Error('Password KDF admission limits are invalid.');
+    }
+    this.concurrency = concurrency;
+    this.queueLimit = queueLimit;
+  }
+
+  async run<T>(operation: () => Promise<T>): Promise<T> {
+    await this.acquire();
+    try {
+      return await operation();
+    } finally {
+      this.release();
+    }
+  }
+
+  private async acquire(): Promise<void> {
+    if (this.active < this.concurrency) {
+      this.active += 1;
+      return;
+    }
+    if (this.waiting.length >= this.queueLimit) throw new PasswordKdfBusyError();
+    await new Promise<void>((resolve) => this.waiting.push(resolve));
+  }
+
+  private release(): void {
+    const next = this.waiting.shift();
+    if (next) next();
+    else this.active -= 1;
+  }
+}
+
+const passwordKdfAdmission = new PasswordKdfAdmission(
+  PASSWORD_KDF_CONCURRENCY,
+  PASSWORD_KDF_QUEUE_LIMIT,
+);
 
 export function generateOtp(): string {
   return randomInt(0, 1_000_000).toString().padStart(6, '0');
@@ -93,15 +142,17 @@ function parsePasswordHash(value: string): {
 }
 
 async function derivePasswordKey(password: string, salt: Buffer, n: number, r: number, p: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password, salt, PASSWORD_KEY_LENGTH, {
-      N: n,
-      r,
-      p,
-      maxmem: 32 * 1024 * 1024,
-    }, (error, result) => {
-      if (error) reject(error);
-      else resolve(Buffer.from(result));
-    });
-  });
+  return passwordKdfAdmission.run(() => (
+    new Promise<Buffer>((resolve, reject) => {
+      scrypt(password, salt, PASSWORD_KEY_LENGTH, {
+        N: n,
+        r,
+        p,
+        maxmem: 32 * 1024 * 1024,
+      }, (error, result) => {
+        if (error) reject(error);
+        else resolve(Buffer.from(result));
+      });
+    })
+  ));
 }

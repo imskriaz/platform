@@ -12,6 +12,7 @@ import { withTransaction, type TransactionContext } from '../../database/pool.ts
 const PACKAGE_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const RELEASE_ID = /^[1-9][0-9]{0,38}$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
+const MAX_MARKETPLACE_JSON_BYTES = 1024 * 1024;
 
 export type MarketplaceSearchQuery = {
   type?: 'module' | 'theme';
@@ -115,21 +116,37 @@ export class MarketplaceClientService {
   async #json<T>(url: URL, timeout: number): Promise<T> {
     const response = await this.#fetch(url, {
       headers: { Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(timeout),
     });
     if (!response.ok) throw new MarketplaceClientUnavailableError();
-    return await response.json() as T;
+    await validateDeclaredLength(response, MAX_MARKETPLACE_JSON_BYTES, () => new MarketplaceClientUnavailableError());
+    const content = await boundedBody(
+      response,
+      MAX_MARKETPLACE_JSON_BYTES,
+      () => new MarketplaceClientUnavailableError(),
+    );
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(content);
+      return JSON.parse(text) as T;
+    } catch {
+      throw new MarketplaceClientUnavailableError();
+    }
   }
 
   async #download(url: URL): Promise<Buffer> {
     const response = await this.#fetch(url, {
       headers: { Accept: 'application/zip' },
+      redirect: 'error',
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) throw new MarketplaceClientUnavailableError();
-    const declaredSize = Number(response.headers.get('content-length') ?? 0);
-    if (declaredSize > MAX_MARKETPLACE_ARTIFACT_BYTES) throw new MarketplaceClientIntegrityError();
-    const content = Buffer.from(await response.arrayBuffer());
+    await validateDeclaredLength(response, MAX_MARKETPLACE_ARTIFACT_BYTES, () => new MarketplaceClientIntegrityError());
+    const content = await boundedBody(
+      response,
+      MAX_MARKETPLACE_ARTIFACT_BYTES,
+      () => new MarketplaceClientIntegrityError(),
+    );
     if (content.length < 4 || content.length > MAX_MARKETPLACE_ARTIFACT_BYTES) throw new MarketplaceClientIntegrityError();
     return content;
   }
@@ -138,6 +155,46 @@ export class MarketplaceClientService {
 export class MarketplaceClientInputError extends Error {}
 export class MarketplaceClientUnavailableError extends Error {}
 export class MarketplaceClientIntegrityError extends Error {}
+
+async function boundedBody(
+  response: Response,
+  maximumBytes: number,
+  invalid: () => Error,
+): Promise<Buffer> {
+  const reader = response.body?.getReader();
+  if (!reader) throw invalid();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      if (!next.value) continue;
+      total += next.value.byteLength;
+      if (total > maximumBytes) {
+        try { await reader.cancel(); } catch { /* The size violation remains authoritative. */ }
+        throw invalid();
+      }
+      chunks.push(next.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, total);
+}
+
+async function validateDeclaredLength(response: Response, maximumBytes: number, invalid: () => Error): Promise<void> {
+  const declaredLength = response.headers.get('content-length');
+  if (declaredLength === null) return;
+  const declaredSize = Number(declaredLength);
+  if (Number.isSafeInteger(declaredSize) && declaredSize >= 0 && declaredSize <= maximumBytes) return;
+  await cancelBody(response);
+  throw invalid();
+}
+
+async function cancelBody(response: Response): Promise<void> {
+  try { await response.body?.cancel(); } catch { /* The invalid length remains authoritative. */ }
+}
 
 function marketplaceURL(raw: string | undefined): URL {
   if (!raw) throw new Error('MARKETPLACE_URL is required.');

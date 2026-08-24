@@ -33,10 +33,12 @@ import {
   hashOtp,
   hashesMatch,
   hashToken,
+  PasswordKdfBusyError,
   validOpaqueValue,
   verifyPassword as verifyPasswordHash,
 } from './crypto.ts';
 import {
+  AuthenticationBusyError,
   InvalidCredentialsError,
   OtpDeliveryUnavailableError,
   OtpRequestLimitedError,
@@ -117,6 +119,7 @@ export class AuthenticationService {
 
     const code = generateOtp();
     const codeHash = hashOtp(code, pepper);
+    const deliveryRequestId = randomBytes(16).toString('hex');
     const deliveryBody = `Your sign-in code is ${code}. It expires in 10 minutes.`;
     let userId: string | undefined;
     await this.runTransaction(
@@ -152,7 +155,7 @@ export class AuthenticationService {
           deliveryMode: 'queued',
           supersedePending: true,
           expiresAt: new Date(Date.now() + OTP_DELIVERY_TTL_MS),
-          idempotencyKey: `auth.login-otp.${codeHash.slice(0, 32)}`,
+          idempotencyKey: `auth.login-otp.${deliveryRequestId}`,
         });
       } catch (error) {
         await this.runTransaction(authenticationContext(tenant), (client) => (
@@ -254,7 +257,13 @@ export class AuthenticationService {
     const result = await this.runTransaction(authenticationContext(tenant), async (client) => {
       const state = await this.repository.passwordState(client, tenant, input.identity_type, identity);
       const passwordHash = state?.passwordHash ?? DUMMY_PASSWORD_HASH;
-      const valid = await verifyPasswordHash(password, passwordHash);
+      let valid: boolean;
+      try {
+        valid = await verifyPasswordHash(password, passwordHash);
+      } catch (error) {
+        if (error instanceof PasswordKdfBusyError) throw new AuthenticationBusyError();
+        throw error;
+      }
       if (!state) return { authenticated: false as const };
       if (state.lockedUntil && state.lockedUntil.getTime() > Date.now()) {
         return { authenticated: false as const };

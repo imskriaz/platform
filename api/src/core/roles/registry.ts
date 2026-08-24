@@ -157,7 +157,7 @@ export function coreRoleCapabilityContribution(): RoleCapabilityContribution {
       capability('core.networks', 'core.system', 'Networks', 'Manage Networks across the Platform.', ['platform'], actions('view', 'create', 'edit', 'delete')),
       capability('core.network-subscriptions', 'core.system', 'Network subscriptions', 'Manage organization plans and Network subscription lifecycle.', ['platform', 'network'], actions('view', 'manage')),
       capability('core.packages', 'core.system', 'Packages', 'Manage modules, themes, and languages for the current scope.', everyScope, actions('view', 'manage')),
-      capability('core.database', 'core.system', 'Database', 'Inspect and manage Platform data.', ['platform'], actions('view', 'query')),
+      capability('core.database', 'core.system', 'Database', 'Inspect Platform database diagnostics.', ['platform'], actions('view')),
     ],
   };
 }
