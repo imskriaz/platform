@@ -30,13 +30,13 @@ test('combines matching audience rules using the most restrictive access', () =>
     label: 'Private note',
     visibility: [
       { audience: 'role', values: ['member'], access: 'read_only' },
-      { audience: 'membership', values: ['blocked'], access: 'hidden' },
+      { audience: 'user_membership', values: ['premium'], access: 'hidden' },
     ],
   });
 
   const state = resolveEffectiveFieldState(field, { private_note: 'secret' }, {
     roles: ['member'],
-    memberships: ['blocked'],
+    user_memberships: ['premium'],
   });
   assert.equal(state.access, 'hidden');
   assert.equal(state.visible, false);

@@ -129,8 +129,6 @@ function effectiveState(
 ): 'enabled' | 'disabled' {
   const scopes: Array<{ type: LanguageScope; networkId: string | null; siteId: string | null }> = [
     { type: 'site', networkId: tenant.network_id, siteId: tenant.site_id },
-    { type: 'network', networkId: tenant.network_id, siteId: null },
-    { type: 'platform', networkId: null, siteId: null },
   ];
   for (const scope of scopes) {
     if (!manifest.allowedScopes.includes(scope.type)) continue;
@@ -143,7 +141,22 @@ function effectiveState(
     if (row.packageType !== 'language') return 'disabled';
     return row.status === 'enabled' ? 'enabled' : 'disabled';
   }
+  if (manifest.allowedScopes.includes('network')) {
+    const networkRow = [...lifecycleByScope.values()]
+      .filter((row) => row.packageKey === manifest.key && row.networkId !== null && row.siteId === null)
+      .sort((left, right) => networkRank(right, tenant.network_id) - networkRank(left, tenant.network_id))[0];
+    if (networkRow) return networkRow.packageType === 'language' && networkRow.status === 'enabled' ? 'enabled' : 'disabled';
+  }
+  if (manifest.allowedScopes.includes('platform')) {
+    const platformRow = lifecycleByScope.get(lifecycleKey(manifest.key, null, null));
+    if (platformRow) return platformRow.packageType === 'language' && platformRow.status === 'enabled' ? 'enabled' : 'disabled';
+  }
   return 'disabled';
+}
+
+function networkRank(row: LanguageLifecycleRow, currentNetworkId: string): number {
+  if (row.networkDepth !== undefined) return row.networkDepth;
+  return row.networkId === currentNetworkId ? Number.MAX_SAFE_INTEGER : -1;
 }
 
 function indexLifecycle(

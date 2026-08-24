@@ -2,10 +2,11 @@
 
 import { useApiInfo, useAuthSession, useLogout } from '@alumnicommons/api-client';
 import { SiteFormThemeProvider, ThemeRegion } from '@alumnicommons/ui';
-import { SiteLink as Link } from '@/components/SitePathProvider';
+import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { useSiteTheme } from '@/themes/useSiteTheme';
 import { siteExtensionRegistry } from '@/extensions/registry';
+import { usePathname } from 'next/navigation';
 
 type PublicPath = '/' | '/content' | '/directory' | '/notifications';
 
@@ -65,6 +66,8 @@ export function PublicPageChrome({
   const session = useAuthSession();
   const logout = useLogout();
   const theme = useSiteTheme();
+  const pathname = usePathname() ?? '/';
+  const siteHref = useSiteHref();
   const user = session.data?.authenticated ? session.data.user : undefined;
 
   return (
@@ -73,7 +76,8 @@ export function PublicPageChrome({
       {info.data && (
         <ThemeRegion
           context={{
-            path: window.location.pathname,
+            path: pathname,
+            siteHref,
             site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
             surface: 'public',
           }}
@@ -95,7 +99,8 @@ export function PublicPageChrome({
       {info.data && (
         <ThemeRegion
           context={{
-            path: window.location.pathname,
+            path: pathname,
+            siteHref,
             site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
             surface: 'public',
           }}
@@ -107,7 +112,8 @@ export function PublicPageChrome({
       {info.data && (
         <ThemeRegion
           context={{
-            path: window.location.pathname,
+            path: pathname,
+            siteHref,
             site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
             surface: 'public',
           }}
@@ -133,7 +139,8 @@ export function PublicPageChrome({
       {info.data && (
         <ThemeRegion
           context={{
-            path: window.location.pathname,
+            path: pathname,
+            siteHref,
             site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
             surface: 'public',
           }}

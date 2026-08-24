@@ -16,6 +16,17 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiInfo'}
+  /auth/methods:
+    get:
+      operationId: getAuthMethods
+      description: Returns tenant-wide sign-in method availability without accepting or revealing an identity.
+      responses:
+        '200':
+          description: Sign-in methods currently available on the resolved Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthMethods'}
+        '503': {$ref: '#/components/responses/Error'}
   /auth/otp/request:
     post:
       operationId: requestOtp
@@ -785,6 +796,7 @@ paths:
               schema: {$ref: '#/components/schemas/SiteSettings'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
     put:
       operationId: updateSiteSettings
@@ -866,6 +878,214 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/channels:
+    get:
+      operationId: listPlatformChannels
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Exact Platform notification transport defaults.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 3
+                items: {$ref: '#/components/schemas/ChannelConfiguration'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/channels/{channelType}:
+    parameters:
+      - {$ref: '#/components/parameters/ChannelType'}
+    put:
+      operationId: updatePlatformChannel
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceChannelConfiguration'}
+      responses:
+        '200':
+          description: Replaced Platform notification transport default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChannelConfiguration'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/channels/{channelId}/connections/{providerKey}:
+    parameters:
+      - {$ref: '#/components/parameters/ChannelId'}
+      - {$ref: '#/components/parameters/ConnectionProviderKey'}
+    get:
+      operationId: getPlatformManagedChannelConnection
+      description: Returns safe connection state for an installed managed channel provider. Ephemeral artifacts and authentication keys are never returned by this operation.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Current Platform managed-channel connection state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChannelConnectionState'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startPlatformManagedChannelConnection
+      description: Starts a short-lived provider connection attempt. Returned artifact material is ephemeral and must never be persisted or logged.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StartManagedChannelConnection'}
+      responses:
+        '200':
+          description: Short-lived pairing material and current connection state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChannelConnectionArtifact'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: disconnectPlatformManagedChannelConnection
+      description: Disconnects the provider remotely when possible, removes local encrypted state, and disables the managed channel.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/ManagedChannelConnectionRevision'}
+      responses:
+        '200':
+          description: Disconnected Platform managed-channel state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChannelDisconnectResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/channels:
+    get:
+      operationId: listNetworkChannels
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Effective Network notification transports, including the nearest parent-Network or Platform defaults.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 3
+                items: {$ref: '#/components/schemas/ChannelConfiguration'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/channels/{channelType}:
+    parameters:
+      - {$ref: '#/components/parameters/ChannelType'}
+    put:
+      operationId: updateNetworkChannel
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceChannelConfiguration'}
+      responses:
+        '200':
+          description: Replaced exact Network notification transport override.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChannelConfiguration'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteNetworkChannel
+      description: Deletes the exact Network override and immediately reverts to the nearest parent-Network or Platform value.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200':
+          description: Effective inherited parent-Network or Platform notification transport.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChannelConfiguration'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/network/channels/{channelId}/connections/{providerKey}:
+    parameters:
+      - {$ref: '#/components/parameters/ChannelId'}
+      - {$ref: '#/components/parameters/ConnectionProviderKey'}
+    get:
+      operationId: getNetworkManagedChannelConnection
+      description: Returns safe connection state for an installed managed channel provider. Ephemeral artifacts and authentication keys are never returned by this operation.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Current Network managed-channel connection state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChannelConnectionState'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startNetworkManagedChannelConnection
+      description: Starts a short-lived provider connection attempt. Returned artifact material is ephemeral and must never be persisted or logged.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StartManagedChannelConnection'}
+      responses:
+        '200':
+          description: Short-lived pairing material and current connection state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChannelConnectionArtifact'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: disconnectNetworkManagedChannelConnection
+      description: Disconnects the provider remotely when possible, removes local encrypted state, and disables the managed channel.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/ManagedChannelConnectionRevision'}
+      responses:
+        '200':
+          description: Disconnected Network managed-channel state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManagedChannelDisconnectResult'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /admin/roles:
     get:
@@ -1208,6 +1428,10 @@ paths:
         - {$ref: '#/components/parameters/Limit'}
         - {$ref: '#/components/parameters/Offset'}
         - {$ref: '#/components/parameters/Search'}
+        - name: eligible_parent_for
+          in: query
+          description: When present, excludes this Network and all of its descendants from hierarchy parent choices.
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
         '200':
           description: Bounded platform network list.
@@ -1228,6 +1452,27 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Resource'}
+  /admin/platform/networks/{networkId}:
+    put:
+      operationId: updatePlatformNetwork
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/NetworkId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateNetwork'}
+      responses:
+        '200':
+          description: Network updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Resource'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /admin/platform/sites:
     get:
       operationId: listPlatformSites
@@ -1779,7 +2024,7 @@ paths:
       security: [{sessionCookie: []}, {bearerAuth: []}]
       responses:
         '200':
-          description: Platform Profile schema, sparse current-Network overrides, and effective schema.
+          description: Platform schema, parent-Network composition, current-Network definitions and sparse overrides, and the effective Profile schema.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NetworkProfileFieldSchema'}
@@ -1795,7 +2040,7 @@ paths:
             schema: {$ref: '#/components/schemas/UpdateNetworkProfileFieldSchemaInput'}
       responses:
         '200':
-          description: Updated current-Network Profile field overrides and effective schema.
+          description: Updated current-Network Profile definitions and sparse overrides with the effective inherited schema.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NetworkProfileFieldSchema'}
@@ -1803,6 +2048,210 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /admin/platform/member-types:
+    get:
+      operationId: listPlatformMemberTypes
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Platform member type definitions., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/MemberTypeDefinition'}}}}}
+    put:
+      operationId: updatePlatformMemberType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SaveMemberTypeInput'}}}}
+      responses:
+        '200': {description: Saved Platform member type., content: {application/json: {schema: {$ref: '#/components/schemas/MemberTypeDefinition'}}}}
+  /admin/platform/member-types/{memberTypeKey}:
+    delete:
+      operationId: deletePlatformMemberType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/MemberTypeKey'}
+        - {name: revision, in: query, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
+      responses:
+        '204': {description: Platform Member Type deleted.}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/platform/packages/marketplace:
+    get:
+      operationId: searchPackageMarketplace
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: type, in: query, schema: {type: string, enum: [module, theme]}}
+        - {$ref: '#/components/parameters/Search'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Approved central Marketplace packages., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplacePage'}}}}
+  /admin/platform/packages/marketplace/{slug}/install:
+    put:
+      operationId: installPackageMarketplaceRelease
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [release_id]
+              properties:
+                release_id: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200': {description: Exact approved release staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplaceInstallation'}}}}
+  /admin/network/member-types:
+    get:
+      operationId: listNetworkMemberTypes
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Effective Network member types., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/EffectiveMemberType'}}}}}
+    put:
+      operationId: updateNetworkMemberType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SaveMemberTypeInput'}}}}
+      responses:
+        '200': {description: Saved Network member type., content: {application/json: {schema: {$ref: '#/components/schemas/MemberTypeDefinition'}}}}
+  /admin/network/member-types/{memberTypeKey}:
+    delete:
+      operationId: deleteNetworkMemberType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/MemberTypeKey'}
+        - {name: revision, in: query, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
+      responses:
+        '204': {description: Network Member Type definition deleted.}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/network/users/{userId}/member-type:
+    put:
+      operationId: assignNetworkUserMemberType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/UserId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/AssignMemberTypeInput'}}}}
+      responses:
+        '204': {description: Member type assigned.}
+  /admin/platform/network-plans:
+    get:
+      operationId: listPlatformNetworkPlans
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Network subscription plans., content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/NetworkPlan'}}}}}
+    put:
+      operationId: updatePlatformNetworkPlan
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SaveNetworkPlanInput'}}}}
+      responses:
+        '200': {description: Saved Network subscription plan., content: {application/json: {schema: {$ref: '#/components/schemas/NetworkPlan'}}}}
+  /admin/platform/networks/{networkId}/subscription:
+    get:
+      operationId: getPlatformNetworkSubscription
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      responses:
+        '200': {description: Network subscription., content: {application/json: {schema: {$ref: '#/components/schemas/NetworkSubscription'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updatePlatformNetworkSubscription
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/NetworkId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/NetworkSubscriptionCommandInput'}}}}
+      responses:
+        '200': {description: Updated Network subscription., content: {application/json: {schema: {$ref: '#/components/schemas/NetworkSubscription'}}}}
+  /admin/network/subscription:
+    get:
+      operationId: getNetworkSubscription
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Current Network subscription., content: {application/json: {schema: {$ref: '#/components/schemas/NetworkSubscription'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /admin/platform/network-subscriptions:
+    get:
+      operationId: listPlatformNetworkSubscriptions
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {name: status, in: query, schema: {type: string, enum: [trialing, active, past_due, suspended, cancelled, expired]}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Bounded Platform Network subscription list., content: {application/json: {schema: {$ref: '#/components/schemas/NetworkSubscriptionPage'}}}}
+  /admin/network/user-membership-plans:
+    get:
+      operationId: listNetworkUserMembershipPlans
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {name: status, in: query, schema: {type: string, enum: [draft, active, archived]}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Bounded User Membership Plan list., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipPlanPage'}}}}
+    put:
+      operationId: updateNetworkUserMembershipPlan
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SaveUserMembershipPlanInput'}}}}
+      responses:
+        '200': {description: Saved user membership plan., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipPlan'}}}}
+  /admin/network/user-membership-plans/options:
+    get:
+      operationId: getNetworkUserMembershipPlanOptions
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Assignable role keys and authoritative eligibility inputs., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipPlanOptions'}}}}
+  /admin/network/user-membership-plans/{planKey}:
+    get:
+      operationId: getNetworkUserMembershipPlan
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/PlanKey'}]
+      responses:
+        '200': {description: User Membership Plan detail., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipPlan'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteNetworkUserMembershipPlan
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PlanKey'}
+        - {name: revision, in: query, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}}
+      responses:
+        '204': {description: User Membership Plan deleted.}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/network/user-memberships:
+    get:
+      operationId: listNetworkUserMemberships
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {name: status, in: query, schema: {type: string, enum: [pending, active, cancelled, expired]}}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Bounded current-Network User Membership list., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipPage'}}}}
+  /admin/network/user-memberships/{membershipId}:
+    get:
+      operationId: getNetworkUserMembership
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/MembershipId'}]
+      responses:
+        '200': {description: User Membership detail., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipSummary'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /admin/network/users/{userId}/user-membership:
+    put:
+      operationId: updateNetworkUserMembershipPlanAssignment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/UserId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/StartUserMembershipInput'}}}}
+      responses:
+        '200': {description: Active user membership., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipSummary'}}}}
+  /admin/network/users/{userId}/user-membership/end:
+    put:
+      operationId: endNetworkUserMembership
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters: [{$ref: '#/components/parameters/UserId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/EndUserMembershipInput'}}}}
+      responses:
+        '200': {description: Ended user membership., content: {application/json: {schema: {$ref: '#/components/schemas/UserMembershipSummary'}}}}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -1823,6 +2272,42 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    MembershipId:
+      name: membershipId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    PlanKey:
+      name: planKey
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+    MemberTypeKey:
+      name: memberTypeKey
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+    ChannelType:
+      name: channelType
+      in: path
+      required: true
+      schema: {type: string, enum: [mail, sms, whatsapp]}
+    ChannelId:
+      name: channelId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
+    ConnectionProviderKey:
+      name: providerKey
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$', maxLength: 160}
+    ManagedChannelConnectionRevision:
+      name: revision
+      in: query
+      required: true
+      description: Exact managed channel revision observed by the administrator.
+      schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
     Limit:
       name: limit
       in: query
@@ -1868,6 +2353,9 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
   schemas:
+    Id:
+      type: string
+      pattern: '^[1-9][0-9]*$'
     ErrorResponse:
       type: object
       additionalProperties: false
@@ -1880,6 +2368,337 @@ components:
           properties:
             code: {type: string}
             message: {type: string}
+    MarketplacePackage:
+      type: object
+      additionalProperties: false
+      required: [id, package_key, slug, package_type, owner_user_id, owner_name, name, summary, description, status, updated_at]
+      properties:
+        id: {type: string}
+        package_key: {type: string}
+        slug: {type: string}
+        package_type: {type: string, enum: [module, theme]}
+        owner_user_id: {type: string}
+        owner_name: {type: string}
+        name: {type: string}
+        summary: {type: string}
+        description: {type: string}
+        status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
+        latest_version: {type: string}
+        latest_release_id: {type: string}
+        review_release_id: {type: string}
+        review_release_version: {type: string}
+        updated_at: {type: string, format: date-time}
+    MarketplacePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MarketplacePackage'}}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, offset, total]
+          properties:
+            limit: {type: integer}
+            offset: {type: integer}
+            total: {type: integer, minimum: 0}
+    MarketplaceInstallation:
+      type: object
+      additionalProperties: false
+      required: [package_key, version, status, restart_required]
+      properties:
+        package_key: {type: string}
+        version: {type: string}
+        status: {type: string, const: staged}
+        restart_required: {type: boolean, const: true}
+    MembershipEntitlement:
+      type: object
+      additionalProperties: false
+      required: [entitlement_key, value_kind, value]
+      properties:
+        entitlement_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 160}
+        value_kind: {type: string, enum: [text, integer, decimal, boolean]}
+        value: {oneOf: [{type: string}, {type: boolean}]}
+    MembershipConditionRule:
+      type: object
+      additionalProperties: false
+      required: [field_key, operator]
+      properties:
+        field_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        operator: {type: string, enum: [equals, not_equals, contains, not_contains, starts_with, ends_with, greater_than, greater_than_or_equal, less_than, less_than_or_equal, is_empty, is_not_empty, in, not_in]}
+        value: {}
+    MembershipConditionGroup:
+      type: object
+      additionalProperties: false
+      required: [match, rules]
+      properties:
+        match: {type: string, enum: [all, any]}
+        rules: {type: array, minItems: 1, maxItems: 20, items: {$ref: '#/components/schemas/MembershipConditionRule'}}
+    MemberTypeDefinition:
+      type: object
+      additionalProperties: false
+      required: [member_type_key, scope_type, definition_state, assignment_count, revision]
+      properties:
+        member_type_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        scope_type: {type: string, enum: [platform, network]}
+        network_id: {type: string}
+        definition_state: {type: string, enum: [inherit, defined, deleted]}
+        assignment_count: {type: integer, minimum: 0}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        singular_name: {type: string, maxLength: 120}
+        plural_name: {type: string, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        status: {type: string, enum: [active, inactive]}
+        is_default: {type: boolean}
+        allow_self_selection: {type: boolean}
+        directory_visibility: {type: string, enum: [visible, hidden]}
+        directory_filterable: {type: boolean}
+        sort_order: {type: integer}
+    SaveMemberTypeInput:
+      type: object
+      additionalProperties: false
+      required: [member_type_key, definition_state]
+      properties:
+        member_type_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        definition_state: {type: string, enum: [inherit, defined, deleted]}
+        singular_name: {type: string, maxLength: 120}
+        plural_name: {type: string, maxLength: 120}
+        description: {type: string, maxLength: 500}
+        status: {type: string, enum: [active, inactive]}
+        is_default: {type: boolean}
+        allow_self_selection: {type: boolean}
+        directory_visibility: {type: string, enum: [visible, hidden]}
+        directory_filterable: {type: boolean}
+        sort_order: {type: integer}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    EffectiveMemberType:
+      type: object
+      additionalProperties: false
+      required: [member_type_key, definition_state, singular_name, plural_name, description, status, is_default, allow_self_selection, directory_visibility, directory_filterable, sort_order, source_scope, inherited, assignment_count, revision]
+      properties:
+        member_type_key: {type: string}
+        definition_state: {type: string, const: defined}
+        singular_name: {type: string}
+        plural_name: {type: string}
+        description: {type: string}
+        status: {type: string, enum: [active, inactive]}
+        is_default: {type: boolean}
+        allow_self_selection: {type: boolean}
+        directory_visibility: {type: string, enum: [visible, hidden]}
+        directory_filterable: {type: boolean}
+        sort_order: {type: integer}
+        source_scope: {type: string, enum: [platform, network]}
+        inherited: {type: boolean}
+        assignment_count: {type: integer, minimum: 0}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AssignMemberTypeInput:
+      type: object
+      additionalProperties: false
+      required: [member_type_key]
+      properties:
+        member_type_key: {type: [string, 'null'], pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+    NetworkPlan:
+      type: object
+      additionalProperties: false
+      required: [id, plan_key, name, description, status, entitlements]
+      properties:
+        id: {type: string}
+        plan_key: {type: string}
+        name: {type: string}
+        description: {type: string}
+        status: {type: string, enum: [draft, active, archived]}
+        entitlements: {type: array, items: {$ref: '#/components/schemas/MembershipEntitlement'}}
+    SaveNetworkPlanInput:
+      type: object
+      additionalProperties: false
+      required: [plan_key, name, description, status, entitlements]
+      properties:
+        plan_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        name: {type: string, minLength: 1, maxLength: 160}
+        description: {type: string, maxLength: 4000}
+        status: {type: string, enum: [draft, active, archived]}
+        entitlements: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MembershipEntitlement'}}
+    NetworkSubscription:
+      type: object
+      additionalProperties: false
+      required: [id, network_id, network_plan_id, status, started_at, current_period_start, cancel_at_period_end]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        network_plan_id: {type: string}
+        status: {type: string, enum: [trialing, active, past_due, suspended, cancelled, expired]}
+        started_at: {type: string, format: date-time}
+        current_period_start: {type: string, format: date-time}
+        current_period_end: {type: string, format: date-time}
+        cancel_at_period_end: {type: boolean}
+        cancelled_at: {type: string, format: date-time}
+        ended_at: {type: string, format: date-time}
+    NetworkSubscriptionCommandInput:
+      type: object
+      additionalProperties: false
+      required: [command_key, action, effective_at]
+      properties:
+        command_key: {type: string, format: uuid}
+        network_plan_id: {type: string}
+        action: {type: string, enum: [activate, change, mark_past_due, suspend, cancel, expire]}
+        effective_at: {type: string, format: date-time}
+    UserMembershipPlan:
+      type: object
+      additionalProperties: false
+      required: [plan_key, name, description, status, allow_self_enrollment, eligibility_conditions, duration_days, assigned_role_key, assigned_role_name, exit_role_key, exit_role_name, entitlements, active_membership_count, revision]
+      properties:
+        plan_key: {type: string}
+        name: {type: string}
+        description: {type: string}
+        status: {type: string, enum: [draft, active, archived]}
+        allow_self_enrollment: {type: boolean}
+        eligibility_conditions: {oneOf: [{$ref: '#/components/schemas/MembershipConditionGroup'}, {type: 'null'}]}
+        duration_days: {type: [integer, 'null'], minimum: 1, maximum: 36500}
+        assigned_role_key: {type: string}
+        assigned_role_name: {type: string}
+        exit_role_key: {type: string}
+        exit_role_name: {type: string}
+        entitlements: {type: array, items: {$ref: '#/components/schemas/MembershipEntitlement'}}
+        active_membership_count: {type: integer, minimum: 0}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    SaveUserMembershipPlanInput:
+      type: object
+      additionalProperties: false
+      required: [plan_key, name, description, status, allow_self_enrollment, eligibility_conditions, duration_days, assigned_role_key, exit_role_key, entitlements]
+      properties:
+        plan_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        name: {type: string, minLength: 1, maxLength: 160}
+        description: {type: string, maxLength: 4000}
+        status: {type: string, enum: [draft, active, archived]}
+        allow_self_enrollment: {type: boolean}
+        eligibility_conditions: {oneOf: [{$ref: '#/components/schemas/MembershipConditionGroup'}, {type: 'null'}]}
+        duration_days: {type: [integer, 'null'], minimum: 1, maximum: 36500}
+        assigned_role_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        exit_role_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        entitlements: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MembershipEntitlement'}}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    MembershipRoleOption:
+      type: object
+      additionalProperties: false
+      required: [role_key, name]
+      properties:
+        role_key: {type: string}
+        name: {type: string}
+    MembershipEligibilityField:
+      type: object
+      additionalProperties: false
+      required: [field_key, label, source, value_kind, operators, choices]
+      properties:
+        field_key: {type: string}
+        label: {type: string}
+        source: {type: string, enum: [profile, member_type, base_role]}
+        value_kind: {type: string, enum: [text, integer, decimal, boolean, timestamp]}
+        operators:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, enum: [equals, not_equals, contains, not_contains, starts_with, ends_with, greater_than, greater_than_or_equal, less_than, less_than_or_equal, is_empty, is_not_empty, in, not_in]}
+        choices:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            additionalProperties: false
+            required: [value, label]
+            properties:
+              value: {type: string, maxLength: 160}
+              label: {type: string, maxLength: 160}
+    UserMembershipPlanOptions:
+      type: object
+      additionalProperties: false
+      required: [roles, eligibility_fields]
+      properties:
+        roles: {type: array, items: {$ref: '#/components/schemas/MembershipRoleOption'}}
+        eligibility_fields: {type: array, items: {$ref: '#/components/schemas/MembershipEligibilityField'}}
+    UserMembershipPlanPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UserMembershipPlan'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    UserMembership:
+      type: object
+      additionalProperties: false
+      required: [id, network_id, user_id, user_membership_plan_id, idempotency_key, status]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        user_id: {type: string}
+        user_membership_plan_id: {type: string}
+        idempotency_key: {type: string, format: uuid}
+        status: {type: string, enum: [pending, active, cancelled, expired]}
+        started_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        cancelled_at: {type: string, format: date-time}
+        ended_at: {type: string, format: date-time}
+    StartUserMembershipInput:
+      type: object
+      additionalProperties: false
+      required: [command_key, user_membership_plan_key, effective_at]
+      properties:
+        command_key: {type: string, format: uuid}
+        user_membership_plan_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$', maxLength: 100}
+        effective_at: {type: string, format: date-time}
+    UserMembershipSummary:
+      type: object
+      additionalProperties: false
+      required: [id, network_id, user_id, user_display_name, user_email, plan_key, plan_name, status, assigned_role_key, assigned_role_name, revision]
+      properties:
+        id: {type: string}
+        network_id: {type: string}
+        user_id: {type: string}
+        user_display_name: {type: string}
+        user_email: {type: string, format: email}
+        plan_key: {type: string}
+        plan_name: {type: string}
+        status: {type: string, enum: [pending, active, cancelled, expired]}
+        assigned_role_key: {type: string}
+        assigned_role_name: {type: string}
+        started_at: {type: string, format: date-time}
+        expires_at: {type: string, format: date-time}
+        cancelled_at: {type: string, format: date-time}
+        ended_at: {type: string, format: date-time}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    UserMembershipPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UserMembershipSummary'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    NetworkSubscriptionSummary:
+      allOf:
+        - {$ref: '#/components/schemas/NetworkSubscription'}
+        - type: object
+          required: [network_name, network_plan_key, network_plan_name, site_count, user_count, revision]
+          properties:
+            network_name: {type: string}
+            network_plan_key: {type: string}
+            network_plan_name: {type: string}
+            site_count: {type: integer, minimum: 0}
+            user_count: {type: integer, minimum: 0}
+            revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    NetworkSubscriptionPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/NetworkSubscriptionSummary'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    EndUserMembershipInput:
+      type: object
+      additionalProperties: false
+      required: [command_key, action, effective_at]
+      properties:
+        command_key: {type: string, format: uuid}
+        action: {type: string, enum: [cancel, expire]}
+        effective_at: {type: string, format: date-time}
     ApiInfo:
       type: object
       required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, surface, access_mode, theme_key]
@@ -1895,6 +2714,19 @@ components:
         surface: {type: string, enum: [member, website]}
         access_mode: {type: string, enum: [public, private]}
         theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
+    AuthMethods:
+      type: object
+      additionalProperties: false
+      required: [password, otp]
+      properties:
+        password: {type: boolean, const: true}
+        otp:
+          type: object
+          additionalProperties: false
+          required: [email, phone]
+          properties:
+            email: {type: boolean}
+            phone: {type: boolean}
     AuthUser:
       type: object
       required: [id, email, display_name, platform_admin, network_member]
@@ -1903,7 +2735,7 @@ components:
         email: {type: string, format: email}
         display_name: {type: string}
         platform_admin: {type: boolean}
-        network_role: {type: string}
+        network_role: {type: string, enum: [member, network_admin]}
         network_member: {type: boolean}
     OtpRequest:
       type: object
@@ -2284,7 +3116,7 @@ components:
       additionalProperties: false
       required: [audience, values, access]
       properties:
-        audience: {type: string, enum: [role, membership]}
+        audience: {type: string, enum: [role, member_type, user_membership]}
         values:
           type: array
           maxItems: 100
@@ -2318,6 +3150,14 @@ components:
           type: array
           maxItems: 50
           items: {$ref: '#/components/schemas/ProfileFieldVisibilityRule'}
+    ProfileFieldGroupStep:
+      type: object
+      additionalProperties: false
+      required: [key, label, sort_order]
+      properties:
+        key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        label: {type: string, minLength: 1, maxLength: 160}
+        sort_order: {type: integer, minimum: 0, maximum: 100000}
     ProfileFieldGroupDefinition:
       type: object
       additionalProperties: false
@@ -2328,14 +3168,7 @@ components:
         label: {type: string, minLength: 1, maxLength: 160}
         description: {type: string, maxLength: 4000}
         sort_order: {type: integer, minimum: 0, maximum: 100000}
-        step:
-          type: object
-          additionalProperties: false
-          required: [key, label, sort_order]
-          properties:
-            key: {$ref: '#/components/schemas/ProfileFieldKey'}
-            label: {type: string, minLength: 1, maxLength: 160}
-            sort_order: {type: integer, minimum: 0, maximum: 100000}
+        step: {$ref: '#/components/schemas/ProfileFieldGroupStep'}
         groups:
           type: array
           maxItems: 100
@@ -2390,27 +3223,47 @@ components:
     NetworkProfileFieldOverrides:
       type: object
       additionalProperties: false
-      required: [fields]
+      required: [fields, groups]
       properties:
         fields:
           type: object
           maxProperties: 500
           additionalProperties: {$ref: '#/components/schemas/ProfileFieldOverride'}
+        groups:
+          type: object
+          maxProperties: 100
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            properties:
+              label: {type: string, minLength: 1, maxLength: 160}
+              description: {type: string, maxLength: 4000}
+              sort_order: {type: integer, minimum: 0, maximum: 100000}
+              step:
+                oneOf:
+                  - {$ref: '#/components/schemas/ProfileFieldGroupStep'}
+                  - {type: 'null'}
     NetworkProfileFieldSchema:
       type: object
       additionalProperties: false
-      required: [platform, effective, overrides, revision]
+      required: [platform, inherited, owned, effective, overrides, revision]
       properties:
         platform: {$ref: '#/components/schemas/ProfileFieldSchema'}
+        inherited: {$ref: '#/components/schemas/ProfileFieldSchema'}
+        owned: {$ref: '#/components/schemas/ProfileFieldSchema'}
         effective: {$ref: '#/components/schemas/ProfileFieldSchema'}
         overrides: {$ref: '#/components/schemas/NetworkProfileFieldOverrides'}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     UpdateNetworkProfileFieldSchemaInput:
       type: object
       additionalProperties: false
-      required: [revision, overrides]
+      required: [revision, groups, overrides]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        groups:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
         overrides: {$ref: '#/components/schemas/NetworkProfileFieldOverrides'}
     FormSlug:
       type: string
@@ -2565,6 +3418,8 @@ components:
       required: [id, network_id, site_id, author_user_id, post_type, locale, permalink_path, translation_group_id, translations, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, created_at, updated_at, revision]
       properties:
         id: {type: string}
+        origin_post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        inherited: {type: boolean, description: True when this effective post is owned by an ancestor Network and editing creates a current-Network override.}
         network_id: {type: string}
         site_id: {type: string}
         author_user_id: {type: string}
@@ -3424,6 +4279,121 @@ components:
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
+    ChannelConfiguration:
+      type: object
+      additionalProperties: false
+      required: [channel_id, channel_type, source, status, driver_key, name, credential_configured, available, timeout_ms, revision, connection_providers]
+      properties:
+        channel_id: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
+        channel_type: {type: string, enum: [mail, sms, whatsapp]}
+        source: {type: string, enum: [platform, network]}
+        source_network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        source_network_name: {type: string, minLength: 1, maxLength: 160}
+        status: {type: string, enum: [enabled, disabled]}
+        driver_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$', maxLength: 160}
+        name: {type: string, minLength: 1, maxLength: 160}
+        sender_identity: {type: string, minLength: 1, maxLength: 255}
+        endpoint_url: {type: string, format: uri, maxLength: 2048, description: Exact allowlisted HTTPS provider endpoint without query parameters or embedded credentials. Loopback HTTP is allowed only in development.}
+        credential_configured: {type: boolean}
+        available: {type: boolean, description: Whether this effective channel is enabled and operationally ready without exposing provider details.}
+        timeout_ms: {type: integer, minimum: 250, maximum: 5000}
+        revision: {type: string, pattern: '^(?:0|[1-9][0-9]*)$'}
+        connection_providers:
+          type: array
+          maxItems: 16
+          items: {$ref: '#/components/schemas/ManagedChannelConnectionProvider'}
+    ReplaceChannelConfiguration:
+      type: object
+      additionalProperties: false
+      description: Omit credential to retain it, provide a non-empty value to replace it, or provide null to clear it. The credential is write-only and is never returned.
+      required: [status, driver_key, name, revision]
+      properties:
+        status: {type: string, enum: [enabled, disabled]}
+        driver_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$', maxLength: 160}
+        name: {type: string, minLength: 1, maxLength: 160}
+        sender_identity: {type: string, minLength: 1, maxLength: 255}
+        endpoint_url: {type: string, format: uri, maxLength: 2048, description: Exact allowlisted HTTPS provider endpoint without query parameters or embedded credentials. Loopback HTTP is allowed only in development.}
+        timeout_ms: {type: integer, minimum: 250, maximum: 5000, default: 4000}
+        credential: {type: [string, 'null'], minLength: 1, maxLength: 4096, writeOnly: true}
+        revision: {type: string, pattern: '^(?:0|[1-9][0-9]*)$'}
+    ManagedChannelConnectionProvider:
+      type: object
+      additionalProperties: false
+      required: [provider_key, driver_key, name, artifact_kinds, community]
+      properties:
+        provider_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$', maxLength: 160}
+        driver_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$', maxLength: 160}
+        name: {type: string, minLength: 1, maxLength: 160}
+        artifact_kinds:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items: {type: string, enum: [qr, pairing_code]}
+        community: {type: boolean}
+        admin_notice: {type: string, minLength: 1, maxLength: 500}
+    StartManagedChannelConnection:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [artifact_kind, revision]
+          properties:
+            artifact_kind: {type: string, const: qr}
+            revision: {type: string, pattern: '^(?:0|[1-9][0-9]*)$', maxLength: 20}
+        - type: object
+          additionalProperties: false
+          required: [artifact_kind, recipient, revision]
+          properties:
+            artifact_kind: {type: string, const: pairing_code}
+            recipient: {type: string, pattern: '^\+[1-9][0-9]{7,14}$', maxLength: 16, description: Canonical E.164 phone number with 8 to 15 digits.}
+            revision: {type: string, pattern: '^(?:0|[1-9][0-9]*)$', maxLength: 20}
+    ManagedChannelConnectionState:
+      type: object
+      additionalProperties: false
+      required: [channel_id, status, source, inherited, available, revision]
+      properties:
+        channel_id: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
+        status: {type: string, enum: [disconnected, connecting, awaiting_artifact, connected]}
+        source: {type: string, enum: [platform, network], description: Authority that owns the effective connection.}
+        inherited: {type: boolean, description: Inherited connections expose revision zero and cannot be disconnected at the current Network.}
+        available: {type: boolean, description: Whether the installed provider is active and can operate at this scope.}
+        revision: {type: string, pattern: '^(?:0|[1-9][0-9]*)$', maxLength: 20}
+        artifact_kind: {type: string, enum: [qr, pairing_code]}
+        expires_at: {type: string, format: date-time}
+        poll_after_ms: {type: integer, minimum: 1000, maximum: 5000}
+    ManagedChannelDisconnectResult:
+      type: object
+      additionalProperties: false
+      required: [channel_id, status, source, inherited, available, revision, remote_disconnect_confirmed]
+      properties:
+        channel_id: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
+        status: {type: string, const: disconnected}
+        source: {type: string, enum: [platform, network]}
+        inherited: {type: boolean, const: false}
+        available: {type: boolean, const: true}
+        revision: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+        remote_disconnect_confirmed: {type: boolean, description: Whether the provider confirmed remote disconnect. Local credentials are removed even when false.}
+    ManagedChannelConnectionArtifact:
+      type: object
+      additionalProperties: false
+      required: [channel_id, status, source, inherited, available, revision, artifact_kind, expires_at, poll_after_ms, artifact]
+      properties:
+        channel_id: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
+        status: {type: string, const: awaiting_artifact}
+        source: {type: string, enum: [platform, network]}
+        inherited: {type: boolean, const: false}
+        available: {type: boolean, const: true}
+        revision: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
+        artifact_kind: {type: string, enum: [qr, pairing_code]}
+        expires_at: {type: string, format: date-time}
+        poll_after_ms: {type: integer, minimum: 1000, maximum: 5000}
+        artifact:
+          type: object
+          additionalProperties: false
+          required: [kind, value]
+          properties:
+            kind: {type: string, enum: [qr, pairing_code]}
+            value: {type: string, minLength: 1, maxLength: 8192, description: Short-lived artifact returned only by the start response.}
     SiteSettings:
       type: object
       required: [site_title, tagline, administration_email, phone, surface, access_mode, primary_locale, timezone, date_format, icon_asset_id, icon_url]
@@ -3482,10 +4452,14 @@ components:
         total: {type: integer, format: int64}
     PlatformNetwork:
       type: object
-      required: [id, name, status, default_locale, default_timezone, site_count, active_user_count, created_at, updated_at]
+      required: [id, revision, parent_network_id, parent_network_name, name, phone, status, default_locale, default_timezone, site_count, active_user_count, created_at, updated_at]
       properties:
         id: {type: string}
+        revision: {type: string, pattern: '^[1-9][0-9]*$'}
+        parent_network_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        parent_network_name: {type: [string, 'null']}
         name: {type: string}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         status: {type: string}
         default_locale: {type: string}
         default_timezone: {type: string}
@@ -3713,13 +4687,26 @@ components:
     CreateNetwork:
       type: object
       additionalProperties: false
-      required: [name, phone, default_locale, default_timezone, root_site]
+      required: [name, phone, default_locale, default_timezone, parent_network_id, root_site]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         default_locale: {type: string, minLength: 1, maxLength: 20}
         default_timezone: {type: string, minLength: 1, maxLength: 64}
+        parent_network_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         root_site: {$ref: '#/components/schemas/SiteConfiguration'}
+    UpdateNetwork:
+      type: object
+      additionalProperties: false
+      required: [revision, name, phone, status, default_locale, default_timezone, parent_network_id]
+      properties:
+        revision: {type: string, pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
+        status: {type: string, enum: [active, inactive, archived]}
+        default_locale: {type: string, minLength: 1, maxLength: 20}
+        default_timezone: {type: string, minLength: 1, maxLength: 64}
+        parent_network_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
     CreateSite:
       allOf:
         - {$ref: '#/components/schemas/SiteConfiguration'}

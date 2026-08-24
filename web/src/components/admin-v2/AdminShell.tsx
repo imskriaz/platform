@@ -4,6 +4,7 @@
 
 import type { AdminEnvironment } from '@alumnicommons/api-client';
 import {
+  useAdminPackage,
   useAdminPostTypes,
   useAccessibleNetworks,
   useLogout,
@@ -41,7 +42,8 @@ import {
   type AdminArea,
   type AdminDestination,
   createSiteAdminNavigation,
-  networkAdminNavigation,
+  createNetworkAdminNavigation,
+  groupAdminNavigation,
   navigationDestinationLabel,
   navigationItemIsActive,
   platformAdminNavigation,
@@ -63,6 +65,8 @@ const navigationIcons = {
   media: Images,
   customiser: Palette,
   users: Users,
+  'member-types': Users,
+  memberships: ShieldCheck,
   settings: SettingsIcon,
   networks: Network,
   sites: Building2,
@@ -92,6 +96,7 @@ export function AdminShell({
   const [toolbarMenu, setToolbarMenu] = useState<ToolbarMenu | null>(null);
   const [activeNetworkID, setActiveNetworkID] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const mobileNavigationRef = useRef<HTMLElement>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const toolbarRef = useRef<HTMLElement>(null);
@@ -101,14 +106,28 @@ export function AdminShell({
   const pathname = usePathname();
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const postTypes = useAdminPostTypes({ enabled: area === 'site' });
+  const formsPackage = useAdminPackage(
+    'forms',
+    { scope_type: 'site' },
+    { enabled: area === 'site', retry: false },
+  );
+  const membershipsPackage = useAdminPackage(
+    'memberships',
+    { scope_type: 'network' },
+    { enabled: area === 'network', retry: false },
+  );
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
   const navigation = useMemo(() => area === 'platform'
     ? platformAdminNavigation
     : area === 'network'
-      ? networkAdminNavigation
-      : createSiteAdminNavigation(postTypes.data?.items ?? []), [area, postTypes.data?.items]);
+      ? createNetworkAdminNavigation(membershipsPackage.data?.effective_state === 'enabled')
+      : createSiteAdminNavigation(
+          postTypes.data?.items ?? [],
+          formsPackage.data?.effective_state === 'enabled' ? ['forms'] : [],
+        ), [area, formsPackage.data?.effective_state, membershipsPackage.data?.effective_state, postTypes.data?.items]);
+  const navigationGroups = useMemo(() => groupAdminNavigation(navigation), [navigation]);
   const surfaceName = area === 'network'
     ? environment.network_name
     : environment.site_name;
@@ -268,67 +287,86 @@ export function AdminShell({
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
       <nav className="flex-1 overflow-y-auto py-2" aria-label={`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`}>
-        {navigation.map((navigationItem) => {
-          const { label, href, icon, section, submenu } = navigationItem;
-          const Icon = navigationIcons[icon];
-          const active = navigationItemIsActive(navigationItem, destination, postType);
+        {navigationGroups.map((group, groupIndex) => {
+          const groupActive = group.items.some((item) => navigationItemIsActive(item, destination, postType));
+          const groupOpen = !group.label || collapsed || expandedSections[group.label] !== false || groupActive;
           return (
-            <div key={href} className={section ? 'mt-2 border-t border-white/10 pt-2' : ''}>
-              <Link
-                href={href}
-                prefetch={false}
-                aria-current={active ? 'page' : undefined}
-                title={!mobile && collapsed ? label : undefined}
-                onClick={() => setMobileOpen(false)}
-                className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
-                  mobile ? 'min-h-11' : 'min-h-9'
-                } ${
-                  !mobile && collapsed
-                    ? 'justify-center px-0'
-                    : mobile
-                      ? 'px-3'
-                      : 'justify-center px-0 lg:justify-start lg:px-3'
-                } ${
-                  active
-                    ? 'bg-[var(--teal-700)] text-white'
-                    : 'text-[#f0f0f1] hover:bg-[#2c3338] hover:text-white'
-                }`}
-              >
-                {active && (
-                  <span
-                    className="absolute right-0 top-1/2 size-0 -translate-y-1/2 border-y-[7px] border-r-[7px] border-y-transparent border-r-[var(--surface-2)]"
-                    aria-hidden="true"
-                  />
-                )}
-                <Icon className="shrink-0" size={18} aria-hidden="true" />
-                <span
-                  className={
-                    !mobile && collapsed ? 'sr-only' : mobile ? '' : 'hidden lg:inline'
-                  }
+            <div key={group.label ?? `ungrouped-${groupIndex}`} className={groupIndex === 0 ? '' : 'mt-1 border-t border-white/10 pt-1'}>
+              {group.label && !collapsed && (
+                <button
+                  type="button"
+                  className={`flex min-h-8 w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${mobile ? '' : 'hidden lg:flex'} ${groupActive ? 'text-white' : 'text-[#a7aaad] hover:text-white'}`}
+                  aria-expanded={groupOpen}
+                  onClick={() => setExpandedSections((current) => ({ ...current, [group.label!]: !groupOpen }))}
                 >
-                {label}
-                </span>
-              </Link>
-              {active && submenu && (!collapsed || mobile) && (
-                <div className={mobile ? '' : 'hidden lg:block'}>
-                  {submenu.map((child) => {
-                    const childPath = siteHref(child.href.split('?')[0] ?? child.href);
-                    const childCurrent = pathname === childPath || pathname === `${childPath}/`;
-                    return (
-                      <Link
-                        key={child.href}
-                        href={child.href}
-                        prefetch={false}
-                        aria-current={childCurrent ? 'page' : undefined}
-                        onClick={() => setMobileOpen(false)}
-                        className={`flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
-                      >
-                        {child.label}
-                      </Link>
-                    );
-                  })}
-                </div>
+                  <span>{group.label}</span>
+                  <ChevronRight className={`transition-transform ${groupOpen ? 'rotate-90' : ''}`} size={14} aria-hidden="true" />
+                </button>
               )}
+              {groupOpen && group.items.map((navigationItem) => {
+                const { label, href, icon, submenu } = navigationItem;
+                const Icon = navigationIcons[icon];
+                const active = navigationItemIsActive(navigationItem, destination, postType);
+                return (
+                  <div key={href}>
+                    <Link
+                      href={href}
+                      prefetch={false}
+                      aria-current={active ? 'page' : undefined}
+                      title={!mobile && collapsed ? label : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
+                        mobile ? 'min-h-11' : 'min-h-9'
+                      } ${
+                        !mobile && collapsed
+                          ? 'justify-center px-0'
+                          : mobile
+                            ? 'px-3'
+                            : 'justify-center px-0 lg:justify-start lg:px-3'
+                      } ${
+                        active
+                          ? 'bg-[var(--teal-700)] text-white'
+                          : 'text-[#f0f0f1] hover:bg-[#2c3338] hover:text-white'
+                      }`}
+                    >
+                      {active && (
+                        <span
+                          className="absolute right-0 top-1/2 size-0 -translate-y-1/2 border-y-[7px] border-r-[7px] border-y-transparent border-r-[var(--surface-2)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <Icon className="shrink-0" size={18} aria-hidden="true" />
+                      <span
+                        className={
+                          !mobile && collapsed ? 'sr-only' : mobile ? '' : 'hidden lg:inline'
+                        }
+                      >
+                        {label}
+                      </span>
+                    </Link>
+                    {active && submenu && (!collapsed || mobile) && (
+                      <div className={mobile ? '' : 'hidden lg:block'}>
+                        {submenu.map((child) => {
+                          const childPath = siteHref(child.href.split('?')[0] ?? child.href);
+                          const childCurrent = pathname === childPath || pathname === `${childPath}/`;
+                          return (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              prefetch={false}
+                              aria-current={childCurrent ? 'page' : undefined}
+                              onClick={() => setMobileOpen(false)}
+                              className={`flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
+                            >
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           );
         })}
@@ -356,6 +394,7 @@ export function AdminShell({
         context={{
           area,
           path: pathname,
+          siteHref,
           site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
           surface: 'admin',
         }}
@@ -634,6 +673,7 @@ export function AdminShell({
           context={{
             area,
             path: pathname,
+            siteHref,
             site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
             surface: 'admin',
           }}
@@ -682,6 +722,7 @@ export function AdminShell({
             context={{
               area,
               path: pathname,
+              siteHref,
               site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
               surface: 'admin',
             }}
@@ -693,6 +734,7 @@ export function AdminShell({
             context={{
               area,
               path: pathname,
+              siteHref,
               site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
               surface: 'admin',
             }}
@@ -708,6 +750,7 @@ export function AdminShell({
               context={{
                 area,
                 path: pathname,
+                siteHref,
                 site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
                 surface: 'admin',
               }}

@@ -5,7 +5,7 @@ import { withTransaction } from '../../database/pool.ts';
 import type { AdminTransactionRunner } from '../admin-content/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { BlockRepository, BlockNodeInput } from './types.ts';
-import { BlockRevisionConflictError } from './errors.ts';
+import { BlockNotFoundError, BlockRevisionConflictError } from './errors.ts';
 
 type BlockRow = {
   id: string;
@@ -31,24 +31,46 @@ export class PostgresBlockRepository implements BlockRepository {
   constructor(runTransaction: AdminTransactionRunner = withTransaction) { this.runTransaction = runTransaction; }
 
   async get(tenant: TenantContext, postId: string): Promise<BlockTree> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => readTree(client, tenant, postId));
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+      const source = await effectivePostLocation(client, tenant, postId);
+      if (!source) throw new BlockNotFoundError();
+      return readTree(client, postId, source.networkId, source.siteId);
+    });
   }
 
   async getPublic(tenant: TenantContext, postId: string): Promise<BlockTree | undefined> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      const post = await client.query<{ status: string }>(
-        `SELECT status FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='published' AND visibility='public' LIMIT 1`,
-        [postId, tenant.network_id, tenant.site_id],
+      const post = await client.query<{ source_network_id: string; source_site_id: string }>(
+        `SELECT effective.source_network_id::TEXT AS source_network_id,
+                effective.source_site_id::TEXT AS source_site_id
+         FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
+         WHERE effective.post_id=$3::BIGINT
+         LIMIT 1`,
+        [tenant.network_id, tenant.site_id, postId],
       );
-      return post.rows[0] ? readTree(client, tenant, postId) : undefined;
+      const source = post.rows[0];
+      return source
+        ? readTree(client, postId, source.source_network_id, source.source_site_id)
+        : undefined;
     });
   }
 
   async postOwner(tenant: TenantContext, postId: string): Promise<{ authorUserId: string; postType: string; status: string } | undefined> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
       const result = await client.query<{ author_user_id: string | null; post_type: string; status: string }>(
-        `SELECT author_user_id::TEXT AS author_user_id, post_type, status FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT LIMIT 1`,
-        [postId, tenant.network_id, tenant.site_id],
+        `SELECT post.author_user_id::TEXT AS author_user_id, post.post_type, post.status
+         FROM post
+         WHERE post.id=$3::BIGINT
+           AND (
+             (post.network_id=$1::BIGINT AND post.site_id=$2::BIGINT)
+             OR EXISTS (
+               SELECT 1
+               FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
+               WHERE effective.post_id=post.id
+             )
+           )
+         LIMIT 1`,
+        [tenant.network_id, tenant.site_id, postId],
       );
       const row = result.rows[0];
       return row ? { authorUserId: row.author_user_id ?? '', postType: row.post_type, status: row.status } : undefined;
@@ -57,8 +79,12 @@ export class PostgresBlockRepository implements BlockRepository {
 
   async replace(tenant: TenantContext, postId: string, expectedRevision: string, blocks: readonly BlockNodeInput[]): Promise<BlockTree> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      await client.query('SELECT id FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE', [postId, tenant.network_id, tenant.site_id]);
-      const current = await readTree(client, tenant, postId);
+      const owner = await client.query<{ id: string }>(
+        'SELECT id::TEXT AS id FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT FOR UPDATE',
+        [postId, tenant.network_id, tenant.site_id],
+      );
+      if (!owner.rows[0]) throw new BlockNotFoundError();
+      const current = await readTree(client, postId, tenant.network_id, tenant.site_id);
       if (current.revision !== expectedRevision) {
         if (sameBlocks(current.blocks, blocks)) return current;
         throw new BlockRevisionConflictError();
@@ -76,19 +102,24 @@ export class PostgresBlockRepository implements BlockRepository {
         if (!id) throw new Error('Block insert did not return an id.');
         byClient.set(block.client_id, id);
       }
-      return readTree(client, tenant, postId);
+      return readTree(client, postId, tenant.network_id, tenant.site_id);
     });
   }
 }
 
-async function readTree(client: PoolClient, tenant: TenantContext, postId: string): Promise<BlockTree> {
+async function readTree(
+  client: PoolClient,
+  postId: string,
+  sourceNetworkId: string,
+  sourceSiteId: string,
+): Promise<BlockTree> {
   const result = await client.query<BlockRow>(`
     SELECT ${BLOCK_COLUMNS}
     FROM page_block
     LEFT JOIN page_block parent ON parent.id=page_block.parent_block_id AND parent.post_id=page_block.post_id
     WHERE page_block.network_id=$1::BIGINT AND page_block.site_id=$2::BIGINT AND page_block.post_id=$3::BIGINT
     ORDER BY page_block.parent_block_id NULLS FIRST, page_block.sort_order, page_block.id`,
-  [tenant.network_id, tenant.site_id, postId]);
+  [sourceNetworkId, sourceSiteId, postId]);
   const blocks = result.rows.map((row): Block => ({
     client_id: row.client_id,
     block_type: row.block_type,
@@ -97,6 +128,30 @@ async function readTree(client: PoolClient, tenant: TenantContext, postId: strin
     content: row.content_json,
   }));
   return { post_id: postId, blocks, revision: revision(result.rows) };
+}
+
+async function effectivePostLocation(
+  client: PoolClient,
+  tenant: TenantContext,
+  postId: string,
+): Promise<{ networkId: string; siteId: string } | undefined> {
+  const result = await client.query<{ network_id: string; site_id: string }>(`
+    SELECT post.network_id::TEXT AS network_id,
+           post.site_id::TEXT AS site_id
+    FROM post
+    WHERE post.id=$3::BIGINT
+      AND (
+        (post.network_id=$1::BIGINT AND post.site_id=$2::BIGINT)
+        OR EXISTS (
+          SELECT 1
+          FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
+          WHERE effective.post_id=post.id
+        )
+      )
+    LIMIT 1
+  `, [tenant.network_id, tenant.site_id, postId]);
+  const row = result.rows[0];
+  return row ? { networkId: row.network_id, siteId: row.site_id } : undefined;
 }
 
 function revision(rows: readonly BlockRow[]): string {

@@ -6,6 +6,12 @@ import dynamic from 'next/dynamic';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { canAccessAdminArea } from '@/lib/adminAccess';
 import {
+  memberTypeAdminService,
+  networkSubscriptionAdminService,
+  userMembershipAdminService,
+} from '@/features/memberships/services';
+import type { AdminAccess } from '@/features/memberships/types';
+import {
   type AdminArea,
   type AdminDestination,
 } from './adminNavigation';
@@ -21,12 +27,19 @@ const FormEditorWorkspace = dynamic(() => import('@/features/forms/FormEditorWor
 const FormsWorkspace = dynamic(() => import('@/features/forms/FormsWorkspace').then((module) => module.FormsWorkspace), { loading: WorkspaceLoading });
 const FormSubmissionsWorkspace = dynamic(() => import('@/features/forms/FormSubmissionsWorkspace').then((module) => module.FormSubmissionsWorkspace), { loading: WorkspaceLoading });
 const MediaWorkspace = dynamic(() => import('./MediaWorkspace').then((module) => module.MediaWorkspace), { loading: WorkspaceLoading });
+const NetworkMemberTypesWorkspace = dynamic(() => import('@/features/memberships/MemberTypesWorkspace').then((module) => module.NetworkMemberTypesWorkspace), { loading: WorkspaceLoading });
+const NetworkUserMembershipPlansWorkspace = dynamic(() => import('@/features/memberships/UserMembershipPlansWorkspace').then((module) => module.NetworkUserMembershipPlansWorkspace), { loading: WorkspaceLoading });
+const NetworkUserMembershipsWorkspace = dynamic(() => import('@/features/memberships/UserMembershipsWorkspace').then((module) => module.NetworkUserMembershipsWorkspace), { loading: WorkspaceLoading });
 const NetworkSettingsWorkspace = dynamic(() => import('./NetworkSettingsWorkspace').then((module) => module.NetworkSettingsWorkspace), { loading: WorkspaceLoading });
+const NotificationDeliveryWorkspace = dynamic(() => import('./NotificationDeliveryWorkspace').then((module) => module.NotificationDeliveryWorkspace), { loading: WorkspaceLoading });
 const NetworkSitesWorkspace = dynamic(() => import('./NetworkSitesWorkspace').then((module) => module.NetworkSitesWorkspace), { loading: WorkspaceLoading });
 const NetworkUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.NetworkUsersWorkspace), { loading: WorkspaceLoading });
 const PackagesWorkspace = dynamic(() => import('./PackagesWorkspace').then((module) => module.PackagesWorkspace), { loading: WorkspaceLoading });
 const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((module) => module.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
 const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((module) => module.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
+const PlatformMemberTypesWorkspace = dynamic(() => import('@/features/memberships/MemberTypesWorkspace').then((module) => module.PlatformMemberTypesWorkspace), { loading: WorkspaceLoading });
+const PlatformNetworkSubscriptionsWorkspace = dynamic(() => import('@/features/memberships/NetworkSubscriptionsWorkspace').then((module) => module.PlatformNetworkSubscriptionsWorkspace), { loading: WorkspaceLoading });
+const PlatformSitesWorkspace = dynamic(() => import('./PlatformWorkspaces').then((module) => module.PlatformSitesWorkspace), { loading: WorkspaceLoading });
 const PlatformSettingsWorkspace = dynamic(() => import('./PlatformSettingsWorkspace').then((module) => module.PlatformSettingsWorkspace), { loading: WorkspaceLoading });
 const ProfileFieldsWorkspace = dynamic(() => import('./ProfileFieldsWorkspace').then((module) => module.ProfileFieldsWorkspace), { loading: WorkspaceLoading });
 const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.PlatformUsersWorkspace), { loading: WorkspaceLoading });
@@ -69,7 +82,7 @@ export function AdminEntry({
   taxonomy?: 'category' | 'tag';
   formId?: string;
   formsSection?: 'definition' | 'submissions';
-  settingsSection?: 'general' | 'permalinks' | 'profile-fields';
+  settingsSection?: SettingsSection;
 }) {
   const environment = useAdminEnvironment();
 
@@ -106,12 +119,22 @@ export function AdminEntry({
     return <CustomiserWorkspace />;
   }
 
+  const membershipAccess: AdminAccess = area === 'platform'
+    ? {
+        canView: environment.data.platform_admin && environment.data.platform_site,
+        canManage: environment.data.platform_admin && environment.data.platform_site,
+      }
+    : {
+        canView: environment.data.platform_admin || environment.data.network_admin,
+        canManage: environment.data.platform_admin || environment.data.network_admin,
+      };
+
   const content = userId && destination === 'users'
     ? <UserEditorWorkspace area={area} userId={userId} />
     : area === 'platform'
-    ? platformContent(destination, roleKey, settingsSection)
+    ? platformContent(destination, roleKey, settingsSection, membershipAccess)
     : area === 'network'
-      ? networkContent(destination, roleKey, settingsSection)
+      ? networkContent(destination, roleKey, settingsSection, membershipAccess)
       : siteContent(destination, roleKey, contentId, createContent, taxonomy, settingsSection, formId, formsSection, postType);
 
   return (
@@ -126,7 +149,9 @@ export function AdminEntry({
   );
 }
 
-function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition', postType?: string) {
+type SettingsSection = 'general' | 'permalinks' | 'notifications';
+
+function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: SettingsSection = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition', postType?: string) {
   if (destination === 'posts' || destination === 'pages') {
     if (destination === 'posts' && taxonomy) return <TaxonomyWorkspace taxonomy={taxonomy} />;
     const contentType = postType || (destination === 'pages' ? 'page' : 'post');
@@ -161,7 +186,7 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
   return <AdminPermissionWorkspace title="Site workspace unavailable" description="This destination does not belong to Site administration." />;
 }
 
-function networkContent(destination: AdminDestination, roleKey?: string, settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general') {
+function networkContent(destination: AdminDestination, roleKey: string | undefined, settingsSection: SettingsSection, membershipAccess: AdminAccess) {
   if (destination === 'dashboard') {
     return <ScopedDashboard area="network" />;
   }
@@ -174,24 +199,43 @@ function networkContent(destination: AdminDestination, roleKey?: string, setting
   if (destination === 'roles') {
     return <RolesWorkspace area="network" roleKey={roleKey} />;
   }
+  if (destination === 'profile-fields') {
+    return <ProfileFieldsWorkspace area="network" />;
+  }
+  if (destination === 'member-types') {
+    return <NetworkMemberTypesWorkspace access={membershipAccess} service={memberTypeAdminService} />;
+  }
+  if (destination === 'membership-plans') {
+    return <NetworkUserMembershipPlansWorkspace access={membershipAccess} service={userMembershipAdminService} />;
+  }
+  if (destination === 'memberships') {
+    return <NetworkUserMembershipsWorkspace access={membershipAccess} service={userMembershipAdminService} />;
+  }
   if (destination === 'sites') {
     return <NetworkSitesWorkspace />;
   }
   if (destination === 'settings') {
-    return settingsSection === 'profile-fields' ? <ProfileFieldsWorkspace area="network" /> : <NetworkSettingsWorkspace />;
+    if (settingsSection === 'notifications') return <NotificationDeliveryWorkspace area="network" />;
+    return <NetworkSettingsWorkspace />;
   }
   return <AdminPermissionWorkspace title="Network workspace unavailable" description="This destination does not belong to Network administration." />;
 }
 
-function platformContent(destination: AdminDestination, roleKey?: string, settingsSection: 'general' | 'permalinks' | 'profile-fields' = 'general') {
+function platformContent(destination: AdminDestination, roleKey: string | undefined, settingsSection: SettingsSection, membershipAccess: AdminAccess) {
   const workspaces: Partial<Record<AdminDestination, React.ReactNode>> = {
     dashboard: <AdminDashboard />,
     networks: <PlatformNetworksWorkspace />,
+    sites: <PlatformSitesWorkspace />,
     users: <PlatformUsersWorkspace />,
+    'member-types': <PlatformMemberTypesWorkspace access={membershipAccess} service={memberTypeAdminService} />,
     packages: <PackagesWorkspace scopeType="platform" />,
     roles: <RolesWorkspace area="platform" roleKey={roleKey} />,
+    'profile-fields': <ProfileFieldsWorkspace area="platform" />,
+    'network-subscriptions': <PlatformNetworkSubscriptionsWorkspace access={membershipAccess} service={networkSubscriptionAdminService} />,
     database: <DatabaseWorkspace />,
-    settings: settingsSection === 'profile-fields' ? <ProfileFieldsWorkspace area="platform" /> : <PlatformSettingsWorkspace />,
+    settings: settingsSection === 'notifications'
+        ? <NotificationDeliveryWorkspace area="platform" />
+        : <PlatformSettingsWorkspace />,
   };
   const workspace = workspaces[destination];
   if (workspace) {

@@ -36,6 +36,10 @@ export type AdminTermListInput = Required<Pick<AdminTermListQuery, 'taxonomy'>> 
 export type AdminTermPage = { items: AdminTerm[]; page: PageInfo };
 export type PostMutationInput = CreatePostInput & { excerpt: string };
 export type PostUpdateMutationInput = UpdatePostInput & { excerpt: string };
+export type PostMutationTarget = Post & {
+  origin_post_id: string;
+  inherited: boolean;
+};
 export type TermMutationInput = Omit<CreateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
 export type TermUpdateMutationInput = Omit<UpdateAdminTermInput, 'parent_term_id'> & { parent_term_id: string | null };
 
@@ -74,8 +78,8 @@ export interface AdminPostRepository {
 
 export interface AdminPostMutationRepository {
   create(tenant: TenantContext, userId: string, input: PostMutationInput): Promise<Post>;
-  getForMutation(tenant: TenantContext, postId: string): Promise<Post | undefined>;
-  update(tenant: TenantContext, postId: string, input: PostUpdateMutationInput): Promise<Post>;
+  getForMutation(tenant: TenantContext, postId: string): Promise<PostMutationTarget | undefined>;
+  update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput): Promise<Post>;
   delete(tenant: TenantContext, postId: string, expectedRevision: string): Promise<void>;
   owner(tenant: TenantContext, postId: string): Promise<{ authorUserId: string; postType: string } | undefined>;
   assignment(tenant: TenantContext, postId: string, taxonomy: string): Promise<PostTermAssignment>;

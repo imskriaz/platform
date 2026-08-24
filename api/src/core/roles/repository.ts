@@ -96,7 +96,23 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
       SELECT role.role_key
       FROM role_assignments AS assignment
       JOIN roles AS role ON role.id = assignment.role_id
+      LEFT JOIN network_ancestor_chain($2::BIGINT) AS ancestor
+        ON assignment.scope_type = 'network'
+       AND assignment.network_id = ancestor.network_id
       WHERE assignment.user_id = $1::BIGINT
+        AND (
+          assignment.assignment_source = 'manual'
+          OR EXISTS (
+            SELECT 1
+            FROM user_memberships AS source_membership
+            WHERE source_membership.id = assignment.source_user_membership_id
+              AND source_membership.network_id = assignment.network_id
+              AND source_membership.user_id = assignment.user_id
+              AND source_membership.status = 'active'
+              AND source_membership.started_at <= NOW()
+              AND (source_membership.expires_at IS NULL OR source_membership.expires_at > NOW())
+          )
+        )
         AND (
           (
             assignment.scope_type = 'site'
@@ -106,10 +122,11 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
           )
           OR (
             assignment.scope_type = 'network'
-            AND assignment.network_id = $2::BIGINT
+            AND ancestor.network_id IS NOT NULL
           )
         )
-      ORDER BY CASE assignment.scope_type WHEN 'site' THEN 0 ELSE 1 END
+      ORDER BY CASE assignment.scope_type WHEN 'site' THEN 0 ELSE 1 END,
+               ancestor.depth DESC NULLS LAST
       LIMIT 1
     `, [this.actor.userId, nullableId(this.scope.networkId), nullableId(this.scope.siteId), this.scope.scopeType]);
     return result.rows[0]?.role_key;
@@ -118,18 +135,24 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
   async definitions(): Promise<readonly StoredRoleDefinition[]> {
     const result = await this.client.query<DefinitionRow>(`
       SELECT role.scope_type,
-             COALESCE(role.network_id::TEXT, '') AS network_id,
+             CASE
+               WHEN role.scope_type = 'network' THEN COALESCE($1::TEXT, '')
+               ELSE COALESCE(role.network_id::TEXT, '')
+             END AS network_id,
              COALESCE(role.site_id::TEXT, '') AS site_id,
              role.role_key,
              role.definition_state,
              COALESCE(role.base_role_key, '') AS base_role_key,
              role.is_default
       FROM roles AS role
+      LEFT JOIN network_ancestor_chain($1::BIGINT) AS ancestor
+        ON role.scope_type = 'network'
+       AND role.network_id = ancestor.network_id
       WHERE role.scope_type = 'platform'
          OR (
            role.scope_type = 'network'
-           AND role.network_id = $1::BIGINT
            AND role.site_id IS NULL
+           AND ancestor.network_id IS NOT NULL
          )
          OR (
            role.scope_type = 'site'
@@ -137,6 +160,7 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
            AND role.site_id = $2::BIGINT
          )
       ORDER BY CASE role.scope_type WHEN 'platform' THEN 0 WHEN 'network' THEN 1 ELSE 2 END,
+               ancestor.depth NULLS LAST,
                role.role_key
       LIMIT 10001
     `, [nullableId(this.scope.networkId), nullableId(this.scope.siteId)]);
@@ -156,7 +180,10 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
     if (!roleKeys.length) return [];
     const result = await this.client.query<OverrideRow>(`
       SELECT role.scope_type,
-             COALESCE(role.network_id::TEXT, '') AS network_id,
+             CASE
+               WHEN role.scope_type = 'network' THEN COALESCE($2::TEXT, '')
+               ELSE COALESCE(role.network_id::TEXT, '')
+             END AS network_id,
              COALESCE(role.site_id::TEXT, '') AS site_id,
              role.role_key,
              decision.capability_key,
@@ -164,13 +191,16 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
              decision.effect
       FROM roles AS role
       JOIN role_capabilities AS decision ON decision.role_id = role.id
+      LEFT JOIN network_ancestor_chain($2::BIGINT) AS ancestor
+        ON role.scope_type = 'network'
+       AND role.network_id = ancestor.network_id
       WHERE role.role_key = ANY($1::TEXT[])
         AND (
           role.scope_type = 'platform'
           OR (
             role.scope_type = 'network'
-            AND role.network_id = $2::BIGINT
-            AND role.site_id IS NULL
+           AND role.site_id IS NULL
+            AND ancestor.network_id IS NOT NULL
           )
           OR (
             role.scope_type = 'site'
@@ -180,6 +210,7 @@ class PostgreSQLRolePolicyReader implements RolePolicyReader {
         )
       ORDER BY role.role_key,
                CASE role.scope_type WHEN 'platform' THEN 0 WHEN 'network' THEN 1 ELSE 2 END,
+               ancestor.depth NULLS LAST,
                decision.capability_key,
                decision.capability_action
       LIMIT 10001

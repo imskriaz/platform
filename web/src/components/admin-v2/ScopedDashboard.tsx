@@ -6,7 +6,7 @@ import {
   usePosts,
   useUsers,
 } from '@alumnicommons/api-client';
-import Link from 'next/link';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 

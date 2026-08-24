@@ -64,10 +64,15 @@ export type FieldSettingValueMap = {
   'display.value': FieldValue;
 };
 
-export type FieldConditionRule = {
+export type ConditionRule = {
   field_key: string;
   operator: ConditionOperator;
   value?: FieldValue;
+};
+
+export type ConditionGroup = {
+  match: ConditionMatch;
+  rules: ConditionRule[];
 };
 
 export type FieldConditionImpact = {
@@ -77,10 +82,8 @@ export type FieldConditionImpact = {
   }
 }[FieldSettingPath];
 
-export type FieldCondition = {
+export type FieldCondition = ConditionGroup & {
   key: string;
-  match: ConditionMatch;
-  rules: FieldConditionRule[];
   impacts: FieldConditionImpact[];
 };
 
@@ -134,7 +137,7 @@ export type FieldSuggestionSettings = {
 };
 
 export type FieldVisibilityRule = {
-  audience: 'role' | 'membership';
+  audience: 'role' | 'member_type' | 'user_membership';
   values: string[];
   access: 'editable' | 'read_only' | 'redacted' | 'hidden';
 };
@@ -197,7 +200,8 @@ export type FieldSchemaDocument = Omit<FieldSchemaDefinition, 'revision'>;
 
 export type FieldAudienceContext = {
   roles?: readonly string[];
-  memberships?: readonly string[];
+  member_types?: readonly string[];
+  user_memberships?: readonly string[];
 };
 
 /** Execution context shared by every schema-driven input surface. */

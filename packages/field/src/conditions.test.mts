@@ -1,12 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { matchesConditionGroup, matchesRule, resolveConditionalSetting, resolveConditionImpacts } from './conditions.ts';
+import { validateConditionGroup } from './validation.ts';
 
 test('matches scalar, collection, empty, and numeric rules', () => {
   assert.equal(matchesRule({ field_key: 'country', operator: 'equals', value: 'BD' }, 'BD'), true);
   assert.equal(matchesRule({ field_key: 'tags', operator: 'contains', value: 'alumni' }, ['member', 'alumni']), true);
   assert.equal(matchesRule({ field_key: 'age', operator: 'greater_than_or_equal', value: 18 }, 21), true);
   assert.equal(matchesRule({ field_key: 'name', operator: 'is_empty' }, ''), true);
+});
+
+test('validates a reusable condition group against declared context keys', () => {
+  assert.deepEqual(validateConditionGroup({
+    match: 'all',
+    rules: [{ field_key: 'member_type', operator: 'equals', value: 'alumni' }],
+  }, new Set(['member_type', 'role'])), {
+    match: 'all',
+    rules: [{ field_key: 'member_type', operator: 'equals', value: 'alumni' }],
+  });
+  assert.throws(
+    () => validateConditionGroup({ match: 'all', rules: [{ field_key: 'unknown', operator: 'equals', value: true }] }, new Set(['member_type'])),
+    /condition rule field is invalid/u,
+  );
 });
 
 test('reuses the same operator processor for arbitrary condition groups', () => {

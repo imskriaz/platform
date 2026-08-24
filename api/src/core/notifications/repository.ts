@@ -52,6 +52,7 @@ export class NotificationRepository implements NotificationRepositoryContract {
           WHERE notification.network_id = $1::BIGINT
             AND notification.recipient_user_id = $2::BIGINT
             AND (notification.site_id IS NULL OR notification.site_id = $3::BIGINT)
+            AND notification.visibility = 'inbox'
             AND notification.status = 'unread'
           ORDER BY notification.id DESC
           LIMIT 101
@@ -83,6 +84,7 @@ export class NotificationRepository implements NotificationRepositoryContract {
           WHERE notification.network_id = $1::BIGINT
             AND notification.recipient_user_id = $2::BIGINT
             AND (notification.site_id IS NULL OR notification.site_id = $3::BIGINT)
+            AND notification.visibility = 'inbox'
             AND (
               ($4::TEXT = 'inbox' AND notification.status <> 'archived')
               OR notification.status = $4::TEXT
@@ -138,6 +140,7 @@ export class NotificationRepository implements NotificationRepositoryContract {
         WHERE network_id = $1::BIGINT
           AND recipient_user_id = $2::BIGINT
           AND (site_id IS NULL OR site_id = $3::BIGINT)
+          AND visibility = 'inbox'
           AND id = $4::BIGINT
           AND to_char(
             updated_at AT TIME ZONE 'UTC',
@@ -180,6 +183,7 @@ export class NotificationRepository implements NotificationRepositoryContract {
         WHERE network_id = $1::BIGINT
           AND recipient_user_id = $2::BIGINT
           AND (site_id IS NULL OR site_id = $3::BIGINT)
+          AND visibility = 'inbox'
           AND status = 'unread'
           AND id <= $4::BIGINT
       `, [tenant.network_id, actor.userId, tenant.site_id, input.throughId]);
@@ -203,6 +207,7 @@ async function notificationById(
     WHERE network_id = $1::BIGINT
       AND recipient_user_id = $2::BIGINT
       AND (site_id IS NULL OR site_id = $3::BIGINT)
+      AND visibility = 'inbox'
       AND id = $4::BIGINT
   `, [tenant.network_id, userId, tenant.site_id, notificationId]);
   return result.rows[0];

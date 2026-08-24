@@ -9,7 +9,7 @@
     "start": "node scripts/run-next.mjs start",
     "lint": "eslint .",
     "check-types": "tsc --noEmit",
-    "test": "node --test src/app/*.test.mts src/lib/*.test.mts src/components/admin-v2/*.test.mts src/components/auth/*.test.mts src/components/fields/*.test.mts src/components/notifications/*.test.mts src/features/forms/*.test.mts src/themes/*.test.mts src/internal/**/*.test.mts"
+    "test": "node --test src/app/*.test.mts src/lib/*.test.mts src/components/admin-v2/*.test.mts src/components/auth/*.test.mts src/components/fields/*.test.mts src/components/notifications/*.test.mts src/features/forms/*.test.mts src/features/memberships/*.test.mts src/themes/*.test.mts src/internal/**/*.test.mts"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
@@ -27,8 +27,10 @@
     "lucide-react": "^1.28.0",
     "next": "16.3.0",
     "pg": "^8.23.0",
+    "qrcode.react": "4.2.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "yjs": "13.6.32"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

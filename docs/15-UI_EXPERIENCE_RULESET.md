@@ -91,7 +91,25 @@ The system must:
 - Order destinations by work frequency: Overview, primary records, people/content, appearance/configuration, reports, then settings/tools.
 - `/admin` is current-Site administration, `/admin/network` is current-Network administration, and `/admin/platform` is Platform administration. Platform administration is available only on the active root Site identified by `PLATFORM_URL`; the three menus must not mix scope-specific actions.
 - Resolve admin page authority before rendering. A browser request without the required authority returns the same website 404 and HTTP `404` as an unknown route, without a login redirect or administration-specific explanation. Keep `/login` independently reachable, keep the 404 response private and non-cacheable, and retain explicit `401`/`403` API authorization for programmatic clients.
-- Platform owns Networks, global Users, Platform Packages, default Roles, Database, and Platform Settings. Network owns its Sites, Packages, Users, role overrides, and Network Settings. Site owns content, Media, Customiser, Packages, role overrides, Settings, and a Users projection of members from its current Network. Every Packages screen contains Modules, Themes, and Languages while the compiled manifest bounds available scopes. The Site Users surface must say that it is Network-scoped until a distinct Site-membership authority exists. Members, Plans, Package pricing, and Payments remain target ownership boundaries and stay out of navigation until their complete contracts exist.
+- Platform owns Networks, all Sites, global Users, Platform Member Types, Platform Profile fields, Network subscriptions, Platform Packages, default Roles, Database, and Platform Settings. Network owns its Sites, Packages, Users, Network Member Types, Network Profile fields, role overrides, Network Settings, and—only while the Memberships module is effectively enabled—Membership plans and Memberships. Site owns content, Media, Customiser, Packages, role overrides, Settings, and a Users projection of members from its current Network. Every Packages screen contains Modules, Themes, and Languages while the package manifest bounds available scopes. The Site Users surface must say that it is Network-scoped until a distinct Site-membership authority exists. Package pricing and Payments remain target ownership boundaries and stay out of navigation until their complete contracts exist.
+- The canonical administration grouping is explicit and scope-bound:
+
+  | Scope | Group | Destinations |
+  | --- | --- | --- |
+  | Site | Overview | Dashboard |
+  | Site | Content | Posts, Pages, active package-contributed content workspaces such as Forms, Media |
+  | Site | People | Users, Roles |
+  | Site | Site setup | Customiser, Packages, Settings, including General and Permalinks |
+  | Network | Overview | Dashboard |
+  | Network | Network | Sites, Packages |
+  | Network | People | Users, Member Types, Profile fields, Roles, plus Membership plans and Memberships only while the Memberships module is effectively enabled |
+  | Network | Operations | Settings and Notification delivery |
+  | Platform | Overview | Dashboard |
+  | Platform | Platform | Networks, Sites, Packages |
+  | Platform | People | Users, Member Types, Profile fields, Roles |
+  | Platform | Operations | Network subscriptions, Database, Settings, and Notification delivery |
+
+- Profile fields is a standalone People destination at `/admin/network/profile-fields` and `/admin/platform/profile-fields`; it is never nested under Settings. Network subscriptions is a Platform Operations destination at `/admin/platform/network-subscriptions`, not a Network-owned or Networks-submenu destination. Group labels and capability-bounded destinations use the same canonical navigation tree on desktop, mobile, active-state resolution, and command search.
 - Payment navigation is grouped as `Methods` and `Records` at both Platform and Network scope. Platform records may span Networks; Network records and methods are always restricted to the resolved Network.
 - `Plans` are Network-level commercial bundles. `Packages` retain the existing package identity and may be priced individually; a Plan references package keys and never copies package definitions.
 - Keep the current destination, active scope, and parent location visible.

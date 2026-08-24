@@ -1,5 +1,5 @@
-import type { FieldDefinition, FieldSchemaDefinition } from '@alumnicommons/field';
-import { flattenFields } from './fieldBuilderModel.ts';
+import type { FieldDefinition, FieldGroupDefinition, FieldSchemaDefinition } from '@alumnicommons/field';
+import { flattenFields, flattenGroups } from './fieldBuilderModel.ts';
 
 export type MutableProfileFieldOverride = Partial<Pick<
   FieldDefinition,
@@ -8,6 +8,7 @@ export type MutableProfileFieldOverride = Partial<Pick<
 
 export type ProfileFieldOverridesDraft = {
   fields: Record<string, MutableProfileFieldOverride>;
+  groups: Record<string, Partial<Pick<FieldGroupDefinition, 'label' | 'description' | 'sort_order' | 'step'>>>;
 };
 
 const mutableKeys = [
@@ -18,10 +19,11 @@ export function profileFieldOverrides(
   platform: FieldSchemaDefinition,
   effectiveDraft: FieldSchemaDefinition,
 ): ProfileFieldOverridesDraft {
-  const platformFields = new Map(flattenFields(platform.groups).map((field) => [field.key, field]));
+  const platformFields = new Map(flattenFields(platform.groups).map((field) => [field.id ?? field.key, field]));
   const fields: ProfileFieldOverridesDraft['fields'] = {};
   for (const field of flattenFields(effectiveDraft.groups)) {
-    const source = platformFields.get(field.key);
+    const identity = field.id ?? field.key;
+    const source = platformFields.get(identity);
     if (!source) continue;
     const override: MutableProfileFieldOverride = {};
     for (const key of mutableKeys) {
@@ -29,9 +31,21 @@ export function profileFieldOverrides(
         assignOverride(override, key, field[key]);
       }
     }
-    if (Object.keys(override).length > 0) fields[field.key] = override;
+    if (Object.keys(override).length > 0) fields[identity] = override;
   }
-  return { fields };
+  const inheritedGroups = new Map(flattenGroups(platform.groups).map((group) => [group.id ?? group.key, group]));
+  const groups: ProfileFieldOverridesDraft['groups'] = {};
+  for (const group of flattenGroups(effectiveDraft.groups)) {
+    const identity = group.id ?? group.key;
+    const source = inheritedGroups.get(identity);
+    if (!source) continue;
+    const override: ProfileFieldOverridesDraft['groups'][string] = {};
+    for (const key of ['label', 'description', 'sort_order', 'step'] as const) {
+      if (!same(source[key], group[key])) Object.assign(override, { [key]: group[key] ?? null });
+    }
+    if (Object.keys(override).length > 0) groups[identity] = override;
+  }
+  return { fields, groups };
 }
 
 function assignOverride<K extends keyof MutableProfileFieldOverride>(

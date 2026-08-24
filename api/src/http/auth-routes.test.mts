@@ -38,6 +38,7 @@ const browserServiceMethods = {
 
 const authenticationServiceMethods = {
   ...browserServiceMethods,
+  otpAvailability: async () => ({ email: true, phone: false }),
   requestOtp: async (): Promise<OtpResult> => ({
     identity_type: 'email',
     identity: 'admin@example.com',
@@ -48,6 +49,31 @@ const authenticationServiceMethods = {
   session: async (): Promise<AuthSession> => ({ authenticated: false }),
   logout: async (): Promise<void> => undefined,
 };
+
+test('reports provider-neutral tenant sign-in method availability without identity input', async () => {
+  let calls = 0;
+  const response = await routeAuthenticationOperation(
+    'getAuthMethods',
+    new Request('http://127.0.0.1/api/v1/auth/methods'),
+    tenant,
+    false,
+    {
+      ...authenticationServiceMethods,
+      otpAvailability: async () => {
+        calls += 1;
+        return { email: false, phone: true };
+      },
+    },
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    password: true,
+    otp: { email: false, phone: true },
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
 
 function authenticatedSession(): AuthSession {
   return {

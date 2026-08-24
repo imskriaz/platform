@@ -38,7 +38,7 @@ export default function ContentPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const canCreatePost =
     session.data?.user?.platform_admin === true ||
-    session.data?.user?.network_role === 'administrator';
+    session.data?.user?.network_role === 'network_admin';
   const editorOptions = useAdminPostEditorOptions(
     { post_type: 'post', limit: 20 },
     { enabled: Boolean(canCreatePost && isCreateOpen) },

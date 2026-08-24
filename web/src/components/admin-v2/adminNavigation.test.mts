@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   adminPath,
+  createNetworkAdminNavigation,
   createSiteAdminNavigation,
+  groupAdminNavigation,
   networkAdminNavigation,
   navigationDestinationLabel,
   navigationItemIsActive,
@@ -24,13 +26,10 @@ const expectedSiteNavigation = [
   ['Forms', '/admin/forms', []],
   ['Media', '/admin/media', []],
   ['Users', '/admin/users', []],
-  ['Settings', '/admin/settings', [
-    ['General', '/admin/settings'],
-    ['Customiser', '/admin/customiser'],
-    ['Roles', '/admin/roles'],
-    ['Packages', '/admin/packages'],
-    ['Permalinks', '/admin/settings/permalinks'],
-  ]],
+  ['Roles', '/admin/roles', []],
+  ['Customiser', '/admin/customiser', []],
+  ['Packages', '/admin/packages', []],
+  ['Settings', '/admin/settings', [['Permalinks', '/admin/settings/permalinks']]],
 ] as const;
 
 const expectedNetworkNavigation = [
@@ -38,23 +37,29 @@ const expectedNetworkNavigation = [
   ['Sites', '/admin/network/sites', []],
   ['Packages', '/admin/network/packages', []],
   ['Users', '/admin/network/users', []],
+  ['Member Types', '/admin/network/member-types', []],
+  ['Profile fields', '/admin/network/profile-fields', []],
+  ['Membership plans', '/admin/network/membership-plans', []],
+  ['Memberships', '/admin/network/memberships', []],
   ['Roles', '/admin/network/roles', []],
   ['Settings', '/admin/network/settings', [
-    ['General', '/admin/network/settings'],
-    ['Profile fields', '/admin/network/settings/profile-fields'],
+    ['Notification delivery', '/admin/network/settings/notifications'],
   ]],
 ] as const;
 
 const expectedPlatformNavigation = [
   ['Dashboard', '/admin/platform', []],
   ['Networks', '/admin/platform/networks', [['Add Network', '/admin/platform/networks?action=add']]],
-  ['Users', '/admin/platform/users', []],
+  ['Sites', '/admin/platform/sites', []],
   ['Packages', '/admin/platform/packages', []],
+  ['Users', '/admin/platform/users', []],
+  ['Member Types', '/admin/platform/member-types', []],
+  ['Profile fields', '/admin/platform/profile-fields', []],
   ['Roles', '/admin/platform/roles', []],
+  ['Network subscriptions', '/admin/platform/network-subscriptions', []],
   ['Database', '/admin/platform/database', []],
   ['Settings', '/admin/platform/settings', [
-    ['General', '/admin/platform/settings'],
-    ['Profile fields', '/admin/platform/settings/profile-fields'],
+    ['Notification delivery', '/admin/platform/settings/notifications'],
   ]],
 ] as const;
 
@@ -74,7 +79,6 @@ function assertUniqueNavigation(items: NavigationItem[]) {
 test('keeps Site administration in the Site namespace', () => {
   assert.deepEqual(navigationContract(siteAdminNavigation), expectedSiteNavigation);
   assert.equal(adminPath('site', 'packages'), '/admin/packages');
-  assert.equal(siteAdminNavigation.length, 7);
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'forms'), 'Forms');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'customiser'), 'Customiser');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'roles'), 'Roles');
@@ -82,15 +86,22 @@ test('keeps Site administration in the Site namespace', () => {
 
   const settings = siteAdminNavigation.find((item) => item.destination === 'settings');
   assert.ok(settings);
-  assert.equal(navigationItemIsActive(settings, 'customiser'), true);
-  assert.equal(navigationItemIsActive(settings, 'roles'), true);
-  assert.equal(navigationItemIsActive(settings, 'posts'), false);
+  assert.equal(navigationItemIsActive(settings, 'roles'), false);
 });
 
-test('keeps every administration scope within the primary navigation limit', () => {
+test('groups every administration scope below the primary navigation limit', () => {
   for (const navigation of [siteAdminNavigation, networkAdminNavigation, platformAdminNavigation]) {
-    assert.ok(navigation.length <= 7);
+    assert.ok(groupAdminNavigation(navigation).length <= 7);
   }
+});
+
+test('shows Memberships only while the Network module is active', () => {
+  const destinations = (enabled: boolean) => createNetworkAdminNavigation(enabled).flatMap((item) => [
+    item.destination,
+  ]);
+  assert.equal(destinations(false).includes('memberships'), false);
+  assert.equal(destinations(false).includes('membership-plans'), false);
+  assert.equal(destinations(true).includes('memberships'), true);
 });
 
 test('keeps Network administration in the Network namespace', () => {
@@ -185,4 +196,9 @@ test('projects WordPress post-type menu controls into the Site shell', () => {
   assert.equal(navigation.some((item) => item.postType === 'internal'), false);
   assert.equal(navigationItemIsActive(event, 'posts', 'event'), true);
   assert.equal(navigationDestinationLabel(navigation, 'posts', 'event'), 'Events');
+});
+
+test('shows extension menus only for effectively enabled packages', () => {
+  assert.equal(createSiteAdminNavigation([], []).some((item) => item.destination === 'forms'), false);
+  assert.equal(createSiteAdminNavigation([], ['forms']).some((item) => item.destination === 'forms'), true);
 });

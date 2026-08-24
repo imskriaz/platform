@@ -27,6 +27,8 @@ PostgreSQL is the sole tenant and Site identity authority. The Node API uses bou
 
 `ASSET_STORAGE_ROOT` is required by the API and is the durable byte store for the core Media Library. It must resolve to persistent host storage writable only by the application service account. PostgreSQL remains the asset metadata authority; operational backup and restore must keep the database and this directory in the same recovery set. Uploads are written through a same-directory temporary file, checksum-verified, synchronized, and atomically renamed before metadata is committed. A metadata failure removes the unreferenced object, and permanent deletion commits metadata first so an object-cleanup failure cannot restore a deleted item to the UI; cleanup failures are recorded in protected API logs.
 
+`PACKAGE_STORAGE_ROOT` is the separate durable content-addressed store for Marketplace ZIP artifacts and verified installed release directories. Back up and restore it in the same recovery set as PostgreSQL. Startup rechecks the exact approved release checksum, manifest, host API, dependency versions, entry paths, and registration contract. A failing installed release is quarantined and does not enter the runtime catalog.
+
 ## Memory envelope
 
 The production stack is designed to remain inside a 1–2 GiB application memory envelope. The launcher selects one canonical resource profile from `tools/resource-profile.mjs`:
@@ -41,11 +43,13 @@ During the 2026-08-21 production-mode release check, 80 public-post samples at c
 
 The verified Node-only production-mode sample uses 120.2 MiB of private memory for the warm monolith and 151.3 MiB for local PostgreSQL after representative requests, for 271.5 MiB combined private allocation. Build and generation processes are intentionally excluded from the runtime envelope.
 
+The `whatsapp-baileys` module is an optional, low-throughput linked-device transport, not the high-volume provider path. It loads only when pairing or delivery first needs it, permits at most four concurrent sockets and 128 queued operations per process, and rejects queue waits after thirty seconds. Pairing expires after two minutes; QR and pairing-code values are never stored or logged. Authentication and Signal state are encrypted with `NOTIFICATION_CREDENTIAL_KEYS`, limited per value, and written only through the module's RLS-constrained state namespace. Use a supported HTTP WhatsApp provider for high-volume or provider-SLA workloads.
+
 ## Database boundary
 
 - A bootstrap credential owns schema and migrations; the API uses a non-superuser runtime role without `BYPASSRLS`.
 - The runtime role reads tenant data only inside resolved transaction-local context.
-- All 32 application tables are expected to have RLS enabled and forced.
+- All 43 application tables are expected to have RLS enabled and forced.
 - Schema changes use the consolidated migration baseline during development clean resets.
 - Critical routing, authentication, listing, and admin queries require recorded `EXPLAIN (ANALYZE, BUFFERS)` evidence.
 
@@ -66,11 +70,13 @@ An API or web process restart never invalidates an active session: a fresh proce
 
 Required `PLATFORM_URL` is the single Platform landing and navigation URL authority; it has no database or code fallback. The API fails startup unless the value is already canonical and identifies an active primary root-path Site in an active Network. Public DNS names and globally routable IPs require HTTPS. The public proxy upgrades every HTTP request to the same host, path, and query over HTTPS with a permanent `308` redirect before Site resolution, API routing, or authentication. Plain HTTP remains available only for localhost names and loopback, private, unique-local, or link-local IP development URLs that do not enter through the public TLS terminator. Explicit non-default ports and normalized Site path prefixes are supported. Every unrelated Site origin keeps its own host-only session cookie. Cross-origin continuity goes directly from the target Site `/login` route to the authenticated source Site `/login` route and back, using a signed target flow and a PKCE-bound `otp` authorization code that expires within sixty seconds, is consumed once, and creates a new target session. Existing session tokens are never placed in redirects, and redirect targets are derived only from active Sites.
 
-There is no parallel SSO ticket table and no outbox worker in the current core.
+There is no parallel SSO ticket table. Notification delivery uses one launcher-managed worker backed by the canonical `notifications` outbox. Application readiness fails when its identity-bound heartbeat is missing or stale. The worker uses a two-connection PostgreSQL pool, bounded batches and concurrency, short leases, capped retries, and tenant-fair claims; operators must not start an additional unmanaged worker against the same installation.
+
+Provider credentials and queued payloads use independent AES-256-GCM key rings. New writes use the configured current key. Retired credential keys must remain until every channel credential has been saved with the new key. Retired payload keys must remain until every queued delivery encrypted by that key is terminal. Removing either key early fails closed instead of discarding or exposing data. `NOTIFICATION_PROVIDER_ORIGINS` is an exact HTTPS-origin allowlist; provider endpoints cannot contain credentials, query strings, or fragments, and resolved public addresses are pinned for the request to prevent DNS rebinding.
 
 ## Package operations
 
-Package implementations are release artifacts compiled into the API binary. Deployment does not scan directories, download remote packages, execute install scripts, or load tenant-specific code. Operators deploy a new binary to change code availability; authorized administrators use the shared OpenAPI lifecycle operations only to choose scoped state for catalog entries already present in that binary. `/admin/packages`, `/admin/network/packages`, and `/admin/platform/packages` provide one Modules, Themes, and Languages lifecycle UI at their respective scopes. Network and Platform lifecycle is available only when each compiled manifest permits it.
+Package implementations are either built-in release artifacts or exact approved central Marketplace installations. Third-party publishers submit Module and Theme releases at `https://market.alumnicommons.com/marketplace`; Platform administrators review and approve them there. The main `/admin/platform/packages` surface performs only central discovery and exact-release installation, while all scoped Packages surfaces continue to own activation. Direct upload is the initial artifact-source provider, while later GitHub and SVN providers must feed the same checksum and review contract. Installation stages files below the configured package storage root for controlled restart. Deployment never scans arbitrary directories, executes package install scripts, or loads tenant-specific code.
 
 Before listening, the module host validates every manifest, package key and type, host-contract version, dependency edge, dependency cycle, and route registration. A catalog error fails startup with protected diagnostics instead of exposing a partially registered host. A database row for code absent from the catalog never makes that code executable; package routes fail closed, while unrelated core and module requests remain available after a package-specific runtime failure.
 

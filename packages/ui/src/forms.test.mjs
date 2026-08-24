@@ -69,16 +69,16 @@ test('visibility rules apply the most restrictive matching access', () => {
   const definition = field({
     visibility: [
       { audience: 'role', values: ['member'], access: 'read_only' },
-      { audience: 'membership', values: ['suspended'], access: 'hidden' },
+      { audience: 'user_membership', values: ['premium'], access: 'hidden' },
     ],
   });
 
-  assert.equal(resolveFormField(definition, {}, 'edit', { roles: ['member'], memberships: [] }).readOnly, true);
+  assert.equal(resolveFormField(definition, {}, 'edit', { roles: ['member'], member_types: [], user_memberships: [] }).readOnly, true);
   assert.equal(resolveFormField(
     definition,
     {},
     'edit',
-    { roles: ['member'], memberships: ['suspended'] },
+    { roles: ['member'], member_types: [], user_memberships: ['premium'] },
   ).hidden, true);
 });
 

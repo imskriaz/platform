@@ -6,7 +6,7 @@ export type RoleScopeType = (typeof ROLE_SCOPE_TYPES)[number];
 export const PROTECTED_ROLE_KEYS = {
   platformAdmin: 'platform_admin',
   networkAdmin: 'network_admin',
-  administrator: 'admin',
+  admin: 'admin',
   user: 'user',
   guest: 'guest',
 } as const;

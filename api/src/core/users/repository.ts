@@ -15,34 +15,47 @@ type CountRow = {
   total: string;
 };
 
+type UserDirectoryPageRow = Omit<UserDirectoryRow, 'id'> & CountRow & { id: string | null };
+
 export class UserDirectoryRepository {
   async list(
     client: PoolClient,
     tenant: TenantContext,
     page: NormalizedPageInput,
   ): Promise<UserPage> {
-    const countResult = await client.query<CountRow>(`
-      SELECT COUNT(*)::TEXT AS total
-      FROM user_data
-      WHERE network_id = $1::BIGINT
-        AND record_type = 'membership'
-        AND status = 'active'
-    `, [tenant.network_id]);
-    const result = await client.query<UserDirectoryRow>(`
-      SELECT account.id::TEXT AS id,
-             membership.network_id::TEXT AS network_id,
-             account.display_name,
-             membership.member_slug,
-             membership.status
-      FROM user_data AS membership
-      JOIN users AS account ON account.id = membership.membership_user_id
-      WHERE membership.network_id = $1::BIGINT
-        AND membership.record_type = 'membership'
-        AND membership.status = 'active'
-      ORDER BY account.display_name, account.id
-      LIMIT $2 OFFSET $3
+    const result = await client.query<UserDirectoryPageRow>(`
+      WITH visible AS MATERIALIZED (
+        SELECT account.id,
+               account.display_name,
+               membership.member_slug,
+               membership.membership_status AS status
+        FROM effective_network_memberships($1::BIGINT) AS membership
+        JOIN users AS account ON account.id = membership.user_id
+        WHERE membership.membership_status = 'active'
+          AND account.status = 'active'
+      ), total AS (
+        SELECT COUNT(*)::TEXT AS total FROM visible
+      ), page AS (
+        SELECT id::TEXT AS id, display_name, member_slug, status
+        FROM visible
+        ORDER BY display_name, id
+        LIMIT $2 OFFSET $3
+      )
+      SELECT page.id,
+             $1::TEXT AS network_id,
+             page.display_name,
+             page.member_slug,
+             page.status,
+             total.total
+      FROM total
+      LEFT JOIN page ON TRUE
     `, [tenant.network_id, page.limit, page.offset]);
-    return userPageFromRows(result.rows, countResult.rows[0]?.total, page);
+    const total = result.rows[0]?.total;
+    return userPageFromRows(
+      result.rows.filter((row): row is UserDirectoryPageRow & { id: string } => row.id !== null),
+      total,
+      page,
+    );
   }
 }
 

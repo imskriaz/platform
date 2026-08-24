@@ -25,10 +25,10 @@ export function AdminScreenMeta({
     <div
       className={panel
         ? 'relative -mx-4 -mt-4 mb-3 pb-11 sm:-mx-5 sm:-mt-5 sm:pb-7'
-        : 'relative -mt-4 h-12 sm:mt-0 sm:h-0'}
+        : 'relative -mt-4 mb-1 sm:mt-0 sm:h-0'}
     >
       <div
-        className={`absolute right-0 z-20 flex justify-end ${panel ? 'bottom-0' : 'top-0 sm:-top-5'}`}
+        className={`right-0 z-20 flex justify-end ${panel ? 'absolute bottom-0' : 'relative sm:absolute sm:top-0 sm:-top-5'}`}
       >
         {options && (
           <ScreenMetaButton

@@ -38,6 +38,18 @@ test('resolves language lifecycle from Site through Network to Platform', () => 
   }]);
 });
 
+test('uses the nearest ancestor Network language override', () => {
+  const catalog = validateLanguageCatalog([manifests[0]!]);
+  assert.deepEqual(activeLanguages(catalog, [
+    { networkId: null, siteId: null, packageKey: 'language-two',
+      packageType: 'language', status: 'disabled' },
+    { networkId: '1', siteId: null, networkDepth: 0, packageKey: 'language-two',
+      packageType: 'language', status: 'enabled' },
+    { networkId: '2', siteId: null, networkDepth: 1, packageKey: 'language-two',
+      packageType: 'language', status: 'disabled' },
+  ], tenant), []);
+});
+
 test('fails closed on a mismatched lifecycle package type', () => {
   const catalog = validateLanguageCatalog([manifests[0]!]);
   assert.deepEqual(activeLanguages(catalog, [{

@@ -41,11 +41,8 @@ export class AccessibleNetworksRepository {
         $2::BOOLEAN
         OR EXISTS (
           SELECT 1
-          FROM user_data AS membership
-          WHERE membership.network_id = network.id
-            AND membership.membership_user_id = $1::BIGINT
-            AND membership.record_type = 'membership'
-            AND membership.status = 'active'
+          FROM effective_network_membership(network.id, $1::BIGINT) AS membership
+          WHERE membership.membership_status = 'active'
         )
       )
     `;
@@ -61,12 +58,9 @@ export class AccessibleNetworksRepository {
              COALESCE(primary_site.url, '') AS url,
              ($2::BOOLEAN OR EXISTS (
                SELECT 1
-               FROM user_data AS administrator_membership
-               WHERE administrator_membership.network_id = network.id
-                 AND administrator_membership.membership_user_id = $1::BIGINT
-                 AND administrator_membership.record_type = 'membership'
-                 AND administrator_membership.role = 'administrator'
-                 AND administrator_membership.status = 'active'
+               FROM effective_network_membership(network.id, $1::BIGINT) AS membership
+               WHERE membership.network_role = 'network_admin'
+                 AND membership.membership_status = 'active'
              )) AS can_administer
       FROM networks AS network
       LEFT JOIN sites AS primary_site

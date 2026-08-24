@@ -10,7 +10,7 @@ export type AdminEnvironmentInput = {
 
 export function adminEnvironment(input: AdminEnvironmentInput): AdminEnvironment {
   const { tenant, user } = input;
-  const networkAdmin = user.network_role === 'administrator';
+  const networkAdmin = user.network_role === 'network_admin';
   return {
     user,
     network_id: tenant.network_id,

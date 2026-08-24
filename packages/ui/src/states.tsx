@@ -73,11 +73,33 @@ export function ErrorState({
   );
 }
 
+export function PermissionState({
+  title = 'You do not have access to this information',
+  description = 'Ask an administrator for access, or return to a page you can use.',
+  className,
+}: {
+  title?: string;
+  description?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn('my-4 flex min-h-[180px] flex-col items-center justify-center rounded-xl border border-amber-200 bg-amber-50/60 p-6 text-center text-amber-950 sm:p-10', className)} role="status">
+      <h3 className="text-base font-semibold">{title}</h3>
+      <p className="mt-1 max-w-md text-sm text-amber-800">{description}</p>
+    </div>
+  );
+}
+
 // --- Remote Data Container ---
 export interface RemoteDataContainerProps<T> {
   isLoading: boolean;
   error: Error | string | null;
   data: T | undefined | null;
+  /** Distinguish an authorization boundary from a failed request. */
+  permissionDenied?: boolean;
+  /** Render a recoverable stale/offline hint while cached data remains usable. */
+  isStale?: boolean;
+  isOffline?: boolean;
   isEmpty: (data: T) => boolean;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -90,6 +112,9 @@ export function RemoteDataContainer<T>({
   isLoading,
   error,
   data,
+  permissionDenied = false,
+  isStale = false,
+  isOffline = false,
   isEmpty,
   emptyTitle = 'No entries found',
   emptyDescription = 'There are no records matching the current view.',
@@ -101,13 +126,26 @@ export function RemoteDataContainer<T>({
     return <LoadingState />;
   }
 
+  if (permissionDenied) {
+    return <PermissionState />;
+  }
+
   if (error) {
-    return <ErrorState onRetry={onRetry} />;
+    return <ErrorState title={isOffline ? 'You appear to be offline' : undefined} onRetry={onRetry} />;
   }
 
   if (data === undefined || data === null || isEmpty(data)) {
     return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />;
   }
 
-  return <>{children(data)}</>;
+  return (
+    <>
+      {isStale && (
+        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
+          Showing saved information. We will refresh when the connection is available.
+        </p>
+      )}
+      {children(data)}
+    </>
+  );
 }

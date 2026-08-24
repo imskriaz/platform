@@ -21,7 +21,7 @@ export function principalTransactionContext(tenant: TenantContext, principal: Au
     siteId: tenant.site_id,
     userId: principal.id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
     siteAdmin: false,
   };
 }

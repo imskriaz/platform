@@ -2,6 +2,7 @@ import type {
   AuthUser,
   AdminPackageListQuery,
   CreateNetworkInput,
+  UpdateNetworkInput,
   CreateNetworkSiteInput,
   CreateSiteInput,
   BulkDeleteAdminRolesInput,
@@ -26,6 +27,15 @@ import type {
   UpdateProfileFieldSchemaInput,
   UpdateNetworkProfileFieldSchemaInput,
   ReplaceBlocks,
+  ReplaceChannelConfigurationInput,
+  ChannelConfiguration as ApiChannelConfiguration,
+  SaveMemberTypeInput,
+  AssignMemberTypeInput,
+  SaveNetworkPlanInput,
+  NetworkSubscriptionCommandInput,
+  SaveUserMembershipPlanInput,
+  StartUserMembershipInput,
+  EndUserMembershipInput,
 } from '@alumnicommons/api-client';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
@@ -38,21 +48,49 @@ import { assertNoQuery, InvalidQueryError } from './query.ts';
 import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
+import { configuredPlatformURL } from '../core/platform/readiness.ts';
 import { AssetContentUnavailableError, AssetNotFoundError, AssetRevisionConflictError, AssetStateConflictError, AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError, MAX_ASSET_BYTES, contentDisposition, publicAsset } from '../core/admin-assets-network/index.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError, scopeFromSelection } from '../core/admin-roles-packages/index.ts';
 import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError } from '../core/admin-platform/database-report.ts';
-import { NetworkManagementForbiddenError, NetworkManagementInputError } from '../core/admin-platform/network-management.ts';
+import { NetworkHierarchyConflictError, NetworkManagementForbiddenError, NetworkManagementInputError, NetworkManagementNotFoundError, NetworkManagementRevisionConflictError, NetworkReparentBlockedError } from '../core/admin-platform/network-management.ts';
 import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
 import { InvalidProfileFieldInputError, ProfileFieldDefinitionConflictError, ProfileFieldForbiddenError, ProfileFieldRevisionConflictError } from '../core/profile/service.ts';
 import { InvalidFieldSubmissionError } from '@alumnicommons/field';
 import { FormNotFoundError, FormRevisionConflictError, FormSlugConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
+import {
+  InvalidNotificationError,
+  NotificationRevisionConflictError,
+  type ChannelConfiguration,
+  type ChannelConfigurationScope,
+  type CoreNotificationTransport,
+} from '../core/channels/index.ts';
+import {
+  InvalidMemberTypeInputError,
+  MemberTypeConflictError,
+  MemberTypeForbiddenError,
+  MemberTypeNotFoundError,
+} from '../core/member-types/index.ts';
+import {
+  InvalidMembershipInputError,
+  MembershipConflictError,
+  MembershipForbiddenError,
+  MembershipIneligibleError,
+  MembershipNotFoundError,
+  MembershipsInactiveError,
+} from '../modules/memberships/index.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
   | 'getSitePermalinkSettings' | 'updateSitePermalinkSettings'
   | 'getNetworkSettings' | 'updateNetworkSettings'
+  | 'listPlatformChannels' | 'updatePlatformChannel'
+  | 'listNetworkChannels' | 'updateNetworkChannel' | 'deleteNetworkChannel'
   | 'getPlatformProfileFields' | 'updatePlatformProfileFields' | 'getNetworkProfileFields' | 'updateNetworkProfileFields'
+  | 'listPlatformMemberTypes' | 'updatePlatformMemberType' | 'deletePlatformMemberType' | 'listNetworkMemberTypes' | 'updateNetworkMemberType' | 'deleteNetworkMemberType' | 'assignNetworkUserMemberType'
+  | 'listPlatformNetworkPlans' | 'updatePlatformNetworkPlan' | 'getPlatformNetworkSubscription' | 'updatePlatformNetworkSubscription' | 'getNetworkSubscription' | 'listPlatformNetworkSubscriptions'
+  | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
+  | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
   | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
@@ -63,14 +101,18 @@ type AdminOperation =
   | 'listPlatformUsers' | 'listPlatformUserRoleOptions' | 'getPlatformUser' | 'updatePlatformUser' | 'updatePlatformUserMembership' | 'regeneratePlatformUserMemberSlug' | 'assignPlatformUserNetworkRole' | 'assignPlatformUserSiteRole'
   | 'listNetworkAdminUsers' | 'getNetworkAdminUser' | 'updateNetworkUserMembership' | 'regenerateNetworkUserMemberSlug' | 'assignNetworkUserSiteRole'
   | 'listSiteAdminUsers' | 'getSiteAdminUser' | 'assignSiteAdminUserRole'
-  | 'createPlatformNetwork' | 'createPlatformSite' | 'updatePlatformSite' | 'deletePlatformSite' | 'createNetworkSite' | 'updateNetworkSite' | 'deleteNetworkSite';
+  | 'createPlatformNetwork' | 'updatePlatformNetwork' | 'createPlatformSite' | 'updatePlatformSite' | 'deletePlatformSite' | 'createNetworkSite' | 'updateNetworkSite' | 'deleteNetworkSite';
+
+type AdminRuntime = Omit<PublicRuntime, 'authentication'> & {
+  authentication: Pick<AuthenticationServiceContract, 'session'>;
+};
 
 export async function routeAdminOperation(
   operationId: string,
   request: Request,
   tenant: TenantContext,
   pathParameters: Readonly<Record<string, string>> = {},
-  runtime: PublicRuntime & { authentication: Pick<AuthenticationServiceContract, 'session'> },
+  runtime: AdminRuntime,
 ): Promise<Response> {
   try {
     if (operationId === 'getAssetContent') {
@@ -118,6 +160,34 @@ export async function routeAdminOperation(
           settingsTenant(tenant, principal, true),
           await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'phone', 'locale', 'timezone']),
         ));
+      case 'listPlatformChannels':
+        assertNoQuery(request);
+        return jsonResponse(channelConfigurations(await runtime.channelConfigurations.list(
+          channelConfigurationScope('platform', tenant, principal),
+        )));
+      case 'updatePlatformChannel':
+        assertNoQuery(request);
+        return jsonResponse(channelConfiguration(await runtime.channelConfigurations.replace(
+          channelConfigurationScope('platform', tenant, principal),
+          await channelConfigurationInput(request, pathParameters.channelType),
+        )));
+      case 'listNetworkChannels':
+        assertNoQuery(request);
+        return jsonResponse(channelConfigurations(await runtime.channelConfigurations.list(
+          channelConfigurationScope('network', tenant, principal),
+        )));
+      case 'updateNetworkChannel':
+        assertNoQuery(request);
+        return jsonResponse(channelConfiguration(await runtime.channelConfigurations.replace(
+          channelConfigurationScope('network', tenant, principal),
+          await channelConfigurationInput(request, pathParameters.channelType),
+        )));
+      case 'deleteNetworkChannel':
+        return jsonResponse(channelConfiguration(await runtime.channelConfigurations.inherit(
+          channelConfigurationScope('network', tenant, principal),
+          notificationTransport(pathParameters.channelType),
+          channelRevision(request),
+        )));
       case 'getPlatformProfileFields':
         assertNoQuery(request);
         return jsonResponse(await runtime.profileFields.getPlatform(tenant, networkActor(principal)));
@@ -138,8 +208,164 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.profileFields.updateNetwork(
           tenant,
           networkActor(principal),
-          await readBody<UpdateNetworkProfileFieldSchemaInput>(request, ['revision', 'overrides'], 1_000_000),
+          await readBody<UpdateNetworkProfileFieldSchemaInput>(request, ['revision', 'groups', 'overrides'], 1_000_000),
         ));
+      case 'listPlatformMemberTypes':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.memberTypes.list(
+          { scope_type: 'platform' },
+          membershipActor(principal, tenant),
+        ));
+      case 'updatePlatformMemberType':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.memberTypes.save(
+          { scope_type: 'platform' },
+          membershipActor(principal, tenant),
+          await readBody<SaveMemberTypeInput>(request, memberTypeInputKeys),
+        ));
+      case 'deletePlatformMemberType':
+        await runtime.memberTypes.delete(
+          { scope_type: 'platform' }, membershipActor(principal, tenant),
+          pathParameters.memberTypeKey ?? '', requiredRevision(request),
+        );
+        return new Response(null, { status: 204 });
+      case 'listNetworkMemberTypes':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.memberTypes.listEffective(
+          tenant.network_id,
+          membershipActor(principal, tenant),
+        ));
+      case 'updateNetworkMemberType':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.memberTypes.save(
+          { scope_type: 'network', network_id: tenant.network_id },
+          membershipActor(principal, tenant),
+          await readBody<SaveMemberTypeInput>(request, memberTypeInputKeys),
+        ));
+      case 'deleteNetworkMemberType':
+        await runtime.memberTypes.delete(
+          { scope_type: 'network', network_id: tenant.network_id }, membershipActor(principal, tenant),
+          pathParameters.memberTypeKey ?? '', requiredRevision(request),
+        );
+        return new Response(null, { status: 204 });
+      case 'assignNetworkUserMemberType': {
+        assertNoQuery(request);
+        const input = await readBody<AssignMemberTypeInput>(request, ['member_type_key']);
+        await runtime.memberTypes.assign(
+          tenant.network_id,
+          pathParameters.userId ?? '',
+          membershipActor(principal, tenant),
+          input.member_type_key,
+        );
+        return new Response(null, { status: 204 });
+      }
+      case 'listPlatformNetworkPlans':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.networkPlans.list(membershipActor(principal, tenant)));
+      case 'updatePlatformNetworkPlan':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.networkPlans.save(
+          membershipActor(principal, tenant),
+          await readBody<SaveNetworkPlanInput>(request, ['plan_key', 'name', 'description', 'status', 'entitlements']),
+        ));
+      case 'getPlatformNetworkSubscription':
+        assertNoQuery(request);
+        return membershipResponse(await runtime.networkSubscriptions.get(
+          membershipActor(principal, tenant),
+          pathParameters.networkId ?? '',
+        ));
+      case 'updatePlatformNetworkSubscription': {
+        assertNoQuery(request);
+        const input = await readBody<NetworkSubscriptionCommandInput>(request, ['command_key', 'network_plan_id', 'action', 'effective_at']);
+        return jsonResponse(await runtime.networkSubscriptions.apply(membershipActor(principal, tenant), {
+          ...input,
+          network_id: pathParameters.networkId ?? '',
+        }));
+      }
+      case 'getNetworkSubscription':
+        assertNoQuery(request);
+        return membershipResponse(await runtime.networkSubscriptions.get(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+        ));
+      case 'listPlatformNetworkSubscriptions':
+        return jsonResponse(await runtime.networkSubscriptions.list(
+          membershipActor(principal, tenant),
+          membershipListQuery(request, ['trialing', 'active', 'past_due', 'suspended', 'cancelled', 'expired']),
+        ));
+      case 'listNetworkUserMembershipPlans':
+        return jsonResponse(await runtime.userMembershipPlans.list(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+          membershipListQuery(request, ['draft', 'active', 'archived']),
+        ));
+      case 'getNetworkUserMembershipPlanOptions':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.userMembershipPlans.options(membershipActor(principal, tenant), tenant.network_id));
+      case 'getNetworkUserMembershipPlan':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.userMembershipPlans.get(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+          pathParameters.planKey ?? '',
+        ));
+      case 'updateNetworkUserMembershipPlan':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.userMembershipPlans.save(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+          await readBody<SaveUserMembershipPlanInput>(request, [
+            'plan_key', 'name', 'description', 'status', 'allow_self_enrollment',
+            'eligibility_conditions', 'duration_days', 'assigned_role_key', 'exit_role_key', 'entitlements', 'revision',
+          ], 1_000_000),
+        ));
+      case 'deleteNetworkUserMembershipPlan':
+        await runtime.userMembershipPlans.delete(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+          pathParameters.planKey ?? '',
+          requiredRevision(request),
+        );
+        return new Response(null, { status: 204 });
+      case 'listNetworkUserMemberships':
+        return jsonResponse(await runtime.userMemberships.list(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+          membershipListQuery(request, ['pending', 'active', 'cancelled', 'expired']),
+        ));
+      case 'getNetworkUserMembership':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.userMemberships.get(
+          membershipActor(principal, tenant),
+          tenant.network_id,
+          pathParameters.membershipId ?? '',
+        ));
+      case 'updateNetworkUserMembershipPlanAssignment': {
+        assertNoQuery(request);
+        const input = await readBody<StartUserMembershipInput>(request, ['command_key', 'user_membership_plan_key', 'effective_at']);
+        const membership = await runtime.userMemberships.start(membershipActor(principal, tenant), {
+          command_key: input.command_key,
+          user_membership_plan_key: input.user_membership_plan_key,
+          effective_at: input.effective_at,
+          network_id: tenant.network_id,
+          user_id: pathParameters.userId ?? '',
+        });
+        return jsonResponse(await runtime.userMemberships.get(
+          membershipActor(principal, tenant), tenant.network_id, membership.id,
+        ));
+      }
+      case 'endNetworkUserMembership': {
+        assertNoQuery(request);
+        const input = await readBody<EndUserMembershipInput>(request, ['command_key', 'action', 'effective_at']);
+        const membership = await runtime.userMemberships.end(membershipActor(principal, tenant), {
+          ...input,
+          network_id: tenant.network_id,
+          user_id: pathParameters.userId ?? '',
+        });
+        return jsonResponse(await runtime.userMemberships.get(
+          membershipActor(principal, tenant), tenant.network_id, membership.id,
+        ));
+      }
       case 'listAdminForms':
         return jsonResponse(await runtime.forms.list(tenant, formsActor(principal), formsListQuery(request)));
       case 'createAdminForm':
@@ -274,7 +500,9 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal, 'core.directory');
         return jsonResponse(await runtime.platformUsers.assignSiteAdminUserRole(tenant, { ...networkActor(principal), siteAdmin: true }, pathParameters.userId ?? '', await readBody<AssignUserRoleInput>(request, ['role_key'])));
       case 'createPlatformNetwork':
-        return jsonResponse(await runtime.networkManagement.createNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateNetworkInput>(request, ['name', 'phone', 'default_locale', 'default_timezone', 'root_site'])), 201);
+        return jsonResponse(await runtime.networkManagement.createNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateNetworkInput>(request, ['name', 'phone', 'default_locale', 'default_timezone', 'parent_network_id', 'root_site'])), 201);
+      case 'updatePlatformNetwork':
+        return jsonResponse(await runtime.networkManagement.updateNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.networkId ?? '', await readBody<UpdateNetworkInput>(request, ['revision', 'name', 'phone', 'status', 'default_locale', 'default_timezone', 'parent_network_id'])));
       case 'createPlatformSite':
         return jsonResponse(await runtime.networkManagement.createPlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateSiteInput>(request, ['network_id', 'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
       case 'updatePlatformSite':
@@ -316,7 +544,7 @@ export async function routeAdminOperation(
         return new Response(null, { status: 204 });
       }
       case 'listPlatformNetworks':
-        return jsonResponse(await runtime.networkSites.listPlatformNetworks(tenant, networkActor(principal), networkQuery(request)));
+        return jsonResponse(await runtime.networkSites.listPlatformNetworks(tenant, networkActor(principal), networkQuery(request, false, true)));
       case 'listPlatformSites':
         return jsonResponse(await runtime.networkSites.listPlatformSites(tenant, networkActor(principal), networkQuery(request, true)));
       case 'listNetworkSites':
@@ -402,7 +630,11 @@ export async function routeAdminOperation(
     if (error instanceof DatabaseReportInputError) return apiError(400, 'invalid_request', 'Check the database request and try again.');
     if (error instanceof DatabaseTableNotFoundError) return apiError(404, 'not_found', 'The requested table was not found.');
     if (error instanceof NetworkManagementForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    if (error instanceof NetworkHierarchyConflictError) return apiError(409, 'network_hierarchy_conflict', 'Choose an active parent outside this Network branch.');
+    if (error instanceof NetworkReparentBlockedError) return apiError(409, 'network_reparent_blocked', 'Existing records depend on the current Network hierarchy.');
     if (error instanceof NetworkManagementInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
+    if (error instanceof NetworkManagementNotFoundError) return apiError(404, 'not_found', 'The requested Network was not found.');
+    if (error instanceof NetworkManagementRevisionConflictError) return apiError(409, 'revision_conflict', 'This Network changed. Reload it and try again.');
     if (error instanceof PlatformUsersForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof PlatformUsersInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
     if (error instanceof PlatformUserNotFoundError) return apiError(404, 'not_found', 'The requested user was not found.');
@@ -416,12 +648,32 @@ export async function routeAdminOperation(
     if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');
     if (error instanceof InvalidFieldSubmissionError) return apiError(400, 'unsupported_form_fields', 'Review the form fields before publishing.');
     if (error instanceof FormRevisionConflictError || error instanceof FormSlugConflictError) return apiError(409, 'form_conflict', 'This form changed or its address is already in use.');
+    if (error instanceof NotificationRevisionConflictError) return apiError(409, 'revision_conflict', 'The channel settings changed. Refresh and try again.');
+    if (error instanceof InvalidNotificationError) return apiError(400, 'invalid_channel_configuration', 'Check the channel settings and try again.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
     if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
     if (error instanceof AssetTooLargeError) return apiError(413, 'file_too_large', 'The uploaded file is too large.');
     if (error instanceof UnsupportedAssetError) return apiError(400, 'unsupported_file', 'This file type is not supported.');
     if (error instanceof InvalidAssetInputError) return apiError(400, 'invalid_asset_request', 'Check the asset request and try again.');
     if (error instanceof AssetRevisionConflictError || error instanceof AssetStateConflictError) return apiError(409, 'asset_conflict', 'The asset changed. Refresh and try again.');
+    if (error instanceof InvalidMemberTypeInputError || error instanceof InvalidMembershipInputError) {
+      return apiError(400, 'invalid_membership_request', 'Check the membership settings and try again.');
+    }
+    if (error instanceof MemberTypeForbiddenError || error instanceof MembershipForbiddenError) {
+      return apiError(403, 'capability_required', 'You do not have access to this feature.');
+    }
+    if (error instanceof MemberTypeNotFoundError || error instanceof MembershipNotFoundError) {
+      return apiError(404, 'not_found', 'The requested membership item was not found.');
+    }
+    if (error instanceof MembershipsInactiveError) {
+      return apiError(404, 'not_found', 'User Membership is not active for this Network.');
+    }
+    if (error instanceof MemberTypeConflictError || error instanceof MembershipConflictError) {
+      return apiError(409, 'membership_conflict', 'The requested membership change could not be applied.');
+    }
+    if (error instanceof MembershipIneligibleError) {
+      return apiError(409, 'membership_ineligible', 'This user does not meet the membership conditions.');
+    }
     console.error(`Admin API operation ${operationId} failed.`, error);
     return apiError(503, 'admin_unavailable', 'Administration is temporarily unavailable.');
   }
@@ -429,8 +681,30 @@ export async function routeAdminOperation(
 
 class ForbiddenAdminError extends Error {}
 
+const memberTypeInputKeys = [
+  'member_type_key', 'definition_state', 'singular_name', 'plural_name', 'description',
+  'status', 'is_default', 'allow_self_selection', 'directory_visibility',
+  'directory_filterable', 'sort_order', 'revision',
+] as const;
+
+function membershipActor(principal: AuthUser, tenant: TenantContext) {
+  return {
+    user_id: principal.id,
+    network_id: tenant.network_id,
+    site_id: tenant.site_id,
+    platform_admin: principal.platform_admin,
+    network_admin: principal.network_role === 'network_admin',
+  };
+}
+
+function membershipResponse(value: unknown | undefined): Response {
+  return value === undefined
+    ? apiError(404, 'not_found', 'The requested membership item was not found.')
+    : jsonResponse(value);
+}
+
 async function requireCapability(
-  runtime: PublicRuntime,
+  runtime: AdminRuntime,
   actor: ReturnType<typeof actorFor>,
   tenant: TenantContext,
   scopeType: 'site' | 'network',
@@ -444,7 +718,7 @@ async function requireCapability(
 }
 
 async function requireAssetCapability(
-  runtime: PublicRuntime,
+  runtime: AdminRuntime,
   actor: ReturnType<typeof actorFor>,
   tenant: TenantContext,
   principal: AuthUser,
@@ -455,7 +729,7 @@ async function requireAssetCapability(
 }
 
 async function policyContext(
-  runtime: PublicRuntime,
+  runtime: AdminRuntime,
   actor: ReturnType<typeof actorFor>,
   tenant: TenantContext,
   principal: AuthUser,
@@ -472,7 +746,7 @@ function actorFor(principal: AuthUser, tenant: TenantContext) {
     userId: principal.id,
     networkId: tenant.network_id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
     siteAdmin: false,
   };
 }
@@ -486,7 +760,7 @@ function settingsTenant(tenant: TenantContext, principal: AuthUser, siteAdmin = 
     network_id: tenant.network_id,
     site_id: tenant.site_id,
     platform_admin: principal.platform_admin,
-    network_admin: principal.network_role === 'administrator',
+    network_admin: principal.network_role === 'network_admin',
     site_admin: siteAdmin,
   };
 }
@@ -547,7 +821,7 @@ function assetActor(principal: AuthUser) {
   return {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
     siteAdmin: false,
   };
 }
@@ -556,7 +830,7 @@ function networkActor(principal: AuthUser) {
   return {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
   };
 }
 
@@ -564,7 +838,7 @@ function formsActor(principal: AuthUser) {
   return {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
     siteAdmin: false,
     networkMember: principal.network_member,
   };
@@ -605,13 +879,20 @@ function assetQuery(request: Request) {
   };
 }
 
-function networkQuery(request: Request, allowNetwork = false) {
-  const names = allowNetwork ? ['limit', 'offset', 'search', 'network_id'] : ['limit', 'offset', 'search'];
+function networkQuery(request: Request, allowNetwork = false, allowEligibleParent = false) {
+  const names = [
+    'limit', 'offset', 'search',
+    ...(allowNetwork ? ['network_id'] : []),
+    ...(allowEligibleParent ? ['eligible_parent_for'] : []),
+  ];
   const query = readKnownQuery(request, names);
   const networkId = query.get('network_id') ?? undefined;
   if (networkId !== undefined && !/^[1-9][0-9]*$/u.test(networkId)) throw new InvalidQueryError('network_id is invalid.');
+  const eligibleParentFor = query.get('eligible_parent_for') ?? undefined;
+  if (eligibleParentFor !== undefined && !/^[1-9][0-9]*$/u.test(eligibleParentFor)) throw new InvalidQueryError('eligible_parent_for is invalid.');
   return {
     ...(networkId ? { network_id: networkId } : {}),
+    ...(eligibleParentFor ? { eligible_parent_for: eligibleParentFor } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 100, 1, 200),
     offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
@@ -676,6 +957,18 @@ function boundedSearch(query: URLSearchParams): string {
   return value;
 }
 
+function membershipListQuery(request: Request, allowedStatuses: readonly string[]) {
+  const query = readKnownQuery(request, ['search', 'status', 'limit', 'offset']);
+  const status = query.get('status') ?? undefined;
+  if (status !== undefined && !allowedStatuses.includes(status)) throw new InvalidQueryError('status is invalid.');
+  return {
+    search: query.has('search') ? boundedSearch(query) : '',
+    ...(status ? { status } : {}),
+    limit: integerQuery(query, 'limit', 20, 1, 100),
+    offset: integerQuery(query, 'offset', 0, 0, 1_000_000),
+  };
+}
+
 function platformRoleOptionsQuery(request: Request): { scope_type: 'network' | 'site'; network_id: string; site_id?: string } {
   const query = readKnownQuery(request, ['scope_type', 'network_id', 'site_id']);
   const scopeType = query.get('scope_type');
@@ -705,6 +998,111 @@ function requiredTaxonomy(request: Request): 'category' | 'tag' {
   const value = query.get('taxonomy');
   if (value !== 'category' && value !== 'tag') throw new InvalidQueryError('taxonomy is invalid.');
   return value;
+}
+
+function channelConfigurationScope(
+  scope: 'platform' | 'network',
+  tenant: TenantContext,
+  principal: AuthUser,
+): ChannelConfigurationScope {
+  const platformAdmin = principal.platform_admin;
+  const networkAdmin = principal.network_role === 'network_admin';
+  const platformSite = scope === 'platform' && platformAdmin
+    ? adminEnvironment({
+        tenant,
+        user: principal,
+        platformUrl: configuredPlatformURL(),
+        siteAdmin: false,
+      }).platform_site
+    : false;
+  if ((scope === 'platform' && (!platformAdmin || !platformSite)) || (scope === 'network' && !platformAdmin && !networkAdmin)) {
+    throw new ForbiddenAdminError();
+  }
+  return {
+    ...(scope === 'network' ? { networkId: tenant.network_id } : {}),
+    platformAdmin,
+    networkAdmin,
+  };
+}
+
+async function channelConfigurationInput(
+  request: Request,
+  rawType: string | undefined,
+): Promise<import('../core/channels/index.ts').ReplaceChannelConfigurationInput> {
+  const body = await readStrictJSONObject(
+    request,
+    ['status', 'driver_key', 'name', 'sender_identity', 'endpoint_url', 'timeout_ms', 'credential', 'revision'],
+    ['status', 'driver_key', 'name', 'revision'],
+  );
+  if (
+    (body.status !== 'enabled' && body.status !== 'disabled')
+    || typeof body.driver_key !== 'string'
+    || typeof body.name !== 'string'
+    || typeof body.revision !== 'string'
+    || (body.sender_identity !== undefined && typeof body.sender_identity !== 'string')
+    || (body.endpoint_url !== undefined && typeof body.endpoint_url !== 'string')
+    || (body.timeout_ms !== undefined && (!Number.isInteger(body.timeout_ms) || typeof body.timeout_ms !== 'number'))
+    || (body.credential !== undefined && body.credential !== null && typeof body.credential !== 'string')
+    || (typeof body.credential === 'string' && body.credential.trim().length === 0)
+  ) throw new InvalidRequestError('The channel configuration is invalid.');
+  return {
+    type: notificationTransport(rawType),
+    status: body.status,
+    driverKey: body.driver_key,
+    name: body.name,
+    ...(body.sender_identity === undefined ? {} : { senderIdentity: body.sender_identity }),
+    ...(body.endpoint_url === undefined ? {} : { endpointUrl: body.endpoint_url }),
+    ...(body.timeout_ms === undefined ? {} : { timeoutMs: body.timeout_ms }),
+    ...(body.credential === undefined ? {} : { credential: body.credential }),
+    revision: body.revision,
+  };
+}
+
+function notificationTransport(value: string | undefined): CoreNotificationTransport {
+  if (value !== 'mail' && value !== 'sms' && value !== 'whatsapp') {
+    throw new InvalidRequestError('The channel type is invalid.');
+  }
+  return value;
+}
+
+function channelRevision(request: Request): string {
+  const query = readKnownQuery(request, ['revision']);
+  const revision = query.get('revision');
+  if (!revision || !/^[1-9][0-9]*$/u.test(revision)) {
+    throw new InvalidQueryError('The channel revision is invalid.');
+  }
+  return revision;
+}
+
+function channelConfigurations(configurations: ChannelConfiguration[]): ApiChannelConfiguration[] {
+  return configurations.map(channelConfiguration);
+}
+
+function channelConfiguration(configuration: ChannelConfiguration): ApiChannelConfiguration {
+  return {
+    channel_id: configuration.id,
+    channel_type: configuration.type,
+    source: configuration.source,
+    ...(configuration.sourceNetworkId === undefined ? {} : { source_network_id: configuration.sourceNetworkId }),
+    ...(configuration.sourceNetworkName === undefined ? {} : { source_network_name: configuration.sourceNetworkName }),
+    status: configuration.status,
+    driver_key: configuration.driverKey,
+    name: configuration.name,
+    ...(configuration.senderIdentity === undefined ? {} : { sender_identity: configuration.senderIdentity }),
+    ...(configuration.endpointUrl === undefined ? {} : { endpoint_url: configuration.endpointUrl }),
+    credential_configured: configuration.credentialConfigured,
+    available: configuration.available,
+    timeout_ms: configuration.timeoutMs,
+    revision: configuration.revision,
+    connection_providers: (configuration.connectionProviders ?? []).map((provider) => ({
+      provider_key: provider.providerKey,
+      driver_key: provider.driverKey,
+      name: provider.name,
+      artifact_kinds: [...provider.artifactKinds],
+      community: provider.community,
+      ...(provider.adminNotice === undefined ? {} : { admin_notice: provider.adminNotice }),
+    })),
+  };
 }
 
 async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['content']>>): Promise<Response> {

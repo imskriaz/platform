@@ -198,7 +198,7 @@ function formsActor(principal: AuthUser) {
   return {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
     siteAdmin: false,
     networkMember: principal.network_member,
   };
@@ -251,7 +251,7 @@ function directoryAllowed(
     userId: principal.id,
     networkId: tenant.network_id,
     platformAdmin: principal.platform_admin,
-    networkAdmin: principal.network_role === 'administrator',
+    networkAdmin: principal.network_role === 'network_admin',
   }, {
     scopeType: 'site',
     networkId: tenant.network_id,

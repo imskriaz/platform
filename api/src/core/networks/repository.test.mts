@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { networkPageFromRows, type AccessibleSiteRow } from './repository.ts';
+import type { PoolClient, QueryResult } from 'pg';
+import {
+  AccessibleNetworksRepository,
+  networkPageFromRows,
+  type AccessibleSiteRow,
+} from './repository.ts';
 
 test('maps Networks and their Sites to the generated access-page contract', () => {
   assert.deepEqual(networkPageFromRows([{
@@ -48,4 +53,18 @@ test('fails closed on unbounded or inconsistent Site rows', () => {
   assert.throws(() => networkPageFromRows(network, excessiveSites, '1', {
     limit: 100, offset: 0,
   }));
+});
+
+test('Network access and administration use effective inherited memberships', async () => {
+  const calls: string[] = [];
+  const responses = [{ rows: [{ total: '0' }] }, { rows: [] }];
+  await new AccessibleNetworksRepository().list({
+    query: async (sql: string) => {
+      calls.push(sql);
+      return responses.shift() as QueryResult;
+    },
+  } as unknown as PoolClient, { userId: '5', platformAdmin: false }, { limit: 20, offset: 0 });
+
+  assert.match(calls[0] ?? '', /effective_network_membership\(network\.id, \$1::BIGINT\)/u);
+  assert.match(calls[1] ?? '', /membership\.network_role = 'network_admin'/u);
 });

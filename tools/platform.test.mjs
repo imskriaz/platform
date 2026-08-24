@@ -6,16 +6,21 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {
+  applyNotificationWorkerHealthEnvironment,
   apiHealthReady,
   databaseEndpoint,
   discoverStaticPageRoutes,
   nodeDevelopmentEnvironment,
+  notificationWorkerLaunchConfiguration,
+  notificationWorkerStartupTimeoutMs,
+  nodeDevelopmentStartupTimeoutMs,
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
   rotateLog,
   runtimeNodeEnvironment,
   validateRuntimeEnvironment,
+  waitForNotificationWorkerReadiness,
 } from './platform.mjs';
 import { resolveResourceProfile } from './resource-profile.mjs';
 import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
@@ -106,8 +111,92 @@ test('Node development routes internal API requests to the monolith listener', (
 });
 
 test('launcher explicitly separates development and production Node environments', () => {
-  assert.equal(runtimeNodeEnvironment({ NODE_ENV: 'development' }, 'start').NODE_ENV, 'production');
-  assert.equal(runtimeNodeEnvironment({ NODE_ENV: 'production' }, 'dev').NODE_ENV, 'development');
+  const production = runtimeNodeEnvironment({
+    WEB_HOST: '127.0.0.1',
+    WEB_PORT: '3000',
+    API_INTERNAL_URL: 'http://obsolete-service.invalid',
+    NODE_ENV: 'development',
+  }, 'start');
+  assert.equal(production.NODE_ENV, 'production');
+  assert.equal(production.API_INTERNAL_URL, 'http://127.0.0.1:3000');
+  assert.equal(runtimeNodeEnvironment({ WEB_HOST: '127.0.0.1', WEB_PORT: '3000', NODE_ENV: 'production' }, 'dev').NODE_ENV, 'development');
+});
+
+test('notification worker launch is one constrained process with a bounded database pool', () => {
+  const source = {
+    DATABASE_URL: 'postgres://runtime:secret@localhost:5433/platform?pool_max_conns=8',
+    NOTIFICATION_WORKER_BATCH_SIZE: '12',
+    NOTIFICATION_WORKER_POLL_MS: '750',
+  };
+  const first = notificationWorkerLaunchConfiguration('dev', source, 'source-fingerprint');
+  const second = notificationWorkerLaunchConfiguration('dev', source, 'source-fingerprint');
+
+  assert.equal(first.identity, second.identity);
+  assert.ok(!first.identity.includes('secret'));
+  assert.match(first.identity, /^notification-worker:dev:/u);
+  assert.deepEqual(first.args.map((value) => path.basename(value)), ['notification-delivery-worker.ts']);
+  assert.equal(first.env.NODE_ENV, 'development');
+  assert.equal(first.env.NODE_OPTIONS, '--max-old-space-size=128');
+  assert.equal(first.env.NOTIFICATION_WORKER_IDENTITY, first.identity);
+  assert.match(first.env.NOTIFICATION_WORKER_READY_PATH, /notification-worker\.ready\.json$/u);
+  assert.match(first.env.NOTIFICATION_WORKER_SHUTDOWN_PATH, /notification-worker\.shutdown$/u);
+  assert.equal(first.env.NOTIFICATION_WORKER_HEARTBEAT_MS, '2000');
+  assert.equal(first.env.NOTIFICATION_WORKER_HEARTBEAT_STALE_MS, '10000');
+  const applicationEnvironment = {};
+  applyNotificationWorkerHealthEnvironment(applicationEnvironment, first.env);
+  assert.deepEqual(applicationEnvironment, {
+    NOTIFICATION_WORKER_READY_PATH: first.env.NOTIFICATION_WORKER_READY_PATH,
+    NOTIFICATION_WORKER_IDENTITY: first.identity,
+    NOTIFICATION_WORKER_HEARTBEAT_STALE_MS: '10000',
+  });
+  const databaseURL = new URL(first.env.DATABASE_URL);
+  assert.equal(databaseURL.searchParams.get('pool_max_conns'), '2');
+  assert.equal(databaseURL.searchParams.get('pool_min_conns'), '0');
+  assert.equal(source.DATABASE_URL, 'postgres://runtime:secret@localhost:5433/platform?pool_max_conns=8');
+
+  assert.notEqual(
+    first.identity,
+    notificationWorkerLaunchConfiguration('start', source, 'source-fingerprint').identity,
+  );
+  assert.notEqual(
+    first.identity,
+    notificationWorkerLaunchConfiguration('dev', source, 'changed-source').identity,
+  );
+  assert.throws(
+    () => notificationWorkerLaunchConfiguration('status', source),
+    /mode must be start or dev/u,
+  );
+  assert.throws(
+    () => notificationWorkerLaunchConfiguration('dev', {
+      ...source,
+      NOTIFICATION_WORKER_BATCH_SIZE: '65',
+    }),
+    /NOTIFICATION_WORKER_BATCH_SIZE/u,
+  );
+});
+
+test('notification worker cold start may become ready after the former 20 second boundary', async () => {
+  let virtualElapsedMs = 0;
+  let checks = 0;
+  await waitForNotificationWorkerReadiness(
+    () => {
+      checks += 1;
+      return virtualElapsedMs >= 45_000;
+    },
+    async (name, check, timeoutMs) => {
+      assert.equal(name, 'Notification delivery worker');
+      assert.equal(timeoutMs, notificationWorkerStartupTimeoutMs);
+      assert.equal(timeoutMs, 60_000);
+      assert.equal(await check(), false);
+      virtualElapsedMs = 45_000;
+      assert.equal(await check(), true);
+    },
+  );
+  assert.equal(checks, 2);
+});
+
+test('Node development allows constrained cold compilation without weakening production startup', () => {
+  assert.equal(nodeDevelopmentStartupTimeoutMs, 180_000);
 });
 
 test('runtime startup requires one canonical Platform URL and durable authorities', () => {
@@ -115,16 +204,22 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
     DATABASE_URL: 'postgres://runtime@localhost/platform',
     MIGRATION_DATABASE_URL: 'postgres://migrator@localhost/platform',
     PLATFORM_URL: 'http://alumnicommons.localhost:3000',
+    MARKETPLACE_URL: 'https://market.alumnicommons.com',
+    MARKETPLACE_PORT: '3010',
     ASSET_STORAGE_ROOT: 'D:/data/assets',
+    PACKAGE_STORAGE_ROOT: 'D:/data/packages',
   };
   assert.doesNotThrow(() => validateRuntimeEnvironment(environment));
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: '' }), /DATABASE_URL/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'alumnicommons.localhost:3000' }), /PLATFORM_URL/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'http://alumnicommons.localhost:3000/admin' }), /PLATFORM_URL/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_URL: 'https://market.alumnicommons.com:3010' }), /without a public port/u);
   assert.deepEqual(databaseEndpoint(environment.DATABASE_URL), { host: 'localhost', port: 5432 });
   assert.deepEqual(databaseEndpoint('postgres://runtime@[::1]:5433/platform'), { host: '::1', port: 5433 });
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: 'mysql://runtime:secret@localhost/platform' }), /PostgreSQL/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, ASSET_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, PACKAGE_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, PACKAGE_STORAGE_ROOT: environment.ASSET_STORAGE_ROOT }), /separate directories/u);
 });
 
 test('Node readiness requires the AlumniCommons API health contract', async () => {

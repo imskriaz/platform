@@ -80,6 +80,19 @@ test('does not grant a user write context when the identity is unavailable', asy
   assert.equal(queryCount, 1);
 });
 
+test('authentication resolves the nearest inherited Network membership', async () => {
+  let sql = '';
+  await new AuthenticationRepository().targetUser({
+    query: async (query: string) => {
+      sql = query;
+      return { rows: [] } as unknown as QueryResult;
+    },
+  } as unknown as PoolClient, '8', '101');
+
+  assert.match(sql, /effective_network_membership\(\$1::BIGINT, users\.id\)/u);
+  assert.match(sql, /membership\.membership_status = 'active'/u);
+});
+
 test('binds login OTP storage and verification to the resolved user', async () => {
   const storeCalls: Array<{ sql: string; values: unknown[] }> = [];
   const storeResponses = [
@@ -101,13 +114,15 @@ test('binds login OTP storage and verification to the resolved user', async () =
     storeClient,
     tenant,
     'member@example.com',
-    'email',
+    'mail',
     '101',
     'a'.repeat(64),
     new Date(Date.now() + 60_000),
   );
 
   assert.equal(result, 'stored');
+  assert.match(storeCalls[2]?.sql ?? '', /scope_requests/u);
+  assert.match(storeCalls[2]?.sql ?? '', /global_requests/u);
   assert.match(storeCalls[4]?.sql ?? '', /recipient, user_id, code_hash/u);
   assert.equal(storeCalls[4]?.values[4], '101');
 
@@ -123,7 +138,51 @@ test('binds login OTP storage and verification to the resolved user', async () =
     tenant,
     'email',
     'member@example.com',
-    'email',
+    'mail',
   );
   assert.match(verificationSQL, /challenge\.user_id = users\.id/u);
+});
+
+test('enforces the Site/Network quota even when the recipient has no prior row', async () => {
+  const calls: string[] = [];
+  const responses = [
+    { rows: [] },
+    { rows: [] },
+    { rows: [{
+      throttled: false, recent_requests: '0', scope_requests: '300', global_requests: '300',
+    }] },
+  ];
+  const result = await new AuthenticationRepository().storeOtp({
+    query: async (sql: string) => {
+      calls.push(sql);
+      return responses.shift() as QueryResult;
+    },
+  } as unknown as PoolClient, tenant, 'new@example.com', 'mail', undefined,
+  'a'.repeat(64), new Date(Date.now() + 60_000));
+
+  assert.equal(result, 'limited');
+  assert.equal(calls.length, 3);
+  assert.doesNotMatch(calls[2] ?? '', /global_requests\s+FROM otp\s+WHERE network_id/isu);
+});
+
+test('scopes quota locks by Site without a shared global login lock', async () => {
+  const values: unknown[][] = [];
+  const repository = new AuthenticationRepository();
+  const run = (networkId: string, siteId: string) => repository.storeOtp({
+    query: async (_sql: string, parameters: unknown[] = []) => {
+      values.push(parameters);
+      if (values.length % 5 === 3) return { rows: [{
+        throttled: false, recent_requests: '0', scope_requests: '0', global_requests: '0',
+      }] } as unknown as QueryResult;
+      return { rows: [] } as unknown as QueryResult;
+    },
+  } as unknown as PoolClient, {
+    ...tenant, network_id: networkId, site_id: siteId,
+  }, `${networkId}@example.com`, 'mail', undefined, 'a'.repeat(64), new Date(Date.now() + 60_000));
+
+  await run('3', '31');
+  await run('4', '41');
+  assert.equal(values[0]?.[0], 'auth:otp:login:scope:3:31');
+  assert.equal(values[5]?.[0], 'auth:otp:login:scope:4:41');
+  assert.ok(values.flat().every((value) => value !== 'auth:otp:login:global'));
 });

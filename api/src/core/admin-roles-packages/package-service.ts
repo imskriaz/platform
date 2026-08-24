@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AdminPackage, AdminPackagePage, AdminPackageListQuery, PackageScope, UpdateAdminPackageStateInput } from '@alumnicommons/api-client';
 import type { AdminRequestContext, AdminScope, PackageCatalog, PackageLifecycleRow, PackageManifest, PackageRepository } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
-import { resolveNearestPackageLifecycle } from '../packages/lifecycle.ts';
+import { nearestNetworkRow, resolveNearestPackageLifecycle } from '../packages/lifecycle.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 
 const PACKAGE_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
@@ -44,7 +44,10 @@ export class AdminPackageService {
   async updateState(context: AdminRequestContext, scope: AdminScope, key: string, input: UpdateAdminPackageStateInput): Promise<AdminPackage> {
     ensureScope(context, scope, true);
     if (!REVISION.test(input.revision) || input.scope.scope_type !== scope.scopeType) throw new AdminPolicyInputError('The package state input is invalid.');
-    const current = await this.readRaw(context, scope, key);
+    if (!PACKAGE_KEY.test(key)) throw new AdminPolicyInputError('The package key is invalid.');
+    const rows = await this.repository.list(scope, context);
+    const current = this.buildItems(scope, rows).find((candidate) => candidate.key === key);
+    if (!current) throw new AdminPolicyNotFoundError('The package is not available at this scope.');
     if (!current.available) throw new AdminPolicyNotFoundError('The package code is unavailable.');
     const candidate = this.hooks
       ? await this.hooks.applyFilters('core.packages.state.before_update', input, context, scope, key, current)
@@ -52,9 +55,16 @@ export class AdminPackageService {
     if (!REVISION.test(candidate.revision) || candidate.scope.scope_type !== scope.scopeType) throw new AdminPolicyInputError('The package state input is invalid.');
     if (current.revision !== candidate.revision) throw new AdminPolicyConflictError();
     if (!current.allowed_scopes.includes(scope.scopeType)) throw new AdminPolicyForbiddenError();
+    if (
+      scope.scopeType === 'site'
+      && current.type === 'module'
+      && current.blockers.some((blocker) => blocker.code === 'network_activated')
+    ) {
+      throw new AdminPolicyForbiddenError();
+    }
     if (candidate.desired_state === 'enabled' && current.blockers.length) throw new AdminPolicyDependencyError('Package dependencies must be active first.');
     if (candidate.desired_state === 'disabled' && current.blockers.some((blocker) => blocker.code === 'active_dependent')) throw new AdminPolicyDependencyError('Active packages depend on this package.');
-    await this.repository.replaceState(scope, key, current.type, candidate.desired_state, candidate.revision, context);
+    await this.repository.replaceState(scope, key, current.type, candidate.desired_state, candidate.revision, rows, context);
     const result = await this.readRaw(context, scope, key);
     await this.hooks?.doAction('core.packages.state.updated', context, scope, key, result);
     return this.hooks ? this.hooks.applyFilters('core.packages.get', result, context, scope, key) : result;
@@ -73,8 +83,8 @@ export class AdminPackageService {
     const keys = new Set([...manifests.keys(), ...rows.map((row) => row.packageKey)]);
     return [...keys].sort(packageSort).map((key) => {
       const manifest = manifests.get(key);
-      const scopedRows = rows.filter((row) => row.packageKey === key);
-      return packageItem(scope, manifest, scopedRows, manifests);
+      const packageRows = rows.filter((row) => row.packageKey === key);
+      return packageItem(scope, manifest, packageRows, rows, manifests);
     });
   }
 }
@@ -85,19 +95,19 @@ export function scopeFromSelection(scopeType: PackageScope['scope_type'], tenant
   return { scopeType, networkId: tenant.network_id, siteId: tenant.site_id };
 }
 
-function packageItem(scope: AdminScope, manifest: PackageManifest | undefined, rows: readonly PackageLifecycleRow[], manifests: ReadonlyMap<string, PackageManifest>): AdminPackage {
-  const selected = rows.find((row) => row.networkId === (scope.networkId ?? null) && row.siteId === (scope.siteId ?? null))
-    ?? rows.find((row) => row.networkId === (scope.networkId ?? null) && row.siteId === null)
-    ?? rows.find((row) => row.networkId === null && row.siteId === null);
+function packageItem(scope: AdminScope, manifest: PackageManifest | undefined, packageRows: readonly PackageLifecycleRow[], allRows: readonly PackageLifecycleRow[], manifests: ReadonlyMap<string, PackageManifest>): AdminPackage {
+  const selected = packageRows.find((row) => row.networkId === (scope.networkId ?? null) && row.siteId === (scope.siteId ?? null))
+    ?? packageRows.find((row) => row.networkId === (scope.networkId ?? null) && row.siteId === null)
+    ?? packageRows.find((row) => row.networkId === null && row.siteId === null);
   const exactState: AdminPackage['exact_state'] = selected?.networkId === (scope.networkId ?? null) && selected?.siteId === (scope.siteId ?? null)
     ? selected.status
     : 'inherit';
-  const effective = effectiveRow(scope, rows, manifest);
+  const effective = effectiveRow(scope, packageRows, manifest);
   const available = Boolean(manifest);
-  const blockers = available ? dependencies(scope, manifest!, effective, rows, manifests) : [{ code: 'package_code_unavailable', message: 'The package code is not installed.' }];
+  const blockers = available ? dependencies(scope, manifest!, allRows, manifests) : [{ code: 'package_code_unavailable', message: 'The package code is not installed.' }];
   const item: AdminPackage = {
-    key: manifest?.key ?? rows[0]?.packageKey ?? '',
-    type: manifest?.type ?? normalizePackageType(rows[0]?.packageType),
+    key: manifest?.key ?? packageRows[0]?.packageKey ?? '',
+    type: manifest?.type ?? normalizePackageType(packageRows[0]?.packageType),
     name: manifest?.name ?? 'Unavailable package',
     summary: manifest?.summary ?? 'This package is not installed.',
     version: manifest?.version ?? '',
@@ -109,7 +119,7 @@ function packageItem(scope: AdminScope, manifest: PackageManifest | undefined, r
     exact_state: exactState,
     effective_state: effective.state,
     effective_source_scope: effective.source ? scopeToContract(effective.source) : null,
-    revision: packageRevision({ manifest, scope, rows }),
+    revision: packageRevision({ manifest, scope, rows: packageRows }),
     blockers,
   };
   if (manifest?.language) item.language = { locale: manifest.language.locale, path_segment: manifest.language.pathSegment };
@@ -118,20 +128,29 @@ function packageItem(scope: AdminScope, manifest: PackageManifest | undefined, r
 
 function effectiveRow(scope: AdminScope, rows: readonly PackageLifecycleRow[], manifest: PackageManifest | undefined): { state: AdminPackage['effective_state']; source: AdminScope | null } {
   if (manifest?.type === 'module' && scope.scopeType === 'site') {
-    const networkScope: AdminScope = { scopeType: 'network', networkId: scope.networkId };
-    const networkRow = rows.find((row) => row.packageKey === manifest.key && row.networkId === scope.networkId && row.siteId === null);
-    if (networkRow?.packageType === 'module' && networkRow.status === 'enabled') return { state: 'enabled', source: networkScope };
+    const networkRow = nearestNetworkRow(
+      rows.filter((row) => row.packageKey === manifest.key),
+      scope.networkId!,
+    );
+    if (networkRow?.packageType === 'module' && networkRow.status === 'enabled') {
+      return {
+        state: 'enabled',
+        source: { scopeType: 'network', networkId: networkRow.networkId! },
+      };
+    }
     const siteRow = rows.find((row) => row.packageKey === manifest.key && row.networkId === scope.networkId && row.siteId === scope.siteId);
     if (siteRow) return siteRow.packageType === 'module' ? { state: siteRow.status, source: scope } : { state: 'disabled', source: null };
-    return { state: 'disabled', source: null };
   }
   if (!manifest) return { state: 'disabled', source: null };
   return resolveNearestPackageLifecycle(scope, rows, manifest);
 }
 
-function dependencies(scope: AdminScope, manifest: PackageManifest, effective: { state: AdminPackage['effective_state']; source: AdminScope | null }, rows: readonly PackageLifecycleRow[], manifests: ReadonlyMap<string, PackageManifest>): AdminPackage['blockers'] {
+function dependencies(scope: AdminScope, manifest: PackageManifest, rows: readonly PackageLifecycleRow[], manifests: ReadonlyMap<string, PackageManifest>): AdminPackage['blockers'] {
   const blockers: AdminPackage['blockers'] = [];
-  if (manifest.type === 'module' && scope.scopeType === 'site' && rows.some((row) => row.packageKey === manifest.key && row.networkId === scope.networkId && row.siteId === null && row.packageType === 'module' && row.status === 'enabled')) blockers.push({ code: 'network_activated', message: 'Network activation controls this module on every Site in the Network.' });
+  if (manifest.type === 'module' && scope.scopeType === 'site' && nearestNetworkRow(
+    rows.filter((row) => row.packageKey === manifest.key && row.packageType === 'module'),
+    scope.networkId!,
+  )?.status === 'enabled') blockers.push({ code: 'network_activated', message: 'Network activation controls this module on every Site in this Network branch.' });
   for (const dependency of manifest.dependencies ?? []) {
     const dependencyManifest = manifests.get(dependency.key);
     if (!dependencyManifest) blockers.push({ code: 'dependency_unavailable', message: 'A required package is not installed.', package_key: dependency.key });

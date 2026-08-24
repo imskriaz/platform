@@ -1,4 +1,4 @@
-import type { CreateNetworkInput, CreateNetworkSiteInput, CreateSiteInput, UpdateNetworkSiteInput, UpdateSiteInput } from '@alumnicommons/api-client';
+import type { CreateNetworkInput, CreateNetworkSiteInput, CreateSiteInput, UpdateNetworkInput, UpdateNetworkSiteInput, UpdateSiteInput } from '@alumnicommons/api-client';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { normalizeSiteURL } from '../tenancy/site-url.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
@@ -9,6 +9,10 @@ type Resource = { id: string };
 type Runner = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
 export class NetworkManagementForbiddenError extends Error {}
 export class NetworkManagementInputError extends Error {}
+export class NetworkManagementNotFoundError extends Error {}
+export class NetworkManagementRevisionConflictError extends Error {}
+export class NetworkHierarchyConflictError extends NetworkManagementInputError {}
+export class NetworkReparentBlockedError extends NetworkManagementInputError {}
 
 export class NetworkManagementService {
   private readonly runTransaction: Runner;
@@ -22,23 +26,66 @@ export class NetworkManagementService {
   async createNetwork(tenant: TenantContext, actor: Actor, input: CreateNetworkInput): Promise<Resource> {
     requirePlatform(actor);
     const root = normalizeSite(input.root_site, true);
-    const name = input.name.trim();
-    const phone = normalizePhone(input.phone);
-    const locale = input.default_locale.trim();
-    const timezone = input.default_timezone.trim();
-    requireText(name, 160);
-    requireLocale(locale);
-    requireTimezone(timezone);
+    const network = normalizeNetwork(input);
     return this.runTransaction(context(tenant, actor), async (client) => {
-      const network = await client.query<{ id: string }>(`
-        INSERT INTO networks(name, phone, default_locale, default_timezone)
-        VALUES($1, $2, $3, $4)
+      await lockNetworkHierarchy(client);
+      await validateParentNetwork(client, null, network.parent_network_id);
+      const created = await client.query<{ id: string }>(`
+        INSERT INTO networks(name, phone, default_locale, default_timezone, parent_network_id)
+        VALUES($1, $2, $3, $4, $5::BIGINT)
         RETURNING id::TEXT AS id
-      `, [name, phone, locale, timezone]);
-      const id = network.rows[0]?.id;
+      `, [network.name, network.phone, network.default_locale, network.default_timezone, network.parent_network_id]);
+      const id = created.rows[0]?.id;
       if (!id) throw new Error('Network creation failed.');
       await createSite(client, id, root, 'active', true);
       return { id };
+    });
+  }
+
+  async updateNetwork(
+    tenant: TenantContext,
+    actor: Actor,
+    networkId: string,
+    input: UpdateNetworkInput,
+  ): Promise<Resource> {
+    requirePlatform(actor);
+    requireId(networkId);
+    const network = { ...normalizeNetwork(input), revision: requireRevision(input.revision) };
+    requireStatus(input.status);
+    return this.runTransaction(context(tenant, actor), async (client) => {
+      await lockNetworkHierarchy(client);
+      const current = await client.query<{ id: string; parent_network_id: string | null; revision: string }>(`
+        SELECT id::TEXT AS id, parent_network_id::TEXT AS parent_network_id, revision::TEXT AS revision
+        FROM networks
+        WHERE id = $1::BIGINT
+        FOR UPDATE
+      `, [networkId]);
+      const currentNetwork = current.rows[0];
+      if (!currentNetwork) throw new NetworkManagementNotFoundError('Network was not found.');
+      if (currentNetwork.revision !== network.revision) throw new NetworkManagementRevisionConflictError();
+      await validateParentNetwork(client, networkId, network.parent_network_id);
+      if (currentNetwork.parent_network_id !== network.parent_network_id) {
+        await validateNetworkReparent(client, networkId, network.parent_network_id);
+      }
+      if (input.status !== 'active') {
+        const children = await client.query<{ exists: boolean }>(`
+          SELECT EXISTS(
+            SELECT 1 FROM networks WHERE parent_network_id = $1::BIGINT
+          ) AS exists
+        `, [networkId]);
+        if (children.rows[0]?.exists) {
+          throw new NetworkManagementInputError('A Network with child Networks must remain active.');
+        }
+      }
+      const updated = await client.query(`
+        UPDATE networks
+        SET name = $2, phone = $3, status = $4, default_locale = $5,
+            default_timezone = $6, parent_network_id = $7::BIGINT
+        WHERE id = $1::BIGINT AND revision = $8::BIGINT
+      `, [networkId, network.name, network.phone, input.status, network.default_locale,
+        network.default_timezone, network.parent_network_id, network.revision]);
+      if (updated.rowCount !== 1) throw new NetworkManagementRevisionConflictError();
+      return { id: networkId };
     });
   }
 
@@ -180,6 +227,84 @@ function normalizePhone(value: string): string {
   }
   return phone;
 }
+
+function normalizeNetwork(input: CreateNetworkInput | UpdateNetworkInput) {
+  const name = input.name.trim();
+  const defaultLocale = input.default_locale.trim();
+  const defaultTimezone = input.default_timezone.trim();
+  requireText(name, 160);
+  requireLocale(defaultLocale);
+  requireTimezone(defaultTimezone);
+  if (input.parent_network_id !== null) requireId(input.parent_network_id);
+  return {
+    name,
+    phone: normalizePhone(input.phone),
+    default_locale: defaultLocale,
+    default_timezone: defaultTimezone,
+    parent_network_id: input.parent_network_id,
+  };
+}
+
+function requireRevision(value: string): string {
+  if (!/^[1-9][0-9]*$/u.test(value)) throw new NetworkManagementInputError('Network revision is invalid.');
+  return value;
+}
+
+async function lockNetworkHierarchy(client: PoolClient): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock(1095649614, 1)');
+}
+
+async function validateParentNetwork(
+  client: PoolClient,
+  networkId: string | null,
+  parentNetworkId: string | null,
+): Promise<void> {
+  if (parentNetworkId === null) return;
+  if (networkId === parentNetworkId) {
+    throw new NetworkHierarchyConflictError('A Network cannot be its own parent.');
+  }
+  const parent = await client.query<{ status: string }>(`
+    SELECT status
+    FROM networks
+    WHERE id = $1::BIGINT
+    FOR SHARE
+  `, [parentNetworkId]);
+  if (!parent.rows[0]) throw new NetworkHierarchyConflictError('The parent Network was not found.');
+  if (parent.rows[0].status !== 'active') {
+    throw new NetworkHierarchyConflictError('The parent Network must be active.');
+  }
+  const hierarchy = await client.query<{ cycle: boolean }>(`
+    SELECT COALESCE(BOOL_OR(network_id = $1::BIGINT), FALSE) AS cycle
+    FROM network_ancestor_chain($2::BIGINT)
+  `, [networkId, parentNetworkId]);
+  if (networkId !== null && hierarchy.rows[0]?.cycle) {
+    throw new NetworkHierarchyConflictError('The parent Network would create a hierarchy cycle.');
+  }
+}
+
+async function validateNetworkReparent(
+  client: PoolClient,
+  networkId: string,
+  parentNetworkId: string | null,
+): Promise<void> {
+  const result = await client.query<{ blocker: string | null }>(`
+    SELECT network_reparent_blocker($1::BIGINT, $2::BIGINT) AS blocker
+  `, [networkId, parentNetworkId]);
+  const blocker = result.rows[0]?.blocker;
+  if (!blocker) return;
+  const messages: Readonly<Record<string, string>> = {
+    member_type_assignment: 'Existing Member Type assignments depend on the current parent hierarchy.',
+    role_assignment: 'Existing role assignments depend on the current parent hierarchy.',
+    role_assignment_membership: 'Users with role assignments depend on memberships in the current parent hierarchy.',
+    membership_plan_role: 'Existing membership plans depend on roles in the current parent hierarchy.',
+    profile_override: 'Existing Profile overrides depend on the current parent hierarchy.',
+    post_origin: 'Existing post overrides depend on the current parent hierarchy.',
+  };
+  throw new NetworkReparentBlockedError(
+    messages[blocker] ?? 'Existing data depends on the current parent hierarchy.',
+  );
+}
+
 function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput | CreateNetworkSiteInput | UpdateSiteInput | UpdateNetworkSiteInput, creation: boolean) {
   const value = input as CreateNetworkInput['root_site'];
   let url: string;

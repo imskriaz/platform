@@ -4,10 +4,11 @@ import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef } from 'reac
 
 const CODE_LENGTH = 6;
 
-export function OtpCodeInput({ value, disabled = false, autoFocus = false, onChange }: {
+export function OtpCodeInput({ value, disabled = false, autoFocus = false, errorMessageId, onChange }: {
   value: string;
   disabled?: boolean;
   autoFocus?: boolean;
+  errorMessageId?: string;
   onChange: (value: string) => void;
 }) {
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
@@ -58,7 +59,7 @@ export function OtpCodeInput({ value, disabled = false, autoFocus = false, onCha
   }
 
   return (
-    <fieldset>
+    <fieldset aria-describedby={errorMessageId} aria-invalid={Boolean(errorMessageId)}>
       <legend className="mb-3 text-sm font-semibold text-slate-800">Six-digit code</legend>
       <div className="grid grid-cols-6 gap-2 sm:gap-3">
         {digits.map((digit, index) => (

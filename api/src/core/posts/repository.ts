@@ -7,24 +7,6 @@ import type {
   PublishedPostRecords,
 } from './types.ts';
 
-const PUBLISHED_VISIBILITY = `
-  post.network_id = $1::BIGINT
-  AND post.post_type = ANY($3::VARCHAR[])
-  AND post.status = 'published'
-  AND post.visibility = 'public'
-  AND post.published_at <= NOW()
-  AND (
-    post.site_id = $2::BIGINT
-    OR EXISTS (
-      SELECT 1
-      FROM post_distribution AS distribution
-      WHERE distribution.network_id = post.network_id
-        AND distribution.post_id = post.id
-        AND distribution.target_site_id = $2::BIGINT
-    )
-  )
-`;
-
 const PUBLISHED_POST_COLUMNS = `
   post.id::TEXT AS id,
   COALESCE(post.author_user_id::TEXT, '') AS author_user_id,
@@ -137,15 +119,23 @@ export class PublishedPostRepository {
             WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status='active'
             GROUP BY site.id
           ),
+          effective_posts AS (
+            SELECT effective.post_id
+            FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
+          ),
           visible_count AS (
-            SELECT COUNT(*)::TEXT AS total FROM post WHERE ${PUBLISHED_VISIBILITY}
+            SELECT COUNT(*)::TEXT AS total
+            FROM effective_posts
+            JOIN post ON post.id = effective_posts.post_id
+            WHERE post.post_type = ANY($3::VARCHAR[])
           ),
           visible_posts AS (
             SELECT ${PUBLISHED_POST_COLUMNS}
-            FROM post
+            FROM effective_posts
+            JOIN post ON post.id = effective_posts.post_id
             JOIN sites AS source_site
               ON source_site.network_id=post.network_id AND source_site.id=post.site_id
-            WHERE ${PUBLISHED_VISIBILITY}
+            WHERE post.post_type = ANY($3::VARCHAR[])
             ORDER BY COALESCE(post.published_at, post.created_at) DESC,post.id DESC
             LIMIT $4 OFFSET $5
           )

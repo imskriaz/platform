@@ -72,3 +72,19 @@ test('routes every scoped administration list through the admin runtime', () => 
   assert.equal(isAdminOperation('listSiteAdminUsers'), true);
   assert.equal(isAdminOperation('listUsers'), false);
 });
+
+test('does not trust a forwarded scheme on a browser-facing request URL', async () => {
+  let origin = '';
+  const response = await routeApiRequest(
+    new Request('http://public.example/api/v1/info', {
+      headers: { host: 'alumnicommons.localhost:3000', 'x-forwarded-proto': 'https' },
+    }),
+    ['info'],
+    async (resolvedOrigin) => {
+      origin = resolvedOrigin;
+      return tenant;
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(origin, 'http://alumnicommons.localhost:3000');
+});

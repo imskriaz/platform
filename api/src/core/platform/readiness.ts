@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { databasePool } from '../../database/pool.ts';
+import { notificationWorkerHealthy } from './notification-worker-health.ts';
 import { parseAbsoluteSiteURL } from '../tenancy/site-url.ts';
 
 export class InvalidPlatformConfigurationError extends Error {}
@@ -16,13 +17,18 @@ export function configuredPlatformURL(raw = process.env.PLATFORM_URL): string {
   }
 }
 
-export async function applicationReady(pool: Pick<Pool, 'query'> = databasePool(), rawPlatformURL = process.env.PLATFORM_URL): Promise<boolean> {
+export async function applicationReady(
+  pool: Pick<Pool, 'query'> = databasePool(),
+  rawPlatformURL = process.env.PLATFORM_URL,
+  workerHealthy: () => boolean = notificationWorkerHealthy,
+): Promise<boolean> {
   let url: string;
   try {
     url = configuredPlatformURL(rawPlatformURL);
   } catch {
     return false;
   }
+  if (!workerHealthy()) return false;
   try {
     const result = await pool.query<{ valid: boolean }>(`
       SELECT EXISTS(

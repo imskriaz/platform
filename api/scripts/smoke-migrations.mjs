@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -12,6 +13,20 @@ maintenanceURL.pathname = '/postgres';
 const targetURL = new URL(sourceURL);
 targetURL.pathname = `/${databaseName}`;
 const maintenance = new pg.Client({ connectionString: maintenanceURL.toString(), connectionTimeoutMillis: 10_000 });
+const migrationsDirectories = [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../db/migrations')];
+
+async function authoritativeTableCount() {
+  let count = 0;
+  for (const directory of migrationsDirectories) {
+    const migrationNames = (await readdir(directory)).filter((name) => /^\d+_.*\.sql$/u.test(name)).sort();
+    for (const name of migrationNames) {
+      const source = await readFile(path.join(directory, name), 'utf8');
+      const up = source.split('-- +migrate Down', 1)[0] ?? '';
+      count += [...up.matchAll(/^CREATE TABLE\s+/gmu)].length;
+    }
+  }
+  return count;
+}
 
 function runMigration(command) {
   const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'migrate.mjs');
@@ -28,11 +43,16 @@ function runMigration(command) {
 
 await maintenance.connect();
 try {
+  const expectedTables = await authoritativeTableCount();
   await maintenance.query(`CREATE DATABASE "${databaseName}"`);
   await runMigration('reset');
   const target = new pg.Client({ connectionString: targetURL.toString(), connectionTimeoutMillis: 10_000 });
   await target.connect();
   try {
+    await assertNearestAncestorResolution(target);
+    await assertManagedChannelStateBoundary(target);
+    await assertLongTermIntegrity(target);
+    await assertMembershipExpiry(target);
     const result = await target.query(`
       SELECT
         (SELECT COUNT(*) FROM platform_applied_migration) AS migrations,
@@ -45,7 +65,19 @@ try {
         AND relation.relkind IN ('r','p')
         AND relation.relname<>'schema_migrations'`);
     const row = result.rows[0];
-    if (Number(row?.migrations) < 1 || Number(row?.sites) < 1 || Number(row?.tables) !== 32 || Number(row?.forced) !== 32) throw new Error('Migration smoke did not produce the required schema, seed, and forced-RLS coverage.');
+    if (
+      expectedTables < 1
+      || Number(row?.migrations) < 1
+      || Number(row?.sites) < 1
+      || Number(row?.tables) !== expectedTables
+      || Number(row?.forced) !== expectedTables
+    ) {
+      throw new Error(
+        `Migration smoke coverage mismatch: expected ${expectedTables} tables; found ${row?.tables ?? 'unknown'} tables, `
+        + `${row?.forced ?? 'unknown'} with forced RLS, ${row?.migrations ?? 'unknown'} applied migration records, `
+        + `and ${row?.sites ?? 'unknown'} seeded Sites.`,
+      );
+    }
   } finally {
     await target.end();
   }
@@ -54,4 +86,350 @@ try {
   await maintenance.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=$1 AND pid<>pg_backend_pid()', [databaseName]);
   await maintenance.query(`DROP DATABASE IF EXISTS "${databaseName}"`);
   await maintenance.end();
+}
+
+async function assertNearestAncestorResolution(client) {
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    await client.query(`
+      INSERT INTO networks (id, parent_network_id, name, phone, status) VALUES
+        (901, NULL, 'Smoke root', '', 'active'),
+        (902, 901, 'Smoke middle', '', 'active'),
+        (903, 902, 'Smoke leaf', '', 'active')
+    `);
+    await client.query(`
+      INSERT INTO channels (
+        network_id, site_id, channel_key, channel_type, driver_key, name, status, priority
+      ) VALUES
+        (901, NULL, 'core.sms', 'sms', 'core.http-json', 'Smoke root SMS', 'enabled', 100),
+        (902, NULL, 'core.sms', 'sms', 'core.http-json', 'Smoke middle SMS', 'enabled', 100)
+    `);
+    const resolved = await client.query(`
+      WITH ancestors AS (
+        SELECT network_id, depth FROM network_ancestor_chain(903)
+      )
+      SELECT channel.network_id::TEXT
+      FROM channels AS channel
+      JOIN ancestors AS ancestor ON ancestor.network_id = channel.network_id
+      WHERE channel.channel_key = 'core.sms'
+      ORDER BY ancestor.depth DESC
+      LIMIT 1
+    `);
+    if (resolved.rows[0]?.network_id !== '902') {
+      throw new Error('Three-level channel inheritance did not select the nearest explicit ancestor.');
+    }
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
+async function assertManagedChannelStateBoundary(client) {
+  let channelId;
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    const created = await client.query(`
+      INSERT INTO channels (
+        network_id, site_id, channel_key, channel_type, driver_key,
+        name, status, priority
+      ) VALUES (
+        2, NULL, 'smoke.managed', 'mail',
+        'core.smoke-managed', 'Migration smoke managed channel', 'enabled', 100
+      ) RETURNING id::TEXT
+    `);
+    channelId = created.rows[0]?.id;
+    if (!channelId) throw new Error('Managed channel migration smoke row was not created.');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+
+  await client.query('BEGIN');
+  try {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+      VALUES ($1::BIGINT, 'state.core.smoke-managed.credentials', 'text', 'sealed-smoke-state')
+    `, [channelId]);
+    await client.query(`
+      UPDATE channels SET status = 'disabled' WHERE id = $1::BIGINT
+    `, [channelId]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw new Error(`Descendant delivery could not update its effective managed state: ${error.message}`);
+  }
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+      VALUES ($1::BIGINT, 'state.other-driver.web.credentials', 'text', 'sealed-smoke-state')
+    `, [channelId]);
+  }, 'delivery principal wrote state outside the channel exact driver namespace');
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    await client.query(`
+      UPDATE channels SET driver_key = 'replacement-managed.web'
+      WHERE id = $1::BIGINT
+    `, [channelId]);
+  }, 'channel driver changed while its managed state still existed');
+
+  let exactChannelId;
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    const exact = await client.query(`
+      INSERT INTO channels (
+        network_id, site_id, channel_key, channel_type, driver_key,
+        name, status, priority
+      ) VALUES (
+        1, NULL, 'smoke.managed', 'mail',
+        'core.smoke-managed', 'Migration smoke exact channel', 'enabled', 100
+      ) RETURNING id::TEXT
+    `);
+    exactChannelId = exact.rows[0]?.id;
+    if (!exactChannelId) throw new Error('Managed exact channel smoke row was not created.');
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+      VALUES (
+        $1::BIGINT, 'state.core.smoke-managed.inaccessible',
+        'text', 'sealed-smoke-state'
+      )
+    `, [channelId]);
+  }, 'delivery principal wrote state to a shadowed ancestor channel');
+
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    await client.query('DELETE FROM channels WHERE id = $1::BIGINT', [exactChannelId]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+      VALUES ($1::BIGINT, 'credential_ciphertext', 'text', 'forbidden')
+    `, [channelId]);
+  }, 'delivery principal wrote provider configuration outside state namespace');
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+      VALUES (
+        $1::BIGINT, 'state.core.smoke-managed.oversized',
+        'text', repeat('x', 65536)
+      )
+    `, [channelId]);
+  }, 'managed state exceeded its per-row byte quota');
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+      SELECT $1::BIGINT,
+             'state.core.smoke-managed.signal.session.smoke-' || series::TEXT,
+             'text', repeat('x', 64000)
+      FROM generate_series(1, 132) AS series
+    `, [channelId]);
+  }, 'managed state exceeded its per-channel byte quota');
+
+  await assertRejectedTransaction(client, async () => {
+    await client.query('SET LOCAL ROLE app_runtime');
+    await client.query(`
+      SELECT set_config('app.network_id', '1', true),
+             set_config('app.is_platform_admin', 'false', true),
+             set_config('app.is_network_admin', 'false', true),
+             set_config('app.notification_delivery', 'true', true)
+    `);
+    await client.query(`
+      UPDATE channels SET name = 'forbidden mutation' WHERE id = $1::BIGINT
+    `, [channelId]);
+  }, 'delivery principal changed managed channel configuration');
+
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    await client.query('DELETE FROM channels WHERE id = $1::BIGINT', [channelId]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+async function assertLongTermIntegrity(client) {
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    const created = await client.query(`
+      INSERT INTO networks (id, parent_network_id, name, phone, status) VALUES
+        (920, NULL, 'Integrity root', '', 'active'),
+        (921, 920, 'Integrity child', '', 'active')
+      RETURNING id::TEXT, revision
+    `);
+    if (created.rows.some((row) => Number(row.revision) !== 1)) {
+      throw new Error('A new Network did not start at revision one.');
+    }
+    const updated = await client.query(`
+      UPDATE networks SET name = 'Integrity child updated' WHERE id = 921
+      RETURNING revision
+    `);
+    if (Number(updated.rows[0]?.revision) !== 2) {
+      throw new Error('A Network update did not advance its revision exactly once.');
+    }
+
+    await client.query(`
+      INSERT INTO term (id, network_id, taxonomy, name, slug, sort_order) VALUES
+        (9201, 921, 'category', 'Integrity A', 'integrity-a', 0),
+        (9202, 921, 'category', 'Integrity B', 'integrity-b', 1)
+    `);
+    await client.query('UPDATE term SET parent_term_id = 9202 WHERE id = 9201');
+    await client.query('SAVEPOINT taxonomy_cycle');
+    try {
+      await client.query('UPDATE term SET parent_term_id = 9201 WHERE id = 9202');
+      throw new Error('A taxonomy cycle was accepted.');
+    } catch (error) {
+      await client.query('ROLLBACK TO SAVEPOINT taxonomy_cycle');
+      if (error.message === 'A taxonomy cycle was accepted.') throw error;
+    }
+
+    await client.query(`
+      INSERT INTO member_types (
+        scope_type, network_id, member_type_key, definition_state,
+        singular_name, plural_name, description, status, is_default,
+        allow_self_selection, directory_visibility, directory_filterable, sort_order
+      ) VALUES
+        ('network', 921, 'member', 'defined', 'Member', 'Members', '', 'active', FALSE, FALSE, 'visible', TRUE, 0),
+        ('network', 921, 'integrity-default', 'defined', 'Integrity Member', 'Integrity Members', '', 'active', TRUE, FALSE, 'visible', TRUE, 1)
+    `);
+    const effectiveDefault = await client.query(`
+      SELECT definition.member_type_key
+      FROM member_types AS definition
+      WHERE definition.id = effective_member_type_default_id(921)
+    `);
+    if (effectiveDefault.rows[0]?.member_type_key !== 'integrity-default') {
+      throw new Error('A nearer non-default Member Type failed to mask the ancestor default.');
+    }
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
+async function assertMembershipExpiry(client) {
+  await client.query('BEGIN');
+  try {
+    await client.query("SELECT set_config('app.is_platform_admin', 'true', true)");
+    const role = await client.query("SELECT id::TEXT FROM roles WHERE scope_type = 'platform' AND role_key = 'user'");
+    const roleId = role.rows[0]?.id;
+    if (!roleId) throw new Error('The smoke User role is unavailable.');
+    const plan = await client.query(`
+      INSERT INTO user_membership_plans (
+        network_id, plan_key, name, status, assigned_role_id, exit_role_id
+      ) VALUES (1, 'expiry-smoke', 'Expiry smoke', 'active', $1::BIGINT, $1::BIGINT)
+      RETURNING id::TEXT
+    `, [roleId]);
+    const membership = await client.query(`
+      INSERT INTO user_memberships (
+        network_id, user_id, user_membership_plan_id, idempotency_key,
+        status, started_at, expires_at
+      ) VALUES (
+        1, 112, $1::BIGINT, 'c45cf1e4-4351-4e08-8437-f25bf2cb76a1',
+        'active', NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 day'
+      ) RETURNING id::TEXT
+    `, [plan.rows[0]?.id]);
+    await client.query(`
+      INSERT INTO role_assignments (
+        user_id, role_id, scope_type, network_id, site_id,
+        assignment_source, source_user_membership_id
+      ) VALUES (112, $1::BIGINT, 'network', 1, NULL, 'user_membership', $2::BIGINT)
+      ON CONFLICT ON CONSTRAINT role_assignments_scope_user_unique DO UPDATE
+      SET role_id = EXCLUDED.role_id,
+          assignment_source = EXCLUDED.assignment_source,
+          source_user_membership_id = EXCLUDED.source_user_membership_id
+    `, [roleId, membership.rows[0]?.id]);
+    const expired = await client.query('SELECT expire_due_user_memberships(100) AS count');
+    const result = await client.query(`
+      SELECT membership.status, assignment.assignment_source,
+             assignment.source_user_membership_id
+      FROM user_memberships AS membership
+      JOIN role_assignments AS assignment
+        ON assignment.network_id = membership.network_id
+       AND assignment.user_id = membership.user_id
+       AND assignment.scope_type = 'network'
+      WHERE membership.id = $1::BIGINT
+    `, [membership.rows[0]?.id]);
+    if (Number(expired.rows[0]?.count) !== 1
+      || result.rows[0]?.status !== 'expired'
+      || result.rows[0]?.assignment_source !== 'manual'
+      || result.rows[0]?.source_user_membership_id !== null) {
+      throw new Error('Due membership expiry did not atomically end access and release role provenance.');
+    }
+  } finally {
+    await client.query('ROLLBACK');
+  }
+}
+
+async function assertRejectedTransaction(client, operation, description) {
+  await client.query('BEGIN');
+  try {
+    await operation();
+  } catch {
+    await client.query('ROLLBACK');
+    return;
+  }
+  await client.query('ROLLBACK');
+  throw new Error(`Migration smoke failed: ${description}.`);
 }

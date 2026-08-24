@@ -50,7 +50,13 @@ export type AssetMutationRepository = AssetListRepository & {
   get(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined>;
   updateMetadata(client: PoolClient, tenant: TenantContext, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata>;
   changeState(client: PoolClient, tenant: TenantContext, input: AssetStateInput, validate: (items: AssetMetadata[]) => Promise<void>): Promise<{ updated: number }>;
-  delete(client: PoolClient, tenant: TenantContext, assetId: string, revision: string): Promise<AssetMetadata>;
+  beginPurge(
+    client: PoolClient,
+    tenant: TenantContext,
+    assetId: string,
+    revision: string,
+  ): Promise<{ object_key: string }>;
+  completePurge(client: PoolClient, tenant: TenantContext, assetId: string, objectKey: string): Promise<void>;
 };
 
 export type StoredAsset = { object_key: string; size_bytes: number; checksum_sha256: string; mime_type: string };
@@ -58,6 +64,7 @@ export type StoredAsset = { object_key: string; size_bytes: number; checksum_sha
 export type AssetMetadata = AdminAssetPage['items'][number] & {
   object_key: string;
   checksum_sha256: string;
+  purge_started_at: string | null;
 };
 
 export type AssetObjectStore = {
@@ -75,6 +82,7 @@ export type NetworkSiteListInput = {
   offset: number;
   search?: string;
   network_id?: string;
+  eligible_parent_for?: string;
 };
 
 export type NetworkSiteActor = {

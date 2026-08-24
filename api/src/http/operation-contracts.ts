@@ -25,6 +25,12 @@ export const requestOtpOperation = Object.freeze({
   path: '/auth/otp/request',
 } satisfies OperationContract);
 
+export const getAuthMethodsOperation = Object.freeze({
+  operationId: 'getAuthMethods',
+  method: 'GET',
+  path: '/auth/methods',
+} satisfies OperationContract);
+
 export const startBrowserAuthOperation = Object.freeze({
   operationId: 'startBrowserAuth',
   method: 'POST',
@@ -142,10 +148,45 @@ export const getSitePermalinkSettingsOperation = Object.freeze({ operationId: 'g
 export const updateSitePermalinkSettingsOperation = Object.freeze({ operationId: 'updateSitePermalinkSettings', method: 'PUT', path: '/admin/site/settings/permalinks' } satisfies OperationContract);
 export const getNetworkSettingsOperation = Object.freeze({ operationId: 'getNetworkSettings', method: 'GET', path: '/admin/network/settings' } satisfies OperationContract);
 export const updateNetworkSettingsOperation = Object.freeze({ operationId: 'updateNetworkSettings', method: 'PUT', path: '/admin/network/settings' } satisfies OperationContract);
+export const listPlatformChannelsOperation = Object.freeze({ operationId: 'listPlatformChannels', method: 'GET', path: '/admin/platform/channels' } satisfies OperationContract);
+export const updatePlatformChannelOperation = Object.freeze({ operationId: 'updatePlatformChannel', method: 'PUT', path: '/admin/platform/channels/{channelType}' } satisfies OperationContract);
+export const listNetworkChannelsOperation = Object.freeze({ operationId: 'listNetworkChannels', method: 'GET', path: '/admin/network/channels' } satisfies OperationContract);
+export const updateNetworkChannelOperation = Object.freeze({ operationId: 'updateNetworkChannel', method: 'PUT', path: '/admin/network/channels/{channelType}' } satisfies OperationContract);
+export const deleteNetworkChannelOperation = Object.freeze({ operationId: 'deleteNetworkChannel', method: 'DELETE', path: '/admin/network/channels/{channelType}' } satisfies OperationContract);
+export const getPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'getPlatformManagedChannelConnection', method: 'GET', path: '/admin/platform/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const startPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'startPlatformManagedChannelConnection', method: 'POST', path: '/admin/platform/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const disconnectPlatformManagedChannelConnectionOperation = Object.freeze({ operationId: 'disconnectPlatformManagedChannelConnection', method: 'DELETE', path: '/admin/platform/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const getNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'getNetworkManagedChannelConnection', method: 'GET', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const startNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'startNetworkManagedChannelConnection', method: 'POST', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const disconnectNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'disconnectNetworkManagedChannelConnection', method: 'DELETE', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const getPlatformProfileFieldsOperation = Object.freeze({ operationId: 'getPlatformProfileFields', method: 'GET', path: '/admin/platform/profile-fields' } satisfies OperationContract);
 export const updatePlatformProfileFieldsOperation = Object.freeze({ operationId: 'updatePlatformProfileFields', method: 'PUT', path: '/admin/platform/profile-fields' } satisfies OperationContract);
 export const getNetworkProfileFieldsOperation = Object.freeze({ operationId: 'getNetworkProfileFields', method: 'GET', path: '/admin/network/profile-fields' } satisfies OperationContract);
 export const updateNetworkProfileFieldsOperation = Object.freeze({ operationId: 'updateNetworkProfileFields', method: 'PUT', path: '/admin/network/profile-fields' } satisfies OperationContract);
+export const listPlatformMemberTypesOperation = Object.freeze({ operationId: 'listPlatformMemberTypes', method: 'GET', path: '/admin/platform/member-types' } satisfies OperationContract);
+export const updatePlatformMemberTypeOperation = Object.freeze({ operationId: 'updatePlatformMemberType', method: 'PUT', path: '/admin/platform/member-types' } satisfies OperationContract);
+export const deletePlatformMemberTypeOperation = Object.freeze({ operationId: 'deletePlatformMemberType', method: 'DELETE', path: '/admin/platform/member-types/{memberTypeKey}' } satisfies OperationContract);
+export const listNetworkMemberTypesOperation = Object.freeze({ operationId: 'listNetworkMemberTypes', method: 'GET', path: '/admin/network/member-types' } satisfies OperationContract);
+export const updateNetworkMemberTypeOperation = Object.freeze({ operationId: 'updateNetworkMemberType', method: 'PUT', path: '/admin/network/member-types' } satisfies OperationContract);
+export const deleteNetworkMemberTypeOperation = Object.freeze({ operationId: 'deleteNetworkMemberType', method: 'DELETE', path: '/admin/network/member-types/{memberTypeKey}' } satisfies OperationContract);
+export const assignNetworkUserMemberTypeOperation = Object.freeze({ operationId: 'assignNetworkUserMemberType', method: 'PUT', path: '/admin/network/users/{userId}/member-type' } satisfies OperationContract);
+export const listPlatformNetworkPlansOperation = Object.freeze({ operationId: 'listPlatformNetworkPlans', method: 'GET', path: '/admin/platform/network-plans' } satisfies OperationContract);
+export const updatePlatformNetworkPlanOperation = Object.freeze({ operationId: 'updatePlatformNetworkPlan', method: 'PUT', path: '/admin/platform/network-plans' } satisfies OperationContract);
+export const getPlatformNetworkSubscriptionOperation = Object.freeze({ operationId: 'getPlatformNetworkSubscription', method: 'GET', path: '/admin/platform/networks/{networkId}/subscription' } satisfies OperationContract);
+export const updatePlatformNetworkSubscriptionOperation = Object.freeze({ operationId: 'updatePlatformNetworkSubscription', method: 'PUT', path: '/admin/platform/networks/{networkId}/subscription' } satisfies OperationContract);
+export const getNetworkSubscriptionOperation = Object.freeze({ operationId: 'getNetworkSubscription', method: 'GET', path: '/admin/network/subscription' } satisfies OperationContract);
+export const listPlatformNetworkSubscriptionsOperation = Object.freeze({ operationId: 'listPlatformNetworkSubscriptions', method: 'GET', path: '/admin/platform/network-subscriptions' } satisfies OperationContract);
+export const listNetworkUserMembershipPlansOperation = Object.freeze({ operationId: 'listNetworkUserMembershipPlans', method: 'GET', path: '/admin/network/user-membership-plans' } satisfies OperationContract);
+export const getNetworkUserMembershipPlanOptionsOperation = Object.freeze({ operationId: 'getNetworkUserMembershipPlanOptions', method: 'GET', path: '/admin/network/user-membership-plans/options' } satisfies OperationContract);
+export const getNetworkUserMembershipPlanOperation = Object.freeze({ operationId: 'getNetworkUserMembershipPlan', method: 'GET', path: '/admin/network/user-membership-plans/{planKey}' } satisfies OperationContract);
+export const updateNetworkUserMembershipPlanOperation = Object.freeze({ operationId: 'updateNetworkUserMembershipPlan', method: 'PUT', path: '/admin/network/user-membership-plans' } satisfies OperationContract);
+export const deleteNetworkUserMembershipPlanOperation = Object.freeze({ operationId: 'deleteNetworkUserMembershipPlan', method: 'DELETE', path: '/admin/network/user-membership-plans/{planKey}' } satisfies OperationContract);
+export const listNetworkUserMembershipsOperation = Object.freeze({ operationId: 'listNetworkUserMemberships', method: 'GET', path: '/admin/network/user-memberships' } satisfies OperationContract);
+export const getNetworkUserMembershipOperation = Object.freeze({ operationId: 'getNetworkUserMembership', method: 'GET', path: '/admin/network/user-memberships/{membershipId}' } satisfies OperationContract);
+export const updateNetworkUserMembershipPlanAssignmentOperation = Object.freeze({ operationId: 'updateNetworkUserMembershipPlanAssignment', method: 'PUT', path: '/admin/network/users/{userId}/user-membership' } satisfies OperationContract);
+export const endNetworkUserMembershipOperation = Object.freeze({ operationId: 'endNetworkUserMembership', method: 'PUT', path: '/admin/network/users/{userId}/user-membership/end' } satisfies OperationContract);
+export const searchPackageMarketplaceOperation = Object.freeze({ operationId: 'searchPackageMarketplace', method: 'GET', path: '/admin/platform/packages/marketplace' } satisfies OperationContract);
+export const installPackageMarketplaceReleaseOperation = Object.freeze({ operationId: 'installPackageMarketplaceRelease', method: 'PUT', path: '/admin/platform/packages/marketplace/{slug}/install' } satisfies OperationContract);
 export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
 export const createAdminPostOperation = Object.freeze({ operationId: 'createAdminPost', method: 'POST', path: '/admin/posts' } satisfies OperationContract);
 export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
@@ -202,6 +243,7 @@ export const assignNetworkUserSiteRoleOperation = Object.freeze({ operationId: '
 export const getSiteAdminUserOperation = Object.freeze({ operationId: 'getSiteAdminUser', method: 'GET', path: '/admin/site/users/{userId}' } satisfies OperationContract);
 export const assignSiteAdminUserRoleOperation = Object.freeze({ operationId: 'assignSiteAdminUserRole', method: 'PUT', path: '/admin/site/users/{userId}/role' } satisfies OperationContract);
 export const createPlatformNetworkOperation = Object.freeze({ operationId: 'createPlatformNetwork', method: 'POST', path: '/admin/platform/networks' } satisfies OperationContract);
+export const updatePlatformNetworkOperation = Object.freeze({ operationId: 'updatePlatformNetwork', method: 'PUT', path: '/admin/platform/networks/{networkId}' } satisfies OperationContract);
 export const createPlatformSiteOperation = Object.freeze({ operationId: 'createPlatformSite', method: 'POST', path: '/admin/platform/sites' } satisfies OperationContract);
 export const updatePlatformSiteOperation = Object.freeze({ operationId: 'updatePlatformSite', method: 'PATCH', path: '/admin/platform/sites/{siteId}' } satisfies OperationContract);
 export const deletePlatformSiteOperation = Object.freeze({ operationId: 'deletePlatformSite', method: 'DELETE', path: '/admin/platform/sites/{siteId}' } satisfies OperationContract);
@@ -211,6 +253,7 @@ export const deleteNetworkSiteOperation = Object.freeze({ operationId: 'deleteNe
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
+  getAuthMethodsOperation,
   requestOtpOperation,
   startBrowserAuthOperation,
   authorizeBrowserAuthOperation,
@@ -243,10 +286,45 @@ export const implementedOperationContracts = Object.freeze([
   updateSitePermalinkSettingsOperation,
   getNetworkSettingsOperation,
   updateNetworkSettingsOperation,
+  listPlatformChannelsOperation,
+  updatePlatformChannelOperation,
+  listNetworkChannelsOperation,
+  updateNetworkChannelOperation,
+  deleteNetworkChannelOperation,
+  getPlatformManagedChannelConnectionOperation,
+  startPlatformManagedChannelConnectionOperation,
+  disconnectPlatformManagedChannelConnectionOperation,
+  getNetworkManagedChannelConnectionOperation,
+  startNetworkManagedChannelConnectionOperation,
+  disconnectNetworkManagedChannelConnectionOperation,
   getPlatformProfileFieldsOperation,
   updatePlatformProfileFieldsOperation,
   getNetworkProfileFieldsOperation,
   updateNetworkProfileFieldsOperation,
+  listPlatformMemberTypesOperation,
+  updatePlatformMemberTypeOperation,
+  deletePlatformMemberTypeOperation,
+  listNetworkMemberTypesOperation,
+  updateNetworkMemberTypeOperation,
+  deleteNetworkMemberTypeOperation,
+  assignNetworkUserMemberTypeOperation,
+  listPlatformNetworkPlansOperation,
+  updatePlatformNetworkPlanOperation,
+  getPlatformNetworkSubscriptionOperation,
+  updatePlatformNetworkSubscriptionOperation,
+  getNetworkSubscriptionOperation,
+  listPlatformNetworkSubscriptionsOperation,
+  listNetworkUserMembershipPlansOperation,
+  getNetworkUserMembershipPlanOptionsOperation,
+  getNetworkUserMembershipPlanOperation,
+  updateNetworkUserMembershipPlanOperation,
+  deleteNetworkUserMembershipPlanOperation,
+  listNetworkUserMembershipsOperation,
+  getNetworkUserMembershipOperation,
+  updateNetworkUserMembershipPlanAssignmentOperation,
+  endNetworkUserMembershipOperation,
+  searchPackageMarketplaceOperation,
+  installPackageMarketplaceReleaseOperation,
   listAdminPostsOperation,
   createAdminPostOperation,
   getAdminPostEditorOptionsOperation,
@@ -303,6 +381,7 @@ export const implementedOperationContracts = Object.freeze([
   getSiteAdminUserOperation,
   assignSiteAdminUserRoleOperation,
   createPlatformNetworkOperation,
+  updatePlatformNetworkOperation,
   createPlatformSiteOperation,
   updatePlatformSiteOperation,
   deletePlatformSiteOperation,

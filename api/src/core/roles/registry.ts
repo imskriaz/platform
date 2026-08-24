@@ -79,7 +79,7 @@ export class RoleCapabilityRegistry {
     const hierarchy: RoleKey[] = [
       PROTECTED_ROLE_KEYS.platformAdmin,
       PROTECTED_ROLE_KEYS.networkAdmin,
-      PROTECTED_ROLE_KEYS.administrator,
+      PROTECTED_ROLE_KEYS.admin,
       PROTECTED_ROLE_KEYS.user,
       PROTECTED_ROLE_KEYS.guest,
     ];
@@ -150,10 +150,12 @@ export function coreRoleCapabilityContribution(): RoleCapabilityContribution {
       capability('core.assets', 'core.content', 'Media and files', 'Upload and manage Site images and files.', site, actions('view', 'upload', 'edit', 'delete')),
       capability('core.directory', 'core.people', 'Member directory', 'View and manage the member directory.', networkAndSite, actions('view', 'manage'), { [user]: ['view'] }),
       capability('core.profile', 'core.people', 'Profiles', 'View and maintain personal profiles.', site, actions('view', 'edit_own', 'edit_others'), { [user]: ['view', 'edit_own'] }),
+      capability('core.member-types', 'core.people', 'Member Types', 'Classify Network members and manage eligibility inputs.', ['platform', 'network'], actions('view', 'manage', 'assign')),
       capability('core.settings', 'core.system', 'Settings', 'Manage configuration for the current scope.', everyScope, actions('view', 'manage')),
       capability('core.roles', 'core.system', 'Roles', 'Manage role capability policy.', everyScope, actions('view', 'manage')),
       capability('core.sites', 'core.system', 'Sites', 'Manage Sites in the current Network.', ['network'], actions('view', 'create', 'edit', 'delete')),
       capability('core.networks', 'core.system', 'Networks', 'Manage Networks across the Platform.', ['platform'], actions('view', 'create', 'edit', 'delete')),
+      capability('core.network-subscriptions', 'core.system', 'Network subscriptions', 'Manage organization plans and Network subscription lifecycle.', ['platform', 'network'], actions('view', 'manage')),
       capability('core.packages', 'core.system', 'Packages', 'Manage modules, themes, and languages for the current scope.', everyScope, actions('view', 'manage')),
       capability('core.database', 'core.system', 'Database', 'Inspect and manage Platform data.', ['platform'], actions('view', 'query')),
     ],
@@ -168,7 +170,7 @@ function coreRoleDefinitions(): readonly RoleDefinition[] {
   return [
     { key: PROTECTED_ROLE_KEYS.platformAdmin, name: 'Platform Admin', description: 'Reserved Platform administration authority.', reserved: true, hidden: true },
     { key: PROTECTED_ROLE_KEYS.networkAdmin, name: 'Network Admin', description: 'Reserved Network administration authority.', reserved: true, hidden: true },
-    { key: PROTECTED_ROLE_KEYS.administrator, name: 'Administrator', description: 'Full administration authority for the current surface.', reserved: true, hidden: false },
+    { key: PROTECTED_ROLE_KEYS.admin, name: 'Administrator', description: 'Full administration authority for the current surface.', reserved: true, hidden: false },
     { key: PROTECTED_ROLE_KEYS.user, name: 'User', description: 'Standard signed-in access.', reserved: false, hidden: false },
     { key: PROTECTED_ROLE_KEYS.guest, name: 'Guest', description: 'Default policy for temporary Site access; guest sessions are not enabled yet.', reserved: false, hidden: false },
   ];

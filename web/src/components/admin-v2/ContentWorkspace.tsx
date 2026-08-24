@@ -23,9 +23,9 @@ import {
   ErrorState,
   Input,
 } from '@alumnicommons/ui';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { AdminEditor } from './AdminEditor';
 import {
   AdminListBottomControls,
@@ -70,6 +70,7 @@ const emptyDraft = {
 
 export function ContentListWorkspace({ contentType }: { contentType: ContentType }) {
   const router = useRouter();
+  const siteHref = useSiteHref();
   const label = contentType === 'page' ? 'Pages' : 'Posts';
   const singular = contentType === 'page' ? 'Page' : 'Post';
   const listPath = contentCollectionPath(contentType);
@@ -171,7 +172,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       {(update.error || remove.error) && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{contentError(update.error ?? remove.error)}</p>}
       {list.isLoading && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">Loading {label}…</p>}
       {list.error && <ErrorState title={`${label} unavailable`} onRetry={() => list.refetch()} />}
-      {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(`${listPath}/new${listQuery}`) } : undefined} />}
+      {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {list.data && list.data.items.length > 0 && (
         <>
           <AdminListTable className="min-w-[760px]">
@@ -181,7 +182,10 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
               <AdminListTableRow key={item.id}>
                 <td className="w-10 px-3 py-2 align-top"><input aria-label={`Select ${item.title}`} type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, item.id])] : current.filter((id) => id !== item.id))} /></td>
                 <td className="px-3 py-2 align-top">
-                  <Link className="font-semibold text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>{item.title}</Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link className="font-semibold text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>{item.title}</Link>
+                    {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">Inherited</span>}
+                  </div>
                   <div className="mt-1 text-xs text-[var(--text-secondary)]"><Link className="text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>Edit</Link>{item.status !== 'archived' && <> <span aria-hidden="true">|</span> <button className="text-red-700 hover:underline" type="button" onClick={() => update.mutate({ postId: item.id, input: postUpdate(item, 'archived') })}>Trash</button></>}</div>
                 </td>
                 <td className="px-3 py-2 align-top">{item.status[0].toUpperCase() + item.status.slice(1)}</td>
@@ -218,6 +222,7 @@ function ContentTableHeader({ contentType, checked, onChecked }: { contentType: 
 
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {
   const router = useRouter();
+  const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
   const detail = useAdminPost(postId ?? '', { enabled: Boolean(postId) });
   const create = useCreatePost();
@@ -282,7 +287,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
         if (status !== 'draft') {
           await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...draft }, status) });
         }
-        router.replace(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`);
+        router.replace(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`));
         return;
       }
       const saved = await update.mutateAsync({ postId: item.id, input: { revision: item.revision, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, published_at: draft.published_at, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: resolvedContentType === 'post' ? draft.category_term_ids : [], tag_term_ids: resolvedContentType === 'post' ? draft.tag_term_ids : [] } });
@@ -396,6 +401,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
                 }}
               />
             )}
+            {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.</p>}
             {notice && <p className="mt-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
             {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{contentError(error)}</p>}
           </>
@@ -416,7 +422,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               disabled={pending || !item}
               onClick={() => item && remove.mutate(
                 { postId: item.id, revision: item.revision },
-                { onSuccess: () => router.replace(`${listPath}${listQuery}`) },
+                { onSuccess: () => router.replace(siteHref(`${listPath}${listQuery}`)) },
               )}
             >
               {pending ? 'Deleting…' : 'Delete permanently'}

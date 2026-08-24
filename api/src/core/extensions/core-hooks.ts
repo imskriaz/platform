@@ -43,6 +43,7 @@ import type {
   FieldRuntimeContext,
 } from '@alumnicommons/field';
 import type { NotificationListInput } from '../notifications/types.ts';
+import type { SendNotificationInput } from '../channels/types.ts';
 import type { PublicPostListInput } from '../posts/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { UserDirectoryActor } from '../users/service.ts';
@@ -96,6 +97,10 @@ export type CoreFilterDefinitions = {
   'core.notifications.inbox.list': {
     value: NotificationPage;
     args: readonly [tenant: TenantContext, principal: AuthUser, input: NotificationListInput];
+  };
+  'core.notifications.delivery.before_enqueue': {
+    value: SendNotificationInput;
+    args: readonly [tenant: TenantContext];
   };
   'core.users.list': {
     value: UserPage;
@@ -244,6 +249,7 @@ export function createCoreHooks(
       'core.field.schema.validated',
       'core.field.values.validated',
       'core.notifications.inbox.list',
+      'core.notifications.delivery.before_enqueue',
       'core.notifications.inbox.state_changed',
       'core.users.list',
       'core.networks.list',

@@ -42,12 +42,25 @@ This document separates verified foundation flows from later product targets. It
 4. Apply exact read, unread, and archived states; mark all read only through the client's observed notification ID so concurrently newer items remain unread.
 5. Expose only safe member content and local action paths. Keep channel, driver, delivery, internal type, and provider metadata out of the member API.
 
-Transport resolution, durable producer idempotency, and bounded external-driver delivery remain targets. They must use `channels`, `channel_meta`, `notifications`, and `notification_meta` directly.
+Implemented delivery resolves effective Platform and Network channels, reserves producer idempotency durably, seals delivery payloads, and processes bounded leased batches through package-aware drivers. Retries reuse a deterministic provider key, transient failures use capped exponential backoff with jitter, permanent failures stop, expired leases recover, and terminal delivery-only records expire after retention. The sole authorities remain `channels`, `channel_meta`, `notifications`, and `notification_meta`.
+
+### Define fields and collect submissions
+
+1. Platform and Network administrators manage Profile field definitions through the shared field schema at the standalone People routes `/admin/platform/profile-fields` and `/admin/network/profile-fields`.
+2. Active Forms module routes use that same field engine for definitions and validation.
+3. Forms retain lifecycle and presentation in `form` and `form_meta`; immutable non-profile answers are stored only in `form_data`.
+
+### Manage memberships
+
+1. Platform and Network administrators manage their scope-owned Member Types as a People capability.
+2. The Memberships module exposes Membership plans and Memberships in the Network People group only while it is effectively enabled for that Network.
+3. Platform administrators manage Network subscriptions from Platform Operations; a Network administration menu never claims that Platform-owned responsibility.
+
+These flows are implemented in the API and web contracts, but this document does not mark their current desktop or mobile rendering as browser-verified.
 
 ## Approved next capabilities
 
-- Profile core capability: shared field schema, values in `user_data`
-- Forms module: shared field schema, definitions in `form`/`form_meta`, submissions in `form_data`
+- Member Profile rendering and value mutation using the global `user_data` authority
 - Package-managed presentation and localization using `packages` types `theme` and `language`
 
 Mobile is a client of the same API, not a separate backend. Future capabilities must extend the shared contract and generic primitives without compatibility aliases or parallel schemas.

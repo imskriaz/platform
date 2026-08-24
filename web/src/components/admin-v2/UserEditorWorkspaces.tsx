@@ -17,8 +17,8 @@ import {
   useUpdatePlatformUserMembership,
 } from '@alumnicommons/api-client';
 import { Button, ErrorState } from '@alumnicommons/ui';
-import Link from 'next/link';
 import { useState } from 'react';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
 import { AdminWorkspace } from './AdminWorkspace';
 import { assignableRoles, type AssignableRole } from './userRoleBulkModel';

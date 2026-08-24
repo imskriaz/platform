@@ -22,6 +22,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
+import { notificationWorkerHealthy } from '../api/src/core/platform/notification-worker-health.ts';
+import { notificationWorkerConfiguration } from '../api/src/workers/notification-delivery.ts';
 import { resolveResourceProfile } from './resource-profile.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
@@ -35,8 +37,20 @@ const logDirectory = path.join(stateRoot, 'logs');
 const statePath = path.join(stateRoot, 'processes.json');
 const webFingerprintPath = path.join(stateRoot, 'web-build.fingerprint');
 const startLockPath = path.join(stateRoot, 'start.lock');
+const notificationWorkerReadyPath = path.join(stateRoot, 'notification-worker.ready.json');
+const notificationWorkerShutdownPath = path.join(stateRoot, 'notification-worker.shutdown');
+const notificationWorkerPath = path.join(
+  repositoryRoot,
+  'api',
+  'src',
+  'workers',
+  'notification-delivery-worker.ts',
+);
 const runtimeLogMaxBytes = 4 * 1024 * 1024;
 const runtimeLogRetainedGenerations = 2;
+const notificationWorkerMemoryMB = 128;
+export const notificationWorkerStartupTimeoutMs = 60_000;
+export const nodeDevelopmentStartupTimeoutMs = 180_000;
 
 function ensureStateDirectories() {
   mkdirSync(binDirectory, { recursive: true });
@@ -160,7 +174,7 @@ function runPackageManager(args, options = {}) {
 }
 
 export function validateRuntimeEnvironment(env) {
-  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PLATFORM_URL', 'ASSET_STORAGE_ROOT']) {
+  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL', 'ASSET_STORAGE_ROOT', 'PACKAGE_STORAGE_ROOT']) {
     if (!env[name]) throw new Error(`${name} is required.`);
   }
   let platformURL;
@@ -171,6 +185,10 @@ export function validateRuntimeEnvironment(env) {
   }
   if (!['http:', 'https:'].includes(platformURL.protocol) || platformURL.username || platformURL.password || platformURL.pathname !== '/' || platformURL.search || platformURL.hash || platformURL.origin !== env.PLATFORM_URL) {
     throw new Error('PLATFORM_URL must be a canonical absolute root Site URL.');
+  }
+  const marketplaceURL = new URL(env.MARKETPLACE_URL);
+  if (marketplaceURL.protocol !== 'https:' || marketplaceURL.port || marketplaceURL.username || marketplaceURL.password || marketplaceURL.pathname !== '/' || marketplaceURL.search || marketplaceURL.hash || marketplaceURL.origin !== env.MARKETPLACE_URL) {
+    throw new Error('MARKETPLACE_URL must be a canonical HTTPS origin without a public port.');
   }
   for (const [name, value] of [['DATABASE_URL', env.DATABASE_URL], ['MIGRATION_DATABASE_URL', env.MIGRATION_DATABASE_URL]]) {
     let databaseURL;
@@ -188,6 +206,9 @@ export function validateRuntimeEnvironment(env) {
   }
   const assetRoot = path.resolve(env.ASSET_STORAGE_ROOT);
   if (assetRoot === path.parse(assetRoot).root) throw new Error('ASSET_STORAGE_ROOT must not be a filesystem root.');
+  const packageRoot = path.resolve(env.PACKAGE_STORAGE_ROOT);
+  if (packageRoot === path.parse(packageRoot).root) throw new Error('PACKAGE_STORAGE_ROOT must not be a filesystem root.');
+  if (assetRoot === packageRoot) throw new Error('ASSET_STORAGE_ROOT and PACKAGE_STORAGE_ROOT must be separate directories.');
 }
 
 export function databaseEndpoint(connectionString) {
@@ -311,11 +332,22 @@ function acquireStartLock() {
 
 function stopProcess(record) {
   if (!processMatchesRecord(record)) return;
+  const isNotificationWorker = record.args?.includes(notificationWorkerPath) ?? false;
+  if (isNotificationWorker) {
+    writeFileSync(notificationWorkerShutdownPath, `${record.identity || ''}\n`, { encoding: 'utf8', mode: 0o600 });
+    if (!isWindows) process.kill(-record.pid, 'SIGTERM');
+    const deadline = Date.now() + 20_000;
+    const waiter = new Int32Array(new SharedArrayBuffer(4));
+    while (pidIsRunning(record.pid) && Date.now() < deadline) {
+      Atomics.wait(waiter, 0, 0, 100);
+    }
+    if (!pidIsRunning(record.pid)) return;
+  }
   if (isWindows) {
     spawnSync('taskkill.exe', ['/PID', String(record.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     return;
   }
-  process.kill(-record.pid, 'SIGTERM');
+  process.kill(-record.pid, isNotificationWorker ? 'SIGKILL' : 'SIGTERM');
 }
 
 function tcpReady(host, port, timeoutMs = 800) {
@@ -374,6 +406,7 @@ function walkFiles(directory, matcher, files = []) {
 function productionWebFiles() {
   const roots = [
     path.join(repositoryRoot, 'api'),
+    path.join(repositoryRoot, 'packages', 'marketplace-client'),
     path.join(repositoryRoot, 'web'),
     path.join(repositoryRoot, 'packages', 'api-client'),
     path.join(repositoryRoot, 'packages', 'design-tokens'),
@@ -459,7 +492,104 @@ function ensureProductionWebBuild(env, fingerprint) {
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
   const distDir = mode === 'dev' ? '.next-node-dev' : '.next';
   const memoryMB = mode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
-  return ['web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, memoryMB, distDir, fingerprint].join(':');
+  return [
+    'web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, memoryMB,
+    distDir, fingerprint, env.NOTIFICATION_WORKER_IDENTITY || '',
+  ].join(':');
+}
+
+export function notificationWorkerLaunchConfiguration(mode, environment, fingerprint = '') {
+  if (!['start', 'dev'].includes(mode)) throw new Error('Notification worker mode must be start or dev.');
+  const workerConfiguration = notificationWorkerConfiguration(environment);
+  const databaseURL = new URL(environment.DATABASE_URL);
+  databaseURL.searchParams.set('pool_max_conns', '2');
+  databaseURL.searchParams.set('pool_min_conns', '0');
+  const workerEnvironment = {
+    ...runtimeNodeEnvironment(environment, mode),
+    DATABASE_URL: databaseURL.toString(),
+    NODE_OPTIONS: `--max-old-space-size=${notificationWorkerMemoryMB}`,
+  };
+  const databaseIdentity = [databaseURL.hostname, databaseURL.port || '5432', databaseURL.pathname].join(':');
+  const identity = [
+    'notification-worker',
+    mode,
+    databaseIdentity,
+    workerConfiguration.batchSize,
+    workerConfiguration.pollMs,
+    workerConfiguration.heartbeatMs,
+    workerConfiguration.heartbeatStaleMs,
+    notificationWorkerMemoryMB,
+    fingerprint,
+  ].join(':');
+  workerEnvironment.NOTIFICATION_WORKER_READY_PATH = notificationWorkerReadyPath;
+  workerEnvironment.NOTIFICATION_WORKER_SHUTDOWN_PATH = notificationWorkerShutdownPath;
+  workerEnvironment.NOTIFICATION_WORKER_IDENTITY = identity;
+  workerEnvironment.NOTIFICATION_WORKER_HEARTBEAT_MS = String(workerConfiguration.heartbeatMs);
+  workerEnvironment.NOTIFICATION_WORKER_HEARTBEAT_STALE_MS = String(workerConfiguration.heartbeatStaleMs);
+  return {
+    command: process.execPath,
+    args: [notificationWorkerPath],
+    cwd: path.join(repositoryRoot, 'api'),
+    env: workerEnvironment,
+    identity,
+  };
+}
+
+function startNotificationWorker(state, launch) {
+  const existing = state.processes['notification-worker'];
+  const reusable = existing
+    && processMatchesRecord(existing)
+    && existing.identity === launch.identity
+    && !notificationWorkerShutdownPending(launch.identity);
+  if (!reusable && existsSync(notificationWorkerReadyPath)) unlinkSync(notificationWorkerReadyPath);
+  if (!reusable && existsSync(notificationWorkerShutdownPath)) unlinkSync(notificationWorkerShutdownPath);
+  stopOwnedProcessWhenIdentityChanges(state, 'notification-worker', launch.identity);
+  const record = startOwnedProcess(
+    state,
+    'notification-worker',
+    launch.command,
+    launch.args,
+    launch.env,
+    launch.cwd,
+    launch.identity,
+  );
+  return { record, identity: launch.identity, environment: launch.env };
+}
+
+function notificationWorkerShutdownPending(identity) {
+  try {
+    return existsSync(notificationWorkerShutdownPath)
+      && readFileSync(notificationWorkerShutdownPath, 'utf8').trim() === identity;
+  } catch {
+    return false;
+  }
+}
+
+function notificationWorkerReady(worker) {
+  return processMatchesRecord(worker.record)
+    && notificationWorkerHealthy(worker.environment, Date.now(), worker.record.pid);
+}
+
+async function waitForNotificationWorker(state, worker) {
+  try {
+    await waitForNotificationWorkerReadiness(() => notificationWorkerReady(worker));
+  } catch (error) {
+    stopProcess(worker.record);
+    delete state.processes['notification-worker'];
+    saveState(state);
+    throw error;
+  }
+}
+
+export async function waitForNotificationWorkerReadiness(
+  check,
+  waitForReady = waitFor,
+) {
+  await waitForReady(
+    'Notification delivery worker',
+    check,
+    notificationWorkerStartupTimeoutMs,
+  );
 }
 
 function stopOwnedProcessWhenIdentityChanges(state, name, identity) {
@@ -510,16 +640,13 @@ async function warmDevelopmentRoutes(env) {
 }
 
 export function nodeDevelopmentEnvironment(environment) {
-  return {
-    ...environment,
-    API_INTERNAL_URL: `http://${environment.WEB_HOST}:${environment.WEB_PORT}`,
-    NODE_ENV: 'development',
-  };
+  return runtimeNodeEnvironment(environment, 'dev');
 }
 
 export function runtimeNodeEnvironment(environment, mode = 'start') {
   return {
     ...environment,
+    API_INTERNAL_URL: `http://${environment.WEB_HOST}:${environment.WEB_PORT}`,
     NODE_ENV: mode === 'dev' ? 'development' : 'production',
   };
 }
@@ -601,7 +728,6 @@ async function start(command = 'start') {
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const webMode = command === 'dev' ? 'dev' : 'start';
   const fingerprint = webMode === 'start' ? webFingerprint() : '';
-  const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
   env.PLATFORM_RESOURCE_PROFILE = profile.name;
   validateRuntimeEnvironment(env);
   installUserCommands(env);
@@ -609,10 +735,26 @@ async function start(command = 'start') {
   const dockerAvailable = commandExists('docker', env);
 
   if (command === 'dev') {
-    await startNodeDevelopment(state, nodeDevelopmentEnvironment(env), profile, dockerAvailable);
+    const developmentEnvironment = nodeDevelopmentEnvironment(env);
+    const workerLaunch = notificationWorkerLaunchConfiguration(
+      'dev',
+      developmentEnvironment,
+      webFingerprint(),
+    );
+    applyNotificationWorkerHealthEnvironment(developmentEnvironment, workerLaunch.env);
+    await startNodeDevelopment(
+      state,
+      developmentEnvironment,
+      profile,
+      dockerAvailable,
+      workerLaunch,
+    );
     return;
   }
 
+  const workerLaunch = notificationWorkerLaunchConfiguration(webMode, env, fingerprint);
+  applyNotificationWorkerHealthEnvironment(env, workerLaunch.env);
+  const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
   stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
   console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
@@ -622,6 +764,8 @@ async function start(command = 'start') {
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(env);
   applyDatabaseMigrations(env);
+  const notificationWorker = startNotificationWorker(state, workerLaunch);
+  await waitForNotificationWorker(state, notificationWorker);
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
@@ -640,7 +784,7 @@ async function start(command = 'start') {
   console.log('Shortcut: platform');
 }
 
-async function startNodeDevelopment(state, env, profile, dockerAvailable) {
+async function startNodeDevelopment(state, env, profile, dockerAvailable, workerLaunch) {
   const webIdentity = webProcessIdentity('dev', env, profile);
   stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   for (const name of ['api', 'proxy']) {
@@ -655,6 +799,8 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable) {
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   await startNodeDevelopmentInfrastructure(env, dockerAvailable);
   applyDatabaseMigrations(env);
+  const notificationWorker = startNotificationWorker(state, workerLaunch);
+  await waitForNotificationWorker(state, notificationWorker);
 
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
@@ -663,7 +809,7 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable) {
   }
 
   const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
-  await waitFor('Node readiness', () => httpReady(`${applicationURL}/ready`), 60_000);
+  await waitFor('Node readiness', () => httpReady(`${applicationURL}/ready`), nodeDevelopmentStartupTimeoutMs);
   await warmDevelopmentRoutes(env);
   saveState(state);
   console.log('AlumniCommons Node development runtime is ready.');
@@ -672,18 +818,43 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable) {
   console.log('Shortcut: platform');
 }
 
+export function applyNotificationWorkerHealthEnvironment(environment, workerEnvironment) {
+  environment.NOTIFICATION_WORKER_READY_PATH = workerEnvironment.NOTIFICATION_WORKER_READY_PATH;
+  environment.NOTIFICATION_WORKER_IDENTITY = workerEnvironment.NOTIFICATION_WORKER_IDENTITY;
+  environment.NOTIFICATION_WORKER_HEARTBEAT_STALE_MS = workerEnvironment.NOTIFICATION_WORKER_HEARTBEAT_STALE_MS;
+}
+
 async function status() {
   const env = runtimeEnvironment();
   const state = loadState();
   const nodeDevelopment = state.processes.web?.identity?.startsWith('web:dev:') ?? false;
+  const notificationWorker = state.processes['notification-worker'];
+  const workerConfiguration = notificationWorkerConfiguration(env);
+  const workerHealthEnvironment = {
+    ...env,
+    NOTIFICATION_WORKER_READY_PATH: notificationWorkerReadyPath,
+    NOTIFICATION_WORKER_IDENTITY: notificationWorker?.identity,
+    NOTIFICATION_WORKER_HEARTBEAT_STALE_MS: String(workerConfiguration.heartbeatStaleMs),
+  };
+  const notificationWorkerRunning = Boolean(
+    notificationWorker
+    && processMatchesRecord(notificationWorker)
+    && notificationWorkerReady({
+      record: notificationWorker,
+      identity: notificationWorker.identity,
+      environment: workerHealthEnvironment,
+    }),
+  );
   const checks = nodeDevelopment
     ? [
         ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port)],
         ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
+        ['Notification worker', notificationWorkerRunning],
       ]
     : [
         ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port)],
         ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
+        ['Notification worker', notificationWorkerRunning],
       ];
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
@@ -698,6 +869,8 @@ function stop() {
     stopProcess(processRecord);
     delete state.processes[name];
   }
+  if (existsSync(notificationWorkerReadyPath)) unlinkSync(notificationWorkerReadyPath);
+  if (existsSync(notificationWorkerShutdownPath)) unlinkSync(notificationWorkerShutdownPath);
   saveState(state);
   console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL was left running.');
 }
@@ -715,11 +888,13 @@ async function doctor() {
   const env = runtimeEnvironment();
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const availableMemoryMB = Math.round(os.freemem() / 1024 ** 2);
+  const databaseEnvelope = databaseEnvelopeStatus(env);
   const checks = [
     ['Node.js', true, process.version],
     ['Corepack', commandExists('corepack', env), 'required for pnpm'],
     ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
     ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port), `${databaseEndpoint(env.DATABASE_URL).host}:${databaseEndpoint(env.DATABASE_URL).port}`],
+    ['PostgreSQL resource envelope', databaseEnvelope.ready, databaseEnvelope.detail],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
     ['Resource profile', true, `${profile.name}; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],
   ];
@@ -728,6 +903,26 @@ async function doctor() {
     console.log(`${state} ${name}: ${detail}`);
   }
   if (checks.some(([name, ready]) => !ready && !['Docker'].includes(name))) process.exitCode = 1;
+}
+
+export function databaseEnvelopeStatus(env) {
+  const script = path.join(repositoryRoot, 'api', 'scripts', 'check-database-envelope.mjs');
+  const result = spawnSync(process.execPath, [script], {
+    cwd: repositoryRoot,
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    timeout: 10_000,
+  });
+  if (result.status === 0) {
+    return { ready: true, detail: String(result.stdout || '').trim() || 'verified' };
+  }
+  const output = String(result.stderr || result.stdout || '').trim();
+  return {
+    ready: false,
+    detail: output || (result.error ? result.error.message : `check exited with status ${result.status}`),
+  };
 }
 
 export function parseCommand(args) {

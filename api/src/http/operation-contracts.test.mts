@@ -7,3 +7,11 @@ test('matches static operations without accepting extra segments or methods', ()
   assert.equal(matchImplementedOperation('POST', ['info']), undefined);
   assert.equal(matchImplementedOperation('GET', ['info', 'extra']), undefined);
 });
+
+test('keeps managed connection routes generic and parameterized', () => {
+  assert.equal(matchImplementedOperation('GET', ['info'])?.contract.operationId, 'getApiInfo');
+  assert.equal(
+    matchImplementedOperation('GET', ['admin', 'platform', 'channels', '12', 'connections', 'provider.web'])?.contract.operationId,
+    'getPlatformManagedChannelConnection',
+  );
+});

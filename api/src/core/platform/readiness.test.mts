@@ -17,7 +17,24 @@ test('readiness requires the configured URL to resolve to an active root Site', 
       assert.doesNotMatch(sql, /site_surface/u);
       return { rows: [{ valid: true }] } as never;
     },
-  } as never, 'http://alumnicommons.localhost:3000');
+  } as never, 'http://alumnicommons.localhost:3000', () => true);
   assert.equal(ready, true);
-  assert.equal(await applicationReady({ query: async () => ({ rows: [{ valid: false }] }) } as never, 'http://alumnicommons.localhost:3000'), false);
+  assert.equal(await applicationReady(
+    { query: async () => ({ rows: [{ valid: false }] }) } as never,
+    'http://alumnicommons.localhost:3000',
+    () => true,
+  ), false);
+});
+
+test('readiness fails before querying PostgreSQL when the managed worker heartbeat is stale', async () => {
+  let queried = false;
+  const ready = await applicationReady({
+    query: async () => {
+      queried = true;
+      return { rows: [{ valid: true }] } as never;
+    },
+  } as never, 'http://alumnicommons.localhost:3000', () => false);
+
+  assert.equal(ready, false);
+  assert.equal(queried, false);
 });

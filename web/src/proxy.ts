@@ -1,7 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { request as httpRequest } from 'node:http';
-import { routeApiRequest } from '@alumnicommons/api';
 import type {
   AdminEnvironment,
   ApiInfo,
@@ -151,8 +150,8 @@ async function continueBrowserHandoff(
     const result = await requestInternalJSON<BrowserAuthStartResult>(
       '/api/v1/auth/browser/start',
       requestHeaders,
-      { source_url: sourceURL, return_path: returnPath },
       isBrowserStartResponse,
+      { source_url: sourceURL, return_path: returnPath },
     );
     if (result.status < 200 || result.status >= 300 || !result.value) return undefined;
     if (result.value.authenticated) {
@@ -172,12 +171,12 @@ async function continueBrowserHandoff(
     const result = await requestInternalJSON<BrowserAuthAuthorizeResult>(
       '/api/v1/auth/browser/authorize',
       requestHeaders,
+      isBrowserAuthorizeResponse,
       {
         target_url: targetURL,
         state: query.get('state') ?? '',
         code_challenge: query.get('code_challenge') ?? '',
       },
-      isBrowserAuthorizeResponse,
     );
     if (result.status < 200 || result.status >= 300 || !result.value) return undefined;
     const destination = trustedBrowserHandoffURL(
@@ -192,8 +191,8 @@ async function continueBrowserHandoff(
     const result = await requestInternalJSON<BrowserAuthExchangeResult>(
       '/api/v1/auth/browser/exchange',
       requestHeaders,
-      { code: query.get('code') ?? '', state: query.get('state') ?? '' },
       isBrowserExchangeResponse,
+      { code: query.get('code') ?? '', state: query.get('state') ?? '' },
     );
     if (result.status < 200 || result.status >= 300 || !result.value) return undefined;
     return browserRedirect(siteLocalURL(site.url, result.value.return_path), result.setCookies);
@@ -240,15 +239,18 @@ function isBrowserExchangeResponse(value: unknown): value is BrowserAuthExchange
 function requestInternalJSON<T>(
   endpoint: string,
   headers: Record<string, string>,
-  body: unknown,
   isValue: (value: unknown) => value is T,
+  body?: unknown,
+  timeoutMs = 5_000,
 ): Promise<{ status: number; value?: T; setCookies: string[] }> {
   return new Promise((resolve, reject) => {
-    const payload = JSON.stringify(body);
+    const payload = body === undefined ? undefined : JSON.stringify(body);
     const upstream = httpRequest(`${apiInternalUrl}${endpoint}`, {
-      method: 'POST',
-      headers: { ...headers, 'Content-Length': Buffer.byteLength(payload) },
-      signal: AbortSignal.timeout(5_000),
+      method: payload === undefined ? 'GET' : 'POST',
+      headers: payload === undefined
+        ? headers
+        : { ...headers, 'Content-Length': Buffer.byteLength(payload) },
+      signal: AbortSignal.timeout(timeoutMs),
     }, (response) => {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -340,35 +342,10 @@ async function resolveInternal<T>(
   isValue: (value: unknown) => value is T,
   resource: string,
 ): Promise<{ status: number; value?: T }> {
-  const route = endpoint.replace(/^\/api\/v1\//u, '').split('/').filter(Boolean);
-  const response = await withTimeout(
-    routeApiRequest(new Request(`${apiInternalUrl}${endpoint}`, { method: 'GET', headers }), route),
-    2_000,
-    `${resource} resolution timed out.`,
-  );
-  if (response.status < 200 || response.status >= 300) return { status: response.status };
-
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.byteLength > 16 * 1024) throw new Error(`${resource} response exceeded 16 KiB.`);
-  const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
-  if (!isValue(value)) throw new Error(`${resource} response was incomplete.`);
-  return { status: response.status, value };
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error(message)), timeoutMs);
-    promise.then(
-      (value) => {
-        clearTimeout(timeout);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      },
-    );
-  });
+  const result = await requestInternalJSON(endpoint, headers, isValue, undefined, 2_000);
+  if (result.status < 200 || result.status >= 300) return { status: result.status };
+  if (!result.value) throw new Error(`${resource} response was incomplete.`);
+  return { status: result.status, value: result.value };
 }
 
 function unavailableResponse(): NextResponse {

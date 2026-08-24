@@ -11,8 +11,8 @@ import {
   usePlatformUsers,
 } from '@alumnicommons/api-client';
 import { Button, ErrorState } from '@alumnicommons/ui';
-import Link from 'next/link';
 import { useState } from 'react';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
 import {
   AdminListBottomControls,

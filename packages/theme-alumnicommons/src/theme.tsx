@@ -209,8 +209,19 @@ function Auth({ siteName, children }: { siteName: string; children: ReactNode })
         <div className="absolute -right-28 -top-24 size-80 rounded-full bg-[var(--teal-700)]/40" />
         <div className="absolute -bottom-36 -left-20 size-80 rounded-full border-[48px] border-[var(--teal-800)]/50" />
       </aside>
-      <section className="flex min-h-screen items-center justify-center bg-[var(--surface)] px-6 py-10 sm:px-10" aria-label={`Sign in to ${siteName}`}>
-        <div className="w-full max-w-[420px]">{children}</div>
+      <section className="flex min-h-screen items-start justify-center bg-[var(--surface)] px-4 py-6 sm:px-10 sm:py-10 lg:items-center" aria-label={`Sign in to ${siteName}`}>
+        <div className="w-full max-w-[420px]">
+          <div className="mb-7 flex items-center gap-3 border-b border-[var(--border)] pb-5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-sm font-bold text-white" aria-hidden="true">
+              {initials(siteName)}
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Member sign in</p>
+              <p className="mt-0.5 truncate text-base font-semibold text-[var(--text-primary)]">{siteName}</p>
+            </div>
+          </div>
+          {children}
+        </div>
       </section>
     </main>
   );

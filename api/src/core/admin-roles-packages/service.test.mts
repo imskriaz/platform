@@ -75,3 +75,40 @@ test('admin package service exposes typed package filters without changing autho
   const page = await service.list({ ...context, actor: { userId: '10', networkId: '1', networkAdmin: true } }, scope, { scope_type: 'site', limit: 50, offset: 0 });
   assert.equal(page.items[0]?.summary, 'English language. filtered');
 });
+
+test('rejects a Site override for a Network-activated module', async () => {
+  const moduleCatalog: PackageCatalog = {
+    manifests: () => [{ key: 'forms', type: 'module', name: 'Forms', summary: 'Forms.', version: '1.0.0', hostApi: 1, allowedScopes: ['network', 'site'] }],
+  };
+  const repository = new MemoryPackageRepository();
+  repository.rows = [{ networkId: '1', siteId: null, packageKey: 'forms', packageType: 'module', status: 'enabled' }];
+  const service = new AdminPackageService(moduleCatalog, repository);
+  const item = (await service.list(context, scope, { scope_type: 'site', limit: 50, offset: 0 })).items[0]!;
+  await assert.rejects(
+    service.updateState(context, scope, 'forms', { scope: { scope_type: 'site' }, desired_state: 'disabled', revision: item.revision }),
+    { code: 'capability_required' },
+  );
+});
+
+test('package dependency blockers resolve from the complete scoped lifecycle snapshot', async () => {
+  const catalog: PackageCatalog = {
+    manifests: () => [
+      { key: 'delivery', type: 'module', name: 'Delivery', summary: 'Delivery.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'] },
+      { key: 'forms', type: 'module', name: 'Forms', summary: 'Forms.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'], dependencies: [{ key: 'delivery', version: '1.0.0' }] },
+    ],
+  };
+  const repository = new MemoryPackageRepository();
+  repository.rows = [
+    { networkId: '1', siteId: '2', packageKey: 'delivery', packageType: 'module', status: 'enabled' },
+    { networkId: '1', siteId: '2', packageKey: 'forms', packageType: 'module', status: 'enabled' },
+  ];
+  const service = new AdminPackageService(catalog, repository);
+
+  const items = (await service.list(context, scope, { scope_type: 'site', limit: 50, offset: 0 })).items;
+  assert.deepEqual(items.find((item) => item.key === 'forms')?.blockers, []);
+  assert.deepEqual(items.find((item) => item.key === 'delivery')?.blockers, [{
+    code: 'active_dependent',
+    message: 'An active package requires this package.',
+    package_key: 'forms',
+  }]);
+});

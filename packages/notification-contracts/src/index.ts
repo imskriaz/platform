@@ -1,0 +1,164 @@
+export type NotificationTransport =
+  | 'mail'
+  | 'sms'
+  | 'whatsapp'
+  | 'push'
+  | 'in_app'
+  | `${string}.${string}`;
+
+export type ConfiguredChannel = {
+  id: string;
+  networkId?: string;
+  effectiveNetworkId?: string;
+  channelKey: string;
+  type: NotificationTransport;
+  driverKey: string;
+  senderIdentity?: string;
+  metadata: Readonly<Record<string, string | number | boolean>>;
+};
+
+export type DriverMessage = {
+  idempotencyKey: string;
+  type: NotificationTransport;
+  to: string;
+  from?: string;
+  subject?: string;
+  body: string;
+};
+
+export type DriverResult = { providerMessageId?: string };
+
+export type DriverSendContext = {
+  readonly signal: AbortSignal;
+  readonly deadlineAt: number;
+};
+
+export interface NotificationChannelDriver {
+  readonly key: string;
+  readonly supportedTypes: readonly NotificationTransport[];
+  readonly configurationMode?: 'manual' | 'managed';
+  ready(channel: ConfiguredChannel): boolean;
+  send(
+    channel: ConfiguredChannel,
+    message: DriverMessage,
+    context: DriverSendContext,
+  ): Promise<DriverResult>;
+}
+
+export type NotificationDriverRegistrationScope = {
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly runTransaction: NotificationTransactionRunner;
+  register(driver: NotificationChannelDriver): void;
+};
+
+export type NotificationTransactionContext = {
+  networkId?: string;
+  siteId?: string;
+  userId?: string;
+  platformAdmin?: boolean;
+  networkAdmin?: boolean;
+  siteAdmin?: boolean;
+  notificationDelivery?: boolean;
+};
+
+export type NotificationDatabaseClient = {
+  query<Row = Record<string, unknown>>(
+    sql: string,
+    values?: readonly unknown[],
+  ): Promise<{ rows: Row[]; rowCount?: number | null }>;
+};
+
+export type NotificationTransactionRunner = <T>(
+  context: NotificationTransactionContext,
+  operation: (client: NotificationDatabaseClient) => Promise<T>,
+) => Promise<T>;
+
+export type ManagedChannelConnectionScope = {
+  channelId: string;
+  networkId?: string;
+  platformAdmin: boolean;
+  networkAdmin: boolean;
+};
+
+export type ManagedChannelConnectionState =
+  | 'disconnected'
+  | 'connecting'
+  | 'awaiting_artifact'
+  | 'connected';
+
+export type ManagedChannelConnectionArtifactKind = 'qr' | 'pairing_code';
+
+export type ManagedChannelConnectionStatus = {
+  channelId: string;
+  status: ManagedChannelConnectionState;
+  source: 'platform' | 'network';
+  sourceNetworkId?: string;
+  available: boolean;
+  revision: string;
+  artifactKind?: ManagedChannelConnectionArtifactKind;
+  artifact?: string;
+  expiresAt?: string;
+  pollAfterMs?: number;
+  remoteDisconnectConfirmed?: boolean;
+};
+
+export type StartManagedChannelConnectionInput = {
+  artifactKind: ManagedChannelConnectionArtifactKind;
+  recipient?: string;
+  revision: string;
+};
+
+export interface ManagedChannelConnectionProvider {
+  readonly providerKey: string;
+  readonly driverKey: string;
+  readonly name: string;
+  readonly supportedTypes: readonly NotificationTransport[];
+  readonly artifactKinds: readonly ManagedChannelConnectionArtifactKind[];
+  readonly community: boolean;
+  readonly adminNotice?: string;
+  status(scope: ManagedChannelConnectionScope): Promise<ManagedChannelConnectionStatus>;
+  start(
+    scope: ManagedChannelConnectionScope,
+    input: StartManagedChannelConnectionInput,
+  ): Promise<ManagedChannelConnectionStatus>;
+  disconnect(
+    scope: ManagedChannelConnectionScope,
+    revision: string,
+  ): Promise<ManagedChannelConnectionStatus>;
+}
+
+export type ManagedChannelConnectionProviderDescriptor = Pick<
+  ManagedChannelConnectionProvider,
+  'providerKey' | 'driverKey' | 'name' | 'supportedTypes' | 'artifactKinds' | 'community' | 'adminNotice'
+>;
+
+export type ManagedChannelConnectionRegistrationScope = {
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly runTransaction: NotificationTransactionRunner;
+  register(provider: ManagedChannelConnectionProvider): void;
+};
+
+export type ManagedChannelConnectionErrorCode =
+  | 'invalid_request'
+  | 'revision_conflict'
+  | 'connection_conflict'
+  | 'rate_limited'
+  | 'unavailable';
+
+export class ManagedChannelConnectionError extends Error {
+  readonly code: ManagedChannelConnectionErrorCode;
+
+  constructor(code: ManagedChannelConnectionErrorCode, message = 'Managed channel connection failed.') {
+    super(message);
+    this.code = code;
+  }
+}
+
+export class NotificationSendFailedError extends Error {
+  readonly retryable: boolean;
+
+  constructor(message = 'The notification provider did not accept the message.', retryable = false) {
+    super(message);
+    this.retryable = retryable;
+  }
+}

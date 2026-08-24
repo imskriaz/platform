@@ -48,6 +48,22 @@ test('a nearer disabled row prevents inheritance for that theme', () => {
   assert.equal(resolved.reason, 'default_no_activation');
 });
 
+test('a child Network uses the nearest ancestor package row by hierarchy depth', () => {
+  const community = catalog.themes().find(({ key }) => key === 'community')!;
+  const lifecycle = resolveNearestPackageLifecycle(
+    { scopeType: 'site', networkId: '9', siteId: '11' },
+    [
+      { ...row('community', 'enabled', '2', null), networkDepth: 0 },
+      { ...row('community', 'disabled', '7', null), networkDepth: 1 },
+      { ...row('community', 'enabled', null, null) },
+    ],
+    community,
+  );
+
+  assert.equal(lifecycle.state, 'disabled');
+  assert.deepEqual(lifecycle.source, { scopeType: 'network', networkId: '7' });
+});
+
 test('falls back to the compiled default when equally near themes conflict', () => {
   const resolved = resolveSiteTheme(catalog, [
     row('community', 'enabled', '7', null),

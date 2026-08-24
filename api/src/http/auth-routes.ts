@@ -8,6 +8,7 @@ import type {
 } from '@alumnicommons/api-client';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
+import { assertNoQuery, InvalidQueryError } from './query.ts';
 import { getAuthenticationErrorCode } from '../core/auth/errors.ts';
 import { BROWSER_FLOW_COOKIE, exactOrigin } from '../core/auth/browser-flow.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
@@ -25,6 +26,11 @@ export async function routeAuthenticationOperation(
 ): Promise<Response> {
   try {
     switch (operationId) {
+      case 'getAuthMethods': {
+        assertNoQuery(request);
+        const otp = await service.otpAvailability(tenant);
+        return jsonResponse({ password: true, otp }, 200, authHeaders());
+      }
       case 'requestOtp':
         return await requestOtp(request, tenant, service);
       case 'startBrowserAuth':
@@ -230,7 +236,7 @@ async function readBrowserExchange(request: Request): Promise<BrowserAuthExchang
 }
 
 function authenticationError(error: unknown): Response {
-  if (error instanceof InvalidRequestError) {
+  if (error instanceof InvalidRequestError || error instanceof InvalidQueryError) {
     return apiError(400, 'invalid_request', 'The request body is invalid.', authHeaders());
   }
   const errorCode = getAuthenticationErrorCode(error);

@@ -32,7 +32,7 @@ export function AdminDashboard() {
 
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
-      <AdminScreenMeta help="The dashboard summarizes durable records in the compact core. Use the left menu to manage Networks, Sites, modules, or the database." />
+      <AdminScreenMeta help="The dashboard summarizes Platform records. Use the navigation to manage Networks, Sites, Packages, people, and operations." />
       <AdminPageHeader
         title="Dashboard"
       />

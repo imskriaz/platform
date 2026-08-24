@@ -37,10 +37,23 @@ export type AdminRoleRepository = {
     assignments: readonly RoleAssignmentCount[];
   }>;
   create(scope: AdminScope, key: string, input: CreateAdminRoleInput, context: AdminRequestContext): Promise<void>;
-  replace(scope: AdminScope, key: string, input: UpdateAdminRoleInput, overrides: readonly StoredRoleOverride[], context: AdminRequestContext): Promise<void>;
+  replace(
+    scope: AdminScope,
+    key: string,
+    input: UpdateAdminRoleInput,
+    overrides: readonly StoredRoleOverride[],
+    expected: RoleMutationSnapshot,
+    context: AdminRequestContext,
+  ): Promise<void>;
   delete(scope: AdminScope, key: string, context: AdminRequestContext): Promise<void>;
   deleteMany(scope: AdminScope, keys: readonly string[], context: AdminRequestContext): Promise<void>;
   assign(scope: AdminScope, roleKey: string, userIds: readonly string[], context: AdminRequestContext): Promise<void>;
+};
+
+export type RoleMutationSnapshot = {
+  roleKeys: readonly string[];
+  definitions: readonly StoredRoleDefinitionRow[];
+  overrides: readonly StoredRoleOverride[];
 };
 
 export type StoredRoleDefinitionRow = StoredRoleDefinition & {
@@ -65,6 +78,8 @@ export type PackageManifest = {
 export type PackageLifecycleRow = {
   networkId: string | null;
   siteId: string | null;
+  /** Root-to-leaf position for Network rows returned for a descendant scope. */
+  networkDepth?: number;
   packageKey: string;
   packageType: string;
   status: 'enabled' | 'disabled';
@@ -73,7 +88,15 @@ export type PackageLifecycleRow = {
 
 export type PackageRepository = {
   list(scope: AdminScope, context: AdminRequestContext): Promise<readonly PackageLifecycleRow[]>;
-  replaceState(scope: AdminScope, packageKey: string, packageType: PackageManifest['type'], desiredState: 'inherit' | 'enabled' | 'disabled', revision: string, context: AdminRequestContext): Promise<void>;
+  replaceState(
+    scope: AdminScope,
+    packageKey: string,
+    packageType: PackageManifest['type'],
+    desiredState: 'inherit' | 'enabled' | 'disabled',
+    revision: string,
+    expectedRows: readonly PackageLifecycleRow[],
+    context: AdminRequestContext,
+  ): Promise<void>;
 };
 
 export type PackageCatalog = {

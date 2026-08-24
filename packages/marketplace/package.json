@@ -1,0 +1,23 @@
+{
+  "name": "@alumnicommons/marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "dev": "node --watch src/server.ts",
+    "start": "node src/server.ts",
+    "db:migrate": "node scripts/migrate.mjs",
+    "test": "node --test src/*.test.mts",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@alumnicommons/marketplace-client": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "@types/pg": "^8.23.1",
+    "typescript": "catalog:"
+  }
+}

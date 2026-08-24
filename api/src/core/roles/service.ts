@@ -1,7 +1,6 @@
 import {
   ForbiddenRoleScopeError,
   InvalidRoleAuthorizationInputError,
-  RolePolicyInvariantError,
 } from './errors.ts';
 import { RoleCapabilityRegistry, validRoleAction } from './registry.ts';
 import {
@@ -74,7 +73,7 @@ export class RoleAuthorizationService {
     const definition = definitions.get(roleKey);
     if (!definition) return false;
     if (definition.reserved) {
-      return roleKey === PROTECTED_ROLE_KEYS.administrator && scope.scopeType === 'site';
+      return roleKey === PROTECTED_ROLE_KEYS.admin && scope.scopeType === 'site';
     }
 
     const lineage = definitionLineage(this.registry, definition);
@@ -146,38 +145,45 @@ function effectiveRoleDefinitions(
   scope: RoleScope,
 ): ReadonlyMap<RoleKey, EffectiveRoleDefinition> {
   const definitions = new Map<RoleKey, EffectiveRoleDefinition>();
-  definitions.set(PROTECTED_ROLE_KEYS.administrator, {
-    key: PROTECTED_ROLE_KEYS.administrator,
+  definitions.set(PROTECTED_ROLE_KEYS.admin, {
+    key: PROTECTED_ROLE_KEYS.admin,
     default: false,
     reserved: true,
   });
+  let effectiveDefaultRoleKey: RoleKey | undefined;
 
   const orderedRows = rows
     .filter((row) => resolutionScopes(scope).some((candidate) => sameScope(row.scope, candidate)))
     .map((row, index) => ({ row, index }))
     .sort((left, right) => scopeRank(left.row.scope) - scopeRank(right.row.scope) || left.index - right.index);
   for (const { row } of orderedRows) {
-    if (row.roleKey === PROTECTED_ROLE_KEYS.administrator) continue;
+    if (row.roleKey === PROTECTED_ROLE_KEYS.admin) continue;
     if (row.state === 'deleted') {
       definitions.delete(row.roleKey);
     } else if (row.state === 'defined') {
       definitions.set(row.roleKey, {
         key: row.roleKey,
         baseRoleKey: row.baseRoleKey,
-        default: row.default,
+        default: false,
         reserved: false,
       });
+      // Rows arrive Platform, root Network to child Network, then Site. A
+      // narrower scope that declares a default replaces the broader default;
+      // ordinary role redefinitions do not cancel inherited default policy.
+      if (row.default) effectiveDefaultRoleKey = row.roleKey;
     }
+  }
+  const effectiveDefault = effectiveDefaultRoleKey === undefined
+    ? undefined
+    : definitions.get(effectiveDefaultRoleKey);
+  if (effectiveDefault && !effectiveDefault.reserved) {
+    definitions.set(effectiveDefault.key, { ...effectiveDefault, default: true });
   }
   return definitions;
 }
 
 function defaultRoleKey(definitions: ReadonlyMap<RoleKey, EffectiveRoleDefinition>): RoleKey | undefined {
-  const defaults = [...definitions.values()].filter((definition) => definition.default && !definition.reserved);
-  if (defaults.length > 1) {
-    throw new RolePolicyInvariantError('The effective role policy contains multiple default roles.');
-  }
-  return defaults[0]?.key;
+  return [...definitions.values()].find((definition) => definition.default && !definition.reserved)?.key;
 }
 
 function definitionLineage(

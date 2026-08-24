@@ -22,6 +22,7 @@ import type {
   AdminTransactionRunner,
   EditorOptionsInput,
   PostMutationInput,
+  PostMutationTarget,
   PostUpdateMutationInput,
   TermMutationInput,
   TermUpdateMutationInput,
@@ -35,10 +36,12 @@ import {
 
 type PostRow = {
   id: string; network_id: string; site_id: string; author_user_id: string | null; post_type: string;
+  origin_post_id: string;
   locale: string; translation_group_id: string; title: string; slug: string; excerpt: string | null;
   body_markdown: string; translations: Post['translations']; category_term_ids: string[]; tag_term_ids: string[]; distribution_site_ids: string[];
   status: string; visibility: string; published_at: Date | null; created_at: Date; updated_at: Date;
 };
+type PostListRow = PostRow & { total: string; item_present: boolean };
 type TermRow = {
   id: string; network_id: string; parent_term_id: string | null; taxonomy: string; name: string; slug: string;
   description: string; sort_order: number; status: string; post_count: string; created_at: Date; updated_at: Date;
@@ -46,6 +49,7 @@ type TermRow = {
 
 const POST_COLUMNS = `
   post.id::TEXT AS id, post.network_id::TEXT AS network_id, post.site_id::TEXT AS site_id,
+  post.origin_post_id::TEXT AS origin_post_id,
   post.author_user_id::TEXT AS author_user_id, post.post_type, post.locale,
   post.translation_group_id::TEXT AS translation_group_id, post.title, post.slug,
   COALESCE(post.excerpt, '') AS excerpt, post.body_markdown,
@@ -65,6 +69,15 @@ const POST_COLUMNS = `
     WHERE distribution.network_id = post.network_id AND distribution.site_id = post.site_id AND distribution.post_id = post.id
     ORDER BY distribution.target_site_id) AS distribution_site_ids,
   post.status, post.visibility, post.published_at, post.created_at, post.updated_at`;
+
+const EFFECTIVE_ADMIN_POSTS = `
+  SELECT local_post.id AS post_id
+  FROM post AS local_post
+  WHERE local_post.network_id = $1::BIGINT
+    AND local_post.site_id = $2::BIGINT
+  UNION
+  SELECT effective.post_id
+  FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective`;
 
 const TERM_COLUMNS = `
   term.id::TEXT AS id,
@@ -90,29 +103,59 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       const search = `%${escapeLike(input.search ?? '')}%`;
       const args: unknown[] = [tenant.network_id, tenant.site_id, input.post_type, input.status ?? '', input.search ?? '', search,
         access.readOwn, access.userId, access.readOthers, access.readPrivate];
-      const where = `network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_type=$3
-        AND ($4='' OR status=$4) AND ($5='' OR title ILIKE $6 ESCAPE E'\\\\' OR slug ILIKE $6 ESCAPE E'\\\\')
-        AND (($7::BOOLEAN AND author_user_id=$8::BIGINT) OR ($9::BOOLEAN AND author_user_id IS DISTINCT FROM $8::BIGINT))
-        AND (status='published' OR $10::BOOLEAN)`;
-      const count = await client.query<{ total: string }>(`SELECT COUNT(*)::TEXT AS total FROM post WHERE ${where}`, args);
-      const rows = await client.query<PostRow>(`SELECT ${POST_COLUMNS} FROM post WHERE ${where}
-        ORDER BY updated_at DESC, id DESC LIMIT $11 OFFSET $12`, [...args, input.limit, input.offset]);
-      return { items: rows.rows.map(postFromRow), page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) } };
+      const where = `post.post_type=$3
+        AND ($4='' OR post.status=$4) AND ($5='' OR post.title ILIKE $6 ESCAPE E'\\\\' OR post.slug ILIKE $6 ESCAPE E'\\\\')
+        AND (($7::BOOLEAN AND post.author_user_id=$8::BIGINT) OR ($9::BOOLEAN AND post.author_user_id IS DISTINCT FROM $8::BIGINT))
+        AND (post.status='published' OR $10::BOOLEAN)`;
+      const result = await client.query<PostListRow>(`
+        WITH effective AS MATERIALIZED (${EFFECTIVE_ADMIN_POSTS}),
+        matching_posts AS MATERIALIZED (
+          SELECT post.id, post.updated_at
+          FROM effective JOIN post ON post.id=effective.post_id
+          WHERE ${where}
+        ), selected_page AS MATERIALIZED (
+          SELECT id, updated_at
+          FROM matching_posts
+          ORDER BY updated_at DESC, id DESC
+          LIMIT $11 OFFSET $12
+        ), page_total AS (
+          SELECT COUNT(*)::TEXT AS total FROM matching_posts
+        )
+        SELECT page_total.total, selected_page.id IS NOT NULL AS item_present, ${POST_COLUMNS}
+        FROM page_total
+        LEFT JOIN selected_page ON TRUE
+        LEFT JOIN post ON post.id=selected_page.id
+        ORDER BY selected_page.updated_at DESC NULLS LAST, selected_page.id DESC NULLS LAST`,
+        [...args, input.limit, input.offset]);
+      const pageRows = result.rows.filter((row) => row.item_present);
+      const items = await withEffectiveTranslations(client, tenant, pageRows.map((row) => postFromRow(row, tenant)));
+      return { items, page: { limit: input.limit, offset: input.offset, total: parseCount(result.rows[0]?.total) } };
     });
   }
 
   async get(tenant: TenantContext, postId: string, access: AdminPostAccess): Promise<Post | undefined> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: access.userId }, async (client) => {
-      const result = await client.query<PostRow>(`SELECT ${POST_COLUMNS} FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT
-        AND (($4::BOOLEAN AND author_user_id=$5::BIGINT) OR ($6::BOOLEAN AND author_user_id IS DISTINCT FROM $5::BIGINT))
-        AND (status='published' OR $7::BOOLEAN) LIMIT 1`, [postId, tenant.network_id, tenant.site_id, access.readOwn, access.userId, access.readOthers, access.readPrivate]);
-      return result.rows[0] ? postFromRow(result.rows[0]) : undefined;
+      const result = await client.query<PostRow>(`
+        WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
+        SELECT ${POST_COLUMNS}
+        FROM effective JOIN post ON post.id=effective.post_id
+        WHERE post.id=$3::BIGINT
+          AND (($4::BOOLEAN AND post.author_user_id=$5::BIGINT) OR ($6::BOOLEAN AND post.author_user_id IS DISTINCT FROM $5::BIGINT))
+          AND (post.status='published' OR $7::BOOLEAN)
+        LIMIT 1`, [tenant.network_id, tenant.site_id, postId, access.readOwn, access.userId, access.readOthers, access.readPrivate]);
+      if (!result.rows[0]) return undefined;
+      return (await withEffectiveTranslations(client, tenant, [postFromRow(result.rows[0], tenant)]))[0];
     });
   }
 
   async type(tenant: TenantContext, postId: string): Promise<string | undefined> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      const result = await client.query<{ post_type: string }>('SELECT post_type FROM post WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT LIMIT 1', [postId, tenant.network_id, tenant.site_id]);
+      const result = await client.query<{ post_type: string }>(`
+        WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
+        SELECT post.post_type
+        FROM effective JOIN post ON post.id=effective.post_id
+        WHERE post.id=$3::BIGINT
+        LIMIT 1`, [tenant.network_id, tenant.site_id, postId]);
       return result.rows[0]?.post_type;
     });
   }
@@ -132,13 +175,15 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       );
       const search = `%${escapeLike(input.search ?? '')}%`;
       const candidates = await client.query<{ id: string; locale: string; title: string; status: 'draft' | 'published' }>(
-        `SELECT id::TEXT AS id, locale, title, status FROM post
-         WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_type=$3
-           AND ($4='' OR locale<>$4) AND ($5='' OR id<>$5::BIGINT)
-           AND ($6='' OR title ILIKE $7 ESCAPE E'\\\\' OR slug ILIKE $7 ESCAPE E'\\\\')
-           AND (($8::BOOLEAN AND author_user_id=$9::BIGINT) OR ($10::BOOLEAN AND author_user_id IS DISTINCT FROM $9::BIGINT))
-           AND (status='published' OR $11::BOOLEAN) AND status<>'archived'
-         ORDER BY updated_at DESC,id DESC LIMIT $12`,
+        `WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
+         SELECT post.id::TEXT AS id, post.locale, post.title, post.status
+         FROM effective JOIN post ON post.id=effective.post_id
+         WHERE post.post_type=$3
+           AND ($4='' OR post.locale<>$4) AND ($5='' OR post.id<>$5::BIGINT)
+           AND ($6='' OR post.title ILIKE $7 ESCAPE E'\\\\' OR post.slug ILIKE $7 ESCAPE E'\\\\')
+           AND (($8::BOOLEAN AND post.author_user_id=$9::BIGINT) OR ($10::BOOLEAN AND post.author_user_id IS DISTINCT FROM $9::BIGINT))
+           AND (post.status='published' OR $11::BOOLEAN) AND post.status<>'archived'
+         ORDER BY post.updated_at DESC,post.id DESC LIMIT $12`,
         [tenant.network_id, tenant.site_id, input.post_type, input.locale ?? '', input.exclude_post_id ?? '', input.search ?? '', search,
           access.readOwn, access.userId, access.readOthers, access.readPrivate, input.limit],
       );
@@ -190,27 +235,38 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       }
       const postId = inserted.rows[0]?.id;
       if (!postId) throw new Error('Post insert did not return an id.');
-      await replacePostTaxonomy(client, tenant.network_id, postId, 'category', [], input.category_term_ids);
-      await replacePostTaxonomy(client, tenant.network_id, postId, 'tag', [], input.tag_term_ids);
+      await replacePostTaxonomy(client, tenant, postId, 'category', [], input.category_term_ids);
+      await replacePostTaxonomy(client, tenant, postId, 'tag', [], input.tag_term_ids);
       await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
       return readPost(client, tenant, postId);
     });
   }
 
-  async getForMutation(tenant: TenantContext, postId: string): Promise<Post | undefined> {
+  async getForMutation(tenant: TenantContext, postId: string): Promise<PostMutationTarget | undefined> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
       const result = await client.query<PostRow>(`
+        WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
         SELECT ${POST_COLUMNS}
-        FROM post
-        WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
+        FROM effective JOIN post ON post.id=effective.post_id
+        WHERE post.id = $3::BIGINT
         LIMIT 1
-      `, [postId, tenant.network_id, tenant.site_id]);
-      return result.rows[0] ? postFromRow(result.rows[0]) : undefined;
+      `, [tenant.network_id, tenant.site_id, postId]);
+      if (!result.rows[0]) return undefined;
+      return (await withEffectiveTranslations(client, tenant, [mutationTargetFromRow(result.rows[0], tenant)]))[0];
     });
   }
 
-  async update(tenant: TenantContext, postId: string, input: PostUpdateMutationInput): Promise<Post> {
-    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+  async update(tenant: TenantContext, userId: string, postId: string, input: PostUpdateMutationInput): Promise<Post> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+      const target = await readEffectivePost(client, tenant, postId);
+      if (!target) throw new AdminContentNotFoundError();
+      if (target.revision !== input.revision) {
+        if (samePostUpdate(target, input)) return target;
+        throw new AdminContentConflictError();
+      }
+      if (target.inherited) {
+        return createPostOverride(client, tenant, userId, target, input);
+      }
       const current = await readPostForUpdate(client, tenant, postId);
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== input.revision) {
@@ -220,7 +276,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       const translationGroupId = await resolveTranslationGroup(
         client,
         tenant,
-        postId,
+        current.id,
         current.post_type,
         input.locale,
         input.translation_post_id,
@@ -242,15 +298,15 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
                 ELSE published_at
               END
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
-        `, [tenant.network_id, tenant.site_id, postId, input.locale, translationGroupId, input.title,
+        `, [tenant.network_id, tenant.site_id, current.id, input.locale, translationGroupId, input.title,
           input.slug, input.excerpt, input.body_markdown, input.status, input.visibility, input.published_at]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
-      await replacePostTaxonomy(client, tenant.network_id, postId, 'category', input.expected_category_term_ids, input.category_term_ids);
-      await replacePostTaxonomy(client, tenant.network_id, postId, 'tag', input.expected_tag_term_ids, input.tag_term_ids);
-      await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
-      return readPost(client, tenant, postId);
+      await replacePostTaxonomy(client, tenant, current.id, 'category', input.expected_category_term_ids, input.category_term_ids);
+      await replacePostTaxonomy(client, tenant, current.id, 'tag', input.expected_tag_term_ids, input.tag_term_ids);
+      await replaceDistribution(client, tenant, current.id, input.distribution_site_ids);
+      return readPost(client, tenant, current.id);
     });
   }
 
@@ -272,9 +328,13 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       const result = await client.query<{ author_user_id: string | null; post_type: string }>(`
         SELECT author_user_id::TEXT AS author_user_id, post_type
         FROM post
-        WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
+        WHERE id = $3::BIGINT
+          AND EXISTS (
+            SELECT 1 FROM (${EFFECTIVE_ADMIN_POSTS}) AS effective
+            WHERE effective.post_id = post.id
+          )
         LIMIT 1
-      `, [postId, tenant.network_id, tenant.site_id]);
+      `, [tenant.network_id, tenant.site_id, postId]);
       const row = result.rows[0];
       return row ? { authorUserId: row.author_user_id ?? '', postType: row.post_type } : undefined;
     });
@@ -282,9 +342,12 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
 
   async assignment(tenant: TenantContext, postId: string, taxonomy: string): Promise<PostTermAssignment> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      const owner = await lockPost(client, tenant, postId);
-      if (!owner) throw new AdminContentNotFoundError();
-      return { taxonomy: taxonomy as PostTermAssignment['taxonomy'], term_ids: await assignedTermIDs(client, tenant.network_id, postId, taxonomy) };
+      const post = await readEffectivePost(client, tenant, postId);
+      if (!post) throw new AdminContentNotFoundError();
+      return {
+        taxonomy: taxonomy as PostTermAssignment['taxonomy'],
+        term_ids: await assignedTermIDs(client, post.network_id, post.id, taxonomy),
+      };
     });
   }
 
@@ -298,7 +361,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       if (!owner) throw new AdminContentNotFoundError();
       const current = await assignedTermIDs(client, tenant.network_id, postId, input.taxonomy);
       if (!sameIDs(current, input.expected_term_ids)) throw new AdminContentConflictError();
-      await replacePostTaxonomy(client, tenant.network_id, postId, input.taxonomy, input.expected_term_ids, input.term_ids);
+      await replacePostTaxonomy(client, tenant, postId, input.taxonomy, input.expected_term_ids, input.term_ids);
       return { taxonomy: input.taxonomy, term_ids: input.term_ids };
     });
   }
@@ -313,26 +376,34 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
       const search = `%${escapeLike(input.search ?? '')}%`;
       const args = [tenant.network_id, input.taxonomy, input.status ?? '', input.search ?? '', search];
-      const where = `network_id=$1::BIGINT AND taxonomy=$2 AND ($3='' OR status=$3)
-        AND ($4='' OR name ILIKE $5 ESCAPE E'\\\\' OR slug ILIKE $5 ESCAPE E'\\\\')`;
-      const count = await client.query<{ total: string }>(`SELECT COUNT(*)::TEXT AS total FROM term WHERE ${where}`, args);
-      const rows = await client.query<TermRow>(`SELECT term.id::TEXT AS id, term.network_id::TEXT AS network_id,
-        term.parent_term_id::TEXT AS parent_term_id, term.taxonomy, term.name, term.slug,
-        COALESCE(term.description,'') AS description, term.sort_order, term.status,
-        (SELECT COUNT(*)::TEXT FROM term_relationship relation WHERE relation.network_id=term.network_id AND relation.term_id=term.id) AS post_count,
-        term.created_at, term.updated_at FROM term WHERE ${where}
-        ORDER BY sort_order,name,id LIMIT $6 OFFSET $7`, [...args, input.limit, input.offset]);
+      const where = `term.taxonomy=$2 AND ($3='' OR term.status=$3)
+        AND ($4='' OR term.name ILIKE $5 ESCAPE E'\\\\' OR term.slug ILIKE $5 ESCAPE E'\\\\')`;
+      const count = await client.query<{ total: string }>(`
+        SELECT COUNT(*)::TEXT AS total
+        FROM effective_network_terms($1::BIGINT) AS effective
+        JOIN term ON term.id=effective.term_id
+        WHERE ${where}
+      `, args);
+      const rows = await client.query<TermRow>(`
+        SELECT ${TERM_COLUMNS}
+        FROM effective_network_terms($1::BIGINT) AS effective
+        JOIN term ON term.id=effective.term_id
+        WHERE ${where}
+        ORDER BY term.sort_order,term.name,term.id LIMIT $6 OFFSET $7
+      `, [...args, input.limit, input.offset]);
       return { items: rows.rows.map(termFromRow), page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) } };
     });
   }
 
   async get(tenant: TenantContext, termId: string): Promise<AdminTerm | undefined> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      const result = await client.query<TermRow>(`SELECT term.id::TEXT AS id, term.network_id::TEXT AS network_id,
-        term.parent_term_id::TEXT AS parent_term_id, term.taxonomy, term.name, term.slug,
-        COALESCE(term.description,'') AS description, term.sort_order, term.status,
-        (SELECT COUNT(*)::TEXT FROM term_relationship relation WHERE relation.network_id=term.network_id AND relation.term_id=term.id) AS post_count,
-        term.created_at, term.updated_at FROM term WHERE term.id=$1::BIGINT AND term.network_id=$2::BIGINT LIMIT 1`, [termId, tenant.network_id]);
+      const result = await client.query<TermRow>(`
+        SELECT ${TERM_COLUMNS}
+        FROM effective_network_terms($1::BIGINT) AS effective
+        JOIN term ON term.id=effective.term_id
+        WHERE term.id=$2::BIGINT
+        LIMIT 1
+      `, [tenant.network_id, termId]);
       return result.rows[0] ? termFromRow(result.rows[0]) : undefined;
     });
   }
@@ -402,14 +473,21 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         WHERE network_id = $1::BIGINT AND parent_term_id = $2::BIGINT
       `, [tenant.network_id, termId]);
       if (Number(children.rows[0]?.count ?? 0) !== 0) throw new AdminContentInUseError();
-      await client.query(`DELETE FROM term WHERE network_id = $1::BIGINT AND id = $2::BIGINT`, [tenant.network_id, termId]);
+      try {
+        await client.query(`DELETE FROM term WHERE network_id = $1::BIGINT AND id = $2::BIGINT`, [tenant.network_id, termId]);
+      } catch (error) {
+        if (databaseErrorCode(error) === '23503') throw new AdminContentInUseError();
+        throw error;
+      }
     });
   }
 }
 
-function postFromRow(row: PostRow): Post {
+function postFromRow(row: PostRow, tenant?: TenantContext): Post {
   const value: Post = {
-    id: row.id, network_id: row.network_id, site_id: row.site_id, author_user_id: row.author_user_id ?? '', post_type: row.post_type,
+    id: row.id, origin_post_id: row.origin_post_id,
+    ...(tenant === undefined ? {} : { inherited: row.network_id !== tenant.network_id || row.site_id !== tenant.site_id }),
+    network_id: row.network_id, site_id: row.site_id, author_user_id: row.author_user_id ?? '', post_type: row.post_type,
     locale: row.locale, permalink_path: '/', translation_group_id: row.translation_group_id, translations: row.translations ?? [], title: row.title,
     slug: row.slug, body_markdown: row.body_markdown, category_term_ids: row.category_term_ids ?? [], tag_term_ids: row.tag_term_ids ?? [],
     distribution_site_ids: row.distribution_site_ids ?? [], status: row.status, visibility: row.visibility as Post['visibility'],
@@ -418,6 +496,44 @@ function postFromRow(row: PostRow): Post {
   if (row.excerpt) value.excerpt = row.excerpt;
   if (row.published_at) value.published_at = row.published_at.toISOString();
   return value;
+}
+
+function mutationTargetFromRow(row: PostRow, tenant: TenantContext): PostMutationTarget {
+  return postFromRow(row, tenant) as PostMutationTarget;
+}
+
+type EffectiveTranslationRow = Post['translations'][number] & { translation_group_id: string };
+
+async function withEffectiveTranslations<T extends Post>(
+  client: PoolClient,
+  tenant: TenantContext,
+  posts: readonly T[],
+): Promise<T[]> {
+  if (posts.length === 0) return [];
+  const groupIDs = [...new Set(posts.map(({ translation_group_id: groupId }) => groupId))];
+  const result = await client.query<EffectiveTranslationRow>(`
+    WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
+    SELECT post.translation_group_id::TEXT,
+           post.id::TEXT AS post_id,
+           post.locale,
+           post.title,
+           post.status
+    FROM effective
+    JOIN post ON post.id=effective.post_id
+    WHERE post.translation_group_id=ANY($3::BIGINT[])
+    ORDER BY post.translation_group_id,post.locale,post.id
+  `, [tenant.network_id, tenant.site_id, groupIDs]);
+  const byGroup = new Map<string, Post['translations']>();
+  for (const row of result.rows) {
+    const translations = byGroup.get(row.translation_group_id) ?? [];
+    translations.push({ post_id: row.post_id, locale: row.locale, title: row.title, status: row.status });
+    byGroup.set(row.translation_group_id, translations);
+  }
+  return posts.map((post) => ({
+    ...post,
+    translations: (byGroup.get(post.translation_group_id) ?? [])
+      .filter(({ post_id: postId }) => postId !== post.id),
+  }));
 }
 
 function termFromRow(row: TermRow): AdminTerm {
@@ -448,7 +564,9 @@ async function readPost(client: PoolClient, tenant: TenantContext, postId: strin
   `, [postId, tenant.network_id, tenant.site_id]);
   const row = result.rows[0];
   if (!row) throw new AdminContentNotFoundError();
-  return postFromRow(row);
+  const post = (await withEffectiveTranslations(client, tenant, [postFromRow(row, tenant)]))[0];
+  if (!post) throw new AdminContentNotFoundError();
+  return post;
 }
 
 async function readPostForUpdate(client: PoolClient, tenant: TenantContext, postId: string): Promise<Post | undefined> {
@@ -458,7 +576,137 @@ async function readPostForUpdate(client: PoolClient, tenant: TenantContext, post
     WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
     FOR UPDATE
   `, [postId, tenant.network_id, tenant.site_id]);
-  return result.rows[0] ? postFromRow(result.rows[0]) : undefined;
+  if (!result.rows[0]) return undefined;
+  return (await withEffectiveTranslations(client, tenant, [postFromRow(result.rows[0], tenant)]))[0];
+}
+
+async function readEffectivePost(
+  client: PoolClient,
+  tenant: TenantContext,
+  postId: string,
+): Promise<PostMutationTarget | undefined> {
+  const result = await client.query<PostRow>(`
+    WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
+    SELECT ${POST_COLUMNS}
+    FROM effective
+    JOIN post ON post.id = effective.post_id
+    WHERE post.id = $3::BIGINT
+    LIMIT 1
+  `, [tenant.network_id, tenant.site_id, postId]);
+  if (!result.rows[0]) return undefined;
+  return (await withEffectiveTranslations(client, tenant, [mutationTargetFromRow(result.rows[0], tenant)]))[0];
+}
+
+async function createPostOverride(
+  client: PoolClient,
+  tenant: TenantContext,
+  userId: string,
+  source: PostMutationTarget,
+  input: PostUpdateMutationInput,
+): Promise<Post> {
+  await client.query('SELECT pg_advisory_xact_lock(1129270868, $1::INTEGER)', [advisoryKey(source.origin_post_id)]);
+  const existing = await client.query<{ id: string }>(`
+    SELECT id::TEXT
+    FROM post
+    WHERE network_id = $1::BIGINT
+      AND origin_post_id = $2::BIGINT
+    FOR UPDATE
+  `, [tenant.network_id, source.origin_post_id]);
+  if (existing.rows[0]) throw new AdminContentConflictError();
+
+  const translationGroupId = await resolveTranslationGroup(
+    client,
+    tenant,
+    source.id,
+    source.post_type,
+    input.locale,
+    input.translation_post_id,
+    source.translation_group_id,
+  );
+  let inserted;
+  try {
+    inserted = await client.query<{ id: string }>(`
+      INSERT INTO post (
+        network_id, site_id, author_user_id, post_type, locale,
+        translation_group_id, title, slug, excerpt, body_markdown,
+        status, visibility, published_at, origin_post_id
+      ) VALUES (
+        $1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5,
+        $6::BIGINT, $7, $8, NULLIF($9, ''), $10,
+        $11::VARCHAR, $12::VARCHAR, CASE WHEN $11::TEXT='published'
+          THEN COALESCE($13::TIMESTAMPTZ, NOW()) ELSE NULL END,
+        $14::BIGINT
+      )
+      RETURNING id::TEXT AS id
+    `, [
+      tenant.network_id, tenant.site_id, userId, source.post_type, input.locale,
+      translationGroupId, input.title, input.slug, input.excerpt, input.body_markdown,
+      input.status, input.visibility, input.published_at, source.origin_post_id,
+    ]);
+  } catch (error) {
+    throw mapDatabaseMutationError(error);
+  }
+  const postId = inserted.rows[0]?.id;
+  if (!postId) throw new Error('Post override insert did not return an id.');
+
+  await cloneBlocks(client, source, tenant, postId);
+  await replacePostTaxonomy(client, tenant, postId, 'category', [], input.category_term_ids);
+  await replacePostTaxonomy(client, tenant, postId, 'tag', [], input.tag_term_ids);
+  await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
+  return readPost(client, tenant, postId);
+}
+
+type CloneBlockRow = {
+  client_id: string;
+  parent_client_id: string | null;
+  block_type: string;
+  sort_order: number;
+  content_json: Record<string, unknown>;
+};
+
+async function cloneBlocks(
+  client: PoolClient,
+  source: PostMutationTarget,
+  tenant: TenantContext,
+  postId: string,
+): Promise<void> {
+  const sourceBlocks = await client.query<CloneBlockRow>(`
+    SELECT block.client_id,
+           parent.client_id AS parent_client_id,
+           block.block_type,
+           block.sort_order,
+           block.content_json
+    FROM page_block AS block
+    LEFT JOIN page_block AS parent
+      ON parent.id = block.parent_block_id
+     AND parent.post_id = block.post_id
+    WHERE block.network_id = $1::BIGINT
+      AND block.site_id = $2::BIGINT
+      AND block.post_id = $3::BIGINT
+    ORDER BY block.parent_block_id NULLS FIRST, block.sort_order, block.id
+  `, [source.network_id, source.site_id, source.id]);
+  const ids = new Map<string, string>();
+  for (const block of sourceBlocks.rows) {
+    const parentId = block.parent_client_id ? ids.get(block.parent_client_id) : undefined;
+    if (block.parent_client_id && !parentId) throw new Error('Inherited block tree is not ordered.');
+    const inserted = await client.query<{ id: string }>(`
+      INSERT INTO page_block (
+        network_id, site_id, post_id, client_id, parent_block_id,
+        block_type, sort_order, content_json
+      ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7, $8::JSONB)
+      RETURNING id::TEXT AS id
+    `, [
+      tenant.network_id, tenant.site_id, postId, block.client_id, parentId ?? null,
+      block.block_type, block.sort_order, JSON.stringify(block.content_json),
+    ]);
+    const id = inserted.rows[0]?.id;
+    if (!id) throw new Error('Inherited block insert did not return an id.');
+    ids.set(block.client_id, id);
+  }
+}
+
+function advisoryKey(id: string): number {
+  return Number(BigInt(id) % BigInt(2_147_483_647));
 }
 
 async function resolveTranslationGroup(
@@ -473,10 +721,11 @@ async function resolveTranslationGroup(
   if (translationPostId !== null) {
     if (translationPostId === currentPostId) throw new InvalidAdminContentInputError();
     const target = await client.query<{ translation_group_id: string; post_type: string; locale: string }>(`
-      SELECT translation_group_id::TEXT AS translation_group_id, post_type, locale
-      FROM post
-      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
-      FOR SHARE
+      WITH effective AS (${EFFECTIVE_ADMIN_POSTS})
+      SELECT post.translation_group_id::TEXT AS translation_group_id, post.post_type, post.locale
+      FROM effective JOIN post ON post.id=effective.post_id
+      WHERE post.id = $3::BIGINT
+      LIMIT 1
     `, [tenant.network_id, tenant.site_id, translationPostId]);
     const targetRow = target.rows[0];
     if (!targetRow || targetRow.post_type !== postType || targetRow.locale === locale) {
@@ -494,12 +743,7 @@ async function resolveTranslationGroup(
     return targetRow.translation_group_id;
   }
   if (currentPostId !== '') {
-    const members = await client.query<{ count: string }>(`
-      SELECT COUNT(*)::TEXT AS count
-      FROM post
-      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND translation_group_id = $3::BIGINT
-    `, [tenant.network_id, tenant.site_id, currentGroupId]);
-    if (Number(members.rows[0]?.count ?? 0) === 1) return currentGroupId;
+    return currentGroupId;
   }
   const sequence = await client.query<{ id: string }>(`SELECT nextval('post_translation_group_id_seq')::TEXT AS id`);
   const id = sequence.rows[0]?.id;
@@ -509,23 +753,13 @@ async function resolveTranslationGroup(
 
 async function replacePostTaxonomy(
   client: PoolClient,
-  networkId: string,
+  tenant: TenantContext,
   postId: string,
   taxonomy: string,
   expectedTermIDs: readonly string[],
   termIDs: readonly string[],
 ): Promise<void> {
-  if (termIDs.length > 0) {
-    const count = await client.query<{ total: string }>(`
-      SELECT COUNT(*)::TEXT AS total
-      FROM term
-      WHERE network_id = $1::BIGINT
-        AND taxonomy = $2
-        AND id = ANY($3::BIGINT[])
-        AND (status = 'active' OR id = ANY($4::BIGINT[]))
-    `, [networkId, taxonomy, termIDs, expectedTermIDs]);
-    if (Number(count.rows[0]?.total ?? 0) !== termIDs.length) throw new InvalidAdminContentInputError();
-  }
+  const localTermIDs = await materializeTermIDs(client, tenant.network_id, taxonomy, termIDs, expectedTermIDs);
   await client.query(`
     DELETE FROM term_relationship
     USING term
@@ -534,14 +768,148 @@ async function replacePostTaxonomy(
       AND term.id = term_relationship.term_id
       AND term.network_id = term_relationship.network_id
       AND term.taxonomy = $3
-  `, [networkId, postId, taxonomy]);
-  if (termIDs.length > 0) {
+  `, [tenant.network_id, postId, taxonomy]);
+  if (localTermIDs.length > 0) {
     await client.query(`
       INSERT INTO term_relationship (network_id, term_id, post_id, sort_order)
       SELECT $1::BIGINT, term_id, $2::BIGINT, ordinal - 1
       FROM unnest($3::BIGINT[]) WITH ORDINALITY AS values(term_id, ordinal)
-    `, [networkId, postId, termIDs]);
+    `, [tenant.network_id, postId, localTermIDs]);
   }
+}
+
+type MaterializedTermRow = {
+  id: string;
+  network_id: string;
+  parent_term_id: string | null;
+  origin_term_id: string;
+  taxonomy: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  sort_order: number;
+  status: 'active' | 'inactive';
+  requested: boolean;
+};
+
+async function materializeTermIDs(
+  client: PoolClient,
+  networkId: string,
+  taxonomy: string,
+  termIDs: readonly string[],
+  expectedTermIDs: readonly string[],
+): Promise<string[]> {
+  if (termIDs.length === 0) return [];
+  const uniqueTermIDs = [...new Set(termIDs)];
+  if (uniqueTermIDs.length !== termIDs.length) throw new InvalidAdminContentInputError();
+
+  const source = await client.query<MaterializedTermRow>(`
+    WITH RECURSIVE requested AS (
+      SELECT term.id, term.network_id, term.parent_term_id, term.origin_term_id,
+             term.taxonomy, term.name, term.slug, term.description,
+             term.sort_order, term.status, TRUE AS requested
+      FROM effective_network_terms($1::BIGINT) AS effective
+      JOIN term ON term.id = effective.term_id
+      WHERE term.id = ANY($3::BIGINT[])
+        AND term.taxonomy = $2
+        AND (term.status = 'active' OR term.id = ANY($4::BIGINT[]))
+    ), lineage AS (
+      SELECT requested.* FROM requested
+      UNION
+      SELECT parent.id, parent.network_id, parent.parent_term_id, parent.origin_term_id,
+             parent.taxonomy, parent.name, parent.slug, parent.description,
+             parent.sort_order, parent.status, FALSE AS requested
+      FROM lineage AS child
+      JOIN term AS parent
+        ON parent.network_id = child.network_id
+       AND parent.id = child.parent_term_id
+    )
+    SELECT DISTINCT ON (lineage.id)
+           lineage.id::TEXT, lineage.network_id::TEXT,
+           lineage.parent_term_id::TEXT, lineage.origin_term_id::TEXT,
+           lineage.taxonomy, lineage.name, lineage.slug, lineage.description,
+           lineage.sort_order, lineage.status, lineage.requested
+    FROM lineage
+    ORDER BY lineage.id, lineage.requested DESC
+  `, [networkId, taxonomy, uniqueTermIDs, expectedTermIDs]);
+  const requestedRows = source.rows.filter(({ requested }) => requested);
+  if (requestedRows.length !== uniqueTermIDs.length) throw new InvalidAdminContentInputError();
+
+  const origins = [...new Set(source.rows.map(({ origin_term_id: originTermId }) => originTermId))]
+    .sort((left, right) => advisoryKey(left) - advisoryKey(right)
+      || (BigInt(left) < BigInt(right) ? -1 : BigInt(left) > BigInt(right) ? 1 : 0));
+  for (const originTermId of origins) {
+    await client.query('SELECT pg_advisory_xact_lock(1129270869, $1::INTEGER)', [advisoryKey(originTermId)]);
+  }
+
+  const existing = await client.query<{ id: string; origin_term_id: string }>(`
+    SELECT id::TEXT, origin_term_id::TEXT
+    FROM term
+    WHERE network_id = $1::BIGINT AND origin_term_id = ANY($2::BIGINT[])
+    FOR UPDATE
+  `, [networkId, origins]);
+  const localByOrigin = new Map(existing.rows.map((row) => [row.origin_term_id, row.id]));
+  const sourceById = new Map(source.rows.map((row) => [row.id, row]));
+  const materializing = new Set<string>();
+
+  const ensureLocal: (row: MaterializedTermRow) => Promise<string> = async (row) => {
+    const current = localByOrigin.get(row.origin_term_id);
+    if (current) return current;
+    if (row.network_id === networkId) {
+      localByOrigin.set(row.origin_term_id, row.id);
+      return row.id;
+    }
+    try {
+      if (materializing.has(row.id)) throw new Error('Inherited term lineage contains a cycle.');
+      materializing.add(row.id);
+      const parentId = row.parent_term_id === null
+        ? null
+        : await ensureLocalTermParent(row.parent_term_id, sourceById, ensureLocal);
+      let inserted;
+      try {
+        inserted = await client.query<{ id: string }>(`
+          INSERT INTO term (
+            network_id, parent_term_id, origin_term_id, taxonomy,
+            name, slug, description, sort_order, status
+          ) VALUES (
+            $1::BIGINT, $2::BIGINT, $3::BIGINT, $4,
+            $5, $6, $7, $8, $9
+          )
+          RETURNING id::TEXT
+        `, [
+          networkId, parentId, row.origin_term_id, row.taxonomy,
+          row.name, row.slug, row.description, row.sort_order, row.status,
+        ]);
+      } catch (error) {
+        throw mapDatabaseMutationError(error);
+      }
+      const id = inserted.rows[0]?.id;
+      if (!id) throw new Error('Inherited term materialization did not return an id.');
+      localByOrigin.set(row.origin_term_id, id);
+      return id;
+    } finally {
+      materializing.delete(row.id);
+    }
+  };
+
+  const result: string[] = [];
+  for (const termId of termIDs) {
+    const row = sourceById.get(termId);
+    if (!row?.requested) throw new InvalidAdminContentInputError();
+    result.push(await ensureLocal(row));
+  }
+  if (new Set(result).size !== result.length) throw new InvalidAdminContentInputError();
+  return result;
+}
+
+async function ensureLocalTermParent(
+  parentTermId: string,
+  sourceById: ReadonlyMap<string, MaterializedTermRow>,
+  ensureLocal: (row: MaterializedTermRow) => Promise<string>,
+): Promise<string> {
+  const parent = sourceById.get(parentTermId);
+  if (!parent) throw new Error('Inherited term parent is outside its materialization lineage.');
+  return ensureLocal(parent);
 }
 
 async function replaceDistribution(
@@ -613,7 +981,7 @@ function sameIDs(left: readonly string[], right: readonly string[]): boolean {
 
 function samePostUpdate(current: Post, input: PostUpdateMutationInput): boolean {
   const translationGroupUnchanged = input.translation_post_id === null
-    ? current.translations.length === 0
+    ? true
     : current.translations.some((translation) => translation.post_id === input.translation_post_id);
   const publishedAtUnchanged = input.status !== 'published'
     || input.published_at === null && current.published_at !== undefined
@@ -684,8 +1052,14 @@ async function validateParent(
 }
 
 function mapDatabaseMutationError(error: unknown): unknown {
-  if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505') {
+  if (['23503', '23505', '23514'].includes(databaseErrorCode(error) ?? '')) {
     return new AdminContentConflictError();
   }
   return error;
+}
+
+function databaseErrorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : undefined;
 }

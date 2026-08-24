@@ -39,9 +39,7 @@ test('runs the public list under resolved tenant RLS context with bounded determ
   );
 
   assert.equal(calls.length, 1);
-  assert.match(calls[0]?.text ?? '', /status = 'published'/u);
-  assert.match(calls[0]?.text ?? '', /visibility = 'public'/u);
-  assert.match(calls[0]?.text ?? '', /post_distribution/u);
+  assert.match(calls[0]?.text ?? '', /effective_published_site_posts/u);
   assert.match(calls[0]?.text ?? '', /ORDER BY COALESCE\(post\.published_at, post\.created_at\) DESC,post\.id DESC/u);
   assert.deepEqual(calls[0]?.values, ['2', '21', ['post', 'events.item'], 25, 10]);
   assert.equal(result.total, 1);

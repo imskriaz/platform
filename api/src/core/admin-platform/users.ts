@@ -97,9 +97,9 @@ export class PlatformUserDirectoryService {
       const memberships = await client.query<MembershipRow>(`
         SELECT membership.network_id::TEXT AS network_id, network.name AS network_name,
                membership.member_slug, membership.status, membership.joined_at::TEXT AS joined_at,
-               CASE WHEN membership.role='administrator' THEN 'network_admin'
+               CASE WHEN membership.role='network_admin' THEN 'network_admin'
                     ELSE COALESCE(network_role.role_key, default_role.role_key, 'user') END AS role,
-               NOT (account.is_platform_admin OR membership.role='administrator') AS role_editable
+               NOT (account.is_platform_admin OR membership.role='network_admin') AS role_editable
         FROM user_data membership
         JOIN networks network ON network.id = membership.network_id
         JOIN users account ON account.id = membership.user_id
@@ -232,14 +232,18 @@ export class PlatformUserDirectoryService {
     if (!platform && networkId !== tenant.network_id) throw new PlatformUsersInputError();
     await this.runTransaction(userTransactionContext(tenant, actor, networkId, platform), async (client) => {
       const result = await client.query(`
-        UPDATE user_data membership
-        SET status=$3
-        FROM users account
-        WHERE membership.network_id=$1::BIGINT
-          AND membership.membership_user_id=$2::BIGINT
-          AND membership.record_type='membership'
-          AND account.id=membership.membership_user_id
-          AND ($4 OR NOT (account.is_platform_admin OR membership.role='administrator'))`,
+        INSERT INTO user_data (
+          network_id, user_id, record_type, member_slug, role, status,
+          joined_at, member_type_key
+        )
+        SELECT $1::BIGINT, account.id, 'membership', inherited.member_slug,
+               inherited.network_role, $3, inherited.joined_at, inherited.member_type_key
+        FROM users AS account
+        JOIN effective_network_membership($1::BIGINT, account.id) AS inherited ON TRUE
+        WHERE account.id=$2::BIGINT
+          AND ($4 OR NOT (account.is_platform_admin OR inherited.network_role='network_admin'))
+        ON CONFLICT (network_id, membership_user_id)
+        DO UPDATE SET status=EXCLUDED.status`,
       [networkId, userId, status, platform]);
       if (result.rowCount !== 1) throw new PlatformUserNotFoundError();
     });
@@ -257,31 +261,45 @@ export class PlatformUserDirectoryService {
     if (!expected || [...expected].length > 120 || (!platform && networkId !== tenant.network_id)) throw new PlatformUsersInputError();
     return this.runTransaction(userTransactionContext(tenant, actor, networkId, platform), async (client) => {
       await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('alumnicommons.member-slug:' || $1,0))`, [networkId]);
-      const current = await client.query<{ member_slug: string }>(`
-        SELECT membership.member_slug
-        FROM user_data membership
-        JOIN users account ON account.id=membership.membership_user_id
-        WHERE membership.network_id=$1::BIGINT
-          AND membership.membership_user_id=$2::BIGINT
-          AND membership.record_type='membership'
-          AND ($3 OR NOT (account.is_platform_admin OR membership.role='administrator'))`,
+      const current = await client.query<{
+        member_slug: string; network_role: 'member' | 'network_admin';
+        membership_status: 'active' | 'inactive' | 'blocked'; joined_at: string;
+        member_type_key: string | null;
+      }>(`
+        SELECT inherited.member_slug, inherited.network_role,
+               inherited.membership_status, inherited.joined_at,
+               inherited.member_type_key
+        FROM users account
+        JOIN effective_network_membership($1::BIGINT, account.id) inherited ON TRUE
+        WHERE account.id=$2::BIGINT
+          AND ($3 OR NOT (account.is_platform_admin OR inherited.network_role='network_admin'))`,
       [networkId, userId, platform]);
-      const currentSlug = current.rows[0]?.member_slug;
+      const inherited = current.rows[0];
+      const currentSlug = inherited?.member_slug;
       if (!currentSlug) throw new PlatformUserNotFoundError();
       if (currentSlug !== expected) return currentSlug;
       for (let attempt = 0; attempt < 8; attempt += 1) {
         const candidate = randomBytes(16).toString('hex');
+        await client.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [`member-slug:${candidate}`],
+        );
         const updated = await client.query(`
-          UPDATE user_data membership SET member_slug=$3
-          WHERE membership.network_id=$1::BIGINT
-            AND membership.membership_user_id=$2::BIGINT
-            AND membership.record_type='membership'
-            AND NOT EXISTS (
+          INSERT INTO user_data (
+            network_id, user_id, record_type, member_slug, role, status,
+            joined_at, member_type_key
+          )
+          SELECT $1::BIGINT, $2::BIGINT, 'membership', $3, $4, $5, $6::TIMESTAMPTZ, $7
+          WHERE NOT EXISTS (
               SELECT 1 FROM user_data collision
-              WHERE collision.network_id=$1::BIGINT
-                AND collision.record_type='membership'
+              WHERE collision.record_type='membership'
                 AND collision.member_slug=$3
-            )`, [networkId, userId, candidate]);
+          )
+          ON CONFLICT (network_id, membership_user_id)
+          DO UPDATE SET member_slug=EXCLUDED.member_slug`, [
+          networkId, userId, candidate, inherited.network_role,
+          inherited.membership_status, inherited.joined_at, inherited.member_type_key,
+        ]);
         if (updated.rowCount === 1) return candidate;
       }
       throw new PlatformUsersConflictError();
@@ -347,34 +365,49 @@ export class PlatformUserDirectoryService {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: actor.userId, platformAdmin: Boolean(actor.platformAdmin), networkAdmin: Boolean((actor as Actor & { networkAdmin?: boolean }).networkAdmin), siteAdmin: Boolean((actor as Actor & { siteAdmin?: boolean }).siteAdmin) }, async (client) => {
       const search = normalizeSearch(query.search);
       const args = [tenant.network_id, search, query.limit, query.offset, query.roleScope, tenant.site_id];
-      const where = `m.network_id=$1::BIGINT AND m.record_type='membership'
-        AND ($2='' OR u.display_name ILIKE '%' || $2 || '%' ESCAPE E'\\\\'
+      const effectiveWhere = `($2='' OR u.display_name ILIKE '%' || $2 || '%' ESCAPE E'\\\\'
           OR u.email ILIKE '%' || $2 || '%' ESCAPE E'\\\\'
           OR m.member_slug ILIKE '%' || $2 || '%' ESCAPE E'\\\\')`;
-      const count = await client.query<{ total: string }>(
-        `SELECT COUNT(*)::TEXT AS total FROM user_data m JOIN users u ON u.id=m.user_id WHERE ${where}`,
-        args.slice(0, 2),
-      );
-      const rows = await client.query<NetworkAdminUserSummaryRow>(`
-        SELECT u.id::TEXT AS id, u.display_name, u.email, m.member_slug,
-               ${effectiveRoleExpression('$5')} AS role,
-               m.status, m.joined_at::TEXT AS joined_at,
-               NOT (u.is_platform_admin OR m.role='administrator') AS role_editable
-        FROM user_data m
-        JOIN users u ON u.id=m.user_id
-        ${effectiveRoleJoins('$5', '$6')}
-        WHERE ${where}
-        ORDER BY u.display_name,u.id
-        LIMIT $3 OFFSET $4`, args);
-      const total = Number(count.rows[0]?.total ?? 0);
+      const rows = await client.query<NetworkAdminDirectoryPageRow>(`
+        WITH matching_members AS MATERIALIZED (
+          SELECT u.id AS user_id, u.display_name, u.email, u.is_platform_admin,
+                 m.member_slug, m.network_role, m.membership_status, m.joined_at
+          FROM effective_network_memberships($1::BIGINT) m
+          JOIN users u ON u.id=m.user_id
+          WHERE ${effectiveWhere}
+        ), selected_page AS MATERIALIZED (
+          SELECT *
+          FROM matching_members
+          ORDER BY display_name, user_id
+          LIMIT $3 OFFSET $4
+        ), page_total AS (
+          SELECT COUNT(*)::TEXT AS total FROM matching_members
+        )
+        SELECT page_total.total,
+               CASE WHEN page.user_id IS NULL THEN NULL ELSE jsonb_build_object(
+                 'id', page.user_id::TEXT,
+                 'display_name', page.display_name,
+                 'email', page.email,
+                 'member_slug', page.member_slug,
+                 'role', ${effectiveRoleExpression('$5', 'page', 'page')},
+                 'status', page.membership_status,
+                 'joined_at', page.joined_at::TEXT,
+                 'role_editable', NOT (page.is_platform_admin OR page.network_role='network_admin')
+               ) END AS item
+        FROM page_total
+        LEFT JOIN selected_page page ON TRUE
+        ${effectiveRoleJoins('$1', '$5', '$6', 'page')}
+        ORDER BY page.display_name NULLS LAST, page.user_id NULLS LAST`, args);
+      const total = Number(rows.rows[0]?.total ?? 0);
       if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
+      const items = rows.rows.flatMap((row) => row.item ? [row.item] : []);
       return {
-        items: rows.rows,
+        items,
         page: {
           limit: query.limit,
           offset: query.offset,
           total,
-          has_more: query.offset + rows.rows.length < total,
+          has_more: query.offset + items.length < total,
         },
       };
     });
@@ -388,11 +421,11 @@ export class PlatformUserDirectoryService {
                u.status AS global_status, u.locale, u.timezone,
                u.email_verified_at::TEXT AS email_verified_at, m.member_slug,
                ${effectiveRoleExpression('$3')} AS role,
-               m.status, m.joined_at::TEXT AS joined_at,
-               NOT (u.is_platform_admin OR m.role='administrator') AS role_editable
+               m.membership_status AS status, m.joined_at::TEXT AS joined_at,
+               NOT (u.is_platform_admin OR m.network_role='network_admin') AS role_editable
         FROM users u
-        JOIN user_data m ON m.user_id=u.id AND m.network_id=$2::BIGINT AND m.record_type='membership'
-        ${effectiveRoleJoins('$3', '$4')}
+        JOIN effective_network_membership($2::BIGINT, u.id) m ON TRUE
+        ${effectiveRoleJoins('$2', '$3', '$4')}
         WHERE u.id=$1::BIGINT
         LIMIT 1`, [id, tenant.network_id, roleScope, tenant.site_id]);
       const row = result.rows[0];
@@ -414,36 +447,43 @@ export class PlatformUserDirectoryService {
 }
 
 type NetworkAdminUserSummaryRow = NetworkAdminUserPage['items'][number];
+type NetworkAdminDirectoryPageRow = { total: string; item: NetworkAdminUserSummaryRow | null };
 type NetworkAdminUserRow = Omit<NetworkAdminUser, 'sites'>;
 type UserSiteAccessRow = NetworkAdminUser['sites'][number];
 
-function effectiveRoleExpression(scopeParameter: string): string {
+function effectiveRoleExpression(scopeParameter: string, userAlias = 'u', membershipAlias = 'm'): string {
   return `CASE
-    WHEN (u.is_platform_admin OR m.role='administrator') AND ${scopeParameter}='site' THEN 'admin'
-    WHEN u.is_platform_admin OR m.role='administrator' THEN 'network_admin'
+    WHEN (${userAlias}.is_platform_admin OR ${membershipAlias}.network_role='network_admin') AND ${scopeParameter}='site' THEN 'admin'
+    WHEN ${userAlias}.is_platform_admin OR ${membershipAlias}.network_role='network_admin' THEN 'network_admin'
     ELSE COALESCE(assigned_role.role_key, default_role.role_key, 'user')
   END`;
 }
 
-function effectiveRoleJoins(scopeParameter: string, siteParameter: string): string {
+function effectiveRoleJoins(networkParameter: string, scopeParameter: string, siteParameter: string, membershipAlias = 'm'): string {
   return `LEFT JOIN LATERAL (
     SELECT role.role_key
     FROM role_assignments assignment
     JOIN roles role ON role.id=assignment.role_id
-    WHERE assignment.user_id=m.user_id AND assignment.network_id=m.network_id
+    LEFT JOIN network_ancestor_chain(${networkParameter}::BIGINT) ancestor
+      ON assignment.scope_type='network' AND ancestor.network_id=assignment.network_id
+    WHERE assignment.user_id=${membershipAlias}.user_id
       AND ((${scopeParameter}='site' AND assignment.scope_type='site' AND assignment.site_id=${siteParameter}::BIGINT)
-           OR assignment.scope_type='network')
-    ORDER BY CASE assignment.scope_type WHEN 'site' THEN 0 ELSE 1 END
+           OR (assignment.scope_type='network' AND ancestor.network_id IS NOT NULL))
+    ORDER BY CASE assignment.scope_type WHEN 'site' THEN 0 ELSE 1 END,
+             ancestor.depth DESC NULLS LAST
     LIMIT 1
   ) assigned_role ON TRUE
   LEFT JOIN LATERAL (
     SELECT role.role_key
     FROM roles role
+    LEFT JOIN network_ancestor_chain(${networkParameter}::BIGINT) ancestor
+      ON role.scope_type='network' AND ancestor.network_id=role.network_id
     WHERE role.definition_state='defined' AND role.is_default
-      AND ((${scopeParameter}='site' AND role.scope_type='site' AND role.network_id=m.network_id AND role.site_id=${siteParameter}::BIGINT)
-           OR (role.scope_type='network' AND role.network_id=m.network_id AND role.site_id IS NULL)
+      AND ((${scopeParameter}='site' AND role.scope_type='site' AND role.network_id=${networkParameter}::BIGINT AND role.site_id=${siteParameter}::BIGINT)
+           OR (role.scope_type='network' AND ancestor.network_id IS NOT NULL AND role.site_id IS NULL)
            OR role.scope_type='platform')
-    ORDER BY CASE role.scope_type WHEN 'site' THEN 0 WHEN 'network' THEN 1 ELSE 2 END
+    ORDER BY CASE role.scope_type WHEN 'site' THEN 0 WHEN 'network' THEN 1 ELSE 2 END,
+             ancestor.depth DESC NULLS LAST
     LIMIT 1
   ) default_role ON TRUE`;
 }

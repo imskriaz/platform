@@ -1,19 +1,21 @@
 ---
 type: Architecture
 title: AlumniCommons Module System
-status: implemented
+status: target
 ---
 
 # Module System
 
-This document defines the implemented generic module-management foundation. Its API, host, database behavior, admin workspaces, query plans, tests, builds, browser flows, and constrained runtime were verified on 2026-08-11.
+This document defines generic local module management and the separately deployable central Marketplace. Marketplace server code lives at `/packages/marketplace`, listens privately on `http://127.0.0.1:3010`, and is publicly served only as `https://market.alumnicommons.com` without a public port. A distributed main application does not contain Marketplace UI, publishing, review, artifact, or persistence code; it retains only `/packages/marketplace-client`, central search/install integration, and local package activation.
 
 ## Authorities
 
 | Fact | Sole authority |
 |---|---|
-| Available built-in implementation | Immutable catalog compiled into the API binary |
-| Package key, type, display metadata, implementation version, host compatibility, dependencies, registration function | Code manifest |
+| Marketplace package identity, ownership, visibility, and review state | `package_marketplace_entries` |
+| Immutable release version, source, manifest, checksum, approval, and artifact object key | `package_marketplace_releases` |
+| Exact Platform-installed release and restart-required state | `package_installations` |
+| Package key, type, display metadata, host compatibility, dependencies, and registration entry point | Verified release manifest; built-in manifests use the same validator |
 | Explicit lifecycle choice at a manifest-permitted scope | `packages` row |
 | Effective lifecycle state | Manifest-specific resolver; Network `enabled` governs modules before any Site state |
 | HTTP contract for web and mobile | `api/openapi/openapi.yaml` |
@@ -21,9 +23,9 @@ This document defines the implemented generic module-management foundation. Its 
 | Capability groups, keys, actions, supported scopes, and core defaults | Compiled core role registry |
 | Module capability contribution | Namespaced role contribution on the module package registration |
 
-`packages` is the only database registry for `module`, `theme`, and `language`. The module foundation does not add a plugin, extension, module-status, manifest, activation, dependency, installation, or navigation table. The current baseline contains 32 application tables with forced RLS.
+`packages` is the sole scoped activation authority for `module`, `theme`, and `language`. It does not own Marketplace identity, immutable release, artifact, review, or local installation facts. Central Marketplace tables are the availability authority; the main installation's `package_installations` table is the sole local staging and load-state authority. Neither duplicates scoped activation or navigation.
 
-Code availability and database activation are deliberately separate. A catalog entry can be available but inactive for a tenant. A lifecycle row cannot make missing code available. Changing available code requires building and deploying the API; changing activation uses the scoped lifecycle API. There is no filesystem discovery, package upload, remote marketplace, install script, runtime download, or dynamic code loading.
+Code availability and scoped activation are deliberately separate. Marketplace publishing is not available to every user: the submitter must be an active Platform Network member assigned the configured Marketplace submitter Member Type, initially Developer. Tenant Member and ordinary signed-in status do not satisfy that condition. Eligible third-party publishers submit Module or Theme releases, but submission never makes code executable. A Platform administrator must review and approve an immutable release before it becomes searchable and installable. Installation stages that exact release for a controlled restart; the running process never imports newly submitted code. A scoped lifecycle row cannot make an uninstalled release available. Direct upload is the initial artifact-source provider; future GitHub and SVN providers must produce the same immutable release, checksum, review, and installation facts. The host never executes package-supplied install scripts or scans arbitrary filesystem locations.
 
 ## Manifest and registration contract
 
@@ -39,9 +41,9 @@ The smallest manifest contains:
 
 Implementation metadata stays in this manifest and is never copied into `packages`. A registration binds one manifest to one small registration function. A module may also contribute bounded namespaced capability groups and capabilities through that same registration; boot rejects duplicate definitions, wrong ownership, unsupported scopes, or invalid defaults. Backend module code lives under `api/src/modules/<module>/`, with routes, service, repository, validation, types, and tests separated wherever applicable. Core owns tenancy, authentication, fields, users, roles, settings, packages, and other durable primitives; modules consume those contracts directly and do not wrap or duplicate them.
 
-Compiled registrations are discriminated by `type`; a module, theme, and language cannot be represented by a partially populated optional-field object. The backend catalog and frontend theme registry consume the same compiled theme package registration, and startup rejects mismatched manifest/implementation keys, duplicate keys, invalid default-theme counts, or a role contribution owned by another package.
+Verified registrations are discriminated by `type`; a module, theme, and language cannot be represented by a partially populated optional-field object. Built-in and installed registrations enter the same catalog validator, and startup rejects mismatched manifest/implementation keys, duplicate keys, invalid default-theme counts, unsafe entry paths, unapproved releases, checksum drift, or a role contribution owned by another package.
 
-The catalog is constructed explicitly at compile time. Ordering is deterministic. Keys and route ownership are unique. Adding a module requires a reviewed code change, not a database row.
+The catalog is constructed deterministically during controlled startup from built-in registrations plus exact installed Marketplace releases. Keys and route ownership are unique. A database row alone never supplies executable code: the approved artifact must exist below the configured storage root and pass every integrity and compatibility check.
 
 ### WordPress-style hooks
 
@@ -59,7 +61,7 @@ At process boot, the host validates the entire catalog before accepting traffic:
 4. Register routes once in dependency order.
 5. Start listening only after the catalog is internally consistent.
 
-Invalid compiled configuration fails startup; the host never advertises partial success. Boot does not enumerate tenant lifecycle rows or create tenant-specific module instances. Package routes check effective activation and authorization for each request. Missing code, inactive state, or an unavailable dependency fails closed with a bounded structured API error. A package-specific request failure is contained to that request and does not mutate activation state or disable unrelated packages.
+Invalid built-in configuration fails startup. An invalid third-party installation is quarantined with protected diagnostics and is not registered. Boot does not enumerate tenant lifecycle rows or create tenant-specific module instances. Package routes check effective activation and authorization for each request. Missing code, inactive state, or an unavailable dependency fails closed with a bounded structured API error.
 
 ## Scoped lifecycle
 
@@ -71,9 +73,9 @@ The only persisted statuses are `enabled` and `disabled`. Inheritance is represe
 | `enabled` | explicitly active at this scope |
 | `disabled` | explicitly inactive at this scope |
 
-Scope must be allowed by the manifest, and a Site scope always belongs to the specified Network. Themes and languages may use nearest-scope resolution in the order Site, Network, Platform when their manifest permits those scopes. Modules follow WordPress Network lifecycle semantics instead of a generic nearest-row override.
+Scope must be allowed by the manifest, and a Site scope always belongs to the specified Network. Themes and languages use nearest-scope resolution in the order Site, current Network, each parent Network, Platform when their manifest permits those scopes. Modules follow WordPress Network lifecycle semantics instead of a generic nearest-row override.
 
-Exactly one theme may be enabled at an exact Platform, Network, or Site scope. Enabling a theme atomically disables the previously enabled theme at that same scope. For each compiled theme key, a nearer explicit `disabled` row prevents inheritance of a broader enable; among the remaining enabled themes, the nearest scope owns presentation. An unavailable, missing, or ambiguous activation resolves to the one compiled default theme so a Site never renders an untrusted package key or a blank shell.
+Exactly one theme may be enabled at an exact Platform, Network, or Site scope. Enabling a theme atomically disables the previously enabled theme at that same scope. For each verified theme key, a nearer explicit `disabled` row prevents inheritance of a broader enable; among the remaining enabled themes, the nearest Site or Network-ancestor scope owns presentation. An unavailable, missing, or ambiguous activation resolves to the verified built-in default theme so a Site never renders an untrusted package key or a blank shell.
 
 The resolved theme package owns the complete ordinary Site presentation contract: public/member layout, document structure, responsive behavior, CSS, navigation, page templates, content collections, authentication frame, component styling, and its shared-form render adapter. The versioned `SiteThemeDefinition` and its slots are owned by `@alumnicommons/ui/site-theme`, not by the default theme package. Controllers continue to own typed data loading and commands. The framework-neutral `@alumnicommons/field` package continues to own conditions, normalization, validation, access, redaction, and persistence; a theme cannot redefine those behaviors. Administration is deliberately outside theme resolution and always renders with the fixed core admin design system and immutable admin form adapter.
 
@@ -81,7 +83,7 @@ Frontend modules participate through the same boundary: they use generated API h
 
 `/admin` is the current-Site administration surface, with the Site resolved from the request domain; package lifecycle controls live at `/admin/packages`. `/admin/network` is the Network administration surface; package lifecycle controls live at `/admin/network/packages`. Platform controls live at `/admin/platform/packages`. All three use the same Modules, Themes, and Languages work surface. A module manifest may allow Site scope, allow Site and Network scopes, or be Network-only. Network activation is offered only when the manifest permits it and the administrator is authorized for that Network.
 
-An `enabled` Network row forces the module active for every Site in that Network. No Site row may disable, inherit around, or otherwise override that state. When the module is not Network-enabled, each Site may activate it independently only when the manifest permits Site scope. A Network-only module is inactive across the Network until Network-enabled and never exposes a Site action. Platform-wide activation is not a normal module option. Generic package resolution still supports Platform scope for built-in themes, languages, or another appropriate package implementation whose manifest explicitly permits it.
+An `enabled` row on the current Network or any parent Network forces the module active for every Site in that descendant branch. No Site row may disable, inherit around, or otherwise override that state. When no Network ancestor enables the module, each Site may activate it independently only when the manifest permits Site scope. A Network-only module is inactive across the branch until Network-enabled and never exposes a Site action. Platform-wide activation is not a normal module option. Generic package resolution still supports Platform scope for built-in themes, languages, or another appropriate package implementation whose manifest explicitly permits it.
 
 The administrator command uses desired state `inherit`, `enabled`, or `disabled`. `inherit` deletes only the row at the selected exact scope. It never deletes an ancestor or descendant row. Site writes are rejected while Network `enabled` governs the module. Enabling validates all required dependencies at the resulting effective scope. Disabling is rejected when it would leave an active dependent invalid; the system does not silently cascade lifecycle changes.
 
@@ -99,17 +101,17 @@ Site administrators work under `/admin` for the Site resolved from the current d
 
 Every write carries the opaque revision returned by the last authorized read. The service obtains a transaction-scoped PostgreSQL advisory lock for the package and exact scope, then rechecks authorization, current revision, compatibility, dependencies, and dependents inside the same transaction. Identical replay after an applied command returns the current representation without another state change. A competing different command with a stale revision fails with a conflict response and does not overwrite the winner.
 
-All lifecycle mutations are atomic. A failed check or database operation rolls back completely. There are no install hooks or secondary state stores to compensate, and no automatic dependency cascade to roll back.
+All lifecycle and Marketplace state mutations are atomic and retry-safe. Artifact publication and installation use immutable release identities and verified checksums. There are no package-supplied install hooks and no automatic dependency cascade.
 
 ## Request-time gate and resources
 
-Routes are static; activation is dynamic. Before module behavior runs, the gate resolves the exact Network and allowed Site candidates through the indexed `packages` access path. Network `enabled` forces activation; otherwise an allowed Site state decides activation. The gate verifies that catalog code and dependencies are available and fails closed when any prerequisite is missing.
+Routes are static; activation is dynamic. Before module behavior runs, the gate resolves the current Network's cycle-safe ancestor chain and allowed Site candidates through the indexed `packages` access path. The nearest Network lifecycle state governs that layer; an effective Network `enabled` state forces activation, otherwise an allowed Site state decides activation. The gate verifies that catalog code and dependencies are available and fails closed when any prerequisite is missing.
 
 The gate performs bounded work and returns bounded errors. It does not scan the package table, instantiate a process per tenant, retain an unbounded tenant/package cache, poll for activation changes, or duplicate lifecycle state in memory. A future cache would require explicit bounds, invalidation, correctness tests, and measured need; it is not part of this foundation. The complete web, API, PostgreSQL, and proxy stack remains subject to the 1–2 GiB normal-load envelope.
 
 ## Administrator experience
 
-The package-management workspaces follow the existing WordPress-quality admin shell. Site, Network, and Platform each use their canonical `/packages` route with Modules, Themes, and Languages filters, search, effective and explicit state, clear dependency consequences, and responsive list/detail interactions. A Network-enabled module appears as forced and Network-managed on every Site, without Site disable controls. A Network-only module appears only in Network administration. Only available compiled packages are actionable. The interface does not offer upload or remote installation, and it does not imply that a database row installs code.
+The package-management workspaces follow the existing WordPress-quality admin shell. Site, Network, and Platform each use their canonical `/packages` route with Modules, Themes, and Languages filters, search, effective and explicit state, dependency consequences, and responsive list/detail interactions. A Network-enabled module appears as forced and Network-managed on every Site, without Site disable controls. A Network-only module appears only in Network administration. Only built-in or installed packages are actionable on scoped lifecycle screens. The main `/admin/platform/packages` surface provides only central search and exact approved-release installation. Publisher submission and Platform review remain on `https://market.alumnicommons.com/marketplace`; they are not main-app routes. A scoped activation row never implies that code is installed.
 
 Technical facts required to diagnose compatibility or dependency problems are restricted to authorized administrators. General-user navigation and surfaces show only active capabilities and plain-language recovery guidance; they never expose package keys, versions, routes, tables, stack traces, or infrastructure failures.
 
@@ -121,6 +123,7 @@ Profile remains a core capability outside package lifecycle. Forms is an indepen
 
 - Profile field-definition administration is a core capability under `api/src/core/profile`. It consumes `field_groups`, `fields`, `field_meta`, and `@alumnicommons/field` and has no package activation state. Member value mutation remains a later stage and will store values only in global `user_data` field rows.
 - Forms is registered under `api/src/modules/forms`. It combines core field definitions through the shared renderer and validation engine, retains Form lifecycle and presentation in `form` and `form_meta`, and stores immutable non-profile answers only in `form_data`.
+- Memberships is registered under `api/src/modules/memberships` and permits Network activation only. Effective activation adds Membership plans and Memberships to the Network People group; deactivation removes those destinations without changing the core Users, Member Types, Profile fields, or Roles destinations. Platform-owned Network subscriptions remain in Platform Operations and do not depend on a Network menu contribution.
 
 Neither capability may add a private schema builder, answer store, package registry, authentication path, or client-specific API.
 

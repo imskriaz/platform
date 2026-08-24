@@ -42,8 +42,15 @@ Edit `.env` before starting anything:
 - keep `DATABASE_URL` and `MIGRATION_DATABASE_URL` synchronized with those values;
 - keep `DB_BIND_ADDRESS=127.0.0.1` and `DB_PORT` aligned with the host and port in those connection URLs;
 - keep `PLATFORM_URL=https://new.alumnicommons.com`, the canonical Platform Site URL;
-- choose an absolute durable `ASSET_STORAGE_ROOT` and include it in backups;
-- enable `AUTH_OTP_DEV_ECHO` only on a private development machine.
+- keep `MARKETPLACE_URL=https://market.alumnicommons.com` without a port, set the private listener to `MARKETPLACE_HOST=127.0.0.1` and `MARKETPLACE_PORT=3010`, and proxy the public host to that localhost listener;
+- start the central service independently with `pnpm marketplace:start`; the main `pnpm start` and `pnpm dev` commands do not launch it or reserve its memory and database pool;
+- choose separate absolute durable `ASSET_STORAGE_ROOT` and `PACKAGE_STORAGE_ROOT` directories and include both in backups;
+- enable `AUTH_OTP_DEV_ECHO` only on a private development machine;
+- replace `NOTIFICATION_REQUEST_HASH_KEY` with an independent secret of at least 32 characters;
+- replace both notification key-ring examples with different random 32-byte base64url keys, keep their current-key identifiers synchronized, and retain retired keys for the rotation windows described in Operations;
+- replace `NOTIFICATION_PROVIDER_ORIGINS` with the exact comma-separated HTTPS origins used by configured API providers.
+- install the reviewed `WhatsApp Web` community package from Marketplace, perform the required controlled restart, and activate it at Platform or Network scope before linking a device; linking is available only from that scope's Notification delivery settings and uses a short-lived QR or pairing code;
+- treat the linked-device driver as an unofficial WhatsApp Web integration whose availability may change. Use it only for messages recipients agreed to receive, and use an approved HTTP provider when an official SLA or high-volume delivery is required.
 
 Generate a 32-byte secret in PowerShell without copying a shared example password:
 
@@ -165,7 +172,7 @@ Remove-Item Env:PGPASSWORD
 Get-FileHash D:\AlumniCommons-Transfer\alumnicommons_platform.dump -Algorithm SHA256
 ```
 
-The dump contains private application data. Move it through encrypted storage and verify the SHA-256 value after copying. Copy Media Library bytes from `ASSET_STORAGE_ROOT` as a separate directory while the application is stopped. Transfer `.env` only through a secure secret channel; do not place it beside the source code in GitHub.
+The dump contains private application data. Move it through encrypted storage and verify the SHA-256 value after copying. Copy Media Library bytes from `ASSET_STORAGE_ROOT` and Marketplace artifacts and installed releases from `PACKAGE_STORAGE_ROOT` as separate directories while the application is stopped. Transfer `.env` only through a secure secret channel; do not place it beside the source code in GitHub.
 
 ## Restore on the new PC
 
@@ -195,7 +202,7 @@ foreach ($section in @('pre-data', 'data', 'post-data')) {
 Remove-Item Env:PGPASSWORD
 ```
 
-Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database. The current canonical value is `https://new.alumnicommons.com`; local development authorities remain aliases rather than replacement Platform URLs.
+Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT` and Marketplace package storage to the exact `PACKAGE_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database. The current canonical value is `https://new.alumnicommons.com`; local development authorities remain aliases rather than replacement Platform URLs.
 
 ## Final verification
 

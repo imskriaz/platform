@@ -1,0 +1,11 @@
+{
+  "key": "whatsapp-baileys",
+  "type": "module",
+  "name": "WhatsApp Web",
+  "summary": "Community-maintained linked-device WhatsApp delivery.",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": ["platform", "network"],
+  "dependencies": [],
+  "serverEntry": "server.mjs"
+}

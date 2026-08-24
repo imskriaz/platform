@@ -88,12 +88,15 @@ export function NotificationsPage() {
       >
 
         <div className="mt-4 flex items-center gap-1" role="tablist" aria-label="Notification filters">
-          {filters.map((item) => (
+          {filters.map((item, index) => (
             <button
               key={item.value}
               type="button"
+              id={`notification-filter-${item.value}`}
               role="tab"
               aria-selected={filter === item.value}
+              aria-controls="notifications-panel"
+              tabIndex={filter === item.value ? 0 : -1}
               className={cn(
                 'min-h-11 rounded-md px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:min-h-9',
                 filter === item.value
@@ -101,13 +104,21 @@ export function NotificationsPage() {
                   : 'text-slate-600 hover:bg-white hover:text-slate-950',
               )}
               onClick={() => changeFilter(item.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+                event.preventDefault();
+                const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? filters.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + filters.length) % filters.length;
+                const next = filters[nextIndex];
+                changeFilter(next.value);
+                document.getElementById(`notification-filter-${next.value}`)?.focus();
+              }}
             >
               {item.label}
             </button>
           ))}
         </div>
 
-        <section className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white" aria-live="polite">
+        <section id="notifications-panel" role="tabpanel" aria-labelledby={`notification-filter-${filter}`} tabIndex={0} className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white" aria-live="polite">
           <NotificationItems
             error={notifications.error}
             isLoading={notifications.isLoading}

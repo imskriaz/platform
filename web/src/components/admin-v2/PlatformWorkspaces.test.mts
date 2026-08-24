@@ -18,6 +18,22 @@ test('creates a Network atomically with complete root Site configuration', async
   assert.match(source, /root Site.*cannot be deleted/is);
 });
 
+test('creates and edits Networks with an optional parent Network', async () => {
+  const source = await readFile(workspaceURL, 'utf8');
+
+  assert.match(source, /parent_network_id: null/);
+  assert.match(source, /type UpdateNetworkInput/);
+  assert.match(source, /useUpdatePlatformNetwork\(\)/);
+  assert.match(source, /<DialogTitle>Edit network<\/DialogTitle>/);
+  assert.match(source, /excludeNetworkId=\{editingNetwork\.id\}/);
+  assert.match(source, /eligibleParentFor: excludeNetworkId/);
+  assert.match(source, /revision: network\.revision/);
+  assert.match(source, /Hierarchy change/);
+  assert.match(source, /No parent \(top-level\)/);
+  assert.match(source, /Leave blank for a top-level Network/);
+  assert.match(source, /Parent: \$\{network\.parent_network_name\}/);
+});
+
 test('uses full generated Site configuration and protects the permanent root Site', async () => {
   const source = await readFile(workspaceURL, 'utf8');
 

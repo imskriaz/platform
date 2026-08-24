@@ -10,7 +10,13 @@ import type {
   PasswordVerifyInput,
 } from '@alumnicommons/api-client';
 import { withTransaction } from '../../database/pool.ts';
+import type { PoolClient } from 'pg';
+import type { TransactionContext } from '../../database/pool.ts';
 import { tenantResolver, type TenantContext } from '../tenancy/resolver.ts';
+import {
+  notificationDelivery,
+  type NotificationDeliveryContract,
+} from '../channels/index.ts';
 import {
   authorizeBrowserFlow,
   exchangeBrowserFlow,
@@ -41,6 +47,8 @@ import { AuthenticationRepository } from './repository.ts';
 import { normalizeIdentity, validIdentity } from './validation.ts';
 
 const OTP_TTL_MS = 10 * 60_000;
+const OTP_DELIVERY_TTL_MS = 8 * 60_000;
+const OTP_RESPONSE_FLOOR_MS = 150;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60_000;
 const DUMMY_PASSWORD_HASH = 'scrypt$16384$8$1$AAECAwQFBgcICQoLDA0ODw$ZWTuDY0OIBMSszmD8PALOfnBcGgn1awiHOcymCK_MU4';
 
@@ -49,6 +57,7 @@ export type AuthenticationServiceContract = Pick<
   | 'authorizeBrowserFlow'
   | 'exchangeBrowserFlow'
   | 'logout'
+  | 'otpAvailability'
   | 'requestOtp'
   | 'session'
   | 'startBrowserFlow'
@@ -56,49 +65,72 @@ export type AuthenticationServiceContract = Pick<
   | 'verifyPassword'
 >;
 
+export type OtpDeliveryAvailability = {
+  email: boolean;
+  phone: boolean;
+};
+
+type AuthenticationTransactionRunner = <T>(
+  context: TransactionContext,
+  operation: (client: PoolClient) => Promise<T>,
+) => Promise<T>;
+
 export class AuthenticationService {
   private readonly repository: AuthenticationRepository;
   private readonly devEcho: boolean;
-  private readonly otpPepper: Uint8Array;
+  private readonly otpPepper?: Uint8Array;
+  private readonly delivery: () => NotificationDeliveryContract;
+  private readonly runTransaction: AuthenticationTransactionRunner;
   private readonly resolveTenant: ResolveTenantURL;
 
   constructor(
     repository: AuthenticationRepository = new AuthenticationRepository(),
     environment: NodeJS.ProcessEnv = process.env,
     resolveTenant: ResolveTenantURL = (origin, path) => tenantResolver().resolve(origin, path),
+    delivery: () => NotificationDeliveryContract = notificationDelivery,
+    runTransaction: AuthenticationTransactionRunner = withTransaction,
   ) {
     this.repository = repository;
     this.resolveTenant = resolveTenant;
-    this.devEcho = environment.AUTH_OTP_DEV_ECHO === 'true';
+    this.delivery = delivery;
+    this.runTransaction = runTransaction;
+    this.devEcho = environment.AUTH_OTP_DEV_ECHO === 'true' && environment.NODE_ENV !== 'production';
     const configuredPepper = environment.AUTH_OTP_PEPPER ?? '';
     if (Buffer.byteLength(configuredPepper, 'utf8') >= 32) {
       this.otpPepper = Buffer.from(configuredPepper);
     } else if (this.devEcho) {
       this.otpPepper = randomBytes(32);
-    } else {
-      throw new OtpDeliveryUnavailableError('AUTH_OTP_PEPPER must contain at least 32 characters.');
     }
   }
 
   async requestOtp(tenant: TenantContext, input: OtpRequestInput): Promise<OtpResult> {
+    const responseStartedAt = Date.now();
     const identity = normalizeIdentity(input.identity_type, input.identity);
     if (!validIdentity(input.identity_type, identity)) throw new InvalidCredentialsError();
-    if (!this.devEcho) throw new OtpDeliveryUnavailableError();
+    const pepper = this.requireOtpPepper();
 
     const channel = otpChannel(input.identity_type);
+    const delivery = this.delivery();
+    if (!this.devEcho && !await delivery.available(tenant, channel, true)) {
+      throw new OtpDeliveryUnavailableError();
+    }
 
     const code = generateOtp();
-    await withTransaction(
+    const codeHash = hashOtp(code, pepper);
+    const deliveryBody = `Your sign-in code is ${code}. It expires in 10 minutes.`;
+    let userId: string | undefined;
+    await this.runTransaction(
       authenticationContext(tenant),
       async (client) => {
         const user = await this.repository.userByIdentity(client, tenant, input.identity_type, identity);
+        userId = user?.id;
         const result = await this.repository.storeOtp(
           client,
           tenant,
           identity,
           channel,
           user?.id,
-          hashOtp(code, this.otpPepper),
+          codeHash,
           new Date(Date.now() + OTP_TTL_MS),
         );
         if (result === 'throttled') throw new OtpRequestThrottledError();
@@ -106,12 +138,51 @@ export class AuthenticationService {
       },
     );
 
+    if (!this.devEcho && userId !== undefined) {
+      try {
+        await delivery.sendNotification(tenant, {
+          type: channel,
+          recipient: identity,
+          ...(userId === undefined ? {} : { recipientUserId: userId }),
+          notificationType: 'core.auth.login-otp',
+          ...(channel === 'mail' ? { subject: 'Your sign-in code' } : {}),
+          body: deliveryBody,
+          visibility: 'delivery_only',
+          sensitive: true,
+          deliveryMode: 'queued',
+          supersedePending: true,
+          expiresAt: new Date(Date.now() + OTP_DELIVERY_TTL_MS),
+          idempotencyKey: `auth.login-otp.${codeHash.slice(0, 32)}`,
+        });
+      } catch (error) {
+        await this.runTransaction(authenticationContext(tenant), (client) => (
+          this.repository.invalidateLoginOtp(client, tenant, identity, channel, codeHash)
+        ));
+        throw new OtpDeliveryUnavailableError(
+          error instanceof Error ? error.message : 'OTP delivery is unavailable.',
+        );
+      }
+    }
+
+    await waitForOtpResponseFloor(responseStartedAt);
+
     return {
       identity_type: input.identity_type,
       identity,
       expires_in: OTP_TTL_MS / 1_000,
-      dev_code: code,
+      ...(this.devEcho ? { dev_code: code } : {}),
     };
+  }
+
+  async otpAvailability(tenant: TenantContext): Promise<OtpDeliveryAvailability> {
+    if (!this.otpPepper) return { email: false, phone: false };
+    if (this.devEcho) return { email: true, phone: true };
+    const delivery = this.delivery();
+    const [email, phone] = await Promise.all([
+      delivery.available(tenant, 'mail', true),
+      delivery.available(tenant, 'sms', true),
+    ]);
+    return { email, phone };
   }
 
   async verifyOtp(tenant: TenantContext, input: OtpVerifyInput): Promise<AuthSession> {
@@ -125,7 +196,7 @@ export class AuthenticationService {
       throw new InvalidCredentialsError();
     }
 
-    const result = await withTransaction(
+    const result = await this.runTransaction(
       authenticationContext(tenant),
       async (client) => {
         const state = await this.repository.verificationState(
@@ -139,7 +210,7 @@ export class AuthenticationService {
         if (state.attempts >= state.maxAttempts) throw new TooManyAttemptsError();
 
         const valid = state.expiresAt.getTime() > Date.now()
-          && hashesMatch(hashOtp(code, this.otpPepper), state.codeHash);
+          && hashesMatch(hashOtp(code, this.requireOtpPepper()), state.codeHash);
         if (!valid) {
           await this.repository.recordFailedAttempt(client, state.challengeId);
           return { authenticated: false as const };
@@ -180,7 +251,7 @@ export class AuthenticationService {
       || !['mobile', 'web'].includes(input.client_type)
     ) throw new InvalidCredentialsError();
 
-    const result = await withTransaction(authenticationContext(tenant), async (client) => {
+    const result = await this.runTransaction(authenticationContext(tenant), async (client) => {
       const state = await this.repository.passwordState(client, tenant, input.identity_type, identity);
       const passwordHash = state?.passwordHash ?? DUMMY_PASSWORD_HASH;
       const valid = await verifyPasswordHash(password, passwordHash);
@@ -218,7 +289,7 @@ export class AuthenticationService {
     const credential = token.trim();
     if (!validOpaqueValue(credential)) return { authenticated: false };
     const tokenHash = hashToken(credential);
-    const state = await withTransaction(
+    const state = await this.runTransaction(
       {
         networkId: tenant.network_id,
         siteId: tenant.site_id,
@@ -238,7 +309,7 @@ export class AuthenticationService {
     const credential = token.trim();
     if (!validOpaqueValue(credential)) return;
     const tokenHash = hashToken(credential);
-    await withTransaction(
+    await this.runTransaction(
       {
         networkId: tenant.network_id,
         siteId: tenant.site_id,
@@ -279,13 +350,25 @@ export class AuthenticationService {
       repository: this.repository,
       resolveTenant: this.resolveTenant,
       session: (tenant, token) => this.session(tenant, token),
-      otpPepper: this.otpPepper,
+      otpPepper: this.requireOtpPepper(),
     };
+  }
+
+  private requireOtpPepper(): Uint8Array {
+    if (!this.otpPepper) {
+      throw new OtpDeliveryUnavailableError('AUTH_OTP_PEPPER must contain at least 32 characters.');
+    }
+    return this.otpPepper;
   }
 }
 
-function otpChannel(identityType: 'email' | 'phone'): 'email' | 'sms' {
-  return identityType === 'email' ? 'email' : 'sms';
+async function waitForOtpResponseFloor(startedAt: number): Promise<void> {
+  const remaining = OTP_RESPONSE_FLOOR_MS - (Date.now() - startedAt);
+  if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+}
+
+function otpChannel(identityType: 'email' | 'phone'): 'mail' | 'sms' {
+  return identityType === 'email' ? 'mail' : 'sms';
 }
 
 function authenticationContext(tenant: TenantContext) {

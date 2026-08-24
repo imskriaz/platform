@@ -150,7 +150,7 @@ test('evaluates conditional required and read-only rules from normalized values'
   });
 });
 
-test('applies role and membership visibility rules before accepting answers', () => {
+test('applies role and user membership visibility rules before accepting answers', () => {
   const privateField = field('private_note', {
     visibility: [{ audience: 'role', values: ['admin'], access: 'hidden' }],
   });
@@ -158,7 +158,7 @@ test('applies role and membership visibility rules before accepting answers', ()
     () => processFieldSubmission(
       schema([privateField]),
       [{ field_key: 'private_note', value: 'secret' }],
-      { audience: { roles: ['admin'], memberships: [] } },
+      { audience: { roles: ['admin'], member_types: [], user_memberships: [] } },
     ),
     (error) => issues(error).some((issue) => issue.code === 'read_only_field' && issue.field_key === 'private_note'),
   );

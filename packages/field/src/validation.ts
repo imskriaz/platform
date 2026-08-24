@@ -4,6 +4,8 @@ import {
   fieldSettingPaths,
   fieldTypes,
   fieldValueKinds,
+  type ConditionGroup,
+  type ConditionRule,
   type FieldCondition,
   type FieldDefinition,
   type FieldDefinitionOverride,
@@ -63,7 +65,8 @@ export function validateFieldSchemaDefinition(
 
 export function validateFieldSchemaOverrides(
   value: unknown,
-  allowedFieldKeys?: ReadonlySet<string>,
+  allowedFieldIdentities?: ReadonlySet<string>,
+  allowedReferenceKeys: ReadonlySet<string> | undefined = allowedFieldIdentities,
 ): FieldSchemaOverrides {
   assertPayloadSize(value);
   const root = object(value, 'overrides');
@@ -71,12 +74,15 @@ export function validateFieldSchemaOverrides(
   const fields = object(root.fields, 'overrides.fields');
   if (Object.keys(fields).length > limits.fields) fail('overrides.fields');
   const result: Record<string, FieldDefinitionOverride> = {};
-  for (const [fieldKey, override] of Object.entries(fields)) {
-    key(fieldKey, 'overrides.fields key');
-    if (allowedFieldKeys && !allowedFieldKeys.has(fieldKey)) fail('overrides.fields key');
-    result[fieldKey] = validateOverride(override);
+  for (const [fieldIdentity, override] of Object.entries(fields)) {
+    if (allowedFieldIdentities) {
+      if (!allowedFieldIdentities.has(fieldIdentity)) fail('overrides.fields key');
+    } else {
+      key(fieldIdentity, 'overrides.fields key');
+    }
+    result[fieldIdentity] = validateOverride(override);
   }
-  if (allowedFieldKeys) validateOverrideReferences(result, allowedFieldKeys);
+  if (allowedReferenceKeys) validateOverrideReferences(result, allowedReferenceKeys);
   return { fields: result };
 }
 
@@ -276,6 +282,39 @@ function validateSuggestions(value: unknown): FieldSuggestionSettings {
   };
 }
 
+export function validateConditionGroup(
+  value: unknown,
+  allowedFieldKeys?: ReadonlySet<string>,
+  allowEmpty = false,
+): ConditionGroup {
+  assertPayloadSize(value);
+  const group = object(value, 'condition group');
+  exactKeys(group, ['match', 'rules'], 'condition group');
+  return {
+    match: oneOf(group.match, ['all', 'any'] as const, 'condition group match'),
+    rules: validateConditionRules(group.rules, allowedFieldKeys, allowEmpty),
+  };
+}
+
+function validateConditionRules(
+  value: unknown,
+  allowedFieldKeys?: ReadonlySet<string>,
+  allowEmpty = false,
+): ConditionRule[] {
+  return array(value, 'condition rules', limits.rules, allowEmpty ? 0 : 1).map((ruleValue) => {
+    const rule = object(ruleValue, 'condition rule');
+    exactKeys(rule, ['field_key', 'operator', 'value'], 'condition rule');
+    const fieldKey = key(rule.field_key, 'condition rule field');
+    if (allowedFieldKeys && !allowedFieldKeys.has(fieldKey)) fail('condition rule field');
+    const operator = oneOf(rule.operator, conditionOperators, 'condition rule operator');
+    return {
+      field_key: fieldKey,
+      operator,
+      ...(rule.value === undefined ? {} : { value: fieldValue(rule.value, 'condition rule value') }),
+    };
+  });
+}
+
 function validateConditions(value: unknown): FieldCondition[] {
   return array(value, 'conditions', limits.conditions).map((item) => {
     const condition = object(item, 'condition');
@@ -283,12 +322,7 @@ function validateConditions(value: unknown): FieldCondition[] {
     return {
       key: key(condition.key, 'condition.key'),
       match: oneOf(condition.match, ['all', 'any'] as const, 'condition.match'),
-      rules: array(condition.rules, 'condition.rules', limits.rules, 1).map((ruleValue) => {
-        const rule = object(ruleValue, 'condition rule');
-        exactKeys(rule, ['field_key', 'operator', 'value'], 'condition rule');
-        const operator = oneOf(rule.operator, conditionOperators, 'condition rule operator');
-        return { field_key: key(rule.field_key, 'condition rule field'), operator, ...(rule.value === undefined ? {} : { value: fieldValue(rule.value, 'condition rule value') }) };
-      }),
+      rules: validateConditionRules(condition.rules),
       impacts: array(condition.impacts, 'condition.impacts', limits.impacts, 1).map((impactValue) => {
         const impact = object(impactValue, 'condition impact');
         exactKeys(impact, ['setting', 'value'], 'condition impact');
@@ -304,7 +338,7 @@ function validateVisibility(value: unknown): FieldVisibilityRule[] {
     const rule = object(item, 'visibility rule');
     exactKeys(rule, ['audience', 'values', 'access'], 'visibility rule');
     return {
-      audience: oneOf(rule.audience, ['role', 'membership'] as const, 'visibility audience'),
+      audience: oneOf(rule.audience, ['role', 'member_type', 'user_membership'] as const, 'visibility audience'),
       values: array(rule.values, 'visibility values', 100).map((entry) => key(entry, 'visibility value')),
       access: oneOf(rule.access, ['editable', 'read_only', 'redacted', 'hidden'] as const, 'visibility access'),
     } satisfies FieldVisibilityRule;

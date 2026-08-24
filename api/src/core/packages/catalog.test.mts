@@ -9,8 +9,14 @@ test('exposes immutable core post types and compiled package manifests', () => {
   assert.deepEqual(catalog.languages().map(({ key }) => key), ['english', 'bangla']);
   assert.deepEqual(catalog.themes().map(({ key }) => key), [DEFAULT_THEME_KEY]);
   assert.equal(catalog.defaultTheme().key, DEFAULT_THEME_KEY);
-  assert.deepEqual(catalog.manifests().map(({ key }) => key), ['english', 'bangla', DEFAULT_THEME_KEY, 'forms']);
-  assert.deepEqual(catalog.roleContributions().map(({ owner }) => owner), ['forms']);
+  assert.deepEqual(catalog.manifests().map(({ key }) => key), [
+    'english',
+    'bangla',
+    DEFAULT_THEME_KEY,
+    'forms',
+    'memberships',
+  ]);
+  assert.deepEqual(catalog.roleContributions().map(({ owner }) => owner), ['forms', 'memberships']);
   assert.deepEqual(catalog.blocks().types().map(({ key, owner }) => ({ key, owner })), [
     { key: 'core.container', owner: 'core' },
     { key: 'core.section', owner: 'core' },
@@ -125,4 +131,68 @@ test('accepts module-owned blocks through the compiled Core registry', () => {
     },
   ]);
   assert.equal(catalog.blocks().get('events.event-card')?.owner, 'events');
+});
+
+test('rejects duplicate keys and dependency failures before executing registrars', () => {
+  let registrarCalls = 0;
+  const theme = {
+    type: 'theme',
+    manifest: {
+      key: 'default-theme', type: 'theme', name: 'Default', summary: 'Default theme.',
+      version: '1.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [],
+      theme: { isDefault: true, slotApiVersion: 1 },
+    },
+  } as const;
+  const module = (key: string, dependencies: readonly { key: string; version: string }[] = []) => ({
+    type: 'module' as const,
+    manifest: {
+      key, type: 'module' as const, name: key, summary: `${key}.`, version: '1.0.0',
+      hostApi: 1, allowedScopes: ['site'] as const, dependencies,
+    },
+    registerPostTypes() { registrarCalls += 1; },
+  });
+
+  assert.throws(() => new CompiledPackageCatalog([theme, module('events'), module('events')]), /Duplicate compiled package key/u);
+  assert.equal(registrarCalls, 0);
+  assert.throws(() => new CompiledPackageCatalog([
+    theme,
+    module('events', [{ key: 'missing', version: '1.0.0' }]),
+  ]), /dependency "missing".*missing/u);
+  assert.equal(registrarCalls, 0);
+  assert.throws(() => new CompiledPackageCatalog([
+    theme,
+    module('base'),
+    module('events', [{ key: 'base', version: '2.0.0' }]),
+  ]), /dependency "base".*incompatible/u);
+  assert.equal(registrarCalls, 0);
+});
+
+test('rejects dependency cycles deterministically before executing registrars', () => {
+  let registrarCalls = 0;
+  const registrations = [
+    {
+      type: 'theme',
+      manifest: {
+        key: 'default-theme', type: 'theme', name: 'Default', summary: 'Default theme.',
+        version: '1.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [],
+        theme: { isDefault: true, slotApiVersion: 1 },
+      },
+    },
+    {
+      type: 'module',
+      manifest: { key: 'alpha', type: 'module', name: 'Alpha', summary: 'Alpha.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'], dependencies: [{ key: 'beta', version: '1.0.0' }] },
+      registerBlocks() { registrarCalls += 1; },
+    },
+    {
+      type: 'module',
+      manifest: { key: 'beta', type: 'module', name: 'Beta', summary: 'Beta.', version: '1.0.0', hostApi: 1, allowedScopes: ['site'], dependencies: [{ key: 'alpha', version: '1.0.0' }] },
+      registerBlocks() { registrarCalls += 1; },
+    },
+  ] as const;
+
+  assert.throws(
+    () => new CompiledPackageCatalog(registrations),
+    /Compiled package dependency cycle: alpha -> beta -> alpha/u,
+  );
+  assert.equal(registrarCalls, 0);
 });

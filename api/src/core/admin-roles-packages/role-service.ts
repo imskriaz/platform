@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AdminRole, AdminRolePage, AdminRoleSummary, BulkAssignAdminRoleInput, BulkAssignAdminRoleResult, BulkDeleteAdminRolesInput, BulkDeleteAdminRolesResult, CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
 import { RoleCapabilityRegistry, PROTECTED_ROLE_KEYS, type RoleCapability, type RoleScope, type StoredRoleOverride } from '../roles/index.ts';
-import type { AdminActor, AdminRequestContext, AdminRoleRepository, StoredRoleDefinitionRow } from './types.ts';
+import type { AdminActor, AdminRequestContext, AdminRoleRepository, RoleMutationSnapshot, StoredRoleDefinitionRow } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 
 const ROLE_KEY = /^(?:admin|user|guest|custom\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/u;
@@ -48,12 +48,16 @@ export class AdminRoleService {
       base_role_key: key === PROTECTED_ROLE_KEYS.user ? 'guest' : key === PROTECTED_ROLE_KEYS.guest ? null : input.base_role_key,
     };
     validateRoleInput(key, normalizedInput.name, normalizedInput.description, normalizedInput.base_role_key);
-    const current = await this.get(context, scope, key);
+    const persisted = await this.repository.read(scope, context);
+    const definitions = visibleDefinitions(this.registry, scope, persisted.definitions);
+    const definition = definitions.find((candidate) => candidate.roleKey === key);
+    if (!definition || this.isHidden(key)) throw new AdminPolicyNotFoundError('The role is not available.');
+    const current = this.toDetail(scope, definition, persisted.overrides, persisted.assignments);
     if (!current.editable) throw new AdminPolicyForbiddenError();
     if (current.default && !input.is_default) throw new AdminPolicyDependencyError('The current default role must be replaced before it can be changed.');
     if (current.revision !== normalizedInput.revision) throw new AdminPolicyConflictError();
     const overrides = this.toOverrides(scope, key, normalizedInput.capabilities);
-    await this.repository.replace(scope, key, normalizedInput, overrides, context);
+    await this.repository.replace(scope, key, normalizedInput, overrides, this.mutationSnapshot(key, persisted), context);
     return this.get(context, scope, key);
   }
 
@@ -95,7 +99,7 @@ export class AdminRoleService {
     if (userIds.length !== input.user_ids.length || userIds.some((id) => !positiveId(id))) throw new AdminPolicyInputError('The role assignment input is invalid.');
     const state = await this.readManaged(context, scope);
     const definition = state.definitions.find((candidate) => candidate.roleKey === input.role_key);
-    if (!definition || (definition.roleKey === PROTECTED_ROLE_KEYS.administrator && scope.scopeType !== 'site')) throw new AdminPolicyNotFoundError('The role is not available.');
+    if (!definition || (definition.roleKey === PROTECTED_ROLE_KEYS.admin && scope.scopeType !== 'site')) throw new AdminPolicyNotFoundError('The role is not available.');
     await this.repository.assign(scope, input.role_key, userIds.sort(), context);
     return { updated_user_ids: userIds.sort(), role_key: input.role_key };
   }
@@ -114,7 +118,7 @@ export class AdminRoleService {
   }
 
   private toDetail(scope: RoleScope, definition: StoredRoleDefinitionRow, overrides: readonly StoredRoleOverride[], assignments: readonly { roleKey: string; count: number }[]): AdminRole {
-    const reserved = definition.roleKey === PROTECTED_ROLE_KEYS.administrator;
+    const reserved = definition.roleKey === PROTECTED_ROLE_KEYS.admin;
     const capabilities = this.registry.capabilities(scope.scopeType);
     const groups = capabilityGroups(this.registry, capabilities, scope, definition.roleKey, overrides, reserved);
     const allowedActionCount = groups.reduce((sum, group) => sum + group.capabilities.reduce((nested: number, capability: { actions: { state: { effective: boolean } }[] }) => nested + capability.actions.filter((action) => action.state.effective).length, 0), 0);
@@ -133,7 +137,7 @@ export class AdminRoleService {
       capability_count: capabilities.length,
       allowed_action_count: allowedActionCount,
       source: reserved ? 'reserved' : sourceFor(scope, definition, overrides),
-      revision: roleRevision({ definition, scope, overrides }),
+      revision: roleRevision({ definition, scope, overrides: relevantOverrides(this.registry, definition.roleKey, overrides) }),
       selected_scope: scope.scopeType,
       groups,
     };
@@ -162,7 +166,19 @@ export class AdminRoleService {
     return output;
   }
 
-  private isProtected(key: string): boolean { return key === PROTECTED_ROLE_KEYS.platformAdmin || key === PROTECTED_ROLE_KEYS.networkAdmin || key === PROTECTED_ROLE_KEYS.administrator; }
+  private mutationSnapshot(
+    key: string,
+    persisted: Awaited<ReturnType<AdminRoleRepository['read']>>,
+  ): RoleMutationSnapshot {
+    const roleKeys = roleLineage(this.registry, key);
+    return {
+      roleKeys,
+      definitions: persisted.definitions.filter((definition) => definition.roleKey === key),
+      overrides: persisted.overrides.filter((override) => roleKeys.includes(override.roleKey)),
+    };
+  }
+
+  private isProtected(key: string): boolean { return key === PROTECTED_ROLE_KEYS.platformAdmin || key === PROTECTED_ROLE_KEYS.networkAdmin || key === PROTECTED_ROLE_KEYS.admin; }
   private isHidden(key: string): boolean { return key === PROTECTED_ROLE_KEYS.platformAdmin || key === PROTECTED_ROLE_KEYS.networkAdmin; }
 }
 
@@ -174,9 +190,9 @@ function visibleDefinitions(registry: RoleCapabilityRegistry, scope: RoleScope, 
     if (row.state === 'deleted') byRole.delete(row.roleKey);
     else if (row.state === 'defined') byRole.set(row.roleKey, { ...row });
   }
-  if (!byRole.has(PROTECTED_ROLE_KEYS.administrator)) byRole.set(PROTECTED_ROLE_KEYS.administrator, { scope: { scopeType: 'platform' }, roleKey: PROTECTED_ROLE_KEYS.administrator, state: 'defined', default: false, baseRoleKey: PROTECTED_ROLE_KEYS.user, name: 'Administrator', description: 'Full administration authority for the current surface.' });
+  if (!byRole.has(PROTECTED_ROLE_KEYS.admin)) byRole.set(PROTECTED_ROLE_KEYS.admin, { scope: { scopeType: 'platform' }, roleKey: PROTECTED_ROLE_KEYS.admin, state: 'defined', default: false, baseRoleKey: PROTECTED_ROLE_KEYS.user, name: 'Administrator', description: 'Full administration authority for the current surface.' });
   for (const role of registry.visibleRoles()) {
-    if (role.key === PROTECTED_ROLE_KEYS.administrator) continue;
+    if (role.key === PROTECTED_ROLE_KEYS.admin) continue;
     if (!byRole.has(role.key)) byRole.set(role.key, { scope: { scopeType: 'platform' }, roleKey: role.key, state: 'defined', default: false, baseRoleKey: role.key === PROTECTED_ROLE_KEYS.user ? PROTECTED_ROLE_KEYS.guest : undefined, name: role.name, description: role.description });
   }
   const result = [...byRole.values()].filter((row) => !row.roleKey.startsWith('custom.') || CUSTOM_ROLE_KEY.test(row.roleKey)).sort((a, b) => (a.name ?? a.roleKey).localeCompare(b.name ?? b.roleKey));
@@ -224,6 +240,11 @@ function directPermission(registry: RoleCapabilityRegistry, scope: RoleScope, ro
 function roleLineage(registry: RoleCapabilityRegistry, roleKey: string): string[] {
   if (roleKey.startsWith('custom.')) return [roleKey, PROTECTED_ROLE_KEYS.user, PROTECTED_ROLE_KEYS.guest];
   return [roleKey, ...registry.roleLineage(roleKey).filter((key) => key !== roleKey)];
+}
+
+function relevantOverrides(registry: RoleCapabilityRegistry, roleKey: string, overrides: readonly StoredRoleOverride[]): StoredRoleOverride[] {
+  const lineage = new Set(roleLineage(registry, roleKey));
+  return overrides.filter((override) => lineage.has(override.roleKey));
 }
 
 function sourceFor(scope: RoleScope, definition: StoredRoleDefinitionRow, overrides: readonly StoredRoleOverride[]): AdminRole['source'] {

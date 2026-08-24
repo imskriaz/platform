@@ -6,7 +6,7 @@ import { RoleCapabilityRegistry } from './registry.ts';
 test('registers the complete compiled core capability contract', () => {
   const registry = new RoleCapabilityRegistry();
 
-  assert.equal(registry.capabilities().length, 12);
+  assert.equal(registry.capabilities().length, 14);
   assert.deepEqual(registry.groups().map((group) => group.key), [
     'core.content',
     'core.people',

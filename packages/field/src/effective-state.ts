@@ -19,7 +19,7 @@ const accessPriority: Readonly<Record<EffectiveFieldAccess, number>> = Object.fr
 export function resolveEffectiveFieldState(
   definition: FieldDefinition,
   values: FieldValueMap,
-  audience: FieldAudienceContext = { roles: [], memberships: [] },
+  audience: FieldAudienceContext = { roles: [], member_types: [], user_memberships: [] },
 ): EffectiveFieldState {
   const field = structuredClone(definition);
   let visible = true;
@@ -47,7 +47,7 @@ export function resolveEffectiveFieldState(
 export function resolveEffectiveFields(
   definitions: readonly FieldDefinition[],
   values: FieldValueMap,
-  audience: FieldAudienceContext = { roles: [], memberships: [] },
+  audience: FieldAudienceContext = { roles: [], member_types: [], user_memberships: [] },
 ): EffectiveFieldState[] {
   return definitions.map((field) => resolveEffectiveFieldState(field, values, audience));
 }
@@ -58,7 +58,11 @@ function audienceAccess(
 ): EffectiveFieldAccess {
   let access: EffectiveFieldAccess = 'editable';
   for (const rule of rules) {
-    const actual = rule.audience === 'role' ? (audience.roles ?? []) : (audience.memberships ?? []);
+    const actual = rule.audience === 'role'
+      ? (audience.roles ?? [])
+      : rule.audience === 'member_type'
+        ? (audience.member_types ?? [])
+        : (audience.user_memberships ?? []);
     if (!rule.values.some((value) => actual.includes(value))) continue;
     access = moreRestrictive(access, rule.access);
   }

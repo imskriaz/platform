@@ -8,13 +8,16 @@ import type {
   SubmitFormResult,
   UpdateFormInput,
 } from './types';
+import { ApiError, apiRequest } from '@alumnicommons/api-client';
 
-export class FormApiError extends Error {
+export class FormApiError extends ApiError {
   constructor(
     public readonly status: number,
+    code = 'http_error',
     message = 'The request could not be completed.',
   ) {
-    super(message);
+    super(status, code, message);
+    this.name = 'FormApiError';
   }
 }
 
@@ -77,20 +80,13 @@ export function submitForm(
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const timeout = AbortSignal.timeout(15_000);
-  const response = await fetch(path, {
-    ...init,
-    credentials: 'include',
-    signal: init.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
-    headers: {
-      Accept: 'application/json',
-      ...init.headers,
-    },
-  });
-  if (!response.ok) {
-    throw new FormApiError(response.status);
+  try {
+    return await apiRequest<T>(path, init);
+  } catch (error) {
+    if (error instanceof FormApiError) throw error;
+    if (error instanceof ApiError) throw new FormApiError(error.status, error.code, error.message);
+    throw new FormApiError(0, 'network_unavailable');
   }
-  return response.json() as Promise<T>;
 }
 
 function jsonRequest(method: 'POST' | 'PUT', input: unknown): RequestInit {

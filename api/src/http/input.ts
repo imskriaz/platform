@@ -13,10 +13,7 @@ export async function readStrictJSONObject(
     throw new InvalidRequestError('The request body is too large.');
   }
 
-  const body = await request.text();
-  if (Buffer.byteLength(body, 'utf8') > bodyLimit) {
-    throw new InvalidRequestError('The request body is too large.');
-  }
+  const body = await readBoundedBody(request, bodyLimit);
 
   let value: unknown;
   try {
@@ -37,4 +34,36 @@ export async function readStrictJSONObject(
     throw new InvalidRequestError('The request body is incomplete.');
   }
   return record;
+}
+
+async function readBoundedBody(request: Request, bodyLimit: number): Promise<string> {
+  if (!Number.isSafeInteger(bodyLimit) || bodyLimit < 1) {
+    throw new InvalidRequestError('The request body limit is invalid.');
+  }
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let total = 0;
+  let body = '';
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) {
+        body += decoder.decode();
+        break;
+      }
+      total += next.value.byteLength;
+      if (total > bodyLimit) {
+        await reader.cancel();
+        throw new InvalidRequestError('The request body is too large.');
+      }
+      body += decoder.decode(next.value, { stream: true });
+    }
+  } catch (error) {
+    if (error instanceof InvalidRequestError) throw error;
+    throw new InvalidRequestError('The request body is invalid.');
+  } finally {
+    reader.releaseLock();
+  }
+  return body;
 }

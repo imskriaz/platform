@@ -102,3 +102,12 @@ test('anchors the desktop collapse control outside the scrolling navigation', as
   assert.match(sidebar, /<\/nav>\s*\{!mobile && \(\s*<button/);
   assert.match(sidebar, /w-full shrink-0/);
 });
+
+test('renders accessible expandable navigation groups on desktop and mobile', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /groupAdminNavigation\(navigation\)/);
+  assert.match(source, /aria-expanded=\{groupOpen\}/);
+  assert.match(source, /expandedSections\[group\.label\]/);
+  assert.match(source, /groupActive/);
+});

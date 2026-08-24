@@ -48,7 +48,7 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed z-[81] grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl outline-none',
+          'fixed z-[81] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl outline-none',
           className,
         )}
         style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)', ...style }}

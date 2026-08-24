@@ -1,0 +1,252 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
+import { WhatsAppBaileysAdminService } from './service.ts';
+import { WhatsAppBaileysUnavailableError } from './errors.ts';
+import type {
+  AuthenticationCreds,
+  WhatsAppBaileysAdapter,
+  WhatsAppBaileysAuthStore,
+  WhatsAppBaileysConnectionUpdate,
+  WhatsAppBaileysSocket,
+  WhatsAppBaileysStateRepositoryContract,
+} from './types.ts';
+
+const scope = { networkId: '3', platformAdmin: false, networkAdmin: true };
+const channel = {
+  id: '8', networkId: '3', channelKey: 'core.whatsapp', type: 'whatsapp' as const,
+  driverKey: 'whatsapp-baileys.web', revision: '2',
+};
+
+class FakeSocket implements WhatsAppBaileysSocket {
+  connection?: (update: WhatsAppBaileysConnectionUpdate) => void;
+  credentials?: (update: Partial<AuthenticationCreds>) => void;
+  closed = 0;
+  logoutCalls = 0;
+  pairingDigits?: string;
+  readonly scenario: 'qr' | 'code' | 'open' | 'double-open' | 'silent';
+
+  constructor(scenario: 'qr' | 'code' | 'open' | 'double-open' | 'silent') {
+    this.scenario = scenario;
+  }
+
+  onConnectionUpdate(listener: (update: WhatsAppBaileysConnectionUpdate) => void): () => void {
+    this.connection = listener;
+    queueMicrotask(() => {
+      if (this.scenario === 'qr') listener({ qr: 'bounded-qr-payload' });
+      if (this.scenario === 'open' || this.scenario === 'double-open') {
+        this.credentials?.({ registered: true });
+        listener({ qr: 'bounded-qr-payload' });
+        queueMicrotask(() => {
+          listener({ connection: 'open' });
+          if (this.scenario === 'double-open') listener({ connection: 'open' });
+        });
+      }
+    });
+    return () => { this.connection = undefined; };
+  }
+
+  onCredentialsUpdate(listener: (update: Partial<AuthenticationCreds>) => void): () => void {
+    this.credentials = listener;
+    return () => { this.credentials = undefined; };
+  }
+
+  async requestPairingCode(phoneDigits: string): Promise<string> {
+    this.pairingDigits = phoneDigits;
+    return '1234-5678';
+  }
+
+  async waitUntilOpen(): Promise<void> {}
+  async sendText(): Promise<string> { return 'message'; }
+  async logout(): Promise<void> { this.logoutCalls += 1; }
+  async close(): Promise<void> { this.closed += 1; }
+}
+
+function fixture(scenario: FakeSocket['scenario']) {
+  const socket = new FakeSocket(scenario);
+  let connected = false;
+  let releases = 0;
+  let clears = 0;
+  let markConnectedCalls = 0;
+  const repository = {
+    status: async () => ({
+      channel, source: 'network', sourceNetworkId: '3', revision: connected ? '3' : '2',
+      available: true, connected,
+    }),
+    preparePairing: async () => channel,
+    markConnected: async () => { markConnectedCalls += 1; connected = true; return '3'; },
+    disconnect: async () => { connected = false; return '4'; },
+    releaseLease: async () => { releases += 1; },
+    clearAuthState: async () => { clears += 1; connected = false; },
+  } as unknown as WhatsAppBaileysStateRepositoryContract;
+  const adapter = { connect: () => socket } as unknown as WhatsAppBaileysAdapter;
+  const auth = {
+    state: { creds: { registered: false }, keys: {} },
+    updateCredentials: async (update: Partial<AuthenticationCreds>) => {
+      Object.assign(auth.state.creds, update);
+    },
+    flush: async () => undefined,
+  } as unknown as WhatsAppBaileysAuthStore;
+  return {
+    socket,
+    repository,
+    auth,
+    state: () => ({ connected, releases, clears, markConnectedCalls }),
+    service: (lifetimeMs = 100, artifactWaitMs = 20) => new WhatsAppBaileysAdminService(
+      repository,
+      adapter,
+      new WhatsAppBaileysSocketCoordinator(1, 20),
+      {},
+      async () => auth,
+      { lifetimeMs, artifactWaitMs },
+    ),
+  };
+}
+
+test('returns a bounded memory-only pairing code and sends canonical phone digits to Baileys', async () => {
+  const testRuntime = fixture('code');
+  const service = testRuntime.service();
+  const status = await service.startPairing(scope, {
+    method: 'pairing_code', phoneNumber: '+8801700000000', revision: '1',
+  });
+  assert.equal(status.state, 'awaiting_pairing');
+  assert.equal(status.pairingCode, '1234-5678');
+  assert.ok((status.pairingCode?.length ?? 99) <= 16);
+  assert.equal(testRuntime.socket.pairingDigits, '8801700000000');
+  await service.disconnect(scope, { revision: '2' });
+  assert.equal(testRuntime.socket.logoutCalls, 1);
+  assert.equal(testRuntime.socket.closed, 1);
+});
+
+test('returns QR scan state then closes the socket and releases its lease on expiry', async () => {
+  const testRuntime = fixture('qr');
+  const service = testRuntime.service(20, 10);
+  const status = await service.startPairing(scope, { method: 'qr', revision: '1' });
+  assert.equal(status.state, 'awaiting_scan');
+  assert.equal(status.qrCode, 'bounded-qr-payload');
+  await new Promise((resolve) => setTimeout(resolve, 35));
+  assert.equal(testRuntime.socket.closed, 1);
+  assert.equal(testRuntime.state().releases, 1);
+  assert.equal((await service.status(scope)).state, 'disconnected');
+});
+
+test('persists credentials before enabling the channel and closes the pairing socket', async () => {
+  const testRuntime = fixture('open');
+  const service = testRuntime.service();
+  const first = await service.startPairing(scope, { method: 'qr', revision: '1' });
+  assert.equal(first.state, 'awaiting_scan');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await service.status(scope)).state, 'connected');
+  assert.equal(testRuntime.socket.closed, 1);
+});
+
+test('serializes duplicate open events so a linked session is enabled exactly once', async () => {
+  const testRuntime = fixture('double-open');
+  const service = testRuntime.service();
+  await service.startPairing(scope, { method: 'qr', revision: '1' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(testRuntime.state().markConnectedCalls, 1);
+  assert.equal((await service.status(scope)).state, 'connected');
+});
+
+test('cancels and cleans a silent pairing attempt when artifact wait expires', async () => {
+  const testRuntime = fixture('silent');
+  const service = testRuntime.service(100, 10);
+  await assert.rejects(
+    service.startPairing(scope, { method: 'qr', revision: '1' }),
+    WhatsAppBaileysUnavailableError,
+  );
+  assert.equal(testRuntime.socket.closed, 1);
+  assert.equal(testRuntime.state().releases, 1);
+});
+
+test('a timed-out queued request never prepares or mutates channel configuration later', async () => {
+  const coordinator = new WhatsAppBaileysSocketCoordinator(1, 30);
+  let release!: () => void;
+  const occupied = coordinator.run('occupied', () => new Promise<void>((resolve) => { release = resolve; }));
+  await new Promise((resolve) => setImmediate(resolve));
+  let prepareCalls = 0;
+  const repository = {
+    preparePairing: async () => { prepareCalls += 1; return channel; },
+  } as unknown as WhatsAppBaileysStateRepositoryContract;
+  const service = new WhatsAppBaileysAdminService(
+    repository,
+    {} as WhatsAppBaileysAdapter,
+    coordinator,
+    {},
+    async () => { throw new Error('auth must not load'); },
+    { lifetimeMs: 100, artifactWaitMs: 10 },
+  );
+  await assert.rejects(
+    service.startPairing(scope, { method: 'qr', revision: '1' }),
+    WhatsAppBaileysUnavailableError,
+  );
+  assert.equal(prepareCalls, 0);
+  release();
+  await occupied;
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(prepareCalls, 0);
+});
+
+test('a persisted connected session takes the cross-process lease and logs out remotely before local removal', async () => {
+  const events: string[] = [];
+  const socket = new FakeSocket('silent');
+  socket.waitUntilOpen = async () => { events.push('open'); };
+  socket.logout = async () => { events.push('logout'); socket.logoutCalls += 1; };
+  const repository = {
+    status: async () => ({
+      channel, source: 'network', sourceNetworkId: '3', revision: '2',
+      available: true, connected: true,
+    }),
+    prepareDisconnect: async () => { events.push('lease'); return channel; },
+    disconnect: async () => { events.push('local'); return '3'; },
+    releaseLease: async () => undefined,
+  } as unknown as WhatsAppBaileysStateRepositoryContract;
+  const auth = {
+    state: { creds: { registered: true }, keys: {} },
+    updateCredentials: async () => undefined,
+    flush: async () => undefined,
+  } as unknown as WhatsAppBaileysAuthStore;
+  const service = new WhatsAppBaileysAdminService(
+    repository,
+    { connect: async () => socket } as unknown as WhatsAppBaileysAdapter,
+    new WhatsAppBaileysSocketCoordinator(),
+    {},
+    async () => auth,
+  );
+  const result = await service.disconnect(scope, { revision: '2' });
+  assert.deepEqual(events, ['lease', 'open', 'logout', 'local']);
+  assert.equal(result.remoteLogoutConfirmed, true);
+  assert.equal(socket.closed, 1);
+});
+
+test('failed remote logout is reported while local credentials are still removed fail-safe', async () => {
+  const socket = new FakeSocket('silent');
+  socket.waitUntilOpen = async () => { throw new Error('offline'); };
+  let localDisconnects = 0;
+  const repository = {
+    status: async () => ({
+      channel, source: 'network', sourceNetworkId: '3', revision: '2',
+      available: true, connected: true,
+    }),
+    prepareDisconnect: async () => channel,
+    disconnect: async () => { localDisconnects += 1; return '3'; },
+    releaseLease: async () => undefined,
+  } as unknown as WhatsAppBaileysStateRepositoryContract;
+  const auth = {
+    state: { creds: { registered: true }, keys: {} },
+    updateCredentials: async () => undefined,
+    flush: async () => undefined,
+  } as unknown as WhatsAppBaileysAuthStore;
+  const service = new WhatsAppBaileysAdminService(
+    repository,
+    { connect: async () => socket } as unknown as WhatsAppBaileysAdapter,
+    new WhatsAppBaileysSocketCoordinator(),
+    {},
+    async () => auth,
+  );
+  const result = await service.disconnect(scope, { revision: '2' });
+  assert.equal(result.remoteLogoutConfirmed, false);
+  assert.equal(localDisconnects, 1);
+  assert.equal(socket.closed, 1);
+});

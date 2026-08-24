@@ -26,7 +26,7 @@ The API is versioned, stateless at the HTTP layer, and validates bounded inputs.
 
 The same opaque session mechanism supports both clients. Web uses Secure, host-only, HttpOnly, SameSite cookies. Mobile uses `Authorization: Bearer` and secure device storage. Only token hashes are stored in `user_session`, and one user may have multiple sessions.
 
-Passwordless verification and cross-domain browser authorization codes use generic `otp` rows instead of feature-specific state. Cross-domain codes are state- and PKCE-bound, target-scoped, hash-only, single-use, and valid for at most sixty seconds; redemption creates a new destination `user_session`. Notification transports use `channels`; notification lifecycle uses `notifications`. There is no parallel SSO table or outbox worker.
+Passwordless verification and cross-domain browser authorization codes use generic `otp` rows instead of feature-specific state. Cross-domain codes are state- and PKCE-bound, target-scoped, hash-only, single-use, and valid for at most sixty seconds; redemption creates a new destination `user_session`. Notification transports use `channels`; notification lifecycle and the encrypted delivery outbox use `notifications`. The launcher-managed worker uses bounded concurrency, leases, retries, heartbeat readiness, and retention. There is no parallel SSO or delivery table.
 
 ## Generated code
 

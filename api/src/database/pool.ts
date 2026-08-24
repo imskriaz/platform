@@ -4,6 +4,8 @@ const DEFAULT_POOL_SIZE = 8;
 const CONNECTION_TIMEOUT_MS = 5_000;
 const IDLE_TIMEOUT_MS = 5 * 60_000;
 const STATEMENT_TIMEOUT_MS = 15_000;
+const LOCK_TIMEOUT_MS = 2_000;
+const IDLE_TRANSACTION_TIMEOUT_MS = 5_000;
 const PGX_POOL_PARAMETERS = [
   'pool_max_conns',
   'pool_min_conns',
@@ -23,6 +25,8 @@ export type TransactionContext = {
   networkAdmin?: boolean;
   siteAdmin?: boolean;
   authentication?: boolean;
+  notificationDelivery?: boolean;
+  notificationWorker?: boolean;
   sessionTokenHash?: string;
 };
 
@@ -93,14 +97,37 @@ export function databaseConfiguration(rawDatabaseURL: string | undefined): PoolC
     databaseURL.searchParams.get('pool_max_conns'),
     DEFAULT_POOL_SIZE,
   );
+  const configuredMinimum = nonNegativeInteger(
+    databaseURL.searchParams.get('pool_min_conns'),
+    0,
+    configuredMaximum,
+    'pool_min_conns',
+  );
+  const configuredIdleTimeout = durationMilliseconds(
+    databaseURL.searchParams.get('pool_max_conn_idle_time'),
+    IDLE_TIMEOUT_MS,
+    'pool_max_conn_idle_time',
+  );
+  const configuredLifetime = durationMilliseconds(
+    databaseURL.searchParams.get('pool_max_conn_lifetime'),
+    30 * 60_000,
+    'pool_max_conn_lifetime',
+  );
   for (const parameter of PGX_POOL_PARAMETERS) databaseURL.searchParams.delete(parameter);
 
   return {
     connectionString: databaseURL.toString(),
     max: configuredMaximum,
+    min: configuredMinimum,
     connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
-    idleTimeoutMillis: IDLE_TIMEOUT_MS,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
+    application_name: 'alumnicommons-api',
+    idleTimeoutMillis: configuredIdleTimeout,
+    maxLifetimeSeconds: Math.ceil(configuredLifetime / 1_000),
     statement_timeout: STATEMENT_TIMEOUT_MS,
+    lock_timeout: LOCK_TIMEOUT_MS,
+    idle_in_transaction_session_timeout: IDLE_TRANSACTION_TIMEOUT_MS,
   };
 }
 
@@ -116,7 +143,9 @@ async function setTransactionContext(
            set_config('app.is_network_admin', $5, true),
            set_config('app.is_site_admin', $6, true),
            set_config('app.is_authentication', $7, true),
-           set_config('app.session_token_hash', $8, true)
+           set_config('app.notification_delivery', $8, true),
+           set_config('app.notification_worker', $9, true),
+           set_config('app.session_token_hash', $10, true)
   `, [
     context.networkId ?? '',
     context.siteId ?? '',
@@ -125,6 +154,8 @@ async function setTransactionContext(
     String(context.networkAdmin ?? false),
     String(context.siteAdmin ?? false),
     String(context.authentication ?? false),
+    String(context.notificationDelivery ?? false),
+    String(context.notificationWorker ?? false),
     context.sessionTokenHash ?? '',
   ]);
 }
@@ -132,8 +163,35 @@ async function setTransactionContext(
 function positiveInteger(raw: string | null, fallback: number): number {
   if (raw === null || raw === '') return fallback;
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value < 1 || value > 40) {
-    throw new Error('DATABASE_URL pool_max_conns must be an integer between 1 and 40');
+  if (!Number.isSafeInteger(value) || value < 1 || value > 32) {
+    throw new Error('DATABASE_URL pool_max_conns must be an integer between 1 and 32');
+  }
+  return value;
+}
+
+function nonNegativeInteger(
+  raw: string | null,
+  fallback: number,
+  maximum: number,
+  name: string,
+): number {
+  if (raw === null || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
+    throw new Error(`DATABASE_URL ${name} must be an integer between 0 and ${maximum}`);
+  }
+  return value;
+}
+
+function durationMilliseconds(raw: string | null, fallback: number, name: string): number {
+  if (raw === null || raw === '') return fallback;
+  const match = /^(\d+)(ms|s|m|h)$/u.exec(raw);
+  if (!match) throw new Error(`DATABASE_URL ${name} must use ms, s, m, or h`);
+  const amount = Number(match[1]);
+  const multiplier = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000 }[match[2] as 'ms' | 's' | 'm' | 'h'];
+  const value = amount * multiplier;
+  if (!Number.isSafeInteger(value) || value < 1_000 || value > 24 * 60 * 60_000) {
+    throw new Error(`DATABASE_URL ${name} must be between 1s and 24h`);
   }
   return value;
 }

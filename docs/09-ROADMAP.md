@@ -23,7 +23,7 @@ status: target
 - Publish the shared web/mobile OpenAPI operations and implement WordPress-quality Site, Network, and Platform package-lifecycle controls at their canonical `/packages` destinations.
 - Verify authorization, tenant isolation, concurrency, rollback, unavailable-code handling, query plans, builds, browser behavior, and the constrained runtime envelope.
 
-This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile field-definition administration is a separate core stage; member Profile editing and Forms remain later stages.
+This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile field-definition administration is a separate core stage; member Profile editing remains a later stage. Forms now has a registered module path, described below.
 
 ## 3. Profile core capability — definition administration implemented
 
@@ -43,15 +43,26 @@ The definition administration path passed its API, migration, query-plan, build,
 - Keep pagination, unread summaries, and mark-all-read bounded and retry-safe.
 - Keep provider configuration, delivery state, internal type keys, and metadata out of member-facing contracts.
 
-The in-app inbox path is implemented. External transport drivers and producer dispatch remain targets.
+The in-app inbox and generic external delivery path are implemented. Core exposes `send_notification`, `wp_mail`, `wp_sms`, and `wp_whatsapp`; Platform and Network administrators configure effective channels, and the bounded worker dispatches mail, SMS, WhatsApp, and package-defined transports through the shared registry. The independently published WhatsApp Web Marketplace package provides the optional unofficial Baileys driver with QR and pairing-code activation. Push delivery remains a target.
 
-## 5. Form module
+## 5. Form module — implemented, current browser acceptance pending
 
-- Register a focused Forms module using the same field renderer and validator.
-- Store definitions in `form` and `form_meta` and submissions in `form_data`.
-- Add retry-safe submission semantics and notification integration.
+- Register a focused Forms module using the same field renderer and validator. **Implemented.**
+- Store definitions in `form` and `form_meta` and submissions in `form_data`. **Implemented.**
+- Add retry-safe submission semantics and notification integration. **Implemented in code and focused tests.**
 
-## 6. Themes, languages, and clients
+This roadmap does not mark the current Forms administration rendering as browser-verified.
+
+## 6. Member Types and Memberships — implemented, current browser acceptance pending
+
+- Provide Platform and Network Member Types as a core People capability. **Implemented.**
+- Register the Network-only Memberships module with Membership plans, eligibility, memberships, role selection, and entitlement lifecycle contracts. **Implemented.**
+- Show Membership plans and Memberships in Network People only while the module is effectively enabled. **Implemented in the navigation contract.**
+- Keep Network subscriptions in Platform Operations. **Implemented in the navigation contract.**
+
+This roadmap does not mark these new administration surfaces or revised menu grouping as browser-verified.
+
+## 7. Themes, languages, and clients
 
 - Extend the verified package host to built-in themes without creating a parallel registry.
 - Add language packages after the initial English package.

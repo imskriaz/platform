@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns tenant-wide sign-in method availability without accepting or revealing an identity. */
+        get: operations["getAuthMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp/request": {
         parameters: {
             query?: never;
@@ -590,6 +607,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/channels/{channelType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelType: components["parameters"]["ChannelType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePlatformChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/channels/{channelId}/connections/{providerKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        /** @description Returns safe connection state for an installed managed channel provider. Ephemeral artifacts and authentication keys are never returned by this operation. */
+        get: operations["getPlatformManagedChannelConnection"];
+        put?: never;
+        /** @description Starts a short-lived provider connection attempt. Returned artifact material is ephemeral and must never be persisted or logged. */
+        post: operations["startPlatformManagedChannelConnection"];
+        /** @description Disconnects the provider remotely when possible, removes local encrypted state, and disables the managed channel. */
+        delete: operations["disconnectPlatformManagedChannelConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNetworkChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/channels/{channelType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelType: components["parameters"]["ChannelType"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateNetworkChannel"];
+        post?: never;
+        /** @description Deletes the exact Network override and immediately reverts to the nearest parent-Network or Platform value. */
+        delete: operations["deleteNetworkChannel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/channels/{channelId}/connections/{providerKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        /** @description Returns safe connection state for an installed managed channel provider. Ephemeral artifacts and authentication keys are never returned by this operation. */
+        get: operations["getNetworkManagedChannelConnection"];
+        put?: never;
+        /** @description Starts a short-lived provider connection attempt. Returned artifact material is ephemeral and must never be persisted or logged. */
+        post: operations["startNetworkManagedChannelConnection"];
+        /** @description Disconnects the provider remotely when possible, removes local encrypted state, and disables the managed channel. */
+        delete: operations["disconnectNetworkManagedChannelConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/roles": {
         parameters: {
             query?: never;
@@ -801,6 +931,22 @@ export interface paths {
         get: operations["listPlatformNetworks"];
         put?: never;
         post: operations["createPlatformNetwork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/networks/{networkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePlatformNetwork"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1222,15 +1368,591 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/member-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformMemberTypes"];
+        put: operations["updatePlatformMemberType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/member-types/{memberTypeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePlatformMemberType"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/packages/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchPackageMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/packages/marketplace/{slug}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["installPackageMarketplaceRelease"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/member-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNetworkMemberTypes"];
+        put: operations["updateNetworkMemberType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/member-types/{memberTypeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteNetworkMemberType"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/users/{userId}/member-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["assignNetworkUserMemberType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/network-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformNetworkPlans"];
+        put: operations["updatePlatformNetworkPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/networks/{networkId}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPlatformNetworkSubscription"];
+        put: operations["updatePlatformNetworkSubscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetworkSubscription"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/network-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlatformNetworkSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/user-membership-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNetworkUserMembershipPlans"];
+        put: operations["updateNetworkUserMembershipPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/user-membership-plans/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetworkUserMembershipPlanOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/user-membership-plans/{planKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetworkUserMembershipPlan"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteNetworkUserMembershipPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/user-memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNetworkUserMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/user-memberships/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getNetworkUserMembership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/users/{userId}/user-membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateNetworkUserMembershipPlanAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/network/users/{userId}/user-membership/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["endNetworkUserMembership"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Id: string;
         ErrorResponse: {
             error: {
                 code: string;
                 message: string;
             };
+        };
+        MarketplacePackage: {
+            id: string;
+            package_key: string;
+            slug: string;
+            /** @enum {string} */
+            package_type: "module" | "theme";
+            owner_user_id: string;
+            owner_name: string;
+            name: string;
+            summary: string;
+            description: string;
+            /** @enum {string} */
+            status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
+            latest_version?: string;
+            latest_release_id?: string;
+            review_release_id?: string;
+            review_release_version?: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MarketplacePage: {
+            items: components["schemas"]["MarketplacePackage"][];
+            page: {
+                limit: number;
+                offset: number;
+                total: number;
+            };
+        };
+        MarketplaceInstallation: {
+            package_key: string;
+            version: string;
+            /** @constant */
+            status: "staged";
+            /** @constant */
+            restart_required: true;
+        };
+        MembershipEntitlement: {
+            entitlement_key: string;
+            /** @enum {string} */
+            value_kind: "text" | "integer" | "decimal" | "boolean";
+            value: string | boolean;
+        };
+        MembershipConditionRule: {
+            field_key: string;
+            /** @enum {string} */
+            operator: "equals" | "not_equals" | "contains" | "not_contains" | "starts_with" | "ends_with" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal" | "is_empty" | "is_not_empty" | "in" | "not_in";
+            value?: unknown;
+        };
+        MembershipConditionGroup: {
+            /** @enum {string} */
+            match: "all" | "any";
+            rules: components["schemas"]["MembershipConditionRule"][];
+        };
+        MemberTypeDefinition: {
+            member_type_key: string;
+            /** @enum {string} */
+            scope_type: "platform" | "network";
+            network_id?: string;
+            /** @enum {string} */
+            definition_state: "inherit" | "defined" | "deleted";
+            assignment_count: number;
+            revision: string;
+            singular_name?: string;
+            plural_name?: string;
+            description?: string;
+            /** @enum {string} */
+            status?: "active" | "inactive";
+            is_default?: boolean;
+            allow_self_selection?: boolean;
+            /** @enum {string} */
+            directory_visibility?: "visible" | "hidden";
+            directory_filterable?: boolean;
+            sort_order?: number;
+        };
+        SaveMemberTypeInput: {
+            member_type_key: string;
+            /** @enum {string} */
+            definition_state: "inherit" | "defined" | "deleted";
+            singular_name?: string;
+            plural_name?: string;
+            description?: string;
+            /** @enum {string} */
+            status?: "active" | "inactive";
+            is_default?: boolean;
+            allow_self_selection?: boolean;
+            /** @enum {string} */
+            directory_visibility?: "visible" | "hidden";
+            directory_filterable?: boolean;
+            sort_order?: number;
+            revision?: string;
+        };
+        EffectiveMemberType: {
+            member_type_key: string;
+            /** @constant */
+            definition_state: "defined";
+            singular_name: string;
+            plural_name: string;
+            description: string;
+            /** @enum {string} */
+            status: "active" | "inactive";
+            is_default: boolean;
+            allow_self_selection: boolean;
+            /** @enum {string} */
+            directory_visibility: "visible" | "hidden";
+            directory_filterable: boolean;
+            sort_order: number;
+            /** @enum {string} */
+            source_scope: "platform" | "network";
+            inherited: boolean;
+            assignment_count: number;
+            revision: string;
+        };
+        AssignMemberTypeInput: {
+            member_type_key: string | null;
+        };
+        NetworkPlan: {
+            id: string;
+            plan_key: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            status: "draft" | "active" | "archived";
+            entitlements: components["schemas"]["MembershipEntitlement"][];
+        };
+        SaveNetworkPlanInput: {
+            plan_key: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            status: "draft" | "active" | "archived";
+            entitlements: components["schemas"]["MembershipEntitlement"][];
+        };
+        NetworkSubscription: {
+            id: string;
+            network_id: string;
+            network_plan_id: string;
+            /** @enum {string} */
+            status: "trialing" | "active" | "past_due" | "suspended" | "cancelled" | "expired";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            current_period_start: string;
+            /** Format: date-time */
+            current_period_end?: string;
+            cancel_at_period_end: boolean;
+            /** Format: date-time */
+            cancelled_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+        };
+        NetworkSubscriptionCommandInput: {
+            /** Format: uuid */
+            command_key: string;
+            network_plan_id?: string;
+            /** @enum {string} */
+            action: "activate" | "change" | "mark_past_due" | "suspend" | "cancel" | "expire";
+            /** Format: date-time */
+            effective_at: string;
+        };
+        UserMembershipPlan: {
+            plan_key: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            status: "draft" | "active" | "archived";
+            allow_self_enrollment: boolean;
+            eligibility_conditions: components["schemas"]["MembershipConditionGroup"] | null;
+            duration_days: number | null;
+            assigned_role_key: string;
+            assigned_role_name: string;
+            exit_role_key: string;
+            exit_role_name: string;
+            entitlements: components["schemas"]["MembershipEntitlement"][];
+            active_membership_count: number;
+            revision: string;
+        };
+        SaveUserMembershipPlanInput: {
+            plan_key: string;
+            name: string;
+            description: string;
+            /** @enum {string} */
+            status: "draft" | "active" | "archived";
+            allow_self_enrollment: boolean;
+            eligibility_conditions: components["schemas"]["MembershipConditionGroup"] | null;
+            duration_days: number | null;
+            assigned_role_key: string;
+            exit_role_key: string;
+            entitlements: components["schemas"]["MembershipEntitlement"][];
+            revision?: string;
+        };
+        MembershipRoleOption: {
+            role_key: string;
+            name: string;
+        };
+        MembershipEligibilityField: {
+            field_key: string;
+            label: string;
+            /** @enum {string} */
+            source: "profile" | "member_type" | "base_role";
+            /** @enum {string} */
+            value_kind: "text" | "integer" | "decimal" | "boolean" | "timestamp";
+            operators: ("equals" | "not_equals" | "contains" | "not_contains" | "starts_with" | "ends_with" | "greater_than" | "greater_than_or_equal" | "less_than" | "less_than_or_equal" | "is_empty" | "is_not_empty" | "in" | "not_in")[];
+            choices: {
+                value: string;
+                label: string;
+            }[];
+        };
+        UserMembershipPlanOptions: {
+            roles: components["schemas"]["MembershipRoleOption"][];
+            eligibility_fields: components["schemas"]["MembershipEligibilityField"][];
+        };
+        UserMembershipPlanPage: {
+            items: components["schemas"]["UserMembershipPlan"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        UserMembership: {
+            id: string;
+            network_id: string;
+            user_id: string;
+            user_membership_plan_id: string;
+            /** Format: uuid */
+            idempotency_key: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "cancelled" | "expired";
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: date-time */
+            cancelled_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+        };
+        StartUserMembershipInput: {
+            /** Format: uuid */
+            command_key: string;
+            user_membership_plan_key: string;
+            /** Format: date-time */
+            effective_at: string;
+        };
+        UserMembershipSummary: {
+            id: string;
+            network_id: string;
+            user_id: string;
+            user_display_name: string;
+            /** Format: email */
+            user_email: string;
+            plan_key: string;
+            plan_name: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "cancelled" | "expired";
+            assigned_role_key: string;
+            assigned_role_name: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: date-time */
+            cancelled_at?: string;
+            /** Format: date-time */
+            ended_at?: string;
+            revision: string;
+        };
+        UserMembershipPage: {
+            items: components["schemas"]["UserMembershipSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        NetworkSubscriptionSummary: components["schemas"]["NetworkSubscription"] & {
+            network_name: string;
+            network_plan_key: string;
+            network_plan_name: string;
+            site_count: number;
+            user_count: number;
+            revision: string;
+        };
+        NetworkSubscriptionPage: {
+            items: components["schemas"]["NetworkSubscriptionSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        EndUserMembershipInput: {
+            /** Format: uuid */
+            command_key: string;
+            /** @enum {string} */
+            action: "cancel" | "expire";
+            /** Format: date-time */
+            effective_at: string;
         };
         ApiInfo: {
             network_id: string;
@@ -1248,13 +1970,22 @@ export interface components {
             access_mode: "public" | "private";
             theme_key: string;
         };
+        AuthMethods: {
+            /** @constant */
+            password: true;
+            otp: {
+                email: boolean;
+                phone: boolean;
+            };
+        };
         AuthUser: {
             id: string;
             /** Format: email */
             email: string;
             display_name: string;
             platform_admin: boolean;
-            network_role?: string;
+            /** @enum {string} */
+            network_role?: "member" | "network_admin";
             network_member: boolean;
         };
         OtpRequest: {
@@ -1572,7 +2303,7 @@ export interface components {
         };
         ProfileFieldVisibilityRule: {
             /** @enum {string} */
-            audience: "role" | "membership";
+            audience: "role" | "member_type" | "user_membership";
             values: components["schemas"]["ProfileFieldKey"][];
             /** @enum {string} */
             access: "editable" | "read_only" | "redacted" | "hidden";
@@ -1594,17 +2325,18 @@ export interface components {
             conditions: components["schemas"]["ProfileFieldCondition"][];
             visibility: components["schemas"]["ProfileFieldVisibilityRule"][];
         };
+        ProfileFieldGroupStep: {
+            key: components["schemas"]["ProfileFieldKey"];
+            label: string;
+            sort_order: number;
+        };
         ProfileFieldGroupDefinition: {
             id?: string;
             key: components["schemas"]["ProfileFieldKey"];
             label: string;
             description: string;
             sort_order: number;
-            step?: {
-                key: components["schemas"]["ProfileFieldKey"];
-                label: string;
-                sort_order: number;
-            };
+            step?: components["schemas"]["ProfileFieldGroupStep"];
             groups: components["schemas"]["ProfileFieldGroupDefinition"][];
             fields: components["schemas"]["ProfileFieldDefinition"][];
         };
@@ -1633,15 +2365,26 @@ export interface components {
             fields: {
                 [key: string]: components["schemas"]["ProfileFieldOverride"];
             };
+            groups: {
+                [key: string]: {
+                    label?: string;
+                    description?: string;
+                    sort_order?: number;
+                    step?: components["schemas"]["ProfileFieldGroupStep"] | null;
+                };
+            };
         };
         NetworkProfileFieldSchema: {
             platform: components["schemas"]["ProfileFieldSchema"];
+            inherited: components["schemas"]["ProfileFieldSchema"];
+            owned: components["schemas"]["ProfileFieldSchema"];
             effective: components["schemas"]["ProfileFieldSchema"];
             overrides: components["schemas"]["NetworkProfileFieldOverrides"];
             revision: string;
         };
         UpdateNetworkProfileFieldSchemaInput: {
             revision: string;
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
             overrides: components["schemas"]["NetworkProfileFieldOverrides"];
         };
         FormSlug: string;
@@ -1743,6 +2486,9 @@ export interface components {
         };
         Post: {
             id: string;
+            origin_post_id?: string;
+            /** @description True when this effective post is owned by an ancestor Network and editing creates a current-Network override. */
+            inherited?: boolean;
             network_id: string;
             site_id: string;
             author_user_id: string;
@@ -2319,6 +3065,124 @@ export interface components {
             locale: string;
             timezone: string;
         };
+        ChannelConfiguration: {
+            channel_id: string;
+            /** @enum {string} */
+            channel_type: "mail" | "sms" | "whatsapp";
+            /** @enum {string} */
+            source: "platform" | "network";
+            source_network_id?: string;
+            source_network_name?: string;
+            /** @enum {string} */
+            status: "enabled" | "disabled";
+            driver_key: string;
+            name: string;
+            sender_identity?: string;
+            /**
+             * Format: uri
+             * @description Exact allowlisted HTTPS provider endpoint without query parameters or embedded credentials. Loopback HTTP is allowed only in development.
+             */
+            endpoint_url?: string;
+            credential_configured: boolean;
+            /** @description Whether this effective channel is enabled and operationally ready without exposing provider details. */
+            available: boolean;
+            timeout_ms: number;
+            revision: string;
+            connection_providers: components["schemas"]["ManagedChannelConnectionProvider"][];
+        };
+        /** @description Omit credential to retain it, provide a non-empty value to replace it, or provide null to clear it. The credential is write-only and is never returned. */
+        ReplaceChannelConfiguration: {
+            /** @enum {string} */
+            status: "enabled" | "disabled";
+            driver_key: string;
+            name: string;
+            sender_identity?: string;
+            /**
+             * Format: uri
+             * @description Exact allowlisted HTTPS provider endpoint without query parameters or embedded credentials. Loopback HTTP is allowed only in development.
+             */
+            endpoint_url?: string;
+            /** @default 4000 */
+            timeout_ms: number;
+            credential?: string | null;
+            revision: string;
+        };
+        ManagedChannelConnectionProvider: {
+            provider_key: string;
+            driver_key: string;
+            name: string;
+            artifact_kinds: ("qr" | "pairing_code")[];
+            community: boolean;
+            admin_notice?: string;
+        };
+        StartManagedChannelConnection: {
+            /** @constant */
+            artifact_kind: "qr";
+            revision: string;
+        } | {
+            /** @constant */
+            artifact_kind: "pairing_code";
+            /** @description Canonical E.164 phone number with 8 to 15 digits. */
+            recipient: string;
+            revision: string;
+        };
+        ManagedChannelConnectionState: {
+            channel_id: string;
+            /** @enum {string} */
+            status: "disconnected" | "connecting" | "awaiting_artifact" | "connected";
+            /**
+             * @description Authority that owns the effective connection.
+             * @enum {string}
+             */
+            source: "platform" | "network";
+            /** @description Inherited connections expose revision zero and cannot be disconnected at the current Network. */
+            inherited: boolean;
+            /** @description Whether the installed provider is active and can operate at this scope. */
+            available: boolean;
+            revision: string;
+            /** @enum {string} */
+            artifact_kind?: "qr" | "pairing_code";
+            /** Format: date-time */
+            expires_at?: string;
+            poll_after_ms?: number;
+        };
+        ManagedChannelDisconnectResult: {
+            channel_id: string;
+            /** @constant */
+            status: "disconnected";
+            /** @enum {string} */
+            source: "platform" | "network";
+            /** @constant */
+            inherited: false;
+            /** @constant */
+            available: true;
+            revision: string;
+            /** @description Whether the provider confirmed remote disconnect. Local credentials are removed even when false. */
+            remote_disconnect_confirmed: boolean;
+        };
+        ManagedChannelConnectionArtifact: {
+            channel_id: string;
+            /** @constant */
+            status: "awaiting_artifact";
+            /** @enum {string} */
+            source: "platform" | "network";
+            /** @constant */
+            inherited: false;
+            /** @constant */
+            available: true;
+            revision: string;
+            /** @enum {string} */
+            artifact_kind: "qr" | "pairing_code";
+            /** Format: date-time */
+            expires_at: string;
+            poll_after_ms: number;
+            artifact: {
+                /** @enum {string} */
+                kind: "qr" | "pairing_code";
+                /** @description Short-lived artifact returned only by the start response. */
+                value: string;
+            };
+        };
         SiteSettings: {
             site_title: string;
             tagline: string;
@@ -2368,7 +3232,11 @@ export interface components {
         };
         PlatformNetwork: {
             id: string;
+            revision: string;
+            parent_network_id: string | null;
+            parent_network_name: string | null;
             name: string;
+            phone: string;
             status: string;
             default_locale: string;
             default_timezone: string;
@@ -2567,7 +3435,18 @@ export interface components {
             phone: string;
             default_locale: string;
             default_timezone: string;
+            parent_network_id: string | null;
             root_site: components["schemas"]["SiteConfiguration"];
+        };
+        UpdateNetwork: {
+            revision: string;
+            name: string;
+            phone: string;
+            /** @enum {string} */
+            status: "active" | "inactive" | "archived";
+            default_locale: string;
+            default_timezone: string;
+            parent_network_id: string | null;
         };
         CreateSite: components["schemas"]["SiteConfiguration"] & {
             network_id: string;
@@ -2709,6 +3588,14 @@ export interface components {
         NetworkId: string;
         SiteId: string;
         UserId: string;
+        MembershipId: string;
+        PlanKey: string;
+        MemberTypeKey: string;
+        ChannelType: "mail" | "sms" | "whatsapp";
+        ChannelId: string;
+        ConnectionProviderKey: string;
+        /** @description Exact managed channel revision observed by the administrator. */
+        ManagedChannelConnectionRevision: string;
         Limit: number;
         Offset: number;
         Search: string;
@@ -2743,6 +3630,27 @@ export interface operations {
                     "application/json": components["schemas"]["ApiInfo"];
                 };
             };
+        };
+    };
+    getAuthMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sign-in methods currently available on the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMethods"];
+                };
+            };
+            503: components["responses"]["Error"];
         };
     };
     requestOtp: {
@@ -3886,6 +4794,7 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -4017,6 +4926,325 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPlatformChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact Platform notification transport defaults. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelConfiguration"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updatePlatformChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelType: components["parameters"]["ChannelType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceChannelConfiguration"];
+            };
+        };
+        responses: {
+            /** @description Replaced Platform notification transport default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelConfiguration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getPlatformManagedChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Platform managed-channel connection state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelConnectionState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startPlatformManagedChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartManagedChannelConnection"];
+            };
+        };
+        responses: {
+            /** @description Short-lived pairing material and current connection state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelConnectionArtifact"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    disconnectPlatformManagedChannelConnection: {
+        parameters: {
+            query: {
+                /** @description Exact managed channel revision observed by the administrator. */
+                revision: components["parameters"]["ManagedChannelConnectionRevision"];
+            };
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected Platform managed-channel state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelDisconnectResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listNetworkChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective Network notification transports, including the nearest parent-Network or Platform defaults. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelConfiguration"][];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateNetworkChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelType: components["parameters"]["ChannelType"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceChannelConfiguration"];
+            };
+        };
+        responses: {
+            /** @description Replaced exact Network notification transport override. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelConfiguration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteNetworkChannel: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                channelType: components["parameters"]["ChannelType"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective inherited parent-Network or Platform notification transport. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelConfiguration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getNetworkManagedChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Network managed-channel connection state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelConnectionState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startNetworkManagedChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartManagedChannelConnection"];
+            };
+        };
+        responses: {
+            /** @description Short-lived pairing material and current connection state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelConnectionArtifact"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    disconnectNetworkManagedChannelConnection: {
+        parameters: {
+            query: {
+                /** @description Exact managed channel revision observed by the administrator. */
+                revision: components["parameters"]["ManagedChannelConnectionRevision"];
+            };
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+                providerKey: components["parameters"]["ConnectionProviderKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected Network managed-channel state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedChannelDisconnectResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -4540,6 +5768,8 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
                 search?: components["parameters"]["Search"];
+                /** @description When present, excludes this Network and all of its descendants from hierarchy parent choices. */
+                eligible_parent_for?: string;
             };
             header?: never;
             path?: never;
@@ -4580,6 +5810,36 @@ export interface operations {
                     "application/json": components["schemas"]["Resource"];
                 };
             };
+        };
+    };
+    updatePlatformNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNetwork"];
+            };
+        };
+        responses: {
+            /** @description Network updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resource"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listPlatformSites: {
@@ -5394,7 +6654,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Platform Profile schema, sparse current-Network overrides, and effective schema. */
+            /** @description Platform schema, parent-Network composition, current-Network definitions and sparse overrides, and the effective Profile schema. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5420,7 +6680,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated current-Network Profile field overrides and effective schema. */
+            /** @description Updated current-Network Profile definitions and sparse overrides with the effective inherited schema. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5433,6 +6693,574 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listPlatformMemberTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform member type definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTypeDefinition"][];
+                };
+            };
+        };
+    };
+    updatePlatformMemberType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMemberTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved Platform member type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTypeDefinition"];
+                };
+            };
+        };
+    };
+    deletePlatformMemberType: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                memberTypeKey: components["parameters"]["MemberTypeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform Member Type deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    searchPackageMarketplace: {
+        parameters: {
+            query?: {
+                type?: "module" | "theme";
+                search?: components["parameters"]["Search"];
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved central Marketplace packages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePage"];
+                };
+            };
+        };
+    };
+    installPackageMarketplaceRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    release_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Exact approved release staged locally. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceInstallation"];
+                };
+            };
+        };
+    };
+    listNetworkMemberTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective Network member types. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveMemberType"][];
+                };
+            };
+        };
+    };
+    updateNetworkMemberType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMemberTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved Network member type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberTypeDefinition"];
+                };
+            };
+        };
+    };
+    deleteNetworkMemberType: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                memberTypeKey: components["parameters"]["MemberTypeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Network Member Type definition deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    assignNetworkUserMemberType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignMemberTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Member type assigned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPlatformNetworkPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Network subscription plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkPlan"][];
+                };
+            };
+        };
+    };
+    updatePlatformNetworkPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveNetworkPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Saved Network subscription plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkPlan"];
+                };
+            };
+        };
+    };
+    getPlatformNetworkSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Network subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkSubscription"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    updatePlatformNetworkSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: components["parameters"]["NetworkId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NetworkSubscriptionCommandInput"];
+            };
+        };
+        responses: {
+            /** @description Updated Network subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkSubscription"];
+                };
+            };
+        };
+    };
+    getNetworkSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current Network subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkSubscription"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    listPlatformNetworkSubscriptions: {
+        parameters: {
+            query?: {
+                search?: components["parameters"]["Search"];
+                status?: "trialing" | "active" | "past_due" | "suspended" | "cancelled" | "expired";
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded Platform Network subscription list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkSubscriptionPage"];
+                };
+            };
+        };
+    };
+    listNetworkUserMembershipPlans: {
+        parameters: {
+            query?: {
+                search?: components["parameters"]["Search"];
+                status?: "draft" | "active" | "archived";
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded User Membership Plan list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipPlanPage"];
+                };
+            };
+        };
+    };
+    updateNetworkUserMembershipPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveUserMembershipPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Saved user membership plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipPlan"];
+                };
+            };
+        };
+    };
+    getNetworkUserMembershipPlanOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignable role keys and authoritative eligibility inputs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipPlanOptions"];
+                };
+            };
+        };
+    };
+    getNetworkUserMembershipPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planKey: components["parameters"]["PlanKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User Membership Plan detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipPlan"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteNetworkUserMembershipPlan: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                planKey: components["parameters"]["PlanKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User Membership Plan deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listNetworkUserMemberships: {
+        parameters: {
+            query?: {
+                search?: components["parameters"]["Search"];
+                status?: "pending" | "active" | "cancelled" | "expired";
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded current-Network User Membership list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipPage"];
+                };
+            };
+        };
+    };
+    getNetworkUserMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User Membership detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipSummary"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    updateNetworkUserMembershipPlanAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartUserMembershipInput"];
+            };
+        };
+        responses: {
+            /** @description Active user membership. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipSummary"];
+                };
+            };
+        };
+    };
+    endNetworkUserMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndUserMembershipInput"];
+            };
+        };
+        responses: {
+            /** @description Ended user membership. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserMembershipSummary"];
+                };
+            };
         };
     };
 }

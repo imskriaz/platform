@@ -19,8 +19,8 @@ import {
   Tablet,
   X,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { useUnsavedChanges } from './useUnsavedChanges';
 

@@ -12,11 +12,30 @@ The WordPress-style admin shell and scope-separated routing are implemented. The
 
 | Route | Responsibility |
 |---|---|
-| `/admin` | Current-Site administration resolved from the admin domain: Dashboard, Posts, Pages, Media, Users, Customiser, Packages, Roles, and Settings. The Users destination currently projects members of the resolved Network; it does not create a separate Site-membership fact. |
-| `/admin/network` | Current-Network administration: Dashboard, Sites, Packages, Network-scoped Users, Roles, and Settings. Networks and Database are intentionally absent. |
-| `/admin/platform` | Platform administration on the active root Site identified by `PLATFORM_URL`: Networks, global Users, Packages, default Roles, Database, and Settings. |
+| `/admin` | Current-Site administration resolved from the admin domain: Dashboard, content and active package-contributed content workspaces, Media, Users, Roles, Customiser, Packages, and Settings. The Users destination currently projects members of the resolved Network; it does not create a separate Site-membership fact. |
+| `/admin/network` | Current-Network administration: Dashboard, Sites, Packages, Network-scoped Users, Member Types, Profile fields, Roles, Settings, and Membership plans and Memberships only while the Memberships module is effectively enabled. Networks, Network subscriptions, and Database are intentionally absent. |
+| `/admin/platform` | Platform administration on the active root Site identified by `PLATFORM_URL`: Networks, all Sites, global Users, Member Types, Profile fields, Packages, default Roles, Network subscriptions, Database, and Settings. |
 
 Site, Network, and Platform navigation and controls remain in their owning surface. `/admin/platform` additionally requires a Platform administrator and the server-derived `platform_site` fact; role alone does not turn `/admin` on every Site into Platform administration. Every control must call a live API operation and reflect its result. Authorization is enforced by the API, not only hidden in the interface. Database schema changes remain migration-managed.
+
+The shared navigation contract renders explicit scope-specific groups:
+
+| Scope | Group | Destinations |
+| --- | --- | --- |
+| Site | Overview | Dashboard |
+| Site | Content | Posts, Pages, active package-contributed content workspaces such as Forms, Media |
+| Site | People | Users, Roles |
+| Site | Site setup | Customiser, Packages, Settings, including General and Permalinks |
+| Network | Overview | Dashboard |
+| Network | Network | Sites, Packages |
+| Network | People | Users, Member Types, Profile fields, Roles, plus Membership plans and Memberships only while the Memberships module is effectively enabled |
+| Network | Operations | Settings and Notification delivery |
+| Platform | Overview | Dashboard |
+| Platform | Platform | Networks, Sites, Packages |
+| Platform | People | Users, Member Types, Profile fields, Roles |
+| Platform | Operations | Network subscriptions, Database, Settings, and Notification delivery |
+
+The Profile fields destination uses the standalone People routes `/admin/network/profile-fields` and `/admin/platform/profile-fields`; neither route is nested below Settings. Platform Sites uses `/admin/platform/sites`. Network subscriptions is a Platform Operations destination at `/admin/platform/network-subscriptions`, not a Network destination or a child of Networks. The current implementation has focused code and contract coverage; browser acceptance for this revised grouping is still pending and is not covered by the older navigation evidence below.
 
 Admin page requests are permission-bounded before Next.js renders the route. The proxy resolves the Site, forwards only the host-bound session cookie to the internal `AdminEnvironment` endpoint, derives the required Site, Network, or Platform area from the normalized application path, and fails closed. `AdminEnvironment` is the single immutable request-derived client contract for the resolved Site and Network identity, canonical Site and Platform URLs, signed-in user, and scoped administration authority. It is preloaded into the shared browser query cache so the shell and workspaces do not repeat environment calls. An unauthenticated principal, an authenticated principal without matching authority, or a Platform administrator on a non-Platform Site receives the ordinary website 404 with HTTP status `404`; the request is never redirected to login and the response is private and non-cacheable. `/login` remains directly reachable. API endpoints retain structured `401` and `403` responses, and every protected operation still performs its own server-side authorization.
 
@@ -40,7 +59,7 @@ The Media Library was browser-verified on 2026-08-12 through SmartOfficeChrome o
 
 Guest access is a target capability, not part of the implemented user list. A guest will have no `users` or `user_data` row. Its Site-bound principal, typed grants, independently revocable session, and `guest_meta` extensions require a complete OTP issuance, authorization, expiry, revocation, retention, and audit path before schema activation.
 
-Members, Plans, individual Package pricing, and Payments are target Platform/Network capabilities and are not exposed as navigation until their contracts are implemented. `Plans` bundle Network entitlements; individually priced Packages reference the existing compiled package key rather than creating a second package identity. Payments are grouped into Methods and immutable Records, with Network views restricted to the resolved Network. Provider credentials, webhook verification, idempotency, currency, refund, retention, and reconciliation contracts must be completed before payment writes are enabled.
+Member Types is an implemented core People capability at Platform and Network scope. The registered Memberships module owns Network Membership plans and Memberships and contributes those People destinations only while effectively enabled for the resolved Network. Platform Operations owns Network subscriptions. These API and web paths are not yet recorded as browser-verified. Individual Package pricing and Payments remain target Platform/Network capabilities and stay out of navigation until their complete contracts exist. Payments are grouped into Methods and immutable Records, with Network views restricted to the resolved Network. Provider credentials, webhook verification, idempotency, currency, refund, retention, and reconciliation contracts must be completed before payment writes are enabled.
 
 ## WordPress admin interaction model
 

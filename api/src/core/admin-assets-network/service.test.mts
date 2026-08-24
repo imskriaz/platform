@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AdminAssetMutationService, AdminAssetReadService, AssetContentUnavailableError, AssetNotFoundError, FileAssetObjectStore } from './assets.ts';
+import { AdminAssetMutationService, AdminAssetReadService, AdminAssetRepository, AssetContentUnavailableError, AssetNotFoundError, FileAssetObjectStore } from './assets.ts';
 import type { AssetMutationObjectStore, AssetMutationRepository } from './types.ts';
-import { AdminNetworkSiteReadService } from './network-sites.ts';
+import { AdminNetworkSiteReadService, NetworkSiteRepositoryImpl } from './network-sites.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 const tenant = { network_id: '7', network_name: 'Network', site_id: '9', site_name: 'Site', site_icon_url: null,
@@ -21,7 +21,8 @@ test('asset service validates actor and page input before repository access', as
 test('asset content requires active metadata and verifies object size', async () => {
   const metadata = { id: '4', file_name: 'photo.png', mime_type: 'image/png', kind: 'image' as const, size_bytes: 3,
     alt_text: '', status: 'active' as const, content_url: '/api/v1/assets/4/content', revision: 'r',
-    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/9/4', checksum_sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' };
+    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/9/4',
+    checksum_sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', purge_started_at: null };
   const service = new AdminAssetReadService({ list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => metadata }, { open: async () => Buffer.from('abc') }, runTransaction);
   const result = await service.content(tenant, '4');
   assert.equal(result.body.toString(), 'abc');
@@ -48,6 +49,29 @@ test('network and site reads enforce scope authority and network binding', async
   assert.deepEqual(calls, [{ limit: 1, offset: 0, network_id: '7', search: '' }]);
 });
 
+test('network repository binds only parameters referenced by each hierarchy query', async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const client = {
+    query: async (sql: string, values: unknown[]) => {
+      calls.push({ sql, values });
+      return calls.length === 1 ? { rows: [{ total: '0' }] } : { rows: [] };
+    },
+  };
+  const repository = new NetworkSiteRepositoryImpl();
+
+  await repository.networks(client as never, {
+    limit: 25,
+    offset: 0,
+    search: 'Alumni',
+    eligible_parent_for: '7',
+  });
+
+  assert.deepEqual(calls[0]?.values, ['Alumni', '7']);
+  assert.match(calls[0]?.sql ?? '', /\$2::BIGINT/u);
+  assert.deepEqual(calls[1]?.values, ['Alumni', 25, 0, '7']);
+  assert.match(calls[1]?.sql ?? '', /\$4::BIGINT/u);
+});
+
 test('asset mutations validate uploads and remove objects when metadata creation fails', async () => {
   const removed: string[] = [];
   const objectStore: AssetMutationObjectStore = {
@@ -57,7 +81,8 @@ test('asset mutations validate uploads and remove objects when metadata creation
   const repository = {
     list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
     create: async () => { throw new Error('metadata failed'); }, get: async () => undefined,
-    updateMetadata: async () => { throw new Error('unused'); }, changeState: async () => ({ updated: 0 }), delete: async () => { throw new Error('unused'); },
+    updateMetadata: async () => { throw new Error('unused'); }, changeState: async () => ({ updated: 0 }),
+    beginPurge: async () => { throw new Error('unused'); }, completePurge: async () => { throw new Error('unused'); },
   } satisfies AssetMutationRepository;
   const service = new AdminAssetMutationService(repository, objectStore, runTransaction);
   const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -72,14 +97,14 @@ test('asset state changes enforce revisions, duplicate ids, and bounded restore 
   const revision = 'A'.repeat(43);
   const metadata = { id: '4', file_name: 'photo.png', mime_type: 'image/png', kind: 'image' as const, size_bytes: 3,
     alt_text: '', status: 'deleted' as const, content_url: '/api/v1/assets/4/content', revision,
-    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/9/4', checksum_sha256: 'hash' };
+    created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', object_key: '7/9/4', checksum_sha256: 'hash', purge_started_at: null };
   let called = false;
   const repository = {
     list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
     create: async () => metadata, get: async () => metadata, updateMetadata: async () => metadata,
     changeState: async (_client: never, _tenant: TenantContext, input: { items: Array<{ id: string; revision: string }> }, validate: (items: typeof metadata[]) => Promise<void>) => {
       called = true; await validate([metadata]); return { updated: input.items.length };
-    }, delete: async () => metadata,
+    }, beginPurge: async () => ({ object_key: metadata.object_key }), completePurge: async () => {},
   } satisfies AssetMutationRepository;
   const store: AssetMutationObjectStore = { open: async () => Buffer.from(''), put: async () => ({ object_key: 'x', size_bytes: 1, checksum_sha256: 'x' }), exists: async () => true, remove: async () => {} };
   const service = new AdminAssetMutationService(repository, store, runTransaction);
@@ -87,4 +112,83 @@ test('asset state changes enforce revisions, duplicate ids, and bounded restore 
   await service.changeState(tenant, actor, { status: 'active', items: [{ id: '4', revision }] });
   assert.equal(called, true);
   await assert.rejects(() => service.changeState(tenant, actor, { status: 'active', items: [{ id: '4', revision }, { id: '4', revision }] }), /state input/i);
+});
+
+test('asset purge removes content before metadata and propagates cleanup failures for retry', async () => {
+  const revision = 'A'.repeat(43);
+  const events: string[] = [];
+  let removalFails = true;
+  const repository = {
+    list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
+    create: async () => { throw new Error('unused'); }, get: async () => undefined,
+    updateMetadata: async () => { throw new Error('unused'); }, changeState: async () => ({ updated: 0 }),
+    beginPurge: async () => { events.push('metadata-claimed'); return { object_key: '7/9/4' }; },
+    completePurge: async () => { events.push('metadata-deleted'); },
+  } satisfies AssetMutationRepository;
+  const store: AssetMutationObjectStore = {
+    open: async () => Buffer.from(''),
+    put: async () => ({ object_key: 'x', size_bytes: 1, checksum_sha256: 'x' }),
+    exists: async () => true,
+    remove: async () => {
+      events.push('object-remove');
+      if (removalFails) throw new Error('storage unavailable');
+    },
+  };
+  const service = new AdminAssetMutationService(repository, store, runTransaction);
+  const actor = { userId: '1', platformAdmin: false, networkAdmin: false, siteAdmin: true };
+
+  await assert.rejects(() => service.delete(tenant, actor, '4', revision), AssetContentUnavailableError);
+  assert.deepEqual(events, ['metadata-claimed', 'object-remove']);
+
+  removalFails = false;
+  await service.delete(tenant, actor, '4', revision);
+  assert.deepEqual(events, ['metadata-claimed', 'object-remove', 'metadata-claimed', 'object-remove', 'metadata-deleted']);
+});
+
+test('asset purge claim is durable and an in-progress purge accepts a retry', async () => {
+  const row = {
+    id: '4', object_key: '7/9/4', file_name: 'photo.png', mime_type: 'image/png', size_bytes: 3,
+    checksum_sha256: 'hash', alt_text: '', status: 'deleted' as const,
+    created_at: new Date('2026-01-01T00:00:00.000Z'), updated_at: new Date('2026-01-01T00:00:00.000Z'),
+  };
+  let purgeStartedAt: Date | null = null;
+  const queries: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      queries.push(sql);
+      if (sql.includes('SELECT id::TEXT')) return { rows: [{ ...row, purge_started_at: purgeStartedAt }], rowCount: 1 };
+      if (sql.includes('UPDATE assets SET purge_started_at')) return { rows: [], rowCount: 1 };
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const repository = new AdminAssetRepository();
+  const current = await repository.get(client as never, tenant, '4');
+  assert.ok(current);
+  queries.length = 0;
+
+  assert.deepEqual(await repository.beginPurge(client as never, tenant, '4', current.revision), { object_key: '7/9/4' });
+  assert.equal(queries.some((sql) => sql.includes('UPDATE assets SET purge_started_at')), true);
+
+  purgeStartedAt = new Date('2026-01-01T00:01:00.000Z');
+  queries.length = 0;
+  assert.deepEqual(await repository.beginPurge(client as never, tenant, '4', 'B'.repeat(43)), { object_key: '7/9/4' });
+  assert.equal(queries.some((sql) => sql.includes('UPDATE assets SET purge_started_at')), false);
+});
+
+test('asset purge finalization is idempotent after a concurrent retry completes it', async () => {
+  const queries: string[] = [];
+  let alreadyDeleted = false;
+  const client = {
+    query: async (sql: string) => {
+      queries.push(sql);
+      if (sql.includes('DELETE FROM assets')) return { rows: [], rowCount: alreadyDeleted ? 0 : 1 };
+      if (sql.includes('SELECT 1 FROM assets')) return { rows: [], rowCount: 0 };
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const repository = new AdminAssetRepository();
+  await repository.completePurge(client as never, tenant, '4', '7/9/4');
+  alreadyDeleted = true;
+  await repository.completePurge(client as never, tenant, '4', '7/9/4');
+  assert.equal(queries.filter((sql) => sql.includes('DELETE FROM assets')).length, 2);
 });

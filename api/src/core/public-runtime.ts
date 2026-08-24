@@ -2,7 +2,7 @@ import { FieldGroupsService, FieldRuntime } from './field/index.ts';
 import { ProfileFieldsService } from './profile/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
-import { compiledPackageCatalog } from './packages/catalog.ts';
+import { loadCompiledPackageCatalog } from './package-marketplace/installed-loader.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
 import { createCoreHooks } from './extensions/core-hooks.ts';
@@ -24,26 +24,60 @@ import { AdminAssetMutationService, AdminNetworkSiteReadService } from './admin-
 import { AdminPackageService, AdminRoleService, PostgreSQLAdminPackageRepository, PostgreSQLAdminRoleRepository } from './admin-roles-packages/index.ts';
 import { createFormsRegistration } from '../modules/forms/runtime.ts';
 import { DefaultBlockService, PostgresBlockRepository } from './blocks/index.ts';
+import { ChannelConfigurationService } from './channels/configuration.ts';
+import {
+  coreNotificationDrivers,
+  installNotificationDelivery,
+  managedChannelConnections,
+  NotificationDeliveryRepository,
+  NotificationDeliveryService,
+} from './channels/index.ts';
+import { AuthenticationService } from './auth/service.ts';
+import { createMemberTypesRegistration } from './member-types/runtime.ts';
+import { createMembershipsRegistration } from '../modules/memberships/runtime.ts';
+import { createMarketplaceClientService } from './package-marketplace/runtime.ts';
 
-export type PublicRuntime = ReturnType<typeof createPublicRuntime>;
+export type PublicRuntime = Awaited<ReturnType<typeof createPublicRuntime>>;
 
-let runtime: PublicRuntime | undefined;
+type PublicRuntimeState = typeof globalThis & {
+  alumniCommonsPublicRuntime?: Promise<PublicRuntime>;
+};
 
-export function publicRuntime(): PublicRuntime {
-  runtime ??= createPublicRuntime();
-  return runtime;
+export function publicRuntime(): Promise<PublicRuntime> {
+  const state = globalThis as PublicRuntimeState;
+  state.alumniCommonsPublicRuntime ??= createPublicRuntime();
+  return state.alumniCommonsPublicRuntime;
 }
 
-function createPublicRuntime() {
-  const catalog = compiledPackageCatalog();
+async function createPublicRuntime() {
+  const catalog = await loadCompiledPackageCatalog();
   const hooks = createCoreHooks(catalog.coreHookRegistrations());
   const field = new FieldRuntime(hooks);
   const languages = new ActiveLanguagesService(catalog.languages(), undefined, undefined, hooks);
   const roleRegistry = new RoleCapabilityRegistry(catalog.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
   const forms = createFormsRegistration(authorization, hooks);
+  const memberTypes = createMemberTypesRegistration(authorization);
+  const memberships = createMembershipsRegistration(authorization);
+  const marketplace = createMarketplaceClientService();
   const blocks = new DefaultBlockService(new PostgresBlockRepository(), catalog.blocks(), catalog, authorization, hooks);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
+  const channelDrivers = coreNotificationDrivers(catalog.notificationDriverRegistrations(), process.env);
+  const channelConnections = managedChannelConnections(catalog.managedConnectionRegistrations(), process.env);
+  const notificationDelivery = new NotificationDeliveryService(
+    new NotificationDeliveryRepository(),
+    channelDrivers,
+    process.env,
+    undefined,
+    hooks,
+  );
+  installNotificationDelivery(notificationDelivery);
+  const authentication = new AuthenticationService(
+    undefined,
+    process.env,
+    undefined,
+    () => notificationDelivery,
+  );
   return Object.freeze({
     users: new UserDirectoryService(undefined, undefined, hooks),
     networks: new AccessibleNetworksService(undefined, undefined, hooks),
@@ -53,7 +87,22 @@ function createPublicRuntime() {
     languages,
     posts: new PublicPostService(new PublishedPostRepository(), catalog, languages, hooks),
     notifications: new NotificationService(new NotificationRepository(), hooks),
+    channelConfigurations: new ChannelConfigurationService(
+      undefined,
+      channelDrivers,
+      process.env,
+      channelConnections,
+    ),
+    channelConnections,
+    notificationDelivery,
+    authentication,
     forms: forms.service,
+    memberTypes: memberTypes.service,
+    networkPlans: memberships.networkPlans,
+    networkSubscriptions: memberships.networkSubscriptions,
+    userMembershipPlans: memberships.userMembershipPlans,
+    userMemberships: memberships.userMemberships,
+    marketplace,
     authorization,
     settings: new SettingsService(new SettingsRepository(), hooks),
     adminPosts: new DefaultAdminPostService(

@@ -183,7 +183,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (normalized.status === 'archived' && current.status !== 'archived') {
       await this.requireOwnerAction(tenant, actor, current, 'delete_own', 'delete_others');
     }
-    const result = await this.withPermalink(tenant, repository.update(tenant, postId, normalized), definition);
+    const result = await this.withPermalink(tenant, repository.update(tenant, actor.userId, postId, normalized), definition);
     await this.hooks?.doAction('core.posts.updated', tenant, actor, result);
     return result;
   }

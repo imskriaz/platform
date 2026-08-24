@@ -154,8 +154,25 @@ function sameSubmission(
       && normalizedDecimal(row.value_decimal) === normalizedDecimal(answer.valueDecimal)
       && row.value_boolean === answer.valueBoolean
       && timestampOrNull(row.value_timestamp) === answer.valueTimestamp
-      && JSON.stringify(row.value_json) === JSON.stringify(answer.valueJson);
+      && canonicalJson(row.value_json) === canonicalJson(answer.valueJson);
   });
+}
+
+/**
+ * PostgreSQL JSONB has no object-key ordering, while JSON.stringify preserves
+ * the insertion order supplied by each request. Canonicalize objects before
+ * comparing an idempotent replay so equivalent JSON payloads do not conflict
+ * merely because their keys arrived in a different order.
+ */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    // Use code-unit ordering instead of localeCompare so every process and
+    // deployment produces the same canonical bytes regardless of locale.
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
+    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`);
+  return `{${entries.join(',')}}`;
 }
 
 function receipt(

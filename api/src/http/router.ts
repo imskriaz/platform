@@ -8,11 +8,13 @@ import { tenantInformation } from '../core/tenancy/info.ts';
 import { matchImplementedOperation } from './operation-contracts.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { routeAuthenticationOperation } from './auth-routes.ts';
-import { authenticationService, type AuthenticationServiceContract } from '../core/auth/service.ts';
+import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { publicRuntime } from '../core/public-runtime.ts';
 import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { routeAdminOperation } from './admin-routes.ts';
 import { randomUUID } from 'node:crypto';
+import { routeMarketplaceOperation } from './marketplace-routes.ts';
+import { routeManagedChannelConnectionOperation } from './managed-channel-routes.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -55,29 +57,69 @@ async function routeRequest(
   const resolved = await resolveRequestTenant(request, resolvedDependencies.resolveTenant ?? defaultTenantResolver);
   if (resolved instanceof Response) return resolved;
   if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
+  if (isMarketplaceOperation(operation.contract.operationId)) {
+    const defaultRuntime = await publicRuntime();
+    const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;
+    return routeMarketplaceOperation(
+      operation.contract.operationId,
+      request,
+      resolved.tenant,
+      operation.pathParameters,
+      { ...defaultRuntime, authentication },
+    );
+  }
   if (isPublicOperation(operation.contract.operationId)) {
-    const runtime = resolvedDependencies.public ?? publicRuntime();
+    const defaultRuntime = resolvedDependencies.public && resolvedDependencies.authentication
+      ? undefined
+      : await publicRuntime();
+    const runtime = resolvedDependencies.public ?? defaultRuntime!;
+    const authentication = resolvedDependencies.authentication ?? defaultRuntime!.authentication;
     return routePublicOperation(operation.contract.operationId, request, resolved.tenant, {
       ...runtime,
-      authentication: resolvedDependencies.authentication ?? authenticationService(),
+      authentication,
     }, operation.pathParameters);
   }
+  if (isManagedChannelConnectionOperation(operation.contract.operationId)) {
+    const defaultRuntime = await publicRuntime();
+    const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;
+    return routeManagedChannelConnectionOperation(
+      operation.contract.operationId,
+      request,
+      resolved.tenant,
+      operation.pathParameters,
+      { ...defaultRuntime, authentication },
+    );
+  }
   if (isAdminOperation(operation.contract.operationId)) {
+    const defaultRuntime = await publicRuntime();
+    const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;
     return routeAdminOperation(
       operation.contract.operationId,
       request,
       resolved.tenant,
       operation.pathParameters,
-      { ...publicRuntime(), authentication: resolvedDependencies.authentication ?? authenticationService() },
+      { ...defaultRuntime, authentication },
     );
   }
+  const authentication = resolvedDependencies.authentication ?? (await publicRuntime()).authentication;
   return routeAuthenticationOperation(
     operation.contract.operationId,
     request,
     resolved.tenant,
     resolved.secure,
-    resolvedDependencies.authentication ?? authenticationService(),
+    authentication,
   );
+}
+
+function isManagedChannelConnectionOperation(operationId: string): boolean {
+  return operationId.endsWith('ManagedChannelConnection');
+}
+
+export function isMarketplaceOperation(operationId: string): boolean {
+  return [
+    'searchPackageMarketplace',
+    'installPackageMarketplaceRelease',
+  ].includes(operationId);
 }
 
 function logRequestFailure(
@@ -126,6 +168,7 @@ export function isAdminOperation(operationId: string): boolean {
     || operationId.startsWith('assignPlatform')
     || operationId.startsWith('regenerateNetwork')
     || operationId.startsWith('assignNetwork')
+    || operationId.startsWith('endNetwork')
     || operationId.startsWith('assignSite');
 }
 
@@ -165,7 +208,10 @@ async function resolveRequestTenant(
   const host = request.headers.get('host');
   if (!host) return unknownSiteResponse();
   const requestURL = new URL(request.url);
-  const scheme = trustedRequestScheme(request.headers.get('x-forwarded-proto'), requestURL.protocol);
+  const scheme = trustedRequestScheme(
+    request.headers.get('x-forwarded-proto'),
+    requestURL,
+  );
   if (!scheme) return unknownSiteResponse();
   try {
     return {
@@ -187,10 +233,25 @@ function defaultTenantResolver(origin: string, path: string): Promise<TenantCont
   return tenantResolver().resolve(origin, path);
 }
 
-function trustedRequestScheme(forwarded: string | null, fallback: string): 'http:' | 'https:' | undefined {
-  const candidate = forwarded?.split(',', 1)[0]?.trim().toLowerCase();
-  if (candidate === 'http' || candidate === 'https') return `${candidate}:`;
-  if (fallback === 'http:' || fallback === 'https:') return fallback;
+function trustedRequestScheme(forwarded: string | null, requestURL: URL): 'http:' | 'https:' | undefined {
+  // The API is called internally by the web server using a loopback URL. A
+  // browser-facing request must never be able to choose the tenant scheme by
+  // supplying X-Forwarded-Proto; only a configured trusted proxy host may do so.
+  const trustedHosts = new Set(
+    (process.env.TRUSTED_PROXY_HOSTS ?? 'localhost,127.0.0.1,[::1]')
+      .split(',')
+      .map((host) => host.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const hostTrusted = trustedHosts.has(requestURL.hostname.toLowerCase());
+  if (hostTrusted && forwarded !== null) {
+    const values = forwarded.split(',').map((value) => value.trim().toLowerCase());
+    if (values.length !== 1) return undefined;
+    const candidate = values[0];
+    if (candidate === 'http' || candidate === 'https') return `${candidate}:`;
+    return undefined;
+  }
+  if (requestURL.protocol === 'http:' || requestURL.protocol === 'https:') return requestURL.protocol;
   return undefined;
 }
 

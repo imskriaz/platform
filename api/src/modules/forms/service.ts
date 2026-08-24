@@ -199,7 +199,14 @@ function requireMember(actor: FormsActor): void {
 }
 
 function adminRequestContext(tenant: TenantContext, actor: FormsActor) {
-  return { actor, transactionContext: { ...transactionContext(tenant, actor), siteAdmin: true } };
+  // Every caller reaches this helper only after the exact Forms capability was
+  // authorized above. Project that narrow decision into the existing Site
+  // administration RLS boundary so custom Site roles can perform the approved
+  // operation without granting broader authority to the request principal.
+  return {
+    actor,
+    transactionContext: { ...transactionContext(tenant, actor), siteAdmin: true },
+  };
 }
 
 function publicRequestContext(tenant: TenantContext, actor: FormsActor) {

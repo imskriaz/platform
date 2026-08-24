@@ -19,7 +19,11 @@ test('stores only mutable Network differences and removes reset values', () => {
   const effective = structuredClone(platform);
   effective.groups[0]!.fields[0]!.general.label = 'Current role';
   effective.groups[0]!.fields[0]!.input.read_only = true;
+  effective.groups[0]!.description = 'Public identity details';
 
   assert.deepEqual(Object.keys(profileFieldOverrides(platform, effective).fields.job_title ?? {}).sort(), ['general', 'input']);
-  assert.deepEqual(profileFieldOverrides(platform, platform), { fields: {} });
+  assert.deepEqual(profileFieldOverrides(platform, effective).groups.identity, {
+    description: 'Public identity details',
+  });
+  assert.deepEqual(profileFieldOverrides(platform, platform), { fields: {}, groups: {} });
 });

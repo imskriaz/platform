@@ -78,29 +78,41 @@ function NetworkProfileFields() {
   const query = useNetworkProfileFields();
   const update = useUpdateNetworkProfileFields();
   const [source, setSource] = useState<NetworkProfileFieldSchema>();
-  const [draft, setDraft] = useState<ProfileFieldSchema>();
+  const [overrideDraft, setOverrideDraft] = useState<ProfileFieldSchema>();
+  const [ownedDraft, setOwnedDraft] = useState<ProfileFieldSchema>();
+  const [view, setView] = useState<'inherited' | 'owned'>('inherited');
   const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
     if (query.data && !source) {
       setSource(query.data);
-      setDraft(query.data.effective);
+      setOverrideDraft(query.data.effective);
+      setOwnedDraft(query.data.owned);
     }
   }, [query.data, source]);
 
-  const dirty = Boolean(draft && source && !sameSchema(draft, source.effective));
-  const inherited = source ? Object.keys(source.overrides.fields).length === 0 : true;
+  const dirty = Boolean(overrideDraft && ownedDraft && source && (
+    !sameSchema(overrideDraft, source.effective) || !sameSchema(ownedDraft, source.owned)
+  ));
+  const inherited = source
+    ? Object.keys(source.overrides.fields).length === 0 && Object.keys(source.overrides.groups).length === 0
+    : true;
   useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved Network Profile field overrides?');
 
   const publish = () => {
-    if (!draft || !source) return;
+    if (!overrideDraft || !ownedDraft || !source) return;
     update.mutate({
       revision: source.revision,
-      overrides: profileFieldOverrides(source.platform as FieldSchemaDefinition, draft as FieldSchemaDefinition),
+      groups: ownedDraft.groups,
+      overrides: profileFieldOverrides(
+        source.inherited as FieldSchemaDefinition,
+        overrideDraft as FieldSchemaDefinition,
+      ),
     }, {
       onSuccess: (saved) => {
         setSource(saved);
-        setDraft(saved.effective);
+        setOverrideDraft(saved.effective);
+        setOwnedDraft(saved.owned);
         setReviewOpen(false);
       },
     });
@@ -109,20 +121,34 @@ function NetworkProfileFields() {
   return (
     <ProfileWorkspaceFrame
       title="Profile fields"
-      description="Adapt Profile wording and behavior for the current Network without creating another copy of each field."
+      description="Inherit Profile fields from parent Networks, override them by identity, and add fields owned by this Network."
       queryError={query.error}
-      loading={!draft}
+      loading={!overrideDraft || !ownedDraft}
       onRetry={() => query.refetch()}
       action={<Button size="sm" className="rounded-[2px]" disabled={!dirty || update.isPending} onClick={() => setReviewOpen(true)}>{update.isPending ? 'Publishing…' : 'Review changes'}</Button>}
     >
-      {draft && source && <>
+      {overrideDraft && ownedDraft && source && <>
         <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-2 border-l-4 border-[#72aee6] bg-[#f0f6fc] px-3 py-2 text-[13px]">
-          <span>{inherited ? 'All field settings currently inherit from the Platform.' : `${Object.keys(source.overrides.fields).length} field ${Object.keys(source.overrides.fields).length === 1 ? 'override' : 'overrides'} active for this Network.`}</span>
-          <Button type="button" size="sm" variant="ghost" className="h-9 rounded-[2px]" disabled={inherited && !dirty} onClick={() => { update.reset(); setDraft(source.platform); }}>Reset all to Platform</Button>
+          <span>{inherited ? 'Inherited fields currently use their parent settings.' : 'This Network has local overrides for inherited Profile fields.'}</span>
+          <Button type="button" size="sm" variant="ghost" className="h-9 rounded-[2px]" disabled={inherited && !dirty} onClick={() => {
+            update.reset();
+            setOverrideDraft({
+              ...source.effective,
+              groups: [...source.inherited.groups, ...ownedDraft.groups],
+            });
+          }}>Reset inherited settings</Button>
+        </div>
+        <div className="mb-2 flex gap-1 border-b border-[var(--border)]" role="tablist" aria-label="Profile field source">
+          <Button type="button" size="sm" variant={view === 'inherited' ? 'default' : 'ghost'} className="rounded-b-none rounded-t-[2px]" role="tab" aria-selected={view === 'inherited'} onClick={() => setView('inherited')}>Inherited fields</Button>
+          <Button type="button" size="sm" variant={view === 'owned' ? 'default' : 'ghost'} className="rounded-b-none rounded-t-[2px]" role="tab" aria-selected={view === 'owned'} onClick={() => setView('owned')}>This Network’s fields</Button>
         </div>
         <StatusNotice mutation={update} dirty={dirty} />
-        <FieldSchemaBuilder definition={draft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Profile" />
-        <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={draft} pending={update.isPending} onPublish={publish} network />
+        {view === 'inherited' ? (
+          <FieldSchemaBuilder definition={overrideDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOverrideDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Inherited Profile" />
+        ) : (
+          <FieldSchemaBuilder definition={ownedDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOwnedDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Network Profile" />
+        )}
+        <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={overrideDraft} pending={update.isPending} onPublish={publish} network />
       </>}
     </ProfileWorkspaceFrame>
   );

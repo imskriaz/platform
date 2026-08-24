@@ -11,23 +11,41 @@ export function resolveNearestPackageLifecycle(
   rows: readonly PackageLifecycleRow[],
   manifest: PackageManifest,
 ): ResolvedPackageLifecycle {
-  for (const candidate of scopeCandidates(scope)) {
-    if (!manifest.allowedScopes.includes(candidate.scopeType)) continue;
-    const row = rows.find((lifecycle) => (
-      lifecycle.packageKey === manifest.key
-      && lifecycle.packageType === manifest.type
-      && lifecycle.networkId === (candidate.networkId ?? null)
-      && lifecycle.siteId === (candidate.siteId ?? null)
+  const packageRows = rows.filter((row) => (
+    row.packageKey === manifest.key && row.packageType === manifest.type
+  ));
+  if (scope.scopeType === 'site' && manifest.allowedScopes.includes('site')) {
+    const siteRow = packageRows.find((row) => (
+      row.networkId === scope.networkId && row.siteId === scope.siteId
     ));
-    if (row) return { state: row.status, source: candidate };
+    if (siteRow) return { state: siteRow.status, source: scope };
+  }
+  if (scope.scopeType !== 'platform' && manifest.allowedScopes.includes('network')) {
+    const networkRow = nearestNetworkRow(packageRows, scope.networkId!);
+    if (networkRow) {
+      return {
+        state: networkRow.status,
+        source: { scopeType: 'network', networkId: networkRow.networkId! },
+      };
+    }
+  }
+  if (manifest.allowedScopes.includes('platform')) {
+    const platformRow = packageRows.find((row) => row.networkId === null && row.siteId === null);
+    if (platformRow) return { state: platformRow.status, source: { scopeType: 'platform' } };
   }
   return { state: 'disabled', source: null };
 }
 
-function scopeCandidates(scope: AdminScope): readonly AdminScope[] {
-  if (scope.scopeType === 'site') {
-    return [scope, { scopeType: 'network', networkId: scope.networkId }, { scopeType: 'platform' }];
-  }
-  if (scope.scopeType === 'network') return [scope, { scopeType: 'platform' }];
-  return [scope];
+export function nearestNetworkRow(
+  rows: readonly PackageLifecycleRow[],
+  currentNetworkId: string,
+): PackageLifecycleRow | undefined {
+  return rows
+    .filter((row) => row.networkId !== null && row.siteId === null)
+    .sort((left, right) => networkRowRank(right, currentNetworkId) - networkRowRank(left, currentNetworkId))[0];
+}
+
+function networkRowRank(row: PackageLifecycleRow, currentNetworkId: string): number {
+  if (row.networkDepth !== undefined) return row.networkDepth;
+  return row.networkId === currentNetworkId ? Number.MAX_SAFE_INTEGER : -1;
 }

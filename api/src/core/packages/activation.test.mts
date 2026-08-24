@@ -48,8 +48,8 @@ function fakeClient(
       queries.push({ sql, values });
       return {
         rows: [
-          ...(networkStatus === null ? [] : [{ site_id: null, status: networkStatus }]),
-          ...(siteStatus === null ? [] : [{ site_id: '9', status: siteStatus }]),
+          ...(networkStatus === null ? [] : [{ network_id: '7', site_id: null, network_depth: 0, status: networkStatus }]),
+          ...(siteStatus === null ? [] : [{ network_id: '7', site_id: '9', network_depth: 0, status: siteStatus }]),
         ],
       };
     },

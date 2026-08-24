@@ -5,9 +5,12 @@ import {
   type AdminPackage,
   type AdminPackageListQuery,
   type AdminPackageScopeQuery,
+  type MarketplacePackage,
   useAdminPackage,
   useAdminPackages,
   useAdminEnvironment,
+  useInstallPackageMarketplaceRelease,
+  usePackageMarketplace,
   useUpdateAdminPackageState,
 } from '@alumnicommons/api-client';
 import {
@@ -22,8 +25,8 @@ import {
   ErrorState,
   LoadingState,
 } from '@alumnicommons/ui';
-import { AlertTriangle, CheckCircle2, CircleOff, Info } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, CircleOff, Download, Info } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdminListEmpty,
   AdminListFilters,
@@ -38,6 +41,7 @@ import { AdminWorkspace } from './AdminWorkspace';
 import { moduleLifecycleAction } from './moduleLifecycleUI';
 
 const PAGE_SIZE = 50;
+const MARKETPLACE_PAGE_SIZE = 20;
 
 type PackageType = AdminPackage['type'];
 type PackageFilter = 'all' | 'enabled' | 'disabled' | 'unavailable';
@@ -63,6 +67,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
   } | null>(null);
   const [detailsKey, setDetailsKey] = useState('');
   const [notice, setNotice] = useState('');
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
 
   const [changeError, setChangeError] = useState('');
   const visiblePackageTypes = packageTypes;
@@ -147,6 +152,11 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
       title={`${scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'} Packages`}
       description={`Manage packages available to ${scopeLabel}.`}
       help={`${help} Technical package details are available from each row.`}
+      action={scopeType === 'platform' ? (
+        <Button type="button" size="sm" onClick={() => setMarketplaceOpen(true)}>
+          <Download size={15} aria-hidden="true" /> Add package
+        </Button>
+      ) : undefined}
       searchControls={
         <AdminListSearch
           label={packageTypeLabel(packageType)}
@@ -225,7 +235,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
       ) : packages.data?.items.length === 0 ? (
         <AdminListEmpty
           title={emptyTitle(packageType, filter, search)}
-          description="Availability comes from the built-in code deployed for this Platform. There is no upload or marketplace step."
+          description="Availability comes from built-in code and exact releases installed from the central Marketplace."
         />
       ) : (
           <AdminListTable className="min-w-[760px]">
@@ -300,7 +310,214 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <PackageMarketplaceDialog
+        key={packageType === 'theme' ? 'theme' : 'module'}
+        open={marketplaceOpen}
+        initialType={packageType === 'theme' ? 'theme' : 'module'}
+        onClose={() => setMarketplaceOpen(false)}
+        onInstalled={(item) => {
+          setNotice(`${item.name} ${item.latest_version ?? ''} is staged. Restart the platform before activating it.`);
+          setMarketplaceOpen(false);
+        }}
+      />
     </AdminWorkspace>
+  );
+}
+
+function PackageMarketplaceDialog({
+  open,
+  initialType,
+  onClose,
+  onInstalled,
+}: {
+  open: boolean;
+  initialType: 'module' | 'theme';
+  onClose: () => void;
+  onInstalled: (item: MarketplacePackage) => void;
+}) {
+  const [type, setType] = useState<'module' | 'theme'>(initialType);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [dialogState, setDialogState] = useState<
+    { step: 'browse' } | { step: 'confirm'; item: MarketplacePackage }
+  >({ step: 'browse' });
+  const [installMessage, setInstallMessage] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const marketplace = usePackageMarketplace(
+    { type, search: search || undefined, limit: MARKETPLACE_PAGE_SIZE, offset },
+    open,
+  );
+  const install = useInstallPackageMarketplaceRelease();
+  const installing = dialogState.step === 'confirm' ? dialogState.item : null;
+  const total = marketplace.data?.page.total ?? 0;
+
+  useEffect(() => {
+    if (!open) return;
+    if (dialogState.step === 'confirm') {
+      confirmButtonRef.current?.focus();
+      return;
+    }
+    searchInputRef.current?.focus();
+  }, [dialogState.step, open]);
+
+  function showConfirmation(item: MarketplacePackage) {
+    install.reset();
+    setInstallMessage('');
+    setDialogState({ step: 'confirm', item });
+  }
+
+  function returnToBrowse() {
+    install.reset();
+    setInstallMessage('');
+    setDialogState({ step: 'browse' });
+  }
+
+  function closeDialog() {
+    if (install.isPending) return;
+    setDialogState({ step: 'browse' });
+    setInstallMessage('');
+    install.reset();
+    onClose();
+  }
+
+  async function installRelease() {
+    if (!installing?.latest_release_id) return;
+    setInstallMessage('');
+    try {
+      await install.mutateAsync({ slug: installing.slug, releaseId: installing.latest_release_id });
+      const installed = installing;
+      setDialogState({ step: 'browse' });
+      onInstalled(installed);
+    } catch {
+      setInstallMessage('The release could not be installed. Check your connection and try again.');
+    }
+  }
+
+  return (
+      <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && closeDialog()}>
+        <DialogContent className="sm:max-w-3xl" closeDisabled={install.isPending}>
+          <DialogHeader>
+            <DialogTitle>{installing ? `Install ${installing.name}` : 'Add from Marketplace'}</DialogTitle>
+            <DialogDescription>
+              {installing
+                ? 'The reviewed community ZIP will be verified and staged locally. A controlled restart is required before activation.'
+                : 'Search reviewed releases hosted by market.alumnicommons.com.'}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {installing ? (
+              <>
+                <div className="border-l-4 border-amber-500 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+                  Community packages run code as part of the Platform. Modules can access the server runtime and its data. Install only releases from a publisher you trust.
+                </div>
+                {installMessage && (
+                  <p className="mt-3 border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-900" role="alert">
+                    {installMessage}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="mb-3 flex gap-2 border-l-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950">
+                  <AlertTriangle className="mt-0.5 shrink-0" size={17} aria-hidden="true" />
+                  <p>
+                    Community packages are independently published. Review the publisher and package details before installing;
+                    Marketplace review does not mean AlumniCommons or an external service endorses the package.
+                  </p>
+                </div>
+                <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                  <label className="flex-1 text-xs font-medium text-[var(--text-secondary)]">
+                    Search packages
+                    <input
+                      ref={searchInputRef}
+                      className="mt-1 min-h-10 w-full rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm text-[var(--text-primary)]"
+                      value={searchInput}
+                      onChange={(event) => setSearchInput(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          setSearch(searchInput.trim());
+                          setOffset(0);
+                        }
+                      }}
+                    />
+                  </label>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setType(type === 'module' ? 'theme' : 'module');
+                        setOffset(0);
+                      }}
+                    >
+                      {type === 'module' ? 'Modules' : 'Themes'}
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setSearch(searchInput.trim());
+                        setOffset(0);
+                      }}
+                    >
+                      Search
+                    </Button>
+                  </div>
+                </div>
+                {marketplace.isLoading ? (
+                  <LoadingState message="Searching Marketplace…" />
+                ) : marketplace.error ? (
+                  <ErrorState title="Marketplace unavailable" onRetry={() => marketplace.refetch()} />
+                ) : marketplace.data?.items.length === 0 ? (
+                  <p className="rounded-md border border-dashed border-[var(--border-strong)] p-6 text-center text-sm text-[var(--text-secondary)]">
+                    No approved {type === 'module' ? 'modules' : 'themes'} match this search.
+                  </p>
+                ) : (
+                  <>
+                    <ul className="max-h-[50vh] divide-y divide-[var(--border-subtle)] overflow-y-auto border-y border-[var(--border-subtle)]">
+                      {marketplace.data?.items.map((item) => (
+                        <li key={item.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-[var(--text-primary)]">{item.name}</p>
+                            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{item.summary}</p>
+                            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                              {item.latest_version ? `Version ${item.latest_version}` : 'No approved release'} · by {item.owner_name}
+                            </p>
+                          </div>
+                          <Button type="button" size="sm" disabled={!item.latest_release_id} onClick={() => showConfirmation(item)}>
+                            Install
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                    <AdminListPagination
+                      embedded
+                      label="Marketplace packages"
+                      limit={MARKETPLACE_PAGE_SIZE}
+                      offset={offset}
+                      total={total}
+                      onOffsetChange={setOffset}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            {installing ? (
+              <>
+                <Button type="button" variant="outline" disabled={install.isPending} onClick={returnToBrowse}>Back</Button>
+                <Button ref={confirmButtonRef} type="button" disabled={install.isPending} onClick={installRelease}>
+                  {install.isPending ? 'Installing…' : 'Install release'}
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="outline" onClick={closeDialog}>Close</Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
   );
 }
 

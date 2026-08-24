@@ -1,11 +1,12 @@
--- Deterministic development data for the thirty-table core schema.
+-- Deterministic development data for the migrated application schema.
 BEGIN;
 SELECT set_config('app.is_platform_admin', 'true', true);
 
 INSERT INTO networks (id, name, phone, status) VALUES
 (1, 'TECN Alumni Association', '+8801700000111', 'active'),
 (2, 'Association of Textile Engineers, Bangladesh', '+8801700000121', 'active'),
-(3, 'AlumniCommons', '+8801700000101', 'active')
+(3, 'AlumniCommons', '+8801700000101', 'active'),
+(4, 'ASA', '', 'active')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
     phone = EXCLUDED.phone,
@@ -14,6 +15,18 @@ ON CONFLICT (id) DO UPDATE SET
 WHERE (networks.name, networks.phone, networks.status)
     IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.phone, EXCLUDED.status);
 
+UPDATE networks AS network
+SET parent_network_id = hierarchy.parent_network_id,
+    updated_at = NOW()
+FROM (VALUES
+    (1::BIGINT, 2::BIGINT),
+    (2::BIGINT, NULL::BIGINT),
+    (3::BIGINT, NULL::BIGINT),
+    (4::BIGINT, 2::BIGINT)
+) AS hierarchy(network_id, parent_network_id)
+WHERE network.id = hierarchy.network_id
+  AND network.parent_network_id IS DISTINCT FROM hierarchy.parent_network_id;
+
 INSERT INTO sites
     (id, network_id, name, url, is_primary, surface, access_mode, status)
 VALUES
@@ -21,7 +34,9 @@ VALUES
 (12, 1, 'TECNAA Public Site', 'https://new.tecnaa.org', FALSE, 'website', 'public', 'active'),
 (21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'member', 'private', 'active'),
 (22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'website', 'public', 'active'),
-(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'member', 'public', 'active')
+(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'member', 'public', 'active'),
+(41, 4, 'ASA Member Area', 'https://myn.asalumni.com', TRUE, 'member', 'private', 'active'),
+(42, 4, 'ASA Public Site', 'https://new.asalumni.com', FALSE, 'website', 'public', 'active')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,
@@ -42,7 +57,10 @@ VALUES
 (2, 21, 'url_alias.local', 'text', 'http://my.ateb.localhost:3000'),
 (2, 22, 'url_alias.local', 'text', 'http://www.ateb.localhost:3000'),
 (3, 31, 'url_alias.local', 'text', 'http://alumnicommons.localhost:3000'),
-(3, 31, 'url_alias.loopback', 'text', 'http://localhost:3000')
+(3, 31, 'url_alias.loopback', 'text', 'http://localhost:3000'),
+(3, 31, 'url_alias.loopback_ipv4', 'text', 'http://127.0.0.1:3000'),
+(4, 41, 'url_alias.local', 'text', 'http://my.asalumni.localhost:3000'),
+(4, 42, 'url_alias.local', 'text', 'http://www.asalumni.localhost:3000')
 ON CONFLICT (site_id, meta_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
     value_text = EXCLUDED.value_text,
@@ -51,14 +69,17 @@ WHERE (site_meta.value_kind, site_meta.value_text)
     IS DISTINCT FROM (EXCLUDED.value_kind, EXCLUDED.value_text);
 
 DELETE FROM site_meta
-WHERE meta_key IN ('url_alias.local', 'url_alias.loopback')
+WHERE meta_key IN ('url_alias.local', 'url_alias.loopback', 'url_alias.loopback_ipv4')
   AND (site_id, meta_key) NOT IN (
     (11, 'url_alias.local'),
     (12, 'url_alias.local'),
     (21, 'url_alias.local'),
     (22, 'url_alias.local'),
     (31, 'url_alias.local'),
-    (31, 'url_alias.loopback')
+    (31, 'url_alias.loopback'),
+    (31, 'url_alias.loopback_ipv4'),
+    (41, 'url_alias.local'),
+    (42, 'url_alias.local')
   );
 
 INSERT INTO setting
@@ -73,7 +94,11 @@ VALUES
 (2, 22, 'administration_email', 'text', 'info@atebd.com'),
 (2, 22, 'phone', 'text', '+8801700000121'),
 (3, 31, 'administration_email', 'text', 'info@alumnicommons.com'),
-(3, 31, 'phone', 'text', '+8801700000101')
+(3, 31, 'phone', 'text', '+8801700000101'),
+(4, 41, 'administration_email', 'text', 'info@asalumni.com'),
+(4, 41, 'phone', 'text', ''),
+(4, 42, 'administration_email', 'text', 'info@asalumni.com'),
+(4, 42, 'phone', 'text', '')
 ON CONFLICT (network_id, site_id, setting_key) DO UPDATE SET
     value_kind = EXCLUDED.value_kind,
     value_text = EXCLUDED.value_text,
@@ -109,14 +134,39 @@ ON CONFLICT (id) DO UPDATE SET
 WHERE (users.email, users.phone, users.password_hash, users.display_name, users.status, users.is_platform_admin, users.email_verified_at, users.phone_verified_at)
     IS DISTINCT FROM (EXCLUDED.email, EXCLUDED.phone, EXCLUDED.password_hash, EXCLUDED.display_name, EXCLUDED.status, EXCLUDED.is_platform_admin, EXCLUDED.email_verified_at, EXCLUDED.phone_verified_at);
 
+-- The Platform Network is focused on package Developers and organization-side
+-- Tenant Members. These are configurable Member Types, not authorization facts.
+INSERT INTO member_types (
+    scope_type, network_id, member_type_key, definition_state, singular_name,
+    plural_name, description, status, is_default, allow_self_selection,
+    directory_visibility, directory_filterable, sort_order
+) VALUES
+('platform', NULL, 'member', 'defined', 'Member', 'Members',
+ 'Default community membership type.', 'active', TRUE, FALSE, 'visible', TRUE, 0),
+('network', 3, 'developer', 'defined', 'Developer', 'Developers',
+ 'Builds and publishes Modules or Themes for the Marketplace.', 'active', FALSE, TRUE, 'visible', TRUE, 10),
+('network', 3, 'tenant-member', 'defined', 'Tenant Member', 'Tenant Members',
+ 'Represents an organization participating in the Platform Network.', 'active', TRUE, TRUE, 'visible', TRUE, 20)
+ON CONFLICT (scope_type, network_id, member_type_key) DO UPDATE SET
+    definition_state = EXCLUDED.definition_state,
+    singular_name = EXCLUDED.singular_name,
+    plural_name = EXCLUDED.plural_name,
+    description = EXCLUDED.description,
+    status = EXCLUDED.status,
+    is_default = EXCLUDED.is_default,
+    allow_self_selection = EXCLUDED.allow_self_selection,
+    directory_visibility = EXCLUDED.directory_visibility,
+    directory_filterable = EXCLUDED.directory_filterable,
+    sort_order = EXCLUDED.sort_order;
+
 INSERT INTO user_data
-    (id, network_id, user_id, record_type, member_slug, role, status, joined_at)
+    (id, network_id, user_id, record_type, member_slug, role, status, joined_at, member_type_key)
 VALUES
-(1, 1, 111, 'membership', 'tecnaa-admin', 'administrator', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(2, 1, 112, 'membership', 'tecnaa-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(3, 2, 121, 'membership', 'ateb-admin', 'administrator', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(4, 2, 122, 'membership', 'ateb-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(5, 3, 101, 'membership', 'skriaz', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00')
+(1, 1, 111, 'membership', 'tecnaa-admin', 'network_admin', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00', NULL),
+(2, 1, 112, 'membership', 'tecnaa-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00', NULL),
+(3, 2, 121, 'membership', 'ateb-admin', 'network_admin', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00', NULL),
+(4, 2, 122, 'membership', 'ateb-member', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00', NULL),
+(5, 3, 101, 'membership', 'skriaz', 'member', 'active', TIMESTAMPTZ '2026-01-01 00:00:00+00', 'developer')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     user_id = EXCLUDED.user_id,
@@ -125,9 +175,10 @@ ON CONFLICT (id) DO UPDATE SET
     role = EXCLUDED.role,
     status = EXCLUDED.status,
     joined_at = EXCLUDED.joined_at,
+    member_type_key = EXCLUDED.member_type_key,
     updated_at = NOW()
-WHERE (user_data.network_id, user_data.user_id, user_data.record_type, user_data.member_slug, user_data.role, user_data.status, user_data.joined_at)
-    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.user_id, EXCLUDED.record_type, EXCLUDED.member_slug, EXCLUDED.role, EXCLUDED.status, EXCLUDED.joined_at);
+WHERE (user_data.network_id, user_data.user_id, user_data.record_type, user_data.member_slug, user_data.role, user_data.status, user_data.joined_at, user_data.member_type_key)
+    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.user_id, EXCLUDED.record_type, EXCLUDED.member_slug, EXCLUDED.role, EXCLUDED.status, EXCLUDED.joined_at, EXCLUDED.member_type_key);
 
 INSERT INTO channels
     (id, network_id, site_id, channel_key, channel_type, driver_key, name, status, priority)
@@ -149,32 +200,38 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO notifications
     (id, network_id, site_id, channel_id, recipient_user_id, notification_type,
      title, body, action_url, status, read_at, delivery_status, sent_at, delivered_at,
-     created_at, updated_at)
+     created_at, updated_at, idempotency_key, request_hash, attempt_count, last_attempt_at)
 VALUES
 (501, 1, NULL, 401, 112, 'core.welcome', 'Welcome to TECNAA',
  'Your member space is ready. Start by seeing what the community is sharing.', '/content',
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00',
- TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00'),
+ TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00',
+ 'seed.notification.501', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-20 09:00:00+00'),
 (502, 1, NULL, 401, 112, 'core.directory.ready', 'Find fellow members',
  'The member directory is available when you want to reconnect.', '/directory',
  'read', TIMESTAMPTZ '2026-08-19 10:00:00+00', 'delivered', TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00',
- TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00'),
+ TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00',
+ 'seed.notification.502', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-19 10:00:00+00'),
 (503, 2, NULL, 402, 122, 'core.welcome', 'Welcome to ATEB',
  'Your member space is ready. Start by seeing what the community is sharing.', '/content',
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00',
- TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00'),
+ TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00',
+ 'seed.notification.503', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-20 09:30:00+00'),
 (504, 2, NULL, 402, 122, 'core.directory.ready', 'Your member directory',
  'Browse the directory to find people across your alumni network.', '/directory',
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
- TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00'),
+ TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
+ 'seed.notification.504', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-19 10:30:00+00'),
 (505, 3, NULL, 403, 101, 'core.welcome', 'Welcome to AlumniCommons',
  'Your notification center is ready. Important updates will stay easy to find.', '/content',
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
- TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00'),
+ TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
+ 'seed.notification.505', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-21 08:00:00+00'),
 (506, 3, NULL, 403, 101, 'core.directory.ready', 'Your member space is ready',
  'Browse member content or return here whenever there is something new.', '/content',
  'read', TIMESTAMPTZ '2026-08-20 08:00:00+00', 'delivered', TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00',
- TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00')
+ TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00',
+ 'seed.notification.506', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-20 08:00:00+00')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     site_id = EXCLUDED.site_id,
@@ -188,16 +245,23 @@ ON CONFLICT (id) DO UPDATE SET
     sent_at = EXCLUDED.sent_at,
     delivered_at = EXCLUDED.delivered_at,
     failed_at = NULL,
+    idempotency_key = EXCLUDED.idempotency_key,
+    request_hash = EXCLUDED.request_hash,
+    attempt_count = EXCLUDED.attempt_count,
+    last_attempt_at = EXCLUDED.last_attempt_at,
     created_at = EXCLUDED.created_at
 WHERE (notifications.network_id, notifications.site_id, notifications.channel_id,
        notifications.recipient_user_id, notifications.notification_type, notifications.title,
        notifications.body, notifications.action_url, notifications.delivery_status,
        notifications.sent_at, notifications.delivered_at, notifications.failed_at,
-       notifications.created_at)
+       notifications.idempotency_key, notifications.request_hash,
+       notifications.attempt_count, notifications.last_attempt_at, notifications.created_at)
     IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.channel_id,
        EXCLUDED.recipient_user_id, EXCLUDED.notification_type, EXCLUDED.title,
        EXCLUDED.body, EXCLUDED.action_url, EXCLUDED.delivery_status,
-       EXCLUDED.sent_at, EXCLUDED.delivered_at, NULL, EXCLUDED.created_at);
+       EXCLUDED.sent_at, EXCLUDED.delivered_at, NULL,
+       EXCLUDED.idempotency_key, EXCLUDED.request_hash,
+       EXCLUDED.attempt_count, EXCLUDED.last_attempt_at, EXCLUDED.created_at);
 
 INSERT INTO post
 	(id, network_id, site_id, post_type, locale, title, slug, body_markdown, status, published_at)
@@ -305,6 +369,21 @@ VALUES
 (4, 1, NULL, 'forms', 'module', 'enabled'),
 (5, 2, NULL, 'forms', 'module', 'enabled'),
 (6, 3, NULL, 'forms', 'module', 'enabled')
+ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
+    package_type = EXCLUDED.package_type,
+    status = EXCLUDED.status,
+    updated_at = NOW()
+WHERE (packages.package_type, packages.status)
+    IS DISTINCT FROM (EXCLUDED.package_type, EXCLUDED.status);
+
+-- User Membership is a Network module. Seed it enabled so the fixture covers
+-- plan eligibility, membership-controlled roles, and entitlement resolution.
+INSERT INTO packages
+    (id, network_id, site_id, package_key, package_type, status)
+VALUES
+(7, 1, NULL, 'memberships', 'module', 'enabled'),
+(8, 2, NULL, 'memberships', 'module', 'enabled'),
+(9, 3, NULL, 'memberships', 'module', 'enabled')
 ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,

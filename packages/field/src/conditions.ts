@@ -1,8 +1,9 @@
 import type {
+  ConditionGroup,
   ConditionOperator,
+  ConditionRule,
   FieldCondition,
   FieldConditionImpact,
-  FieldConditionRule,
   FieldValue,
   FieldValueMap,
   FieldSettingPath,
@@ -16,8 +17,8 @@ export function matchesCondition(
 }
 
 export function matchesConditionGroup(
-  match: 'all' | 'any',
-  rules: readonly FieldConditionRule[],
+  match: ConditionGroup['match'],
+  rules: readonly ConditionRule[],
   values: FieldValueMap,
 ): boolean {
   if (rules.length === 0) return false;
@@ -48,7 +49,7 @@ export function resolveConditionalSetting<T extends FieldValue>(
   return impact?.value ?? fallback;
 }
 
-export function matchesRule(rule: FieldConditionRule, actual: FieldValue | undefined): boolean {
+export function matchesRule(rule: ConditionRule, actual: FieldValue | undefined): boolean {
   const expected = rule.value;
   switch (rule.operator) {
     case 'is_empty': return isEmpty(actual);

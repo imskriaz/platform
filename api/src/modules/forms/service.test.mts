@@ -18,7 +18,7 @@ const tenant: TenantContext = {
   access_mode: 'public', origin: 'http://example.test', path_prefix: '/',
 };
 const actor: FormsActor = {
-  userId: '101', platformAdmin: false, networkAdmin: false, siteAdmin: true,
+  userId: '101', platformAdmin: false, networkAdmin: false, siteAdmin: false,
   networkMember: true,
 };
 const schema: FieldSchemaDefinition = {
@@ -79,14 +79,17 @@ function service(
 
 test('creates a draft with the minimal name and slug contract', async () => {
   let received: unknown;
+  let projectedSiteAdmin = false;
   const { instance, actions } = service(repository({
-    create: async (_tenant, _context, input) => {
+    create: async (_tenant, context, input) => {
       received = input;
+      projectedSiteAdmin = context.transactionContext.siteAdmin === true;
       return { ...form, status: 'draft' };
     },
   }));
   assert.equal((await instance.create(tenant, actor, { name: 'Example', slug: 'example' })).status, 'draft');
   assert.deepEqual(received, { name: 'Example', slug: 'example' });
+  assert.equal(projectedSiteAdmin, true);
   assert.deepEqual(actions, ['create']);
 });
 

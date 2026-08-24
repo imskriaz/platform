@@ -26,8 +26,12 @@ jobs:
       MIGRATION_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
       DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
       PLATFORM_URL: https://new.alumnicommons.com
+      MARKETPLACE_URL: https://market.alumnicommons.com
+      MARKETPLACE_HOST: 127.0.0.1
+      MARKETPLACE_PORT: 3010
       AUTH_OTP_PEPPER: ci-only-auth-token-pepper-with-at-least-32-characters
       ASSET_STORAGE_ROOT: /tmp/alumnicommons-assets
+      PACKAGE_STORAGE_ROOT: /tmp/alumnicommons-packages
       DEVELOPMENT_RESET_DATABASE: alumnicommons_platform
       DB_BIND_ADDRESS: 127.0.0.1
       DB_PORT: 5432
@@ -49,6 +53,7 @@ jobs:
       - name: Migration and seed smoke
         run: |
           pnpm --filter @alumnicommons/api db:reset
+          pnpm --filter @alumnicommons/marketplace db:migrate
           pnpm --filter @alumnicommons/api smoke:migrations
 
       - name: Complete OpenAPI parity

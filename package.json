@@ -7,6 +7,8 @@
     "start": "node tools/platform.mjs start",
     "platform": "node tools/platform.mjs",
     "dev": "node tools/platform.mjs dev",
+    "marketplace:start": "pnpm --filter @alumnicommons/marketplace start",
+    "marketplace:dev": "pnpm --filter @alumnicommons/marketplace dev",
     "build": "turbo build",
     "lint": "turbo lint",
     "check-types": "turbo check-types",

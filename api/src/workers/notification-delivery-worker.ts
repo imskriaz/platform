@@ -1,0 +1,128 @@
+import { existsSync, readFileSync, unlinkSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+import {
+  coreNotificationDrivers,
+  NotificationDeliveryRepository,
+  NotificationDeliveryService,
+} from '../core/channels/index.ts';
+import { loadCompiledPackageCatalog } from '../core/package-marketplace/installed-loader.ts';
+import { databasePool } from '../database/pool.ts';
+import {
+  removeOwnedNotificationWorkerHeartbeat,
+  writeNotificationWorkerHeartbeat,
+} from '../core/platform/notification-worker-health.ts';
+import {
+  notificationWorkerConfiguration,
+  runNotificationDeliveryWorker,
+} from './notification-delivery.ts';
+
+const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
+const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
+
+export async function runNotificationDeliveryWorkerProcess(
+  environment: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  const shutdownWatcher = setInterval(() => {
+    if (shutdownRequested(environment)) stop();
+  }, 250);
+  shutdownWatcher.unref();
+  let heartbeat: NodeJS.Timeout | undefined;
+  let heartbeatFailure: unknown;
+  let pool: ReturnType<typeof databasePool> | undefined;
+
+  try {
+    const catalog = await loadCompiledPackageCatalog();
+    const drivers = coreNotificationDrivers(
+      catalog.notificationDriverRegistrations(),
+      environment,
+    );
+    const delivery = new NotificationDeliveryService(
+      new NotificationDeliveryRepository(),
+      drivers,
+      environment,
+    );
+    const configuration = notificationWorkerConfiguration(environment);
+    pool = databasePool();
+    await pool.query('SELECT 1');
+    if (controller.signal.aborted) return;
+    writeNotificationWorkerHeartbeat(environment);
+    heartbeat = setInterval(() => {
+      try {
+        writeNotificationWorkerHeartbeat(environment);
+      } catch (error) {
+        heartbeatFailure = error;
+        stop();
+      }
+    }, configuration.heartbeatMs);
+    heartbeat.unref();
+    console.log(
+      `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
+    );
+    let nextMembershipMaintenanceAt = 0;
+    const processor = {
+      async processOutboxBatch(limit: number) {
+        const now = Date.now();
+        if (now >= nextMembershipMaintenanceAt) {
+          nextMembershipMaintenanceAt = now + MEMBERSHIP_MAINTENANCE_INTERVAL_MS;
+          const maintenance = await pool!.query<{ expired_count: number }>(
+            'SELECT expire_due_user_memberships($1::INTEGER) AS expired_count',
+            [MEMBERSHIP_EXPIRY_BATCH_SIZE],
+          );
+          if (Number(maintenance.rows[0]?.expired_count ?? 0) === MEMBERSHIP_EXPIRY_BATCH_SIZE) {
+            nextMembershipMaintenanceAt = 0;
+          }
+        }
+        return delivery.processOutboxBatch(limit);
+      },
+    };
+    await runNotificationDeliveryWorker(processor, {
+      signal: controller.signal,
+      configuration,
+    });
+    if (heartbeatFailure) throw heartbeatFailure;
+  } finally {
+    clearInterval(shutdownWatcher);
+    if (heartbeat) clearInterval(heartbeat);
+    process.removeListener('SIGINT', stop);
+    process.removeListener('SIGTERM', stop);
+    removeOwnedNotificationWorkerHeartbeat(environment);
+    removeOwnedShutdownRequest(environment);
+    if (pool) await pool.end();
+    console.log('Notification delivery worker stopped.');
+  }
+}
+
+function shutdownRequested(environment: NodeJS.ProcessEnv): boolean {
+  const shutdownPath = environment.NOTIFICATION_WORKER_SHUTDOWN_PATH;
+  const identity = environment.NOTIFICATION_WORKER_IDENTITY;
+  if (!shutdownPath || !identity || !existsSync(shutdownPath)) return false;
+  try {
+    return readFileSync(shutdownPath, 'utf8').trim() === identity;
+  } catch {
+    return false;
+  }
+}
+
+function removeOwnedShutdownRequest(environment: NodeJS.ProcessEnv): void {
+  const shutdownPath = environment.NOTIFICATION_WORKER_SHUTDOWN_PATH;
+  const identity = environment.NOTIFICATION_WORKER_IDENTITY;
+  if (!shutdownPath || !identity || !existsSync(shutdownPath)) return;
+  try {
+    if (readFileSync(shutdownPath, 'utf8').trim() === identity) unlinkSync(shutdownPath);
+  } catch {
+    // The launcher owns malformed or stale shutdown request cleanup.
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  runNotificationDeliveryWorkerProcess().catch((error: unknown) => {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`notification-worker: ${detail}`);
+    process.exitCode = 1;
+  });
+}

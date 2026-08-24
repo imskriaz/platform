@@ -2,16 +2,19 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import {
+  ApiError,
   type CreateNetworkInput,
   type CreateSiteInput,
   type PlatformNetwork,
   type PlatformSite,
+  type UpdateNetworkInput,
   type UpdateSiteInput,
   useCreatePlatformNetwork,
   useCreatePlatformSite,
   useDeletePlatformSite,
   usePlatformNetworks,
   usePlatformSites,
+  useUpdatePlatformNetwork,
   useUpdatePlatformSite,
 } from '@alumnicommons/api-client';
 import {
@@ -50,6 +53,7 @@ const initialNetworkInput: CreateNetworkInput = {
   phone: '',
   default_locale: 'en',
   default_timezone: 'UTC',
+  parent_network_id: null,
   root_site: initialSiteConfiguration,
 };
 
@@ -58,6 +62,31 @@ const initialSiteInput: CreateSiteInput = {
   network_id: '',
   status: 'active',
 };
+
+function updateInputFor(network: PlatformNetwork): UpdateNetworkInput {
+  return {
+    revision: network.revision,
+    name: network.name,
+    phone: network.phone,
+    status: network.status as UpdateNetworkInput['status'],
+    default_locale: network.default_locale,
+    default_timezone: network.default_timezone,
+    parent_network_id: network.parent_network_id,
+  };
+}
+
+function networkUpdateErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'revision_conflict') {
+    return 'This Network changed in another session. Close this dialog, review the latest values, and apply your changes again.';
+  }
+  if (error instanceof ApiError && error.code === 'network_reparent_blocked') {
+    return 'This parent cannot be changed while records depend on the current hierarchy. Move those dependent records first, then try again.';
+  }
+  if (error instanceof ApiError && error.code === 'network_hierarchy_conflict') {
+    return 'Choose an active Network outside this Network’s descendant branch.';
+  }
+  return 'We could not update this Network. Check the details and try again.';
+}
 
 function primarySiteAddress(value?: string): { domain: string; path: string } {
   if (!value) return { domain: '', path: '—' };
@@ -98,22 +127,29 @@ export function PlatformNetworksWorkspace() {
   const [search, setSearch] = useState('');
   const networks = usePlatformNetworks({ limit: pageSize, offset, search });
   const createNetwork = useCreatePlatformNetwork();
+  const updateNetwork = useUpdatePlatformNetwork();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingNetwork, setEditingNetwork] = useState<PlatformNetwork>();
+  const [editInput, setEditInput] = useState<UpdateNetworkInput>();
+  const [editParentName, setEditParentName] = useState('');
   const [bulkAction, setBulkAction] = useState('');
   const [selectedNetworkIds, setSelectedNetworkIds] = useState<string[]>([]);
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
   const [notice, setNotice] = useState('');
-  const createTriggerRef = useRef<HTMLButtonElement>(null);
+  const dialogTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('action') !== 'add') return;
+    setEditingNetwork(undefined);
+    setEditInput(undefined);
     setNetworkInput(initialNetworkInput);
     createNetwork.reset();
+    updateNetwork.reset();
     setIsCreateOpen(true);
     url.searchParams.delete('action');
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
-  }, [createNetwork]);
+  }, [createNetwork, updateNetwork]);
 
   const pageNetworkIds = networks.data?.items.map((network) => network.id) ?? [];
   const selectedOnPage = pageNetworkIds.filter((id) => selectedNetworkIds.includes(id));
@@ -134,9 +170,31 @@ export function PlatformNetworksWorkspace() {
 
   const closeCreateDialog = () => {
     if (createNetwork.isPending) return;
+    if (JSON.stringify(networkInput) !== JSON.stringify(initialNetworkInput)
+      && !window.confirm('Discard this new Network and its root Site settings?')) return;
     setIsCreateOpen(false);
     setNetworkInput(initialNetworkInput);
     createNetwork.reset();
+  };
+
+  const closeEditDialog = () => {
+    if (updateNetwork.isPending) return;
+    if (editingNetwork && editInput
+      && JSON.stringify(editInput) !== JSON.stringify(updateInputFor(editingNetwork))
+      && !window.confirm('Discard your unsaved Network changes?')) return;
+    setEditingNetwork(undefined);
+    setEditInput(undefined);
+    updateNetwork.reset();
+  };
+
+  const openEditDialog = (network: PlatformNetwork, trigger: HTMLButtonElement) => {
+    dialogTriggerRef.current = trigger;
+    setIsCreateOpen(false);
+    createNetwork.reset();
+    updateNetwork.reset();
+    setEditingNetwork(network);
+    setEditInput(updateInputFor(network));
+    setEditParentName(network.parent_network_name ?? '');
   };
 
   if (networks.error) {
@@ -198,13 +256,16 @@ export function PlatformNetworksWorkspace() {
       }
       action={
         <Button
-          ref={createTriggerRef}
+          ref={dialogTriggerRef}
           className="h-11 rounded-none border-[var(--teal-600)] text-[var(--teal-700)] hover:bg-[var(--accent-subtle)] hover:text-[var(--teal-700)] sm:h-8"
           size="sm"
           variant="outline"
           onClick={() => {
+            setEditingNetwork(undefined);
+            setEditInput(undefined);
             setNetworkInput(initialNetworkInput);
             createNetwork.reset();
+            updateNetwork.reset();
             setIsCreateOpen(true);
           }}
         >
@@ -224,7 +285,7 @@ export function PlatformNetworksWorkspace() {
           closeDisabled={createNetwork.isPending}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            createTriggerRef.current?.focus();
+            dialogTriggerRef.current?.focus();
           }}
         >
           <form
@@ -321,6 +382,13 @@ export function PlatformNetworksWorkspace() {
                   }
                 />
               </label>
+              <ParentNetworkPicker
+                disabled={createNetwork.isPending}
+                value={networkInput.parent_network_id}
+                onChange={(parent_network_id) =>
+                  setNetworkInput((current) => ({ ...current, parent_network_id }))
+                }
+              />
               <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">Root Site</h3>
                 <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
@@ -346,7 +414,7 @@ export function PlatformNetworksWorkspace() {
               <Button
                 className="h-11 sm:h-10"
                 disabled={createNetwork.isPending}
-                type="button"
+                type="submit"
                 variant="outline"
                 onClick={closeCreateDialog}
               >
@@ -362,6 +430,168 @@ export function PlatformNetworksWorkspace() {
             </DialogFooter>
           </form>
         </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(editingNetwork && editInput)}
+        onOpenChange={(open) => {
+          if (!open) closeEditDialog();
+        }}
+      >
+        {editingNetwork && editInput && (
+          <DialogContent
+            className="max-w-xl"
+            closeDisabled={updateNetwork.isPending}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              dialogTriggerRef.current?.focus();
+            }}
+          >
+            <form
+              aria-busy={updateNetwork.isPending}
+              className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
+              onSubmit={(event) => {
+                event.preventDefault();
+                updateNetwork.mutate(
+                  { networkId: editingNetwork.id, input: editInput },
+                  {
+                    onSuccess: () => {
+                      setNotice(`Network “${editInput.name}” updated.`);
+                      setEditingNetwork(undefined);
+                      setEditInput(undefined);
+                    },
+                  },
+                );
+              }}
+            >
+              <DialogHeader>
+                <DialogTitle>Edit network</DialogTitle>
+                <DialogDescription>
+                  Update this Network’s details and its place in the Network hierarchy.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogBody className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                  Network name
+                  <Input
+                    autoFocus
+                    className="h-11 sm:h-10"
+                    disabled={updateNetwork.isPending}
+                    maxLength={160}
+                    required
+                    value={editInput.name}
+                    onChange={(event) => setEditInput({ ...editInput, name: event.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                  Network phone number
+                  <Input
+                    autoComplete="tel"
+                    className="h-11 sm:h-10"
+                    disabled={updateNetwork.isPending}
+                    inputMode="tel"
+                    maxLength={16}
+                    placeholder="+8801234567890"
+                    type="tel"
+                    value={editInput.phone}
+                    onChange={(event) => setEditInput({ ...editInput, phone: event.target.value })}
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Network language
+                  <Input
+                    className="h-11 sm:h-10"
+                    disabled={updateNetwork.isPending}
+                    maxLength={20}
+                    required
+                    value={editInput.default_locale}
+                    onChange={(event) =>
+                      setEditInput({ ...editInput, default_locale: event.target.value })
+                    }
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Network timezone
+                  <Input
+                    className="h-11 sm:h-10"
+                    disabled={updateNetwork.isPending}
+                    maxLength={64}
+                    required
+                    value={editInput.default_timezone}
+                    onChange={(event) =>
+                      setEditInput({ ...editInput, default_timezone: event.target.value })
+                    }
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
+                  Status
+                  <select
+                    className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+                    disabled={updateNetwork.isPending}
+                    value={editInput.status}
+                    onChange={(event) =>
+                      setEditInput({
+                        ...editInput,
+                        status: event.target.value as UpdateNetworkInput['status'],
+                      })
+                    }
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </label>
+                <ParentNetworkPicker
+                  disabled={updateNetwork.isPending}
+                  excludeNetworkId={editingNetwork.id}
+                  selectedName={editingNetwork.parent_network_name}
+                  value={editInput.parent_network_id}
+                  onChange={(parent_network_id, parentName) => {
+                    setEditParentName(parentName);
+                    setEditInput({ ...editInput, parent_network_id });
+                  }}
+                />
+                {editInput.parent_network_id !== editingNetwork.parent_network_id && (
+                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 sm:col-span-2">
+                    <p className="font-semibold">Hierarchy change</p>
+                    <p className="mt-1">
+                      {editingNetwork.parent_network_name ?? 'Top-level'} → {editParentName || 'Top-level'}
+                    </p>
+                    <p className="mt-1 text-xs leading-5">
+                      Inherited roles, Profile fields, Member Types, packages, settings, and content will resolve from the new parent. The change is blocked when existing records depend on the current ancestry.
+                    </p>
+                  </div>
+                )}
+                {updateNetwork.error && (
+                  <p
+                    className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                    role="alert"
+                  >
+                    {networkUpdateErrorMessage(updateNetwork.error)}
+                  </p>
+                )}
+              </DialogBody>
+              <DialogFooter>
+                <Button
+                  className="h-11 sm:h-10"
+                  disabled={updateNetwork.isPending}
+                  type="button"
+                  variant="outline"
+                  onClick={closeEditDialog}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  className="h-11 sm:h-10"
+                  disabled={updateNetwork.isPending}
+                  type="submit"
+                >
+                  {updateNetwork.isPending ? 'Saving…' : 'Update network'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        )}
       </Dialog>
 
       {networks.isLoading ? (
@@ -427,18 +657,34 @@ export function PlatformNetworksWorkspace() {
                       <span className="block break-words font-semibold text-[var(--text-primary)]">
                         {network.name}
                       </span>
-                      <div className="flex min-h-5 items-center gap-x-1 text-xs sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                        {network.primary_url ? (
-                          <>
-                            <a
-                              href={network.primary_url}
-                              aria-label={`Visit ${network.name}`}
-                              className="text-[var(--teal-700)] hover:underline"
-                            >
-                              Visit
-                            </a>
-                          </>
-                        ) : null}
+                      <div className="flex min-h-5 flex-wrap items-center gap-x-1 text-xs">
+                        <span className="text-[var(--text-secondary)]">
+                          {network.parent_network_name
+                            ? `Parent: ${network.parent_network_name}`
+                            : 'Top-level Network'}
+                        </span>
+                        <span className="flex items-center gap-x-1 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                          <span aria-hidden="true">|</span>
+                          <button
+                            type="button"
+                            className="text-[var(--teal-700)] hover:underline"
+                            onClick={(event) => openEditDialog(network, event.currentTarget)}
+                          >
+                            Edit
+                          </button>
+                          {network.primary_url ? (
+                            <>
+                              <span aria-hidden="true">|</span>
+                              <a
+                                href={network.primary_url}
+                                aria-label={`Visit ${network.name}`}
+                                className="text-[var(--teal-700)] hover:underline"
+                              >
+                                Visit
+                              </a>
+                            </>
+                          ) : null}
+                        </span>
                       </div>
                     </td>
                     <td className="hidden break-words px-2 py-2 align-middle md:table-cell">
@@ -996,6 +1242,114 @@ export function PlatformSitesWorkspace() {
         />
       )}
     </AdminWorkspace>
+  );
+}
+
+function ParentNetworkPicker({
+  disabled,
+  excludeNetworkId,
+  selectedName,
+  value,
+  onChange,
+}: {
+  disabled: boolean;
+  excludeNetworkId?: string;
+  selectedName?: string | null;
+  value: string | null;
+  onChange: (networkId: string | null, networkName: string) => void;
+}) {
+  const searchId = useId();
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [selectedNetworkName, setSelectedNetworkName] = useState(selectedName ?? '');
+  const networks = usePlatformNetworks({ limit: 50, offset: 0, search, eligibleParentFor: excludeNetworkId });
+  const choices = networks.data?.items ?? [];
+  const selectedIsMissing = value !== null && !choices.some((network) => network.id === value);
+
+  return (
+    <div className="grid gap-2 text-sm font-semibold text-slate-700 sm:col-span-2">
+      <span>Parent Network</span>
+      <div className="flex gap-2" role="search">
+        <label className="sr-only" htmlFor={searchId}>
+          Search for a parent Network
+        </label>
+        <Input
+          id={searchId}
+          className="h-11 sm:h-10"
+          disabled={disabled}
+          maxLength={100}
+          placeholder="Search Networks"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              setSearch(searchInput.trim());
+            }
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => setSearch(searchInput.trim())}
+        >
+          Search
+        </Button>
+      </div>
+      <select
+        aria-label="Parent Network"
+        className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+        disabled={disabled || networks.isLoading || Boolean(networks.error)}
+        value={value ?? ''}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          setSelectedNetworkName(
+            choices.find((network) => network.id === nextValue)?.name ?? '',
+          );
+          onChange(nextValue || null, choices.find((network) => network.id === nextValue)?.name ?? '');
+        }}
+      >
+        <option value="">No parent (top-level)</option>
+        {selectedIsMissing && (
+          <option value={value ?? ''}>
+            {selectedNetworkName || 'Selected parent Network'}
+          </option>
+        )}
+        {choices.map((network) => (
+          <option key={network.id} value={network.id}>
+            {network.name}
+          </option>
+        ))}
+      </select>
+      <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
+        This places the Network in the hierarchy. Leave blank for a top-level Network.
+      </span>
+      {networks.isLoading && (
+        <span className="text-xs font-normal text-[var(--text-secondary)]" role="status">
+          Loading Networks…
+        </span>
+      )}
+      {networks.error && (
+        <span className="text-xs font-normal text-red-700" role="alert">
+          Networks unavailable.{' '}
+          <button type="button" className="underline" onClick={() => networks.refetch()}>
+            Try again
+          </button>
+        </span>
+      )}
+      {!networks.isLoading && !networks.error && search && choices.length === 0 && (
+        <span className="text-xs font-normal text-[var(--text-secondary)]">
+          No Networks match this search.
+        </span>
+      )}
+      {networks.data && networks.data.page.total > networks.data.page.limit && (
+        <span className="text-xs font-normal text-[var(--text-secondary)]">
+          Showing the first {networks.data.page.limit} matches. Refine the search to find another
+          Network.
+        </span>
+      )}
+    </div>
   );
 }
 

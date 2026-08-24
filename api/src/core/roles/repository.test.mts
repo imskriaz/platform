@@ -69,4 +69,6 @@ test('maps assignment, effective definition, and sparse override rows in one tra
     capabilityKey: 'core.posts', action: 'publish', effect: true,
   }]);
   assert.deepEqual(calls.at(-1)?.values[0], ['custom.member', 'user', 'guest']);
+  assert.match(calls[1]?.text ?? '', /network_ancestor_chain/u);
+  assert.match(calls[2]?.text ?? '', /ancestor\.depth/u);
 });

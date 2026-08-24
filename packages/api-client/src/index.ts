@@ -11,6 +11,7 @@ type Schemas = components['schemas'];
 
 export type ApiOperationId = keyof operations;
 export type ApiInfo = Schemas['ApiInfo'];
+export type AuthMethods = Schemas['AuthMethods'];
 export type AuthUser = Schemas['AuthUser'];
 export type AuthSession = Schemas['AuthSession'];
 export type OtpRequestInput = Schemas['OtpRequest'];
@@ -117,6 +118,14 @@ export type AdminEnvironment = Schemas['AdminEnvironment'];
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type NetworkSettings = Schemas['NetworkSettings'];
 export type UpdateNetworkSettingsInput = Schemas['UpdateNetworkSettings'];
+export type ChannelConfiguration = Schemas['ChannelConfiguration'];
+export type ReplaceChannelConfigurationInput = Schemas['ReplaceChannelConfiguration'];
+export type NotificationTransport = ChannelConfiguration['channel_type'];
+export type ManagedChannelConnectionProvider = Schemas['ManagedChannelConnectionProvider'];
+export type ManagedChannelConnectionState = Schemas['ManagedChannelConnectionState'];
+export type ManagedChannelConnectionArtifact = Schemas['ManagedChannelConnectionArtifact'];
+export type ManagedChannelDisconnectResult = Schemas['ManagedChannelDisconnectResult'];
+export type StartManagedChannelConnectionInput = Schemas['StartManagedChannelConnection'];
 export type SiteSettings = Schemas['SiteSettings'];
 export type UpdateSiteSettingsInput = Schemas['UpdateSiteSettings'];
 export type SitePermalinkSettings = Schemas['SitePermalinkSettings'];
@@ -145,6 +154,7 @@ export type MemberSlugResult = Schemas['MemberSlugResult'];
 export type AssignUserRoleInput = Schemas['AssignUserRole'];
 export type PlatformUserRoleOptionsQuery = NonNullable<operations['listPlatformUserRoleOptions']['parameters']['query']>;
 export type CreateNetworkInput = Schemas['CreateNetwork'];
+export type UpdateNetworkInput = Schemas['UpdateNetwork'];
 export type SiteConfigurationInput = Schemas['SiteConfiguration'];
 export type CreateSiteInput = Schemas['CreateSite'];
 export type CreateNetworkSiteInput = Schemas['CreateNetworkSite'];
@@ -160,6 +170,33 @@ export type DatabaseTableData = Schemas['DatabaseTableData'];
 export type DatabaseQueryResult = Schemas['DatabaseQueryResult'];
 export type PlatformDatabaseReport = Schemas['PlatformDatabaseReport'];
 export type DatabaseQueryInput = Schemas['DatabaseQueryInput'];
+export type MembershipEntitlement = Schemas['MembershipEntitlement'];
+export type MembershipConditionGroup = Schemas['MembershipConditionGroup'];
+export type MemberTypeDefinition = Schemas['MemberTypeDefinition'];
+export type EffectiveMemberType = Schemas['EffectiveMemberType'];
+export type SaveMemberTypeInput = Schemas['SaveMemberTypeInput'];
+export type AssignMemberTypeInput = Schemas['AssignMemberTypeInput'];
+export type NetworkPlan = Schemas['NetworkPlan'];
+export type SaveNetworkPlanInput = Schemas['SaveNetworkPlanInput'];
+export type NetworkSubscription = Schemas['NetworkSubscription'];
+export type NetworkSubscriptionSummary = Schemas['NetworkSubscriptionSummary'];
+export type NetworkSubscriptionPage = Schemas['NetworkSubscriptionPage'];
+export type NetworkSubscriptionCommandInput = Schemas['NetworkSubscriptionCommandInput'];
+export type UserMembershipPlan = Schemas['UserMembershipPlan'];
+export type UserMembershipPlanPage = Schemas['UserMembershipPlanPage'];
+export type UserMembershipPlanOptions = Schemas['UserMembershipPlanOptions'];
+export type MembershipRoleOption = Schemas['MembershipRoleOption'];
+export type MembershipEligibilityField = Schemas['MembershipEligibilityField'];
+export type SaveUserMembershipPlanInput = Schemas['SaveUserMembershipPlanInput'];
+export type UserMembership = Schemas['UserMembership'];
+export type UserMembershipSummary = Schemas['UserMembershipSummary'];
+export type UserMembershipPage = Schemas['UserMembershipPage'];
+export type StartUserMembershipInput = Schemas['StartUserMembershipInput'];
+export type EndUserMembershipInput = Schemas['EndUserMembershipInput'];
+export type MarketplacePackage = Schemas['MarketplacePackage'];
+export type MarketplacePage = Schemas['MarketplacePage'];
+export type MarketplaceInstallation = Schemas['MarketplaceInstallation'];
+export type MarketplaceListQuery = NonNullable<operations['searchPackageMarketplace']['parameters']['query']>;
 
 export type ApiClientOptions = {
   baseUrl: string;
@@ -274,9 +311,19 @@ const browserApi = new ApiClient({
   sitePath: () => (typeof window === 'undefined' ? undefined : window.location.pathname),
 });
 
+/**
+ * Shared browser transport for feature modules that need a small, typed API
+ * adapter but must retain the canonical timeout, Site-path, credentials, and
+ * error behavior.
+ */
+export function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  return browserApi.request<T>(path, options);
+}
+
 export const queryKeys = {
   info: ['api', 'info'] as const,
   session: ['api', 'auth', 'session'] as const,
+  authMethods: ['api', 'auth', 'methods'] as const,
   users: ['api', 'users'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
@@ -345,6 +392,10 @@ export const queryKeys = {
     ] as const,
   dashboard: ['api', 'admin', 'dashboard'] as const,
   networkSettings: ['api', 'admin', 'network', 'settings'] as const,
+  platformChannels: ['api', 'admin', 'platform', 'channels'] as const,
+  networkChannels: ['api', 'admin', 'network', 'channels'] as const,
+  managedChannelConnection: (area: 'platform' | 'network', channelId: string, providerKey: string) =>
+    ['api', 'admin', area, 'channels', channelId, 'connections', providerKey] as const,
   siteSettings: ['api', 'admin', 'site', 'settings'] as const,
   sitePermalinkSettings: ['api', 'admin', 'site', 'settings', 'permalinks'] as const,
   platformProfileFields: ['api', 'admin', 'platform', 'profile-fields'] as const,
@@ -361,6 +412,17 @@ export const queryKeys = {
   database: ['api', 'admin', 'database'] as const,
   databaseTable: (table: string, limit: number, offset: number) =>
     ['api', 'admin', 'database', table, limit, offset] as const,
+  platformMemberTypes: ['api', 'admin', 'platform', 'member-types'] as const,
+  networkMemberTypes: ['api', 'admin', 'network', 'member-types'] as const,
+  platformNetworkPlans: ['api', 'admin', 'platform', 'network-plans'] as const,
+  platformNetworkSubscription: (networkId: string) =>
+    ['api', 'admin', 'platform', 'networks', networkId, 'subscription'] as const,
+  networkSubscription: ['api', 'admin', 'network', 'subscription'] as const,
+  networkUserMembershipPlans: ['api', 'admin', 'network', 'user-membership-plans'] as const,
+  packageMarketplace: ['api', 'admin', 'platform', 'packages', 'marketplace'] as const,
+  packageMarketplaceList: (query: MarketplaceListQuery) => [
+    'api', 'admin', 'platform', 'packages', 'marketplace', query.type ?? '', query.search ?? '', query.limit ?? 20, query.offset ?? 0,
+  ] as const,
 };
 
 export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, ApiError>, 'queryKey' | 'queryFn'>) {
@@ -378,6 +440,17 @@ export function useAuthSession(
     queryKey: queryKeys.session,
     queryFn: () => browserApi.request<AuthSession>('/api/v1/auth/session'),
     retry: false,
+    ...options,
+  });
+}
+
+export function useAuthMethods(
+  options?: Omit<UseQueryOptions<AuthMethods, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.authMethods,
+    queryFn: () => browserApi.request<AuthMethods>('/api/v1/auth/methods'),
+    staleTime: 30_000,
     ...options,
   });
 }
@@ -1389,6 +1462,186 @@ export function useUpdateNetworkSettings(
   });
 }
 
+export function usePlatformChannels(
+  options?: Omit<UseQueryOptions<ChannelConfiguration[], ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.platformChannels,
+    queryFn: () => browserApi.request<ChannelConfiguration[]>('/api/v1/admin/platform/channels'),
+    ...options,
+  });
+}
+
+export function useNetworkChannels(
+  options?: Omit<UseQueryOptions<ChannelConfiguration[], ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.networkChannels,
+    queryFn: () => browserApi.request<ChannelConfiguration[]>('/api/v1/admin/network/channels'),
+    ...options,
+  });
+}
+
+type UpdateChannelVariables = {
+  channelType: NotificationTransport;
+  input: ReplaceChannelConfigurationInput;
+};
+
+export function useUpdatePlatformChannel(
+  options?: UseMutationOptions<ChannelConfiguration, ApiError, UpdateChannelVariables>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ channelType, input }) => browserApi.request<ChannelConfiguration>(
+      `/api/v1/admin/platform/channels/${encodeURIComponent(channelType)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData<ChannelConfiguration[]>(queryKeys.platformChannels, (current) => (
+        replaceChannelInList(current, data)
+      ));
+      queryClient.invalidateQueries({ queryKey: queryKeys.networkChannels });
+      queryClient.invalidateQueries({ queryKey: queryKeys.authMethods });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useUpdateNetworkChannel(
+  options?: UseMutationOptions<ChannelConfiguration, ApiError, UpdateChannelVariables>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ channelType, input }) => browserApi.request<ChannelConfiguration>(
+      `/api/v1/admin/network/channels/${encodeURIComponent(channelType)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData<ChannelConfiguration[]>(queryKeys.networkChannels, (current) => (
+        replaceChannelInList(current, data)
+      ));
+      queryClient.invalidateQueries({ queryKey: queryKeys.authMethods });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteNetworkChannel(
+  options?: UseMutationOptions<ChannelConfiguration, ApiError, {
+    channelType: NotificationTransport;
+    revision: string;
+  }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ channelType, revision }) => browserApi.request<ChannelConfiguration>(
+      `/api/v1/admin/network/channels/${encodeURIComponent(channelType)}?revision=${encodeURIComponent(revision)}`,
+      { method: 'DELETE' },
+    ),
+    ...options,
+    onSuccess: (data, ...arguments_) => {
+      queryClient.setQueryData<ChannelConfiguration[]>(queryKeys.networkChannels, (current) => (
+        replaceChannelInList(current, data)
+      ));
+      queryClient.invalidateQueries({ queryKey: queryKeys.authMethods });
+      options?.onSuccess?.(data, ...arguments_);
+    },
+  });
+}
+
+type ManagedChannelConnectionIdentity = {
+  channelId: string;
+  providerKey: string;
+};
+
+function managedChannelConnectionPath(
+  area: 'platform' | 'network',
+  identity: ManagedChannelConnectionIdentity,
+): string {
+  return `/api/v1/admin/${area}/channels/${encodeURIComponent(identity.channelId)}/connections/${encodeURIComponent(identity.providerKey)}`;
+}
+
+export function useManagedChannelConnection(
+  area: 'platform' | 'network',
+  identity: ManagedChannelConnectionIdentity,
+  options?: Omit<UseQueryOptions<ManagedChannelConnectionState, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.managedChannelConnection(area, identity.channelId, identity.providerKey),
+    queryFn: () => browserApi.request<ManagedChannelConnectionState>(
+      managedChannelConnectionPath(area, identity),
+    ),
+    retry: false,
+    ...options,
+  });
+}
+
+type StartManagedChannelConnectionVariables = ManagedChannelConnectionIdentity & {
+  input: StartManagedChannelConnectionInput;
+};
+
+export function useStartManagedChannelConnection(
+  area: 'platform' | 'network',
+  options?: UseMutationOptions<ManagedChannelConnectionArtifact, ApiError, StartManagedChannelConnectionVariables>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ channelId, providerKey, input }) => browserApi.request<ManagedChannelConnectionArtifact>(
+      managedChannelConnectionPath(area, { channelId, providerKey }),
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.managedChannelConnection(area, variables.channelId, variables.providerKey),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformChannels });
+      queryClient.invalidateQueries({ queryKey: queryKeys.networkChannels });
+      queryClient.invalidateQueries({ queryKey: queryKeys.authMethods });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+type DisconnectManagedChannelConnectionVariables = ManagedChannelConnectionIdentity & {
+  revision: string;
+};
+
+export function useDisconnectManagedChannelConnection(
+  area: 'platform' | 'network',
+  options?: UseMutationOptions<ManagedChannelDisconnectResult, ApiError, DisconnectManagedChannelConnectionVariables>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ channelId, providerKey, revision }) => browserApi.request<ManagedChannelDisconnectResult>(
+      `${managedChannelConnectionPath(area, { channelId, providerKey })}?revision=${encodeURIComponent(revision)}`,
+      { method: 'DELETE' },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(
+        queryKeys.managedChannelConnection(area, variables.channelId, variables.providerKey),
+        data,
+      );
+      queryClient.invalidateQueries({ queryKey: queryKeys.platformChannels });
+      queryClient.invalidateQueries({ queryKey: queryKeys.networkChannels });
+      queryClient.invalidateQueries({ queryKey: queryKeys.authMethods });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+function replaceChannelInList(
+  current: ChannelConfiguration[] | undefined,
+  saved: ChannelConfiguration,
+): ChannelConfiguration[] | undefined {
+  return current?.map((channel) => (
+    channel.channel_type === saved.channel_type ? saved : channel
+  ));
+}
+
 export function useUpdateSiteSettings(
   options?: UseMutationOptions<SiteSettings, ApiError, UpdateSiteSettingsInput>,
 ) {
@@ -1410,15 +1663,16 @@ export function useUpdateSiteSettings(
 }
 
 export function usePlatformNetworks(
-  page: { limit: number; offset: number; search?: string } = { limit: 100, offset: 0 },
+  page: { limit: number; offset: number; search?: string; eligibleParentFor?: string } = { limit: 100, offset: 0 },
   options?: Omit<UseQueryOptions<PlatformNetworkPage, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
   const search = page.search?.trim() ?? '';
+  const eligibleParentFor = page.eligibleParentFor?.trim() ?? '';
   return useQuery({
-    queryKey: [...queryKeys.networks, page.limit, page.offset, search],
+    queryKey: [...queryKeys.networks, page.limit, page.offset, search, eligibleParentFor],
     queryFn: () =>
       browserApi.request<PlatformNetworkPage>(
-        `/api/v1/admin/platform/networks?limit=${page.limit}&offset=${page.offset}&search=${encodeURIComponent(search)}`,
+        `/api/v1/admin/platform/networks?limit=${page.limit}&offset=${page.offset}&search=${encodeURIComponent(search)}${eligibleParentFor ? `&eligible_parent_for=${encodeURIComponent(eligibleParentFor)}` : ''}`,
       ),
     ...options,
   });
@@ -1687,6 +1941,18 @@ export function useCreatePlatformNetwork() {
   });
 }
 
+export function useUpdatePlatformNetwork() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ networkId, input }: { networkId: string; input: UpdateNetworkInput }) =>
+      browserApi.request<Schemas['Resource']>(`/api/v1/admin/platform/networks/${encodeURIComponent(networkId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: invalidatePlatform(queryClient),
+  });
+}
+
 export function useCreatePlatformSite() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -1800,4 +2066,35 @@ export function useExecutePlatformDatabaseQuery() {
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.database }),
   });
+}
+
+export function usePackageMarketplace(query: MarketplaceListQuery = {}, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.packageMarketplaceList(query),
+    queryFn: () => browserApi.request<MarketplacePage>(`/api/v1/admin/platform/packages/marketplace?${marketplaceSearch(query)}`),
+    enabled,
+  });
+}
+
+export function useInstallPackageMarketplaceRelease() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ slug, releaseId }: { slug: string; releaseId: string }) => browserApi.request<MarketplaceInstallation>(
+      `/api/v1/admin/platform/packages/marketplace/${encodeURIComponent(slug)}/install`,
+      { method: 'PUT', body: JSON.stringify({ release_id: releaseId }) },
+    ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.packageMarketplace });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPackages });
+    },
+  });
+}
+
+function marketplaceSearch(query: MarketplaceListQuery): string {
+  const parameters = new URLSearchParams();
+  if (query.type) parameters.set('type', query.type);
+  if (query.search) parameters.set('search', query.search);
+  if (query.limit !== undefined) parameters.set('limit', String(query.limit));
+  if (query.offset !== undefined) parameters.set('offset', String(query.offset));
+  return parameters.toString();
 }

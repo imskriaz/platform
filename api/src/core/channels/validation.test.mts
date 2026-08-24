@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { InvalidNotificationError } from './errors.ts';
+import { normalizeNotification } from './validation.ts';
+
+test('normalizes mail addresses and hashes the complete immutable request', () => {
+  const result = normalizeNotification({
+    type: 'mail', recipient: ' Member@Example.COM ', recipientUserId: '7',
+    notificationType: 'core.test.message', subject: ' Subject ', body: 'Body',
+    visibility: 'inbox', actionPath: '/content', idempotencyKey: 'message.7',
+  });
+  assert.equal(result.recipient, 'Member@example.com');
+  assert.equal(result.subject, 'Subject');
+  assert.match(result.requestHash, /^[0-9a-f]{64}$/u);
+});
+
+test('rejects ambiguous phones, unsafe action paths, and inbox delivery without a user', () => {
+  assert.throws(() => normalizeNotification({
+    type: 'sms', recipient: '01700000000', notificationType: 'core.test.sms',
+    body: 'Body', idempotencyKey: 'sms.1',
+  }), InvalidNotificationError);
+  assert.throws(() => normalizeNotification({
+    type: 'whatsapp', recipient: '+8801700000000', notificationType: 'core.test.whatsapp',
+    body: 'Body', actionPath: '//example.com', idempotencyKey: 'whatsapp.1',
+  }), InvalidNotificationError);
+  assert.throws(() => normalizeNotification({
+    type: 'mail', recipient: 'member@example.com', notificationType: 'core.test.mail',
+    subject: 'Subject', body: 'Body', visibility: 'inbox', idempotencyKey: 'mail.1',
+  }), InvalidNotificationError);
+});
+
+test('keeps sensitive delivery content in memory and persists only a fixed redaction', () => {
+  const sensitiveInput = {
+    type: 'sms', recipient: '+8801700000000', recipientUserId: '7',
+    notificationType: 'core.auth.login-otp', body: 'Your code is 123456.',
+    sensitive: true, idempotencyKey: 'otp.keyed-hash',
+  } as const;
+  const result = normalizeNotification(sensitiveInput, Buffer.alloc(32, 9));
+  assert.equal(result.deliveryBody, 'Your code is 123456.');
+  assert.equal(result.body, 'Sensitive notification content was redacted.');
+  assert.doesNotMatch(JSON.stringify({ ...result, deliveryBody: undefined }), /123456/u);
+  assert.notEqual(
+    result.requestHash,
+    normalizeNotification({ ...sensitiveInput, body: 'Your code is 654321.' }, Buffer.alloc(32, 9)).requestHash,
+  );
+  assert.throws(() => normalizeNotification(sensitiveInput), /hashing is unavailable/u);
+});

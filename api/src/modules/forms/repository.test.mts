@@ -142,6 +142,39 @@ test('returns an exact replay without inserting or emitting a second durable wri
   assert.equal(insertCount, 0);
 });
 
+test('treats equivalent JSON object key order as the same idempotent replay', async () => {
+  const stored = {
+    ...storedAnswer('member@example.test'),
+    field_key: 'preferences',
+    field_id: '12',
+    value_kind: 'json' as const,
+    value_text: null,
+    value_json: { locale: 'en', notifications: { email: true, sms: false } },
+  };
+  const answerWithDifferentOrder: NormalizedFormAnswer = {
+    fieldId: '12', fieldKey: 'preferences', valueKind: 'json', valueText: null,
+    valueInteger: null, valueDecimal: null, valueBoolean: null,
+    valueTimestamp: null,
+    valueJson: { notifications: { sms: false, email: true }, locale: 'en' },
+  };
+  let insertCount = 0;
+  const client = clientWith(async (sql) => {
+    if (sql.includes('JOIN fields AS field')) return rows([stored]);
+    if (sql.includes('FROM form')) return rows([formRow]);
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    if (sql.includes('INSERT INTO form_data')) { insertCount += 1; return rows([{ submitted_at: timestamp }]); }
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  const published = await repository.getPublished(tenant, context, 'example');
+  const receipt = await repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440001',
+    published.revision, async () => undefined, async () => [answerWithDifferentOrder],
+  );
+  assert.equal(receipt.replayed, true);
+  assert.equal(insertCount, 0);
+});
+
 test('rejects a different payload using the same idempotency key', async () => {
   const client = clientWith(async (sql) => {
     if (sql.includes('JOIN fields AS field')) return rows([storedAnswer('different@example.test')]);

@@ -97,6 +97,96 @@ test('custom roles inherit only their stored base-role lineage', async () => {
   );
 });
 
+test('nearest Network definition and capability override win across a hierarchy', async () => {
+  const [service, store] = testService();
+  store.assigned = 'custom.member';
+  store.definitionRows.push(
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.member',
+      state: 'defined',
+      baseRoleKey: 'guest',
+      default: false,
+    },
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.member',
+      state: 'defined',
+      baseRoleKey: 'user',
+      default: false,
+    },
+  );
+  store.overrideRows.push(
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.member',
+      capabilityKey: 'core.directory',
+      action: 'view',
+      effect: false,
+    },
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.member',
+      capabilityKey: 'core.directory',
+      action: 'view',
+      effect: true,
+    },
+  );
+
+  assert.equal(await service.allowed(
+    { userId: '42', networkId: '8' },
+    { scopeType: 'network', networkId: '8' },
+    'core.directory',
+    'view',
+  ), true);
+});
+
+test('the nearest declared default replaces Platform and ancestor defaults without an invariant failure', async () => {
+  const [service, store] = testService();
+  store.definitionRows.push(
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.root-default', state: 'defined', baseRoleKey: 'guest', default: true,
+    },
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.child-default', state: 'defined', baseRoleKey: 'guest', default: true,
+    },
+    {
+      scope: { scopeType: 'site', networkId: '8', siteId: '9' },
+      roleKey: 'custom.site-default', state: 'defined', baseRoleKey: 'guest', default: true,
+    },
+  );
+  store.overrideRows.push(
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'user', capabilityKey: 'core.directory', action: 'view', effect: false,
+    },
+    {
+      scope: { scopeType: 'network', networkId: '8' },
+      roleKey: 'custom.child-default', capabilityKey: 'core.directory', action: 'view', effect: true,
+    },
+    {
+      scope: { scopeType: 'site', networkId: '8', siteId: '9' },
+      roleKey: 'custom.site-default', capabilityKey: 'core.directory', action: 'view', effect: true,
+    },
+  );
+
+  assert.equal(await service.allowed(
+    { userId: '42', networkId: '8' },
+    { scopeType: 'network', networkId: '8' },
+    'core.directory',
+    'view',
+  ), true);
+
+  assert.equal(await service.allowed(
+    { userId: '42', networkId: '8' },
+    { scopeType: 'site', networkId: '8', siteId: '9' },
+    'core.directory',
+    'view',
+  ), true);
+});
+
 test('a direct deny cannot remove access inherited from a lower protected role', async () => {
   const registry = new RoleCapabilityRegistry([{
     owner: 'public-content',

@@ -82,6 +82,7 @@ const coreEditorSchemas: Readonly<Record<string, BlockEditorSchema>> = Object.fr
   image: editorSchema([
     createFieldDefinition({ key: 'src', label: 'Image URL', field_type: 'url' }),
     createFieldDefinition({ key: 'alt', label: 'Alternative text', field_type: 'text' }),
+    createFieldDefinition({ key: 'decorative', label: 'Decorative image', field_type: 'toggle' }),
   ]),
   button: editorSchema([
     createFieldDefinition({ key: 'text', label: 'Button label', field_type: 'text' }),

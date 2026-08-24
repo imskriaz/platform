@@ -1,0 +1,128 @@
+import type { PoolClient } from 'pg';
+import type {
+  ConfiguredChannel,
+  DriverMessage,
+  NotificationTransport,
+} from '@alumnicommons/notification-contracts';
+import type { TenantContext } from '../tenancy/resolver.ts';
+
+export const CORE_NOTIFICATION_TRANSPORTS = ['mail', 'sms', 'whatsapp'] as const;
+export type CoreNotificationTransport = typeof CORE_NOTIFICATION_TRANSPORTS[number];
+export const BUILTIN_NOTIFICATION_TRANSPORTS = [...CORE_NOTIFICATION_TRANSPORTS, 'push', 'in_app'] as const;
+
+export type SendNotificationInput = {
+  type: NotificationTransport;
+  recipient: string;
+  recipientUserId?: string;
+  notificationType: string;
+  subject?: string;
+  body: string;
+  actionPath?: string;
+  visibility?: 'inbox' | 'delivery_only';
+  sensitive?: boolean;
+  deliveryMode?: 'sync' | 'queued';
+  expiresAt?: Date;
+  supersedePending?: boolean;
+  idempotencyKey: string;
+};
+
+export type SendNotificationResult = {
+  notificationId: string;
+  status: 'sent' | 'failed' | 'in_progress';
+  providerMessageId?: string;
+  deduplicated: boolean;
+};
+
+export type MailInput = Omit<SendNotificationInput, 'type' | 'subject'> & {
+  subject: string;
+};
+export type SmsInput = Omit<SendNotificationInput, 'type' | 'subject'>;
+export type WhatsAppInput = Omit<SendNotificationInput, 'type' | 'subject'>;
+
+export type NormalizedNotification = {
+  type: NotificationTransport;
+  recipient: string;
+  recipientUserId?: string;
+  notificationType: string;
+  subject: string;
+  body: string;
+  deliveryBody: string;
+  actionPath?: string;
+  visibility: 'inbox' | 'delivery_only';
+  sensitive: boolean;
+  deliveryMode: 'sync' | 'queued';
+  expiresAt?: string;
+  supersedePending: boolean;
+  idempotencyKey: string;
+  requestHash: string;
+};
+
+export type DeliveryRecord = {
+  id: string;
+  requestHash: string;
+  status: 'pending' | 'sending' | 'sent' | 'delivered' | 'failed';
+  providerMessageId?: string;
+  claimed: boolean;
+  created: boolean;
+  claim?: DeliveryClaim;
+};
+
+export type DeliveryClaim = {
+  id: string;
+  networkId: string;
+  siteId: string;
+  channelId: string;
+  requestHash: string;
+  idempotencyKey: string;
+  attemptCount: number;
+  leaseToken: string;
+  encryptedPayload: string;
+};
+
+export type DeliveryChannelSnapshot = ConfiguredChannel & {
+  // Newly reserved deliveries always persist this revision. Optionality lets
+  // the vault decode an older envelope so the repository can fail it closed.
+  revision?: string;
+};
+
+export type DeliveryPayload = {
+  channel: DeliveryChannelSnapshot;
+  message: Omit<DriverMessage, 'idempotencyKey'>;
+};
+
+export type OutboxBatchResult = {
+  processed: number;
+  sent: number;
+  terminalFailures: number;
+  retryableFailures: number;
+};
+
+export interface NotificationDeliveryRepositoryContract {
+  resolveChannel(networkId: string, type: NotificationTransport): Promise<ConfiguredChannel | undefined>;
+  reserve(
+    tenant: TenantContext,
+    notification: NormalizedNotification,
+    claimImmediately: boolean,
+  ): Promise<DeliveryRecord>;
+  discoverDueNetworks(limit: number, afterNetworkId?: string): Promise<string[]>;
+  discoverCleanupNetworks(limit: number, afterNetworkId?: string): Promise<string[]>;
+  claimDue(networkId: string, limit: number): Promise<DeliveryClaim[]>;
+  markSent(
+    claim: DeliveryClaim,
+    providerMessageId?: string,
+  ): Promise<void>;
+  scheduleRetry(claim: DeliveryClaim, nextAttemptAt: Date): Promise<'pending' | 'failed'>;
+  markFailed(claim: DeliveryClaim): Promise<void>;
+  cleanupTerminal(networkId: string, limit: number): Promise<number>;
+}
+
+export type NotificationDeliveryTransactionRunner = <T>(
+  networkId: string,
+  operation: (client: PoolClient) => Promise<T>,
+) => Promise<T>;
+
+export interface NotificationDeliveryContract {
+  sendNotification(tenant: TenantContext, input: SendNotificationInput): Promise<SendNotificationResult>;
+  available(tenant: TenantContext, type: NotificationTransport, sensitive?: boolean): Promise<boolean>;
+  processOutboxBatch(limit: number): Promise<OutboxBatchResult>;
+}

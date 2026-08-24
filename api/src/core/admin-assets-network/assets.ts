@@ -22,6 +22,7 @@ import type {
 
 const MAXIMUM_PAGE_SIZE = 100;
 const MAXIMUM_SEARCH_LENGTH = 120;
+const OBJECT_REMOVAL_TIMEOUT_MS = 5_000;
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 
 export class AssetNotFoundError extends Error {}
@@ -41,7 +42,7 @@ export function contentDisposition(asset: Pick<AssetMetadata, 'file_name' | 'kin
 type AssetRow = {
   id: string; object_key: string; file_name: string; mime_type: string;
   size_bytes: number; checksum_sha256: string; alt_text: string; status: 'active' | 'deleted';
-  created_at: Date; updated_at: Date;
+  purge_started_at: Date | null; created_at: Date; updated_at: Date;
 };
 type CountRow = { total: string };
 
@@ -54,7 +55,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
       AND ($5='' OR LOWER(file_name) LIKE LOWER($5) || '%' ESCAPE E'\\\\')`;
     const count = await client.query<CountRow>(`SELECT COUNT(*)::TEXT AS total FROM assets WHERE ${where}`, args);
     const rows = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
-      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
       FROM assets WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT $6 OFFSET $7`,
     [...args, input.limit, input.offset]);
     return {
@@ -65,7 +66,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
 
   async active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined> {
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
-      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
       FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='active'`,
     [assetId, tenant.network_id, tenant.site_id]);
     const row = result.rows[0];
@@ -81,7 +82,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
       (network_id, site_id, uploaded_by_user_id, object_key, file_name, mime_type, size_bytes, checksum_sha256, alt_text)
       VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6, $7, $8, NULLIF($9, ''))
       RETURNING id::TEXT AS id, object_key, file_name, mime_type, size_bytes, checksum_sha256,
-        COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at`,
+        COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at`,
     [tenant.network_id, tenant.site_id, actor.userId, metadata.object_key, input.file_name, metadata.mime_type,
       metadata.size_bytes, metadata.checksum_sha256, input.alt_text]);
     const row = result.rows[0];
@@ -92,6 +93,7 @@ export class AdminAssetRepository implements AssetMutationRepository {
   async updateMetadata(client: PoolClient, tenant: TenantContext, assetId: string, input: AssetMetadataInput): Promise<AssetMetadata> {
     const current = await this.readMetadata(client, tenant, assetId, true);
     if (!current) throw new AssetNotFoundError('Asset was not found.');
+    if (current.purge_started_at !== null) throw new AssetStateConflictError('Asset deletion is already in progress.');
     if (current.revision !== input.revision) throw new AssetRevisionConflictError('Asset revision is stale.');
     const result = await client.query(`UPDATE assets SET file_name=$4, alt_text=NULLIF($5, ''), updated_at=NOW()
       WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status IN ('active','deleted')`,
@@ -105,13 +107,14 @@ export class AdminAssetRepository implements AssetMutationRepository {
   async changeState(client: PoolClient, tenant: TenantContext, input: AssetStateInput, validate: (items: AssetMetadata[]) => Promise<void>): Promise<{ updated: number }> {
     const ids = input.items.map((item) => item.id);
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
-      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
       FROM assets WHERE id=ANY($1::BIGINT[]) AND network_id=$2::BIGINT AND site_id=$3::BIGINT ORDER BY id FOR UPDATE`,
     [ids, tenant.network_id, tenant.site_id]);
     if (result.rows.length !== input.items.length) throw new AssetNotFoundError('Asset was not found.');
     const items = result.rows.map((row) => ({ ...assetFromRow(row), object_key: row.object_key }));
     const byId = new Map(input.items.map((item) => [item.id, item.revision]));
     for (const item of items) {
+      if (item.purge_started_at !== null) throw new AssetStateConflictError('Asset deletion is already in progress.');
       if (byId.get(item.id) !== item.revision) throw new AssetRevisionConflictError('Asset revision is stale.');
       if (item.status === input.status) throw new AssetStateConflictError('Asset state is unchanged.');
     }
@@ -122,20 +125,43 @@ export class AdminAssetRepository implements AssetMutationRepository {
     return { updated: input.items.length };
   }
 
-  async delete(client: PoolClient, tenant: TenantContext, assetId: string, revision: string): Promise<AssetMetadata> {
+  async beginPurge(
+    client: PoolClient,
+    tenant: TenantContext,
+    assetId: string,
+    revision: string,
+  ): Promise<{ object_key: string }> {
     const current = await this.readMetadata(client, tenant, assetId, true);
     if (!current) throw new AssetNotFoundError('Asset was not found.');
-    if (current.revision !== revision) throw new AssetRevisionConflictError('Asset revision is stale.');
     if (current.status !== 'deleted') throw new AssetStateConflictError('Asset must be in Trash before deletion.');
-    const deleted = await client.query(`DELETE FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT AND status='deleted'`,
+    // A retry uses the durable claim because claiming changes the row revision before object removal.
+    if (current.purge_started_at === null) {
+      if (current.revision !== revision) throw new AssetRevisionConflictError('Asset revision is stale.');
+      const claimed = await client.query(`UPDATE assets SET purge_started_at=NOW()
+        WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT
+          AND status='deleted' AND purge_started_at IS NULL`,
       [assetId, tenant.network_id, tenant.site_id]);
-    if (deleted.rowCount !== 1) throw new AssetRevisionConflictError('Asset state changed concurrently.');
-    return current;
+      if (claimed.rowCount !== 1) throw new AssetRevisionConflictError('Asset state changed concurrently.');
+    }
+    return { object_key: current.object_key };
+  }
+
+  async completePurge(client: PoolClient, tenant: TenantContext, assetId: string, objectKey: string): Promise<void> {
+    const deleted = await client.query(`DELETE FROM assets
+      WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT
+        AND object_key=$4 AND status='deleted' AND purge_started_at IS NOT NULL`,
+      [assetId, tenant.network_id, tenant.site_id, objectKey]);
+    if (deleted.rowCount === 1) return;
+
+    const remaining = await client.query(`SELECT 1 FROM assets
+      WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT`,
+    [assetId, tenant.network_id, tenant.site_id]);
+    if (remaining.rows.length > 0) throw new AssetRevisionConflictError('Asset state changed concurrently.');
   }
 
   private async readMetadata(client: PoolClient, tenant: TenantContext, assetId: string, lock: boolean): Promise<AssetMetadata | undefined> {
     const result = await client.query<AssetRow>(`SELECT id::TEXT AS id, object_key, file_name, mime_type,
-      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, created_at, updated_at
+      size_bytes, checksum_sha256, COALESCE(alt_text, '') AS alt_text, status, purge_started_at, created_at, updated_at
       FROM assets WHERE id=$1::BIGINT AND network_id=$2::BIGINT AND site_id=$3::BIGINT ${lock ? 'FOR UPDATE' : ''}`,
     [assetId, tenant.network_id, tenant.site_id]);
     const row = result.rows[0];
@@ -278,8 +304,13 @@ export class AdminAssetMutationService {
 
   async delete(tenant: TenantContext, actor: AssetActor, assetId: string, revision: string): Promise<void> {
     requireActor(actor); requireId(assetId); validateRevision(revision);
-    const deleted = await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.delete(client, tenant, assetId, revision));
-    try { await this.objectStore.remove(deleted.object_key); } catch (error) { console.error('Asset purge cleanup failed.', error); }
+    const claimed = await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.beginPurge(client, tenant, assetId, revision));
+    try {
+      await withTimeout(this.objectStore.remove(claimed.object_key), OBJECT_REMOVAL_TIMEOUT_MS);
+    } catch (error) {
+      throw new AssetContentUnavailableError('Asset content could not be removed.', { cause: error });
+    }
+    await this.runTransaction(transactionContext(tenant, actor), (client) => this.repository.completePurge(client, tenant, assetId, claimed.object_key));
   }
 }
 
@@ -314,6 +345,7 @@ function assetFromRow(row: AssetRow): AssetMetadata {
     id: row.id, file_name: row.file_name, mime_type: row.mime_type, kind,
     size_bytes: row.size_bytes, alt_text: row.alt_text, status: row.status, checksum_sha256: row.checksum_sha256,
     content_url: `/api/v1/assets/${row.id}/content`, revision: revision(row),
+    purge_started_at: row.purge_started_at === null ? null : asDate(row.purge_started_at),
     created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
     object_key: row.object_key,
   } as AssetMetadata;
@@ -321,7 +353,7 @@ function assetFromRow(row: AssetRow): AssetMetadata {
 }
 
 export function publicAsset(item: AssetMetadata): AdminAssetPage['items'][number] {
-  const { checksum_sha256: _checksum, object_key: _objectKey, ...publicValue } = item;
+  const { checksum_sha256: _checksum, object_key: _objectKey, purge_started_at: _purgeStartedAt, ...publicValue } = item;
   return publicValue;
 }
 
@@ -352,6 +384,19 @@ function safeObjectPath(root: string, key: string): string {
 }
 
 function escapeLike(value: string): string { return value.replace(/[\\%_]/gu, (character) => `\\${character}`); }
+
+async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Asset storage operation timed out.')), timeoutMs);
+    timer.unref();
+  });
+  try {
+    return await Promise.race([operation, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 const ALLOWED_TYPES: Readonly<Record<string, string>> = {
   '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp',

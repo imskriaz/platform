@@ -16,7 +16,8 @@ test('completes successful browser handoffs as server redirects before rendering
   assert.match(source, /\/api\/v1\/auth\/browser\/exchange/);
   assert.match(source, /NextResponse\.redirect\(destination, 303\)/);
   assert.match(source, /response\.headers\.append\('Set-Cookie', cookie\)/);
-  assert.match(source, /AbortSignal\.timeout\(5_000\)/);
+  assert.match(source, /timeoutMs = 5_000/u);
+  assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/u);
 });
 
 test('keeps automatic client fallback silent and avoids redundant session checks', async () => {
@@ -43,4 +44,13 @@ test('routes unauthenticated private Site pages to the Site login without exposi
   assert.match(source, /destination\.searchParams\.set\('next', `\$\{applicationPath\}\$\{request\.nextUrl\.search\}`\)/);
   assert.match(source, /NextResponse\.redirect\(destination, 303\)/);
   assert.match(source, /'Cache-Control', 'private, no-store'/);
+});
+
+test('resolves Site and session state through the bounded monolith HTTP boundary', async () => {
+  const source = await readFile(proxyURL, 'utf8');
+
+  assert.doesNotMatch(source, /from '@alumnicommons\/api'|routeApiRequest/u);
+  assert.match(source, /requestInternalJSON\(endpoint, headers, isValue, undefined, 2_000\)/u);
+  assert.match(source, /size > 16 \* 1024/u);
+  assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/u);
 });

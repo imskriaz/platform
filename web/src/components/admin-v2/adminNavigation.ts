@@ -1,5 +1,5 @@
-import { siteExtensionRegistry } from '../../extensions/registry.ts';
 import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import { siteExtensionRegistry } from '../../extensions/registry.ts';
 
 export type AdminArea = 'site' | 'network' | 'platform';
 
@@ -20,13 +20,21 @@ export type NetworkAdminDestination =
   | 'sites'
   | 'packages'
   | 'users'
+  | 'member-types'
+  | 'profile-fields'
+  | 'membership-plans'
+  | 'memberships'
   | 'roles'
   | 'settings';
 
 export type PlatformAdminDestination =
   | 'dashboard'
   | 'networks'
+  | 'sites'
   | 'users'
+  | 'member-types'
+  | 'profile-fields'
+  | 'network-subscriptions'
   | 'packages'
   | 'roles'
   | 'database'
@@ -39,15 +47,73 @@ export type AdminNavigationItem = {
   postType?: string;
   label: string;
   href: string;
-  icon: 'dashboard' | 'posts' | 'pages' | 'forms' | 'media' | 'users' | 'customiser' | 'packages' | 'settings' | 'networks' | 'sites' | 'roles' | 'database';
+  icon:
+    | 'dashboard'
+    | 'posts'
+    | 'pages'
+    | 'forms'
+    | 'media'
+    | 'users'
+    | 'member-types'
+    | 'memberships'
+    | 'customiser'
+    | 'packages'
+    | 'settings'
+    | 'networks'
+    | 'sites'
+    | 'roles'
+    | 'database';
   section?: string;
-  submenu?: ReadonlyArray<{ destination?: AdminDestination; postType?: string; label: string; href: string }>;
+  submenu?: ReadonlyArray<{
+    destination?: AdminDestination;
+    postType?: string;
+    label: string;
+    href: string;
+  }>;
 };
 
-export function createSiteAdminNavigation(postTypes: readonly PostTypeDefinition[] = []): AdminNavigationItem[] {
-  return withPostTypeMenus(withExtensionMenus(siteAdminCoreNavigation, 'site'), postTypes);
+export type AdminNavigationGroup = {
+  label?: string;
+  items: AdminNavigationItem[];
+};
+
+export function createSiteAdminNavigation(
+  postTypes: readonly PostTypeDefinition[] = [],
+  enabledExtensionKeys?: readonly string[],
+): AdminNavigationItem[] {
+  return withPostTypeMenus(
+    withExtensionMenus(siteAdminCoreNavigation, 'site', enabledExtensionKeys),
+    postTypes,
+  );
 }
 
+export function createNetworkAdminNavigation(membershipsEnabled = false): AdminNavigationItem[] {
+  return networkAdminCoreNavigation.filter((item) => membershipsEnabled
+    || (item.destination !== 'membership-plans' && item.destination !== 'memberships'));
+}
+
+export function groupAdminNavigation(navigation: ReadonlyArray<AdminNavigationItem>): AdminNavigationGroup[] {
+  const groups: AdminNavigationGroup[] = [];
+  const sectionIndexes = new Map<string, number>();
+
+  for (const item of navigation) {
+    if (!item.section) {
+      groups.push({ items: [item] });
+      continue;
+    }
+
+    const existingIndex = sectionIndexes.get(item.section);
+    if (existingIndex !== undefined) {
+      groups[existingIndex]?.items.push(item);
+      continue;
+    }
+
+    sectionIndexes.set(item.section, groups.length);
+    groups.push({ label: item.section, items: [item] });
+  }
+
+  return groups;
+}
 
 export function navigationItemIsActive(
   item: AdminNavigationItem,
@@ -70,15 +136,11 @@ export function navigationDestinationLabel(
     if (postTypeItem) return postTypeItem.label;
   }
   for (const item of navigation) {
-    if (item.destination === destination) {
-      return item.label;
-    }
+    if (item.destination === destination) return item.label;
     const child = item.submenu?.find((candidate) =>
       (postType !== undefined && candidate.postType === postType)
       || (postType === undefined && candidate.destination === destination));
-    if (child) {
-      return child.label;
-    }
+    if (child) return child.label;
   }
   return undefined;
 }
@@ -97,77 +159,108 @@ const siteAdminCoreNavigation: AdminNavigationItem[] = [
       { label: 'Tags', href: '/admin/posts/tags' },
     ],
   },
-  { destination: 'pages', label: 'Pages', href: '/admin/pages', icon: 'pages' },
-  { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media' },
+  {
+    destination: 'pages',
+    label: 'Pages',
+    href: '/admin/pages',
+    icon: 'pages',
+    section: 'Content',
+  },
+  { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media', section: 'Content' },
   { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
+  { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles', section: 'People' },
+  { destination: 'customiser', label: 'Customiser', href: '/admin/customiser', icon: 'customiser', section: 'Site setup' },
+  { destination: 'packages', label: 'Packages', href: '/admin/packages', icon: 'packages', section: 'Site setup' },
   {
     destination: 'settings',
     label: 'Settings',
     href: '/admin/settings',
     icon: 'settings',
-    submenu: [
-      { label: 'General', href: '/admin/settings' },
-      { destination: 'customiser', label: 'Customiser', href: '/admin/customiser' },
-      { destination: 'roles', label: 'Roles', href: '/admin/roles' },
-      { destination: 'packages', label: 'Packages', href: '/admin/packages' },
-      { label: 'Permalinks', href: '/admin/settings/permalinks' },
-    ],
+    section: 'Site setup',
+    submenu: [{ label: 'Permalinks', href: '/admin/settings/permalinks' }],
   },
 ];
 
 export const siteAdminNavigation: AdminNavigationItem[] = createSiteAdminNavigation();
 
-export const networkAdminNavigation: AdminNavigationItem[] = [
+const networkAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/network', icon: 'dashboard' },
   { destination: 'sites', label: 'Sites', href: '/admin/network/sites', icon: 'sites', section: 'Network' },
-  { destination: 'packages', label: 'Packages', href: '/admin/network/packages', icon: 'packages' },
-  { destination: 'users', label: 'Users', href: '/admin/network/users', icon: 'users', section: 'People' },
-  { destination: 'roles', label: 'Roles', href: '/admin/network/roles', icon: 'roles' },
+  { destination: 'packages', label: 'Packages', href: '/admin/network/packages', icon: 'packages', section: 'Network' },
+  {
+    destination: 'users',
+    label: 'Users',
+    href: '/admin/network/users',
+    icon: 'users',
+    section: 'People',
+  },
+  { destination: 'member-types', label: 'Member Types', href: '/admin/network/member-types', icon: 'member-types', section: 'People' },
+  { destination: 'profile-fields', label: 'Profile fields', href: '/admin/network/profile-fields', icon: 'users', section: 'People' },
+  { destination: 'membership-plans', label: 'Membership plans', href: '/admin/network/membership-plans', icon: 'memberships', section: 'People' },
+  { destination: 'memberships', label: 'Memberships', href: '/admin/network/memberships', icon: 'memberships', section: 'People' },
+  { destination: 'roles', label: 'Roles', href: '/admin/network/roles', icon: 'roles', section: 'People' },
   {
     destination: 'settings',
     label: 'Settings',
     href: '/admin/network/settings',
     icon: 'settings',
-    section: 'Tools',
-    submenu: [
-      { label: 'General', href: '/admin/network/settings' },
-      { label: 'Profile fields', href: '/admin/network/settings/profile-fields' },
-    ],
+    section: 'Operations',
+    submenu: [{ label: 'Notification delivery', href: '/admin/network/settings/notifications' }],
   },
 ];
 
+export const networkAdminNavigation: AdminNavigationItem[] = createNetworkAdminNavigation(true);
+
 export const platformAdminNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/platform', icon: 'dashboard' },
-  { destination: 'networks', label: 'Networks', href: '/admin/platform/networks', icon: 'networks', section: 'Platform', submenu: [{ label: 'Add Network', href: '/admin/platform/networks?action=add' }] },
-  { destination: 'users', label: 'Users', href: '/admin/platform/users', icon: 'users' },
-  { destination: 'packages', label: 'Packages', href: '/admin/platform/packages', icon: 'packages' },
-  { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles' },
-  { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Tools' },
+  {
+    destination: 'networks',
+    label: 'Networks',
+    href: '/admin/platform/networks',
+    icon: 'networks',
+    section: 'Platform',
+    submenu: [{ label: 'Add Network', href: '/admin/platform/networks?action=add' }],
+  },
+  { destination: 'sites', label: 'Sites', href: '/admin/platform/sites', icon: 'sites', section: 'Platform' },
+  { destination: 'packages', label: 'Packages', href: '/admin/platform/packages', icon: 'packages', section: 'Platform' },
+  {
+    destination: 'users',
+    label: 'Users',
+    href: '/admin/platform/users',
+    icon: 'users',
+    section: 'People',
+  },
+  { destination: 'member-types', label: 'Member Types', href: '/admin/platform/member-types', icon: 'member-types', section: 'People' },
+  { destination: 'profile-fields', label: 'Profile fields', href: '/admin/platform/profile-fields', icon: 'users', section: 'People' },
+  { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles', section: 'People' },
+  { destination: 'network-subscriptions', label: 'Network subscriptions', href: '/admin/platform/network-subscriptions', icon: 'memberships', section: 'Operations' },
+  { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Operations' },
   {
     destination: 'settings',
     label: 'Settings',
     href: '/admin/platform/settings',
     icon: 'settings',
-    submenu: [
-      { label: 'General', href: '/admin/platform/settings' },
-      { label: 'Profile fields', href: '/admin/platform/settings/profile-fields' },
-    ],
+    section: 'Operations',
+    submenu: [{ label: 'Notification delivery', href: '/admin/platform/settings/notifications' }],
   },
 ];
 
 export function adminPath(area: AdminArea, destination: AdminDestination): string {
-  if (area === 'site') {
-    return destination === 'dashboard' ? '/admin' : `/admin/${destination}`;
-  }
-  if (area === 'network') {
-    return destination === 'dashboard' ? '/admin/network' : `/admin/network/${destination}`;
-  }
+  if (area === 'site') return destination === 'dashboard' ? '/admin' : `/admin/${destination}`;
+  if (area === 'network') return destination === 'dashboard' ? '/admin/network' : `/admin/network/${destination}`;
   return destination === 'dashboard' ? '/admin/platform' : `/admin/platform/${destination}`;
 }
 
-function withExtensionMenus(navigation: AdminNavigationItem[], area: 'site' | 'network' | 'platform'): AdminNavigationItem[] {
-  const contributions = siteExtensionRegistry.adminMenus(area);
-  const extensions: AdminNavigationItem[] = contributions.flatMap((contribution): AdminNavigationItem[] => {
+function withExtensionMenus(
+  navigation: AdminNavigationItem[],
+  area: AdminArea,
+  enabledExtensionKeys?: readonly string[],
+): AdminNavigationItem[] {
+  const enabled = enabledExtensionKeys ? new Set(enabledExtensionKeys) : undefined;
+  const contributions = siteExtensionRegistry.adminMenus(area).filter((contribution) => (
+    !enabled || enabled.has(contribution.key.split('.')[0] ?? '')
+  ));
+  const extensions = contributions.flatMap((contribution): AdminNavigationItem[] => {
     if (contribution.parent_slug) return [];
     return [{
       destination: contribution.menu_slug,
@@ -175,7 +268,7 @@ function withExtensionMenus(navigation: AdminNavigationItem[], area: 'site' | 'n
       href: contribution.href,
       icon: adminMenuIcon(contribution.icon_url),
       section: area === 'site' ? 'Content' : undefined,
-    } satisfies AdminNavigationItem];
+    }];
   });
   const corePositions: Partial<Record<AdminDestination, number>> = {
     dashboard: 0,
@@ -184,9 +277,12 @@ function withExtensionMenus(navigation: AdminNavigationItem[], area: 'site' | 'n
     forms: 30,
     media: 40,
     users: 50,
-    settings: 60,
+    roles: 55,
+    customiser: 60,
+    packages: 70,
+    settings: 80,
   };
-  const withSubmenus: AdminNavigationItem[] = [...navigation, ...extensions].map((item): AdminNavigationItem => {
+  const withSubmenus = [...navigation, ...extensions].map((item): AdminNavigationItem => {
     const children = contributions
       .filter((contribution) => contribution.parent_slug === item.destination)
       .map((contribution) => ({
@@ -203,7 +299,12 @@ function withExtensionMenus(navigation: AdminNavigationItem[], area: 'site' | 'n
 function withPostTypeMenus(navigation: AdminNavigationItem[], postTypes: readonly PostTypeDefinition[]): AdminNavigationItem[] {
   const existing = new Set(['post', 'page']);
   const topLevel: AdminNavigationItem[] = [];
-  const submenu = new Map<string, Array<{ destination?: AdminDestination; postType?: string; label: string; href: string }>>();
+  const submenu = new Map<string, Array<{
+    destination?: AdminDestination;
+    postType?: string;
+    label: string;
+    href: string;
+  }>>();
   for (const definition of postTypes) {
     if (existing.has(definition.key) || definition.show_ui === false || definition.show_in_menu === false) continue;
     const href = `/admin/posts?post_type=${encodeURIComponent(definition.key)}`;
@@ -224,9 +325,10 @@ function withPostTypeMenus(navigation: AdminNavigationItem[], postTypes: readonl
       href,
       icon: postTypeIcon(definition.menu_icon),
       section: 'Content',
-      submenu: [
-        { label: definition.labels.add_new_item || `Add ${definition.labels.singular_name}`, href: `/admin/posts/new?post_type=${encodeURIComponent(definition.key)}` },
-      ],
+      submenu: [{
+        label: definition.labels.add_new_item || `Add ${definition.labels.singular_name}`,
+        href: `/admin/posts/new?post_type=${encodeURIComponent(definition.key)}`,
+      }],
     });
   }
   const result = [...navigation, ...topLevel].map((item) => {
@@ -237,10 +339,8 @@ function withPostTypeMenus(navigation: AdminNavigationItem[], postTypes: readonl
 }
 
 function parentDestination(value: string): AdminDestination | undefined {
-  if (value === 'edit.php?post_type=post' || value === 'post') return 'posts';
-  if (value === 'edit.php?post_type=page' || value === 'page') return 'pages';
-  if (value === 'posts') return 'posts';
-  if (value === 'pages') return 'pages';
+  if (value === 'edit.php?post_type=post' || value === 'post' || value === 'posts') return 'posts';
+  if (value === 'edit.php?post_type=page' || value === 'page' || value === 'pages') return 'pages';
   return undefined;
 }
 
@@ -255,7 +355,18 @@ function menuPosition(item: AdminNavigationItem, postTypes: readonly PostTypeDef
   const definition = item.postType === undefined
     ? undefined
     : postTypes.find((candidate) => candidate.key === item.postType);
-  const defaults: Partial<Record<AdminDestination, number>> = { dashboard: 0, posts: 10, pages: 20, forms: 30, media: 40, users: 50, settings: 60 };
+  const defaults: Partial<Record<AdminDestination, number>> = {
+    dashboard: 0,
+    posts: 10,
+    pages: 20,
+    forms: 30,
+    media: 40,
+    users: 50,
+    roles: 55,
+    customiser: 60,
+    packages: 70,
+    settings: 80,
+  };
   return definition?.menu_position ?? (defaults[item.destination] ?? 100);
 }
 

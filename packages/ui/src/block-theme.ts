@@ -1,6 +1,6 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
 import type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
-import { conditionOperators, matchesConditionGroup, type FieldConditionRule, type FieldValueMap } from '@alumnicommons/field';
+import { conditionOperators, matchesConditionGroup, type ConditionRule, type FieldValueMap } from '@alumnicommons/field';
 import type { ThemeSite } from './site-theme.ts';
 
 export type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
@@ -145,9 +145,9 @@ function isBlockCondition(value: unknown): value is BlockCondition {
     && condition.rules.every(isConditionRule);
 }
 
-function isConditionRule(value: unknown): value is FieldConditionRule {
+function isConditionRule(value: unknown): value is ConditionRule {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const rule = value as Partial<FieldConditionRule>;
+  const rule = value as Partial<ConditionRule>;
   return typeof rule.field_key === 'string'
     && /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(rule.field_key)
     && typeof rule.operator === 'string'

@@ -18,13 +18,13 @@ AlumniCommons is a multi-network, multi-site platform. A request resolves its Si
 - Generic notification channels and notification delivery records
 - A `packages` lifecycle registry with exactly three types: `module`, `theme`, and `language`
 - One enabled English language package
-- Generic form definitions and submission storage, without a product form module yet
+- Generic form definitions and immutable submission storage consumed by the registered Forms module
 
 Navigation does not have its own database tables. Menus and links are derived by code and rules from posts, post metadata, page blocks, terms, settings, and the active theme.
 
 ## Product layering
 
-Core packages own durable reusable primitives and core capabilities. Product capabilities that require independent lifecycle compose those primitives as modules. The generic module-management host, immutable compiled catalog, scoped lifecycle API, and administrator workspaces are implemented. Profile field-definition administration lives under `api/src/core/profile` and composes the shared `@alumnicommons/field`; member Profile rendering and value mutation remain a later capability. Profile values have one global `user_data` row per user and Platform field, while Forms remains a future module using the same engine and storing non-profile submissions only in `form_data`.
+Core packages own durable reusable primitives and core capabilities. Product capabilities that require independent lifecycle compose those primitives as modules. The generic module-management host, immutable compiled catalog, scoped lifecycle API, and administrator workspaces are implemented. Profile field-definition administration lives under `api/src/core/profile` and composes the shared `@alumnicommons/field`; member Profile rendering and value mutation remain a later capability. Profile values have one global `user_data` row per user and Platform field. The registered Forms module uses the same engine and stores non-profile submissions only in `form_data`. The registered Memberships module provides Network membership plans and lifecycle management behind effective Network activation; its current web/API implementation is not recorded as browser-verified.
 
 Administration follows WordPress scope separation: `/admin` manages the current Site resolved from its domain, while `/admin/network` manages the current Network. The shared Modules, Themes, and Languages package controls are at `/admin/packages`, `/admin/network/packages`, and `/admin/platform/packages`. A Network-enabled module is active on every Site in that Network and cannot be disabled by an individual Site. When it is not Network-enabled, a Site may activate it only if its code manifest permits Site scope.
 

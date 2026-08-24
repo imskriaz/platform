@@ -10,6 +10,7 @@
     "./http": "./src/http/response.ts"
   },
   "scripts": {
+    "worker:notifications": "node src/workers/notification-delivery-worker.ts",
     "test": "node --test src/**/*.test.mts scripts/*.test.mjs && node scripts/check-openapi-operations.mjs",
     "check-types": "tsc --noEmit",
     "check:contracts": "node scripts/check-openapi-operations.mjs",
@@ -25,13 +26,15 @@
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/field": "workspace:*",
+    "@alumnicommons/marketplace-client": "workspace:*",
+    "@alumnicommons/notification-contracts": "workspace:*",
     "@alumnicommons/theme-alumnicommons": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {
     "@types/node": "24.13.3",
     "@types/pg": "^8.23.1",
-    "js-yaml": "4.3.0",
+    "js-yaml": "4.3.1",
     "typescript": "catalog:"
   }
 }

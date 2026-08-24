@@ -38,7 +38,7 @@ type UserRow = {
   email: string;
   display_name: string;
   platform_admin: boolean;
-  network_role: string;
+  network_role: 'member' | 'network_admin';
   network_member: boolean;
 };
 
@@ -85,17 +85,15 @@ export class AuthenticationRepository {
              users.email,
              users.display_name,
              users.is_platform_admin AS platform_admin,
-             COALESCE(membership.role, '') AS network_role,
-             membership.id IS NOT NULL AS network_member
+             CASE WHEN membership.membership_status = 'active'
+                  THEN membership.network_role ELSE '' END AS network_role,
+             membership.membership_status = 'active' AS network_member
       FROM users
-      LEFT JOIN user_data AS membership
-        ON membership.membership_user_id = users.id
-       AND membership.network_id = $2::BIGINT
-       AND membership.record_type = 'membership'
-       AND membership.status = 'active'
+      LEFT JOIN LATERAL effective_network_membership($2::BIGINT, users.id) AS membership
+        ON TRUE
       WHERE ${identityCondition}
         AND users.status = 'active'
-        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
     `, [identity, tenant.network_id]);
     return result.rows[0] ? userFromRow(result.rows[0]) : undefined;
@@ -105,23 +103,37 @@ export class AuthenticationRepository {
     client: PoolClient,
     tenant: TenantContext,
     recipient: string,
-    channel: 'email' | 'sms',
+    channel: 'mail' | 'sms',
     userId: string | undefined,
     codeHash: string,
     expiresAt: Date,
   ): Promise<'stored' | 'throttled' | 'limited'> {
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+    await client.query(`
+      WITH scope_lock AS MATERIALIZED (
+        SELECT pg_advisory_xact_lock(hashtextextended($1, 0))
+      )
+      SELECT pg_advisory_xact_lock(hashtextextended($2, 0)) FROM scope_lock
+    `, [
+      `auth:otp:login:scope:${tenant.network_id}:${tenant.site_id}`,
       challengeLockKey(tenant, recipient, 'login', channel),
     ]);
     await client.query(`
-      DELETE FROM otp
-      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-        AND purpose = 'login' AND channel_type = $4
-        AND LOWER(recipient) = LOWER($3)
-        AND created_at <= NOW() - INTERVAL '1 hour'
-    `, [tenant.network_id, tenant.site_id, recipient, channel]);
+      WITH expired AS (
+        SELECT id FROM otp
+        WHERE purpose = 'login' AND created_at <= NOW() - INTERVAL '1 day'
+        ORDER BY created_at, id
+        LIMIT 500
+        FOR UPDATE SKIP LOCKED
+      )
+      DELETE FROM otp USING expired WHERE otp.id = expired.id
+    `);
 
-    const activity = await client.query<{ throttled: boolean; recent_requests: string }>(`
+    const activity = await client.query<{
+      throttled: boolean;
+      recent_requests: string;
+      scope_requests: string;
+      global_requests: string;
+    }>(`
       SELECT EXISTS (
                SELECT 1 FROM otp
                WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
@@ -129,15 +141,42 @@ export class AuthenticationRepository {
                  AND LOWER(recipient) = LOWER($3)
                  AND created_at > NOW() - INTERVAL '1 minute'
              ) AS throttled,
-             COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '1 hour')::TEXT AS recent_requests
-      FROM otp
-      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-        AND purpose = 'login' AND channel_type = $4
-        AND LOWER(recipient) = LOWER($3)
+             (
+               SELECT COUNT(*)::TEXT FROM (
+                 SELECT 1 FROM otp
+                 WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+                   AND purpose = 'login'
+                   AND channel_type = $4
+                   AND LOWER(recipient) = LOWER($3)
+                   AND created_at > NOW() - INTERVAL '1 hour'
+                 LIMIT 5
+               ) AS bounded_recipient_requests
+             ) AS recent_requests,
+             (
+               SELECT COUNT(*)::TEXT FROM (
+                 SELECT 1 FROM otp
+                 WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+                   AND purpose = 'login'
+                   AND created_at > NOW() - INTERVAL '15 minutes'
+                 LIMIT 300
+               ) AS bounded_scope_requests
+             ) AS scope_requests,
+             (
+               SELECT COUNT(*)::TEXT FROM (
+                 SELECT 1 FROM otp
+                 WHERE purpose = 'login'
+                   AND created_at > NOW() - INTERVAL '15 minutes'
+                 LIMIT 5000
+               ) AS bounded_global_requests
+             ) AS global_requests
     `, [tenant.network_id, tenant.site_id, recipient, channel]);
     const state = activity.rows[0];
     if (state?.throttled) return 'throttled';
-    if (Number(state?.recent_requests ?? 0) >= 5) return 'limited';
+    if (
+      Number(state?.recent_requests ?? 0) >= 5
+      || Number(state?.scope_requests ?? 0) >= 300
+      || Number(state?.global_requests ?? 0) >= 5_000
+    ) return 'limited';
 
     await client.query(`
       UPDATE otp SET consumed_at = NOW()
@@ -159,7 +198,7 @@ export class AuthenticationRepository {
     tenant: TenantContext,
     identityType: 'email' | 'phone',
     identity: string,
-    channel: 'email' | 'sms',
+    channel: 'mail' | 'sms',
   ): Promise<VerificationState | undefined> {
     const identityCondition = identityType === 'email'
       ? 'LOWER(users.email) = LOWER($1)'
@@ -169,19 +208,17 @@ export class AuthenticationRepository {
              users.email,
              users.display_name,
              users.is_platform_admin AS platform_admin,
-             COALESCE(membership.role, '') AS network_role,
-             membership.id IS NOT NULL AS network_member,
+             CASE WHEN membership.membership_status = 'active'
+                  THEN membership.network_role ELSE '' END AS network_role,
+             membership.membership_status = 'active' AS network_member,
              challenge.id::TEXT AS challenge_id,
              challenge.code_hash,
              challenge.expires_at,
              challenge.attempts,
              challenge.max_attempts
       FROM users
-      LEFT JOIN user_data AS membership
-        ON membership.membership_user_id = users.id
-       AND membership.network_id = $2::BIGINT
-       AND membership.record_type = 'membership'
-       AND membership.status = 'active'
+      LEFT JOIN LATERAL effective_network_membership($2::BIGINT, users.id) AS membership
+        ON TRUE
       JOIN LATERAL (
         SELECT id, user_id, code_hash, expires_at, attempts, max_attempts
         FROM otp
@@ -195,7 +232,7 @@ export class AuthenticationRepository {
       WHERE ${identityCondition}
         AND challenge.user_id = users.id
         AND users.status = 'active'
-        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
     `, [identity, tenant.network_id, tenant.site_id, channel]);
     const row = result.rows[0];
@@ -211,6 +248,22 @@ export class AuthenticationRepository {
 
   async recordFailedAttempt(client: PoolClient, challengeId: string): Promise<void> {
     await client.query('UPDATE otp SET attempts = attempts + 1 WHERE id = $1::BIGINT', [challengeId]);
+  }
+
+  async invalidateLoginOtp(
+    client: PoolClient,
+    tenant: TenantContext,
+    recipient: string,
+    channel: 'mail' | 'sms',
+    codeHash: string,
+  ): Promise<void> {
+    await client.query(`
+      UPDATE otp SET consumed_at = NOW()
+      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+        AND purpose = 'login' AND channel_type = $4
+        AND LOWER(recipient) = LOWER($3) AND code_hash = $5
+        AND consumed_at IS NULL
+    `, [tenant.network_id, tenant.site_id, recipient, channel, codeHash]);
   }
 
   async consumeOtp(client: PoolClient, challengeId: string): Promise<void> {
@@ -255,15 +308,12 @@ export class AuthenticationRepository {
     const resolved = await client.query<{ id: string }>(`
       SELECT users.id::TEXT AS id
       FROM users
-      LEFT JOIN user_data AS membership
-        ON membership.membership_user_id = users.id
-       AND membership.network_id = $2::BIGINT
-       AND membership.record_type = 'membership'
-       AND membership.status = 'active'
+      LEFT JOIN LATERAL effective_network_membership($2::BIGINT, users.id) AS membership
+        ON TRUE
       WHERE ${identityCondition}
         AND users.status = 'active'
         AND users.password_hash IS NOT NULL
-        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
     `, [identity, tenant.network_id]);
     const userId = resolved.rows[0]?.id;
@@ -277,21 +327,19 @@ export class AuthenticationRepository {
              users.email,
              users.display_name,
              users.is_platform_admin AS platform_admin,
-             COALESCE(membership.role, '') AS network_role,
-             membership.id IS NOT NULL AS network_member,
+             CASE WHEN membership.membership_status = 'active'
+                  THEN membership.network_role ELSE '' END AS network_role,
+             membership.membership_status = 'active' AS network_member,
              users.password_hash,
              users.failed_password_attempts,
              users.password_locked_until
       FROM users
-      LEFT JOIN user_data AS membership
-        ON membership.membership_user_id = users.id
-       AND membership.network_id = $2::BIGINT
-       AND membership.record_type = 'membership'
-       AND membership.status = 'active'
+      LEFT JOIN LATERAL effective_network_membership($2::BIGINT, users.id) AS membership
+        ON TRUE
       WHERE users.id = $1::BIGINT
         AND users.status = 'active'
         AND users.password_hash IS NOT NULL
-        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
       FOR UPDATE OF users
     `, [userId, tenant.network_id]);
@@ -335,21 +383,19 @@ export class AuthenticationRepository {
              users.email,
              users.display_name,
              users.is_platform_admin AS platform_admin,
-             COALESCE(membership.role, '') AS network_role,
-             membership.id IS NOT NULL AS network_member,
+             CASE WHEN membership.membership_status = 'active'
+                  THEN membership.network_role ELSE '' END AS network_role,
+             membership.membership_status = 'active' AS network_member,
              session.expires_at
       FROM user_session AS session
       JOIN users ON users.id = session.user_id
-      LEFT JOIN user_data AS membership
-        ON membership.membership_user_id = users.id
-       AND membership.network_id = $2::BIGINT
-       AND membership.record_type = 'membership'
-       AND membership.status = 'active'
+      LEFT JOIN LATERAL effective_network_membership($2::BIGINT, users.id) AS membership
+        ON TRUE
       WHERE session.token_hash = $1
         AND session.expires_at > NOW()
         AND session.revoked_at IS NULL
         AND users.status = 'active'
-        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
     `, [tokenHash, tenant.network_id]);
     const row = result.rows[0];
@@ -466,17 +512,15 @@ export class AuthenticationRepository {
              users.email,
              users.display_name,
              users.is_platform_admin AS platform_admin,
-             COALESCE(membership.role, '') AS network_role,
-             membership.id IS NOT NULL AS network_member
+             CASE WHEN membership.membership_status = 'active'
+                  THEN membership.network_role ELSE '' END AS network_role,
+             membership.membership_status = 'active' AS network_member
       FROM users
-      LEFT JOIN user_data AS membership
-        ON membership.membership_user_id = users.id
-       AND membership.network_id = $1::BIGINT
-       AND membership.record_type = 'membership'
-       AND membership.status = 'active'
+      LEFT JOIN LATERAL effective_network_membership($1::BIGINT, users.id) AS membership
+        ON TRUE
       WHERE users.id = $2::BIGINT
         AND users.status = 'active'
-        AND (users.is_platform_admin OR membership.id IS NOT NULL)
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
     `, [networkId, userId]);
     return result.rows[0] ? userFromRow(result.rows[0]) : undefined;

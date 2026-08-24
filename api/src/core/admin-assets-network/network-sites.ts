@@ -9,7 +9,8 @@ const MAXIMUM_SEARCH_LENGTH = 100;
 
 type CountRow = { total: string };
 type NetworkRow = {
-  id: string; name: string; status: string; default_locale: string; default_timezone: string;
+  id: string; revision: string; parent_network_id: string | null; parent_network_name: string | null;
+  name: string; phone: string; status: string; default_locale: string; default_timezone: string;
   primary_site_id: string | null; primary_site_name: string | null; primary_url: string | null;
   site_count: string; active_user_count: string; created_at: Date; updated_at: Date;
 };
@@ -23,21 +24,37 @@ type SiteRow = {
 export class NetworkSiteRepositoryImpl implements NetworkSiteRepository {
   async networks(client: PoolClient, input: NetworkSiteListInput): Promise<PlatformNetworkPage> {
     const search = escapeLike(input.search ?? '');
-    const where = `$1='' OR LOWER(network.name) LIKE LOWER($1) || '%' ESCAPE E'\\\\'`;
-    const count = await client.query<CountRow>(`SELECT COUNT(*)::TEXT AS total FROM networks AS network WHERE ${where}`, [search]);
-    const result = await client.query<NetworkRow>(`SELECT network.id::TEXT AS id, network.name, network.status,
+    const filter = (eligibleParentParameter: string): string => `($1='' OR LOWER(network.name) LIKE LOWER($1) || '%' ESCAPE E'\\\\')
+      AND (${eligibleParentParameter}::BIGINT IS NULL OR (
+        EXISTS (SELECT 1 FROM networks AS target WHERE target.id = ${eligibleParentParameter}::BIGINT)
+        AND NOT EXISTS (
+          SELECT 1 FROM network_descendant_chain(${eligibleParentParameter}::BIGINT) AS descendant
+          WHERE descendant.network_id = network.id
+        )
+      ))`;
+    const values = [search, input.limit, input.offset, input.eligible_parent_for ?? null];
+    const count = await client.query<CountRow>(
+      `SELECT COUNT(*)::TEXT AS total FROM networks AS network WHERE ${filter('$2')}`,
+      [search, input.eligible_parent_for ?? null],
+    );
+    const result = await client.query<NetworkRow>(`SELECT network.id::TEXT AS id, network.revision::TEXT AS revision,
+      parent_network.id::TEXT AS parent_network_id, parent_network.name AS parent_network_name,
+      network.name, network.phone, network.status,
       network.default_locale, network.default_timezone, primary_site.id::TEXT AS primary_site_id,
       primary_site.name AS primary_site_name, primary_site.url AS primary_url,
       (SELECT COUNT(*)::TEXT FROM sites site WHERE site.network_id=network.id) AS site_count,
       (SELECT COUNT(*)::TEXT FROM user_data membership WHERE membership.network_id=network.id
         AND membership.record_type='membership' AND membership.status='active') AS active_user_count,
       network.created_at, network.updated_at
-      FROM networks AS network LEFT JOIN sites AS primary_site
+      FROM networks AS network
+      LEFT JOIN networks AS parent_network ON parent_network.id=network.parent_network_id
+      LEFT JOIN sites AS primary_site
         ON primary_site.network_id=network.id AND primary_site.is_primary AND primary_site.status='active'
-      WHERE ${where} ORDER BY network.name, network.id LIMIT $2 OFFSET $3`, [search, input.limit, input.offset]);
+      WHERE ${filter('$4')} ORDER BY network.name, network.id LIMIT $2 OFFSET $3`, values);
     return {
       items: result.rows.map((row) => ({
-        id: row.id, name: row.name, status: row.status, default_locale: row.default_locale,
+        id: row.id, revision: row.revision, parent_network_id: row.parent_network_id, parent_network_name: row.parent_network_name,
+        name: row.name, phone: row.phone, status: row.status, default_locale: row.default_locale,
         default_timezone: row.default_timezone, ...(row.primary_site_id ? { primary_site_id: row.primary_site_id } : {}),
         ...(row.primary_site_name ? { primary_site_name: row.primary_site_name } : {}),
         ...(row.primary_url ? { primary_url: row.primary_url } : {}), site_count: parseCount(row.site_count),

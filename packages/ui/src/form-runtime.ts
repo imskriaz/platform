@@ -14,7 +14,11 @@ export type FormPlacement = 'page' | 'dialog' | 'sidebar' | 'inline';
 
 export type FormAudience = FieldAudienceContext;
 
-export const emptyFormAudience: FormAudience = Object.freeze({ roles: [], memberships: [] });
+export const emptyFormAudience: FormAudience = Object.freeze({
+  roles: [],
+  member_types: [],
+  user_memberships: [],
+});
 
 export type FormFieldError = string | readonly string[];
 export type FormFieldErrors = Readonly<Record<string, FormFieldError | undefined>>;

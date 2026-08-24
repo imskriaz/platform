@@ -123,6 +123,8 @@ export type ThemeExtensionContext = Readonly<{
   area?: AdminExtensionArea;
   site: ThemeSite;
   path: string;
+  /** Resolve an internal path through the current Site prefix when available. */
+  siteHref?: (path: string) => string;
 }>;
 
 export type ThemeRegionContribution = Readonly<{
@@ -381,7 +383,9 @@ export function createSiteThemeRegistry(packages: readonly SiteThemePackage[]): 
       throw new Error(`Theme implementation ${theme.key} does not match manifest ${manifest.key}.`);
     }
     if (theme.blockTheme.key !== theme.key || theme.blockTheme.apiVersion !== BLOCK_THEME_API_VERSION) {
-      throw new Error(`Theme ${manifest.key} has an incompatible block renderer contract.`);
+      throw new Error(
+        `Theme ${manifest.key} has an incompatible block renderer contract (theme=${theme.key}, block=${String(theme.blockTheme.key)}, api=${String(theme.blockTheme.apiVersion)}, expected=${BLOCK_THEME_API_VERSION}).`,
+      );
     }
     if (
       manifest.theme.slotApiVersion !== SITE_THEME_SLOT_API_VERSION

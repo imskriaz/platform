@@ -11,7 +11,7 @@ const tenant = {
 };
 const principal = {
   id: '12', email: 'member@example.com', phone: null, display_name: 'Member',
-  platform_admin: false, network_member: true, network_role: 'member', site_role: null,
+  platform_admin: false, network_member: true, network_role: 'member' as const, site_role: null,
 };
 const page = {
   items: [], next_before_id: null, unread_count: 1, unread_overflow: false, unread_through_id: '9',
