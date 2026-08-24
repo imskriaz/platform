@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Database, RefreshCw, Search, ShieldCheck, Table2, X } from "lucide-react";
+import { Database, RefreshCw, Search, ShieldCheck, Table2, X } from "lucide-react";
 import {
   type DatabaseTableData,
   useAdminEnvironment,
@@ -10,6 +10,7 @@ import {
 } from "@alumnicommons/api-client";
 import { ErrorState, LoadingState, Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@alumnicommons/ui";
 import { DatabaseDataGrid } from "./DatabaseDataGrid";
+import { AdminListPagination } from "./AdminList";
 
 type TableTab = "rows" | "columns" | "indexes" | "constraints" | "policies";
 
@@ -191,8 +192,6 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
   setPageSize: (pageSize: number) => void;
 }) {
   const total = table.data?.page.total ?? 0;
-  const lastRow = table.data ? offset + table.data.rows.length : offset;
-  const firstRow = table.data && table.data.rows.length > 0 ? offset + 1 : 0;
 
   return (
     <section className="flex min-h-[520px] min-w-0 flex-col bg-white lg:min-h-0" aria-label="Selected table diagnostics">
@@ -236,13 +235,14 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
           >
             {PAGE_SIZES.map((size) => <option key={size} value={size}>{size} per page</option>)}
           </select>
-          <span className="min-w-24 text-center tabular-nums">{firstRow}–{lastRow} of {formatCount(total)}</span>
-          <PageButton label="Previous page" disabled={offset === 0 || table.isFetching} onClick={() => setOffset(Math.max(0, offset - pageSize))}>
-            <ChevronLeft size={15} aria-hidden="true" />
-          </PageButton>
-          <PageButton label="Next page" disabled={!table.data.page.has_more || table.isFetching} onClick={() => setOffset(offset + pageSize)}>
-            <ChevronRight size={15} aria-hidden="true" />
-          </PageButton>
+          <AdminListPagination
+            embedded
+            label={selectedTable ? `${selectedTable} rows` : 'Rows'}
+            limit={pageSize}
+            offset={offset}
+            total={total}
+            onOffsetChange={setOffset}
+          />
         </div>
       )}
 
@@ -259,20 +259,6 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
       </TabsContent>
       </Tabs>
     </section>
-  );
-}
-
-function PageButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="grid h-11 w-11 place-items-center rounded-md hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-30 sm:h-9 sm:w-9"
-      aria-label={label}
-    >
-      {children}
-    </button>
   );
 }
 
