@@ -212,7 +212,8 @@ export function FieldSchemaBuilder({
   };
 
   const beginPointerDrag = (fieldKey: string, event: React.PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button, input, textarea, select')) return;
+    const actionButton = (event.target as HTMLElement).closest<HTMLButtonElement>('button[aria-label]');
+    if (event.button !== 0 || actionButton || (event.target as HTMLElement).closest('input, textarea, select')) return;
     pointerDrag.current = { fieldKey, startX: event.clientX, startY: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
