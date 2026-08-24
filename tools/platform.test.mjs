@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +17,9 @@ import {
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
+  productionWebBuildDirectory,
   requireConstrainedDatabaseEnvelope,
+  resetDevelopmentBundlerCache,
   rotateLog,
   runtimeNodeEnvironment,
   validateRuntimeEnvironment,
@@ -76,6 +78,24 @@ test('Next development uses Turbopack with the constrained development ceiling',
   assert.equal(launch.env.NEXT_DIST_DIR, '.next-node-dev');
 });
 
+test('development startup discards disposable Turbopack cache state', () => {
+  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-web-'));
+  const cacheRoot = path.join(webRoot, '.next-node-dev', 'dev', 'cache');
+  const turbopackCache = path.join(cacheRoot, 'turbopack');
+  try {
+    mkdirSync(turbopackCache, { recursive: true });
+    writeFileSync(path.join(turbopackCache, 'corrupt.sst'), 'partial cache');
+    writeFileSync(path.join(cacheRoot, 'preserved.txt'), 'other cache');
+
+    resetDevelopmentBundlerCache(webRoot);
+
+    assert.equal(existsSync(turbopackCache), false);
+    assert.equal(readFileSync(path.join(cacheRoot, 'preserved.txt'), 'utf8'), 'other cache');
+  } finally {
+    rmSync(webRoot, { recursive: true, force: true });
+  }
+});
+
 test('one ephemeral development authentication secret is shared by every Next runtime', () => {
   const launch = nextLaunchConfiguration('dev', {
     AUTH_OTP_DEV_ECHO: 'true', PLATFORM_RESOURCE_PROFILE: 'constrained',
@@ -100,6 +120,23 @@ test('Next production launch never enables a development bundler', () => {
   assert.equal(launch.env.NEXT_DIST_DIR, '.next');
 });
 
+test('Next production launch serves the selected immutable build directory', () => {
+  const launch = nextLaunchConfiguration('start', {
+    NEXT_DIST_DIR: '.next-production-current',
+    PLATFORM_RESOURCE_PROFILE: 'constrained',
+  });
+  assert.equal(launch.env.NEXT_DIST_DIR, '.next-production-current');
+});
+
+test('production builds use a source-addressed directory outside the mutable Next default', () => {
+  const fingerprint = 'a'.repeat(64);
+  assert.equal(
+    productionWebBuildDirectory(fingerprint, 'D:/web'),
+    path.join('D:/web', '.next-production-aaaaaaaaaaaaaaaa'),
+  );
+  assert.throws(() => productionWebBuildDirectory('invalid', 'D:/web'), /SHA-256/u);
+});
+
 test('production build integrity rejects manifests that reference missing chunks', () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-'));
   try {
@@ -113,6 +150,15 @@ test('production build integrity rejects manifests that reference missing chunks
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('production startup builds a replacement before stopping the serving web process', () => {
+  const source = readFileSync(new URL('./platform.mjs', import.meta.url), 'utf8');
+  const buildPosition = source.indexOf("if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);");
+  const stopPosition = source.indexOf("stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);", buildPosition);
+
+  assert.ok(buildPosition >= 0);
+  assert.ok(stopPosition > buildPosition);
 });
 
 test('Node development routes internal API requests to the monolith listener', () => {

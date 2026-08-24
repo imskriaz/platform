@@ -22,7 +22,7 @@ export function nextLaunchConfiguration(modeInput = 'dev', environment = process
     args,
     env: {
       ...environment,
-      NEXT_DIST_DIR: mode === 'dev' ? '.next-node-dev' : '.next',
+      NEXT_DIST_DIR: mode === 'dev' ? '.next-node-dev' : environment.NEXT_DIST_DIR || '.next',
       NODE_OPTIONS: `--max-old-space-size=${memoryMB}`,
       PLATFORM_RESOURCE_PROFILE: profile.name,
       ...(developmentPepper ? { AUTH_OTP_PEPPER: developmentPepper } : {}),

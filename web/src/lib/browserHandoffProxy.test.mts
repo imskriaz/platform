@@ -50,7 +50,7 @@ test('resolves Site and session state through the bounded monolith HTTP boundary
   const source = await readFile(proxyURL, 'utf8');
 
   assert.doesNotMatch(source, /from '@alumnicommons\/api'|routeApiRequest/u);
-  assert.match(source, /requestInternalJSON\(endpoint, headers, isValue, undefined, 2_000\)/u);
+  assert.match(source, /requestInternalJSON\(endpoint, headers, isValue, undefined, 5_000\)/u);
   assert.match(source, /size > 16 \* 1024/u);
   assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/u);
 });

@@ -343,7 +343,7 @@ async function resolveInternal<T>(
   isValue: (value: unknown) => value is T,
   resource: string,
 ): Promise<{ status: number; value?: T }> {
-  const result = await requestInternalJSON(endpoint, headers, isValue, undefined, 2_000);
+  const result = await requestInternalJSON(endpoint, headers, isValue, undefined, 5_000);
   if (result.status < 200 || result.status >= 300) return { status: result.status };
   if (!result.value) throw new Error(`${resource} response was incomplete.`);
   return { status: result.status, value: result.value };

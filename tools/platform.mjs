@@ -471,11 +471,17 @@ export function productionBuildIntegrity(nextRoot = path.join(repositoryRoot, 'w
   return [...referencedChunks].every((chunk) => existsSync(path.join(nextRoot, chunk)));
 }
 
+export function productionWebBuildDirectory(fingerprint, webRoot = path.join(repositoryRoot, 'web')) {
+  if (!/^[a-f0-9]{64}$/u.test(fingerprint)) throw new Error('Production web fingerprint must be a SHA-256 digest.');
+  return path.join(webRoot, `.next-production-${fingerprint.slice(0, 16)}`);
+}
+
 function ensureProductionWebBuild(env, fingerprint) {
-  const buildIDPath = path.join(repositoryRoot, 'web', '.next', 'BUILD_ID');
+  const nextRoot = productionWebBuildDirectory(fingerprint);
+  const buildIDPath = path.join(nextRoot, 'BUILD_ID');
   const stored = existsSync(webFingerprintPath) ? readFileSync(webFingerprintPath, 'utf8').trim() : '';
-  const expected = `production-v1:${fingerprint}`;
-  const healthy = productionBuildIntegrity();
+  const expected = `production-v2:${fingerprint}`;
+  const healthy = productionBuildIntegrity(nextRoot);
   if (existsSync(buildIDPath) && healthy && stored === expected) return;
   if (existsSync(buildIDPath) && healthy && statSync(buildIDPath).mtimeMs >= newestProductionWebSourceTime()) {
     writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
@@ -483,14 +489,21 @@ function ensureProductionWebBuild(env, fingerprint) {
   }
 
   console.log('Building the production web application...');
-  rmSync(path.join(repositoryRoot, 'web', '.next'), { recursive: true, force: true });
-  runPackageManager(['--filter', 'web', 'build'], { env });
-  if (!productionBuildIntegrity()) throw new Error('Production web build is incomplete: a server manifest references a missing static chunk.');
+  rmSync(nextRoot, { recursive: true, force: true });
+  runPackageManager(['--filter', 'web', 'build'], {
+    env: { ...env, NEXT_DIST_DIR: path.basename(nextRoot) },
+  });
+  if (!productionBuildIntegrity(nextRoot)) throw new Error('Production web build is incomplete: a server manifest references a missing static chunk.');
   writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
 }
 
+export function resetDevelopmentBundlerCache(webRoot = path.join(repositoryRoot, 'web')) {
+  const cachePath = path.join(webRoot, '.next-node-dev', 'dev', 'cache', 'turbopack');
+  rmSync(cachePath, { recursive: true, force: true });
+}
+
 function webProcessIdentity(mode, env, profile, fingerprint = '') {
-  const distDir = mode === 'dev' ? '.next-node-dev' : '.next';
+  const distDir = mode === 'dev' ? '.next-node-dev' : env.NEXT_DIST_DIR || '.next';
   const memoryMB = mode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
   return [
     'web', mode, env.WEB_HOST, env.WEB_PORT, profile.webBundler, memoryMB,
@@ -752,14 +765,15 @@ async function start(command = 'start') {
     return;
   }
 
+  env.NEXT_DIST_DIR = path.basename(productionWebBuildDirectory(fingerprint));
   const workerLaunch = notificationWorkerLaunchConfiguration(webMode, env, fingerprint);
   applyNotificationWorkerHealthEnvironment(env, workerLaunch.env);
   const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
-  stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
   console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
   console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
   if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);
+  stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(env);
@@ -807,6 +821,7 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable, worker
   if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
     const webRoot = path.join(repositoryRoot, 'web');
     const launch = nextLaunchConfiguration('dev', env);
+    resetDevelopmentBundlerCache(webRoot);
     startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
   }
 
