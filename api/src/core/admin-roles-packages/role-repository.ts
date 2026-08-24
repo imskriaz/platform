@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { parseDatabaseCount } from '../pagination.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 import type { AdminRequestContext, AdminRoleRepository, AdminScope, RoleMutationSnapshot, StoredRoleDefinitionRow, TransactionRunner } from './types.ts';
 import type { CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
@@ -76,9 +77,9 @@ export class PostgreSQLAdminRoleRepository implements AdminRoleRepository {
         GROUP BY role.role_key`, [scope.scopeType, scope.networkId ?? null, scope.siteId ?? null]);
       if (definitions.rows.length > 10_000 || overrides.rows.length > 100_000) throw new Error('Role policy exceeds the supported limit.');
       return {
-        definitions: definitions.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, state: row.definition_state, default: row.is_default, ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}), ...(row.name !== null ? { name: row.name } : {}), ...(row.description !== null ? { description: row.description } : {}), assignmentCount: parseCount(row.assignment_count) })),
+        definitions: definitions.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, state: row.definition_state, default: row.is_default, ...(row.base_role_key ? { baseRoleKey: row.base_role_key } : {}), ...(row.name !== null ? { name: row.name } : {}), ...(row.description !== null ? { description: row.description } : {}), assignmentCount: parseDatabaseCount(row.assignment_count) })),
         overrides: overrides.rows.map((row) => ({ scope: rowScope(row), roleKey: row.role_key, capabilityKey: row.capability_key, action: row.capability_action, effect: row.effect })),
-        assignments: assignments.rows.map((row) => ({ roleKey: row.role_key, count: parseCount(row.count) })),
+        assignments: assignments.rows.map((row) => ({ roleKey: row.role_key, count: parseDatabaseCount(row.count) })),
       };
     });
   }
@@ -371,4 +372,3 @@ function compareCanonicalRows(left: readonly unknown[], right: readonly unknown[
 
 function roleContext(scope: AdminScope, context: AdminRequestContext): TransactionContext { return { ...context.transactionContext, networkId: scope.networkId, siteId: scope.siteId, userId: context.actor.userId, platformAdmin: context.actor.platformAdmin ?? false, networkAdmin: context.actor.networkAdmin ?? false, siteAdmin: context.actor.siteAdmin ?? false }; }
 function rowScope(row: { scope_type: AdminScope['scopeType']; network_id: string | null; site_id: string | null }): AdminScope { return { scopeType: row.scope_type, ...(row.network_id ? { networkId: row.network_id } : {}), ...(row.site_id ? { siteId: row.site_id } : {}) }; }
-function parseCount(value: string): number { const number = Number(value); if (!Number.isSafeInteger(number) || number < 0) throw new Error('Database count is invalid.'); return number; }

@@ -26,6 +26,7 @@ import {
 import { File, Image as ImageIcon, Upload } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
+import { formatMediumDate } from '@/lib/dateFormat';
 import {
   AdminListBottomControls,
   type AdminListColumn,
@@ -144,7 +145,7 @@ export function MediaWorkspace() {
     },
     { key: 'type', header: 'Type', headerClassName: 'h-10 w-[18%] px-3', className: 'px-3 py-2 align-top', render: (asset) => assetTypeLabel(asset.mime_type) },
     { key: 'size', header: 'Size', headerClassName: 'h-10 w-[14%] px-3', className: 'px-3 py-2 align-top tabular-nums', render: (asset) => formatBytes(asset.size_bytes) },
-    { key: 'uploaded', header: 'Uploaded', headerClassName: 'h-10 w-[18%] px-3', className: 'px-3 py-2 align-top', render: (asset) => formatDate(asset.created_at) },
+    { key: 'uploaded', header: 'Uploaded', headerClassName: 'h-10 w-[18%] px-3', className: 'px-3 py-2 align-top', render: (asset) => formatMediumDate(asset.created_at) },
   ];
 
   function applyBulkAction(returnFocus: HTMLSelectElement | null) {
@@ -450,10 +451,6 @@ function formatBytes(value: number): string {
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
 }
 
 function assetErrorMessage(error: unknown): string {

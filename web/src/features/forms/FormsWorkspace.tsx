@@ -17,6 +17,7 @@ import { FileText, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
+import { formatMediumDate } from '../../lib/dateFormat.ts';
 import {
   AdminListEmpty,
   AdminListFilters,
@@ -150,7 +151,7 @@ function FormsTable({ items }: { items: FormSummary[] }) {
       header: 'Updated',
       headerClassName: 'w-[20%] px-3 py-2',
       className: 'px-3 py-3 text-xs text-[var(--text-secondary)]',
-      render: (form) => formatDate(form.updated_at),
+      render: (form) => formatMediumDate(form.updated_at),
     },
   ];
 
@@ -285,9 +286,4 @@ function createFormField(
     conditions: [],
     visibility: [],
   };
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? 'Unavailable' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date);
 }

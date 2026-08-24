@@ -31,7 +31,7 @@ export class FileMarketplaceArtifactStore implements MarketplaceArtifactStore {
     }
     const sha256 = createHash('sha256').update(content).digest('hex');
     const objectKey = `${sha256.slice(0, 2)}/${sha256.slice(2)}`;
-    const target = safePath(this.root(), objectKey);
+    const target = marketplaceArtifactPath(this.root(), objectKey);
     await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o750 });
     let created = false;
     try {
@@ -59,7 +59,7 @@ export class FileMarketplaceArtifactStore implements MarketplaceArtifactStore {
   }
 
   async read(objectKey: string): Promise<Buffer> {
-    const content = await fs.readFile(safePath(this.root(), objectKey));
+    const content = await fs.readFile(marketplaceArtifactPath(this.root(), objectKey));
     if (content.byteLength < 4 || content.byteLength > MAX_MARKETPLACE_ARTIFACT_BYTES) {
       throw new MarketplaceArtifactError('Marketplace artifact size validation failed.');
     }
@@ -67,12 +67,12 @@ export class FileMarketplaceArtifactStore implements MarketplaceArtifactStore {
   }
 
   remove(objectKey: string): Promise<void> {
-    return fs.rm(safePath(this.root(), objectKey), { force: true });
+    return fs.rm(marketplaceArtifactPath(this.root(), objectKey), { force: true });
   }
 
   async prepareInstallation(candidate: MarketplaceInstallCandidate): Promise<{ release_path: string }> {
     const root = this.root();
-    const content = await fs.readFile(safePath(root, candidate.artifact_object_key));
+    const content = await fs.readFile(marketplaceArtifactPath(root, candidate.artifact_object_key));
     const checksum = createHash('sha256').update(content).digest('hex');
     if (checksum !== candidate.artifact_sha256) {
       throw new MarketplaceArtifactError('Marketplace artifact checksum validation failed.');
@@ -346,7 +346,8 @@ function openZip(content: Buffer): Promise<yauzl.ZipFile> {
   return new Promise((resolve, reject) => yauzl.fromBuffer(content, { lazyEntries: true, validateEntrySizes: true }, (error, zip) => error || !zip ? reject(error ?? new Error('ZIP is unavailable.')) : resolve(zip)));
 }
 
-function safePath(root: string, objectKey: string): string {
+/** Resolve a validated content-addressed artifact key below the configured root. */
+export function marketplaceArtifactPath(root: string, objectKey: string): string {
   if (!/^[a-f0-9]{2}\/[a-f0-9]{62}$/u.test(objectKey)) throw new MarketplaceArtifactError('Marketplace artifact path is invalid.');
   const result = path.resolve(root, objectKey);
   if (!result.startsWith(`${root}${path.sep}`)) throw new MarketplaceArtifactError('Marketplace artifact path is invalid.');

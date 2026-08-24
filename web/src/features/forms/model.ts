@@ -1,5 +1,6 @@
 import type { FieldValueMap } from '@alumnicommons/field';
 import { decodeFieldValueKey } from '@alumnicommons/ui/form-occurrences';
+import { formatMediumDateTime } from '../../lib/dateFormat.ts';
 import type { FormAnswer, FormStatus } from './types';
 
 export function formSlug(value: string): string {
@@ -29,8 +30,5 @@ export function formAnswers(values: FieldValueMap): FormAnswer[] {
 }
 
 export function formatSubmissionTime(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? 'Unavailable'
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatMediumDateTime(value);
 }

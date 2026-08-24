@@ -18,6 +18,7 @@ import type { PoolClient } from 'pg';
 import type { AdminRequestContext, AdminRoleService } from '../admin-roles-packages/index.ts';
 import type { RoleActor, RoleScope } from '../roles/types.ts';
 import { randomBytes } from 'node:crypto';
+import { parseDatabaseCount } from '../pagination.ts';
 
 type Query = {
   search?: string;
@@ -334,9 +335,8 @@ export class PlatformUserDirectoryService {
         [search],
       );
       const rows = await client.query<{ id: string; display_name: string; email: string; status: 'active'|'inactive'|'blocked'; platform_admin: boolean; membership_count: string; created_at: string }>(`SELECT u.id::TEXT AS id,u.display_name,u.email,u.status,u.is_platform_admin AS platform_admin,COUNT(m.id)::TEXT AS membership_count,u.created_at::TEXT AS created_at FROM users u LEFT JOIN user_data m ON m.user_id=u.id AND m.record_type='membership' AND m.status='active' WHERE ${where} GROUP BY u.id ORDER BY u.display_name,u.id LIMIT $2 OFFSET $3`, args);
-      const total = Number(count.rows[0]?.total ?? 0);
-      if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
-      return { items: rows.rows.map((row) => ({ id: row.id, display_name: row.display_name, email: row.email, status: row.status, platform_admin: row.platform_admin, membership_count: Number(row.membership_count), created_at: row.created_at })), page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + rows.rows.length < total } };
+      const total = parseDatabaseCount(count.rows[0]?.total ?? '0', userCountMessages);
+      return { items: rows.rows.map((row) => ({ id: row.id, display_name: row.display_name, email: row.email, status: row.status, platform_admin: row.platform_admin, membership_count: parseDatabaseCount(row.membership_count), created_at: row.created_at })), page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + rows.rows.length < total } };
     });
   }
 
@@ -398,8 +398,7 @@ export class PlatformUserDirectoryService {
         LEFT JOIN selected_page page ON TRUE
         ${effectiveRoleJoins('$1', '$5', '$6', 'page')}
         ORDER BY page.display_name NULLS LAST, page.user_id NULLS LAST`, args);
-      const total = Number(rows.rows[0]?.total ?? 0);
-      if (!Number.isSafeInteger(total)) throw new Error('The user count is invalid.');
+      const total = parseDatabaseCount(rows.rows[0]?.total ?? '0', userCountMessages);
       const items = rows.rows.flatMap((row) => row.item ? [row.item] : []);
       return {
         items,
@@ -445,6 +444,11 @@ export class PlatformUserDirectoryService {
     });
   }
 }
+
+const userCountMessages = {
+  invalid: 'The user count is invalid.',
+  overflow: 'The user count is invalid.',
+} as const;
 
 type NetworkAdminUserSummaryRow = NetworkAdminUserPage['items'][number];
 type NetworkAdminDirectoryPageRow = { total: string; item: NetworkAdminUserSummaryRow | null };

@@ -22,6 +22,7 @@ import {
 } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { text } from '@/lib/text';
 import { managedConnectionFields } from './settingsFieldDefinitions';
 
 export type NotificationArea = 'platform' | 'network';
@@ -383,9 +384,6 @@ function PairingProgress({ title, description }: { title: string; description: s
   );
 }
 
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 function QrPairing({ providerName, qr, expiresAt }: { providerName: string; qr: string; expiresAt?: string }) {
   return (

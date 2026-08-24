@@ -13,6 +13,7 @@ import {
 } from '@alumnicommons/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import { text } from '@/lib/text';
 import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
@@ -232,8 +233,4 @@ function siteSettingsError(error: unknown): string {
     return 'Check the highlighted values and choose an active image from this Site.';
   }
   return 'Settings could not be saved. Try again.';
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }

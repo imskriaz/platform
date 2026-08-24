@@ -23,6 +23,7 @@ import {
   AdminListToolbar,
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
+import { formatMediumDate } from '@/lib/dateFormat';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';
 import {
@@ -296,5 +297,5 @@ function SubscriptionStatus({ status }: { status: NetworkSubscriptionStatus }) {
 
 function renewalLabel(item: NetworkSubscription): string {
   if (!item.renewalAt) return 'No renewal scheduled';
-  return `Renews ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(item.renewalAt))}`;
+  return `Renews ${formatMediumDate(item.renewalAt)}`;
 }

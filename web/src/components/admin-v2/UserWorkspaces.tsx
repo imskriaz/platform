@@ -13,6 +13,7 @@ import {
 import { Button, ErrorState } from '@alumnicommons/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
+import { formatMediumDate } from '@/lib/dateFormat';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
 import {
   AdminListBottomControls,
@@ -369,7 +370,7 @@ function UserTable({
       header: kind === 'platform' ? 'Status' : 'Joined',
       className: 'hidden px-2 py-1.5 align-middle lg:table-cell',
       headerClassName: 'hidden w-[16%] px-2 py-1.5 lg:table-cell',
-      render: (row) => kind === 'platform' ? <StatusBadge value={row.status} /> : formatDate(row.date),
+      render: (row) => kind === 'platform' ? <StatusBadge value={row.status} /> : formatMediumDate(row.date),
     },
   ];
   return (
@@ -524,10 +525,6 @@ function downloadCSV(csv: string, name: string) {
 
 function exportNotice(count: number) {
   return `${count} ${count === 1 ? 'User' : 'Users'} exported.`;
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
 }
 
 function capitalize(value: string) {

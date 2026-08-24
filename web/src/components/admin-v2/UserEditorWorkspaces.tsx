@@ -19,6 +19,8 @@ import {
 import { AdminFormControl, Button, ErrorState, Tabs, TabsList, TabsTrigger, type FormOption } from '@alumnicommons/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
+import { formatMediumDate } from '@/lib/dateFormat';
+import { text } from '@/lib/text';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
 import {
   type AdminListColumn,
@@ -160,7 +162,7 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
       content: (
         <div className="space-y-3 p-3">
           <Fact label="Authority" value={user.platform_admin ? 'Platform Admin' : 'User'} />
-          <Fact label="Email verified" value={user.email_verified_at ? formatDate(user.email_verified_at) : 'Not verified'} />
+          <Fact label="Email verified" value={user.email_verified_at ? formatMediumDate(user.email_verified_at) : 'Not verified'} />
           <Button
             className="w-full rounded-none"
             disabled={updateIdentity.isPending}
@@ -422,13 +424,11 @@ function displayRole(role: string) {
   return role.replace(/^custom\./, '').replaceAll('-', ' ');
 }
 function capitalize(value: string) { return value ? `${value[0].toUpperCase()}${value.slice(1)}` : value; }
-function formatDate(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)); }
 function successNotice(message: string): Notice { return { message, tone: 'success' }; }
 function errorNotice(error: unknown): Notice {
   void error;
   return { message: 'The update could not be completed. Review the current values and try again.', tone: 'error' };
 }
-function text(value: unknown): string { return typeof value === 'string' ? value : ''; }
 function selectPlatformNetwork(
   networkId: string,
   memberships: PlatformUserMembership[],

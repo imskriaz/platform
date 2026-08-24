@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { escapeLike } from '../../core/sql.ts';
+import { parseDatabaseCount } from '../../core/pagination.ts';
 import { MembershipConflictError, MembershipNotFoundError } from './errors.ts';
 import type {
   MembershipEligibilityField,
@@ -109,7 +111,7 @@ export class PostgreSQLUserMembershipPlanRepository implements UserMembershipPla
         `, [networkId, search, query.status ?? null, query.limit, query.offset]),
       ]);
       const items = await this.withEntitlements(client, result.rows);
-      const total = Number(count.rows[0]?.total ?? 0);
+      const total = parseDatabaseCount(count.rows[0]?.total ?? '0');
       return {
         items,
         page: {
@@ -214,7 +216,7 @@ export class PostgreSQLUserMembershipPlanRepository implements UserMembershipPla
         FROM user_memberships
         WHERE network_id = $1::BIGINT AND user_membership_plan_id = $2::BIGINT
       `, [networkId, plan.id]);
-      if (Number(memberships.rows[0]?.membership_count ?? 0) > 0) {
+      if (parseDatabaseCount(memberships.rows[0]?.membership_count ?? '0') > 0) {
         throw new MembershipConflictError('A plan with membership history cannot be deleted.');
       }
       const deleted = await client.query(`
@@ -289,7 +291,7 @@ export class PostgreSQLNetworkSubscriptionRepository implements NetworkSubscript
         `, [search, query.status ?? null, query.limit, query.offset]),
       ]);
       const items = result.rows.map(mapNetworkSubscriptionSummary);
-      const total = Number(count.rows[0]?.total ?? 0);
+      const total = parseDatabaseCount(count.rows[0]?.total ?? '0');
       return { items, page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + items.length < total } };
     });
   }
@@ -588,7 +590,7 @@ function mapUserMembershipPlan(
     exit_role_key: row.exit_role_key,
     exit_role_name: row.exit_role_name,
     entitlements,
-    active_membership_count: Number(row.active_membership_count),
+    active_membership_count: parseDatabaseCount(row.active_membership_count),
     revision: revisionFor(row.updated_at),
   };
 }
@@ -719,9 +721,6 @@ function revisionFor(updatedAt: string): string {
   return createHash('sha256').update(updatedAt).digest('base64url');
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/gu, (character) => `\\${character}`);
-}
 
 function mapNetworkSubscriptionSummary(row: NetworkSubscriptionSummaryRow): NetworkSubscriptionSummary {
   return {
@@ -729,8 +728,8 @@ function mapNetworkSubscriptionSummary(row: NetworkSubscriptionSummaryRow): Netw
     network_name: row.network_name,
     network_plan_key: row.network_plan_key,
     network_plan_name: row.network_plan_name,
-    site_count: Number(row.site_count),
-    user_count: Number(row.user_count),
+    site_count: parseDatabaseCount(row.site_count),
+    user_count: parseDatabaseCount(row.user_count),
     revision: revisionFor(row.updated_at),
   };
 }

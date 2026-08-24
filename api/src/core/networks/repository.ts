@@ -1,6 +1,6 @@
 import type { NetworkAccessPage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
-import type { NormalizedPageInput } from '../pagination.ts';
+import { parseDatabaseCount, type NormalizedPageInput } from '../pagination.ts';
 
 const MAXIMUM_SITES_PER_PAGE = 5_000;
 
@@ -134,17 +134,12 @@ export function networkPageFromRows(
   }
   return {
     items,
-    page: { ...page, total: parseTotal(rawTotal) },
+    page: {
+      ...page,
+      total: parseDatabaseCount(rawTotal, {
+        invalid: 'Accessible Network count is invalid.',
+        overflow: 'Accessible Network count exceeds safe bounds.',
+      }),
+    },
   };
-}
-
-function parseTotal(raw: string | undefined): number {
-  if (raw === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(raw)) {
-    throw new Error('Accessible Network count is invalid.');
-  }
-  const total = Number(raw);
-  if (!Number.isSafeInteger(total)) {
-    throw new Error('Accessible Network count exceeds safe bounds.');
-  }
-  return total;
 }

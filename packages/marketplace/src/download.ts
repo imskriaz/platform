@@ -2,10 +2,12 @@ import { constants as fsConstants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { MAX_MARKETPLACE_ARTIFACT_BYTES } from '@alumnicommons/marketplace-client';
+import {
+  marketplaceArtifactPath,
+  MAX_MARKETPLACE_ARTIFACT_BYTES,
+} from '@alumnicommons/marketplace-client';
 import { MarketplaceArtifactError } from './errors.ts';
 
-const OBJECT_KEY = /^[a-f0-9]{2}\/[a-f0-9]{62}$/u;
 const DOWNLOAD_STREAM_BUFFER_BYTES = 64 * 1024;
 
 export const MAX_CONCURRENT_MARKETPLACE_DOWNLOADS = 8;
@@ -46,7 +48,7 @@ export class FileMarketplaceDownloadStore {
   }
 
   async open(objectKey: string): Promise<MarketplaceArtifactDownload> {
-    const target = safePath(this.root(), objectKey);
+    const target = marketplaceArtifactPath(this.root(), objectKey);
     let file: Awaited<ReturnType<typeof fs.open>> | undefined;
     try {
       file = await fs.open(target, fsConstants.O_RDONLY);
@@ -82,15 +84,4 @@ export function pipeMarketplaceDownload(
   destination: Writable,
 ): Promise<void> {
   return pipeline(download.content, destination);
-}
-
-function safePath(root: string, objectKey: string): string {
-  if (!OBJECT_KEY.test(objectKey)) {
-    throw new MarketplaceArtifactError('Marketplace artifact path is invalid.');
-  }
-  const result = path.resolve(root, objectKey);
-  if (!result.startsWith(`${root}${path.sep}`)) {
-    throw new MarketplaceArtifactError('Marketplace artifact path is invalid.');
-  }
-  return result;
 }

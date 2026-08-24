@@ -4,6 +4,7 @@ import { type SiteConfigurationInput } from '@alumnicommons/api-client';
 import { AdminFormControl } from '@alumnicommons/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import { text } from '@/lib/text';
 import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
 import { SiteURLAliasesEditor } from './SiteURLAliasesEditor';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
@@ -152,8 +153,4 @@ function rootStatusField() {
       description: 'The permanent root Site must remain public or private.',
     },
   };
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }

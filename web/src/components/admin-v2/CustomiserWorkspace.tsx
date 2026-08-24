@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
+import { text } from '@/lib/text';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
@@ -266,9 +267,6 @@ export function CustomiserWorkspace() {
   );
 }
 
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 function PreviewModeButton({
   active,

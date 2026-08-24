@@ -102,7 +102,7 @@ export function DatabaseWorkspace() {
         <p>Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results.</p>
       </div>
 
-      <div className="grid min-h-0 flex-1 md:grid-cols-[244px_minmax(0,1fr)]">
+      <div className="grid shrink-0 md:min-h-0 md:flex-1 md:shrink md:grid-cols-[244px_minmax(0,1fr)]">
         <aside className="flex h-56 min-h-0 flex-col border-b border-slate-200 bg-slate-950 text-slate-100 md:h-auto md:max-h-none md:border-b-0 md:border-r md:border-slate-800">
           <div className="shrink-0 border-b border-slate-800 p-3">
             <div className="mb-2 flex items-center justify-between">

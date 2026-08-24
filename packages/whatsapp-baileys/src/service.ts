@@ -3,6 +3,7 @@ import { LazyWhiskeySocketsBaileysAdapter, permanentBaileysDisconnect } from './
 import { DatabaseWhatsAppBaileysAuthStore } from './auth-store.ts';
 import { WhatsAppBaileysAuthVault } from './auth-vault.ts';
 import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
+import { withTimeout } from './timeout.ts';
 import {
   InvalidWhatsAppPairingRequestError,
   WhatsAppBaileysPairingConflictError,
@@ -133,13 +134,21 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
       if (this.#tasks.get(key) === task) this.#tasks.delete(key);
     });
     try {
-      return await withTimeout(artifact.promise, this.#timings.artifactWaitMs);
+      return await withTimeout(
+        artifact.promise,
+        this.#timings.artifactWaitMs,
+        () => new WhatsAppBaileysUnavailableError(),
+      );
     } catch (error) {
       attempt.cancelled = true;
       const active = this.#active.get(key);
       if (active) {
         this.#failPairing(active, error);
-        await withTimeout(task.catch(() => undefined), 5_000).catch(() => undefined);
+        await withTimeout(
+          task.catch(() => undefined),
+          5_000,
+          () => new WhatsAppBaileysUnavailableError(),
+        ).catch(() => undefined);
       }
       throw error;
     }
@@ -157,7 +166,11 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     if (active) {
       active.closing = true;
       try {
-        await withTimeout(active.socket.logout(), LOGOUT_TIMEOUT_MS);
+        await withTimeout(
+          active.socket.logout(),
+          LOGOUT_TIMEOUT_MS,
+          () => new WhatsAppBaileysUnavailableError(),
+        );
       } catch {
         remoteLogoutConfirmed = false;
       }
@@ -168,6 +181,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
       await withTimeout(
         this.#tasks.get(key)?.catch(() => undefined) ?? Promise.resolve(),
         5_000,
+        () => new WhatsAppBaileysUnavailableError(),
       ).catch(() => undefined);
     } else {
       const leaseOwner = randomUUID().replaceAll('-', '');
@@ -207,14 +221,22 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
         void store.updateCredentials(update).catch(() => undefined);
       });
       await socket.waitUntilOpen(DISCONNECT_OPEN_TIMEOUT_MS);
-      await withTimeout(socket.logout(), LOGOUT_TIMEOUT_MS);
+      await withTimeout(
+        socket.logout(),
+        LOGOUT_TIMEOUT_MS,
+        () => new WhatsAppBaileysUnavailableError(),
+      );
       await store.flush();
       return true;
     } catch {
       return false;
     } finally {
       removeCredentials();
-      if (socket) await withTimeout(socket.close(), 5_000).catch(() => undefined);
+      if (socket) await withTimeout(
+        socket.close(),
+        5_000,
+        () => new WhatsAppBaileysUnavailableError(),
+      ).catch(() => undefined);
     }
   }
 
@@ -315,7 +337,11 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
       if (active) {
         this.#active.delete(key);
         await active.persistTail.catch(() => undefined);
-        await withTimeout(active.socket.close(), 5_000).catch(() => undefined);
+        await withTimeout(
+          active.socket.close(),
+          5_000,
+          () => new WhatsAppBaileysUnavailableError(),
+        ).catch(() => undefined);
         await this.#repository.releaseLease(active.channel, active.leaseOwner).catch(() => undefined);
       } else if (preparedChannel) {
         await this.#repository.releaseLease(preparedChannel, leaseOwner).catch(() => undefined);
@@ -484,15 +510,4 @@ function deferred<T>(): Deferred<T> {
     reject = rejectPromise;
   });
   return { promise, resolve, reject };
-}
-
-function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
-  let timeout: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timeout = setTimeout(() => reject(new WhatsAppBaileysUnavailableError()), timeoutMs);
-    timeout.unref();
-  });
-  return Promise.race([operation, expired]).finally(() => {
-    if (timeout) clearTimeout(timeout);
-  });
 }

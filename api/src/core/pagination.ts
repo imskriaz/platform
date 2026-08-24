@@ -8,6 +8,28 @@ export type NormalizedPageInput = {
   offset: number;
 };
 
+export type DatabaseCountMessages = {
+  invalid: string;
+  overflow: string;
+};
+
+const DEFAULT_DATABASE_COUNT_MESSAGES: DatabaseCountMessages = {
+  invalid: 'Database count is invalid.',
+  overflow: 'Database count exceeds safe bounds.',
+};
+
+export function parseDatabaseCount(
+  raw: string | undefined,
+  messages: DatabaseCountMessages = DEFAULT_DATABASE_COUNT_MESSAGES,
+): number {
+  if (raw === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(raw)) {
+    throw new Error(messages.invalid);
+  }
+  const count = Number(raw);
+  if (!Number.isSafeInteger(count)) throw new Error(messages.overflow);
+  return count;
+}
+
 export function normalizePageInput(
   input: PageInput,
   maximum: number,

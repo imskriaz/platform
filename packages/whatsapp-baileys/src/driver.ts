@@ -11,6 +11,7 @@ import { LazyWhiskeySocketsBaileysAdapter, permanentBaileysDisconnect } from './
 import { DatabaseWhatsAppBaileysAuthStore } from './auth-store.ts';
 import { WhatsAppBaileysAuthVault } from './auth-vault.ts';
 import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
+import { withTimeout } from './timeout.ts';
 import {
   WhatsAppBaileysPairingConflictError,
   WhatsAppBaileysStateUnavailableError,
@@ -138,7 +139,9 @@ export class WhatsAppBaileysNotificationDriver implements NotificationChannelDri
         throw new NotificationSendFailedError('WhatsApp Web did not accept the message.', true);
       } finally {
         if (socket) await withTimeout(
-          socket.close(), WHATSAPP_BAILEYS_DELIVERY_BOUNDS.closeTimeoutMs,
+          socket.close(),
+          WHATSAPP_BAILEYS_DELIVERY_BOUNDS.closeTimeoutMs,
+          () => new Error('WhatsApp Web operation timed out.'),
         ).catch(() => undefined);
         await this.#repository.releaseLease(channelRef, leaseOwner).catch(() => undefined);
       }
@@ -164,17 +167,6 @@ function isSendFailure(error: unknown): error is NotificationSendFailedError {
 
 export function deterministicMessageId(idempotencyKey: string): string {
   return `AC${createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 30).toUpperCase()}`;
-}
-
-function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
-  let timeout: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timeout = setTimeout(() => reject(new Error('WhatsApp Web operation timed out.')), timeoutMs);
-    timeout.unref();
-  });
-  return Promise.race([operation, expired]).finally(() => {
-    if (timeout) clearTimeout(timeout);
-  });
 }
 
 function withinDriverBudget<T>(

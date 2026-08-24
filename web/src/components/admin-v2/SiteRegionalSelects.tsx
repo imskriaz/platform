@@ -2,6 +2,7 @@
 
 import { useActiveLanguages } from '@alumnicommons/api-client';
 import { AdminFormControl, type FormOption } from '@alumnicommons/ui';
+import { text } from '@/lib/text';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
 
 type RegionalSelectProps = {
@@ -102,8 +103,4 @@ function labelHidden(field: typeof siteConfigurationFields.locale) {
     ...field,
     general: { ...field.general, label_visibility: 'hidden' as const, width: 12 as const },
   };
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }

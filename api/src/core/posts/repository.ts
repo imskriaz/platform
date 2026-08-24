@@ -6,6 +6,7 @@ import type {
   PublishedPostRecord,
   PublishedPostRecords,
 } from './types.ts';
+import { parseDatabaseCount } from '../pagination.ts';
 
 const PUBLISHED_POST_COLUMNS = `
   post.id::TEXT AS id,
@@ -146,7 +147,10 @@ export class PublishedPostRepository {
         `, [tenant.network_id, tenant.site_id, publicPostTypes, input.limit, input.offset]);
         const first = result.rows[0];
         if (!first) throw new Error('The resolved Site is not active.');
-        const total = parseCount(first.total);
+        const total = parseDatabaseCount(first.total, {
+          invalid: 'Post count was not returned by PostgreSQL.',
+          overflow: 'Post count exceeds the supported range.',
+        });
 
         return {
           items: result.rows.filter(hasPost).map(postRecordFromRow),
@@ -184,13 +188,4 @@ function postRecordFromRow(row: PublishedPostRow & { id: string }): PublishedPos
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
-}
-
-function parseCount(value: string | undefined): number {
-  if (value === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(value)) {
-    throw new Error('Post count was not returned by PostgreSQL.');
-  }
-  const count = Number(value);
-  if (!Number.isSafeInteger(count)) throw new Error('Post count exceeds the supported range.');
-  return count;
 }

@@ -2,6 +2,8 @@ import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import type { FieldValueMap } from '@alumnicommons/field';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { escapeLike } from '../../core/sql.ts';
+import { parseDatabaseCount } from '../../core/pagination.ts';
 import type {
   MembershipActor,
   MembershipEntitlement,
@@ -107,7 +109,7 @@ export class PostgreSQLUserMembershipRepository implements UserMembershipReposit
                  selected_page.membership_sort_id DESC NULLS LAST
       `, [networkId, search, query.status ?? null, query.limit, query.offset]);
       const items = result.rows.flatMap((row) => row.item ? [mapUserMembershipSummary(row.item)] : []);
-      const total = Number(result.rows[0]?.total ?? 0);
+      const total = parseDatabaseCount(result.rows[0]?.total ?? '0');
       return {
         items,
         page: { limit: query.limit, offset: query.offset, total, has_more: query.offset + items.length < total },
@@ -549,8 +551,4 @@ const userMembershipSummarySelect = `
 
 function revisionFor(updatedAt: string): string {
   return createHash('sha256').update(updatedAt).digest('base64url');
-}
-
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/gu, (character) => `\\${character}`);
 }

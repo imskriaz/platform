@@ -1,4 +1,5 @@
 import { WhatsAppBaileysUnavailableError } from './errors.ts';
+import { withTimeout } from './timeout.ts';
 
 const DEFAULT_MAXIMUM_SOCKETS = 4;
 const MAXIMUM_QUEUED_OPERATIONS = 128;
@@ -38,7 +39,11 @@ export class WhatsAppBaileysSocketCoordinator {
     this.#channelTails.set(channelId, tail);
     let acquired = false;
     try {
-      await waitWithTimeout(prior.catch(() => undefined), this.#queueWaitTimeoutMs);
+      await withTimeout(
+        prior.catch(() => undefined),
+        this.#queueWaitTimeoutMs,
+        () => new WhatsAppBaileysUnavailableError(),
+      );
       await this.#acquireSocket();
       acquired = true;
       return await operation();
@@ -79,15 +84,4 @@ export class WhatsAppBaileysSocketCoordinator {
       waiter.resolve();
     }
   }
-}
-
-function waitWithTimeout(operation: Promise<void>, timeoutMs: number): Promise<void> {
-  let timeout: NodeJS.Timeout | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timeout = setTimeout(() => reject(new WhatsAppBaileysUnavailableError()), timeoutMs);
-    timeout.unref();
-  });
-  return Promise.race([operation, expired]).finally(() => {
-    if (timeout) clearTimeout(timeout);
-  });
 }

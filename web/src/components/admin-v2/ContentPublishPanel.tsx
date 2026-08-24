@@ -4,6 +4,7 @@ import { Button } from '@alumnicommons/ui';
 import { CalendarDays, Eye, KeyRound } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { formatMediumDateTime } from '@/lib/dateFormat';
 import type { AdminContentStatus as ContentStatus } from './contentModel';
 
 type SavedStatus = ContentStatus | undefined;
@@ -167,7 +168,7 @@ function statusLabel(status: ContentStatus) {
 }
 
 function formatPublishDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+  return formatMediumDateTime(value);
 }
 
 function isFuture(value: string) {

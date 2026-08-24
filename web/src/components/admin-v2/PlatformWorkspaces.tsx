@@ -33,6 +33,7 @@ import {
 } from '@alumnicommons/ui';
 import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
+import { text } from '@/lib/text';
 import {
   type AdminListColumn,
   AdminListEmpty,
@@ -92,9 +93,6 @@ function networkUpdateErrorMessage(error: unknown): string {
   return 'We could not update this Network. Check the details and try again.';
 }
 
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 function primarySiteAddress(value?: string): { domain: string; path: string } {
   if (!value) return { domain: '', path: '—' };

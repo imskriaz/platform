@@ -2,6 +2,7 @@ import type { PlatformDashboard } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
+import { parseDatabaseCount } from '../pagination.ts';
 
 export type DashboardRepository = {
   read(client: PoolClient): Promise<PlatformDashboard>;
@@ -19,10 +20,10 @@ export class PlatformDashboardRepository implements DashboardRepository {
     const row = result.rows[0];
     if (!row) throw new Error('Platform dashboard data is unavailable.');
     return {
-      network_count: count(row.network_count),
-      site_count: count(row.site_count),
-      active_user_count: count(row.active_user_count),
-      published_post_count: count(row.published_post_count),
+      network_count: parseDatabaseCount(row.network_count, dashboardCountMessages),
+      site_count: parseDatabaseCount(row.site_count, dashboardCountMessages),
+      active_user_count: parseDatabaseCount(row.active_user_count, dashboardCountMessages),
+      published_post_count: parseDatabaseCount(row.published_post_count, dashboardCountMessages),
     };
   }
 }
@@ -60,9 +61,7 @@ type PlatformDashboardRow = {
   published_post_count: string;
 };
 
-function count(value: string): number {
-  if (!/^(?:0|[1-9][0-9]*)$/u.test(value)) throw new Error('Platform dashboard count is invalid.');
-  const result = Number(value);
-  if (!Number.isSafeInteger(result)) throw new Error('Platform dashboard count exceeds safe bounds.');
-  return result;
-}
+const dashboardCountMessages = {
+  invalid: 'Platform dashboard count is invalid.',
+  overflow: 'Platform dashboard count exceeds safe bounds.',
+} as const;

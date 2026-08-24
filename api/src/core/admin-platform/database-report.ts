@@ -2,6 +2,7 @@ import type { DatabaseTableData, PlatformDatabaseReport } from '@alumnicommons/a
 import { withReadOnlyTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
+import { parseDatabaseCount } from '../pagination.ts';
 
 export class DatabaseReportForbiddenError extends Error {}
 export class DatabaseReportInputError extends Error {}
@@ -42,20 +43,20 @@ export class PlatformDatabaseReportService {
       const migrations = await client.query<{ version: string; applied_at: string }>(`SELECT version_id::TEXT AS version,applied_at::TEXT AS applied_at FROM platform_applied_migration ORDER BY version_id DESC LIMIT 100 OFFSET 0`);
       const row = core.rows[0];
       const coverage = rls.rows[0];
-      const totalTables = Number(coverage?.tenant_table_count ?? 0);
-      const migrationTotal = Number(migrationSummary.rows[0]?.applied_count ?? 0);
+      const totalTables = reportCount(coverage?.tenant_table_count);
+      const migrationTotal = reportCount(migrationSummary.rows[0]?.applied_count);
       for (const table of tables.rows) if (!/^[a-z_][a-z0-9_]*$/u.test(table.table_name)) throw new Error('The database returned an unsafe table name.');
       const counts = tables.rows.length === 0
         ? { rows: [] as { table_name: string; row_count: string }[] }
         : await client.query<{ table_name: string; row_count: string }>(tables.rows.map((table) => `SELECT '${table.table_name}' AS table_name,COUNT(*)::TEXT AS row_count FROM \"public\".\"${table.table_name}\"`).join(' UNION ALL '));
-      const countByTable = new Map(counts.rows.map((count) => [count.table_name, Number(count.row_count)]));
-      const items = tables.rows.map((table) => ({ table_name: table.table_name, rls_enabled: table.rls_enabled, rls_forced: table.rls_forced, policy_count: Number(table.policy_count), row_count: countByTable.get(table.table_name) ?? 0, estimated_bytes: Number(table.estimated_bytes) }));
+      const countByTable = new Map(counts.rows.map((count) => [count.table_name, reportCount(count.row_count)]));
+      const items = tables.rows.map((table) => ({ table_name: table.table_name, rls_enabled: table.rls_enabled, rls_forced: table.rls_forced, policy_count: reportCount(table.policy_count), row_count: countByTable.get(table.table_name) ?? 0, estimated_bytes: reportCount(table.estimated_bytes) }));
       return {
         postgres_version: row?.postgres_version ?? '', database_name: row?.database_name ?? '', collected_at: new Date().toISOString(),
-        connections: { used: Number(row?.connections_used ?? 0), max: Number(row?.max_connections ?? 0) },
-        objects: { table_count: Number(row?.table_count ?? 0), index_count: Number(row?.index_count ?? 0) },
-        migrations: { current_version: Number(migrationSummary.rows[0]?.current_version ?? 0), applied_count: migrationTotal, items: migrations.rows.map((item) => ({ version: Number(item.version), applied_at: item.applied_at })), page: { limit: 100, offset: 0, total: migrationTotal, has_more: migrationTotal > migrations.rows.length } },
-        rls: { tenant_table_count: totalTables, forced_table_count: Number(coverage?.forced_table_count ?? 0), complete: totalTables === Number(coverage?.forced_table_count ?? 0), items, page: { limit: 500, offset: 0, total: totalTables, has_more: totalTables > items.length } },
+        connections: { used: reportCount(row?.connections_used), max: reportCount(row?.max_connections) },
+        objects: { table_count: reportCount(row?.table_count), index_count: reportCount(row?.index_count) },
+        migrations: { current_version: reportCount(migrationSummary.rows[0]?.current_version), applied_count: migrationTotal, items: migrations.rows.map((item) => ({ version: reportCount(item.version), applied_at: item.applied_at })), page: { limit: 100, offset: 0, total: migrationTotal, has_more: migrationTotal > migrations.rows.length } },
+        rls: { tenant_table_count: totalTables, forced_table_count: reportCount(coverage?.forced_table_count), complete: totalTables === reportCount(coverage?.forced_table_count), items, page: { limit: 500, offset: 0, total: totalTables, has_more: totalTables > items.length } },
       };
     });
   }
@@ -84,11 +85,19 @@ export class PlatformDatabaseReportService {
         .join(', ');
       const rows = await client.query<Record<string, unknown>>(`SELECT ${projection} FROM \"public\".\"${tableName}\" LIMIT $1 OFFSET $2`, [limit, offset]);
       const total = await client.query<{ total: string }>(`SELECT COUNT(*)::TEXT AS total FROM \"public\".\"${tableName}\"`);
-      const totalRows = Number(total.rows[0]?.total ?? 0);
-      if (!Number.isSafeInteger(totalRows)) throw new Error('The table row count is invalid.');
+      const totalRows = reportCount(total.rows[0]?.total);
       return { table_name: tableName, columns: columns.rows.map((row) => ({ ...row, default: row.default ?? undefined })), indexes: indexes.rows.map((row) => ({ ...row, size_bytes: Number(row.size_bytes) })), constraints: constraints.rows, policies: policies.rows.map((row) => ({ ...row, using: row.using ?? undefined, with_check: row.with_check ?? undefined })), rows: rows.rows, page: { limit, offset, total: totalRows, has_more: offset + rows.rows.length < totalRows } };
     });
   }
+}
+
+const REPORT_COUNT_MESSAGES = {
+  invalid: 'The database report count is invalid.',
+  overflow: 'The database report count exceeds safe bounds.',
+} as const;
+
+function reportCount(value: string | undefined): number {
+  return parseDatabaseCount(value ?? '0', REPORT_COUNT_MESSAGES);
 }
 
 export class DatabaseTableNotFoundError extends Error {}

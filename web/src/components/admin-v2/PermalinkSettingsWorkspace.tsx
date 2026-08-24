@@ -9,6 +9,7 @@ import {
 } from '@alumnicommons/api-client';
 import { AdminFormControl, Button, ErrorState } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
+import { text } from '@/lib/text';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { permalinkSettingsFields } from './settingsFieldDefinitions';
@@ -186,8 +187,4 @@ function permalinkSettingsError(error: unknown) {
   if (error instanceof ApiError && error.status === 400) return 'Choose a valid permalink structure and archive bases.';
   if (error instanceof ApiError && error.status === 403) return 'Your access changed before these settings could be saved.';
   return 'Permalink settings could not be saved. Try again.';
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }

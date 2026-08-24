@@ -1,5 +1,6 @@
 import type { Notification, NotificationPage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
+import { parseDatabaseCount } from '../pagination.ts';
 import { withTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import {
@@ -264,11 +265,11 @@ function timestamp(value: Date | null): string | null {
 }
 
 function countFromDatabase(value: string | undefined): number {
-  if (value === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(value)) {
-    throw new Error('Notification count was not returned by PostgreSQL.');
-  }
-  const count = Number(value);
-  if (!Number.isSafeInteger(count) || count > 100) {
+  const count = parseDatabaseCount(value, {
+    invalid: 'Notification count was not returned by PostgreSQL.',
+    overflow: 'Notification count exceeds the contract bound.',
+  });
+  if (count > 100) {
     throw new Error('Notification count exceeds the contract bound.');
   }
   return count;

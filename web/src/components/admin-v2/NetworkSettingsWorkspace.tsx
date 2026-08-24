@@ -7,6 +7,7 @@ import {
 } from '@alumnicommons/api-client';
 import { AdminFormControl, Button, ErrorState } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
+import { text } from '@/lib/text';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
@@ -123,8 +124,4 @@ export function NetworkSettingsWorkspace() {
 
 function Notice({ tone, children }: { tone: 'success' | 'error'; children: React.ReactNode }) {
   return <div role={tone === 'error' ? 'alert' : 'status'} className={`mb-4 border-l-4 px-3 py-2 ${tone === 'error' ? 'border-red-600 bg-red-50 text-red-900' : 'border-emerald-600 bg-emerald-50 text-emerald-900'}`}>{children}</div>;
-}
-
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
 }

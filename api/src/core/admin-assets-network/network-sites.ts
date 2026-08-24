@@ -1,6 +1,8 @@
 import type { PlatformNetworkPage, PlatformSitePage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
+import { parseDatabaseCount } from '../pagination.ts';
+import { escapeLike } from '../sql.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { NetworkSiteListInput, NetworkSiteRepository, NetworkSiteActor, TransactionRunner } from './types.ts';
 
@@ -57,10 +59,10 @@ export class NetworkSiteRepositoryImpl implements NetworkSiteRepository {
         name: row.name, phone: row.phone, status: row.status, default_locale: row.default_locale,
         default_timezone: row.default_timezone, ...(row.primary_site_id ? { primary_site_id: row.primary_site_id } : {}),
         ...(row.primary_site_name ? { primary_site_name: row.primary_site_name } : {}),
-        ...(row.primary_url ? { primary_url: row.primary_url } : {}), site_count: parseCount(row.site_count),
-        active_user_count: parseCount(row.active_user_count), created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
+        ...(row.primary_url ? { primary_url: row.primary_url } : {}), site_count: parseDatabaseCount(row.site_count),
+        active_user_count: parseDatabaseCount(row.active_user_count), created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
       })),
-      page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) },
+      page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(count.rows[0]?.total) },
     };
   }
 
@@ -99,7 +101,7 @@ export class NetworkSiteRepositoryImpl implements NetworkSiteRepository {
         date_format: row.date_format, icon_asset_id: row.icon_asset_id, icon_url: row.icon_url,
         created_at: asDate(row.created_at), updated_at: asDate(row.updated_at),
       })),
-      page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) },
+      page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(count.rows[0]?.total) },
     };
   }
 }
@@ -154,12 +156,3 @@ function asDate(value: Date): string {
   if (Number.isNaN(date.valueOf())) throw new Error('Timestamp is invalid.');
   return date.toISOString();
 }
-
-function parseCount(raw: string | undefined): number {
-  if (!raw || !/^(?:0|[1-9][0-9]*)$/u.test(raw)) throw new Error('Count is invalid.');
-  const value = Number(raw);
-  if (!Number.isSafeInteger(value)) throw new Error('Count exceeds safe bounds.');
-  return value;
-}
-
-function escapeLike(value: string): string { return value.replace(/[\\%_]/gu, (character) => `\\${character}`); }

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { parseDatabaseCount } from '../pagination.ts';
+import { escapeLike } from '../sql.ts';
 import type {
   AdminTerm,
   Post,
@@ -129,7 +131,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         [...args, input.limit, input.offset]);
       const pageRows = result.rows.filter((row) => row.item_present);
       const items = await withEffectiveTranslations(client, tenant, pageRows.map((row) => postFromRow(row, tenant)));
-      return { items, page: { limit: input.limit, offset: input.offset, total: parseCount(result.rows[0]?.total) } };
+      return { items, page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(result.rows[0]?.total) } };
     });
   }
 
@@ -391,7 +393,7 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         WHERE ${where}
         ORDER BY term.sort_order,term.name,term.id LIMIT $6 OFFSET $7
       `, [...args, input.limit, input.offset]);
-      return { items: rows.rows.map(termFromRow), page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) } };
+      return { items: rows.rows.map(termFromRow), page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(count.rows[0]?.total) } };
     });
   }
 
@@ -540,20 +542,13 @@ function termFromRow(row: TermRow): AdminTerm {
   return {
     id: row.id, network_id: row.network_id, parent_term_id: row.parent_term_id, taxonomy: row.taxonomy as AdminTerm['taxonomy'],
     name: row.name, slug: row.slug, description: row.description, sort_order: row.sort_order, status: row.status as AdminTerm['status'],
-    post_count: parseCount(row.post_count), created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(), revision: revision(row),
+    post_count: parseDatabaseCount(row.post_count), created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(), revision: revision(row),
   };
 }
 
 function revision(row: object): string {
   return createHash('sha256').update(JSON.stringify(row)).digest('base64url');
 }
-function parseCount(value: string | undefined): number {
-  if (!value || !/^(?:0|[1-9][0-9]*)$/u.test(value)) throw new Error('PostgreSQL count is invalid.');
-  const result = Number(value);
-  if (!Number.isSafeInteger(result)) throw new Error('PostgreSQL count exceeds the supported range.');
-  return result;
-}
-function escapeLike(value: string): string { return value.replace(/[\\%_]/gu, (character) => `\\${character}`); }
 
 async function readPost(client: PoolClient, tenant: TenantContext, postId: string): Promise<Post> {
   const result = await client.query<PostRow>(`

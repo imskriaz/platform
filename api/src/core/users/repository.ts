@@ -1,6 +1,6 @@
 import type { UserPage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
-import type { NormalizedPageInput } from '../pagination.ts';
+import { parseDatabaseCount, type NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 export type UserDirectoryRow = {
@@ -64,7 +64,10 @@ export function userPageFromRows(
   rawTotal: string | undefined,
   page: NormalizedPageInput,
 ): UserPage {
-  const total = parseTotal(rawTotal);
+  const total = parseDatabaseCount(rawTotal, {
+    invalid: 'User directory count is invalid.',
+    overflow: 'User directory count exceeds safe bounds.',
+  });
   return {
     items: rows.map((row) => ({
       id: row.id,
@@ -76,13 +79,4 @@ export function userPageFromRows(
     })),
     page: { ...page, total },
   };
-}
-
-function parseTotal(raw: string | undefined): number {
-  if (raw === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(raw)) {
-    throw new Error('User directory count is invalid.');
-  }
-  const total = Number(raw);
-  if (!Number.isSafeInteger(total)) throw new Error('User directory count exceeds safe bounds.');
-  return total;
 }

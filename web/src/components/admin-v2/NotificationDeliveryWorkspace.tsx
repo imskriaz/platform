@@ -31,6 +31,7 @@ import {
 } from '@alumnicommons/ui';
 import { useState } from 'react';
 import { useSiteHref } from '@/components/SitePathProvider';
+import { text } from '@/lib/text';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import {
@@ -604,9 +605,6 @@ function Notice({ tone, children }: { tone: 'success' | 'warning' | 'error'; chi
   return <div className={`mb-4 border-l-4 px-3 py-2 text-[13px] leading-5 ${classes}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>;
 }
 
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : '';
-}
 
 function ChannelLoadingState() {
   return <div className="grid max-w-6xl gap-3 xl:grid-cols-3" aria-label="Loading notification delivery settings" aria-busy="true">{channelTypes.map((type) => <div key={type} className="h-64 animate-pulse border border-[var(--border)] bg-white p-4"><div className="h-5 w-24 rounded bg-slate-200" /><div className="mt-6 h-3 w-full rounded bg-slate-100" /><div className="mt-3 h-3 w-2/3 rounded bg-slate-100" /></div>)}</div>;

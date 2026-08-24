@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { AdminAssetPage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
+import { parseDatabaseCount } from '../pagination.ts';
+import { escapeLike } from '../sql.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type {
   AssetActor,
@@ -60,7 +62,14 @@ export class AdminAssetRepository implements AssetMutationRepository {
     [...args, input.limit, input.offset]);
     return {
       items: rows.rows.map((row) => publicAsset(assetFromRow(row))),
-      page: { limit: input.limit, offset: input.offset, total: parseCount(count.rows[0]?.total) },
+      page: {
+        limit: input.limit,
+        offset: input.offset,
+        total: parseDatabaseCount(count.rows[0]?.total, {
+          invalid: 'Asset count is invalid.',
+          overflow: 'Asset count exceeds safe bounds.',
+        }),
+      },
     };
   }
 
@@ -369,13 +378,6 @@ function revision(row: AssetRow): string {
     created_at: asDate(row.created_at), updated_at: asDate(row.updated_at) })).digest('base64url');
 }
 
-function parseCount(raw: string | undefined): number {
-  if (!raw || !/^(?:0|[1-9][0-9]*)$/u.test(raw)) throw new Error('Asset count is invalid.');
-  const value = Number(raw);
-  if (!Number.isSafeInteger(value)) throw new Error('Asset count exceeds safe bounds.');
-  return value;
-}
-
 function safeObjectPath(root: string, key: string): string {
   if (!key || key.includes('\0') || path.isAbsolute(key)) throw new AssetContentUnavailableError('Asset content is unavailable.');
   const resolved = path.resolve(root, key);
@@ -383,7 +385,6 @@ function safeObjectPath(root: string, key: string): string {
   return resolved;
 }
 
-function escapeLike(value: string): string { return value.replace(/[\\%_]/gu, (character) => `\\${character}`); }
 
 async function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;

@@ -26,6 +26,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
+import { formatMediumDateTime } from '@/lib/dateFormat';
 import { AdminEditor } from './AdminEditor';
 import {
   AdminListBottomControls,
@@ -202,7 +203,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
     },
     { key: 'status', header: 'Status', headerClassName: 'h-9 w-28 px-3', className: 'px-3 py-2 align-top', render: (item) => item.status[0].toUpperCase() + item.status.slice(1) },
     { key: 'address', header: 'Address', headerClassName: 'h-9 w-52 px-3', className: 'px-3 py-2 align-top font-mono text-xs', render: (item) => item.permalink_path },
-    { key: 'updated', header: 'Updated', headerClassName: 'h-9 w-40 px-3', className: 'px-3 py-2 align-top', render: (item) => formatDate(item.updated_at) },
+    { key: 'updated', header: 'Updated', headerClassName: 'h-9 w-40 px-3', className: 'px-3 py-2 align-top', render: (item) => formatMediumDateTime(item.updated_at) },
   ];
 
   return (
@@ -613,8 +614,4 @@ function contentError(error: unknown) {
     return error.message;
   }
   return 'The content action could not be completed. Try again.';
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 }

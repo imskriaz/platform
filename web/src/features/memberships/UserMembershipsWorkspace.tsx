@@ -15,6 +15,7 @@ import {
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
+import { formatMediumDate } from '@/lib/dateFormat';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';
 import {
   MembershipErrorState,
@@ -364,5 +365,5 @@ function MembershipStatus({ status }: { status: UserMembershipStatus }) {
 }
 
 function dateLabel(value: string | null): string {
-  return value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)) : 'No scheduled end';
+  return value ? formatMediumDate(value) : 'No scheduled end';
 }

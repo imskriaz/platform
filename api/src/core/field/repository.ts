@@ -1,6 +1,6 @@
 import type { FieldGroupPage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
-import type { NormalizedPageInput } from '../pagination.ts';
+import { parseDatabaseCount, type NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 export type FieldGroupRow = {
@@ -128,7 +128,13 @@ export function fieldGroupPageFromRows(
   }
   return {
     items,
-    page: { ...page, total: parseTotal(rawTotal) },
+    page: {
+      ...page,
+      total: parseDatabaseCount(rawTotal, {
+        invalid: 'Field-group count is invalid.',
+        overflow: 'Field-group count exceeds safe bounds.',
+      }),
+    },
   };
 }
 
@@ -147,13 +153,4 @@ function assertSameGroup(
   ) {
     throw new Error('Field rows contain inconsistent group data.');
   }
-}
-
-function parseTotal(raw: string | undefined): number {
-  if (raw === undefined || !/^(?:0|[1-9][0-9]*)$/u.test(raw)) {
-    throw new Error('Field-group count is invalid.');
-  }
-  const total = Number(raw);
-  if (!Number.isSafeInteger(total)) throw new Error('Field-group count exceeds safe bounds.');
-  return total;
 }
