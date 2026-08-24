@@ -16,14 +16,15 @@ test('keeps public navigation visible and identifies the current page', async ()
   assert.match(theme, /aria-current=\{active \? 'page' : undefined\}/);
   assert.match(theme, /md:hidden/);
   assert.match(theme, /hidden md:flex/);
-  assert.match(source, /News & stories/);
-  assert.match(source, /Members/);
+  assert.match(source, /theme\.navigation/);
+  assert.doesNotMatch(source, /site\.surface/);
 });
 
 test('does not infer member availability from root Site identity', async () => {
   const [source, theme] = await Promise.all([readFile(homeURL, 'utf8'), readFile(themeURL, 'utf8')]);
 
-  assert.match(theme, /Sign in to use the directory/);
+  assert.match(theme, /\{ href: '\/directory', label: 'Members' \}/);
+  assert.doesNotMatch(theme, /site\.surface/);
   assert.doesNotMatch(`${source}\n${theme}`, /designated primary site/);
 });
 

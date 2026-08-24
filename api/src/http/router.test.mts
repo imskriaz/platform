@@ -10,8 +10,7 @@ const tenant = {
   site_icon_url: null,
   url: 'http://alumnicommons.localhost:3000',
   scope: 'site' as const,
-  surface: 'website' as const,
-  access_mode: 'public' as const,
+  status: 'public' as const,
   origin: 'http://alumnicommons.localhost:3000',
   path_prefix: '/',
 };
@@ -44,8 +43,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
     site_icon_url: null,
     url: tenant.url,
     scope: 'site',
-    surface: 'website',
-    access_mode: 'public',
+    status: 'public',
     theme_key: 'alumnicommons',
   });
 });

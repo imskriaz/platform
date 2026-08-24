@@ -66,7 +66,7 @@ export class AccessibleNetworksRepository {
       LEFT JOIN sites AS primary_site
         ON primary_site.network_id = network.id
        AND primary_site.is_primary
-       AND primary_site.status = 'active'
+       AND primary_site.status IN ('public', 'private')
       WHERE ${filter}
       ORDER BY network.name, network.id
       LIMIT $3 OFFSET $4
@@ -85,7 +85,7 @@ export class AccessibleNetworksRepository {
                END AS icon_url
         FROM sites AS site
         WHERE site.network_id = ANY($1::BIGINT[])
-          AND site.status = 'active'
+          AND site.status IN ('public', 'private')
         ORDER BY site.network_id, site.name, site.id
         LIMIT $2
       `, [networkIds, MAXIMUM_SITES_PER_PAGE + 1]);

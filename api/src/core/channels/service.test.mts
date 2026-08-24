@@ -14,7 +14,7 @@ import type { DeliveryClaim, DeliveryRecord, NotificationDeliveryRepositoryContr
 const tenant: TenantContext = {
   network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
   url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site',
-  surface: 'website', access_mode: 'public',
+  status: 'public',
 };
 const channel = {
   id: '9', networkId: '3', effectiveNetworkId: '3', channelKey: 'core.mail', type: 'mail' as const,

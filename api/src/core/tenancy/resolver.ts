@@ -9,9 +9,6 @@ import {
   UnknownSiteError,
 } from './routing.ts';
 
-const CACHE_CAPACITY = 2_048;
-const CACHE_TTL_MS = 1_000;
-
 export type TenantContext = {
   network_id: string;
   network_name: string;
@@ -20,8 +17,7 @@ export type TenantContext = {
   site_icon_url: string | null;
   url: string;
   scope: 'site';
-  surface: 'member' | 'website';
-  access_mode: 'public' | 'private';
+  status: 'public' | 'private';
   theme_key?: string;
   origin: string;
   path_prefix: string;
@@ -35,22 +31,15 @@ type ResolutionRow = {
   site_id: string;
   network_name: string;
   site_name: string;
-  site_surface: string;
-  access_mode: string;
+  status: string;
   theme_key: string | null;
   icon_url: string | null;
-};
-
-type CacheEntry = {
-  expiresAt: number;
-  routes: TenantContext[];
 };
 
 export { UnknownSiteError } from './routing.ts';
 export class TenantRegistryUnavailableError extends Error {}
 
 export class TenantResolver {
-  private readonly cache = new Map<string, CacheEntry>();
   private readonly pending = new Map<string, Promise<TenantContext[]>>();
   private readonly pool: Pool;
 
@@ -67,25 +56,13 @@ export class TenantResolver {
     return tenant;
   }
 
-  clear(): void {
-    this.cache.clear();
-  }
-
   private async routesForRequest(origin: string, path: string): Promise<TenantContext[]> {
-    const cacheKey = `${origin}\0${path}`;
-    const cached = this.cache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      this.cache.delete(cacheKey);
-      this.cache.set(cacheKey, cached);
-      return cached.routes;
-    }
-    if (cached) this.cache.delete(cacheKey);
-
-    const existing = this.pending.get(cacheKey);
+    const requestKey = `${origin}\0${path}`;
+    const existing = this.pending.get(requestKey);
     if (existing) return existing;
 
-    const query = this.loadRoutes(origin, path).finally(() => this.pending.delete(cacheKey));
-    this.pending.set(cacheKey, query);
+    const query = this.loadRoutes(origin, path).finally(() => this.pending.delete(requestKey));
+    this.pending.set(requestKey, query);
     return query;
   }
 
@@ -100,8 +77,7 @@ export class TenantResolver {
                site_id,
                network_name,
                site_name,
-               site_surface,
-               access_mode,
+               status,
                theme_key,
                icon_url::TEXT AS icon_url
         FROM active_site_resolution
@@ -120,14 +96,7 @@ export class TenantResolver {
     }
 
     if (rows.length === 0) throw new UnknownSiteError('No active Site matches this URL.');
-    const routes = rows.map((row) => tenantFromRow(row, origin));
-    this.cache.set(`${origin}\0${path}`, { expiresAt: Date.now() + CACHE_TTL_MS, routes });
-    while (this.cache.size > CACHE_CAPACITY) {
-      const oldest = this.cache.keys().next().value as string | undefined;
-      if (oldest === undefined) break;
-      this.cache.delete(oldest);
-    }
-    return routes;
+    return rows.map((row) => tenantFromRow(row, origin));
   }
 }
 
@@ -175,8 +144,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     || canonical.hash
     || row.origin !== requestOrigin
     || routePath !== row.path_prefix
-    || !['member', 'website'].includes(row.site_surface)
-    || !['public', 'private'].includes(row.access_mode)
+    || !['public', 'private'].includes(row.status)
   ) {
     throw new TenantRegistryUnavailableError('Stored Site routing data is inconsistent.');
   }
@@ -188,8 +156,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     site_icon_url: row.icon_url || null,
     url: row.url,
     scope: 'site',
-    surface: row.site_surface as TenantContext['surface'],
-    access_mode: row.access_mode as TenantContext['access_mode'],
+    status: row.status as TenantContext['status'],
     theme_key: row.theme_key || DEFAULT_THEME_KEY,
     origin: row.origin,
     path_prefix: row.path_prefix,

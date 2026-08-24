@@ -1949,9 +1949,7 @@ export interface components {
             url: string;
             scope: string;
             /** @enum {string} */
-            surface: "member" | "website";
-            /** @enum {string} */
-            access_mode: "public" | "private";
+            status: "public" | "private";
             theme_key: string;
         };
         AuthMethods: {
@@ -3173,9 +3171,7 @@ export interface components {
             administration_email: string;
             phone: string;
             /** @enum {string} */
-            surface: "member" | "website";
-            /** @enum {string} */
-            access_mode: "public" | "private";
+            status: "public" | "private";
             primary_locale: string;
             timezone: string;
             date_format: string;
@@ -3188,9 +3184,7 @@ export interface components {
             administration_email: string;
             phone: string;
             /** @enum {string} */
-            surface: "member" | "website";
-            /** @enum {string} */
-            access_mode: "public" | "private";
+            status: "public" | "private";
             primary_locale: string;
             timezone: string;
             date_format: string;
@@ -3247,11 +3241,7 @@ export interface components {
             url_aliases: string[];
             primary: boolean;
             /** @enum {string} */
-            status: "active" | "inactive" | "archived";
-            /** @enum {string} */
-            surface: "member" | "website";
-            /** @enum {string} */
-            access_mode: "public" | "private";
+            status: "public" | "private" | "inactive" | "archived";
             tagline: string;
             administration_email: string;
             phone: string;
@@ -3282,22 +3272,18 @@ export interface components {
             administration_email: string;
             phone: string;
             /** @enum {string} */
-            surface: "member" | "website";
-            /** @enum {string} */
-            access_mode: "public" | "private";
+            status: "public" | "private" | "inactive" | "archived";
             locale: string;
             timezone: string;
             date_format: string;
             icon_asset_id: string | null;
         };
-        CreateNetworkSite: components["schemas"]["SiteConfiguration"] & {
+        RootSiteConfiguration: components["schemas"]["SiteConfiguration"] & {
             /** @enum {string} */
-            status: "active" | "inactive" | "archived";
+            status?: "public" | "private";
         };
-        UpdateNetworkSite: components["schemas"]["SiteConfiguration"] & {
-            /** @enum {string} */
-            status: "active" | "inactive" | "archived";
-        };
+        CreateNetworkSite: components["schemas"]["SiteConfiguration"];
+        UpdateNetworkSite: components["schemas"]["SiteConfiguration"];
         PlatformUserSummary: {
             id: string;
             display_name: string;
@@ -3420,7 +3406,7 @@ export interface components {
             default_locale: string;
             default_timezone: string;
             parent_network_id: string | null;
-            root_site: components["schemas"]["SiteConfiguration"];
+            root_site: components["schemas"]["RootSiteConfiguration"];
         };
         UpdateNetwork: {
             revision: string;
@@ -3434,13 +3420,8 @@ export interface components {
         };
         CreateSite: components["schemas"]["SiteConfiguration"] & {
             network_id: string;
-            /** @enum {string} */
-            status: "active" | "inactive" | "archived";
         };
-        UpdateSite: components["schemas"]["SiteConfiguration"] & {
-            /** @enum {string} */
-            status: "active" | "inactive" | "archived";
-        };
+        UpdateSite: components["schemas"]["SiteConfiguration"];
         Resource: {
             id: string;
         };

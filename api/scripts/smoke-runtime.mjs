@@ -47,7 +47,7 @@ for (const [host, expectedName, forwardedScheme, expectedURL, expectedAccess] of
   const { body } = await request('/api/v1/info', host, forwardedScheme);
   if (body.site_name !== expectedName) throw new Error(`${host} resolved to an unexpected Site.`);
   if (body.url !== expectedURL) throw new Error(`${host} did not expose its canonical Site URL.`);
-  if (body.access_mode !== expectedAccess) throw new Error(`${host} exposed an unexpected Site access mode.`);
+  if (body.status !== expectedAccess) throw new Error(`${host} exposed an unexpected Site status.`);
 }
 
 for (const path of ['/api/v1/posts?limit=50&offset=0', '/api/v1/languages', '/api/v1/fields?limit=100&offset=0']) {

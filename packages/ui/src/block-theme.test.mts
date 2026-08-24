@@ -3,9 +3,14 @@ import test from 'node:test';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { BlockTree } from '@alumnicommons/api-client';
-import { createBlockTheme, createBlockThemeRegistry, renderBlockTree } from './block-theme.ts';
+import {
+  BLOCK_THEME_API_VERSION,
+  createBlockTheme,
+  createBlockThemeRegistry,
+  renderBlockTree,
+} from './block-theme.ts';
 
-const site = { networkName: 'Network', siteName: 'Site', surface: 'website' as const };
+const site = { networkName: 'Network', siteName: 'Site' };
 const context = { mode: 'public' as const, viewport: 'desktop' as const, path: '/', site };
 
 test('registers namespaced Theme block renderers and renders only valid roots', () => {
@@ -40,7 +45,7 @@ test('rejects duplicate and unnamespaced renderer registrations', () => {
     register_block_renderer('heading', () => null);
   }), /Block type.*invalid/u);
   assert.throws(() => createBlockThemeRegistry({
-    key: 'default-theme', apiVersion: 1,
+    key: 'default-theme', apiVersion: BLOCK_THEME_API_VERSION,
     renderers: [{ key: 'other-theme.core-heading', block_type: 'core.heading', render: () => null }],
   }), /not owned by theme/u);
 });

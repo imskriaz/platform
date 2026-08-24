@@ -28,26 +28,24 @@ WHERE network.id = hierarchy.network_id
   AND network.parent_network_id IS DISTINCT FROM hierarchy.parent_network_id;
 
 INSERT INTO sites
-    (id, network_id, name, url, is_primary, surface, access_mode, status)
+    (id, network_id, name, url, is_primary, status)
 VALUES
-(11, 1, 'TECNAA Member Area', 'https://myn.tecnaa.org', TRUE, 'member', 'private', 'active'),
-(12, 1, 'TECNAA Public Site', 'https://new.tecnaa.org', FALSE, 'website', 'public', 'active'),
-(21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'member', 'private', 'active'),
-(22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'website', 'public', 'active'),
-(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'member', 'public', 'active'),
-(41, 4, 'ASA Member Area', 'https://myn.asalumni.com', TRUE, 'member', 'private', 'active'),
-(42, 4, 'ASA Public Site', 'https://new.asalumni.com', FALSE, 'website', 'public', 'active')
+(11, 1, 'TECNAA Member Area', 'https://myn.tecnaa.org', TRUE, 'private'),
+(12, 1, 'TECNAA Public Site', 'https://new.tecnaa.org', FALSE, 'public'),
+(21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'private'),
+(22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'public'),
+(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'public'),
+(41, 4, 'ASA Member Area', 'https://myn.asalumni.com', TRUE, 'private'),
+(42, 4, 'ASA Public Site', 'https://new.asalumni.com', FALSE, 'public')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     name = EXCLUDED.name,
     url = EXCLUDED.url,
     is_primary = EXCLUDED.is_primary,
-    surface = EXCLUDED.surface,
-    access_mode = EXCLUDED.access_mode,
     status = EXCLUDED.status,
     updated_at = NOW()
-WHERE (sites.network_id, sites.name, sites.url, sites.is_primary, sites.surface, sites.access_mode, sites.status)
-    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.name, EXCLUDED.url, EXCLUDED.is_primary, EXCLUDED.surface, EXCLUDED.access_mode, EXCLUDED.status);
+WHERE (sites.network_id, sites.name, sites.url, sites.is_primary, sites.status)
+    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.name, EXCLUDED.url, EXCLUDED.is_primary, EXCLUDED.status);
 
 INSERT INTO site_meta
     (network_id, site_id, meta_key, value_kind, value_text)

@@ -7,7 +7,7 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 
 const tenant: TenantContext = {
   network_id: '7', network_name: 'Network', site_id: '8', site_name: 'Site', site_icon_url: null,
-  url: 'http://site.test', scope: 'site', surface: 'website', access_mode: 'public', origin: 'http://site.test', path_prefix: '/',
+  url: 'http://site.test', scope: 'site', status: 'public', origin: 'http://site.test', path_prefix: '/',
 };
 const definition = { key: 'post', owner: 'core', labels: { name: 'Posts', singular_name: 'Post', add_new_item: 'Add', edit_item: 'Edit', view_item: 'View', search_items: 'Search', not_found: 'Missing' }, capability_key: 'core.posts', public: true, hierarchical: false, rewrite_base: 'posts', editor_features: [], taxonomies: ['category', 'tag'], menu_order: 0 } as PostTypeDefinition;
 

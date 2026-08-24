@@ -44,7 +44,6 @@ import {
 
 const initialCreateInput: CreateNetworkSiteInput = {
   ...initialSiteConfiguration,
-  status: 'active',
 };
 
 export function siteAddress(siteURL: string): { domain: string; path: string } {
@@ -107,8 +106,6 @@ export function NetworkSitesWorkspace() {
       tagline: site.tagline,
       administration_email: site.administration_email,
       phone: site.phone,
-      surface: site.surface,
-      access_mode: site.access_mode,
       locale: site.locale,
       timezone: site.timezone,
       date_format: site.date_format,
@@ -129,7 +126,7 @@ export function NetworkSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Sites in the current Network."
-      help="Each Site has one canonical address. The permanent primary root Site identifies the Network; its experience and access remain configurable like any other Site."
+      help="Each Site has one canonical address. The permanent root Site identifies the Network and must remain public or private."
       screenOptions={
         <label className="flex items-center gap-3 text-sm">
           Sites per page
@@ -192,6 +189,7 @@ export function NetworkSitesWorkspace() {
         >
           <form
             aria-busy={createSite.isPending}
+            className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
             onSubmit={(event) => {
               event.preventDefault();
               createSite.mutate(createInput, {
@@ -213,25 +211,14 @@ export function NetworkSitesWorkspace() {
               <SiteConfigurationFields
                 autoFocus
                 disabled={createSite.isPending}
+                status={createInput.status}
                 value={createInput}
                 onChange={(configuration) => setCreateInput({ ...createInput, ...configuration })}
+                onStatusChange={(status) => setCreateInput({
+                  ...createInput,
+                  status: status as CreateNetworkSiteInput['status'],
+                })}
               />
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                Status
-                <select
-                  className="h-11 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                  disabled={createSite.isPending}
-                  value={createInput.status}
-                  onChange={(event) => setCreateInput({
-                    ...createInput,
-                    status: event.target.value as CreateNetworkSiteInput['status'],
-                  })}
-                >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </label>
               {createSite.error && (
                 <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2" role="alert">
                   We could not create this Site. Check the details and try again.
@@ -262,6 +249,7 @@ export function NetworkSitesWorkspace() {
           >
             <form
               aria-busy={updateSite.isPending}
+              className="flex max-h-[calc(100dvh-2rem)] min-h-0 flex-col"
               onSubmit={(event) => {
                 event.preventDefault();
                 updateSite.mutate(
@@ -285,31 +273,16 @@ export function NetworkSitesWorkspace() {
                   autoFocus
                   disabled={updateSite.isPending}
                   iconURL={editingSite.icon_url}
+                  rootSite={editingSite.primary}
                   showCanonicalURL={false}
+                  status={editInput.status}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
+                  onStatusChange={(status) => setEditInput({
+                    ...editInput,
+                    status: status as UpdateNetworkSiteInput['status'],
+                  })}
                 />
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                  Status
-                  <select
-                    className="h-11 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                    disabled={updateSite.isPending || editingSite.primary}
-                    value={editInput.status}
-                    onChange={(event) => setEditInput({
-                      ...editInput,
-                      status: event.target.value as UpdateNetworkSiteInput['status'],
-                    })}
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="archived">Archived</option>
-                  </select>
-                  {editingSite.primary && (
-                    <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
-                      The permanent root Site must remain active.
-                    </span>
-                  )}
-                </label>
                 <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
                   {editingSite.primary ? (
                     <p className="text-sm leading-5 text-[var(--text-secondary)]">
@@ -406,7 +379,6 @@ export function NetworkSitesWorkspace() {
           </AdminListTableHead>
           <tbody>
             {sites.data?.items.map((site) => {
-              const address = siteAddress(site.url);
               const dashboardTarget = environment.data
                 ? adminSiteTarget(site.url, environment.data.site_url, '/admin')
                 : undefined;
@@ -417,13 +389,13 @@ export function NetworkSitesWorkspace() {
                     <div className="flex min-w-0 items-start gap-2">
                       <SiteIcon iconURL={iconTarget} name={site.name} />
                       <div className="min-w-0">
-                        <a
-                          aria-disabled={!dashboardTarget}
-                          className="font-semibold text-[var(--teal-700)] hover:underline aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                          href={dashboardTarget}
+                        <button
+                          type="button"
+                          className="font-semibold text-[var(--teal-700)] hover:underline"
+                          onClick={(event) => openEdit(site, event.currentTarget)}
                         >
                           {site.name}
-                        </a>
+                        </button>
                         {site.primary && <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">— Root Site · protected</span>}
                         <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                           <button type="button" className="text-[var(--teal-700)] hover:underline" onClick={(event) => openEdit(site, event.currentTarget)}>
@@ -434,9 +406,8 @@ export function NetworkSitesWorkspace() {
                             className="text-[var(--teal-700)] hover:underline aria-disabled:pointer-events-none aria-disabled:opacity-50"
                             href={dashboardTarget}
                           >
-                            Dashboard
+                            View
                           </a>
-                          <a className="text-[var(--teal-700)] hover:underline" href={site.url}>Visit</a>
                           {site.primary && (
                             <span className="text-[var(--text-secondary)]">Cannot delete root Site</span>
                           )}
@@ -444,8 +415,9 @@ export function NetworkSitesWorkspace() {
                       </div>
                     </div>
                   </td>
-                  <td className="break-all px-3 py-2 align-top text-[var(--teal-700)]">{address.domain}</td>
-                  <td className="hidden break-all px-3 py-2 align-top sm:table-cell">{address.path}</td>
+                  <td className="break-all px-3 py-2 align-top font-mono text-xs">
+                    <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>
+                  </td>
                   <td className="hidden px-3 py-2 align-top capitalize md:table-cell">{site.status}</td>
                 </AdminListTableRow>
               );
@@ -489,8 +461,7 @@ function SiteTableColumns() {
   return (
     <tr>
       <th className="w-[46%] px-3 py-2 sm:w-[38%]" scope="col">Site Title</th>
-      <th className="w-[34%] px-3 py-2 sm:w-[27%]" scope="col">Domain</th>
-      <th className="hidden w-[20%] px-3 py-2 sm:table-cell" scope="col">Path</th>
+      <th className="w-[39%] px-3 py-2 sm:w-[47%]" scope="col">Address</th>
       <th className="hidden w-[15%] px-3 py-2 md:table-cell" scope="col">Status</th>
     </tr>
   );

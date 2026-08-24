@@ -11,8 +11,7 @@ const privateTenant: TenantContext = {
   site_icon_url: null,
   url: 'http://private.localhost:3000',
   scope: 'site',
-  surface: 'member',
-  access_mode: 'private',
+  status: 'private',
   origin: 'http://private.localhost:3000',
   path_prefix: '/',
 };

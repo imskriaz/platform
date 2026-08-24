@@ -12,8 +12,7 @@ const tenant: TenantContext = {
   site_icon_url: null,
   url: 'https://new.alumnicommons.com',
   scope: 'site',
-  surface: 'member',
-  access_mode: 'private',
+  status: 'private',
   origin: 'http://alumnicommons.localhost:3000',
   path_prefix: '/',
 };

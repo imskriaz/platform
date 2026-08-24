@@ -5,7 +5,7 @@ import type { ThemeSite } from './site-theme.ts';
 
 export type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
 
-export const BLOCK_THEME_API_VERSION = 1;
+export const BLOCK_THEME_API_VERSION = 2;
 const PACKAGE_KEY = /^[a-z][a-z0-9_-]{0,63}$/u;
 const NAMESPACED_KEY = /^[a-z][a-z0-9_-]{0,63}\.[a-z][a-z0-9-]{0,63}$/u;
 const MAX_RENDERERS = 1_000;

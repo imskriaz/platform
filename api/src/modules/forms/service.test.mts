@@ -14,8 +14,7 @@ import type {
 
 const tenant: TenantContext = {
   network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site',
-  site_icon_url: null, url: 'http://example.test', scope: 'site', surface: 'website',
-  access_mode: 'public', origin: 'http://example.test', path_prefix: '/',
+  site_icon_url: null, url: 'http://example.test', scope: 'site', status: 'public', origin: 'http://example.test', path_prefix: '/',
 };
 const actor: FormsActor = {
   userId: '101', platformAdmin: false, networkAdmin: false, siteAdmin: false,

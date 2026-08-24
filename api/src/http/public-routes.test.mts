@@ -10,8 +10,7 @@ const tenant = {
   site_icon_url: null,
   url: 'http://site.localhost:3000',
   scope: 'site' as const,
-  surface: 'website' as const,
-  access_mode: 'public' as const,
+  status: 'public' as const,
   origin: 'http://site.localhost:3000',
   path_prefix: '/',
 };
@@ -198,7 +197,7 @@ test('requires authentication and capability only for the directory', async () =
 });
 
 test('requires authentication for every resource on a private Site', async () => {
-  const privateSite = { ...tenant, access_mode: 'private' as const };
+  const privateSite = { ...tenant, status: 'private' as const };
   const operations = [
     ['listFieldGroups', '/fields'],
     ['listPosts', '/posts'],

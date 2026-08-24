@@ -116,7 +116,7 @@ export async function routeAdminOperation(
   try {
     if (operationId === 'getAssetContent') {
       assertNoQuery(request);
-      if (tenant.access_mode === 'private') {
+      if (tenant.status === 'private') {
         await authenticatedPrincipal(request, tenant, runtime.authentication);
       }
       return assetResponse(await runtime.assets.content(tenant, pathParameters.assetId ?? ''));
@@ -139,7 +139,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'primary_locale', 'timezone', 'date_format', 'icon_asset_id']),
+          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'timezone', 'date_format', 'icon_asset_id']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
@@ -499,16 +499,16 @@ export async function routeAdminOperation(
       case 'updatePlatformNetwork':
         return jsonResponse(await runtime.networkManagement.updateNetwork(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.networkId ?? '', await readBody<UpdateNetworkInput>(request, ['revision', 'name', 'phone', 'status', 'default_locale', 'default_timezone', 'parent_network_id'])));
       case 'createPlatformSite':
-        return jsonResponse(await runtime.networkManagement.createPlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateSiteInput>(request, ['network_id', 'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
+        return jsonResponse(await runtime.networkManagement.createPlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, await readBody<CreateSiteInput>(request, ['network_id', 'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
       case 'updatePlatformSite':
-        return jsonResponse(await runtime.networkManagement.updatePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '', await readBody<UpdateSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
+        return jsonResponse(await runtime.networkManagement.updatePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '', await readBody<UpdateSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
       case 'deletePlatformSite':
         await runtime.networkManagement.deletePlatformSite(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.siteId ?? '');
         return new Response(null, { status: 204 });
       case 'createNetworkSite':
-        return jsonResponse(await runtime.networkManagement.createNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, await readBody<CreateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
+        return jsonResponse(await runtime.networkManagement.createNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, await readBody<CreateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])), 201);
       case 'updateNetworkSite':
-        return jsonResponse(await runtime.networkManagement.updateNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '', await readBody<UpdateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'surface', 'access_mode', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
+        return jsonResponse(await runtime.networkManagement.updateNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '', await readBody<UpdateNetworkSiteInput>(request, ['name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone', 'locale', 'timezone', 'date_format', 'icon_asset_id', 'status'])));
       case 'deleteNetworkSite':
         await runtime.networkManagement.deleteNetworkSite(tenant, { ...networkActor(principal), networkId: tenant.network_id }, pathParameters.siteId ?? '');
         return new Response(null, { status: 204 });

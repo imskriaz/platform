@@ -9,8 +9,8 @@ test('uses the OpenAPI defaults for a public post list', () => {
 
 test('accepts the bounded public post pagination contract', () => {
   assert.deepEqual(
-    readPublicPostListQuery(request('limit=1&offset=9007199254740991')),
-    { limit: 1, offset: Number.MAX_SAFE_INTEGER },
+    readPublicPostListQuery(request('limit=1&offset=10000')),
+    { limit: 1, offset: 10_000 },
   );
   assert.deepEqual(
     readPublicPostListQuery(request('limit=50&offset=0')),
@@ -26,6 +26,7 @@ test('rejects malformed, repeated, out-of-range, and unknown query parameters', 
     'limit=01',
     'limit=1&limit=2',
     'offset=-1',
+    'offset=10001',
     'offset=9007199254740992',
     'offset=',
     'search=post',

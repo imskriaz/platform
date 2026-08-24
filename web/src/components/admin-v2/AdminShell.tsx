@@ -404,7 +404,7 @@ export function AdminShell({
           area,
           path: pathname,
           siteHref,
-          site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+          site: { networkName: environment.network_name, siteName: environment.site_name },
           surface: 'admin',
         }}
         registry={siteExtensionRegistry}
@@ -682,7 +682,7 @@ export function AdminShell({
             area,
             path: pathname,
             siteHref,
-            site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+            site: { networkName: environment.network_name, siteName: environment.site_name },
             surface: 'admin',
           }}
           registry={siteExtensionRegistry}
@@ -731,7 +731,7 @@ export function AdminShell({
               area,
               path: pathname,
               siteHref,
-              site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+              site: { networkName: environment.network_name, siteName: environment.site_name },
               surface: 'admin',
             }}
             registry={siteExtensionRegistry}
@@ -743,7 +743,7 @@ export function AdminShell({
               area,
               path: pathname,
               siteHref,
-              site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+              site: { networkName: environment.network_name, siteName: environment.site_name },
               surface: 'admin',
             }}
             registry={siteExtensionRegistry}
@@ -759,7 +759,7 @@ export function AdminShell({
                 area,
                 path: pathname,
                 siteHref,
-                site: { networkName: environment.network_name, siteName: environment.site_name, surface: 'website' },
+                site: { networkName: environment.network_name, siteName: environment.site_name },
                 surface: 'admin',
               }}
               registry={siteExtensionRegistry}

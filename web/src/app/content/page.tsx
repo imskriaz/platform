@@ -48,7 +48,6 @@ export default function ContentPage() {
                         site: {
                           networkName: info.data?.network_name ?? '',
                           siteName: info.data?.site_name ?? '',
-                          surface: info.data?.surface ?? 'website',
                         },
                         surface: 'public',
                       })}

@@ -20,6 +20,6 @@ test('preserves settings that the Customiser does not edit', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /phone: settings\.phone/);
-  assert.match(source, /surface: settings\.surface/);
-  assert.match(source, /access_mode: settings\.access_mode/);
+  assert.match(source, /status: settings\.status/);
+  assert.doesNotMatch(source, /access_mode/);
 });

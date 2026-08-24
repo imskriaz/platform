@@ -24,7 +24,6 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
     root_post RECORD;
-    target_surface VARCHAR(20);
 BEGIN
     IF TG_OP = 'UPDATE' AND NEW.origin_post_id IS DISTINCT FROM OLD.origin_post_id THEN
         RAISE EXCEPTION 'a post origin is immutable'
@@ -44,26 +43,15 @@ BEGIN
            source.origin_post_id,
            source.status,
            source.visibility,
-           source.published_at,
-           source_site.surface
+           source.published_at
     INTO root_post
     FROM post AS source
-    JOIN sites AS source_site
-      ON source_site.network_id = source.network_id
-     AND source_site.id = source.site_id
     WHERE source.id = NEW.origin_post_id;
-
-    SELECT site.surface
-    INTO target_surface
-    FROM sites AS site
-    WHERE site.network_id = NEW.network_id
-      AND site.id = NEW.site_id;
 
     IF root_post IS NULL
        OR root_post.origin_post_id <> NEW.origin_post_id
        OR root_post.network_id = NEW.network_id
        OR root_post.post_type <> NEW.post_type
-       OR root_post.surface IS DISTINCT FROM target_surface
        OR root_post.status <> 'published'
        OR root_post.visibility <> 'public'
        OR root_post.published_at IS NULL
@@ -119,12 +107,11 @@ CREATE POLICY post_site_read ON post FOR SELECT
                 JOIN sites AS source_site
                   ON source_site.network_id = ancestor.network_id
                  AND source_site.id = post.site_id
-                 AND source_site.status = 'active'
+                 AND source_site.status IN ('public', 'private')
                 JOIN sites AS target_site
-                  ON target_site.network_id::TEXT = current_setting('app.network_id', TRUE)
+                 ON target_site.network_id::TEXT = current_setting('app.network_id', TRUE)
                  AND target_site.id::TEXT = current_setting('app.site_id', TRUE)
-                 AND target_site.status = 'active'
-                 AND target_site.surface = source_site.surface
+                 AND target_site.status IN ('public', 'private')
                 WHERE ancestor.network_id = post.network_id
                   AND ancestor.network_id::TEXT <> current_setting('app.network_id', TRUE)
             )
@@ -205,11 +192,11 @@ STABLE
 SET search_path = pg_catalog, public
 AS $$
     WITH target AS (
-        SELECT site.network_id, site.id, site.surface
+        SELECT site.network_id, site.id
         FROM sites AS site
         WHERE site.network_id = target_network_id
           AND site.id = target_site_id
-          AND site.status = 'active'
+          AND site.status IN ('public', 'private')
           AND (
               app_is_platform_admin()
               OR (
@@ -237,13 +224,10 @@ AS $$
         JOIN ancestry ON TRUE
         JOIN sites AS source_site
           ON source_site.network_id = ancestry.network_id
-         AND source_site.status = 'active'
+         AND source_site.status IN ('public', 'private')
          AND (
              (ancestry.network_id = target.network_id AND source_site.id = target.id)
-             OR (
-                 ancestry.network_id <> target.network_id
-                 AND source_site.surface = target.surface
-             )
+             OR ancestry.network_id <> target.network_id
          )
         JOIN post AS candidate
           ON candidate.network_id = source_site.network_id

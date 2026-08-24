@@ -5,7 +5,7 @@ import { routeManagedChannelConnectionOperation } from './managed-channel-routes
 
 const tenant = {
   network_id: '7', network_name: 'Network', site_id: '9', site_name: 'Site', site_icon_url: null,
-  url: 'http://network.localhost:3000', scope: 'site', surface: 'member', access_mode: 'public',
+  url: 'http://network.localhost:3000', scope: 'site', status: 'public',
   origin: 'http://network.localhost:3000', path_prefix: '/',
 } as const;
 

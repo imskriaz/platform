@@ -4,6 +4,7 @@ import { type SiteConfigurationInput } from '@alumnicommons/api-client';
 import { Input } from '@alumnicommons/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
 import { SiteURLAliasesEditor } from './SiteURLAliasesEditor';
 
 export const initialSiteConfiguration: SiteConfigurationInput = {
@@ -13,8 +14,7 @@ export const initialSiteConfiguration: SiteConfigurationInput = {
   tagline: '',
   administration_email: '',
   phone: '',
-  surface: 'member',
-  access_mode: 'private',
+  status: 'private',
   locale: 'en',
   timezone: 'UTC',
   date_format: 'F j, Y',
@@ -26,15 +26,21 @@ export function SiteConfigurationFields({
   disabled = false,
   showCanonicalURL = true,
   iconURL,
+  rootSite = false,
+  status,
   value,
   onChange,
+  onStatusChange,
 }: {
   autoFocus?: boolean;
   disabled?: boolean;
   showCanonicalURL?: boolean;
   iconURL?: string | null;
+  rootSite?: boolean;
+  status?: string;
   value: SiteConfigurationInput;
   onChange: (value: SiteConfigurationInput) => void;
+  onStatusChange?: (status: string) => void;
 }) {
   return (
     <>
@@ -75,14 +81,24 @@ export function SiteConfigurationFields({
         value={value.phone}
         onChange={(phone) => onChange({ ...value, phone })}
       />
-      <SiteField
-        disabled={disabled}
-        fullWidth
-        label="Site language"
-        maxLength={20}
-        value={value.locale}
-        onChange={(locale) => onChange({ ...value, locale })}
-      />
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+        Primary Language
+        <PrimaryLanguageSelect
+          className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
+          disabled={disabled}
+          value={value.locale}
+          onChange={(locale) => onChange({ ...value, locale })}
+        />
+      </label>
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+        Time Zone
+        <TimeZoneSelect
+          className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
+          disabled={disabled}
+          value={value.timezone}
+          onChange={(timezone) => onChange({ ...value, timezone })}
+        />
+      </label>
       {showCanonicalURL && (
         <SiteField
           disabled={disabled}
@@ -101,21 +117,14 @@ export function SiteConfigurationFields({
         disabled={disabled}
         onChange={(url_aliases) => onChange({ ...value, url_aliases })}
       />
-      <SiteSelect
-        disabled={disabled}
-        help="Private Sites require sign-in before showing Site pages and public API resources."
-        label="Site access"
-        value={value.access_mode}
-        options={[['private', 'Private — sign-in required'], ['public', 'Public — anyone can view']]}
-        onChange={(access_mode) => onChange({ ...value, access_mode: access_mode as SiteConfigurationInput['access_mode'] })}
-      />
-      <SiteField
-        disabled={disabled}
-        label="Timezone"
-        maxLength={64}
-        value={value.timezone}
-        onChange={(timezone) => onChange({ ...value, timezone })}
-      />
+      {status !== undefined && onStatusChange && (
+        <SiteStatusSelect
+          disabled={disabled}
+          rootSite={rootSite}
+          value={status}
+          onChange={onStatusChange}
+        />
+      )}
       <SiteField
         disabled={disabled}
         label="Date format"
@@ -144,35 +153,36 @@ export function SiteConfigurationFields({
   );
 }
 
-function SiteSelect({
+function SiteStatusSelect({
   disabled,
-  help,
-  label,
-  options,
+  rootSite,
   value,
   onChange,
 }: {
   disabled: boolean;
-  help: string;
-  label: string;
-  options: ReadonlyArray<readonly [string, string]>;
+  rootSite: boolean;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-      {label}
+      Status
       <select
         className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
         disabled={disabled}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
-        {options.map(([optionValue, optionLabel]) => (
-          <option key={optionValue} value={optionValue}>{optionLabel}</option>
-        ))}
+        <option value="public">Public</option>
+        <option value="private">Private</option>
+        <option disabled={rootSite} value="inactive">Inactive</option>
+        <option disabled={rootSite} value="archived">Archived</option>
       </select>
-      <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{help}</span>
+      {rootSite && (
+        <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
+          The permanent root Site must remain public or private.
+        </span>
+      )}
     </label>
   );
 }

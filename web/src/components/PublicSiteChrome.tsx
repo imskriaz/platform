@@ -10,23 +10,10 @@ import { usePathname } from 'next/navigation';
 
 type PublicPath = '/' | '/content' | '/directory' | '/notifications';
 
-const memberLinks: ReadonlyArray<{ href: PublicPath; label: string }> = [
-  { href: '/', label: 'Home' },
-  { href: '/directory', label: 'Members' },
-  { href: '/content', label: 'Content' },
-];
-
-const websiteLinks: ReadonlyArray<{ href: PublicPath; label: string }> = [
-  { href: '/', label: 'Home' },
-  { href: '/content', label: 'News & stories' },
-  { href: '/directory', label: 'Directory' },
-];
-
 export function PublicSiteHeader({
   activePath,
   networkName,
   siteName,
-  surface,
   userDisplayName,
   logoutPending,
   onLogout,
@@ -34,21 +21,19 @@ export function PublicSiteHeader({
   activePath?: PublicPath;
   networkName: string;
   siteName: string;
-  surface: 'member' | 'website';
   userDisplayName?: string;
   logoutPending: boolean;
   onLogout: () => void;
 }) {
   const theme = useSiteTheme();
-  const links = surface === 'website' ? websiteLinks : memberLinks;
   return (
     <theme.Header
       activePath={activePath ?? ''}
       Link={Link}
       logoutPending={logoutPending}
-      navigation={links}
+      navigation={theme.navigation}
       notification={userDisplayName ? <NotificationCenter /> : undefined}
-      site={{ networkName, siteName, surface }}
+      site={{ networkName, siteName }}
       userDisplayName={userDisplayName}
       onLogout={onLogout}
     />
@@ -78,7 +63,7 @@ export function PublicPageChrome({
           context={{
             path: pathname,
             siteHref,
-            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            site: { networkName: info.data.network_name, siteName: info.data.site_name },
             surface: 'public',
           }}
           registry={siteExtensionRegistry}
@@ -90,7 +75,6 @@ export function PublicPageChrome({
           activePath={activePath}
           networkName={info.data.network_name}
           siteName={info.data.site_name}
-          surface={info.data.surface}
           userDisplayName={user?.display_name}
           logoutPending={logout.isPending}
           onLogout={() => logout.mutate()}
@@ -101,7 +85,7 @@ export function PublicPageChrome({
           context={{
             path: pathname,
             siteHref,
-            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            site: { networkName: info.data.network_name, siteName: info.data.site_name },
             surface: 'public',
           }}
           registry={siteExtensionRegistry}
@@ -114,7 +98,7 @@ export function PublicPageChrome({
           context={{
             path: pathname,
             siteHref,
-            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            site: { networkName: info.data.network_name, siteName: info.data.site_name },
             surface: 'public',
           }}
           registry={siteExtensionRegistry}
@@ -133,7 +117,6 @@ export function PublicPageChrome({
         <theme.Footer site={{
           networkName: info.data.network_name,
           siteName: info.data.site_name,
-          surface: info.data.surface,
         }} />
       )}
       {info.data && (
@@ -141,7 +124,7 @@ export function PublicPageChrome({
           context={{
             path: pathname,
             siteHref,
-            site: { networkName: info.data.network_name, siteName: info.data.site_name, surface: info.data.surface },
+            site: { networkName: info.data.network_name, siteName: info.data.site_name },
             surface: 'public',
           }}
           registry={siteExtensionRegistry}

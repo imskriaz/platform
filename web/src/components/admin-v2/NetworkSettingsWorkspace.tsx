@@ -9,14 +9,8 @@ import { Button, ErrorState, Input } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
+import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
 import { useUnsavedChanges } from './useUnsavedChanges';
-
-const timezones = [
-  'UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Karachi', 'Asia/Kathmandu',
-  'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London',
-  'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver',
-  'America/Los_Angeles', 'Australia/Sydney',
-];
 
 export function NetworkSettingsWorkspace() {
   const settings = useNetworkSettings({ retry: false });
@@ -63,18 +57,12 @@ export function NetworkSettingsWorkspace() {
             <Input id="network-phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={16} placeholder="+8801234567890" className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]" value={draft.phone} onChange={(event) => { update.reset(); setDraft({ ...draft, phone: event.target.value }); }} />
             <p className="mt-1 text-xs text-[var(--text-secondary)]">Optional. Use international format, beginning with + and the country code.</p>
           </SettingsRow>
-          <SettingsRow label="Network Language" htmlFor="network-language">
-            <select id="network-language" className="h-10 w-[262px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2" value={draft.locale} onChange={(event) => { update.reset(); setDraft({ ...draft, locale: event.target.value }); }}>
-              {draft.locale !== 'en' && <option value={draft.locale}>{draft.locale}</option>}
-              <option value="en">English (United States)</option>
-            </select>
+          <SettingsRow label="Primary Language" htmlFor="network-language">
+            <PrimaryLanguageSelect id="network-language" className="h-10 w-[262px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2" value={draft.locale} onChange={(locale) => { update.reset(); setDraft({ ...draft, locale }); }} />
             <p className="mt-1 text-xs text-[var(--text-secondary)]">New Site forms start with this language. Existing Sites keep their own Site setting.</p>
           </SettingsRow>
-          <SettingsRow label="Timezone" htmlFor="network-timezone">
-            <select id="network-timezone" className="h-10 w-[220px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2" value={draft.timezone} onChange={(event) => { update.reset(); setDraft({ ...draft, timezone: event.target.value }); }}>
-              {!timezones.includes(draft.timezone) && <option value={draft.timezone}>{draft.timezone}</option>}
-              {timezones.map((timezone) => <option key={timezone} value={timezone}>{timezone.replaceAll('_', ' ')}</option>)}
-            </select>
+          <SettingsRow label="Time Zone" htmlFor="network-timezone">
+            <TimeZoneSelect id="network-timezone" className="h-10 w-[220px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2" value={draft.timezone} onChange={(timezone) => { update.reset(); setDraft({ ...draft, timezone }); }} />
             <p className="mt-1 text-xs text-[var(--text-secondary)]">New Site forms start with this timezone. Existing Sites keep their own Site setting.</p>
           </SettingsRow>
           <div className="mt-6 border-t border-[var(--border)] pt-4">

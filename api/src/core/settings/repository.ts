@@ -85,9 +85,9 @@ export class SettingsRepository implements SettingsStore {
         const updated = await client.query(`
           UPDATE sites
           SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT,
-              surface = $6, access_mode = $7
+              status = $6
           WHERE id = $1::BIGINT AND network_id = $2::BIGINT
-        `, [tenant.site_id, tenant.network_id, input.site_title, input.primary_locale, input.icon_asset_id, input.surface, input.access_mode]);
+        `, [tenant.site_id, tenant.network_id, input.site_title, input.primary_locale, input.icon_asset_id, input.status]);
         if (updated.rowCount !== 1) throw new Error('Site settings were not found.');
         for (const [key, value] of Object.entries({
           tagline: input.tagline,
@@ -150,8 +150,7 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'tagline'), '') AS tagline,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'administration_email'), '') AS administration_email,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'phone'), '') AS phone,
-           site.surface,
-           site.access_mode,
+           site.status,
            site.default_locale AS primary_locale,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'timezone'), network.default_timezone) AS timezone,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'date_format'), 'F j, Y') AS date_format,

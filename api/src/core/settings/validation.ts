@@ -37,8 +37,7 @@ export function normalizeSiteSettings(
     tagline: requireText(input.tagline, 240, true),
     administration_email: requireEmail(input.administration_email),
     phone: requirePhone(input.phone),
-    surface: requireSurface(input.surface),
-    access_mode: requireAccessMode(input.access_mode),
+    status: requireSiteVisibilityStatus(input.status),
     primary_locale: requireLocale(input.primary_locale, true),
     timezone: requireTimezone(input.timezone),
     date_format: requireText(input.date_format, DATE_FORMAT_MAX),
@@ -141,16 +140,9 @@ function requirePhone(value: string): string {
   return normalized;
 }
 
-function requireSurface(value: string): 'member' | 'website' {
-  if (value !== 'member' && value !== 'website') {
-    throw new InvalidSettingsError('The Site presentation is invalid.');
-  }
-  return value;
-}
-
-function requireAccessMode(value: string): 'public' | 'private' {
+function requireSiteVisibilityStatus(value: string): 'public' | 'private' {
   if (value !== 'public' && value !== 'private') {
-    throw new InvalidSettingsError('The Site access setting is invalid.');
+    throw new InvalidSettingsError('The Site status is invalid.');
   }
   return value;
 }

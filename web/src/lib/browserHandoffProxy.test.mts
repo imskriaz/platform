@@ -38,7 +38,7 @@ test('keeps automatic client fallback silent and avoids redundant session checks
 test('routes unauthenticated private Site pages to the Site login without exposing admin paths', async () => {
   const source = await readFile(proxyURL, 'utf8');
 
-  assert.match(source, /!adminRequest && applicationPath !== '\/login' && site\.access_mode === 'private'/);
+  assert.match(source, /!adminRequest && applicationPath !== '\/login' && site\.status === 'private'/);
   assert.match(source, /resolveAuthSession\(host, originalPath, scheme, request\.headers\.get\('cookie'\)\)/);
   assert.match(source, /privateSiteLoginResponse\(request, siteBasePath, applicationPath\)/);
   assert.match(source, /destination\.searchParams\.set\('next', `\$\{applicationPath\}\$\{request\.nextUrl\.search\}`\)/);

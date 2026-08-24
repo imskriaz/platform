@@ -7,7 +7,7 @@ import { PublishedPostRepository, type TransactionRunner } from './repository.ts
 const tenant: TenantContext = {
   network_id: '2', network_name: 'Network', site_id: '21', site_name: 'Site',
   site_icon_url: null, url: 'http://www.example.localhost:3000', scope: 'site',
-  surface: 'website', access_mode: 'public', origin: 'http://www.example.localhost:3000', path_prefix: '/',
+  status: 'public', origin: 'http://www.example.localhost:3000', path_prefix: '/',
 };
 
 test('runs the public list under resolved tenant RLS context with bounded deterministic SQL', async () => {

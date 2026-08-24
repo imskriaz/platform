@@ -18,7 +18,7 @@ test('isolates invalid OTP delivery configuration from unrelated public runtime 
     service.requestOtp({
       network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
       url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site',
-      surface: 'website', access_mode: 'public',
+      status: 'public',
     }, { identity_type: 'email', identity: 'member@example.com' }),
     OtpDeliveryUnavailableError,
   );
@@ -53,7 +53,7 @@ test('queues delivery only for a known user while returning the same public resp
   const tenant = {
     network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
     url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site' as const,
-    surface: 'website' as const, access_mode: 'public' as const,
+    status: 'public' as const,
   };
 
   const knownResponse = await service.requestOtp(tenant, { identity_type: 'email', identity: 'member@example.com' });
@@ -89,7 +89,7 @@ test('uses a unique delivery command identity independent of the six-digit OTP v
   const tenant = {
     network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
     url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site' as const,
-    surface: 'website' as const, access_mode: 'public' as const,
+    status: 'public' as const,
   };
 
   await service.requestOtp(tenant, { identity_type: 'email', identity: 'member@example.com' });

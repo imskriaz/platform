@@ -83,7 +83,7 @@ export async function routePublicOperation(
   pathParameters: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   try {
-    const sitePrincipal = tenant.access_mode === 'private'
+    const sitePrincipal = tenant.status === 'private'
       ? await authenticatedPrincipal(request, tenant, services.authentication)
       : undefined;
     switch (operationId) {

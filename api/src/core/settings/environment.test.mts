@@ -4,8 +4,8 @@ import { adminEnvironment } from './environment.ts';
 
 const tenant = {
   network_id: '1', network_name: 'Network', site_id: '2', site_name: 'Site', site_icon_url: null,
-  url: 'http://localhost:3000', scope: 'site' as const, surface: 'website' as const,
-  access_mode: 'public' as const,
+  url: 'http://localhost:3000', scope: 'site' as const,
+  status: 'public' as const,
   origin: 'http://localhost:3000', path_prefix: '/',
 };
 

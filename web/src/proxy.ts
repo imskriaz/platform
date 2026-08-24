@@ -103,7 +103,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (!adminRequest && applicationPath !== '/login' && site.access_mode === 'private') {
+  if (!adminRequest && applicationPath !== '/login' && site.status === 'private') {
     let resolved: { status: number; session?: AuthSession };
     try {
       resolved = await resolveAuthSession(host, originalPath, scheme, request.headers.get('cookie'));
@@ -404,8 +404,7 @@ function isApiInfo(value: unknown): value is ApiInfo {
     typeof site.site_name === 'string' &&
     siteURL !== undefined &&
     typeof site.scope === 'string' &&
-    (site.surface === 'member' || site.surface === 'website') &&
-    (site.access_mode === 'public' || site.access_mode === 'private') &&
+    (site.status === 'public' || site.status === 'private') &&
     typeof site.theme_key === 'string' &&
     /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(site.theme_key)
   );

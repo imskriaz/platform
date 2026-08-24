@@ -2,8 +2,8 @@ import type { ComponentType, ReactNode } from 'react';
 import type { FormThemeAdapter } from './form-theme';
 import { BLOCK_THEME_API_VERSION, type BlockThemeDefinition } from './block-theme.ts';
 
-export const SITE_THEME_SLOT_API_VERSION = 1;
-export const SITE_EXTENSION_API_VERSION = 1;
+export const SITE_THEME_SLOT_API_VERSION = 2;
+export const SITE_EXTENSION_API_VERSION = 2;
 
 export type ThemeLinkProps = {
   href: string;
@@ -14,16 +14,15 @@ export type ThemeLinkProps = {
 
 export type ThemeLink = ComponentType<ThemeLinkProps>;
 
-export type ThemeSite = {
+export type ThemeSite = Readonly<{
   networkName: string;
   siteName: string;
-  surface: 'member' | 'website';
-};
+}>;
 
-export type ThemeNavigationItem = {
+export type ThemeNavigationItem = Readonly<{
   href: string;
   label: string;
-};
+}>;
 
 export type ThemePostSummary = {
   id: string;
@@ -40,6 +39,7 @@ export type SiteThemeDefinition = Readonly<{
   slotApiVersion: number;
   blockTheme: BlockThemeDefinition;
   formAdapter: FormThemeAdapter;
+  navigation: readonly ThemeNavigationItem[];
   Root: ComponentType<{ children: ReactNode }>;
   Header: ComponentType<{
     site: ThemeSite;

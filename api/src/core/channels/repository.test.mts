@@ -103,7 +103,7 @@ test('persists only redacted sensitive content before claiming delivery', async 
   const result = await repository.reserve({
     network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
     url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site',
-    surface: 'website', access_mode: 'public',
+    status: 'public',
   }, {
     type: 'sms', recipient: '+8801700000000', recipientUserId: '101',
     notificationType: 'core.auth.login-otp', subject: 'SMS notification',
@@ -154,7 +154,7 @@ test('terminalizes only older pending deliveries in the exact supersession key',
   await repository.reserve({
     network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
     url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site',
-    surface: 'website', access_mode: 'public',
+    status: 'public',
   }, {
     type: 'sms', recipient: '+8801700000000', recipientUserId: '101',
     notificationType: 'core.auth.login-otp', subject: 'SMS notification',
@@ -188,7 +188,7 @@ test('an idempotent replay waiting on supersession does not cancel its matching 
   const result = await repository.reserve({
     network_id: '3', network_name: 'Network', site_id: '31', site_name: 'Site', site_icon_url: null,
     url: 'https://example.com', origin: 'https://example.com', path_prefix: '/', scope: 'site',
-    surface: 'website', access_mode: 'public',
+    status: 'public',
   }, {
     type: 'sms', recipient: '+8801700000000', recipientUserId: '101',
     notificationType: 'core.auth.login-otp', subject: 'SMS notification',

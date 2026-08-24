@@ -18,8 +18,7 @@ const tenant: TenantContext = {
   site_icon_url: null,
   url: 'http://www.example.localhost:3000',
   scope: 'site',
-  surface: 'website',
-  access_mode: 'public',
+  status: 'public',
   origin: 'http://www.example.localhost:3000',
   path_prefix: '/',
 };

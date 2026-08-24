@@ -37,7 +37,7 @@ export class NetworkManagementService {
       `, [network.name, network.phone, network.default_locale, network.default_timezone, network.parent_network_id]);
       const id = created.rows[0]?.id;
       if (!id) throw new Error('Network creation failed.');
-      await createSite(client, id, root, 'active', true);
+      await createSite(client, id, root, root.status, true);
       return { id };
     });
   }
@@ -51,7 +51,7 @@ export class NetworkManagementService {
     requirePlatform(actor);
     requireId(networkId);
     const network = { ...normalizeNetwork(input), revision: requireRevision(input.revision) };
-    requireStatus(input.status);
+    requireNetworkStatus(input.status);
     return this.runTransaction(context(tenant, actor), async (client) => {
       await lockNetworkHierarchy(client);
       const current = await client.query<{ id: string; parent_network_id: string | null; revision: string }>(`
@@ -133,7 +133,7 @@ export class NetworkManagementService {
 
   private async update(tenant: TenantContext, actor: Actor, siteId: string, networkId: string, input: UpdateSiteInput | UpdateNetworkSiteInput): Promise<Resource> {
     requireId(siteId);
-    requireStatus(input.status);
+    requireSiteStatus(input.status);
     const config = normalizeSite(input, false);
     return this.runTransaction(context(tenant, actor), async (client) => {
       const row = await client.query<{ is_primary: boolean; url: string; network_id: string }>(`
@@ -145,8 +145,8 @@ export class NetworkManagementService {
       `, [siteId, networkId]);
       const current = row.rows[0];
       if (!current) throw new Error('Site was not found.');
-      if (current.is_primary && input.status !== 'active') throw new NetworkManagementInputError('The root Site must remain active.');
-      if (this.platformURL && current.url === this.platformURL && (config.url !== current.url || input.status !== 'active')) throw new NetworkManagementInputError('The configured Platform Site must remain active.');
+      if (current.is_primary && !siteIsAvailable(input.status)) throw new NetworkManagementInputError('The root Site must remain available.');
+      if (this.platformURL && current.url === this.platformURL && (config.url !== current.url || !siteIsAvailable(input.status))) throw new NetworkManagementInputError('The configured Platform Site must remain available.');
       await updateSite(client, siteId, current.network_id, config, input.status, networkId);
       return { id: siteId };
     });
@@ -199,10 +199,20 @@ function requireText(value: string, max: number): void {
   }
 }
 
-function requireStatus(value: string): void {
+function requireNetworkStatus(value: string): void {
   if (!['active', 'inactive', 'archived'].includes(value)) {
-    throw new NetworkManagementInputError('The status is invalid.');
+    throw new NetworkManagementInputError('The Network status is invalid.');
   }
+}
+
+function requireSiteStatus(value: string): void {
+  if (!['public', 'private', 'inactive', 'archived'].includes(value)) {
+    throw new NetworkManagementInputError('The Site status is invalid.');
+  }
+}
+
+function siteIsAvailable(status: string): boolean {
+  return status === 'public' || status === 'private';
 }
 
 function requireLocale(value: string): void {
@@ -307,6 +317,13 @@ async function validateNetworkReparent(
 
 function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput | CreateNetworkSiteInput | UpdateSiteInput | UpdateNetworkSiteInput, creation: boolean) {
   const value = input as CreateNetworkInput['root_site'];
+  const allowedKeys = new Set([
+    'name', 'url', 'url_aliases', 'tagline', 'administration_email', 'phone',
+    'status', 'locale', 'timezone', 'date_format', 'icon_asset_id',
+  ]);
+  if (Object.keys(value).some((key) => !allowedKeys.has(key))) {
+    throw new NetworkManagementInputError('The Site configuration contains an unknown field.');
+  }
   let url: string;
   let aliases: string[];
   try {
@@ -327,8 +344,6 @@ function normalizeSite(input: CreateNetworkInput['root_site'] | CreateSiteInput 
   const dateFormat = value.date_format.trim();
   if ([...tagline].length > 240) throw new NetworkManagementInputError('The tagline is invalid.');
   if (administrationEmail.length > 320 || (administrationEmail && !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/u.test(administrationEmail))) throw new NetworkManagementInputError('The administration email is invalid.');
-  if (!['member', 'website'].includes(value.surface)) throw new NetworkManagementInputError('The Site presentation is invalid.');
-  if (!['public', 'private'].includes(value.access_mode)) throw new NetworkManagementInputError('The Site access setting is invalid.');
   if (!dateFormat || [...dateFormat].length > 40 || /[\u0000-\u001F\u007F]/u.test(dateFormat)) throw new NetworkManagementInputError('The date format is invalid.');
   return {
     ...value,
@@ -350,15 +365,18 @@ async function createSite(
   status: string,
   primary: boolean,
 ): Promise<Resource> {
-  requireStatus(status);
+  requireSiteStatus(status);
+  if (primary && !siteIsAvailable(status)) {
+    throw new NetworkManagementInputError('The root Site must be public or private.');
+  }
   if (config.icon_asset_id !== null && config.icon_asset_id !== undefined) {
     throw new NetworkManagementInputError('A new Site cannot select an icon asset.');
   }
   const result = await client.query<{ id: string }>(`
-    INSERT INTO sites(network_id, name, url, is_primary, surface, access_mode, status, default_locale)
-    VALUES($1::BIGINT, $2, $3, $4, $5, $6, $7, $8)
+    INSERT INTO sites(network_id, name, url, is_primary, status, default_locale)
+    VALUES($1::BIGINT, $2, $3, $4, $5, $6)
     RETURNING id::TEXT AS id
-  `, [networkId, config.name, config.url, primary, config.surface, config.access_mode, status, config.locale]);
+  `, [networkId, config.name, config.url, primary, status, config.locale]);
   const id = result.rows[0]?.id;
   if (!id) throw new Error('Site creation failed.');
   await replaceConfiguration(client, networkId, id, config);
@@ -388,9 +406,9 @@ async function updateSite(
   const updated = await client.query(`
     UPDATE sites
     SET name = $2, url = $3, status = $4, default_locale = $5,
-        icon_asset_id = $6::BIGINT, surface = $7, access_mode = $8
-    WHERE id = $1::BIGINT AND ($9 = '' OR network_id = $9::BIGINT)
-  `, [siteId, config.name, config.url, status, config.locale, config.icon_asset_id ?? null, config.surface, config.access_mode, filterNetwork]);
+        icon_asset_id = $6::BIGINT
+    WHERE id = $1::BIGINT AND ($7 = '' OR network_id = $7::BIGINT)
+  `, [siteId, config.name, config.url, status, config.locale, config.icon_asset_id ?? null, filterNetwork]);
   if (updated.rowCount !== 1) throw new Error('Site was not found.');
   await replaceConfiguration(client, networkId, siteId, config);
 }

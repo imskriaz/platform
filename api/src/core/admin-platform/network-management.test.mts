@@ -10,8 +10,7 @@ const site = {
   tagline: 'A community',
   administration_email: 'admin@example.com',
   phone: '+8801712345678',
-  surface: 'member' as const,
-  access_mode: 'private' as const,
+  status: 'private' as const,
   locale: 'en-US',
   timezone: 'Asia/Dhaka',
   date_format: 'yyyy-MM-dd',
@@ -48,7 +47,10 @@ test('creates a Network and permanent root Site in one platform RLS transaction'
   const siteInsert = statements.find((statement) => statement.sql.trimStart().startsWith('INSERT INTO sites'));
   const networkInsert = statements.find((statement) => statement.sql.trimStart().startsWith('INSERT INTO networks'));
   assert.deepEqual(networkInsert?.values, ['Network', '+8801712345678', 'en-US', 'Asia/Dhaka', '2']);
-  assert.deepEqual(siteInsert?.values?.slice(0, 4), ['11', 'Community', 'http://community.localhost:3000', true]);
+  assert.deepEqual(siteInsert?.values, [
+    '11', 'Community', 'http://community.localhost:3000', true, 'private', 'en-US',
+  ]);
+  assert.doesNotMatch(siteInsert?.sql ?? '', /access_mode/u);
 });
 
 test('updates a Network parent idempotently after transactional hierarchy validation', async () => {
@@ -262,6 +264,6 @@ test('fails closed for unauthorized and protected Site changes', async () => {
     query: async () => ({ rowCount: 1, rows: [{ is_primary: true, url: 'http://localhost:3000' }] }),
   } as never), 'http://localhost:3000');
 
-  await assert.rejects(service.createNetworkSite(tenant, { userId: '7' }, { ...site, status: 'active' }), NetworkManagementForbiddenError);
+  await assert.rejects(service.createNetworkSite(tenant, { userId: '7' }, site), NetworkManagementForbiddenError);
   await assert.rejects(service.deletePlatformSite(tenant, { userId: '7', platformAdmin: true }, '20'), NetworkManagementInputError);
 });

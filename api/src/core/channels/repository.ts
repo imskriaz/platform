@@ -389,7 +389,7 @@ function claimQuery(): string {
           SELECT 1 FROM sites AS active_site
           WHERE active_site.id = notification.site_id
             AND active_site.network_id = notification.network_id
-            AND active_site.status = 'active'
+            AND active_site.status IN ('public', 'private')
         )
         AND (
           notification.driver_owner = 'core'
@@ -452,7 +452,7 @@ async function terminalizeExpired(client: PoolClient, networkId: string, limit: 
             SELECT 1 FROM sites AS active_site
             WHERE active_site.id = notifications.site_id
               AND active_site.network_id = notifications.network_id
-              AND active_site.status = 'active'
+              AND active_site.status IN ('public', 'private')
           )
           OR (driver_owner <> 'core' AND effective_network_package_status(
             notifications.network_id, notifications.driver_owner, 'module'

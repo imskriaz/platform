@@ -116,7 +116,7 @@ export class PublishedPostRepository {
               ON setting.network_id=site.network_id
              AND setting.site_id=site.id
              AND setting.setting_key='permalink_structure'
-            WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status='active'
+            WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status IN ('public','private')
             GROUP BY site.id
           ),
           effective_posts AS (

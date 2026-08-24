@@ -11,8 +11,7 @@ export function tenantInformation(tenant: TenantContext): ApiInfo {
     site_icon_url: tenant.site_icon_url,
     url: tenant.url,
     scope: tenant.scope,
-    surface: tenant.surface,
-    access_mode: tenant.access_mode,
+    status: tenant.status,
     theme_key: tenant.theme_key ?? DEFAULT_THEME_KEY,
   };
 }

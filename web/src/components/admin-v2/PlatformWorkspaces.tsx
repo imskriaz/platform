@@ -9,6 +9,7 @@ import {
   type PlatformSite,
   type UpdateNetworkInput,
   type UpdateSiteInput,
+  useAdminEnvironment,
   useCreatePlatformNetwork,
   useCreatePlatformSite,
   useDeletePlatformSite,
@@ -43,6 +44,8 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
+import { adminSiteTarget } from './adminToolbarModel';
+import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
 import {
   initialSiteConfiguration,
   SiteConfigurationFields,
@@ -54,13 +57,12 @@ const initialNetworkInput: CreateNetworkInput = {
   default_locale: 'en',
   default_timezone: 'UTC',
   parent_network_id: null,
-  root_site: initialSiteConfiguration,
+  root_site: { ...initialSiteConfiguration, status: 'private' },
 };
 
 const initialSiteInput: CreateSiteInput = {
   ...initialSiteConfiguration,
   network_id: '',
-  status: 'active',
 };
 
 function updateInputFor(network: PlatformNetwork): UpdateNetworkInput {
@@ -126,6 +128,7 @@ export function PlatformNetworksWorkspace() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const networks = usePlatformNetworks({ limit: pageSize, offset, search });
+  const environment = useAdminEnvironment();
   const createNetwork = useCreatePlatformNetwork();
   const updateNetwork = useUpdatePlatformNetwork();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -349,35 +352,31 @@ export function PlatformNetworksWorkspace() {
                 />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Network language
-                <Input
-                  className="h-11 sm:h-10"
+                Primary Language
+                <PrimaryLanguageSelect
+                  className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
                   disabled={createNetwork.isPending}
-                  maxLength={20}
-                  required
                   value={networkInput.default_locale}
-                  onChange={(event) =>
+                  onChange={(default_locale) =>
                     setNetworkInput((current) => ({
                       ...current,
-                      default_locale: event.target.value,
-                      root_site: { ...current.root_site, locale: event.target.value },
+                      default_locale,
+                      root_site: { ...current.root_site, locale: default_locale },
                     }))
                   }
                 />
               </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                Network timezone
-                <Input
-                  className="h-11 sm:h-10"
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                Time Zone
+                <TimeZoneSelect
+                  className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
                   disabled={createNetwork.isPending}
-                  maxLength={64}
-                  required
                   value={networkInput.default_timezone}
-                  onChange={(event) =>
+                  onChange={(default_timezone) =>
                     setNetworkInput((current) => ({
                       ...current,
-                      default_timezone: event.target.value,
-                      root_site: { ...current.root_site, timezone: event.target.value },
+                      default_timezone,
+                      root_site: { ...current.root_site, timezone: default_timezone },
                     }))
                   }
                 />
@@ -398,8 +397,20 @@ export function PlatformNetworksWorkspace() {
               </div>
               <SiteConfigurationFields
                 disabled={createNetwork.isPending}
+                rootSite
+                status={networkInput.root_site.status}
                 value={networkInput.root_site}
-                onChange={(root_site) => setNetworkInput((current) => ({ ...current, root_site }))}
+                onChange={(rootSite) => setNetworkInput((current) => ({
+                  ...current,
+                  root_site: { ...rootSite, status: current.root_site.status },
+                }))}
+                onStatusChange={(status) => setNetworkInput((current) => ({
+                  ...current,
+                  root_site: {
+                    ...current.root_site,
+                    status: status as CreateNetworkInput['root_site']['status'],
+                  },
+                }))}
               />
               {createNetwork.error && (
                 <p
@@ -498,28 +509,24 @@ export function PlatformNetworksWorkspace() {
                   />
                 </label>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Network language
-                  <Input
-                    className="h-11 sm:h-10"
+                  Primary Language
+                  <PrimaryLanguageSelect
+                    className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
                     disabled={updateNetwork.isPending}
-                    maxLength={20}
-                    required
                     value={editInput.default_locale}
-                    onChange={(event) =>
-                      setEditInput({ ...editInput, default_locale: event.target.value })
+                    onChange={(default_locale) =>
+                      setEditInput({ ...editInput, default_locale })
                     }
                   />
                 </label>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Network timezone
-                  <Input
-                    className="h-11 sm:h-10"
+                  Time Zone
+                  <TimeZoneSelect
+                    className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
                     disabled={updateNetwork.isPending}
-                    maxLength={64}
-                    required
                     value={editInput.default_timezone}
-                    onChange={(event) =>
-                      setEditInput({ ...editInput, default_timezone: event.target.value })
+                    onChange={(default_timezone) =>
+                      setEditInput({ ...editInput, default_timezone })
                     }
                   />
                 </label>
@@ -630,7 +637,9 @@ export function PlatformNetworksWorkspace() {
             </AdminListTableHead>
             <tbody>
               {networks.data?.items.map((network) => {
-                const address = primarySiteAddress(network.primary_url);
+                const viewTarget = network.primary_url && environment.data
+                  ? adminSiteTarget(network.primary_url, environment.data.site_url, '/admin/network')
+                  : undefined;
                 return (
                   <AdminListTableRow
                     key={network.id}
@@ -654,9 +663,13 @@ export function PlatformNetworksWorkspace() {
                       </label>
                     </td>
                     <td className="px-2 py-2 align-middle">
-                      <span className="block break-words font-semibold text-[var(--text-primary)]">
+                      <button
+                        type="button"
+                        className="block break-words text-left font-semibold text-[var(--teal-700)] hover:underline"
+                        onClick={(event) => openEditDialog(network, event.currentTarget)}
+                      >
                         {network.name}
-                      </span>
+                      </button>
                       <div className="flex min-h-5 flex-wrap items-center gap-x-1 text-xs">
                         <span className="text-[var(--text-secondary)]">
                           {network.parent_network_name
@@ -672,35 +685,32 @@ export function PlatformNetworksWorkspace() {
                           >
                             Edit
                           </button>
-                          {network.primary_url ? (
+                          {viewTarget ? (
                             <>
                               <span aria-hidden="true">|</span>
                               <a
-                                href={network.primary_url}
-                                aria-label={`Visit ${network.name}`}
+                                href={viewTarget}
+                                aria-label={`View ${network.name} administration`}
                                 className="text-[var(--teal-700)] hover:underline"
                               >
-                                Visit
+                                View
                               </a>
                             </>
                           ) : null}
                         </span>
                       </div>
                     </td>
-                    <td className="hidden break-words px-2 py-2 align-middle md:table-cell">
+                    <td className="hidden break-all px-2 py-2 align-middle md:table-cell">
                       {network.primary_url ? (
                         <a
                           href={network.primary_url}
-                          className="text-[var(--teal-700)] hover:underline"
+                          className="font-mono text-xs text-[var(--teal-700)] hover:underline"
                         >
-                          {address.domain}
+                          {network.primary_url}
                         </a>
                       ) : (
                         <span className="text-red-700">Root Site unavailable</span>
                       )}
-                    </td>
-                    <td className="hidden break-words px-2 py-2 align-middle lg:table-cell">
-                      {address.path}
                     </td>
                     <td className="px-2 py-2 text-center align-middle text-[var(--text-primary)]">
                       {network.site_count}
@@ -779,14 +789,11 @@ function NetworkTableColumns({
                     />
                   </label>
                 </th>
-                <th className="w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[40%]" scope="col">
+                <th className="w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[38%]" scope="col">
                   Network Title
                 </th>
-                <th className="hidden w-[22%] px-2 py-1.5 md:table-cell" scope="col">
-                  Domain
-                </th>
-                <th className="hidden w-[10%] px-2 py-1.5 lg:table-cell" scope="col">
-                  Path
+                <th className="hidden w-[34%] px-2 py-1.5 md:table-cell" scope="col">
+                  Address
                 </th>
                 <th className="w-[18%] px-2 py-1.5 text-center sm:w-[10%]" scope="col">
                   Sites
@@ -807,6 +814,7 @@ export function PlatformSitesWorkspace() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const sites = usePlatformSites({ limit: pageSize, offset, search });
+  const environment = useAdminEnvironment();
   const createSite = useCreatePlatformSite();
   const updateSite = useUpdatePlatformSite();
   const deleteSite = useDeletePlatformSite();
@@ -865,7 +873,7 @@ export function PlatformSitesWorkspace() {
     <AdminWorkspace
       title="Sites"
       description="Manage Site URLs and Network ownership."
-      help="A Site uses one canonical URL. Each Network keeps one permanent primary root Site; its experience and access remain configurable Site settings."
+      help="A Site uses one canonical URL. Each Network keeps one permanent root Site, which must remain public or private."
       screenOptions={
         <PageSizeOption
           label="Sites per page"
@@ -952,27 +960,16 @@ export function PlatformSitesWorkspace() {
                   }))
                 }
               />
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                Status
-                <select
-                  className="h-11 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                  disabled={createSite.isPending}
-                  value={siteInput.status}
-                  onChange={(event) => setSiteInput((current) => ({
-                    ...current,
-                    status: event.target.value as CreateSiteInput['status'],
-                  }))}
-                >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </label>
               <SiteConfigurationFields
                 autoFocus
                 disabled={createSite.isPending}
+                status={siteInput.status}
                 value={siteInput}
                 onChange={(configuration) => setSiteInput((current) => ({ ...current, ...configuration }))}
+                onStatusChange={(status) => setSiteInput((current) => ({
+                  ...current,
+                  status: status as CreateSiteInput['status'],
+                }))}
               />
               {createSite.error && (
                 <p
@@ -1051,33 +1048,16 @@ export function PlatformSitesWorkspace() {
                   autoFocus
                   disabled={updateSite.isPending}
                   iconURL={editingSite.icon_url}
+                  rootSite={editingSite.primary}
                   showCanonicalURL={false}
+                  status={editInput.status}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
+                  onStatusChange={(status) => setEditInput({
+                    ...editInput,
+                    status: status as UpdateSiteInput['status'],
+                  })}
                 />
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Status
-                  <select
-                    className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
-                    disabled={updateSite.isPending || editingSite.primary}
-                    value={editInput.status}
-                    onChange={(event) =>
-                      setEditInput({
-                        ...editInput,
-                        status: event.target.value as UpdateSiteInput['status'],
-                      })
-                    }
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="archived">Archived</option>
-                  </select>
-                  {editingSite.primary && (
-                    <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
-                      The permanent root Site must remain active.
-                    </span>
-                  )}
-                </label>
                 <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
                   {editingSite.primary ? (
                     <p className="text-sm leading-5 text-[var(--text-secondary)]">
@@ -1200,15 +1180,24 @@ export function PlatformSitesWorkspace() {
                 <th className="px-3 py-2" scope="col">Site</th>
                 <th className="px-3 py-2" scope="col">Network</th>
                 <th className="px-3 py-2" scope="col">Address</th>
-                <th className="px-3 py-2" scope="col">Surface</th>
                 <th className="px-3 py-2" scope="col">Status</th>
               </tr>
             </AdminListTableHead>
             <tbody>
-              {sites.data?.items.map((site) => (
+              {sites.data?.items.map((site) => {
+                const viewTarget = environment.data && (site.status === 'public' || site.status === 'private')
+                  ? adminSiteTarget(site.url, environment.data.site_url, '/admin')
+                  : undefined;
+                return (
                 <AdminListTableRow key={site.id}>
                   <td className="px-4 py-3">
-                    <strong className="text-slate-900">{site.name}</strong>
+                    <button
+                      type="button"
+                      className="font-semibold text-[var(--teal-700)] hover:underline"
+                      onClick={(event) => openEditDialog(site, event.currentTarget)}
+                    >
+                      {site.name}
+                    </button>
                     <div className="mt-1 flex gap-2 text-xs">
                       <button
                         type="button"
@@ -1217,19 +1206,21 @@ export function PlatformSitesWorkspace() {
                       >
                         Edit
                       </button>
-                      <a href={site.url} className="text-[var(--teal-700)] hover:underline">
-                        Visit
-                      </a>
+                      {viewTarget && (
+                        <a href={viewTarget} className="text-[var(--teal-700)] hover:underline">
+                          View
+                        </a>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3">{site.network_name}</td>
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {site.url}
+                  <td className="break-all px-4 py-3 font-mono text-xs">
+                    <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>
                   </td>
-                  <td className="px-4 py-3">{site.primary ? 'Root Site · protected' : 'Website'}</td>
                   <td className="px-4 py-3 capitalize">{site.status}</td>
                 </AdminListTableRow>
-              ))}
+                );
+              })}
             </tbody>
           </AdminListTable>
       )}
@@ -1569,8 +1560,6 @@ function startEditingSite(
     tagline: site.tagline,
     administration_email: site.administration_email,
     phone: site.phone,
-    surface: site.surface,
-    access_mode: site.access_mode,
     locale: site.locale,
     timezone: site.timezone,
     date_format: site.date_format,

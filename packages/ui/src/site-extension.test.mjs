@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSiteExtensionPackage, createSiteExtensionRegistry } from './site-theme.ts';
+import {
+  createSiteExtensionPackage,
+  createSiteExtensionRegistry,
+  SITE_EXTENSION_API_VERSION,
+} from './site-theme.ts';
 
 const Component = () => null;
 
@@ -8,7 +12,7 @@ test('orders namespaced regions and admin menus by their declared priority', () 
   const registry = createSiteExtensionRegistry([
     {
       key: 'forms',
-      apiVersion: 1,
+      apiVersion: SITE_EXTENSION_API_VERSION,
       regions: [
         { key: 'forms.late', region: 'content.after', priority: 20, render: Component },
         { key: 'forms.early', region: 'content.after', priority: 5, render: Component },
@@ -27,14 +31,16 @@ test('orders namespaced regions and admin menus by their declared priority', () 
 
 test('rejects unowned contributions, duplicate registrations, and unsupported versions', () => {
   assert.throws(() => createSiteExtensionRegistry([{
-    key: 'forms', apiVersion: 1,
+    key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION,
     regions: [{ key: 'other.banner', region: 'wp_footer', render: Component }],
   }]), /must be owned/u);
   assert.throws(() => createSiteExtensionRegistry([
-    { key: 'forms', apiVersion: 1 },
-    { key: 'forms', apiVersion: 1 },
+    { key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION },
+    { key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION },
   ]), /registered more than once/u);
-  assert.throws(() => createSiteExtensionRegistry([{ key: 'forms', apiVersion: 2 }]), /unsupported extension API/u);
+  assert.throws(() => createSiteExtensionRegistry([{
+    key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION + 1,
+  }]), /unsupported extension API/u);
 });
 
 test('builds a WordPress-shaped package registrar for menus, widgets, and shortcodes', () => {

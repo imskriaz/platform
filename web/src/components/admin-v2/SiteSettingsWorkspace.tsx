@@ -3,7 +3,6 @@
 import {
   ApiError,
   type SiteSettings,
-  useActiveLanguages,
   useSiteSettings,
   useUpdateSiteSettings,
 } from '@alumnicommons/api-client';
@@ -18,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { AssetPickerDialog } from './AssetPickerDialog';
+import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
@@ -30,16 +30,8 @@ const dateFormats = [
   { value: 'd.m.Y', example: '12.08.2026' },
 ];
 
-const commonTimezones = [
-  'UTC', 'Asia/Dhaka', 'Asia/Kolkata', 'Asia/Karachi', 'Asia/Kathmandu',
-  'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Europe/London',
-  'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Denver',
-  'America/Los_Angeles', 'Australia/Sydney',
-];
-
 export function SiteSettingsWorkspace() {
   const settings = useSiteSettings({ retry: false });
-  const languages = useActiveLanguages({ retry: false });
   const update = useUpdateSiteSettings();
   const [draft, setDraft] = useState<DraftSettings>();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
@@ -94,8 +86,7 @@ export function SiteSettingsWorkspace() {
             tagline: draft.tagline.trim(),
             administration_email: draft.administration_email.trim(),
             phone: draft.phone.trim(),
-            surface: draft.surface,
-            access_mode: draft.access_mode,
+            status: draft.status,
             primary_locale: draft.primary_locale,
             timezone: draft.timezone,
             date_format: draft.date_format.trim(),
@@ -177,57 +168,36 @@ export function SiteSettingsWorkspace() {
           <HelpText>Optional. Use international format, beginning with + and the country code.</HelpText>
         </SettingsRow>
 
-        <SettingsRow label="Site Experience" htmlFor="site-surface">
+        <SettingsRow label="Status" htmlFor="site-status">
           <select
-            id="site-surface"
+            id="site-status"
             className="h-10 w-full max-w-[350px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
-            value={draft.surface}
-            onChange={(event) => changeDraft(setDraft, draft, { surface: event.target.value as DraftSettings['surface'] }, update.reset)}
+            value={draft.status}
+            onChange={(event) => changeDraft(setDraft, draft, { status: event.target.value as DraftSettings['status'] }, update.reset)}
           >
-            <option value="member">Member community</option>
-            <option value="website">Public website</option>
-          </select>
-          <HelpText>Controls the navigation and homepage experience. It does not control who may open the Site.</HelpText>
-        </SettingsRow>
-
-        <SettingsRow label="Site Access" htmlFor="site-access-mode">
-          <select
-            id="site-access-mode"
-            className="h-10 w-full max-w-[350px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
-            value={draft.access_mode}
-            onChange={(event) => changeDraft(setDraft, draft, { access_mode: event.target.value as DraftSettings['access_mode'] }, update.reset)}
-          >
-            <option value="private">Private — sign-in required</option>
-            <option value="public">Public — anyone can view</option>
+            <option value="public">Public</option>
+            <option value="private">Private</option>
           </select>
           <HelpText>Private Sites require an active member session before pages or public API resources are shown.</HelpText>
         </SettingsRow>
 
         <SettingsRow label="Primary Language" htmlFor="site-language">
-          <select
+          <PrimaryLanguageSelect
             id="site-language"
             className="h-10 w-[262px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
             value={draft.primary_locale}
-            onChange={(event) => changeDraft(setDraft, draft, { primary_locale: event.target.value }, update.reset)}
-          >
-            {!languages.data?.some((language) => language.locale === draft.primary_locale) && (
-              <option value={draft.primary_locale}>{draft.primary_locale}</option>
-            )}
-            {languages.data?.map((language) => <option key={language.package_key} value={language.locale}>{language.name}</option>)}
-          </select>
+            onChange={(primary_locale) => changeDraft(setDraft, draft, { primary_locale }, update.reset)}
+          />
           <HelpText>The primary language uses addresses without a language prefix. Other languages use their ISO path, such as <code>/bn/</code> for Bangla.</HelpText>
         </SettingsRow>
 
-        <SettingsRow label="Timezone" htmlFor="site-timezone">
-          <select
+        <SettingsRow label="Time Zone" htmlFor="site-timezone">
+          <TimeZoneSelect
             id="site-timezone"
             className="h-10 w-[220px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
             value={draft.timezone}
-            onChange={(event) => changeDraft(setDraft, draft, { timezone: event.target.value }, update.reset)}
-          >
-            {!commonTimezones.includes(draft.timezone) && <option value={draft.timezone}>{draft.timezone}</option>}
-            {commonTimezones.map((timezone) => <option key={timezone} value={timezone}>{timezoneLabel(timezone)}</option>)}
-          </select>
+            onChange={(timezone) => changeDraft(setDraft, draft, { timezone }, update.reset)}
+          />
           <HelpText>Choose a city in the same timezone as this Site.</HelpText>
         </SettingsRow>
 
@@ -315,8 +285,7 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     tagline: settings.tagline,
     administration_email: settings.administration_email,
     phone: settings.phone,
-    surface: settings.surface,
-    access_mode: settings.access_mode,
+    status: settings.status,
     primary_locale: settings.primary_locale,
     timezone: settings.timezone,
     date_format: settings.date_format,
@@ -332,11 +301,6 @@ function changeDraft(
 ) {
   setDraft({ ...draft, ...change });
   reset();
-}
-
-function timezoneLabel(timezone: string): string {
-  if (timezone === 'UTC') return 'UTC';
-  return timezone.replaceAll('_', ' ').replace('/', ' — ');
 }
 
 function siteSettingsError(error: unknown): string {

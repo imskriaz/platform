@@ -163,14 +163,14 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
   async editorOptions(tenant: TenantContext, input: EditorOptionsInput, access: AdminPostAccess): Promise<PostEditorOptions> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: access.userId }, async (client) => {
       const primary = await client.query<{ default_locale: string }>(
-        `SELECT default_locale FROM sites WHERE network_id=$1::BIGINT AND id=$2::BIGINT AND status='active'`,
+        `SELECT default_locale FROM sites WHERE network_id=$1::BIGINT AND id=$2::BIGINT AND status IN ('public','private')`,
         [tenant.network_id, tenant.site_id],
       );
       const primaryLocale = primary.rows[0]?.default_locale;
-      if (!primaryLocale) throw new Error('The resolved Site is not active.');
+      if (!primaryLocale) throw new Error('The resolved Site is not available.');
       const sites = await client.query<{ id: string; name: string; url: string; default_locale: string }>(
         `SELECT id::TEXT AS id, name, url, default_locale FROM sites
-         WHERE network_id=$1::BIGINT AND id<>$2::BIGINT AND status='active'
+         WHERE network_id=$1::BIGINT AND id<>$2::BIGINT AND status IN ('public','private')
          ORDER BY is_primary DESC, name, id LIMIT 100`, [tenant.network_id, tenant.site_id],
       );
       const search = `%${escapeLike(input.search ?? '')}%`;
@@ -208,7 +208,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         FROM sites site LEFT JOIN setting
           ON setting.network_id=site.network_id AND setting.site_id=site.id
          AND setting.setting_key='permalink_structure'
-        WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status='active'
+        WHERE site.network_id=$1::BIGINT AND site.id=$2::BIGINT AND site.status IN ('public','private')
         GROUP BY site.id, site.default_locale`, [tenant.network_id, tenant.site_id]);
       const row = result.rows[0];
       if (!row?.primary_locale) throw new Error('The resolved Site is not active.');
@@ -925,7 +925,7 @@ async function replaceDistribution(
       WHERE network_id = $1::BIGINT
         AND id = ANY($2::BIGINT[])
         AND id <> $3::BIGINT
-        AND status = 'active'
+        AND status IN ('public','private')
     `, [tenant.network_id, siteIDs, tenant.site_id]);
     if (Number(count.rows[0]?.total ?? 0) !== siteIDs.length) throw new InvalidAdminContentInputError();
   }

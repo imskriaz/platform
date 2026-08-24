@@ -41,17 +41,32 @@ test('provides real full add, edit, delete, error, empty, and loading states', a
   assert.match(source, /<SiteConfigurationFields/);
   assert.match(source, /showCanonicalURL=\{false\}/);
   assert.match(source, /url: site\.url/);
-  assert.match(source, /surface: site\.surface/);
+  assert.match(source, /status=\{createInput\.status\}/);
+  assert.match(source, /status=\{editInput\.status\}/);
+  assert.match(source, /rootSite=\{editingSite\.primary\}/);
   assert.match(source, /Root Site protected/);
   assert.match(source, /Cannot delete root Site/);
-  assert.match(source, /disabled=\{updateSite\.isPending \|\| editingSite\.primary\}/);
-  assert.match(source, /permanent root Site must remain active/);
+  assert.doesNotMatch(source, /access_mode|Site access/i);
+  assert.doesNotMatch(source, /value="active">Active/);
+  assert.match(source, />Address</);
+  assert.doesNotMatch(source, />Domain<|>Path</);
+  assert.match(source, />\s*View\s*</);
   assert.doesNotMatch(source, /Make Primary/);
   assert.doesNotMatch(source, /useSetNetworkSitePrimary/);
   assert.match(source, /Add New/);
   assert.match(source, /Loading Sites/);
   assert.match(source, /No matching Sites/);
   assert.match(source, /Sites unavailable/);
+});
+
+test('keeps Site dialog headers and footers fixed around a bounded scroll body', async () => {
+  const source = await readFile(workspaceURL, 'utf8');
+
+  assert.equal(
+    source.match(/className="flex max-h-\[calc\(100dvh-2rem\)\] min-h-0 flex-col"/g)?.length,
+    2,
+  );
+  assert.match(source, /<DialogHeader>[\s\S]*<DialogBody className="grid gap-3\.5 sm:grid-cols-2">[\s\S]*<DialogFooter>/);
 });
 
 test('keeps Network selection out of reusable current-Network hooks', async () => {

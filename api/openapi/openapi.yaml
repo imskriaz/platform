@@ -2686,7 +2686,7 @@ components:
         effective_at: {type: string, format: date-time}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, surface, access_mode, theme_key]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key]
       properties:
         network_id: {type: string}
         network_name: {type: string}
@@ -2696,8 +2696,7 @@ components:
         user_id: {type: string}
         url: {type: string, format: uri, maxLength: 2300}
         scope: {type: string}
-        surface: {type: string, enum: [member, website]}
-        access_mode: {type: string, enum: [public, private]}
+        status: {type: string, enum: [public, private]}
         theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
     AuthMethods:
       type: object
@@ -4381,14 +4380,13 @@ components:
             value: {type: string, minLength: 1, maxLength: 8192, description: Short-lived artifact returned only by the start response.}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, phone, surface, access_mode, primary_locale, timezone, date_format, icon_asset_id, icon_url]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, timezone, date_format, icon_asset_id, icon_url]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
-        surface: {type: string, enum: [member, website]}
-        access_mode: {type: string, enum: [public, private]}
+        status: {type: string, enum: [public, private]}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
@@ -4397,14 +4395,13 @@ components:
     UpdateSiteSettings:
       type: object
       additionalProperties: false
-      required: [site_title, tagline, administration_email, phone, surface, access_mode, primary_locale, timezone, date_format, icon_asset_id]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, timezone, date_format, icon_asset_id]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
-        surface: {type: string, enum: [member, website]}
-        access_mode: {type: string, enum: [public, private]}
+        status: {type: string, enum: [public, private]}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
@@ -4457,7 +4454,7 @@ components:
         updated_at: {type: string, format: date-time}
     PlatformSite:
       type: object
-      required: [id, network_id, network_name, name, url, url_aliases, primary, status, surface, access_mode, tagline, administration_email, phone, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
+      required: [id, network_id, network_name, name, url, url_aliases, primary, status, tagline, administration_email, phone, locale, timezone, date_format, icon_asset_id, icon_url, created_at, updated_at]
       properties:
         id: {type: string}
         network_id: {type: string}
@@ -4470,9 +4467,7 @@ components:
           uniqueItems: true
           items: {type: string, format: uri, maxLength: 2300}
         primary: {type: boolean}
-        status: {type: string, enum: [active, inactive, archived]}
-        surface: {type: string, enum: [member, website]}
-        access_mode: {type: string, enum: [public, private]}
+        status: {type: string, enum: [public, private, inactive, archived]}
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
@@ -4497,7 +4492,7 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     SiteConfiguration:
       type: object
-      required: [name, url, url_aliases, tagline, administration_email, phone, surface, access_mode, locale, timezone, date_format, icon_asset_id]
+      required: [name, url, url_aliases, tagline, administration_email, phone, status, locale, timezone, date_format, icon_asset_id]
       properties:
         name: {type: string, minLength: 1, maxLength: 160}
         url: {type: string, maxLength: 2300, description: Canonical absolute Site URL; scheme-less input such as localhost:30 is normalized by the API.}
@@ -4509,26 +4504,26 @@ components:
         tagline: {type: string, maxLength: 240}
         administration_email: {type: string, maxLength: 320}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
-        surface: {type: string, enum: [member, website]}
-        access_mode: {type: string, enum: [public, private]}
+        status: {type: string, enum: [public, private, inactive, archived]}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+    RootSiteConfiguration:
+      allOf:
+        - {$ref: '#/components/schemas/SiteConfiguration'}
+        - type: object
+          properties:
+            status: {type: string, enum: [public, private]}
+      unevaluatedProperties: false
     CreateNetworkSite:
       allOf:
         - {$ref: '#/components/schemas/SiteConfiguration'}
-        - type: object
-          required: [status]
-          properties:
-            status: {type: string, enum: [active, inactive, archived]}
+      unevaluatedProperties: false
     UpdateNetworkSite:
       allOf:
         - {$ref: '#/components/schemas/SiteConfiguration'}
-        - type: object
-          required: [status]
-          properties:
-            status: {type: string, enum: [active, inactive, archived]}
+      unevaluatedProperties: false
     PlatformUserSummary:
       type: object
       additionalProperties: false
@@ -4679,7 +4674,7 @@ components:
         default_locale: {type: string, minLength: 1, maxLength: 20}
         default_timezone: {type: string, minLength: 1, maxLength: 64}
         parent_network_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
-        root_site: {$ref: '#/components/schemas/SiteConfiguration'}
+        root_site: {$ref: '#/components/schemas/RootSiteConfiguration'}
     UpdateNetwork:
       type: object
       additionalProperties: false
@@ -4696,17 +4691,14 @@ components:
       allOf:
         - {$ref: '#/components/schemas/SiteConfiguration'}
         - type: object
-          required: [network_id, status]
+          required: [network_id]
           properties:
             network_id: {type: string, pattern: '^[1-9][0-9]*$'}
-            status: {type: string, enum: [active, inactive, archived]}
+      unevaluatedProperties: false
     UpdateSite:
       allOf:
         - {$ref: '#/components/schemas/SiteConfiguration'}
-        - type: object
-          required: [status]
-          properties:
-            status: {type: string, enum: [active, inactive, archived]}
+      unevaluatedProperties: false
     Resource:
       type: object
       required: [id]

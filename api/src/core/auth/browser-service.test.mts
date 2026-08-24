@@ -11,8 +11,7 @@ const source: TenantContext = {
   site_icon_url: null,
   url: 'https://myn.atebd.com',
   scope: 'site',
-  surface: 'member',
-  access_mode: 'private',
+  status: 'private',
   origin: 'http://my.ateb.localhost:3000',
   path_prefix: '/',
 };
@@ -25,8 +24,7 @@ const target: TenantContext = {
   site_icon_url: null,
   url: 'https://new.alumnicommons.com',
   scope: 'site',
-  surface: 'website',
-  access_mode: 'public',
+  status: 'public',
   origin: 'http://alumnicommons.localhost:3000',
   path_prefix: '/',
 };

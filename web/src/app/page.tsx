@@ -36,7 +36,6 @@ export default function HomePage() {
   const site = {
     networkName: info.data.network_name,
     siteName: info.data.site_name,
-    surface: info.data.surface,
   } as const;
   const user = session.data?.authenticated ? session.data.user : undefined;
   const summaries = (posts.data?.items ?? []).map((post) => ({
@@ -55,7 +54,6 @@ export default function HomePage() {
         activePath="/"
         networkName={site.networkName}
         siteName={site.siteName}
-        surface={site.surface}
         userDisplayName={user?.display_name}
         logoutPending={logout.isPending}
         onLogout={() => logout.mutate()}

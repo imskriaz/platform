@@ -370,17 +370,13 @@ CREATE TABLE sites (
     name VARCHAR(160) NOT NULL,
     url VARCHAR(2300) NOT NULL,
     is_primary BOOLEAN NOT NULL DEFAULT FALSE,
-    surface VARCHAR(20) NOT NULL DEFAULT 'member'
-        CHECK (surface IN ('member', 'website')),
-    access_mode VARCHAR(20) NOT NULL DEFAULT 'private'
-        CHECK (access_mode IN ('public', 'private')),
-    status VARCHAR(30) NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'inactive', 'archived')),
+    status VARCHAR(30) NOT NULL DEFAULT 'private'
+        CHECK (status IN ('public', 'private', 'inactive', 'archived')),
     default_locale VARCHAR(20) NOT NULL DEFAULT 'en',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT sites_url_valid CHECK (site_url_is_valid(url)),
-    CONSTRAINT sites_primary_active CHECK (NOT is_primary OR status = 'active'),
+    CONSTRAINT sites_primary_available CHECK (NOT is_primary OR status IN ('public', 'private')),
     CONSTRAINT sites_network_id_unique UNIQUE (network_id, id)
 );
 CREATE UNIQUE INDEX sites_url_unique ON sites (url);
@@ -441,9 +437,9 @@ BEGIN
         FROM sites
         WHERE network_id = checked_network_id
           AND is_primary
-          AND status = 'active';
+          AND status IN ('public', 'private');
         IF root_count <> 1 THEN
-            RAISE EXCEPTION 'every Network must retain exactly one active primary root Site';
+            RAISE EXCEPTION 'every Network must retain exactly one available primary root Site';
         END IF;
     END IF;
     RETURN NULL;
@@ -2169,15 +2165,14 @@ SELECT site.url,
        network.name AS network_name,
        site.name AS site_name,
        site.is_primary,
-       site.surface AS site_surface,
-       site.access_mode,
+       site.status,
        effective_site_theme_key(site.network_id, site.id) AS theme_key,
        COALESCE((CASE WHEN site.icon_asset_id IS NULL THEN NULL
             ELSE '/api/v1/assets/' || site.icon_asset_id::TEXT || '/content'
        END)::TEXT, '') AS icon_url
 FROM sites AS site
 JOIN networks AS network ON network.id = site.network_id
-WHERE site.status = 'active' AND network.status = 'active'
+WHERE site.status IN ('public', 'private') AND network.status = 'active'
 UNION ALL
 SELECT site.url,
        site_url_origin(alias.value_text) AS origin,
@@ -2187,8 +2182,7 @@ SELECT site.url,
        network.name AS network_name,
        site.name AS site_name,
        site.is_primary,
-       site.surface AS site_surface,
-       site.access_mode,
+       site.status,
        effective_site_theme_key(site.network_id, site.id) AS theme_key,
        COALESCE((CASE WHEN site.icon_asset_id IS NULL THEN NULL
             ELSE '/api/v1/assets/' || site.icon_asset_id::TEXT || '/content'
@@ -2198,7 +2192,7 @@ JOIN sites AS site ON site.id = alias.site_id AND site.network_id = alias.networ
 JOIN networks AS network ON network.id = site.network_id
 WHERE LEFT(alias.meta_key, 10) = 'url_alias.'
   AND alias.value_kind = 'text'
-  AND site.status = 'active'
+  AND site.status IN ('public', 'private')
   AND network.status = 'active';
 
 REVOKE ALL ON active_site_resolution FROM PUBLIC;

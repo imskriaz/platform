@@ -14,17 +14,17 @@ test('content hierarchy preserves immutable origin identity and exact-Network wr
   assert.match(sql, /origin_post_id BIGINT/u);
   assert.match(sql, /UNIQUE \(network_id, site_id, origin_post_id\)/u);
   assert.match(sql, /NEW\.origin_post_id IS DISTINCT FROM OLD\.origin_post_id/u);
-  assert.match(sql, /root_post\.surface IS DISTINCT FROM target_surface/u);
+  assert.doesNotMatch(sql, /target_surface|\.surface/u);
   assert.match(sql, /network_ancestor_chain\(NEW\.network_id\)/u);
   assert.match(hardening, /post_site_insert[\s\S]*app_network_matches\(network_id\)[\s\S]*app_site_matches\(site_id\)/u);
   assert.doesNotMatch(sql, /DROP POLICY IF EXISTS post_site_(?:insert|update|delete)/u);
 });
 
-test('effective content is nearest-row, surface-mapped, and public-only', async () => {
+test('effective content is nearest-row and public-only', async () => {
   const sql = await readFile(migrationPath, 'utf8');
   const functionBody = sql.slice(sql.indexOf('CREATE FUNCTION effective_published_site_posts'));
 
-  assert.match(functionBody, /source_site\.surface = target\.surface/u);
+  assert.doesNotMatch(functionBody, /source_site\.surface|target\.surface/u);
   assert.match(functionBody, /candidate\.status = 'published'/u);
   assert.match(functionBody, /candidate\.visibility = 'public'/u);
   assert.match(functionBody, /candidate\.published_at <= NOW\(\)/u);

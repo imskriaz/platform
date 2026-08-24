@@ -135,8 +135,8 @@ async function insertNetworkWithSite(
   `, [name, parentNetworkId]);
   const networkId = required(network.rows[0]?.id, 'network id');
   const site = await client.query<{ id: string }>(`
-    INSERT INTO sites (network_id, name, url, is_primary, surface, access_mode)
-    VALUES ($1::BIGINT, $2, $3, TRUE, 'website', 'public')
+    INSERT INTO sites (network_id, name, url, is_primary, status)
+    VALUES ($1::BIGINT, $2, $3, TRUE, 'public')
     RETURNING id::TEXT
   `, [networkId, `${name} Site`, url]);
   return { networkId, siteId: required(site.rows[0]?.id, 'site id') };
@@ -189,8 +189,7 @@ function tenant(networkId: string, siteId: string, url: string): TenantContext {
     site_icon_url: null,
     url,
     scope: 'site',
-    surface: 'website',
-    access_mode: 'public',
+    status: 'public',
     origin: url,
     path_prefix: '/',
   };
