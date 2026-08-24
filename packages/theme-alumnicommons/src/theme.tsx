@@ -185,19 +185,44 @@ function Pagination({ label, previous, next }: { label: string; previous: ReactN
   );
 }
 
-function Auth({ siteName, children }: { siteName: string; children: ReactNode }) {
+function Auth({
+  siteName,
+  children,
+}: {
+  siteName: string;
+  children: ReactNode;
+}) {
   return (
-    <main className="grid min-h-screen bg-[#b3b3b3] lg:grid-cols-[minmax(0,0.97fr)_minmax(0,1.03fr)]">
-      <div aria-hidden="true" className="hidden bg-[#b3b3b3] lg:block" />
-      <section className="flex min-h-screen items-start justify-center bg-[var(--surface)] px-4 py-6 sm:px-10 sm:py-10 lg:items-center" aria-label={`Sign in to ${siteName}`}>
+    <main className="grid min-h-screen bg-[#102e4a] lg:grid-cols-[minmax(0,0.9fr)_minmax(30rem,1.1fr)]">
+      <section className="hidden place-items-center p-12 text-white lg:grid">
+        <div className="max-w-md">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#f5a25f]">
+            AlumniCommons
+          </p>
+          <h1 className="mt-4 text-4xl font-black tracking-tight">
+            Welcome back to your alumni community.
+          </h1>
+          <p className="mt-5 leading-7 text-white/70">
+            Connect with people and updates from {siteName}.
+          </p>
+        </div>
+      </section>
+      <section
+        className="flex min-h-screen items-start justify-center bg-white px-4 py-8 sm:px-10 lg:items-center"
+        aria-label={`Sign in to ${siteName}`}
+      >
         <div className="w-full max-w-[450px]">
-          <div className="mb-7 flex items-center gap-3 border-b border-[var(--border)] pb-5">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-sm font-bold text-white" aria-hidden="true">
+          <div className="mb-6 flex items-center gap-3 border-b border-slate-200 pb-5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#102e4a] text-sm font-black text-white">
               {initials(siteName)}
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Member sign in</p>
-              <p className="mt-0.5 truncate text-base font-semibold text-[var(--text-primary)]">{siteName}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
+                Member sign in
+              </p>
+              <p className="mt-0.5 truncate text-base font-semibold">
+                {siteName}
+              </p>
             </div>
           </div>
           {children}

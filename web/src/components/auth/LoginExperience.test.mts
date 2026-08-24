@@ -71,12 +71,12 @@ test('delegates the authentication frame to the Site theme and keeps a focused O
   assert.match(source, /<theme\.Auth siteName=\{siteName\}>/);
   assert.match(source, /if \(!code\) event\.preventDefault\(\)/);
   assert.match(theme, /aria-label=\{`Sign in to \$\{siteName\}`\}/);
-  assert.match(theme, /lg:grid-cols-\[minmax\(0,0\.97fr\)_minmax\(0,1\.03fr\)\]/);
-  assert.match(theme, /hidden bg-\[#b3b3b3\] lg:block/);
+  assert.match(theme, /lg:grid-cols-\[minmax\(0,0\.9fr\)_minmax\(30rem,1\.1fr\)\]/);
+  assert.match(theme, /hidden place-items-center p-12 text-white lg:grid/);
   assert.match(theme, /lg:items-center/);
   assert.match(theme, /max-w-\[450px\]/);
   assert.match(theme, /\{initials\(siteName\)\}/);
-  assert.match(theme, />\{siteName\}<\/p>/);
+  assert.match(theme, /<p className="mt-0\.5 truncate text-base font-semibold">\s*\{siteName\}\s*<\/p>/u);
   assert.doesNotMatch(`${source}\n${theme}`, /radial-gradient|shadow-2xl/);
 });
 
