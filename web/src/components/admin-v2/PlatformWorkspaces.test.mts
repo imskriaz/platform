@@ -41,7 +41,10 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.match(source, /type UpdateSiteInput/);
   assert.match(source, /useDeletePlatformSite\(\)/);
   assert.match(source, /<SiteConfigurationFields/);
+  assert.match(source, /showCanonicalURL=\{false\}/);
+  assert.match(source, /url: site\.url/);
   assert.match(source, /url_aliases: site\.url_aliases/);
+  assert.match(source, /surface: site\.surface/);
   assert.match(source, /locale: network\?\.default_locale/);
   assert.match(source, /timezone: network\?\.default_timezone/);
   assert.match(source, /Root Site protected/);

@@ -278,13 +278,14 @@ export function NetworkSitesWorkspace() {
             >
               <DialogHeader>
                 <DialogTitle>Edit Site</DialogTitle>
-                <DialogDescription>Update this Site’s complete configuration.</DialogDescription>
+                <DialogDescription>Update this Site’s details and URL aliases.</DialogDescription>
               </DialogHeader>
               <DialogBody className="grid gap-3.5 sm:grid-cols-2">
                 <SiteConfigurationFields
                   autoFocus
                   disabled={updateSite.isPending}
                   iconURL={editingSite.icon_url}
+                  showCanonicalURL={false}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
                 />

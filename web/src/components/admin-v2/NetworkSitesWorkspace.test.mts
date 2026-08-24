@@ -39,6 +39,9 @@ test('provides real full add, edit, delete, error, empty, and loading states', a
   assert.match(source, /useUpdateNetworkSite\(\)/);
   assert.match(source, /useDeleteNetworkSite\(\)/);
   assert.match(source, /<SiteConfigurationFields/);
+  assert.match(source, /showCanonicalURL=\{false\}/);
+  assert.match(source, /url: site\.url/);
+  assert.match(source, /surface: site\.surface/);
   assert.match(source, /Root Site protected/);
   assert.match(source, /Cannot delete root Site/);
   assert.match(source, /disabled=\{updateSite\.isPending \|\| editingSite\.primary\}/);

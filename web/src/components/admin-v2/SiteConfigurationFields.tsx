@@ -24,12 +24,14 @@ export const initialSiteConfiguration: SiteConfigurationInput = {
 export function SiteConfigurationFields({
   autoFocus = false,
   disabled = false,
+  showCanonicalURL = true,
   iconURL,
   value,
   onChange,
 }: {
   autoFocus?: boolean;
   disabled?: boolean;
+  showCanonicalURL?: boolean;
   iconURL?: string | null;
   value: SiteConfigurationInput;
   onChange: (value: SiteConfigurationInput) => void;
@@ -39,6 +41,7 @@ export function SiteConfigurationFields({
       <SiteField
         autoFocus={autoFocus}
         disabled={disabled}
+        fullWidth
         label="Site name"
         maxLength={160}
         value={value.name}
@@ -46,29 +49,7 @@ export function SiteConfigurationFields({
       />
       <SiteField
         disabled={disabled}
-        label="Site language"
-        maxLength={20}
-        value={value.locale}
-        onChange={(locale) => onChange({ ...value, locale })}
-      />
-      <SiteField
-        disabled={disabled}
         fullWidth
-        help="Use the full canonical address, including an optional port and path prefix."
-        label="Canonical Site URL"
-        maxLength={2300}
-        placeholder="https://alumni.example.org/community"
-        url
-        value={value.url}
-        onChange={(url) => onChange({ ...value, url })}
-      />
-      <SiteURLAliasesEditor
-        aliases={value.url_aliases}
-        disabled={disabled}
-        onChange={(url_aliases) => onChange({ ...value, url_aliases })}
-      />
-      <SiteField
-        disabled={disabled}
         label="Tagline"
         maxLength={240}
         required={false}
@@ -94,13 +75,31 @@ export function SiteConfigurationFields({
         value={value.phone}
         onChange={(phone) => onChange({ ...value, phone })}
       />
-      <SiteSelect
+      <SiteField
         disabled={disabled}
-        help="Controls the navigation and homepage experience."
-        label="Site experience"
-        value={value.surface}
-        options={[['member', 'Member community'], ['website', 'Public website']]}
-        onChange={(surface) => onChange({ ...value, surface: surface as SiteConfigurationInput['surface'] })}
+        fullWidth
+        label="Site language"
+        maxLength={20}
+        value={value.locale}
+        onChange={(locale) => onChange({ ...value, locale })}
+      />
+      {showCanonicalURL && (
+        <SiteField
+          disabled={disabled}
+          fullWidth
+          help="Use the full canonical address, including an optional port and path prefix."
+          label="Canonical Site URL"
+          maxLength={2300}
+          placeholder="https://alumni.example.org/community"
+          url
+          value={value.url}
+          onChange={(url) => onChange({ ...value, url })}
+        />
+      )}
+      <SiteURLAliasesEditor
+        aliases={value.url_aliases}
+        disabled={disabled}
+        onChange={(url_aliases) => onChange({ ...value, url_aliases })}
       />
       <SiteSelect
         disabled={disabled}

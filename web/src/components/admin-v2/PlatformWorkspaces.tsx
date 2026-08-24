@@ -1043,7 +1043,7 @@ export function PlatformSitesWorkspace() {
               <DialogHeader>
                 <DialogTitle>Edit site</DialogTitle>
                 <DialogDescription>
-                  Update {editingSite.name}&apos;s complete Site configuration.
+                  Update {editingSite.name}&apos;s Site details and URL aliases.
                 </DialogDescription>
               </DialogHeader>
               <DialogBody className="grid gap-3.5 sm:grid-cols-2">
@@ -1051,6 +1051,7 @@ export function PlatformSitesWorkspace() {
                   autoFocus
                   disabled={updateSite.isPending}
                   iconURL={editingSite.icon_url}
+                  showCanonicalURL={false}
                   value={editInput}
                   onChange={(configuration) => setEditInput({ ...editInput, ...configuration })}
                 />

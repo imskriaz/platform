@@ -5,7 +5,7 @@ import test from 'node:test';
 const fieldsURL = new URL('./SiteConfigurationFields.tsx', import.meta.url);
 const aliasesURL = new URL('./SiteURLAliasesEditor.tsx', import.meta.url);
 
-test('derives the complete Site form from the generated configuration type', async () => {
+test('derives the Site form from the generated configuration type', async () => {
   const source = await readFile(fieldsURL, 'utf8');
 
   assert.match(source, /type SiteConfigurationInput/);
@@ -19,6 +19,39 @@ test('derives the complete Site form from the generated configuration type', asy
   assert.match(source, /Site Icon/);
   assert.match(source, /favicon/);
   assert.match(source, /root Site Icon/);
+});
+
+test('orders the compact identity fields and leaves presentation to themes', async () => {
+  const source = await readFile(fieldsURL, 'utf8');
+  const fieldSource = (label: string) => {
+    const labelIndex = source.indexOf(`label="${label}"`);
+    return source.slice(source.lastIndexOf('<SiteField', labelIndex), source.indexOf('/>', labelIndex));
+  };
+
+  const siteName = source.indexOf('label="Site name"');
+  const tagline = source.indexOf('label="Tagline"');
+  const email = source.indexOf('label="Administration email"');
+  const phone = source.indexOf('label="Site phone number"');
+  const language = source.indexOf('label="Site language"');
+
+  assert.ok(siteName < tagline);
+  assert.ok(tagline < email);
+  assert.ok(email < phone);
+  assert.ok(phone < language);
+  assert.match(fieldSource('Site name'), /fullWidth/);
+  assert.match(fieldSource('Tagline'), /fullWidth/);
+  assert.doesNotMatch(fieldSource('Administration email'), /fullWidth/);
+  assert.doesNotMatch(fieldSource('Site phone number'), /fullWidth/);
+  assert.match(fieldSource('Site language'), /fullWidth/);
+  assert.doesNotMatch(source, /label="Site experience"/);
+});
+
+test('can hide the canonical URL without changing the configuration value', async () => {
+  const source = await readFile(fieldsURL, 'utf8');
+
+  assert.match(source, /showCanonicalURL = true/);
+  assert.match(source, /\{showCanonicalURL && \(/);
+  assert.match(source, /label="Canonical Site URL"/);
 });
 
 test('bounds URL aliases to the API limit', async () => {

@@ -18,8 +18,7 @@ export function SiteURLAliasesEditor({
     <fieldset className="grid gap-2 sm:col-span-2" disabled={disabled}>
       <legend className="text-sm font-semibold text-slate-700">URL aliases</legend>
       <p className="text-xs leading-5 text-[var(--text-secondary)]">
-        Optional alternate addresses redirect to the canonical Site URL. Include the full
-        address and any path prefix.
+        Add any alternate addresses for this Site, including the full address and path prefix.
       </p>
       {aliases.length === 0 ? (
         <p className="border border-dashed border-[var(--border-strong)] px-3 py-2.5 text-sm text-[var(--text-secondary)]">
