@@ -118,3 +118,4 @@ temp/
 *.pid
 *.seed
 *.pid.lock
+web/.next*
