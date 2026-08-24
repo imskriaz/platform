@@ -187,10 +187,11 @@ function Pagination({ label, previous, next }: { label: string; previous: ReactN
 
 function Auth({ siteName, children }: { siteName: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-screen justify-center bg-[var(--surface-2)]">
-      <section className="flex min-h-screen w-full max-w-[680px] items-start justify-center bg-[var(--surface)] px-4 py-6 sm:px-10 sm:py-10 lg:py-24" aria-label={`Sign in to ${siteName}`}>
+    <main className="grid min-h-screen bg-[#b3b3b3] lg:grid-cols-[minmax(0,0.97fr)_minmax(0,1.03fr)]">
+      <div aria-hidden="true" className="hidden bg-[#b3b3b3] lg:block" />
+      <section className="flex min-h-screen items-start justify-center bg-[var(--surface)] px-4 py-6 sm:px-10 sm:py-10 lg:items-center" aria-label={`Sign in to ${siteName}`}>
         <div className="w-full max-w-[450px]">
-          <div className="mb-4 flex items-center gap-3 border-b border-[var(--border)] pb-4">
+          <div className="mb-7 flex items-center gap-3 border-b border-[var(--border)] pb-5">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-sm font-bold text-white" aria-hidden="true">
               {initials(siteName)}
             </span>

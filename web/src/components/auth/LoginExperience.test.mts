@@ -71,8 +71,10 @@ test('delegates the authentication frame to the Site theme and keeps a focused O
   assert.match(source, /<theme\.Auth siteName=\{siteName\}>/);
   assert.match(source, /if \(!code\) event\.preventDefault\(\)/);
   assert.match(theme, /aria-label=\{`Sign in to \$\{siteName\}`\}/);
-  assert.match(theme, /lg:py-24/);
-  assert.match(theme, /items-start/);
+  assert.match(theme, /lg:grid-cols-\[minmax\(0,0\.97fr\)_minmax\(0,1\.03fr\)\]/);
+  assert.match(theme, /hidden bg-\[#b3b3b3\] lg:block/);
+  assert.match(theme, /lg:items-center/);
+  assert.match(theme, /max-w-\[450px\]/);
   assert.match(theme, /\{initials\(siteName\)\}/);
   assert.match(theme, />\{siteName\}<\/p>/);
   assert.doesNotMatch(`${source}\n${theme}`, /radial-gradient|shadow-2xl/);
