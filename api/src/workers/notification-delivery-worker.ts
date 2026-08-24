@@ -50,10 +50,11 @@ export async function runNotificationDeliveryWorkerProcess(
     pool = databasePool();
     await pool.query('SELECT 1');
     if (controller.signal.aborted) return;
-    writeNotificationWorkerHeartbeat(environment);
+    const reportHealthy = () => writeNotificationWorkerHeartbeat(environment);
+    reportHealthy();
     heartbeat = setInterval(() => {
       try {
-        writeNotificationWorkerHeartbeat(environment);
+        reportHealthy();
       } catch (error) {
         heartbeatFailure = error;
         stop();
@@ -83,6 +84,7 @@ export async function runNotificationDeliveryWorkerProcess(
     await runNotificationDeliveryWorker(processor, {
       signal: controller.signal,
       configuration,
+      onHealthy: reportHealthy,
     });
     if (heartbeatFailure) throw heartbeatFailure;
   } finally {

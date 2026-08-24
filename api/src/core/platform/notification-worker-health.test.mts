@@ -21,8 +21,10 @@ test('heartbeat is atomic, identity-bound, and becomes unhealthy after a crash',
   try {
     writeNotificationWorkerHeartbeat(environment, 50_000, 1234);
     assert.equal(notificationWorkerHealthy(environment, 59_999, 1234), true);
+    writeNotificationWorkerHeartbeat(environment, 55_000, 1234);
+    assert.equal(notificationWorkerHealthy(environment, 64_999, 1234), true);
     assert.equal(notificationWorkerHealthy(environment, 59_999, 5678), false);
-    assert.equal(notificationWorkerHealthy(environment, 60_001), false);
+    assert.equal(notificationWorkerHealthy(environment, 65_001), false);
     assert.equal(notificationWorkerHealthy({
       ...environment,
       NOTIFICATION_WORKER_IDENTITY: 'worker:replacement',

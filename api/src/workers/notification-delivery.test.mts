@@ -80,6 +80,7 @@ test('worker backs off after infrastructure failures and resets after recovery',
   const delays: number[] = [];
   const logged: unknown[] = [];
   let calls = 0;
+  let healthyCycles = 0;
 
   await runNotificationDeliveryWorker({
     async processOutboxBatch() {
@@ -93,11 +94,13 @@ test('worker backs off after infrastructure failures and resets after recovery',
     signal: controller.signal,
     configuration: configuration({ batchSize: 4, pollMs: 750 }),
     logger: { error: (...values) => { logged.push(values); } },
+    onHealthy: () => { healthyCycles += 1; },
     wait: async (milliseconds) => { delays.push(milliseconds); },
   });
 
   assert.deepEqual(delays, [1_000, 2_000, 750]);
   assert.equal(logged.length, 2);
+  assert.equal(healthyCycles, 1);
 });
 
 test('worker rejects inconsistent batch accounting and applies failure backoff', async () => {

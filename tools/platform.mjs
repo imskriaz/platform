@@ -129,19 +129,71 @@ function pidIsRunning(pid) {
   }
 }
 
+function normalizeCommandPart(value) {
+  return String(value || '').trim().replaceAll('\\', '/').replaceAll('"', '').toLowerCase();
+}
+
+export function processCommandMatchesRecord(record, commandLine) {
+  const normalizedCommandLine = normalizeCommandPart(commandLine);
+  const requiredParts = [record?.command, ...(record?.args || [])]
+    .map(normalizeCommandPart)
+    .filter(Boolean);
+  return requiredParts.length >= 2
+    && requiredParts.every((part) => normalizedCommandLine.includes(part));
+}
+
+export function processCommandLine(pid) {
+  if (!pidIsRunning(pid)) return '';
+  try {
+    if (isWindows) {
+      const systemRoot = process.env.SystemRoot || process.env.SYSTEMROOT || 'C:\\Windows';
+      const wmicPath = path.join(systemRoot, 'System32', 'wbem', 'WMIC.exe');
+      if (existsSync(wmicPath)) {
+        const result = spawnSync(wmicPath, [
+          'process',
+          'where',
+          `processid=${pid}`,
+          'get',
+          'CommandLine',
+          '/value',
+        ], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeout: 5_000,
+          windowsHide: true,
+        });
+        if (result.status === 0) return String(result.stdout || '').trim();
+      }
+      const result = spawnSync('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-Command',
+        `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}').CommandLine`,
+      ], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5_000,
+      });
+      return result.status === 0 ? String(result.stdout || '').trim() : '';
+    }
+    const procPath = `/proc/${pid}/cmdline`;
+    return String(existsSync(procPath)
+      ? readFileSync(procPath, 'utf8').replaceAll('\u0000', ' ')
+      : spawnSync('ps', ['-p', String(pid), '-o', 'command='], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeout: 5_000,
+        }).stdout ?? '');
+  } catch {
+    return '';
+  }
+}
+
 function processMatchesRecord(record) {
   if (!record || !pidIsRunning(record.pid)) return false;
-  if (isWindows) return true;
-  try {
-    const procPath = `/proc/${record.pid}/cmdline`;
-    const commandLine = String(existsSync(procPath)
-      ? readFileSync(procPath, 'utf8').replaceAll('\u0000', ' ')
-      : spawnSync('ps', ['-p', String(record.pid), '-o', 'command='], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).stdout ?? '');
-    const command = path.basename(record.command || '');
-    return Boolean(command && (commandLine.includes(record.command) || commandLine.includes(command)));
-  } catch {
-    return false;
-  }
+  return processCommandMatchesRecord(record, processCommandLine(record.pid));
 }
 
 function commandExists(command, env) {

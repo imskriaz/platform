@@ -34,6 +34,7 @@ type WorkerOptions = {
   configuration: NotificationWorkerConfiguration;
   logger?: NotificationWorkerLogger;
   wait?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
+  onHealthy?: () => void;
 };
 
 export function notificationWorkerConfiguration(
@@ -88,6 +89,7 @@ export async function runNotificationDeliveryWorker(
     try {
       const result = await processor.processOutboxBatch(options.configuration.batchSize);
       assertBatchResult(result, options.configuration.batchSize);
+      options.onHealthy?.();
       consecutiveFailures = 0;
 
       // A full batch is evidence that more work may be ready. Continue without

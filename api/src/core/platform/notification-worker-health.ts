@@ -36,7 +36,34 @@ export function writeNotificationWorkerHeartbeat(
   };
   const temporaryPath = `${readyPath}.${pid}.tmp`;
   writeFileSync(temporaryPath, `${JSON.stringify(marker)}\n`, { encoding: 'utf8', mode: 0o600 });
-  renameSync(temporaryPath, readyPath);
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        renameSync(temporaryPath, readyPath);
+        return;
+      } catch (error) {
+        const retryable = process.platform === 'win32'
+          && error instanceof Error
+          && 'code' in error
+          && ['EACCES', 'EBUSY', 'EPERM'].includes(String(error.code));
+        if (!retryable) throw error;
+        try {
+          if (existsSync(readyPath)) unlinkSync(readyPath);
+          renameSync(temporaryPath, readyPath);
+          return;
+        } catch (replacementError) {
+          if (attempt === 2) throw replacementError;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+        }
+      }
+    }
+  } finally {
+    try {
+      if (existsSync(temporaryPath)) unlinkSync(temporaryPath);
+    } catch {
+      // A later heartbeat can clean up an owned temporary marker.
+    }
+  }
 }
 
 export function notificationWorkerHealthy(
