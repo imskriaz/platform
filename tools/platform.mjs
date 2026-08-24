@@ -395,7 +395,10 @@ async function waitFor(name, check, timeoutMs = 45_000) {
 
 function walkFiles(directory, matcher, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (['node_modules', '.git', '.next', '.next-dev', '.next-node-dev', '.turbo', 'coverage', 'dist'].includes(entry.name)) continue;
+    if (
+      ['node_modules', '.git', '.next', '.next-dev', '.next-node-dev', '.turbo', 'coverage', 'dist'].includes(entry.name)
+      || entry.name.startsWith('.next-production-')
+    ) continue;
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) walkFiles(fullPath, matcher, files);
     else if (matcher(fullPath)) files.push(fullPath);
@@ -403,21 +406,21 @@ function walkFiles(directory, matcher, files = []) {
   return files;
 }
 
-function productionWebFiles() {
+function productionWebFiles(repositoryRootInput = repositoryRoot) {
   const roots = [
-    path.join(repositoryRoot, 'api'),
-    path.join(repositoryRoot, 'packages', 'marketplace-client'),
-    path.join(repositoryRoot, 'web'),
-    path.join(repositoryRoot, 'packages', 'api-client'),
-    path.join(repositoryRoot, 'packages', 'design-tokens'),
-    path.join(repositoryRoot, 'packages', 'ui'),
+    path.join(repositoryRootInput, 'api'),
+    path.join(repositoryRootInput, 'packages', 'marketplace-client'),
+    path.join(repositoryRootInput, 'web'),
+    path.join(repositoryRootInput, 'packages', 'api-client'),
+    path.join(repositoryRootInput, 'packages', 'design-tokens'),
+    path.join(repositoryRootInput, 'packages', 'ui'),
   ];
   const files = roots.flatMap((root) => walkFiles(root, (file) => !file.endsWith('.tsbuildinfo')));
   // Runtime secrets and credentials are deliberately excluded from the build
   // fingerprint. Rotating a secret must not force a web rebuild or persist a
   // secret-derived digest in launcher state.
   for (const name of ['.env.example', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'turbo.json']) {
-    const file = path.join(repositoryRoot, name);
+    const file = path.join(repositoryRootInput, name);
     if (existsSync(file)) files.push(file);
   }
   files.sort();
@@ -436,10 +439,10 @@ export function discoverStaticPageRoutes(appRoot = path.join(repositoryRoot, 'we
   return [...new Set(routes)].sort();
 }
 
-function webFingerprint() {
+export function webFingerprint(repositoryRootInput = repositoryRoot) {
   const hash = createHash('sha256');
-  for (const file of productionWebFiles()) {
-    hash.update(path.relative(repositoryRoot, file));
+  for (const file of productionWebFiles(repositoryRootInput)) {
+    hash.update(path.relative(repositoryRootInput, file));
     hash.update(readFileSync(file));
   }
   return hash.digest('hex');
