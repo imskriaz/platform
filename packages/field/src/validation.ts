@@ -12,6 +12,7 @@ import {
   type FieldGeneralSettings,
   type FieldGroupDefinition,
   type FieldInputSettings,
+  type FieldRepeatDefinition,
   type FieldSchemaDefinition,
   type FieldSchemaOverrides,
   type FieldSettingPath,
@@ -95,7 +96,7 @@ function validateGroup(
 ): FieldGroupDefinition {
   if (depth > limits.depth || ++counters.groups > limits.groups) fail('groups');
   const group = object(value, 'group');
-  exactKeys(group, ['id', 'key', 'label', 'description', 'sort_order', 'step', 'groups', 'fields'], 'group');
+  exactKeys(group, ['id', 'key', 'label', 'description', 'sort_order', 'step', 'repeat', 'groups', 'fields'], 'group');
   const groupKey = uniqueKey(group.key, groupKeys, 'group.key');
   const nestedGroups = array(group.groups, 'group.groups', limits.groups).map((nested) =>
     validateGroup(nested, depth + 1, groupKeys, fieldKeys, counters));
@@ -121,12 +122,16 @@ function validateGroup(
       sort_order: integer(step.sort_order, 'group.step.sort_order', 0, 100_000),
     };
   }
+  if (group.repeat !== undefined) {
+    if (depth === 1 || group.step !== undefined) fail('group.repeat');
+    result.repeat = validateRepeat(group.repeat, 'group.repeat');
+  }
   return result;
 }
 
 function validateField(value: unknown, fieldKeys: Set<string>): FieldDefinition {
   const field = object(value, 'field');
-  exactKeys(field, ['id', 'key', 'field_type', 'value_kind', 'sort_order', 'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility'], 'field');
+  exactKeys(field, ['id', 'key', 'field_type', 'value_kind', 'sort_order', 'general', 'input', 'options', 'default', 'suggestions', 'conditions', 'visibility', 'repeat'], 'field');
   const fieldType = oneOf(field.field_type, fieldTypes, 'field.field_type');
   const valueKind = oneOf(field.value_kind, fieldValueKinds, 'field.value_kind');
   const general = validateGeneral(field.general, false) as FieldGeneralSettings;
@@ -145,11 +150,26 @@ function validateField(value: unknown, fieldKeys: Set<string>): FieldDefinition 
   if (field.options !== undefined) result.options = validateSource(field.options);
   if (field.default !== undefined) result.default = validateDefault(field.default);
   if (field.suggestions !== undefined) result.suggestions = validateSuggestions(field.suggestions);
+  if (field.repeat !== undefined) result.repeat = validateRepeat(field.repeat, 'field.repeat');
   if (result.options !== undefined && !['select', 'radio', 'checkbox'].includes(fieldType)) {
     fail('field.options');
   }
   if (result.input.password !== (fieldType === 'password')) fail('input.password');
   return result;
+}
+
+function validateRepeat(value: unknown, name: string): FieldRepeatDefinition {
+  const repeat = object(value, name);
+  exactKeys(repeat, ['minimum_items', 'initial_items', 'maximum_items'], name);
+  const minimumItems = integer(repeat.minimum_items, `${name}.minimum_items`, 0, 100);
+  const initialItems = integer(repeat.initial_items, `${name}.initial_items`, 0, 100);
+  const maximumItems = integer(repeat.maximum_items, `${name}.maximum_items`, 0, 100);
+  if (minimumItems > initialItems || initialItems > maximumItems) fail(name);
+  return {
+    minimum_items: minimumItems,
+    initial_items: initialItems,
+    maximum_items: maximumItems,
+  };
 }
 
 function validateOverride(value: unknown): FieldDefinitionOverride {

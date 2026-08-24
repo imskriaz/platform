@@ -57,6 +57,13 @@ export type NormalizedNotification = {
   requestHash: string;
 };
 
+export type UnboundNotificationInput = Omit<SendNotificationInput, 'recipientUserId'>;
+
+export type UnboundPreparedQueuedNotification = Readonly<
+  Omit<NormalizedNotification, 'recipientUserId' | 'requestHash' | 'deliveryMode'>
+  & { deliveryMode: 'queued' }
+>;
+
 export type DeliveryRecord = {
   id: string;
   requestHash: string;
@@ -99,6 +106,12 @@ export type OutboxBatchResult = {
 
 export interface NotificationDeliveryRepositoryContract {
   resolveChannel(networkId: string, type: NotificationTransport): Promise<ConfiguredChannel | undefined>;
+  reserveInTransaction(
+    client: PoolClient,
+    tenant: TenantContext,
+    notification: NormalizedNotification,
+    claimImmediately: boolean,
+  ): Promise<DeliveryRecord>;
   reserve(
     tenant: TenantContext,
     notification: NormalizedNotification,
@@ -123,6 +136,16 @@ export type NotificationDeliveryTransactionRunner = <T>(
 
 export interface NotificationDeliveryContract {
   sendNotification(tenant: TenantContext, input: SendNotificationInput): Promise<SendNotificationResult>;
+  prepareQueuedNotification(
+    tenant: TenantContext,
+    input: UnboundNotificationInput,
+  ): Promise<UnboundPreparedQueuedNotification>;
+  reservePreparedQueuedInTransaction(
+    client: PoolClient,
+    tenant: TenantContext,
+    notification: UnboundPreparedQueuedNotification,
+    recipientUserId: string,
+  ): Promise<SendNotificationResult>;
   available(tenant: TenantContext, type: NotificationTransport, sensitive?: boolean): Promise<boolean>;
   processOutboxBatch(limit: number): Promise<OutboxBatchResult>;
 }

@@ -280,6 +280,9 @@ importers:
       '@alumnicommons/ui':
         specifier: workspace:*
         version: link:../packages/ui
+      '@intl-tel-input/react':
+        specifier: 28.1.0
+        version: 28.1.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@mdxeditor/editor':
         specifier: 4.2.0
         version: 4.2.0(@codemirror/language@6.12.4)(@lezer/highlight@1.2.3)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(supports-color@10.2.2)(typescript@5.9.3)(yjs@13.6.32)
@@ -298,6 +301,9 @@ importers:
       '@uppy/react':
         specifier: 5.2.0
         version: 5.2.0(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(@uppy/image-editor@4.2.0(@uppy/core@5.2.0))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      intl-tel-input:
+        specifier: 28.1.0
+        version: 28.1.0
       lucide-react:
         specifier: ^1.28.0
         version: 1.28.0(react@19.2.8)
@@ -937,6 +943,12 @@ packages:
     engines: {node: '>=20.9.0'}
     cpu: [x64]
     os: [win32]
+
+  '@intl-tel-input/react@28.1.0':
+    resolution: {integrity: sha512-EDPr417ZGd4fgYpYMUN/OuYDb13q9IZ724i9zzRg3rqnpvFznLV0MVlzMKy2zNYvWXEcZlMKqHXOna00d4N+Bw==}
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2427,6 +2439,9 @@ packages:
   index-to-position@1.2.0:
     resolution: {integrity: sha512-Yg7+ztRkqslMAS2iFaU+Oa4KTSidr63OsFGlOrJoW981kIYO3CGCS3wA95P1mUi/IVSJkn0D479KTJpVpvFNuw==}
     engines: {node: '>=18'}
+
+  intl-tel-input@28.1.0:
+    resolution: {integrity: sha512-Tx3S1L3pRFvrcXhWXQIbYhMxPhCE4TbNN2Yk5w43BZ8ib2q3lfeUzSoAqVNB45F9JCoAcH1bUQvx9Bu7F3fSIA==}
 
   is-alphabetical@2.0.1:
     resolution: {integrity: sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==}
@@ -4049,6 +4064,12 @@ snapshots:
 
   '@img/sharp-win32-x64@0.35.3':
     optional: true
+
+  '@intl-tel-input/react@28.1.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+    dependencies:
+      intl-tel-input: 28.1.0
+      react: 19.2.8
+      react-dom: 19.2.8(react@19.2.8)
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -5696,6 +5717,8 @@ snapshots:
   imurmurhash@0.1.4: {}
 
   index-to-position@1.2.0: {}
+
+  intl-tel-input@28.1.0: {}
 
   is-alphabetical@2.0.1: {}
 

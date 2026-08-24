@@ -15,6 +15,7 @@ class MemoryRoleRepository implements AdminRoleRepository {
     { scope: { scopeType: 'platform' }, roleKey: 'user', state: 'defined', baseRoleKey: 'guest', default: true, name: 'User', description: 'Standard signed-in access.' },
     { scope: { scopeType: 'platform' }, roleKey: 'guest', state: 'defined', default: false, name: 'Guest', description: 'Temporary access.' },
     { scope: { scopeType: 'site', networkId: '1', siteId: '2' }, roleKey: 'custom.editor', state: 'defined', default: false, baseRoleKey: 'user', name: 'Editor', description: 'Writes content.' },
+    { scope: { scopeType: 'site', networkId: '1', siteId: '2' }, roleKey: 'custom.visitor', state: 'defined', default: false, baseRoleKey: 'guest', name: 'Visitor', description: 'Guest-derived access.' },
   ];
   async read() { return { definitions: this.rows, overrides: [], assignments: [] }; }
   async create(scopeValue: AdminScope, key: string, input: CreateAdminRoleInput) { this.rows.push({ scope: scopeValue, roleKey: key, state: 'defined', default: input.is_default, baseRoleKey: input.base_role_key, name: input.name, description: input.description }); }
@@ -36,6 +37,19 @@ test('admin role service hides protected authorities and creates custom roles', 
 test('admin role service rejects stale revision before persistence', async () => {
   const service = new AdminRoleService(new RoleCapabilityRegistry(), new MemoryRoleRepository());
   await assert.rejects(() => service.update(context, scope, 'custom.editor', { scope_type: 'site', revision: 'A'.repeat(43), name: 'Editor', description: 'Writes content.', base_role_key: 'user', is_default: false, capabilities: [] }), { code: 'revision_conflict' });
+});
+
+test('custom roles inherit only their stored base-role lineage', async () => {
+  const service = new AdminRoleService(new RoleCapabilityRegistry(), new MemoryRoleRepository());
+  const userBased = await service.get(context, scope, 'custom.editor');
+  const guestBased = await service.get(context, scope, 'custom.visitor');
+  const effective = (role: typeof userBased, capabilityKey: string, actionKey: string) => role.groups
+    .flatMap((group) => group.capabilities)
+    .find((capability) => capability.key === capabilityKey)?.actions
+    .find((action) => action.key === actionKey)?.state.effective;
+
+  assert.equal(effective(userBased, 'core.profile', 'edit_own'), true);
+  assert.equal(effective(guestBased, 'core.profile', 'edit_own'), false);
 });
 
 test('admin role service bulk validates bounded deletes and assignments', async () => {

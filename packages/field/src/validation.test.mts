@@ -73,3 +73,53 @@ test('requires at least one mapping for enabled auto-fill', () => {
     enabled: true, mode: 'auto_fill', source: { type: 'query', provider_key: 'core.users', query: { resource: 'users', label_field: 'name', value_field: 'id' } }, mappings: [],
   } })])), InvalidFieldSchemaError);
 });
+
+test('accepts bounded repeat definitions on fields and layout groups', () => {
+  const definition = schema([field('name', {
+    repeat: { minimum_items: 1, initial_items: 2, maximum_items: 10 },
+  })]);
+  definition.groups[0]!.groups.push({
+    key: 'addresses', label: 'Addresses', description: '', sort_order: 0,
+    repeat: { minimum_items: 0, initial_items: 1, maximum_items: 4 },
+    groups: [], fields: [],
+  });
+
+  assert.deepEqual(validateFieldSchemaDefinition(definition), definition);
+});
+
+test('rejects malformed, inverted, fractional, and unbounded repeat definitions', () => {
+  for (const repeat of [
+    { minimum_items: 2, initial_items: 1, maximum_items: 3 },
+    { minimum_items: 0, initial_items: 4, maximum_items: 3 },
+    { minimum_items: 0, initial_items: 1.5, maximum_items: 3 },
+    { minimum_items: 0, initial_items: 1, maximum_items: 101 },
+    { minimum_items: -1, initial_items: 0, maximum_items: 1 },
+  ]) {
+    assert.throws(() => validateFieldSchemaDefinition(schema([
+      field('name', { repeat }),
+    ])), InvalidFieldSchemaError);
+  }
+
+  const groupRepeat = schema([field('name')]);
+  groupRepeat.groups[0]!.groups.push({
+    key: 'addresses', label: 'Addresses', description: '', sort_order: 0,
+    repeat: { minimum_items: 3, initial_items: 2, maximum_items: 4 },
+    groups: [], fields: [],
+  });
+  assert.throws(() => validateFieldSchemaDefinition(groupRepeat), InvalidFieldSchemaError);
+});
+
+test('rejects repeat configuration on a top-level Page or any stepped group', () => {
+  const pageRepeat = schema([field('name')]);
+  pageRepeat.groups[0]!.repeat = { minimum_items: 0, initial_items: 1, maximum_items: 2 };
+  assert.throws(() => validateFieldSchemaDefinition(pageRepeat), InvalidFieldSchemaError);
+
+  const steppedContainer = schema([field('name')]);
+  steppedContainer.groups[0]!.groups.push({
+    key: 'nested-page', label: 'Nested page', description: '', sort_order: 0,
+    step: { key: 'nested-page', label: 'Nested page', sort_order: 0 },
+    repeat: { minimum_items: 0, initial_items: 1, maximum_items: 2 },
+    groups: [], fields: [],
+  });
+  assert.throws(() => validateFieldSchemaDefinition(steppedContainer), InvalidFieldSchemaError);
+});

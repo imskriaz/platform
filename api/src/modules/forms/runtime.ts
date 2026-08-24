@@ -8,6 +8,7 @@ import { PostgreSQLPackageActivationRepository } from '../../core/packages/activ
 import type { RoleAuthorizationService } from '../../core/roles/service.ts';
 import type { CoreHooks } from '../../core/extensions/core-hooks.ts';
 import { FieldRuntime } from '../../core/field/runtime.ts';
+import { FieldAudienceResolver } from '../../core/field/audience.ts';
 import { FormsInactiveError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { registerForms } from './register.ts';
@@ -51,12 +52,12 @@ export function createFormsRegistration(
     async assertSupported(schema) {
       assertFieldSubmissionSchemaSupported(schema);
     },
-    async validate(schema, answers) {
+    async validate(schema, answers, audience) {
       return (await field.processSubmission(schema, answers, {
         operation: 'forms.submit',
         contextKey: schema.context_key,
         schemaKey: schema.schema_key,
-      })).map(storedAnswer);
+      }, { audience })).map(storedAnswer);
     },
   };
   const hooks = createFormsHooks();
@@ -65,6 +66,7 @@ export function createFormsRegistration(
     activation,
     authorizer,
     values,
+    new FieldAudienceResolver(authorization),
     hooks,
   );
   return registerForms(service, { hooks, coreHooks });
@@ -79,6 +81,7 @@ function storedAnswer(answer: NormalizedFieldSubmissionAnswer): NormalizedFormAn
   const stored: NormalizedFormAnswer = {
     fieldId: answer.field_id,
     fieldKey: answer.field_key,
+    occurrencePath: [...answer.occurrence_path],
     valueKind: answer.value_kind,
     valueText: null,
     valueInteger: null,

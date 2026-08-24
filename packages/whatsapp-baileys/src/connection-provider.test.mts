@@ -24,7 +24,7 @@ function provider(status: WhatsAppBaileysStatus = active) {
   return new WhatsAppBaileysConnectionProvider(admin);
 }
 
-test('status exposes recovery state but never replays an ephemeral artifact', async () => {
+test('status returns the current encrypted-at-rest artifact for polling and QR rotation', async () => {
   const result = await provider().status({
     channelId: '42',
     networkId: active.sourceNetworkId,
@@ -35,10 +35,10 @@ test('status exposes recovery state but never replays an ephemeral artifact', as
   assert.equal(result.status, 'awaiting_artifact');
   assert.equal(result.artifactKind, 'qr');
   assert.equal(result.expiresAt, active.expiresAt);
-  assert.equal(Object.hasOwn(result, 'artifact'), false);
+  assert.equal(result.artifact, 'ephemeral-qr-value');
 });
 
-test('only the successful start response contains the bounded pairing artifact', async () => {
+test('start returns the bounded pairing artifact immediately', async () => {
   const result = await provider().start({
     channelId: 'inherited-channel',
     networkId: active.sourceNetworkId,

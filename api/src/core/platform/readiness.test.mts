@@ -38,3 +38,15 @@ test('readiness fails before querying PostgreSQL when the managed worker heartbe
   assert.equal(ready, false);
   assert.equal(queried, false);
 });
+
+test('readiness reports an unresolved Platform Site without an undefined diagnostic argument', async () => {
+  const failures: Array<[string, unknown?]> = [];
+  const ready = await applicationReady(
+    { query: async () => ({ rows: [{ valid: false }] }) } as never,
+    'http://missing.localhost:3000',
+    () => true,
+    (area, error) => { failures.push([area, error]); },
+  );
+  assert.equal(ready, false);
+  assert.deepEqual(failures, [['platform_site', undefined]]);
+});

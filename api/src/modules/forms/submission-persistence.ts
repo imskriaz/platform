@@ -7,6 +7,7 @@ import type { FormSubmissionReceipt, NormalizedFormAnswer } from './types.ts';
 type StoredAnswerRow = {
   field_id: string;
   field_key: string;
+  occurrence_path: string[];
   submitted_by_user_id: string | null;
   value_kind: NormalizedFormAnswer['valueKind'];
   value_text: string | null;
@@ -52,6 +53,7 @@ async function existingSubmission(
   const result = await client.query<StoredAnswerRow>(`
     SELECT data.field_id::TEXT,
            field.field_key,
+           data.occurrence_path,
            data.submitted_by_user_id::TEXT,
            data.value_kind,
            data.value_text,
@@ -65,7 +67,7 @@ async function existingSubmission(
     JOIN fields AS field ON field.id = data.field_id
     WHERE data.network_id = $1::BIGINT AND data.site_id = $2::BIGINT
       AND data.form_id = $3::BIGINT AND data.submission_key = $4::UUID
-    ORDER BY field.field_key
+    ORDER BY field.field_key, data.occurrence_path
   `, [tenant.network_id, tenant.site_id, formId, submissionKey]);
   return result.rows;
 }
@@ -80,19 +82,19 @@ async function insertSubmission(
 ): Promise<Date> {
   const result = await client.query<{ submitted_at: Date }>(`
     INSERT INTO form_data (
-      network_id, site_id, form_id, submission_key, field_id, submitted_by_user_id,
+      network_id, site_id, form_id, submission_key, field_id, occurrence_path, submitted_by_user_id,
       value_kind, value_text, value_integer, value_decimal,
       value_boolean, value_timestamp, value_json
     )
     SELECT $1::BIGINT, $2::BIGINT, $3::BIGINT, $4::UUID,
-           answer.field_id, $5::BIGINT, answer.value_kind,
+           answer.field_id, answer.occurrence_path_text::UUID[], $5::BIGINT, answer.value_kind,
            answer.value_text, answer.value_integer, answer.value_decimal,
            answer.value_boolean, answer.value_timestamp, answer.value_json
     FROM unnest(
-      $6::BIGINT[], $7::meta_value_kind[], $8::TEXT[], $9::BIGINT[],
-      $10::NUMERIC[], $11::BOOLEAN[], $12::TIMESTAMPTZ[], $13::JSONB[]
+      $6::BIGINT[], $7::TEXT[], $8::meta_value_kind[], $9::TEXT[], $10::BIGINT[],
+      $11::NUMERIC[], $12::BOOLEAN[], $13::TIMESTAMPTZ[], $14::JSONB[]
     ) AS answer(
-      field_id, value_kind, value_text, value_integer,
+      field_id, occurrence_path_text, value_kind, value_text, value_integer,
       value_decimal, value_boolean, value_timestamp, value_json
     )
     RETURNING submitted_at
@@ -103,6 +105,7 @@ async function insertSubmission(
     submissionKey,
     submitterId,
     answers.map((answer) => answer.fieldId),
+    answers.map((answer) => postgresqlUuidArray(answer.occurrencePath)),
     answers.map((answer) => answer.valueKind),
     answers.map((answer) => answer.valueText),
     answers.map((answer) => answer.valueInteger),
@@ -121,9 +124,13 @@ function validateNormalizedAnswers(answers: readonly NormalizedFormAnswer[]): vo
   const keys = new Set<string>();
   const ids = new Set<string>();
   for (const answer of answers) {
-    if (keys.has(answer.fieldKey) || ids.has(answer.fieldId)) throw new InvalidStoredFormError();
-    keys.add(answer.fieldKey);
-    ids.add(answer.fieldId);
+    if (!validOccurrencePath(answer.occurrencePath)) throw new InvalidStoredFormError();
+    const occurrence = answer.occurrencePath.join('/');
+    const key = `${answer.fieldKey}\u0000${occurrence}`;
+    const id = `${answer.fieldId}\u0000${occurrence}`;
+    if (keys.has(key) || ids.has(id)) throw new InvalidStoredFormError();
+    keys.add(key);
+    ids.add(id);
     const values = [
       answer.valueText,
       answer.valueInteger,
@@ -142,11 +149,15 @@ function sameSubmission(
   submitterId: string,
 ): boolean {
   if (stored.length !== answers.length) return false;
-  const expected = new Map(answers.map((answer) => [answer.fieldKey, answer]));
+  const expected = new Map(answers.map((answer) => [
+    answerIdentity(answer.fieldKey, answer.occurrencePath),
+    answer,
+  ]));
   return stored.every((row) => {
-    const answer = expected.get(row.field_key);
+    const answer = expected.get(answerIdentity(row.field_key, row.occurrence_path));
     return answer !== undefined
       && row.field_id === answer.fieldId
+      && sameOccurrencePath(row.occurrence_path, answer.occurrencePath)
       && row.submitted_by_user_id === submitterId
       && row.value_kind === answer.valueKind
       && row.value_text === answer.valueText
@@ -156,6 +167,23 @@ function sameSubmission(
       && timestampOrNull(row.value_timestamp) === answer.valueTimestamp
       && canonicalJson(row.value_json) === canonicalJson(answer.valueJson);
   });
+}
+
+function validOccurrencePath(path: readonly string[]): boolean {
+  return path.length <= 4
+    && path.every((part) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(part));
+}
+
+function postgresqlUuidArray(path: readonly string[]): string {
+  return `{${path.join(',')}}`;
+}
+
+function answerIdentity(fieldKey: string, path: readonly string[]): string {
+  return `${fieldKey}\u0000${path.join('/')}`;
+}
+
+function sameOccurrencePath(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((part, index) => part === right[index]);
 }
 
 /**

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SettingsRepository } from './repository.ts';
+import { NetworkSettingsRevisionConflictError } from './errors.ts';
 
 test('settings repository establishes resolved tenant and authority RLS context', async () => {
   let context: Record<string, unknown> | undefined;
   const client = {
     query: async (sql: string): Promise<{ rows: unknown[]; rowCount: number }> => {
       if (sql.includes('FROM networks')) {
-        return { rows: [{ network_name: 'Network', phone: '+8801712345678', locale: 'en', timezone: 'UTC' }], rowCount: 1 };
+        return { rows: [{ network_name: 'Network', phone: '+8801712345678', locale: 'en', timezone: 'UTC', revision: '7' }], rowCount: 1 };
       }
       throw new Error(`unexpected query: ${sql}`);
     },
@@ -19,8 +20,45 @@ test('settings repository establishes resolved tenant and authority RLS context'
   const result = await repository.getNetwork({
     network_id: '3', site_id: '4', platform_admin: false, network_admin: true, site_admin: true,
   });
-  assert.deepEqual(result, { network_name: 'Network', phone: '+8801712345678', locale: 'en', timezone: 'UTC' });
+  assert.deepEqual(result, { network_name: 'Network', phone: '+8801712345678', locale: 'en', timezone: 'UTC', revision: '7' });
   assert.deepEqual(context, {
     networkId: '3', siteId: '4', platformAdmin: false, networkAdmin: true, siteAdmin: true,
   });
+});
+
+test('network settings update compares and returns the database revision atomically', async () => {
+  let query: { sql: string; values?: unknown[] } | undefined;
+  const repository = new SettingsRepository(async (_context, operation) => operation({
+    query: async (sql: string, values?: unknown[]) => {
+      query = { sql, values };
+      return {
+        rows: [{ network_name: 'Updated', phone: '', locale: 'en', timezone: 'UTC', revision: '9' }],
+        rowCount: 1,
+      };
+    },
+  } as never));
+
+  const result = await repository.updateNetwork(
+    { network_id: '3', site_id: '4', network_admin: true },
+    { network_name: 'Updated', phone: '', locale: 'en', timezone: 'UTC', revision: '8' },
+  );
+
+  assert.match(query?.sql ?? '', /WHERE id = \$1::BIGINT AND revision = \$6::BIGINT/u);
+  assert.match(query?.sql ?? '', /revision::TEXT AS revision/u);
+  assert.deepEqual(query?.values, ['3', 'Updated', '', 'en', 'UTC', '8']);
+  assert.equal(result.revision, '9');
+});
+
+test('network settings update reports a typed conflict when its revision is stale', async () => {
+  const repository = new SettingsRepository(async (_context, operation) => operation({
+    query: async () => ({ rows: [], rowCount: 0 }),
+  } as never));
+
+  await assert.rejects(
+    () => repository.updateNetwork(
+      { network_id: '3', site_id: '4', network_admin: true },
+      { network_name: 'Updated', phone: '', locale: 'en', timezone: 'UTC', revision: '8' },
+    ),
+    NetworkSettingsRevisionConflictError,
+  );
 });

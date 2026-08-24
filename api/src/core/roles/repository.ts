@@ -52,6 +52,10 @@ export class PostgreSQLRolePolicyStore implements RolePolicyStore {
     request: RolePolicyReadRequest,
     operation: (reader: RolePolicyReader) => Promise<T>,
   ): Promise<T> {
+    if (request.client) {
+      await validateStoredScope(request.client, request.scope);
+      return operation(new PostgreSQLRolePolicyReader(request.client, request.actor, request.scope));
+    }
     const context = roleTransactionContext(
       request.actor,
       request.scope,

@@ -6,6 +6,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const PHONE_PATTERN = /^\+[1-9][0-9]{1,14}$/u;
 const TIMEZONE_PATTERN = /^[A-Za-z0-9_+./-]{1,64}$/u;
 const DATE_FORMAT_MAX = 40;
+const MAX_BIGINT_REVISION = BigInt('9223372036854775807');
+const POSITIVE_INTEGER_PATTERN = /^[1-9][0-9]{0,18}$/u;
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const BASE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const TOKEN_PATTERN = /%[A-Za-z0-9_]+%/gu;
@@ -22,7 +24,15 @@ export function normalizeNetworkSettings(
     phone: requirePhone(input.phone),
     locale: requireLocale(input.locale, false),
     timezone: requireTimezone(input.timezone),
+    revision: requirePositiveRevision(input.revision),
   };
+  return value;
+}
+
+function requirePositiveRevision(value: string): string {
+  if (typeof value !== 'string' || !POSITIVE_INTEGER_PATTERN.test(value) || BigInt(value) > MAX_BIGINT_REVISION) {
+    throw new InvalidSettingsError('The settings revision is invalid.');
+  }
   return value;
 }
 

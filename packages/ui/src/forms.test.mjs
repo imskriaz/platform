@@ -112,6 +112,12 @@ test('schema renderer exposes fixed admin entry points and safe unsupported stat
   assert.match(source, /adapter=\{adminFormAdapter\}/);
   assert.match(source, /<adapter\.Unsupported/);
   assert.match(source, /disabled \|\| pending \|\| unsupported/);
+  assert.match(source, /Page \{currentPageIndex \+ 1\} of \{pages\.length\}/);
+  assert.match(source, />Previous</);
+  assert.match(source, />Next</);
+  assert.match(source, /control\.reportValidity\(\)/);
+  assert.match(source, /requestAnimationFrame/);
   assert.match(adapters, /role="alert"/);
+  assert.match(adapters, /tabIndex=\{-1\}/);
   assert.match(adapters, /Administration does not participate in Site theme switching/);
 });

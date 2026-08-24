@@ -1,12 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import type {
-  FieldDefinition,
-  FieldGroupDefinition,
-  FieldSchemaDefinition,
-  FieldValue,
-  FieldValueMap,
+import {
+  defaultValueForField,
+  type FieldDefinition,
+  type FieldGroupDefinition,
+  type FieldSchemaDefinition,
+  type FieldValue,
+  type FieldValueMap,
 } from '@alumnicommons/field';
 import {
   adminFormAdapter,
@@ -32,6 +33,16 @@ import {
   type FormPlacement,
   type ResolvedFormField,
 } from './form-runtime';
+import {
+  decodeFieldValueKey,
+  encodeFieldValueKey,
+  fieldOccurrenceScope,
+  groupOccurrenceScope,
+  reconcileFormOccurrences,
+  removeOccurrenceScopes,
+  removeOccurrenceValues,
+  type FormOccurrenceState,
+} from './form-occurrences';
 
 type SiteFormThemeContextValue = {
   adapter: FormThemeAdapter;
@@ -137,21 +148,96 @@ function SchemaFormWithAdapter({
   values,
 }: SchemaFormProps & { adapter: FormThemeAdapter; inheritedControls: FormControlRegistry }) {
   const instanceId = sanitizeId(React.useId());
+  const [currentPageKey, setCurrentPageKey] = React.useState('');
+  const [occurrences, setOccurrences] = React.useState<FormOccurrenceState>(() => (
+    reconcileFormOccurrences(schema, {}, values, () => crypto.randomUUID(), mode === 'edit')
+  ));
   const registry = React.useMemo<FormControlRegistry>(
     () => Object.freeze({ ...coreFormControlRegistry, ...inheritedControls, ...controls }),
     [controls, inheritedControls],
   );
-  const unsupported = containsUnsupportedField(schema.groups, values, mode, audience, registry);
+  const effectiveValues = materializeDefaultValues(schema.groups, occurrences, values);
+  const unsupported = containsUnsupportedOccurrence(schema.groups, occurrences, effectiveValues, mode, audience, registry);
+  const visibleGroups = ordered(schema.groups).filter((group) => (
+    groupHasVisibleOccurrence(group, [group.key], [], occurrences, effectiveValues, mode, audience)
+  ));
+  const pages = mode === 'edit' && visibleGroups.length > 1 && visibleGroups.every((group) => group.step)
+    ? visibleGroups
+    : [];
+  const currentPageIndex = Math.max(0, pages.findIndex((group) => group.key === currentPageKey));
+  const renderedGroups = pages.length > 0 ? [pages[currentPageIndex]!] : visibleGroups;
+
+  React.useEffect(() => {
+    if (pages.length === 0) {
+      if (currentPageKey) setCurrentPageKey('');
+      return;
+    }
+    if (!pages.some((page) => page.key === currentPageKey)) setCurrentPageKey(pages[0]!.key);
+  }, [currentPageKey, pages]);
+
+  React.useEffect(() => {
+    setOccurrences((current) => reconcileFormOccurrences(
+      schema,
+      current,
+      values,
+      () => crypto.randomUUID(),
+      mode === 'edit',
+    ));
+  }, [mode, schema, values]);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled || pending || unsupported) return;
-    onSubmit?.(values, event);
+    if (pages.length > 0 && currentPageIndex < pages.length - 1) {
+      if (validateVisiblePage(instanceId, pages[currentPageIndex]!)) {
+        changePage(pages[currentPageIndex + 1]!);
+      }
+      return;
+    }
+    onSubmit?.(effectiveValues, event);
+  }
+
+  function changePage(page: FieldGroupDefinition) {
+    setCurrentPageKey(page.key);
+    requestAnimationFrame(() => document.getElementById(stepHeadingId(instanceId, page))?.focus());
+  }
+
+  function changeValue(valueKey: string, value: FieldValue) {
+    onValuesChange?.({ ...effectiveValues, [valueKey]: value }, valueKey);
+  }
+
+  function addOccurrence(scopeKey: string, maximumItems: number) {
+    const occurrenceId = crypto.randomUUID();
+    setOccurrences((current) => {
+      const currentIds = current[scopeKey] ?? [];
+      if (currentIds.length >= maximumItems) return current;
+      return { ...current, [scopeKey]: [...currentIds, occurrenceId] };
+    });
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-repeat-occurrence="${occurrenceId}"] input, [data-repeat-occurrence="${occurrenceId}"] select, [data-repeat-occurrence="${occurrenceId}"] textarea, [data-repeat-occurrence="${occurrenceId}"] button`)?.focus();
+    });
+  }
+
+  function removeOccurrence(
+    scopeKey: string,
+    occurrenceId: string,
+    minimumItems: number,
+    changedKey: string,
+    focusTargetId: string,
+  ) {
+    const currentIds = occurrences[scopeKey] ?? [];
+    if (currentIds.length <= minimumItems) return;
+    setOccurrences((current) => ({
+      ...removeOccurrenceScopes(current, occurrenceId),
+      [scopeKey]: (current[scopeKey] ?? []).filter((id) => id !== occurrenceId),
+    }));
+    onValuesChange?.(removeOccurrenceValues(effectiveValues, occurrenceId), changedKey);
+    requestAnimationFrame(() => document.getElementById(focusTargetId)?.focus());
   }
 
   return (
     <adapter.Root mode={mode} pending={pending} placement={placement} onSubmit={submit}>
-      {ordered(schema.groups).map((group) => (
+      {renderedGroups.map((group) => (
         <FormGroup
           adapter={adapter}
           audience={audience}
@@ -160,19 +246,89 @@ function SchemaFormWithAdapter({
           disabled={disabled || pending}
           errors={errors}
           group={group}
+          structurePath={[group.key]}
+          occurrencePath={[]}
+          occurrences={occurrences}
           instanceId={instanceId}
           key={group.key}
           mode={mode}
           options={options}
-          values={values}
+          values={effectiveValues}
           onFilesChange={onFilesChange}
-          onValueChange={(fieldKey, value) => {
-            onValuesChange?.({ ...values, [fieldKey]: value }, fieldKey);
-          }}
+          onAddOccurrence={addOccurrence}
+          onRemoveOccurrence={removeOccurrence}
+          onValueChange={changeValue}
         />
       ))}
-      {actions && <adapter.Actions>{actions}</adapter.Actions>}
+      {pages.length > 0 ? (
+        <FormPageNavigation
+          adapter={adapter}
+          currentPageIndex={currentPageIndex}
+          disabled={disabled || pending}
+          instanceId={instanceId}
+          pages={pages}
+          submitActions={actions}
+          onPageChange={changePage}
+        />
+      ) : actions && <adapter.Actions>{actions}</adapter.Actions>}
     </adapter.Root>
+  );
+}
+
+function FormPageNavigation({
+  adapter,
+  currentPageIndex,
+  disabled,
+  instanceId,
+  onPageChange,
+  pages,
+  submitActions,
+}: {
+  adapter: FormThemeAdapter;
+  currentPageIndex: number;
+  disabled: boolean;
+  instanceId: string;
+  onPageChange: (page: FieldGroupDefinition) => void;
+  pages: readonly FieldGroupDefinition[];
+  submitActions?: React.ReactNode;
+}) {
+  const currentPage = pages[currentPageIndex]!;
+  const finalPage = currentPageIndex === pages.length - 1;
+
+  function changePage(nextIndex: number) {
+    const nextPage = pages[nextIndex];
+    if (!nextPage) return;
+    onPageChange(nextPage);
+  }
+
+  function nextPage() {
+    if (validateVisiblePage(instanceId, currentPage)) changePage(currentPageIndex + 1);
+  }
+
+  return (
+    <>
+      <p className="text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]" role="status">
+        Page {currentPageIndex + 1} of {pages.length}
+      </p>
+      <adapter.Actions>
+        {currentPageIndex > 0 && (
+          <button
+            className="min-h-10 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,#fff)] px-4 py-2 text-sm font-medium text-[var(--form-value,#0f172a)] disabled:opacity-60"
+            disabled={disabled}
+            type="button"
+            onClick={() => changePage(currentPageIndex - 1)}
+          >Previous</button>
+        )}
+        {finalPage ? submitActions : (
+          <button
+            className="min-h-10 rounded-md bg-[var(--form-focus,#0d9488)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            disabled={disabled}
+            type="button"
+            onClick={nextPage}
+          >Next</button>
+        )}
+      </adapter.Actions>
+    </>
   );
 }
 
@@ -186,9 +342,14 @@ function FormGroup({
   group,
   instanceId,
   mode,
+  occurrencePath,
+  occurrences,
   onFilesChange,
+  onAddOccurrence,
+  onRemoveOccurrence,
   onValueChange,
   options,
+  structurePath,
   values,
 }: {
   adapter: FormThemeAdapter;
@@ -200,39 +361,197 @@ function FormGroup({
   group: FieldGroupDefinition;
   instanceId: string;
   mode: FormMode;
+  occurrencePath: readonly string[];
+  occurrences: FormOccurrenceState;
   options: Readonly<Record<string, readonly FormOption[] | undefined>>;
+  structurePath: readonly string[];
   values: FieldValueMap;
   onFilesChange?: (fieldKey: string, files: FileList | null) => void;
-  onValueChange: (fieldKey: string, value: FieldValue) => void;
+  onAddOccurrence: (scopeKey: string, maximumItems: number) => void;
+  onRemoveOccurrence: (
+    scopeKey: string,
+    occurrenceId: string,
+    minimumItems: number,
+    changedKey: string,
+    focusTargetId: string,
+  ) => void;
+  onValueChange: (valueKey: string, value: FieldValue) => void;
 }) {
-  if (!groupHasVisibleField(group, values, mode, audience)) return null;
+  if (group.repeat) {
+    const scopeKey = groupOccurrenceScope(structurePath, occurrencePath);
+    const occurrenceIds = occurrences[scopeKey] ?? [];
+    const canAdd = mode === 'edit' && occurrenceIds.length < group.repeat.maximum_items;
+    const canRemove = mode === 'edit' && occurrenceIds.length > group.repeat.minimum_items;
+    return (
+      <section className="col-span-12 grid gap-3" data-repeat-group={group.key}>
+        <div className="flex min-h-10 items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]">{group.label}</h3>
+          {canAdd && (
+            <button
+              id={repeatAddButtonId(instanceId, scopeKey)}
+              className="min-h-10 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,#fff)] px-3 py-2 text-sm font-medium text-[var(--form-value,#0f172a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+              type="button"
+              onClick={() => onAddOccurrence(scopeKey, group.repeat!.maximum_items)}
+            >
+              Add {group.label}
+            </button>
+          )}
+        </div>
+        {occurrenceIds.length === 0 ? (
+          <p className="rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
+            No {group.label.toLocaleLowerCase()} added.
+          </p>
+        ) : occurrenceIds.map((occurrenceId, index) => (
+          <div
+            className="grid gap-3 rounded-lg border border-[var(--form-border,#e2e8f0)] bg-[var(--form-surface,#fff)] p-3"
+            data-repeat-occurrence={occurrenceId}
+            key={occurrenceId}
+          >
+            <div className="flex min-h-10 items-center justify-between gap-3">
+              <p className="text-sm font-medium text-[var(--form-heading,var(--text-primary,#0f172a))]">
+                {group.label} {index + 1}
+              </p>
+              {canRemove && (
+                <button
+                  aria-label={`Remove ${group.label} ${index + 1}`}
+                  className="min-h-10 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+                  type="button"
+                  onClick={() => onRemoveOccurrence(
+                    scopeKey,
+                    occurrenceId,
+                    group.repeat!.minimum_items,
+                    group.key,
+                    repeatAddButtonId(instanceId, scopeKey),
+                  )}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            <FormGroupInstance
+              adapter={adapter}
+              audience={audience}
+              controls={controls}
+              depth={depth}
+              disabled={disabled}
+              errors={errors}
+              group={{ ...group, label: `${group.label} ${index + 1}`, repeat: undefined }}
+              instanceId={`${instanceId}-${occurrenceId}`}
+              mode={mode}
+              occurrencePath={[...occurrencePath, occurrenceId]}
+              occurrences={occurrences}
+              options={options}
+              structurePath={structurePath}
+              values={values}
+              onAddOccurrence={onAddOccurrence}
+              onFilesChange={onFilesChange}
+              onRemoveOccurrence={onRemoveOccurrence}
+              onValueChange={onValueChange}
+            />
+          </div>
+        ))}
+      </section>
+    );
+  }
+  if (!groupHasVisibleField(group, valuesForOccurrence(values, occurrencePath), mode, audience)) return null;
+  return (
+    <FormGroupInstance
+      adapter={adapter}
+      audience={audience}
+      controls={controls}
+      depth={depth}
+      disabled={disabled}
+      errors={errors}
+      group={group}
+      instanceId={instanceId}
+      mode={mode}
+      occurrencePath={occurrencePath}
+      occurrences={occurrences}
+      options={options}
+      structurePath={structurePath}
+      values={values}
+      onAddOccurrence={onAddOccurrence}
+      onFilesChange={onFilesChange}
+      onRemoveOccurrence={onRemoveOccurrence}
+      onValueChange={onValueChange}
+    />
+  );
+}
+
+function FormGroupInstance({
+  adapter,
+  audience,
+  controls,
+  depth,
+  disabled,
+  errors,
+  group,
+  instanceId,
+  mode,
+  occurrencePath,
+  occurrences,
+  onFilesChange,
+  onAddOccurrence,
+  onRemoveOccurrence,
+  onValueChange,
+  options,
+  structurePath,
+  values,
+}: Parameters<typeof FormGroup>[0]) {
   const groupHeadingId = `${instanceId}-group-${group.key}`;
-  const stepHeadingId = `${instanceId}-step-${group.step?.key ?? group.key}`;
+  const pageHeadingId = `${instanceId}-step-${group.step?.key ?? group.key}`;
   const content = (
     <adapter.Group
       depth={depth}
       group={group}
       headingId={groupHeadingId}
-      labelledBy={group.step ? stepHeadingId : undefined}
+      labelledBy={group.step ? pageHeadingId : undefined}
     >
-      {ordered(group.fields).map((field) => (
-        <RenderedFormControl
-          adapter={adapter}
-          audience={audience}
-          controls={controls}
-          disabled={disabled}
-          error={errors[field.key]}
-          field={field}
-          instanceId={instanceId}
-          key={field.key}
-          mode={mode}
-          name={field.key}
-          options={options[field.key] ?? fieldOptions(field)}
-          values={values}
-          onChange={(value) => onValueChange(field.key, value)}
-          onFilesChange={onFilesChange ? (files) => onFilesChange(field.key, files) : undefined}
-        />
-      ))}
+      {ordered(group.fields).map((field) => {
+        if (field.repeat) {
+          return (
+            <RepeatField
+              adapter={adapter}
+              audience={audience}
+              controls={controls}
+              disabled={disabled}
+              errors={errors}
+              field={field}
+              instanceId={instanceId}
+              key={field.key}
+              mode={mode}
+              occurrencePath={occurrencePath}
+              occurrences={occurrences}
+              options={options[field.key] ?? fieldOptions(field)}
+              structurePath={[...structurePath, field.key]}
+              values={values}
+              onAddOccurrence={onAddOccurrence}
+              onFilesChange={onFilesChange}
+              onRemoveOccurrence={onRemoveOccurrence}
+              onValueChange={onValueChange}
+            />
+          );
+        }
+        const valueKey = encodeFieldValueKey(field.key, occurrencePath);
+        return (
+          <RenderedFormControl
+            adapter={adapter}
+            audience={audience}
+            controls={controls}
+            disabled={disabled}
+            error={errors[valueKey] ?? errors[field.key]}
+            field={field}
+            instanceId={`${instanceId}-${occurrencePath.join('-')}`}
+            key={field.key}
+            mode={mode}
+            name={valueKey}
+            options={options[field.key] ?? fieldOptions(field)}
+            values={valuesForOccurrence(values, occurrencePath)}
+            onChange={(value) => onValueChange(valueKey, value)}
+            onFilesChange={onFilesChange ? (files) => onFilesChange(valueKey, files) : undefined}
+          />
+        );
+      })}
       {ordered(group.groups).map((nested) => (
         <FormGroup
           adapter={adapter}
@@ -245,9 +564,14 @@ function FormGroup({
           instanceId={instanceId}
           key={nested.key}
           mode={mode}
+          occurrencePath={occurrencePath}
+          occurrences={occurrences}
           options={options}
+          structurePath={[...structurePath, nested.key]}
           values={values}
+          onAddOccurrence={onAddOccurrence}
           onFilesChange={onFilesChange}
+          onRemoveOccurrence={onRemoveOccurrence}
           onValueChange={onValueChange}
         />
       ))}
@@ -255,8 +579,121 @@ function FormGroup({
   );
 
   return group.step
-    ? <adapter.Step group={group} headingId={stepHeadingId}>{content}</adapter.Step>
+    ? <adapter.Step group={group} headingId={pageHeadingId}>{content}</adapter.Step>
     : content;
+}
+
+function RepeatField({
+  adapter,
+  audience,
+  controls,
+  disabled,
+  errors,
+  field,
+  instanceId,
+  mode,
+  occurrencePath,
+  occurrences,
+  onAddOccurrence,
+  onFilesChange,
+  onRemoveOccurrence,
+  onValueChange,
+  options,
+  structurePath,
+  values,
+}: {
+  adapter: FormThemeAdapter;
+  audience: FormAudience;
+  controls: FormControlRegistry;
+  disabled: boolean;
+  errors: FormFieldErrors;
+  field: FieldDefinition;
+  instanceId: string;
+  mode: FormMode;
+  occurrencePath: readonly string[];
+  occurrences: FormOccurrenceState;
+  options: readonly FormOption[];
+  structurePath: readonly string[];
+  values: FieldValueMap;
+  onAddOccurrence: (scopeKey: string, maximumItems: number) => void;
+  onFilesChange?: (fieldKey: string, files: FileList | null) => void;
+  onRemoveOccurrence: (
+    scopeKey: string,
+    occurrenceId: string,
+    minimumItems: number,
+    changedKey: string,
+    focusTargetId: string,
+  ) => void;
+  onValueChange: (valueKey: string, value: FieldValue) => void;
+}) {
+  const repeat = field.repeat;
+  if (!repeat) return null;
+  const scopeKey = fieldOccurrenceScope(structurePath, occurrencePath);
+  const occurrenceIds = occurrences[scopeKey] ?? [];
+  const canAdd = mode === 'edit' && occurrenceIds.length < repeat.maximum_items;
+  const canRemove = mode === 'edit' && occurrenceIds.length > repeat.minimum_items;
+  return (
+    <section className="col-span-12 grid grid-cols-12 gap-3" data-repeat-field={field.key}>
+      <div className="col-span-12 flex min-h-10 items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-[var(--form-heading,var(--text-primary,#0f172a))]">{field.general.label}</h3>
+        {canAdd && (
+          <button
+            id={repeatAddButtonId(instanceId, scopeKey)}
+            className="min-h-10 rounded-md border border-[var(--form-border,#cbd5e1)] bg-[var(--form-surface,#fff)] px-3 py-2 text-sm font-medium text-[var(--form-value,#0f172a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+            type="button"
+            onClick={() => onAddOccurrence(scopeKey, repeat.maximum_items)}
+          >
+            Add {field.general.label}
+          </button>
+        )}
+      </div>
+      {occurrenceIds.length === 0 ? (
+        <p className="col-span-12 rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
+          No {field.general.label.toLocaleLowerCase()} added.
+        </p>
+      ) : occurrenceIds.map((occurrenceId, index) => {
+        const itemOccurrencePath = [...occurrencePath, occurrenceId];
+        const valueKey = encodeFieldValueKey(field.key, itemOccurrencePath);
+        return (
+          <div className="col-span-12 grid grid-cols-12 gap-x-3" data-repeat-occurrence={occurrenceId} key={occurrenceId}>
+            <RenderedFormControl
+              adapter={adapter}
+              audience={audience}
+              controls={controls}
+              disabled={disabled}
+              error={errors[valueKey] ?? errors[field.key]}
+              field={{ ...field, general: { ...field.general, label: `${field.general.label} ${index + 1}` }, repeat: undefined }}
+              instanceId={`${instanceId}-${occurrenceId}`}
+              mode={mode}
+              name={valueKey}
+              options={options}
+              values={valuesForOccurrence(values, itemOccurrencePath)}
+              onChange={(value) => onValueChange(valueKey, value)}
+              onFilesChange={onFilesChange ? (files) => onFilesChange(valueKey, files) : undefined}
+            />
+            {canRemove && (
+              <div className="col-span-12 flex justify-end">
+                <button
+                  aria-label={`Remove ${field.general.label} ${index + 1}`}
+                  className="min-h-10 rounded-md px-3 py-2 text-sm font-medium text-[var(--form-error,#b91c1c)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--form-focus,#0d9488)]"
+                  type="button"
+                  onClick={() => onRemoveOccurrence(
+                    scopeKey,
+                    occurrenceId,
+                    repeat.minimum_items,
+                    field.key,
+                    repeatAddButtonId(instanceId, scopeKey),
+                  )}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 function FormControlWithAdapter({
@@ -402,17 +839,121 @@ function RenderedFormControl({
   );
 }
 
-function containsUnsupportedField(
+function containsUnsupportedOccurrence(
   groups: readonly FieldGroupDefinition[],
+  occurrences: FormOccurrenceState,
   values: FieldValueMap,
   mode: FormMode,
   audience: FormAudience,
   controls: FormControlRegistry,
 ): boolean {
-  return groups.some((group) => group.fields.some((field) => {
-    const resolved = resolveFormField(field, values, mode, audience);
-    return !resolved.hidden && controls[resolved.general.render_type] === undefined;
-  }) || containsUnsupportedField(group.groups, values, mode, audience, controls));
+  return groups.some((group) => containsUnsupportedInGroup(
+    group,
+    [group.key],
+    [],
+    occurrences,
+    values,
+    mode,
+    audience,
+    controls,
+  ));
+}
+
+function containsUnsupportedInGroup(
+  group: FieldGroupDefinition,
+  structurePath: readonly string[],
+  parentOccurrencePath: readonly string[],
+  occurrences: FormOccurrenceState,
+  values: FieldValueMap,
+  mode: FormMode,
+  audience: FormAudience,
+  controls: FormControlRegistry,
+): boolean {
+  if (group.repeat) {
+    return (occurrences[groupOccurrenceScope(structurePath, parentOccurrencePath)] ?? []).some((occurrenceId) => (
+      containsUnsupportedInGroupContents(
+        group,
+        structurePath,
+        [...parentOccurrencePath, occurrenceId],
+        occurrences,
+        values,
+        mode,
+        audience,
+        controls,
+      )
+    ));
+  }
+  return containsUnsupportedInGroupContents(
+    group,
+    structurePath,
+    parentOccurrencePath,
+    occurrences,
+    values,
+    mode,
+    audience,
+    controls,
+  );
+}
+
+function containsUnsupportedInGroupContents(
+  group: FieldGroupDefinition,
+  structurePath: readonly string[],
+  occurrencePath: readonly string[],
+  occurrences: FormOccurrenceState,
+  values: FieldValueMap,
+  mode: FormMode,
+  audience: FormAudience,
+  controls: FormControlRegistry,
+): boolean {
+  const fieldsUnsupported = group.fields.some((field) => {
+    const paths = field.repeat
+      ? (occurrences[fieldOccurrenceScope([...structurePath, field.key], occurrencePath)] ?? [])
+        .map((occurrenceId) => [...occurrencePath, occurrenceId])
+      : [occurrencePath];
+    return paths.some((fieldOccurrencePath) => {
+      const resolved = resolveFormField(field, valuesForOccurrence(values, fieldOccurrencePath), mode, audience);
+      return !resolved.hidden && controls[resolved.general.render_type] === undefined;
+    });
+  });
+  return fieldsUnsupported || group.groups.some((nested) => containsUnsupportedInGroup(
+    nested,
+    [...structurePath, nested.key],
+    occurrencePath,
+    occurrences,
+    values,
+    mode,
+    audience,
+    controls,
+  ));
+}
+
+function groupHasVisibleOccurrence(
+  group: FieldGroupDefinition,
+  structurePath: readonly string[],
+  parentOccurrencePath: readonly string[],
+  occurrences: FormOccurrenceState,
+  values: FieldValueMap,
+  mode: FormMode,
+  audience: FormAudience,
+): boolean {
+  if (group.repeat) return true;
+  const localValues = valuesForOccurrence(values, parentOccurrencePath);
+  const visibleField = group.fields.some((field) => {
+    if (!field.repeat) return !resolveFormField(field, localValues, mode, audience).hidden;
+    const ids = occurrences[fieldOccurrenceScope([...structurePath, field.key], parentOccurrencePath)] ?? [];
+    return ids.length === 0 || ids.some((occurrenceId) => (
+      !resolveFormField(field, valuesForOccurrence(values, [...parentOccurrencePath, occurrenceId]), mode, audience).hidden
+    ));
+  });
+  return visibleField || group.groups.some((nested) => groupHasVisibleOccurrence(
+    nested,
+    [...structurePath, nested.key],
+    parentOccurrencePath,
+    occurrences,
+    values,
+    mode,
+    audience,
+  ));
 }
 
 function groupHasVisibleField(
@@ -429,6 +970,95 @@ function ordered<T extends { sort_order: number }>(values: readonly T[]): T[] {
   return [...values].sort((left, right) => left.sort_order - right.sort_order);
 }
 
+function materializeDefaultValues(
+  groups: readonly FieldGroupDefinition[],
+  occurrences: FormOccurrenceState,
+  values: FieldValueMap,
+): FieldValueMap {
+  const result: Record<string, FieldValue | undefined> = { ...values };
+
+  function visitGroup(
+    group: FieldGroupDefinition,
+    structurePath: readonly string[],
+    parentOccurrencePath: readonly string[],
+  ) {
+    if (group.repeat) {
+      const scopeKey = groupOccurrenceScope(structurePath, parentOccurrencePath);
+      for (const occurrenceId of occurrences[scopeKey] ?? []) {
+        visitContents(group, structurePath, [...parentOccurrencePath, occurrenceId]);
+      }
+      return;
+    }
+    visitContents(group, structurePath, parentOccurrencePath);
+  }
+
+  function visitContents(
+    group: FieldGroupDefinition,
+    structurePath: readonly string[],
+    occurrencePath: readonly string[],
+  ) {
+    for (const field of ordered(group.fields)) {
+      if (field.repeat) {
+        const scopeKey = fieldOccurrenceScope([...structurePath, field.key], occurrencePath);
+        for (const occurrenceId of occurrences[scopeKey] ?? []) {
+          applyDefault(field, [...occurrencePath, occurrenceId]);
+        }
+      } else {
+        applyDefault(field, occurrencePath);
+      }
+    }
+    for (const nestedGroup of ordered(group.groups)) {
+      visitGroup(nestedGroup, [...structurePath, nestedGroup.key], occurrencePath);
+    }
+  }
+
+  function applyDefault(field: FieldDefinition, occurrencePath: readonly string[]) {
+    const valueKey = encodeFieldValueKey(field.key, occurrencePath);
+    if (result[valueKey] !== undefined) return;
+    const defaultValue = defaultValueForField(field, valuesForOccurrence(result, occurrencePath));
+    if (defaultValue !== undefined) result[valueKey] = defaultValue;
+  }
+
+  for (const group of ordered(groups)) visitGroup(group, [group.key], []);
+  return result;
+}
+
+function valuesForOccurrence(values: FieldValueMap, occurrencePath: readonly string[]): FieldValueMap {
+  const result: Record<string, FieldValue | undefined> = {};
+  for (const [valueKey, value] of Object.entries(values)) {
+    const identity = decodeFieldValueKey(valueKey);
+    if (occurrencePathStartsWith(occurrencePath, identity.occurrencePath)) result[identity.fieldKey] = value;
+  }
+  return result;
+}
+
+function occurrencePathStartsWith(values: readonly string[], prefix: readonly string[]): boolean {
+  return prefix.every((value, index) => values[index] === value);
+}
+
+function validateVisiblePage(instanceId: string, page: FieldGroupDefinition): boolean {
+  const heading = document.getElementById(stepHeadingId(instanceId, page));
+  const pageElement = heading?.closest<HTMLElement>('[data-form-step]');
+  const controls = pageElement?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    'input:not([type="hidden"]), select, textarea',
+  ) ?? [];
+  for (const control of controls) {
+    if (control.checkValidity()) continue;
+    control.reportValidity();
+    control.focus();
+    return false;
+  }
+  return true;
+}
+
 function sanitizeId(value: string): string {
   return `form-${value.replace(/[^A-Za-z0-9_-]/gu, '')}`;
+}
+
+function stepHeadingId(instanceId: string, group: FieldGroupDefinition): string {
+  return `${instanceId}-step-${group.step?.key ?? group.key}`;
+}
+
+function repeatAddButtonId(instanceId: string, scopeKey: string): string {
+  return `${instanceId}-repeat-add-${scopeKey.replace(/[^A-Za-z0-9_-]/gu, '-')}`;
 }

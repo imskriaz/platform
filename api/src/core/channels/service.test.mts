@@ -66,6 +66,60 @@ test('queues without making a synchronous provider attempt', async () => {
   assert.equal(sends, 0);
 });
 
+test('prepares queued delivery before reserving it on the caller transaction', async () => {
+  const client = {} as never;
+  let receivedClient: unknown;
+  let hookCalls = 0;
+  const repository = stubRepository({
+    reserveInTransaction: async (candidate, _tenant, notification, claimImmediately) => {
+      receivedClient = candidate;
+      assert.equal(notification.deliveryMode, 'queued');
+      assert.equal(notification.recipientUserId, '101');
+      assert.match(notification.requestHash, /^[a-f0-9]{64}$/u);
+      assert.equal(claimImmediately, false);
+      return { id: '44', requestHash: notification.requestHash, status: 'pending', claimed: false, created: true };
+    },
+  });
+  const service = serviceWith(repository, {
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => ({}),
+  }, undefined, createCoreHooks([(scope) => {
+    scope.addFilter('core.notifications.delivery.before_enqueue', (message) => {
+      hookCalls += 1;
+      return message;
+    });
+  }]));
+
+  const { recipientUserId: _recipientUserId, ...unboundInput } = input;
+  const prepared = await service.prepareQueuedNotification(tenant, { ...unboundInput, deliveryMode: 'queued' });
+  assert.deepEqual(await service.reservePreparedQueuedInTransaction(client, tenant, prepared, '101'), {
+    notificationId: '44', status: 'in_progress', deduplicated: false,
+  });
+  assert.equal(receivedClient, client);
+  assert.equal(hookCalls, 1);
+  await assert.rejects(
+    service.prepareQueuedNotification(tenant, unboundInput),
+    /must be queued/u,
+  );
+  assert.equal(hookCalls, 2);
+});
+
+test('fails closed when a preparation hook attempts to bind a recipient user', async () => {
+  const service = serviceWith(stubRepository({}), {
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => ({}),
+  }, undefined, createCoreHooks([(scope) => {
+    scope.addFilter('core.notifications.delivery.before_enqueue', (message) => ({
+      ...message,
+      recipientUserId: '999',
+    }));
+  }]));
+  const { recipientUserId: _recipientUserId, ...unboundInput } = input;
+
+  await assert.rejects(
+    service.prepareQueuedNotification(tenant, { ...unboundInput, deliveryMode: 'queued' }),
+    /cannot bind its recipient user/u,
+  );
+});
+
 test('does not contact a provider when the repository kill-switch terminalizes queued work', async () => {
   let sends = 0;
   const repository = stubRepository({
@@ -399,6 +453,7 @@ function stubRepository(overrides: Partial<NotificationDeliveryRepositoryContrac
   };
   return {
     resolveChannel: async () => channel,
+    reserveInTransaction: async () => reservation,
     reserve: async () => reservation,
     discoverDueNetworks: async () => [],
     discoverCleanupNetworks: async () => [],

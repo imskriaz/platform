@@ -204,7 +204,10 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     submissionKey: string,
     expectedRevision: string,
     assertActive: (client: PoolClient) => Promise<void>,
-    prepare: (schema: FieldSchemaDefinition) => Promise<readonly NormalizedFormAnswer[]>,
+    prepare: (
+      schema: FieldSchemaDefinition,
+      client: PoolClient,
+    ) => Promise<readonly NormalizedFormAnswer[]>,
   ): Promise<FormSubmissionReceipt> {
     return this.#runTransaction(context.transactionContext, async (client) => {
       const row = await lockedPublishedFormBySlug(client, tenant, slug);
@@ -220,7 +223,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (current.revision !== expectedRevision) throw new FormRevisionConflictError();
       const submitterId = context.actor?.networkMember === true ? context.actor.userId : undefined;
       if (!submitterId) throw new InvalidStoredFormError();
-      return storeSubmission(client, tenant, row.id, submissionKey, submitterId, await prepare(schema));
+      return storeSubmission(client, tenant, row.id, submissionKey, submitterId, await prepare(schema, client));
     });
   }
 

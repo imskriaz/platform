@@ -2,7 +2,7 @@ import { WhatsAppBaileysUnavailableError } from './errors.ts';
 
 const DEFAULT_MAXIMUM_SOCKETS = 4;
 const MAXIMUM_QUEUED_OPERATIONS = 128;
-export const WHATSAPP_BAILEYS_QUEUE_WAIT_TIMEOUT_MS = 30_000;
+export const WHATSAPP_BAILEYS_QUEUE_WAIT_TIMEOUT_MS = 10_000;
 
 export class WhatsAppBaileysSocketCoordinator {
   readonly #maximumSockets: number;

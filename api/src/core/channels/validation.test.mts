@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { InvalidNotificationError } from './errors.ts';
-import { normalizeNotification } from './validation.ts';
+import { bindNotificationRecipientUser, normalizeNotification } from './validation.ts';
 
 test('normalizes mail addresses and hashes the complete immutable request', () => {
   const result = normalizeNotification({
@@ -44,4 +44,21 @@ test('keeps sensitive delivery content in memory and persists only a fixed redac
     normalizeNotification({ ...sensitiveInput, body: 'Your code is 654321.' }, Buffer.alloc(32, 9)).requestHash,
   );
   assert.throws(() => normalizeNotification(sensitiveInput), /hashing is unavailable/u);
+});
+
+test('binds a database-authoritative recipient user into the final request hash', () => {
+  const hashKey = Buffer.alloc(32, 9);
+  const input = {
+    type: 'sms', recipient: '+8801700000000', notificationType: 'core.auth.login-otp',
+    body: 'Your code is 123456.', sensitive: true, deliveryMode: 'queued',
+    idempotencyKey: 'otp.bound-user',
+  } as const;
+  const unbound = normalizeNotification(input, hashKey);
+  const { requestHash: _requestHash, ...prepared } = unbound;
+  const first = bindNotificationRecipientUser(prepared, '7', hashKey);
+  const second = bindNotificationRecipientUser(prepared, '8', hashKey);
+
+  assert.equal(first.requestHash, normalizeNotification({ ...input, recipientUserId: '7' }, hashKey).requestHash);
+  assert.notEqual(first.requestHash, second.requestHash);
+  assert.throws(() => bindNotificationRecipientUser(prepared, '../7', hashKey), InvalidNotificationError);
 });

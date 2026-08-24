@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./block-editor": "./src/block-editor.ts",
     "./block-inspector": "./src/block-inspector.tsx",
+    "./form-occurrences": "./src/form-occurrences.ts",
     "./block-theme": "./src/block-theme.ts",
     "./theme-url": "./src/theme-url.ts",
     "./site-theme": "./src/site-theme.ts"

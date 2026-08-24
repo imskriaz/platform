@@ -68,6 +68,7 @@ export type WhatsAppBaileysStoredStatus = {
   revision: string;
   available: boolean;
   connected: boolean;
+  pairingAttemptCiphertext?: string;
 };
 
 export interface WhatsAppBaileysStateRepositoryContract {
@@ -83,6 +84,11 @@ export interface WhatsAppBaileysStateRepositoryContract {
     channel: WhatsAppBaileysChannel,
     leaseOwner: string,
   ): Promise<string>;
+  savePairingAttempt(
+    channel: WhatsAppBaileysChannel,
+    leaseOwner: string,
+    ciphertext: string,
+  ): Promise<void>;
   prepareDisconnect(
     scope: WhatsAppBaileysScope,
     revision: string,

@@ -14,6 +14,11 @@ import { BROWSER_FLOW_COOKIE, exactOrigin } from '../core/auth/browser-flow.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { requestCookie, SESSION_COOKIE, sessionCredential } from '../core/auth/credentials.ts';
+import {
+  passwordAttemptLimiter,
+  passwordRequestClientKey,
+  type PasswordAttemptLimiterContract,
+} from '../core/auth/rate-limit.ts';
 
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
 
@@ -23,6 +28,7 @@ export async function routeAuthenticationOperation(
   tenant: TenantContext,
   secureRequest: boolean,
   service: AuthenticationServiceContract,
+  passwordLimiter: PasswordAttemptLimiterContract = passwordAttemptLimiter(),
 ): Promise<Response> {
   try {
     switch (operationId) {
@@ -42,7 +48,7 @@ export async function routeAuthenticationOperation(
       case 'verifyOtp':
         return await verifyOtp(request, tenant, secureRequest, service);
       case 'verifyPassword':
-        return await verifyPassword(request, tenant, secureRequest, service);
+        return await verifyPassword(request, tenant, secureRequest, service, passwordLimiter);
       case 'getAuthSession':
         return jsonResponse(await service.session(tenant, sessionCredential(request)), 200, authHeaders());
       case 'logout':
@@ -81,7 +87,15 @@ async function verifyPassword(
   tenant: TenantContext,
   secureRequest: boolean,
   service: AuthenticationServiceContract,
+  passwordLimiter: PasswordAttemptLimiterContract,
 ): Promise<Response> {
+  const admission = passwordLimiter.consume(tenant.site_id, passwordRequestClientKey(request));
+  if (!admission.allowed) {
+    return apiError(429, 'password_request_limited', 'Please wait before trying to sign in again.', {
+      ...authHeaders(),
+      'Retry-After': String(admission.retryAfterSeconds),
+    });
+  }
   const input = await readPasswordVerify(request);
   const result = await service.verifyPassword(tenant, input);
   return authenticatedResponse(result, input.client_type, secureRequest);

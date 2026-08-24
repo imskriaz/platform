@@ -197,6 +197,37 @@ test('password verification accepts email and phone identities for web and mobil
   assert.deepEqual(received, requests);
 });
 
+test('rejects password floods before identity lookup or KDF work', async () => {
+  let verificationCalls = 0;
+  const response = await routeAuthenticationOperation(
+    'verifyPassword',
+    new Request('http://127.0.0.1/api/v1/auth/password/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.44' },
+      body: JSON.stringify({
+        identity_type: 'email', identity: 'admin@example.com', password: 'Welcome123!', client_type: 'web',
+      }),
+    }),
+    tenant,
+    false,
+    {
+      ...authenticationServiceMethods,
+      verifyPassword: async () => {
+        verificationCalls += 1;
+        return authenticatedSession();
+      },
+    },
+    { consume: () => ({ allowed: false, retryAfterSeconds: 17 }) },
+  );
+
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('retry-after'), '17');
+  assert.equal(verificationCalls, 0);
+  assert.deepEqual(await response.json(), {
+    error: { code: 'password_request_limited', message: 'Please wait before trying to sign in again.' },
+  });
+});
+
 test('authentication routes reject unknown JSON fields and clear sessions on logout', async () => {
   const invalid = await routeAuthenticationOperation(
     'requestOtp',

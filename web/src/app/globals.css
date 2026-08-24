@@ -3,6 +3,7 @@
 @source '../../../packages/ui/src';
 @source '../../../packages/theme-alumnicommons/src';
 @import '@alumnicommons/design-tokens/tokens.css';
+@import 'intl-tel-input/styles';
 
 @theme {
   --font-sans: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;
@@ -19,6 +20,36 @@ body {
   font-family: var(--font-sans);
   background-color: var(--background);
   color: var(--text-primary);
+}
+
+.login-phone-field {
+  --iti-border-color: var(--border-strong);
+  --iti-dialcode-color: var(--text-secondary);
+  --iti-dropdown-bg: var(--surface);
+  --iti-hover-color: var(--surface-2);
+}
+
+.login-phone-field .iti {
+  width: 100%;
+}
+
+.login-phone-field .iti__country-container {
+  min-width: 44px;
+}
+
+.login-phone-field .iti__selected-country {
+  border-radius: 6px 0 0 6px;
+}
+
+.login-phone-field .iti__dropdown-content {
+  border-radius: 6px;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 12%);
+}
+
+.login-phone-field .iti__search-input {
+  min-height: 44px;
+  color: var(--text-primary);
+  outline: none;
 }
 
 .admin-shell {

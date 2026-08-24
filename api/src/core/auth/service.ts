@@ -16,6 +16,7 @@ import { tenantResolver, type TenantContext } from '../tenancy/resolver.ts';
 import {
   notificationDelivery,
   type NotificationDeliveryContract,
+  type UnboundPreparedQueuedNotification,
 } from '../channels/index.ts';
 import {
   authorizeBrowserFlow,
@@ -121,32 +122,12 @@ export class AuthenticationService {
     const codeHash = hashOtp(code, pepper);
     const deliveryRequestId = randomBytes(16).toString('hex');
     const deliveryBody = `Your sign-in code is ${code}. It expires in 10 minutes.`;
-    let userId: string | undefined;
-    await this.runTransaction(
-      authenticationContext(tenant),
-      async (client) => {
-        const user = await this.repository.userByIdentity(client, tenant, input.identity_type, identity);
-        userId = user?.id;
-        const result = await this.repository.storeOtp(
-          client,
-          tenant,
-          identity,
-          channel,
-          user?.id,
-          codeHash,
-          new Date(Date.now() + OTP_TTL_MS),
-        );
-        if (result === 'throttled') throw new OtpRequestThrottledError();
-        if (result === 'limited') throw new OtpRequestLimitedError();
-      },
-    );
-
-    if (!this.devEcho && userId !== undefined) {
-      try {
-        await delivery.sendNotification(tenant, {
+    try {
+      const preparedNotification: UnboundPreparedQueuedNotification | undefined = this.devEcho
+        ? undefined
+        : await delivery.prepareQueuedNotification(tenant, {
           type: channel,
           recipient: identity,
-          ...(userId === undefined ? {} : { recipientUserId: userId }),
           notificationType: 'core.auth.login-otp',
           ...(channel === 'mail' ? { subject: 'Your sign-in code' } : {}),
           body: deliveryBody,
@@ -157,14 +138,31 @@ export class AuthenticationService {
           expiresAt: new Date(Date.now() + OTP_DELIVERY_TTL_MS),
           idempotencyKey: `auth.login-otp.${deliveryRequestId}`,
         });
-      } catch (error) {
-        await this.runTransaction(authenticationContext(tenant), (client) => (
-          this.repository.invalidateLoginOtp(client, tenant, identity, channel, codeHash)
-        ));
-        throw new OtpDeliveryUnavailableError(
-          error instanceof Error ? error.message : 'OTP delivery is unavailable.',
-        );
-      }
+      await this.runTransaction(
+        { ...authenticationContext(tenant), notificationDelivery: true },
+        async (client) => {
+          const user = await this.repository.userByIdentity(client, tenant, input.identity_type, identity);
+          const result = await this.repository.storeOtp(
+            client,
+            tenant,
+            identity,
+            channel,
+            user?.id,
+            codeHash,
+            new Date(Date.now() + OTP_TTL_MS),
+          );
+          if (result === 'throttled') throw new OtpRequestThrottledError();
+          if (result === 'limited') throw new OtpRequestLimitedError();
+          if (user && preparedNotification) {
+            await delivery.reservePreparedQueuedInTransaction(client, tenant, preparedNotification, user.id);
+          }
+        },
+      );
+    } catch (error) {
+      if (error instanceof OtpRequestThrottledError || error instanceof OtpRequestLimitedError) throw error;
+      throw new OtpDeliveryUnavailableError(
+        error instanceof Error ? error.message : 'OTP delivery is unavailable.',
+      );
     }
 
     await waitForOtpResponseFloor(responseStartedAt);
@@ -254,43 +252,47 @@ export class AuthenticationService {
       || !['mobile', 'web'].includes(input.client_type)
     ) throw new InvalidCredentialsError();
 
-    const result = await this.runTransaction(authenticationContext(tenant), async (client) => {
-      const state = await this.repository.passwordState(client, tenant, input.identity_type, identity);
-      const passwordHash = state?.passwordHash ?? DUMMY_PASSWORD_HASH;
-      let valid: boolean;
-      try {
-        valid = await verifyPasswordHash(password, passwordHash);
-      } catch (error) {
-        if (error instanceof PasswordKdfBusyError) throw new AuthenticationBusyError();
-        throw error;
-      }
-      if (!state) return { authenticated: false as const };
-      if (state.lockedUntil && state.lockedUntil.getTime() > Date.now()) {
-        return { authenticated: false as const };
-      }
-      if (!valid) {
-        await this.repository.recordPasswordFailure(client, state.user.id);
-        return { authenticated: false as const };
-      }
+    const state = await this.runTransaction(
+      authenticationContext(tenant),
+      (client) => this.repository.passwordState(client, tenant, input.identity_type, identity),
+    );
+    const passwordHash = state?.passwordHash ?? DUMMY_PASSWORD_HASH;
+    let valid: boolean;
+    try {
+      valid = await verifyPasswordHash(password, passwordHash);
+    } catch (error) {
+      if (error instanceof PasswordKdfBusyError) throw new AuthenticationBusyError();
+      throw error;
+    }
+    if (!state || (state.lockedUntil && state.lockedUntil.getTime() > Date.now())) {
+      throw new InvalidCredentialsError();
+    }
+    if (!valid) {
+      await this.runTransaction(authenticationContext(tenant), (client) => (
+        this.repository.recordPasswordFailure(client, state.user.id, state.passwordHash)
+      ));
+      throw new InvalidCredentialsError();
+    }
 
-      await this.repository.clearPasswordFailures(client, state.user.id);
-      const token = generateToken();
-      const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-      await this.repository.createSession(
+    const token = generateToken();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    const user = await this.runTransaction(authenticationContext(tenant), (client) => (
+      this.repository.completePasswordSignIn(
         client,
+        tenant,
         state.user.id,
+        state.passwordHash,
         hashToken(token),
         input.client_type,
         expiresAt,
-      );
-      return { authenticated: true as const, token, expiresAt, user: state.user };
-    });
-    if (!result.authenticated) throw new InvalidCredentialsError();
+      )
+    ));
+    if (!user) throw new InvalidCredentialsError();
     return {
       authenticated: true,
-      access_token: result.token,
-      user: result.user,
-      expires_at: result.expiresAt.toISOString(),
+      access_token: token,
+      user,
+      expires_at: expiresAt.toISOString(),
     };
   }
 

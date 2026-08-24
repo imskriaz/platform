@@ -40,10 +40,10 @@ import { authenticatedPrincipal, AuthenticationRequiredError, principalTransacti
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
-import { InvalidSettingsError } from '../core/settings/index.ts';
+import { InvalidSettingsError, NetworkSettingsRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, InvalidRequestError } from './input.ts';
-import { assertNoQuery, InvalidQueryError } from './query.ts';
+import { assertNoQuery, InvalidQueryError, MAXIMUM_OFFSET } from './query.ts';
 import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
@@ -157,7 +157,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'network', 'manage', principal);
         return jsonResponse(await runtime.settings.updateNetwork(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'phone', 'locale', 'timezone']),
+          await readBody<UpdateNetworkSettingsInput>(request, ['network_name', 'phone', 'locale', 'timezone', 'revision']),
         ));
       case 'listPlatformChannels':
         assertNoQuery(request);
@@ -445,7 +445,7 @@ export async function routeAdminOperation(
         assertNoQuery(request);
         return jsonResponse(await runtime.databaseReport.read(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }));
       case 'getPlatformDatabaseTable':
-        return jsonResponse(await runtime.databaseReport.table(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.table ?? '', integerQuery(readKnownQuery(request, ['limit', 'offset']), 'limit', 100, 1, 500), integerQuery(readKnownQuery(request, ['limit', 'offset']), 'offset', 0, 0, Number.MAX_SAFE_INTEGER)));
+        return jsonResponse(await runtime.databaseReport.table(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, pathParameters.table ?? '', integerQuery(readKnownQuery(request, ['limit', 'offset']), 'limit', 100, 1, 500), integerQuery(readKnownQuery(request, ['limit', 'offset']), 'offset', 0, 0, MAXIMUM_OFFSET)));
       case 'listPlatformUsers':
         return jsonResponse(await runtime.platformUsers.list(tenant, { userId: principal.id, platformAdmin: principal.platform_admin }, platformUserQuery(request)));
       case 'listPlatformUserRoleOptions': {
@@ -609,6 +609,7 @@ export async function routeAdminOperation(
     if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
+    if (error instanceof NetworkSettingsRevisionConflictError) return apiError(409, 'revision_conflict', 'The Network settings changed. Load the latest settings and try again.');
     if (error instanceof AdminContentNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminContentConflictError || error instanceof AdminContentInUseError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {
@@ -771,7 +772,7 @@ function adminPostQuery(request: Request) {
     ...(status ? { status: status as 'draft' | 'published' | 'archived' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 50),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -799,7 +800,7 @@ function adminTermQuery(request: Request) {
     ...(status ? { status: status as 'active' | 'inactive' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 50),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -847,7 +848,7 @@ function formsListQuery(request: Request) {
     ...(status ? { status: status as 'draft' | 'published' | 'archived' } : {}),
     ...(query.has('search') ? { search: boundedSearch(query) } : {}),
     limit: integerQuery(query, 'limit', 20, 1, 100),
-    offset: integerQuery(query, 'offset', 0, 0, 1_000_000),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -855,7 +856,7 @@ function formsPageQuery(request: Request) {
   const query = readKnownQuery(request, ['limit', 'offset']);
   return {
     limit: integerQuery(query, 'limit', 20, 1, 100),
-    offset: integerQuery(query, 'offset', 0, 0, 1_000_000),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -870,7 +871,7 @@ function assetQuery(request: Request) {
     ...(status ? { status: status as 'active' | 'deleted' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 100),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -890,7 +891,7 @@ function networkQuery(request: Request, allowNetwork = false, allowEligibleParen
     ...(eligibleParentFor ? { eligible_parent_for: eligibleParentFor } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 100, 1, 200),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -921,7 +922,7 @@ function packageQuery(request: Request): AdminPackageListQuery {
     ...(availability ? { availability: availability as 'available' | 'unavailable' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 100),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   } as AdminPackageListQuery;
 }
 
@@ -930,7 +931,7 @@ function platformUserQuery(request: Request) {
   return {
     ...(query.has('search') ? { search: boundedSearch(query) } : {}),
     limit: integerQuery(query, 'limit', 100, 1, 200),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -942,7 +943,7 @@ function networkAdminUserQuery(request: Request) {
     roleScope: (scopeType ?? 'network') as 'network' | 'site',
     ...(query.has('search') ? { search: boundedSearch(query) } : {}),
     limit: integerQuery(query, 'limit', 100, 1, 200),
-    offset: integerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 
@@ -960,7 +961,7 @@ function membershipListQuery(request: Request, allowedStatuses: readonly string[
     search: query.has('search') ? boundedSearch(query) : '',
     ...(status ? { status } : {}),
     limit: integerQuery(query, 'limit', 20, 1, 100),
-    offset: integerQuery(query, 'offset', 0, 0, 1_000_000),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 

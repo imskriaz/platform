@@ -202,7 +202,7 @@ foreach ($section in @('pre-data', 'data', 'post-data')) {
 Remove-Item Env:PGPASSWORD
 ```
 
-Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT` and Marketplace package storage to the exact `PACKAGE_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the active primary root Site URL stored in the restored database. The current canonical value is `https://new.alumnicommons.com`; local development authorities remain aliases rather than replacement Platform URLs.
+Restore the Media Library directory to the exact `ASSET_STORAGE_ROOT` and Marketplace package storage to the exact `PACKAGE_STORAGE_ROOT`, run `node tools/platform.mjs doctor`, and start the stack. A restored dump retains its canonical Site URLs. Before first start, ensure `PLATFORM_URL` exactly equals the available primary root Site URL stored in the restored database. The current canonical value is `https://new.alumnicommons.com`; local development authorities remain aliases rather than replacement Platform URLs.
 
 ## Final verification
 

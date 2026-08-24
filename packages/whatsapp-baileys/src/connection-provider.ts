@@ -34,7 +34,7 @@ export class WhatsAppBaileysConnectionProvider implements ManagedChannelConnecti
 
   async status(scope: ManagedChannelConnectionScope): Promise<ManagedChannelConnectionStatus> {
     try {
-      return this.#map(scope, await this.#admin.status(packageScope(scope)), true, false);
+      return this.#map(scope, await this.#admin.status(packageScope(scope)), true, true);
     } catch (error) {
       throw managedError(error);
     }

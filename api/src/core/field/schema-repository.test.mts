@@ -42,6 +42,7 @@ const emailField: FieldDefinition = {
   input: { required: true, ...settings.input },
   conditions: [],
   visibility: [],
+  repeat: { minimum_items: 1, initial_items: 2, maximum_items: 4 },
 };
 
 const groups: FieldGroupDefinition[] = [{
@@ -50,7 +51,16 @@ const groups: FieldGroupDefinition[] = [{
   label: 'Contact',
   description: '',
   sort_order: 0,
-  groups: [],
+  groups: [{
+    id: '12',
+    key: 'aliases',
+    label: 'Aliases',
+    description: '',
+    sort_order: 0,
+    repeat: { minimum_items: 0, initial_items: 1, maximum_items: 3 },
+    groups: [],
+    fields: [],
+  }],
   fields: [emailField],
 }];
 
@@ -63,18 +73,20 @@ test('reads a bounded Site-local schema with stable identities and a determinist
       return rows([{ id: '9', network_id: '7', site_id: '8', schema_key: 'form-example' }]);
     }
     if (query.includes('settings_bytes')) {
-      return rows([{ group_count: '2', field_count: '1', settings_bytes: '800' }]);
+      return rows([{ group_count: '3', field_count: '1', settings_bytes: '800' }]);
     }
     if (query.includes('FROM field_groups') && query.includes('ORDER BY sort_order')) {
       return rows([
         groupRow('9', null, 'schema-root'),
         groupRow('10', '9', 'contact'),
+        groupRow('12', '10', 'aliases'),
       ]);
     }
     if (query.includes('LEFT JOIN field_meta')) {
       return rows([{
         id: '11', field_group_id: '10', field_key: 'email', label: 'Email',
         field_type: 'email', value_kind: 'text', is_required: true, sort_order: 0,
+        repeat_minimum_items: 1, repeat_initial_items: 2, repeat_maximum_items: 4,
         settings,
       }]);
     }
@@ -87,7 +99,9 @@ test('reads a bounded Site-local schema with stable identities and a determinist
   assert.equal(first.context_key, 'form');
   assert.equal(first.schema_key, 'form-example');
   assert.equal(first.groups[0]?.id, '10');
+  assert.deepEqual(first.groups[0]?.groups[0]?.repeat, { minimum_items: 0, initial_items: 1, maximum_items: 3 });
   assert.equal(first.groups[0]?.fields[0]?.id, '11');
+  assert.deepEqual(first.groups[0]?.fields[0]?.repeat, { minimum_items: 1, initial_items: 2, maximum_items: 4 });
   assert.match(first.revision, /^[A-Za-z0-9_-]{43}$/u);
   assert.equal(second.revision, first.revision);
   assert.ok(sql.every((query) => !query.includes('SELECT *')));
@@ -114,6 +128,7 @@ test('uses coordinating root locks for exact Site scope', async () => {
 test('writes definition metadata as typed Network-scoped JSON and preserves supplied IDs', async () => {
   const writes: Array<{ sql: string; values: readonly unknown[] }> = [];
   let createdRoot = false;
+  let writtenGroupCount = 0;
   const client = clientWith(async (sql, values) => {
     writes.push({ sql, values });
     if (sql.includes('INSERT INTO field_groups') && sql.includes('parent_group_id') && !createdRoot) {
@@ -121,12 +136,19 @@ test('writes definition metadata as typed Network-scoped JSON and preserves supp
       return rows([{ id: '9' }]);
     }
     if (sql.includes('SELECT id::TEXT AS id, group_key')) {
-      return rows([{ id: '9', group_key: 'schema-root' }, { id: '10', group_key: 'contact' }]);
+      return rows([
+        { id: '9', group_key: 'schema-root' },
+        { id: '10', group_key: 'contact' },
+        { id: '12', group_key: 'aliases' },
+      ]);
     }
     if (sql.includes('FROM fields') && sql.includes('field_key') && !sql.includes('LEFT JOIN')) {
       return rows([{ id: '11', field_key: 'email' }]);
     }
-    if (sql.includes('INSERT INTO field_groups')) return rows([{ id: '10' }]);
+    if (sql.includes('INSERT INTO field_groups')) {
+      writtenGroupCount += 1;
+      return rows([{ id: writtenGroupCount === 1 ? '10' : '12' }]);
+    }
     if (sql.includes('INSERT INTO fields')) return rows([{ id: '11' }]);
     if (sql.includes('INSERT INTO field_meta')) return rows([]);
     if (sql.includes('UPDATE fields') || sql.includes('UPDATE field_groups')) return rows([]);
@@ -134,15 +156,20 @@ test('writes definition metadata as typed Network-scoped JSON and preserves supp
       return rows([{ id: '9', network_id: '7', site_id: '8', schema_key: 'form-example' }]);
     }
     if (sql.includes('settings_bytes')) {
-      return rows([{ group_count: '2', field_count: '1', settings_bytes: '800' }]);
+      return rows([{ group_count: '3', field_count: '1', settings_bytes: '800' }]);
     }
     if (sql.includes('FROM field_groups') && sql.includes('ORDER BY sort_order')) {
-      return rows([groupRow('9', null, 'schema-root'), groupRow('10', '9', 'contact')]);
+      return rows([
+        groupRow('9', null, 'schema-root'),
+        groupRow('10', '9', 'contact'),
+        groupRow('12', '10', 'aliases'),
+      ]);
     }
     if (sql.includes('LEFT JOIN field_meta')) {
       return rows([{
         id: '11', field_group_id: '10', field_key: 'email', label: 'Email',
-        field_type: 'email', value_kind: 'text', is_required: true, sort_order: 0, settings,
+        field_type: 'email', value_kind: 'text', is_required: true, sort_order: 0,
+        repeat_minimum_items: 1, repeat_initial_items: 2, repeat_maximum_items: 4, settings,
       }]);
     }
     throw new Error(`Unexpected SQL: ${sql}`);
@@ -158,6 +185,12 @@ test('writes definition metadata as typed Network-scoped JSON and preserves supp
   assert.equal(meta?.values[0], '7');
   assert.equal(meta?.values[2], 'definition');
   assert.deepEqual(JSON.parse(String(meta?.values[3])), settings);
+  const groupWrite = writes.filter((write) => write.sql.includes('INSERT INTO field_groups'))[2];
+  assert.ok(groupWrite?.sql.includes('repeat_minimum_items'));
+  assert.deepEqual(groupWrite?.values.slice(11, 14), [0, 1, 3]);
+  const fieldWrite = writes.find((write) => write.sql.includes('INSERT INTO fields'));
+  assert.ok(fieldWrite?.sql.includes('repeat_minimum_items'));
+  assert.deepEqual(fieldWrite?.values.slice(7, 10), [1, 2, 4]);
 
   const conflictClient = clientWith(async (sql) => {
     if (sql.includes('INSERT INTO field_groups')) {
@@ -192,9 +225,12 @@ test('rejects stored schemas beyond bounded group, field, or metadata limits bef
 });
 
 function groupRow(id: string, parent: string | null, key: string) {
+  const repeat = key === 'aliases' ? [0, 1, 3] : [null, null, null];
   return {
     id, parent_group_id: parent, group_key: key, label: key,
-    description: '', step_key: null, step_label: null, step_sort_order: null, sort_order: 0,
+    description: '', step_key: null, step_label: null, step_sort_order: null,
+    repeat_minimum_items: repeat[0], repeat_initial_items: repeat[1],
+    repeat_maximum_items: repeat[2], sort_order: 0,
   };
 }
 

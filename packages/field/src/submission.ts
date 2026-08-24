@@ -4,14 +4,13 @@ import { defaultValueForField } from './sources.ts';
 import type {
   FieldAudienceContext,
   FieldDefinition,
+  FieldGroupDefinition,
   FieldSourceRecord,
   FieldSource,
   FieldValue,
   FieldValueKind,
-  FieldValueMap,
   FieldSchemaDefinition,
 } from './types.ts';
-import { flattenFields } from './schema.ts';
 
 const MAXIMUM_ANSWERS = 500;
 const MAXIMUM_PAYLOAD_BYTES = 256 * 1024;
@@ -22,10 +21,13 @@ const MAXIMUM_CHECKBOX_VALUES = 100;
 const POSTGRESQL_BIGINT_MINIMUM = BigInt('-9223372036854775808');
 const POSTGRESQL_BIGINT_MAXIMUM = BigInt('9223372036854775807');
 const FIELD_KEY_PATTERN = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+const MAXIMUM_OCCURRENCE_DEPTH = 4;
 const EMPTY_VALUE = Symbol('empty submission value');
 
 export type FieldSubmissionAnswer = {
   field_key: string;
+  occurrence_path: string[];
   value: unknown;
 };
 
@@ -34,6 +36,7 @@ export type NormalizedFieldSubmissionValue = string | boolean | string[];
 export type NormalizedFieldSubmissionAnswer = {
   field_id?: string;
   field_key: string;
+  occurrence_path: string[];
   value_kind: FieldValueKind;
   value: NormalizedFieldSubmissionValue;
 };
@@ -41,6 +44,7 @@ export type NormalizedFieldSubmissionAnswer = {
 export type FieldSubmissionIssueCode =
   | 'duplicate_field'
   | 'invalid_answer'
+  | 'invalid_repeat'
   | 'invalid_value'
   | 'missing_required'
   | 'read_only_field'
@@ -50,6 +54,17 @@ export type FieldSubmissionIssueCode =
 export type FieldSubmissionIssue = {
   code: FieldSubmissionIssueCode;
   field_key?: string;
+  occurrence_path?: readonly string[];
+};
+
+type RepeatedGroup = {
+  group: FieldGroupDefinition;
+  ancestors: readonly RepeatedGroup[];
+};
+
+type SubmissionField = {
+  field: FieldDefinition;
+  repeatedGroups: readonly RepeatedGroup[];
 };
 
 export type FieldSubmissionOptions = {
@@ -72,27 +87,35 @@ export function processFieldSubmission(
   answersValue: unknown,
   options: FieldSubmissionOptions = {},
 ): NormalizedFieldSubmissionAnswer[] {
-  const fields = flattenFields(schema.groups);
+  const submissionFields = collectSubmissionFields(schema.groups);
+  const fields = submissionFields.map(({ field }) => field);
   assertPayloadBound(answersValue);
   const answers = readAnswers(answersValue);
   const issues: FieldSubmissionIssue[] = [];
-  const fieldsByKey = new Map<string, FieldDefinition>();
+  const fieldsByKey = new Map<string, SubmissionField>();
 
-  for (const field of fields) {
+  for (const submissionField of submissionFields) {
+    const { field } = submissionField;
     if (fieldsByKey.has(field.key)) {
       issues.push({ code: 'unsupported_field', field_key: field.key });
       continue;
     }
-    fieldsByKey.set(field.key, field);
-    if (!supportedDefinition(field)) {
+    fieldsByKey.set(field.key, submissionField);
+    if (!supportedDefinition(field) || occurrenceDepth(submissionField) > MAXIMUM_OCCURRENCE_DEPTH) {
       issues.push({ code: 'unsupported_field', field_key: field.key });
     }
   }
+  for (const submissionField of submissionFields) {
+    if (!conditionReferencesSupported(submissionField, fieldsByKey)) {
+      issues.push({ code: 'unsupported_field', field_key: submissionField.field.key });
+    }
+  }
+  validateRepeatDefinitions(schema.groups, issues);
 
-  const suppliedKeys = new Set<string>();
-  const invalidKeys = new Set<string>();
-  const normalizedByKey = new Map<string, NormalizedFieldSubmissionAnswer>();
-  const conditionValues: Record<string, FieldValue | undefined> = {};
+  const suppliedIdentities = new Set<string>();
+  const suppliedPaths = new Map<string, string[][]>();
+  const invalidIdentities = new Set<string>();
+  const normalizedByIdentity = new Map<string, NormalizedFieldSubmissionAnswer>();
 
   for (const answer of answers) {
     if (!answer) {
@@ -100,65 +123,95 @@ export function processFieldSubmission(
       continue;
     }
     const fieldKey = answer.field_key;
-    if (suppliedKeys.has(fieldKey)) {
-      issues.push({ code: 'duplicate_field', field_key: fieldKey });
-      invalidKeys.add(fieldKey);
-      continue;
-    }
-    suppliedKeys.add(fieldKey);
-    const field = fieldsByKey.get(fieldKey);
-    if (!field) {
+    const submissionField = fieldsByKey.get(fieldKey);
+    if (!submissionField) {
       issues.push({ code: 'unknown_field', field_key: fieldKey });
       continue;
     }
+    const { field } = submissionField;
     if (!supportedDefinition(field)) continue;
+    if (answer.occurrence_path.length !== occurrenceDepth(submissionField)) {
+      issues.push({ code: 'invalid_answer', field_key: fieldKey, occurrence_path: answer.occurrence_path });
+      continue;
+    }
+    const identity = answerIdentity(fieldKey, answer.occurrence_path);
+    if (suppliedIdentities.has(identity)) {
+      issues.push({ code: 'duplicate_field', field_key: fieldKey, occurrence_path: answer.occurrence_path });
+      invalidIdentities.add(identity);
+      continue;
+    }
+    suppliedIdentities.add(identity);
+    const fieldPaths = suppliedPaths.get(fieldKey) ?? [];
+    fieldPaths.push([...answer.occurrence_path]);
+    suppliedPaths.set(fieldKey, fieldPaths);
     try {
       const value = normalizeValue(field, answer.value);
       if (value === EMPTY_VALUE) continue;
       const normalized = {
         ...(field.id === undefined ? {} : { field_id: field.id }),
         field_key: field.key,
+        occurrence_path: [...answer.occurrence_path],
         value_kind: field.value_kind,
         value,
       } satisfies NormalizedFieldSubmissionAnswer;
-      normalizedByKey.set(field.key, normalized);
-      conditionValues[field.key] = value;
+      normalizedByIdentity.set(identity, normalized);
     } catch {
-      issues.push({ code: 'invalid_value', field_key: field.key });
-      invalidKeys.add(field.key);
+      issues.push({ code: 'invalid_value', field_key: field.key, occurrence_path: answer.occurrence_path });
+      invalidIdentities.add(identity);
     }
   }
 
-  applyDefaults(fields, normalizedByKey, conditionValues, invalidKeys, issues, options.default_records ?? {});
+  const groupOccurrences = validateRepeatCardinality(
+    submissionFields,
+    suppliedPaths,
+    issues,
+  );
+  applyDefaults(
+    submissionFields,
+    groupOccurrences,
+    normalizedByIdentity,
+    invalidIdentities,
+    issues,
+    options.default_records ?? {},
+  );
   applyConditionalRules(
-    fields,
-    suppliedKeys,
-    invalidKeys,
-    normalizedByKey,
-    conditionValues,
+    submissionFields,
+    groupOccurrences,
+    suppliedPaths,
+    suppliedIdentities,
+    invalidIdentities,
+    normalizedByIdentity,
     issues,
     options.audience,
   );
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
 
-  return fields.flatMap((field) => {
-    const answer = normalizedByKey.get(field.key);
-    return answer ? [answer] : [];
-  });
+  return submissionFields.flatMap((submissionField) => [...normalizedByIdentity.values()]
+    .filter((answer) => answer.field_key === submissionField.field.key)
+    .sort((left, right) => compareOccurrencePaths(left.occurrence_path, right.occurrence_path)));
 }
 
 export function assertFieldSubmissionSchemaSupported(
   schema: FieldSchemaDefinition,
 ): void {
-  const fields = flattenFields(schema.groups);
+  const submissionFields = collectSubmissionFields(schema.groups);
+  const fields = submissionFields.map(({ field }) => field);
   const issues: FieldSubmissionIssue[] = [];
   const seen = new Set<string>();
-  for (const field of fields) {
-    if (seen.has(field.key) || !supportedDefinition(field)) {
+  const fieldsByKey = new Map(submissionFields.map((field) => [field.field.key, field]));
+  for (const submissionField of submissionFields) {
+    const { field } = submissionField;
+    if (
+      seen.has(field.key)
+      || !supportedDefinition(field)
+      || occurrenceDepth(submissionField) > MAXIMUM_OCCURRENCE_DEPTH
+      || !conditionReferencesSupported(submissionField, fieldsByKey)
+    ) {
       issues.push({ code: 'unsupported_field', field_key: field.key });
     }
     seen.add(field.key);
   }
+  validateRepeatDefinitions(schema.groups, issues);
   if (fields.length === 0) issues.push({ code: 'unsupported_field' });
   if (issues.length > 0) throw new InvalidFieldSubmissionError(issues);
 }
@@ -168,16 +221,19 @@ function readAnswers(value: unknown): Array<FieldSubmissionAnswer | undefined> {
     throw new InvalidFieldSubmissionError([{ code: 'invalid_answer' }]);
   }
   return value.map((answer) => {
-    if (!isRecord(answer) || !exactKeys(answer, ['field_key', 'value'])) return undefined;
+    if (!isRecord(answer) || !exactKeys(answer, ['field_key', 'occurrence_path', 'value'])) return undefined;
     if (
       typeof answer.field_key !== 'string'
       || answer.field_key.length > 100
       || !FIELD_KEY_PATTERN.test(answer.field_key)
+      || !Array.isArray(answer.occurrence_path)
+      || answer.occurrence_path.length > MAXIMUM_OCCURRENCE_DEPTH
+      || !answer.occurrence_path.every((part) => typeof part === 'string' && UUID_PATTERN.test(part))
       || !Object.hasOwn(answer, 'value')
     ) {
       return undefined;
     }
-    return { field_key: answer.field_key, value: answer.value };
+    return { field_key: answer.field_key, occurrence_path: [...answer.occurrence_path] as string[], value: answer.value };
   });
 }
 
@@ -197,6 +253,7 @@ function supportedDefinition(field: FieldDefinition): boolean {
       return (field.value_kind === 'integer' || field.value_kind === 'decimal')
         && field.options === undefined;
     case 'date':
+      return field.value_kind === 'text' && field.options === undefined;
     case 'datetime':
       return field.value_kind === 'timestamp' && field.options === undefined;
     case 'select':
@@ -338,7 +395,7 @@ function normalizedDate(value: unknown): string {
   ) {
     throw new TypeError('Invalid date.');
   }
-  return parsed.toISOString();
+  return candidate;
 }
 
 function normalizedDateTime(value: unknown): string {
@@ -397,87 +454,289 @@ function normalizedBoolean(value: unknown): boolean {
 }
 
 function applyConditionalRules(
-  fields: readonly FieldDefinition[],
-  suppliedKeys: ReadonlySet<string>,
-  invalidKeys: Set<string>,
-  normalizedByKey: Map<string, NormalizedFieldSubmissionAnswer>,
-  values: Record<string, FieldValue | undefined>,
+  fields: readonly SubmissionField[],
+  groupOccurrences: ReadonlyMap<RepeatedGroup, readonly string[][]>,
+  suppliedPaths: ReadonlyMap<string, readonly string[][]>,
+  suppliedIdentities: ReadonlySet<string>,
+  invalidIdentities: Set<string>,
+  normalizedByIdentity: Map<string, NormalizedFieldSubmissionAnswer>,
   issues: FieldSubmissionIssue[],
   audience: FieldAudienceContext | undefined,
 ): void {
-  for (const field of fields) {
+  for (const submissionField of fields) {
+    const { field } = submissionField;
     if (!supportedDefinition(field)) continue;
-    const valueImpact = resolveConditionImpacts(field.conditions, values)
-      .some((impact) => impact.setting === 'display.value');
-    const state = resolveEffectiveFieldState(field, values, audience);
-    const effectiveValue = state.value;
-    if (effectiveValue === undefined) delete values[field.key];
-    else values[field.key] = structuredClone(effectiveValue);
-    const supplied = suppliedKeys.has(field.key);
-    if (!state.visible || state.access === 'hidden' || state.access === 'redacted') {
-      normalizedByKey.delete(field.key);
-      if (supplied) {
-        issues.push({ code: 'read_only_field', field_key: field.key });
-      }
-      continue;
-    }
-    if (state.access !== 'editable' || state.field.input.read_only) {
-      normalizedByKey.delete(field.key);
-      if (supplied) issues.push({ code: 'read_only_field', field_key: field.key });
-      continue;
-    }
-    if (effectiveValue !== undefined && (!supplied || valueImpact)) {
-      try {
-        const normalized = normalizeValue(field, effectiveValue);
-        if (normalized !== EMPTY_VALUE) {
-          normalizedByKey.set(field.key, normalizedAnswer(field, normalized));
+    const paths = field.repeat
+      ? uniquePaths(suppliedPaths.get(field.key) ?? [])
+      : parentOccurrencePaths(submissionField, groupOccurrences);
+    for (const path of paths) {
+      const identity = answerIdentity(field.key, path);
+      const values = valuesForOccurrence(fields, submissionField, path, normalizedByIdentity);
+      const valueImpact = resolveConditionImpacts(field.conditions, values)
+        .some((impact) => impact.setting === 'display.value');
+      const state = resolveEffectiveFieldState(field, values, audience);
+      const effectiveValue = state.value;
+      const supplied = suppliedIdentities.has(identity);
+      if (!state.visible || state.access === 'hidden' || state.access === 'redacted') {
+        normalizedByIdentity.delete(identity);
+        if (supplied) {
+          issues.push({ code: 'read_only_field', field_key: field.key, occurrence_path: path });
         }
-        else normalizedByKey.delete(field.key);
-      } catch {
-        invalidKeys.add(field.key);
-        issues.push({ code: 'invalid_value', field_key: field.key });
+        continue;
       }
-    }
-    if (state.field.input.required && !normalizedByKey.has(field.key) && !invalidKeys.has(field.key)) {
-      issues.push({ code: 'missing_required', field_key: field.key });
+      if (state.access !== 'editable' || state.field.input.read_only) {
+        normalizedByIdentity.delete(identity);
+        if (supplied) {
+          issues.push({ code: 'read_only_field', field_key: field.key, occurrence_path: path });
+        }
+        continue;
+      }
+      if (effectiveValue !== undefined && (!supplied || valueImpact)) {
+        try {
+          const normalized = normalizeValue(field, effectiveValue);
+          if (normalized !== EMPTY_VALUE) {
+            normalizedByIdentity.set(identity, normalizedAnswer(field, path, normalized));
+          } else {
+            normalizedByIdentity.delete(identity);
+          }
+        } catch {
+          invalidIdentities.add(identity);
+          issues.push({ code: 'invalid_value', field_key: field.key, occurrence_path: path });
+        }
+      }
+      if (
+        state.field.input.required
+        && !normalizedByIdentity.has(identity)
+        && !invalidIdentities.has(identity)
+      ) {
+        issues.push({ code: 'missing_required', field_key: field.key, occurrence_path: path });
+      }
     }
   }
 }
 
 function applyDefaults(
-  fields: readonly FieldDefinition[],
-  normalizedByKey: Map<string, NormalizedFieldSubmissionAnswer>,
-  values: Record<string, FieldValue | undefined>,
-  invalidKeys: Set<string>,
+  fields: readonly SubmissionField[],
+  groupOccurrences: ReadonlyMap<RepeatedGroup, readonly string[][]>,
+  normalizedByIdentity: Map<string, NormalizedFieldSubmissionAnswer>,
+  invalidIdentities: Set<string>,
   issues: FieldSubmissionIssue[],
   records: Readonly<Record<string, readonly FieldSourceRecord[]>>,
 ): void {
-  for (const field of fields) {
-    if (!supportedDefinition(field) || normalizedByKey.has(field.key)) continue;
-    const raw = defaultValueForField(field, values, records[field.key] ?? []);
-    if (raw === undefined) continue;
-    try {
-      const normalized = normalizeValue(field, raw);
-      if (normalized === EMPTY_VALUE) continue;
-      normalizedByKey.set(field.key, normalizedAnswer(field, normalized));
-      values[field.key] = normalized;
-    } catch {
-      invalidKeys.add(field.key);
-      issues.push({ code: 'invalid_value', field_key: field.key });
+  for (const submissionField of fields) {
+    const { field } = submissionField;
+    // A repeat item needs a client-owned stable occurrence identifier; defaults
+    // must not invent one that the browser cannot preserve across retries.
+    if (!supportedDefinition(field) || field.repeat) continue;
+    for (const path of parentOccurrencePaths(submissionField, groupOccurrences)) {
+      const identity = answerIdentity(field.key, path);
+      if (normalizedByIdentity.has(identity)) continue;
+      const values = valuesForOccurrence(fields, submissionField, path, normalizedByIdentity);
+      const raw = defaultValueForField(field, values, records[field.key] ?? []);
+      if (raw === undefined) continue;
+      try {
+        const normalized = normalizeValue(field, raw);
+        if (normalized === EMPTY_VALUE) continue;
+        normalizedByIdentity.set(identity, normalizedAnswer(field, path, normalized));
+      } catch {
+        invalidIdentities.add(identity);
+        issues.push({ code: 'invalid_value', field_key: field.key, occurrence_path: path });
+      }
     }
   }
 }
 
 function normalizedAnswer(
   field: FieldDefinition,
+  occurrencePath: readonly string[],
   value: NormalizedFieldSubmissionValue,
 ): NormalizedFieldSubmissionAnswer {
   return {
     ...(field.id === undefined ? {} : { field_id: field.id }),
     field_key: field.key,
+    occurrence_path: [...occurrencePath],
     value_kind: field.value_kind,
     value,
   };
+}
+
+function collectSubmissionFields(groups: readonly FieldGroupDefinition[]): SubmissionField[] {
+  const fields: SubmissionField[] = [];
+  const visit = (
+    candidates: readonly FieldGroupDefinition[],
+    repeatedGroups: readonly RepeatedGroup[],
+  ) => {
+    for (const group of candidates) {
+      const repeatedGroup: RepeatedGroup | undefined = group.repeat
+        ? { group, ancestors: repeatedGroups }
+        : undefined;
+      const nextRepeatedGroups = repeatedGroup
+        ? [...repeatedGroups, repeatedGroup]
+        : repeatedGroups;
+      for (const field of group.fields) fields.push({ field, repeatedGroups: nextRepeatedGroups });
+      visit(group.groups, nextRepeatedGroups);
+    }
+  };
+  visit(groups, []);
+  return fields;
+}
+
+function occurrenceDepth(field: SubmissionField): number {
+  return field.repeatedGroups.length + (field.field.repeat ? 1 : 0);
+}
+
+function validateRepeatDefinitions(
+  groups: readonly FieldGroupDefinition[],
+  issues: FieldSubmissionIssue[],
+  depth = 0,
+): void {
+  for (const group of groups) {
+    if (
+      group.repeat
+      && (
+        depth === 0
+        || group.step
+        || !validRepeat(group.repeat)
+        || (group.repeat.minimum_items > 0 && !groupContainsFields(group))
+      )
+    ) {
+      issues.push({ code: 'invalid_repeat' });
+    }
+    for (const field of group.fields) {
+      if (field.repeat && !validRepeat(field.repeat)) {
+        issues.push({ code: 'invalid_repeat', field_key: field.key });
+      }
+    }
+    validateRepeatDefinitions(group.groups, issues, depth + 1);
+  }
+}
+
+function groupContainsFields(group: FieldGroupDefinition): boolean {
+  return group.fields.length > 0 || group.groups.some(groupContainsFields);
+}
+
+function validRepeat(repeat: NonNullable<FieldDefinition['repeat']>): boolean {
+  return [repeat.minimum_items, repeat.initial_items, repeat.maximum_items]
+    .every((value) => Number.isInteger(value) && value >= 0 && value <= 100)
+    && repeat.minimum_items <= repeat.initial_items
+    && repeat.initial_items <= repeat.maximum_items;
+}
+
+function validateRepeatCardinality(
+  fields: readonly SubmissionField[],
+  suppliedPaths: ReadonlyMap<string, readonly string[][]>,
+  issues: FieldSubmissionIssue[],
+): ReadonlyMap<RepeatedGroup, readonly string[][]> {
+  const occurrences = new Map<RepeatedGroup, string[][]>();
+  for (const submissionField of fields) {
+    for (const path of suppliedPaths.get(submissionField.field.key) ?? []) {
+      submissionField.repeatedGroups.forEach((group, index) => {
+        const groupPaths = occurrences.get(group) ?? [];
+        groupPaths.push(path.slice(0, index + 1));
+        occurrences.set(group, groupPaths);
+      });
+    }
+  }
+  for (const [group, paths] of occurrences) occurrences.set(group, uniquePaths(paths));
+
+  const repeatedGroups = new Set(fields.flatMap((field) => field.repeatedGroups));
+  for (const group of repeatedGroups) {
+    const parentPaths = group.ancestors.length === 0
+      ? [[]]
+      : (occurrences.get(group.ancestors.at(-1)!) ?? []);
+    for (const parentPath of parentPaths) {
+      const count = (occurrences.get(group) ?? [])
+        .filter((path) => path.length === parentPath.length + 1 && hasPrefix(path, parentPath)).length;
+      if (count < group.group.repeat!.minimum_items || count > group.group.repeat!.maximum_items) {
+        issues.push({ code: 'invalid_repeat', occurrence_path: parentPath });
+      }
+    }
+  }
+  for (const submissionField of fields) {
+    const repeat = submissionField.field.repeat;
+    if (!repeat) continue;
+    for (const parentPath of parentOccurrencePaths(submissionField, occurrences)) {
+      const count = uniquePaths(suppliedPaths.get(submissionField.field.key) ?? [])
+        .filter((path) => path.length === parentPath.length + 1 && hasPrefix(path, parentPath)).length;
+      if (count < repeat.minimum_items || count > repeat.maximum_items) {
+        issues.push({
+          code: 'invalid_repeat',
+          field_key: submissionField.field.key,
+          occurrence_path: parentPath,
+        });
+      }
+    }
+  }
+  return occurrences;
+}
+
+function parentOccurrencePaths(
+  field: SubmissionField,
+  occurrences: ReadonlyMap<RepeatedGroup, readonly string[][]>,
+): readonly string[][] {
+  const parent = field.repeatedGroups.at(-1);
+  return parent ? (occurrences.get(parent) ?? []) : [[]];
+}
+
+function valuesForOccurrence(
+  fields: readonly SubmissionField[],
+  target: SubmissionField,
+  targetPath: readonly string[],
+  answers: ReadonlyMap<string, NormalizedFieldSubmissionAnswer>,
+): Record<string, FieldValue | undefined> {
+  const values: Record<string, FieldValue | undefined> = {};
+  for (const source of fields) {
+    if (source.field.repeat && source !== target) continue;
+    if (!lineageStartsWith(target.repeatedGroups, source.repeatedGroups)) continue;
+    const sourcePath = source.field.repeat
+      ? targetPath
+      : targetPath.slice(0, source.repeatedGroups.length);
+    const answer = answers.get(answerIdentity(source.field.key, sourcePath));
+    if (answer) values[source.field.key] = answer.value;
+  }
+  return values;
+}
+
+function lineageStartsWith(
+  lineage: readonly RepeatedGroup[],
+  expected: readonly RepeatedGroup[],
+): boolean {
+  return expected.length <= lineage.length
+    && expected.every((group, index) => lineage[index] === group);
+}
+
+function conditionReferencesSupported(
+  target: SubmissionField,
+  fieldsByKey: ReadonlyMap<string, SubmissionField>,
+): boolean {
+  return target.field.conditions.every((condition) => condition.rules.every((rule) => {
+    const source = fieldsByKey.get(rule.field_key);
+    if (!source) return false;
+    if (source.field.repeat && source !== target) return false;
+    return lineageStartsWith(target.repeatedGroups, source.repeatedGroups);
+  }));
+}
+
+function uniquePaths(paths: readonly (readonly string[])[]): string[][] {
+  return [...new Map(paths.map((path) => [occurrenceKey(path), [...path]])).values()];
+}
+
+function hasPrefix(path: readonly string[], prefix: readonly string[]): boolean {
+  return prefix.every((part, index) => path[index] === part);
+}
+
+function answerIdentity(fieldKey: string, occurrencePath: readonly string[]): string {
+  return `${fieldKey}\u0000${occurrenceKey(occurrencePath)}`;
+}
+
+function occurrenceKey(occurrencePath: readonly string[]): string {
+  return occurrencePath.join('/');
+}
+
+function compareOccurrencePaths(left: readonly string[], right: readonly string[]): number {
+  const leftKey = occurrenceKey(left);
+  const rightKey = occurrenceKey(right);
+  return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
 }
 
 function assertPayloadBound(value: unknown): void {

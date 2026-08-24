@@ -60,7 +60,17 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
     notification: NormalizedNotification,
     claimImmediately: boolean,
   ): Promise<DeliveryRecord> {
-    return this.runTransaction(tenant.network_id, async (client) => {
+    return this.runTransaction(tenant.network_id, (client) => (
+      this.reserveInTransaction(client, tenant, notification, claimImmediately)
+    ));
+  }
+
+  async reserveInTransaction(
+    client: PoolClient,
+    tenant: TenantContext,
+    notification: NormalizedNotification,
+    claimImmediately: boolean,
+  ): Promise<DeliveryRecord> {
       let existing = await deliveryByKey(client, tenant, notification.idempotencyKey);
       let created = false;
       if (!existing) {
@@ -129,7 +139,6 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
             false,
             created,
           );
-    });
   }
 
   discoverDueNetworks(limit: number, afterNetworkId?: string): Promise<string[]> {
@@ -139,7 +148,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
           (SELECT network.id AS network_id, 0 AS traversal_pass
            FROM networks AS network
            WHERE ($2::BIGINT IS NULL OR network.id > $2::BIGINT)
-             AND ${dueNotificationExists('network.id')}
+             AND ${actionableNotificationExists('network.id')}
            ORDER BY network.id
            LIMIT $1)
           UNION ALL
@@ -147,7 +156,7 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
            FROM networks AS network
            WHERE $2::BIGINT IS NOT NULL
              AND network.id <= $2::BIGINT
-             AND ${dueNotificationExists('network.id')}
+             AND ${actionableNotificationExists('network.id')}
            ORDER BY network.id
            LIMIT $1)
         )
@@ -280,12 +289,32 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
   }
 }
 
-function dueNotificationExists(networkIdExpression: string): string {
+function actionableNotificationExists(networkIdExpression: string): string {
   return `EXISTS (
     SELECT 1 FROM notifications AS notification
     WHERE notification.network_id = ${networkIdExpression}
-      AND ((notification.delivery_status = 'pending' AND notification.next_attempt_at <= NOW())
-        OR (notification.delivery_status = 'sending' AND notification.delivery_lease_expires_at <= NOW()))
+      AND notification.delivery_status IN ('pending', 'sending')
+      AND (
+        (notification.delivery_status = 'pending' AND notification.next_attempt_at <= NOW())
+        OR (notification.delivery_status = 'sending' AND notification.delivery_lease_expires_at <= NOW())
+        OR notification.attempt_count >= ${MAXIMUM_ATTEMPTS}
+        OR (notification.expires_at IS NOT NULL AND notification.expires_at <= NOW())
+        OR network.status <> 'active'
+        OR NOT EXISTS (
+          SELECT 1 FROM sites AS active_site
+          WHERE active_site.id = notification.site_id
+            AND active_site.network_id = notification.network_id
+            AND active_site.status IN ('public', 'private')
+        )
+        OR (notification.driver_owner <> 'core' AND effective_network_package_status(
+          notification.network_id, notification.driver_owner, 'module'
+        ) IS DISTINCT FROM 'enabled')
+        OR NOT EXISTS (
+          SELECT 1 FROM channels AS active_channel
+          WHERE active_channel.id = notification.channel_id
+            AND active_channel.status = 'enabled'
+        )
+      )
   )`;
 }
 

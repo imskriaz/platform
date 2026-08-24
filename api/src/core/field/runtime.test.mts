@@ -48,7 +48,10 @@ test('FieldRuntime filters submitted JSON before the shared validator and emits 
   const events: string[] = [];
   const hooks = createCoreHooks([
     (scope) => {
-      scope.addFilter('core.field.values.before_validate', (answers) => [...answers, { field_key: 'name', value: 'Hooked' }]);
+      scope.addFilter('core.field.values.before_validate', (answers) => [
+        ...answers,
+        { field_key: 'name', occurrence_path: [], value: 'Hooked' },
+      ]);
       scope.addAction('core.field.values.validated', (_schema, values) => { events.push(values[0]?.value as string); });
     },
   ]);

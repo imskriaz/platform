@@ -6,8 +6,10 @@ import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
 import {
   InvalidWhatsAppPairingRequestError,
   WhatsAppBaileysPairingConflictError,
+  WhatsAppBaileysStateUnavailableError,
   WhatsAppBaileysUnavailableError,
 } from './errors.ts';
+import { BAILEYS_PAIRING_ATTEMPT_META_KEY } from './repository.ts';
 import type {
   WhatsAppBaileysAdapter,
   WhatsAppBaileysAdminContract,
@@ -15,14 +17,18 @@ import type {
   WhatsAppBaileysChannel,
   WhatsAppBaileysDisconnectInput,
   WhatsAppBaileysPairingInput,
+  WhatsAppBaileysPairingMethod,
   WhatsAppBaileysScope,
   WhatsAppBaileysSocket,
   WhatsAppBaileysStateRepositoryContract,
+  WhatsAppBaileysStoredStatus,
   WhatsAppBaileysStatus,
 } from './types.ts';
 
 const PAIRING_LIFETIME_MS = 120_000;
-const ARTIFACT_WAIT_MS = 20_000;
+// Stay below the generic browser API timeout so the caller always receives
+// the result that decides whether this pairing socket remains active.
+const ARTIFACT_WAIT_MS = 10_000;
 const LOGOUT_TIMEOUT_MS = 10_000;
 const DISCONNECT_OPEN_TIMEOUT_MS = 15_000;
 const DISCONNECT_LEASE_MS = 90_000;
@@ -46,6 +52,7 @@ type ActivePairing = {
   artifact: Deferred<WhatsAppBaileysStatus>;
   closing: boolean;
   completionStarted: boolean;
+  persistTail: Promise<void>;
 };
 
 type PairingAttempt = { cancelled: boolean };
@@ -55,6 +62,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
   readonly #adapter: WhatsAppBaileysAdapter;
   readonly #coordinator: WhatsAppBaileysSocketCoordinator;
   readonly #authStore: AuthStoreFactory;
+  readonly #vault: WhatsAppBaileysAuthVault;
   readonly #timings: PairingTimings;
   readonly #active = new Map<string, ActivePairing>();
   readonly #tasks = new Map<string, Promise<void>>();
@@ -71,6 +79,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     this.#adapter = adapter;
     this.#coordinator = coordinator;
     const vault = new WhatsAppBaileysAuthVault(environment);
+    this.#vault = vault;
     this.#authStore = authStore ?? ((channel, leaseOwner) => DatabaseWhatsAppBaileysAuthStore.create(
       channel, repository, vault, adapter, leaseOwner,
     ));
@@ -86,26 +95,13 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     const active = this.#active.get(scopeKey(scope));
     if (active) return { ...active.status };
     const stored = await this.#repository.status(scope);
+    if (stored.channel && stored.pairingAttemptCiphertext) {
+      return pairingStatusFromCiphertext(this.#vault, stored.channel, stored);
+    }
     let connected = stored.connected;
     if (connected && stored.channel) {
-      try {
-        const auth = await this.#authStore(stored.channel);
-        connected = auth.state.creds.registered;
-      } catch {
-        connected = false;
-      }
-      if (!connected) {
-        const leaseOwner = randomUUID().replaceAll('-', '');
-        if (await this.#repository.acquireLease(
-          stored.channel, leaseOwner, DISCONNECT_LEASE_MS,
-        ).catch(() => false)) {
-          try {
-            await this.#repository.clearAuthState(stored.channel, leaseOwner);
-          } catch {
-            await this.#repository.releaseLease(stored.channel, leaseOwner).catch(() => undefined);
-          }
-        }
-      }
+      const auth = await this.#authStore(stored.channel);
+      connected = auth.state.creds.registered;
     }
     return {
       ...(stored.channel === undefined ? {} : { channelId: stored.channel.id }),
@@ -249,7 +245,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
       const complete = deferred<void>();
       active = {
         scope, channel, leaseOwner, socket, store, complete, artifact,
-        closing: false, completionStarted: false,
+        closing: false, completionStarted: false, persistTail: Promise.resolve(),
         status: {
           channelId: channel.id,
           state: 'connecting', available: true,
@@ -270,8 +266,10 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
             this.#failPairing(active!, new WhatsAppBaileysUnavailableError());
             return;
           }
-          active!.status = { ...active!.status, state: 'awaiting_scan', qrCode: update.qr };
-          artifact.resolve({ ...active!.status });
+          const status = { ...active!.status, state: 'awaiting_scan' as const, qrCode: update.qr };
+          void this.#publishPairingStatus(active!, status)
+            .then(() => artifact.resolve({ ...status }))
+            .catch((error) => this.#failPairing(active!, error));
         }
         if (update.connection === 'open') void this.#completePairing(active!);
         if (update.connection === 'close' && !active!.closing) {
@@ -281,6 +279,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
           this.#failPairing(active!, error);
         }
       });
+      await this.#publishPairingStatus(active, active.status);
       expiry = setTimeout(() => this.#failPairing(active!, new WhatsAppBaileysUnavailableError()), this.#timings.lifetimeMs);
       expiry.unref();
       if (input.method === 'pairing_code') {
@@ -290,6 +289,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
           throw new WhatsAppBaileysUnavailableError();
         }
         active.status = { ...active.status, state: 'awaiting_pairing', pairingCode: code };
+        await this.#publishPairingStatus(active, active.status);
         artifact.resolve({ ...active.status });
       }
       await complete.promise;
@@ -301,6 +301,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
         removeConnection = () => undefined;
         removeCredentials();
         removeCredentials = () => undefined;
+        await active.persistTail.catch(() => undefined);
         await active.store.flush().catch(() => undefined);
         await this.#repository.clearAuthState(
           active.channel, active.leaseOwner,
@@ -313,6 +314,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
       removeCredentials();
       if (active) {
         this.#active.delete(key);
+        await active.persistTail.catch(() => undefined);
         await withTimeout(active.socket.close(), 5_000).catch(() => undefined);
         await this.#repository.releaseLease(active.channel, active.leaseOwner).catch(() => undefined);
       } else if (preparedChannel) {
@@ -325,6 +327,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     if (active.closing || active.completionStarted) return;
     active.completionStarted = true;
     try {
+      await active.persistTail;
       await active.store.flush();
       if (!active.store.state.creds.registered) throw new WhatsAppBaileysUnavailableError();
       const revision = await this.#repository.markConnected(active.scope, active.channel, active.leaseOwner);
@@ -346,6 +349,105 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     active.artifact.reject(pairingError(error));
     active.complete.reject(pairingError(error));
   }
+
+  #publishPairingStatus(
+    active: ActivePairing,
+    status: WhatsAppBaileysStatus,
+  ): Promise<void> {
+    active.status = status;
+    const ciphertext = this.#vault.seal(
+      active.channel,
+      BAILEYS_PAIRING_ATTEMPT_META_KEY,
+      JSON.stringify(pairingAttemptPayload(status)),
+    );
+    const write = active.persistTail.then(() => this.#repository.savePairingAttempt(
+      active.channel,
+      active.leaseOwner,
+      ciphertext,
+    ));
+    active.persistTail = write;
+    return write;
+  }
+}
+
+type PairingAttemptPayload = {
+  version: 1;
+  state: 'connecting' | 'awaiting_scan' | 'awaiting_pairing';
+  method: WhatsAppBaileysPairingMethod;
+  expiresAt: string;
+  qrCode?: string;
+  pairingCode?: string;
+};
+
+function pairingAttemptPayload(status: WhatsAppBaileysStatus): PairingAttemptPayload {
+  if (!status.method || !status.expiresAt
+    || !['connecting', 'awaiting_scan', 'awaiting_pairing'].includes(status.state)) {
+    throw new WhatsAppBaileysUnavailableError();
+  }
+  return {
+    version: 1,
+    state: status.state as PairingAttemptPayload['state'],
+    method: status.method,
+    expiresAt: status.expiresAt,
+    ...(status.qrCode === undefined ? {} : { qrCode: status.qrCode }),
+    ...(status.pairingCode === undefined ? {} : { pairingCode: status.pairingCode }),
+  };
+}
+
+function pairingStatusFromCiphertext(
+  vault: WhatsAppBaileysAuthVault,
+  channel: WhatsAppBaileysChannel,
+  stored: WhatsAppBaileysStoredStatus,
+): WhatsAppBaileysStatus {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(vault.open(
+      channel,
+      BAILEYS_PAIRING_ATTEMPT_META_KEY,
+      stored.pairingAttemptCiphertext!,
+    ));
+  } catch {
+    throw new WhatsAppBaileysStateUnavailableError();
+  }
+  if (!validPairingAttemptPayload(parsed)) throw new WhatsAppBaileysStateUnavailableError();
+  return {
+    channelId: channel.id,
+    state: parsed.state,
+    available: stored.available,
+    source: stored.source,
+    ...(stored.sourceNetworkId === undefined ? {} : { sourceNetworkId: stored.sourceNetworkId }),
+    revision: stored.revision,
+    method: parsed.method,
+    expiresAt: parsed.expiresAt,
+    ...(parsed.qrCode === undefined ? {} : { qrCode: parsed.qrCode }),
+    ...(parsed.pairingCode === undefined ? {} : { pairingCode: parsed.pairingCode }),
+  };
+}
+
+function validPairingAttemptPayload(value: unknown): value is PairingAttemptPayload {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Partial<PairingAttemptPayload>;
+  if (candidate.version !== 1
+    || !['connecting', 'awaiting_scan', 'awaiting_pairing'].includes(candidate.state ?? '')
+    || !['qr', 'pairing_code'].includes(candidate.method ?? '')
+    || typeof candidate.expiresAt !== 'string') return false;
+  const expiresAt = Date.parse(candidate.expiresAt);
+  const now = Date.now();
+  if (!Number.isFinite(expiresAt) || expiresAt <= now
+    || expiresAt > now + PAIRING_LIFETIME_MS + 5_000) return false;
+  if (candidate.state === 'awaiting_scan') {
+    return candidate.method === 'qr' && typeof candidate.qrCode === 'string'
+      && candidate.qrCode.length > 0 && candidate.qrCode.length <= MAXIMUM_QR_CHARACTERS
+      && candidate.pairingCode === undefined;
+  }
+  if (candidate.state === 'awaiting_pairing') {
+    return candidate.method === 'pairing_code' && typeof candidate.pairingCode === 'string'
+      && /^[0-9 -]+$/u.test(candidate.pairingCode)
+      && candidate.pairingCode.length > 0
+      && candidate.pairingCode.length <= MAXIMUM_PAIRING_CODE_CHARACTERS
+      && candidate.qrCode === undefined;
+  }
+  return candidate.qrCode === undefined && candidate.pairingCode === undefined;
 }
 
 function validatePairingInput(input: WhatsAppBaileysPairingInput): string | undefined {

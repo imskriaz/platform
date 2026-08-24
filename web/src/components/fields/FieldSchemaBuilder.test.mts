@@ -15,6 +15,9 @@ test('provides the compact Gutenberg-style shared builder and modal settings con
   assert.match(source, /<TabsContent/);
   assert.doesNotMatch(source, /role="tablist"/);
   assert.match(source, /Element library/);
+  assert.match(source, /<Accordion/);
+  assert.match(source, /<AccordionItem open>/);
+  assert.match(source, /<AccordionTrigger/);
   assert.match(source, />Basic fields</);
   assert.match(source, />Layout</);
   assert.match(source, /aria-label=\{`\$\{schemaLabel\} pages`\}/);

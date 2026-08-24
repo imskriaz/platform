@@ -613,7 +613,7 @@ async function warmDevelopmentRoutes(env) {
             port: Number(env.WEB_PORT),
             path: route,
             method: 'GET',
-            headers: { Host: 'localhost' },
+            headers: { Host: `localhost:${env.WEB_PORT}` },
             signal: AbortSignal.timeout(30_000),
           }, (response) => {
             response.resume();

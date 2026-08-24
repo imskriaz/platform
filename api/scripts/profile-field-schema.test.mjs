@@ -7,7 +7,7 @@ const schema = await readFile(new URL('../db/migrations/00001_schema.sql', impor
 test('stores Profile values globally while memberships remain Network-scoped', () => {
   assert.match(schema, /record_type = 'membership'\s+AND network_id IS NOT NULL/u);
   assert.match(schema, /record_type = 'field'\s+AND network_id IS NULL/u);
-  assert.match(schema, /CREATE UNIQUE INDEX user_data_user_field_unique\s+ON user_data \(user_id, field_id\)/u);
+  assert.match(schema, /CREATE UNIQUE INDEX user_data_user_field_unique\s+ON user_data \(user_id, field_id, occurrence_path\)\s+WHERE record_type = 'field'/u);
   assert.match(schema, /user_data_field_fk FOREIGN KEY \(field_id\)\s+REFERENCES fields\(id\)/u);
 });
 

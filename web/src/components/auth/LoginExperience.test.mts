@@ -22,8 +22,9 @@ test('offers only sign-in methods reported as available and falls back safely', 
   assert.match(source, /useVerifyPassword/);
   assert.match(source, /label="Phone"/);
   assert.match(source, /label="Email"/);
-  assert.match(source, /Text me a code instead/);
-  assert.match(source, /Email me a code instead/);
+  assert.match(source, /Use password instead/);
+  assert.match(source, /Use a one-time code instead/);
+  assert.doesNotMatch(source, /aria-label="Sign-in method"/);
   assert.doesNotMatch(source, />[^<{]*OTP[^<{]*</);
   assert.doesNotMatch(source, /Create an Account/);
 });
@@ -60,7 +61,7 @@ test('provides an accessible six-place OTP input with paste and keyboard navigat
   assert.match(source, /ArrowLeft/);
   assert.match(source, /ArrowRight/);
   assert.match(source, /index === 0 && !value/);
-  assert.match(experienceSource, /autoFocus=\{!developmentCode\}/);
+  assert.match(experienceSource, /autoFocus=\{!code\}/u);
 });
 
 test('delegates the authentication frame to the Site theme and keeps a focused OTP dialog', async () => {
@@ -68,27 +69,57 @@ test('delegates the authentication frame to the Site theme and keeps a focused O
 
   assert.match(source, /<Dialog open=\{verificationOpen\}/);
   assert.match(source, /<theme\.Auth siteName=\{siteName\}>/);
+  assert.match(source, /if \(!code\) event\.preventDefault\(\)/);
   assert.match(theme, /aria-label=\{`Sign in to \$\{siteName\}`\}/);
-  assert.match(theme, /lg:items-center/);
+  assert.match(theme, /lg:py-24/);
   assert.match(theme, /items-start/);
   assert.match(theme, /\{initials\(siteName\)\}/);
   assert.match(theme, />\{siteName\}<\/p>/);
   assert.doesNotMatch(`${source}\n${theme}`, /radial-gradient|shadow-2xl/);
 });
 
-test('uses visible labels, error relationships, live status, and mobile-sized controls', async () => {
+test('uses the official international phone input with E.164 output and compact labels', async () => {
   const [source, codeInput] = await Promise.all([readFile(experienceURL, 'utf8'), readFile(codeInputURL, 'utf8')]);
 
+  assert.match(source, /from '@intl-tel-input\/react'/);
+  assert.match(source, /loadUtils=\{\(\) => import\('intl-tel-input\/utils'\)\}/);
+  assert.match(source, /onChangeNumber=\{onChange\}/);
+  assert.match(source, /onChangeValidity=\{onPhoneValidityChange\}/);
+  assert.match(source, /initialCountry="bd"/);
+  assert.match(source, /allowedNumberTypes=\{\['MOBILE'\]\}/);
+  assert.match(source, /nationalMode/);
+  assert.match(source, /placeholderNumberType="MOBILE"/);
+  assert.match(source, /separateDialCode=\{false\}/);
+  assert.match(source, /strictMode/);
   assert.match(source, /htmlFor="sign-in-identity"/);
   assert.match(source, /htmlFor="sign-in-password"/);
-  assert.match(source, /aria-invalid=\{Boolean\(error\)\}/);
-  assert.match(source, /aria-describedby=\{`sign-in-identity-help/);
+  assert.match(source, /aria-invalid=\{invalid\}/);
+  assert.doesNotMatch(source, /sign-in-identity-help/);
+  assert.doesNotMatch(source, /Include your country code/);
   assert.match(source, /id="sign-in-error"/);
   assert.match(source, /aria-live="polite"/);
   assert.match(source, /h-11/);
-  assert.match(source, /Include your country code, such as \+44 or \+1\./);
   assert.match(codeInput, /aria-describedby=\{errorMessageId\}/);
   assert.match(codeInput, /aria-invalid=\{Boolean\(errorMessageId\)\}/);
+});
+
+test('validates the phone locally and serializes overlapping authentication actions', async () => {
+  const source = await readFile(experienceURL, 'utf8');
+
+  assert.match(source, /if \(identityType === 'phone' && !phoneValid\)/);
+  assert.match(source, /Enter a valid mobile number\./);
+  assert.match(source, /aria-busy=\{busy\}/);
+  assert.match(source, /disabled=\{code\.length !== 6 \|\| busy \|\| secondsRemaining === 0\}/);
+  assert.match(source, /closeDisabled=\{requestOtp\.isPending \|\| verifyOtp\.isPending\}/);
+  assert.match(source, /error\.code === 'network_unavailable'/);
+  assert.match(source, /error\.code === 'otp_request_limited'/);
+});
+
+test('keeps the login form concise without repeated sign-in copy', async () => {
+  const source = await readFile(experienceURL, 'utf8');
+
+  assert.doesNotMatch(source, /<h1[^>]*>Sign in<\/h1>/);
+  assert.doesNotMatch(source, /Use the phone number or email address connected to your account\.\s*<\/p>/);
 });
 
 test('derives the expiry countdown from the authoritative server duration', async () => {
@@ -96,9 +127,17 @@ test('derives the expiry countdown from the authoritative server duration', asyn
 
   assert.match(source, /result\.expires_in/);
   assert.match(source, /setExpiresAt\(Date\.now\(\) \+ result\.expires_in \* 1_000\)/);
-  assert.match(source, /Code expires in/);
+  assert.match(source, /Expires in/);
   assert.match(source, /secondsRemaining === 0/);
   assert.doesNotMatch(source, /resend.*setTimeout|setTimeout.*resend/is);
+});
+
+test('prefills development codes without exposing implementation copy', async () => {
+  const source = await readFile(experienceURL, 'utf8');
+
+  assert.match(source, /setCode\(result\.dev_code \?\? ''\)/);
+  assert.doesNotMatch(source, /Local test code|developmentCode/);
+  assert.match(source, /'Resend code'/);
 });
 
 test('gives an actionable recovery path when code delivery is unavailable', async () => {

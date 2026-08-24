@@ -3,13 +3,14 @@ import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import {
   MarketplaceClientInputError,
   MarketplaceClientIntegrityError,
+  MarketplaceInstallationConflictError,
   MarketplaceClientService,
   MarketplaceClientUnavailableError,
 } from '../core/package-marketplace/index.ts';
 import { configuredPlatformURL } from '../core/platform/readiness.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
-import { readKnownQuery } from './query.ts';
+import { MAXIMUM_OFFSET, readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 
 type MarketplaceClientRuntime = {
@@ -41,6 +42,9 @@ export async function routeMarketplaceOperation(
     if (error instanceof MarketplaceClientInputError || error instanceof InvalidRequestError) {
       return apiError(400, 'invalid_marketplace_request', 'Check the package details and try again.');
     }
+    if (error instanceof MarketplaceInstallationConflictError) {
+      return apiError(409, 'marketplace_installation_changed', 'The installed package changed. Refresh and try again.');
+    }
     if (error instanceof MarketplaceClientIntegrityError) {
       return apiError(409, 'marketplace_release_invalid', 'The selected release could not be verified.');
     }
@@ -60,7 +64,7 @@ function searchQuery(request: Request) {
     ...(type ? { type: type as 'module' | 'theme' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integer(query.get('limit'), 20, 1, 100),
-    offset: integer(query.get('offset'), 0, 0, 1_000_000),
+    offset: integer(query.get('offset'), 0, 0, MAXIMUM_OFFSET),
   };
 }
 

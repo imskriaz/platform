@@ -1,3 +1,4 @@
+import { projectFieldSchemaForAudience } from '@alumnicommons/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import {
   FormsForbiddenError,
@@ -9,6 +10,7 @@ import type {
   FormSubmissionReceipt,
   FormsActivationGate,
   FormsActor,
+  FormsAudienceResolver,
   FormsAuthorizer,
   FormsFieldValueValidator,
   FormsListInput,
@@ -34,6 +36,7 @@ export class FormsService {
   readonly #activation: FormsActivationGate;
   readonly #authorization: FormsAuthorizer;
   readonly #values: FormsFieldValueValidator;
+  readonly #audience: FormsAudienceResolver;
   readonly #hooks: FormsHooks;
 
   constructor(
@@ -41,12 +44,14 @@ export class FormsService {
     activation: FormsActivationGate,
     authorization: FormsAuthorizer,
     values: FormsFieldValueValidator,
+    audience: FormsAudienceResolver,
     hooks: FormsHooks = noHooks,
   ) {
     this.#repository = repository;
     this.#activation = activation;
     this.#authorization = authorization;
     this.#values = values;
+    this.#audience = audience;
     this.#hooks = hooks;
   }
 
@@ -110,11 +115,16 @@ export class FormsService {
   ): Promise<FormDefinition> {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
-    return this.#repository.getPublished(
+    const [form, audience] = await Promise.all([
+      this.#repository.getPublished(
       tenant,
       publicRequestContext(tenant, actor),
       formSlug(rawSlug),
-    );
+      ),
+      this.#audience.resolve(tenant, actor),
+    ]);
+    if (!audience.networkMember) throw new FormsForbiddenError();
+    return { ...form, schema: projectFieldSchemaForAudience(form.schema, audience.context) };
   }
 
   async submit(
@@ -139,7 +149,11 @@ export class FormsService {
       submissionKey(rawSubmissionKey),
       input.revision,
       (client) => this.#activation.assertActive(tenant, client),
-      (schema) => this.#values.validate(schema, input.answers),
+      async (schema, client) => {
+        const audience = await this.#audience.resolve(tenant, actor, client);
+        if (!audience.networkMember) throw new FormsForbiddenError();
+        return this.#values.validate(schema, input.answers, audience.context);
+      },
     );
     if (!receipt.replayed) await this.#notifySubmission(tenant, actor, receipt);
     return receipt;

@@ -8,7 +8,7 @@ test('executes module filters in priority order and freezes after boot', async (
     (registry) => {
       registry.addFilter('forms.submission.beforeValidate', (input) => {
         calls.push('late');
-        return { ...input, answers: [...input.answers, { field_key: 'late', value: true }] };
+        return { ...input, answers: [...input.answers, { field_key: 'late', occurrence_path: [], value: true }] };
       }, 20);
       registry.addFilter('forms.submission.beforeValidate', (input) => {
         calls.push('early');
@@ -19,7 +19,7 @@ test('executes module filters in priority order and freezes after boot', async (
 
   const result = await hooks.applyFilters(
     'forms.submission.beforeValidate',
-    { revision: 'A'.repeat(43), answers: [{ field_key: 'email', value: 'member@example.test' }] },
+    { revision: 'A'.repeat(43), answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }] },
     { tenant: {} as never, actor: {} as never, slug: 'example' },
   );
   assert.deepEqual(calls, ['early', 'late']);

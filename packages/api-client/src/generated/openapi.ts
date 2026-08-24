@@ -1682,10 +1682,9 @@ export interface components {
         MarketplaceInstallation: {
             package_key: string;
             version: string;
-            /** @constant */
-            status: "staged";
-            /** @constant */
-            restart_required: true;
+            /** @enum {string} */
+            status: "staged" | "installed";
+            restart_required: boolean;
         };
         MembershipEntitlement: {
             entitlement_key: string;
@@ -2417,6 +2416,7 @@ export interface components {
         };
         FormAnswer: {
             field_key: components["schemas"]["ProfileFieldKey"];
+            occurrence_path: string[];
             value: components["schemas"]["ProfileFieldValue"];
         };
         SubmitForm: {
@@ -3040,12 +3040,14 @@ export interface components {
             phone: string;
             locale: string;
             timezone: string;
+            revision: string;
         };
         UpdateNetworkSettings: {
             network_name: string;
             phone: string;
             locale: string;
             timezone: string;
+            revision: string;
         };
         ChannelConfiguration: {
             channel_id: string;
@@ -4875,6 +4877,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -6730,7 +6733,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Exact approved release staged locally. */
+            /** @description Exact approved release is installed or staged locally. */
             200: {
                 headers: {
                     [name: string]: unknown;

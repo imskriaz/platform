@@ -13,15 +13,32 @@ import {
 const revision = 'a'.repeat(43);
 
 test('creates semantic fixed-command field documents with bounded defaults', () => {
-  const amount = createFieldDefinition({ key: 'amount', label: 'Amount', field_type: 'number' });
+  const amount = createFieldDefinition({
+    key: 'amount',
+    label: 'Amount',
+    field_type: 'number',
+    repeat: { minimum_items: 1, initial_items: 2, maximum_items: 5 },
+  });
   const consent = createFieldDefinition({ key: 'consent', label: 'Consent', field_type: 'toggle' });
-  const child = createFieldGroupDefinition({ key: 'confirmation', label: 'Confirmation', fields: [consent] });
-  const group = createFieldGroupDefinition({ key: 'payment', label: 'Payment', fields: [amount], groups: [child] });
+  const child = createFieldGroupDefinition({
+    key: 'confirmation',
+    label: 'Confirmation',
+    repeat: { minimum_items: 0, initial_items: 1, maximum_items: 3 },
+    fields: [consent],
+  });
+  const group = createFieldGroupDefinition({
+    key: 'payment',
+    label: 'Payment',
+    fields: [amount],
+    groups: [child],
+  });
   const schema = createFieldSchemaDocument({ context_key: 'payment', schema_key: 'create', groups: [group] });
 
   assert.equal(amount.value_kind, 'decimal');
   assert.equal(amount.general.render_type, 'number_input');
   assert.equal(consent.value_kind, 'boolean');
+  assert.deepEqual(amount.repeat, { minimum_items: 1, initial_items: 2, maximum_items: 5 });
+  assert.deepEqual(child.repeat, { minimum_items: 0, initial_items: 1, maximum_items: 3 });
   assert.deepEqual(flattenFieldGroups(schema.groups).map((item) => item.key), ['payment', 'confirmation']);
   assert.deepEqual(flattenFields(schema.groups).map((item) => item.key), ['amount', 'consent']);
 });

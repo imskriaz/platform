@@ -2,6 +2,7 @@ import type {
   FieldGroupDefinition,
   FieldSchemaDefinition,
   FieldValueKind,
+  FieldAudienceContext,
 } from '@alumnicommons/field';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
@@ -57,6 +58,7 @@ export type UpdateFormInput = CreateFormInput & {
 
 export type FormAnswerInput = {
   field_key: string;
+  occurrence_path: string[];
   value: unknown;
 };
 
@@ -68,6 +70,7 @@ export type SubmitFormInput = {
 export type NormalizedFormAnswer = {
   fieldId: string;
   fieldKey: string;
+  occurrencePath: string[];
   valueKind: FieldValueKind;
   valueText: string | null;
   valueInteger: string | null;
@@ -126,7 +129,16 @@ export interface FormsFieldValueValidator {
   validate(
     schema: FieldSchemaDefinition,
     answers: readonly FormAnswerInput[],
+    audience: FieldAudienceContext,
   ): Promise<readonly NormalizedFormAnswer[]>;
+}
+
+export interface FormsAudienceResolver {
+  resolve(
+    tenant: TenantContext,
+    actor: FormsActor,
+    client?: PoolClient,
+  ): Promise<{ context: FieldAudienceContext; networkMember: boolean }>;
 }
 
 export interface FormsActivationGate {
@@ -180,7 +192,10 @@ export interface FormsRepositoryContract {
     submissionKey: string,
     revision: string,
     assertActive: (client: PoolClient) => Promise<void>,
-    prepare: (schema: FieldSchemaDefinition) => Promise<readonly NormalizedFormAnswer[]>,
+    prepare: (
+      schema: FieldSchemaDefinition,
+      client: PoolClient,
+    ) => Promise<readonly NormalizedFormAnswer[]>,
   ): Promise<FormSubmissionReceipt>;
   listSubmissions(
     tenant: TenantContext,

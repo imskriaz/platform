@@ -55,8 +55,38 @@ test('resolves password identity before granting the narrow user write context',
   assert.deepEqual(calls[0]?.values, ['member@example.com', '3']);
   assert.match(calls[1]?.sql ?? '', /set_config\('app\.user_id'/u);
   assert.deepEqual(calls[1]?.values, ['101']);
-  assert.match(calls[2]?.sql ?? '', /FOR UPDATE OF users/u);
+  assert.doesNotMatch(calls[2]?.sql ?? '', /FOR UPDATE OF users/u);
   assert.deepEqual(calls[2]?.values, ['101', '3']);
+});
+
+test('revalidates and locks password state only when completing a successful sign-in', async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const passwordHash = 'scrypt$16384$8$1$AAECAwQFBgcICQoLDA0ODw$ZWTuDY0OIBMSszmD8PALOfnBcGgn1awiHOcymCK_MU4';
+  const responses = [
+    { rows: [] },
+    { rows: [{
+      id: '101', email: 'member@example.com', display_name: 'Member', platform_admin: false,
+      network_role: 'member', network_member: true, password_hash: passwordHash,
+      failed_password_attempts: 0, password_locked_until: null,
+    }] },
+    { rows: [] },
+    { rows: [] },
+    { rows: [] },
+  ];
+  const client = { query: async (sql: string, values: unknown[] = []) => {
+    calls.push({ sql, values });
+    return responses.shift() as QueryResult;
+  } } as unknown as PoolClient;
+
+  const user = await new AuthenticationRepository().completePasswordSignIn(
+    client, tenant, '101', passwordHash, 'a'.repeat(64), 'web', new Date('2030-01-01T00:00:00Z'),
+  );
+
+  assert.equal(user?.id, '101');
+  assert.match(calls[1]?.sql ?? '', /FOR UPDATE OF users/u);
+  assert.match(calls[1]?.sql ?? '', /users\.password_hash = \$3/u);
+  assert.match(calls[1]?.sql ?? '', /password_locked_until IS NULL OR users\.password_locked_until <= NOW/u);
+  assert.ok(calls.some((call) => /INSERT INTO user_session/u.test(call.sql)));
 });
 
 test('does not grant a user write context when the identity is unavailable', async () => {

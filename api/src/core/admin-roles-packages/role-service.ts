@@ -57,7 +57,7 @@ export class AdminRoleService {
     if (current.default && !input.is_default) throw new AdminPolicyDependencyError('The current default role must be replaced before it can be changed.');
     if (current.revision !== normalizedInput.revision) throw new AdminPolicyConflictError();
     const overrides = this.toOverrides(scope, key, normalizedInput.capabilities);
-    await this.repository.replace(scope, key, normalizedInput, overrides, this.mutationSnapshot(key, persisted), context);
+    await this.repository.replace(scope, key, normalizedInput, overrides, this.mutationSnapshot(definition, persisted), context);
     return this.get(context, scope, key);
   }
 
@@ -120,7 +120,7 @@ export class AdminRoleService {
   private toDetail(scope: RoleScope, definition: StoredRoleDefinitionRow, overrides: readonly StoredRoleOverride[], assignments: readonly { roleKey: string; count: number }[]): AdminRole {
     const reserved = definition.roleKey === PROTECTED_ROLE_KEYS.admin;
     const capabilities = this.registry.capabilities(scope.scopeType);
-    const groups = capabilityGroups(this.registry, capabilities, scope, definition.roleKey, overrides, reserved);
+    const groups = capabilityGroups(this.registry, capabilities, scope, definition, overrides, reserved);
     const allowedActionCount = groups.reduce((sum, group) => sum + group.capabilities.reduce((nested: number, capability: { actions: { state: { effective: boolean } }[] }) => nested + capability.actions.filter((action) => action.state.effective).length, 0), 0);
     const assignmentCount = assignments.find((row) => row.roleKey === definition.roleKey)?.count ?? definition.assignmentCount ?? 0;
     const result: AdminRole = {
@@ -137,7 +137,7 @@ export class AdminRoleService {
       capability_count: capabilities.length,
       allowed_action_count: allowedActionCount,
       source: reserved ? 'reserved' : sourceFor(scope, definition, overrides),
-      revision: roleRevision({ definition, scope, overrides: relevantOverrides(this.registry, definition.roleKey, overrides) }),
+      revision: roleRevision({ definition, scope, overrides: relevantOverrides(this.registry, definition, overrides) }),
       selected_scope: scope.scopeType,
       groups,
     };
@@ -167,13 +167,13 @@ export class AdminRoleService {
   }
 
   private mutationSnapshot(
-    key: string,
+    definition: StoredRoleDefinitionRow,
     persisted: Awaited<ReturnType<AdminRoleRepository['read']>>,
   ): RoleMutationSnapshot {
-    const roleKeys = roleLineage(this.registry, key);
+    const roleKeys = roleLineage(this.registry, definition);
     return {
       roleKeys,
-      definitions: persisted.definitions.filter((definition) => definition.roleKey === key),
+      definitions: persisted.definitions.filter((candidate) => candidate.roleKey === definition.roleKey),
       overrides: persisted.overrides.filter((override) => roleKeys.includes(override.roleKey)),
     };
   }
@@ -203,10 +203,10 @@ function visibleDefinitions(registry: RoleCapabilityRegistry, scope: RoleScope, 
 type AdminRoleGroup = AdminRole['groups'][number];
 type AdminRolePermissionState = AdminRoleGroup['capabilities'][number]['actions'][number]['state'];
 
-function capabilityGroups(registry: RoleCapabilityRegistry, capabilities: readonly RoleCapability[], scope: RoleScope, roleKey: string, overrides: readonly StoredRoleOverride[], reserved: boolean): AdminRole['groups'] {
+function capabilityGroups(registry: RoleCapabilityRegistry, capabilities: readonly RoleCapability[], scope: RoleScope, definition: StoredRoleDefinitionRow, overrides: readonly StoredRoleOverride[], reserved: boolean): AdminRole['groups'] {
   const byGroup = new Map<string, AdminRoleGroup>();
   for (const capability of capabilities) {
-    const actions = capability.actions.map((action) => ({ key: action.key, name: action.name, description: action.description ?? '', state: permissionState(registry, scope, roleKey, capability, action.key, overrides, reserved) }));
+    const actions = capability.actions.map((action) => ({ key: action.key, name: action.name, description: action.description ?? '', state: permissionState(registry, scope, definition, capability, action.key, overrides, reserved) }));
     const group = byGroup.get(capability.groupKey) ?? { key: capability.groupKey, name: registry.groups().find((candidate) => candidate.key === capability.groupKey)?.name ?? capability.groupKey, description: registry.groups().find((candidate) => candidate.key === capability.groupKey)?.description ?? '', capabilities: [] };
     group.capabilities.push({ key: capability.key, name: capability.name, description: capability.description, actions });
     byGroup.set(capability.groupKey, group);
@@ -214,10 +214,10 @@ function capabilityGroups(registry: RoleCapabilityRegistry, capabilities: readon
   return [...byGroup.values()];
 }
 
-function permissionState(registry: RoleCapabilityRegistry, scope: RoleScope, roleKey: string, capability: RoleCapability, action: string, overrides: readonly StoredRoleOverride[], reserved: boolean): AdminRolePermissionState {
+function permissionState(registry: RoleCapabilityRegistry, scope: RoleScope, definition: StoredRoleDefinitionRow, capability: RoleCapability, action: string, overrides: readonly StoredRoleOverride[], reserved: boolean): AdminRolePermissionState {
   if (reserved) return { effective: true, exact_state: 'inherit', source: 'reserved', inherited_effective: true, inherited_source: 'reserved' };
-  const lineage = roleLineage(registry, roleKey);
-  const role = lineage[0] ?? roleKey;
+  const lineage = roleLineage(registry, definition);
+  const role = lineage[0] ?? definition.roleKey;
   const own = directPermission(registry, scope, role, capability, action, overrides);
   const inherited = lineage.slice(1).map((candidate) => directPermission(registry, scope, candidate, capability, action, overrides)).find((value) => value.effective);
   return { effective: own.effective || Boolean(inherited?.effective), exact_state: own.exact_state, source: own.source, inherited_effective: Boolean(inherited?.effective), inherited_source: inherited?.source === 'network' ? 'network' : inherited?.source === 'platform' ? 'platform' : 'core' };
@@ -237,13 +237,21 @@ function directPermission(registry: RoleCapabilityRegistry, scope: RoleScope, ro
   return { effective, exact_state, source };
 }
 
-function roleLineage(registry: RoleCapabilityRegistry, roleKey: string): string[] {
-  if (roleKey.startsWith('custom.')) return [roleKey, PROTECTED_ROLE_KEYS.user, PROTECTED_ROLE_KEYS.guest];
-  return [roleKey, ...registry.roleLineage(roleKey).filter((key) => key !== roleKey)];
+function roleLineage(registry: RoleCapabilityRegistry, definition: Pick<StoredRoleDefinitionRow, 'roleKey' | 'baseRoleKey'>): string[] {
+  if (!definition.roleKey.startsWith('custom.')) {
+    return [definition.roleKey, ...registry.roleLineage(definition.roleKey).filter((key) => key !== definition.roleKey)];
+  }
+  if (definition.baseRoleKey === PROTECTED_ROLE_KEYS.user) {
+    return [definition.roleKey, PROTECTED_ROLE_KEYS.user, PROTECTED_ROLE_KEYS.guest];
+  }
+  if (definition.baseRoleKey === PROTECTED_ROLE_KEYS.guest) {
+    return [definition.roleKey, PROTECTED_ROLE_KEYS.guest];
+  }
+  return [definition.roleKey];
 }
 
-function relevantOverrides(registry: RoleCapabilityRegistry, roleKey: string, overrides: readonly StoredRoleOverride[]): StoredRoleOverride[] {
-  const lineage = new Set(roleLineage(registry, roleKey));
+function relevantOverrides(registry: RoleCapabilityRegistry, definition: Pick<StoredRoleDefinitionRow, 'roleKey' | 'baseRoleKey'>, overrides: readonly StoredRoleOverride[]): StoredRoleOverride[] {
+  const lineage = new Set(roleLineage(registry, definition));
   return overrides.filter((override) => lineage.has(override.roleKey));
 }
 

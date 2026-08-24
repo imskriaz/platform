@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaDefinition } from '@alumnicommons/field';
+import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@alumnicommons/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormsForbiddenError } from './errors.ts';
 import { FormsService } from './service.ts';
@@ -52,6 +52,8 @@ function service(
     assertSupported?: (schema: FieldSchemaDefinition) => Promise<void>;
     hook?: () => Promise<void>;
     filter?: (input: import('./types.ts').SubmitFormInput) => import('./types.ts').SubmitFormInput | Promise<import('./types.ts').SubmitFormInput>;
+    audience?: { context: FieldAudienceContext; networkMember: boolean };
+    validate?: (audience: FieldAudienceContext) => Promise<readonly NormalizedFormAnswer[]>;
   } = {},
 ) {
   const actions: string[] = [];
@@ -64,7 +66,13 @@ function service(
     } },
     {
       assertSupported: options.assertSupported ?? (async () => undefined),
-      validate: async () => [normalizedAnswer()],
+      validate: async (_schema, _answers, audience) => options.validate?.(audience) ?? [normalizedAnswer()],
+    },
+    {
+      resolve: async () => options.audience ?? ({
+        context: { roles: ['user'], member_types: ['alumni'], user_memberships: ['standard'] },
+        networkMember: true,
+      }),
     },
     createFormsHooks([
       (hooks) => {
@@ -133,7 +141,56 @@ test('requires an authenticated Network member for published reads and submissio
   );
   await assert.rejects(
     instance.submit(tenant, { ...actor, networkMember: false }, 'example',
-      '550e8400-e29b-41d4-a716-446655440000', { revision: form.revision, answers: [{ field_key: 'email', value: 'a@b.test' }] }),
+      '550e8400-e29b-41d4-a716-446655440000', { revision: form.revision, answers: [{ field_key: 'email', occurrence_path: [], value: 'a@b.test' }] }),
+    FormsForbiddenError,
+  );
+});
+
+test('projects matching hidden fields out of the published schema', async () => {
+  const audienceSchema: FieldSchemaDefinition = {
+    ...schema,
+    groups: [{
+      key: 'main', label: 'Main', description: '', sort_order: 0, groups: [],
+      fields: [createFieldDefinition({
+        key: 'private_note', label: 'Private note',
+        visibility: [{ audience: 'role', values: ['user'], access: 'hidden' }],
+      })],
+    }],
+  };
+  const { instance } = service(repository({
+    getPublished: async () => ({ ...form, schema: audienceSchema }),
+  }));
+  const published = await instance.getPublished(tenant, actor, 'example');
+  assert.deepEqual(published.schema.groups[0]?.fields, []);
+  assert.equal(audienceSchema.groups[0]?.fields.length, 1);
+});
+
+test('uses transaction-resolved audience facts and rejects membership loss before validation', async () => {
+  let validatedAudience: FieldAudienceContext | undefined;
+  const submittingRepository = repository({
+    submit: async (_tenant, _context, _slug, key, _revision, _assertActive, prepare) => {
+      await prepare(schema, {} as never);
+      return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false };
+    },
+  });
+  const active = service(submittingRepository, {
+    validate: async (audience) => {
+      validatedAudience = audience;
+      return [normalizedAnswer()];
+    },
+  }).instance;
+  await active.submit(tenant, actor, 'example', '550e8400-e29b-41d4-a716-446655440000', {
+    revision: form.revision, answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
+  });
+  assert.deepEqual(validatedAudience?.member_types, ['alumni']);
+
+  const revoked = service(submittingRepository, {
+    audience: { context: { roles: [], member_types: [], user_memberships: [] }, networkMember: false },
+  }).instance;
+  await assert.rejects(
+    revoked.submit(tenant, actor, 'example', '550e8400-e29b-41d4-a716-446655440000', {
+      revision: form.revision, answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
+    }),
     FormsForbiddenError,
   );
 });
@@ -147,13 +204,13 @@ test('passes the idempotency header separately and emits one post-commit hook', 
       receivedKey = key;
       receivedRevision = revision;
       await assertActive({} as never);
-      assert.equal((await prepare(schema)).length, 1);
+      assert.equal((await prepare(schema, {} as never)).length, 1);
       return { form_id: '7', submission_key: key, submitted_at: '2026-08-22T00:00:00.000Z', replayed: false };
     },
   }), { hook: async () => { hookCount += 1; } });
   await instance.submit(tenant, actor, 'example', '550E8400-E29B-41D4-A716-446655440000', {
     revision: form.revision,
-    answers: [{ field_key: 'email', value: 'member@example.test' }],
+    answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
   });
   assert.equal(receivedKey, '550e8400-e29b-41d4-a716-446655440000');
   assert.equal(receivedRevision, form.revision);
@@ -168,7 +225,7 @@ test('contains hook failure after the immutable submission is stored', async () 
     const receipt = await instance.submit(tenant, actor, 'example',
       '550e8400-e29b-41d4-a716-446655440000', {
         revision: form.revision,
-        answers: [{ field_key: 'email', value: 'member@example.test' }],
+        answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
       });
     assert.equal(receipt.form_id, '7');
   } finally {
@@ -183,7 +240,7 @@ test('fails closed when capability authorization is denied', async () => {
 
 function normalizedAnswer(): NormalizedFormAnswer {
   return {
-    fieldId: '11', fieldKey: 'email', valueKind: 'text', valueText: 'member@example.test',
+    fieldId: '11', fieldKey: 'email', occurrencePath: [], valueKind: 'text', valueText: 'member@example.test',
     valueInteger: null, valueDecimal: null, valueBoolean: null,
     valueTimestamp: null, valueJson: null,
   };

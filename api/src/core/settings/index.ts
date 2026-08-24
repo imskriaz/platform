@@ -1,4 +1,5 @@
 export { adminEnvironment, type AdminEnvironmentInput } from './environment.ts';
+export { NetworkSettingsRevisionConflictError } from './errors.ts';
 export { SettingsRepository } from './repository.ts';
 export { SettingsService } from './service.ts';
 export type {

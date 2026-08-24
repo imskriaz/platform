@@ -8,6 +8,7 @@ const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const POSITIVE_ID_PATTERN = /^[1-9][0-9]{0,18}$/u;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const OCCURRENCE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 export function createFormInput(value: unknown): CreateFormInput {
   assertPayloadSize(value);
@@ -52,11 +53,18 @@ export function submitFormInput(value: unknown): SubmitFormInput {
   const seen = new Set<string>();
   const answers = input.answers.map((raw) => {
     const answer = object(raw);
-    exactKeys(answer, ['field_key', 'value']);
+    exactKeys(answer, ['field_key', 'occurrence_path', 'value']);
     const fieldKey = boundedString(answer.field_key, 100, 1);
-    if (!/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(fieldKey) || seen.has(fieldKey)) invalid();
-    seen.add(fieldKey);
-    return { field_key: fieldKey, value: answer.value };
+    if (!/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(fieldKey)) invalid();
+    if (!Array.isArray(answer.occurrence_path) || answer.occurrence_path.length > 4) invalid();
+    const occurrencePath = answer.occurrence_path.map((part) => {
+      if (typeof part !== 'string' || !OCCURRENCE_UUID_PATTERN.test(part)) invalid();
+      return part;
+    });
+    const identity = `${fieldKey}\u0000${occurrencePath.join('/')}`;
+    if (seen.has(identity)) invalid();
+    seen.add(identity);
+    return { field_key: fieldKey, occurrence_path: occurrencePath, value: answer.value };
   });
   return { revision, answers };
 }

@@ -60,15 +60,15 @@ export function OtpCodeInput({ value, disabled = false, autoFocus = false, error
 
   return (
     <fieldset aria-describedby={errorMessageId} aria-invalid={Boolean(errorMessageId)}>
-      <legend className="mb-3 text-sm font-semibold text-slate-800">Six-digit code</legend>
-      <div className="grid grid-cols-6 gap-2 sm:gap-3">
+      <legend className="sr-only">Six-digit verification code</legend>
+      <div className="grid grid-cols-6 gap-2">
         {digits.map((digit, index) => (
           <input
             key={index}
             ref={(element) => { inputs.current[index] = element; }}
             aria-label={`Digit ${index + 1} of ${CODE_LENGTH}`}
             autoComplete={index === 0 && !value ? 'one-time-code' : 'off'}
-            className="h-12 min-w-0 rounded-lg border border-slate-300 bg-white text-center text-xl font-semibold text-slate-950 caret-[var(--teal-600)] transition-colors focus:border-[var(--teal-600)] focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60 sm:h-14"
+            className="h-12 min-w-0 rounded-md border border-slate-300 bg-white text-center text-xl font-semibold text-slate-950 caret-[var(--teal-600)] transition-colors focus:border-[var(--teal-600)] focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60"
             disabled={disabled}
             inputMode="numeric"
             maxLength={1}

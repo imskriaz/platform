@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import {
-  FileMarketplaceArtifactStore,
   MAX_MARKETPLACE_ARTIFACT_BYTES,
   type MarketplaceArtifactStore,
   type MarketplaceInstallCandidate,
@@ -8,11 +7,13 @@ import {
 import type { MarketplacePage } from '@alumnicommons/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { ManagedMarketplaceArtifactStore } from './artifacts.ts';
 
 const PACKAGE_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const RELEASE_ID = /^[1-9][0-9]{0,38}$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
 const MAX_MARKETPLACE_JSON_BYTES = 1024 * 1024;
+const MAX_CONCURRENT_INSTALLATIONS = 2;
 
 export type MarketplaceSearchQuery = {
   type?: 'module' | 'theme';
@@ -24,8 +25,8 @@ export type MarketplaceSearchQuery = {
 export type MarketplaceInstallation = {
   package_key: string;
   version: string;
-  status: 'staged';
-  restart_required: true;
+  status: 'staged' | 'installed';
+  restart_required: boolean;
 };
 
 type InstallationTransactionRunner = <T>(
@@ -33,15 +34,30 @@ type InstallationTransactionRunner = <T>(
   operation: (client: PoolClient) => Promise<T>,
 ) => Promise<T>;
 
+type InstallationRow = {
+  id: string;
+  package_key: string;
+  package_type: 'module' | 'theme';
+  marketplace_release_id: string;
+  version: string;
+  artifact_object_key: string;
+  artifact_sha256: string;
+  manifest: MarketplaceInstallCandidate['manifest'];
+  status: 'staged' | 'installed' | 'quarantined';
+  revision: string;
+};
+
 export class MarketplaceClientService {
   readonly #baseURL: URL;
   readonly #artifacts: MarketplaceArtifactStore;
   readonly #fetch: typeof fetch;
   readonly #runTransaction: InstallationTransactionRunner;
+  readonly #packageInstalls = new Map<string, { releaseId: string; promise: Promise<MarketplaceInstallation> }>();
+  #activeInstallations = 0;
 
   constructor(
     environment: NodeJS.ProcessEnv = process.env,
-    artifacts: MarketplaceArtifactStore = new FileMarketplaceArtifactStore(),
+    artifacts: MarketplaceArtifactStore = new ManagedMarketplaceArtifactStore(),
     fetchImplementation: typeof fetch = fetch,
     runTransaction: InstallationTransactionRunner = withTransaction,
   ) {
@@ -62,11 +78,30 @@ export class MarketplaceClientService {
 
   async install(userId: string, slug: string, releaseId: string): Promise<MarketplaceInstallation> {
     if (!PACKAGE_KEY.test(slug) || !RELEASE_ID.test(releaseId)) throw new MarketplaceClientInputError();
+    const existing = this.#packageInstalls.get(slug);
+    if (existing) {
+      if (existing.releaseId === releaseId) return existing.promise;
+      throw new MarketplaceInstallBusyError();
+    }
+    if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError();
+    this.#activeInstallations += 1;
+    const promise = this.#install(userId, slug, releaseId);
+    this.#packageInstalls.set(slug, { releaseId, promise });
+    try {
+      return await promise;
+    } finally {
+      this.#packageInstalls.delete(slug);
+      this.#activeInstallations -= 1;
+    }
+  }
+
+  async #install(userId: string, slug: string, releaseId: string): Promise<MarketplaceInstallation> {
     const releaseURL = new URL(
       `/api/v1/marketplace/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`,
       this.#baseURL,
     );
     const release = approvedRelease(await this.#json<unknown>(releaseURL, 5_000), releaseId);
+    const expected = await this.#installationSnapshot(userId, release.package_key);
     const downloadURL = new URL(`${releaseURL.pathname}/download`, this.#baseURL);
     const content = await this.#download(downloadURL);
     const checksum = createHash('sha256').update(content).digest('hex');
@@ -76,41 +111,76 @@ export class MarketplaceClientService {
     const candidate: MarketplaceInstallCandidate = { ...release, artifact_object_key: stored.object_key };
     try {
       await this.#artifacts.prepareInstallation(candidate);
-      await this.#runTransaction({ userId, platformAdmin: true }, async (client) => {
-        await client.query(`
-          INSERT INTO package_installations (
-            package_key, package_type, marketplace_release_id, version,
-            artifact_object_key, artifact_sha256, manifest, status,
-            restart_required, installed_by_user_id
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB, 'staged', TRUE, $8::BIGINT)
-          ON CONFLICT (package_key) DO UPDATE
-          SET package_type = EXCLUDED.package_type,
-              marketplace_release_id = EXCLUDED.marketplace_release_id,
-              version = EXCLUDED.version,
-              artifact_object_key = EXCLUDED.artifact_object_key,
-              artifact_sha256 = EXCLUDED.artifact_sha256,
-              manifest = EXCLUDED.manifest,
-              status = 'staged', restart_required = TRUE,
-              installed_by_user_id = EXCLUDED.installed_by_user_id,
-              installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL
-        `, [
-          release.package_key,
-          release.package_type,
-          release.release_id,
-          release.version,
-          stored.object_key,
-          stored.sha256,
-          JSON.stringify(release.manifest),
-          userId,
-        ]);
-      });
+      const state = await this.#stageInstallation(userId, candidate, expected);
+      return {
+        package_key: release.package_key,
+        version: release.version,
+        status: state.status,
+        restart_required: state.status === 'staged',
+      };
     } catch (error) {
-      // The same content-addressed object can back another installed release.
-      // Keep it for reference-aware maintenance instead of deleting shared
-      // bytes on an ambiguous install failure.
+      // Failed and replaced content-addressed artifacts remain available for a
+      // grace period. Startup maintenance removes only aged unreferenced data,
+      // avoiding races with another request preparing the same release.
       throw error;
     }
-    return { package_key: release.package_key, version: release.version, status: 'staged', restart_required: true };
+  }
+
+  #installationSnapshot(userId: string, packageKey: string): Promise<InstallationRow | undefined> {
+    return this.#runTransaction({ userId, platformAdmin: true }, async (client) => {
+      const result = await client.query<InstallationRow>(`${installationSelect}
+        WHERE installation.package_key = $1
+      `, [packageKey]);
+      return result.rows[0];
+    });
+  }
+
+  #stageInstallation(
+    userId: string,
+    candidate: MarketplaceInstallCandidate,
+    expected: InstallationRow | undefined,
+  ): Promise<{ status: 'staged' | 'installed' }> {
+    return this.#runTransaction({ userId, platformAdmin: true }, async (client) => {
+      await packageInstallationLock(client, candidate.package_key);
+      const currentResult = await client.query<InstallationRow>(`${installationSelect}
+        WHERE installation.package_key = $1
+        FOR UPDATE
+      `, [candidate.package_key]);
+      const current = currentResult.rows[0];
+      if (current && current.status !== 'quarantined' && sameRelease(current, candidate)) {
+        return { status: current.status };
+      }
+      if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError();
+
+      if (current) {
+        const updated = await client.query(`
+          UPDATE package_installations
+          SET package_type = $2,
+              marketplace_release_id = $3,
+              version = $4,
+              artifact_object_key = $5,
+              artifact_sha256 = $6,
+              manifest = $7::JSONB,
+              status = 'staged', restart_required = TRUE,
+              installed_by_user_id = $8::BIGINT,
+              installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL
+          WHERE package_key = $1 AND revision = $9::BIGINT
+        `, installationValues(candidate, userId, current.revision));
+        if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError();
+        return { status: 'staged' };
+      }
+
+      const inserted = await client.query(`
+        INSERT INTO package_installations (
+          package_key, package_type, marketplace_release_id, version,
+          artifact_object_key, artifact_sha256, manifest, status,
+          restart_required, installed_by_user_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB, 'staged', TRUE, $8::BIGINT)
+        ON CONFLICT (package_key) DO NOTHING
+      `, installationValues(candidate, userId));
+      if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError();
+      return { status: 'staged' };
+    });
   }
 
   async #json<T>(url: URL, timeout: number): Promise<T> {
@@ -154,7 +224,9 @@ export class MarketplaceClientService {
 
 export class MarketplaceClientInputError extends Error {}
 export class MarketplaceClientUnavailableError extends Error {}
+export class MarketplaceInstallBusyError extends MarketplaceClientUnavailableError {}
 export class MarketplaceClientIntegrityError extends Error {}
+export class MarketplaceInstallationConflictError extends MarketplaceClientIntegrityError {}
 
 async function boundedBody(
   response: Response,
@@ -228,4 +300,46 @@ function approvedRelease(value: unknown, expectedReleaseId: string): Marketplace
 
 export function createMarketplaceClientService(): MarketplaceClientService {
   return new MarketplaceClientService();
+}
+
+const installationSelect = `
+  SELECT installation.id::TEXT, installation.package_key, installation.package_type,
+         installation.marketplace_release_id, installation.version,
+         installation.artifact_object_key, installation.artifact_sha256,
+         installation.manifest, installation.status, installation.revision::TEXT
+  FROM package_installations AS installation`;
+
+function installationValues(
+  candidate: MarketplaceInstallCandidate,
+  userId: string,
+  revision?: string,
+): unknown[] {
+  return [
+    candidate.package_key,
+    candidate.package_type,
+    candidate.release_id,
+    candidate.version,
+    candidate.artifact_object_key,
+    candidate.artifact_sha256,
+    JSON.stringify(candidate.manifest),
+    userId,
+    ...(revision ? [revision] : []),
+  ];
+}
+
+function sameRelease(row: InstallationRow, candidate: MarketplaceInstallCandidate): boolean {
+  return row.marketplace_release_id === candidate.release_id
+    && row.package_type === candidate.package_type
+    && row.version === candidate.version
+    && row.artifact_object_key === candidate.artifact_object_key
+    && row.artifact_sha256 === candidate.artifact_sha256;
+}
+
+function sameSnapshot(current: InstallationRow | undefined, expected: InstallationRow | undefined): boolean {
+  if (!current || !expected) return current === expected;
+  return current.id === expected.id && current.revision === expected.revision;
+}
+
+function packageInstallationLock(client: PoolClient, packageKey: string): Promise<unknown> {
+  return client.query(`SELECT pg_advisory_xact_lock(hashtextextended('package-installation:' || $1, 0))`, [packageKey]);
 }

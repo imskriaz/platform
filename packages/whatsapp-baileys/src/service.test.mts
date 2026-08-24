@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
 import { WhatsAppBaileysAdminService } from './service.ts';
-import { WhatsAppBaileysUnavailableError } from './errors.ts';
+import { WhatsAppBaileysStateUnavailableError, WhatsAppBaileysUnavailableError } from './errors.ts';
 import type {
   AuthenticationCreds,
   WhatsAppBaileysAdapter,
@@ -13,6 +13,12 @@ import type {
 } from './types.ts';
 
 const scope = { networkId: '3', platformAdmin: false, networkAdmin: true };
+const environment = {
+  NOTIFICATION_CREDENTIAL_KEYS: JSON.stringify({
+    current: Buffer.alloc(32, 7).toString('base64url'),
+  }),
+  NOTIFICATION_CREDENTIAL_CURRENT_KEY: 'current',
+};
 const channel = {
   id: '8', networkId: '3', channelKey: 'core.whatsapp', type: 'whatsapp' as const,
   driverKey: 'whatsapp-baileys.web', revision: '2',
@@ -68,16 +74,25 @@ function fixture(scenario: FakeSocket['scenario']) {
   let releases = 0;
   let clears = 0;
   let markConnectedCalls = 0;
+  let pairingAttemptCiphertext: string | undefined;
   const repository = {
     status: async () => ({
       channel, source: 'network', sourceNetworkId: '3', revision: connected ? '3' : '2',
       available: true, connected,
+      ...(pairingAttemptCiphertext === undefined ? {} : { pairingAttemptCiphertext }),
     }),
     preparePairing: async () => channel,
-    markConnected: async () => { markConnectedCalls += 1; connected = true; return '3'; },
-    disconnect: async () => { connected = false; return '4'; },
-    releaseLease: async () => { releases += 1; },
-    clearAuthState: async () => { clears += 1; connected = false; },
+    savePairingAttempt: async (_channel: unknown, _owner: string, ciphertext: string) => {
+      pairingAttemptCiphertext = ciphertext;
+    },
+    markConnected: async () => {
+      markConnectedCalls += 1; connected = true; pairingAttemptCiphertext = undefined; return '3';
+    },
+    disconnect: async () => { connected = false; pairingAttemptCiphertext = undefined; return '4'; },
+    releaseLease: async () => { releases += 1; pairingAttemptCiphertext = undefined; },
+    clearAuthState: async () => {
+      clears += 1; connected = false; pairingAttemptCiphertext = undefined;
+    },
   } as unknown as WhatsAppBaileysStateRepositoryContract;
   const adapter = { connect: () => socket } as unknown as WhatsAppBaileysAdapter;
   const auth = {
@@ -92,18 +107,18 @@ function fixture(scenario: FakeSocket['scenario']) {
     repository,
     auth,
     state: () => ({ connected, releases, clears, markConnectedCalls }),
-    service: (lifetimeMs = 100, artifactWaitMs = 20) => new WhatsAppBaileysAdminService(
+    service: (lifetimeMs = 1_000, artifactWaitMs = 20) => new WhatsAppBaileysAdminService(
       repository,
       adapter,
       new WhatsAppBaileysSocketCoordinator(1, 20),
-      {},
+      environment,
       async () => auth,
       { lifetimeMs, artifactWaitMs },
     ),
   };
 }
 
-test('returns a bounded memory-only pairing code and sends canonical phone digits to Baileys', async () => {
+test('returns a bounded encrypted pairing code and sends canonical phone digits to Baileys', async () => {
   const testRuntime = fixture('code');
   const service = testRuntime.service();
   const status = await service.startPairing(scope, {
@@ -113,9 +128,31 @@ test('returns a bounded memory-only pairing code and sends canonical phone digit
   assert.equal(status.pairingCode, '1234-5678');
   assert.ok((status.pairingCode?.length ?? 99) <= 16);
   assert.equal(testRuntime.socket.pairingDigits, '8801700000000');
+  const distributed = await testRuntime.service().status(scope);
+  assert.equal(distributed.state, 'awaiting_pairing');
+  assert.equal(distributed.pairingCode, '1234-5678');
   await service.disconnect(scope, { revision: '2' });
   assert.equal(testRuntime.socket.logoutCalls, 1);
   assert.equal(testRuntime.socket.closed, 1);
+});
+
+test('shares QR rotations across instances through an encrypted lease-fenced snapshot', async () => {
+  const testRuntime = fixture('qr');
+  const firstInstance = testRuntime.service(100, 20);
+  const first = await firstInstance.startPairing(scope, { method: 'qr', revision: '1' });
+  assert.equal(first.qrCode, 'bounded-qr-payload');
+
+  const secondInstance = testRuntime.service(100, 20);
+  const distributed = await secondInstance.status(scope);
+  assert.equal(distributed.state, 'awaiting_scan');
+  assert.equal(distributed.qrCode, 'bounded-qr-payload');
+  const stored = await testRuntime.repository.status(scope);
+  assert.doesNotMatch(stored.pairingAttemptCiphertext ?? '', /bounded-qr-payload/u);
+
+  testRuntime.socket.connection?.({ qr: 'rotated-qr-payload' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await secondInstance.status(scope)).qrCode, 'rotated-qr-payload');
+  await firstInstance.disconnect(scope, { revision: '2' });
 });
 
 test('returns QR scan state then closes the socket and releases its lease on expiry', async () => {
@@ -147,6 +184,47 @@ test('serializes duplicate open events so a linked session is enabled exactly on
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(testRuntime.state().markConnectedCalls, 1);
   assert.equal((await service.status(scope)).state, 'connected');
+});
+
+test('status is read-only when durable credentials cannot be opened', async () => {
+  let clears = 0;
+  const repository = {
+    status: async () => ({
+      channel, source: 'network', sourceNetworkId: '3', revision: '2',
+      available: true, connected: true,
+    }),
+    clearAuthState: async () => { clears += 1; },
+  } as unknown as WhatsAppBaileysStateRepositoryContract;
+  const service = new WhatsAppBaileysAdminService(
+    repository,
+    {} as WhatsAppBaileysAdapter,
+    new WhatsAppBaileysSocketCoordinator(),
+    {},
+    async () => { throw new WhatsAppBaileysStateUnavailableError(); },
+  );
+
+  await assert.rejects(service.status(scope), WhatsAppBaileysStateUnavailableError);
+  assert.equal(clears, 0);
+});
+
+test('status fails closed without deleting a pairing attempt that cannot be decrypted', async () => {
+  let clears = 0;
+  const repository = {
+    status: async () => ({
+      channel, source: 'network', sourceNetworkId: '3', revision: '2',
+      available: true, connected: false, pairingAttemptCiphertext: 'damaged',
+    }),
+    clearAuthState: async () => { clears += 1; },
+  } as unknown as WhatsAppBaileysStateRepositoryContract;
+  const service = new WhatsAppBaileysAdminService(
+    repository,
+    {} as WhatsAppBaileysAdapter,
+    new WhatsAppBaileysSocketCoordinator(),
+    environment,
+  );
+
+  await assert.rejects(service.status(scope), WhatsAppBaileysStateUnavailableError);
+  assert.equal(clears, 0);
 });
 
 test('cancels and cleans a silent pairing attempt when artifact wait expires', async () => {

@@ -85,15 +85,25 @@ export function normalizeNotification(
     ...(expiresAt === undefined ? {} : { expiresAt }),
     idempotencyKey: input.idempotencyKey,
   };
-  const hashInput = JSON.stringify({ ...immutableRequest, body: input.body });
-  return {
+  const notification = {
     ...immutableRequest,
     deliveryBody: input.body,
     deliveryMode,
-    requestHash: sensitive
-      ? createHmac('sha256', sensitiveHashKey!).update(hashInput).digest('hex')
-      : createHash('sha256').update(hashInput).digest('hex'),
   };
+  return { ...notification, requestHash: notificationRequestHash(notification, sensitiveHashKey) };
+}
+
+export function bindNotificationRecipientUser(
+  notification: Omit<NormalizedNotification, 'recipientUserId' | 'requestHash'>,
+  recipientUserId: string,
+  sensitiveHashKey?: Uint8Array,
+): NormalizedNotification {
+  const normalizedUserId = recipientUserId.trim();
+  if (!POSITIVE_ID_PATTERN.test(normalizedUserId)) {
+    throw new InvalidNotificationError('The notification user is invalid.');
+  }
+  const bound = { ...notification, recipientUserId: normalizedUserId };
+  return { ...bound, requestHash: notificationRequestHash(bound, sensitiveHashKey) };
 }
 
 export function validNotificationTransport(value: string): boolean {
@@ -111,6 +121,33 @@ function normalizeExpiry(value: Date | undefined): string | undefined {
     throw new InvalidNotificationError('The notification expiry is invalid.');
   }
   return value.toISOString();
+}
+
+function notificationRequestHash(
+  notification: Omit<NormalizedNotification, 'requestHash'>,
+  sensitiveHashKey?: Uint8Array,
+): string {
+  if (notification.sensitive && (!sensitiveHashKey || sensitiveHashKey.byteLength < 32)) {
+    throw new InvalidNotificationError('Sensitive notification hashing is unavailable.');
+  }
+  const hashInput = JSON.stringify({
+    type: notification.type,
+    recipient: notification.recipient,
+    ...(notification.recipientUserId === undefined ? {} : { recipientUserId: notification.recipientUserId }),
+    notificationType: notification.notificationType,
+    subject: notification.subject,
+    body: notification.deliveryBody,
+    ...(notification.actionPath === undefined ? {} : { actionPath: notification.actionPath }),
+    visibility: notification.visibility,
+    sensitive: notification.sensitive,
+    deliveryMode: notification.deliveryMode,
+    supersedePending: notification.supersedePending,
+    ...(notification.expiresAt === undefined ? {} : { expiresAt: notification.expiresAt }),
+    idempotencyKey: notification.idempotencyKey,
+  });
+  return notification.sensitive
+    ? createHmac('sha256', sensitiveHashKey!).update(hashInput).digest('hex')
+    : createHash('sha256').update(hashInput).digest('hex');
 }
 
 function normalizeMailAddress(value: string): string {

@@ -14,6 +14,7 @@ import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
 import {
   WhatsAppBaileysPairingConflictError,
   WhatsAppBaileysStateUnavailableError,
+  WhatsAppBaileysUnlinkedError,
 } from './errors.ts';
 import {
   WHATSAPP_BAILEYS_DRIVER_KEY,
@@ -24,11 +25,11 @@ import {
 } from './types.ts';
 
 export const WHATSAPP_BAILEYS_DELIVERY_BOUNDS = Object.freeze({
-  leaseMs: 90_000,
-  openTimeoutMs: 15_000,
-  sendTimeoutMs: 20_000,
+  leaseMs: 65_000,
+  openTimeoutMs: 10_000,
+  sendTimeoutMs: 15_000,
   closeTimeoutMs: 5_000,
-  databaseMarginMs: 30_000,
+  databaseMarginMs: 15_000,
 });
 
 type AuthStoreFactory = (
@@ -89,7 +90,7 @@ export class WhatsAppBaileysNotificationDriver implements NotificationChannelDri
       try {
         const store = await this.#authStore(channelRef, leaseOwner);
         context.signal.throwIfAborted();
-        if (!store.state.creds.registered) throw new WhatsAppBaileysStateUnavailableError();
+        if (!store.state.creds.registered) throw new WhatsAppBaileysUnlinkedError();
         socket = await this.#adapter.connect(store.state);
         const removeCredentials = socket.onCredentialsUpdate((update) => {
           void store.updateCredentials(update).catch(() => undefined);
@@ -100,23 +101,35 @@ export class WhatsAppBaileysNotificationDriver implements NotificationChannelDri
           }
         });
         try {
-          await socket.waitUntilOpen(WHATSAPP_BAILEYS_DELIVERY_BOUNDS.openTimeoutMs);
+          await withinDriverBudget(
+            socket.waitUntilOpen(WHATSAPP_BAILEYS_DELIVERY_BOUNDS.openTimeoutMs),
+            context,
+            WHATSAPP_BAILEYS_DELIVERY_BOUNDS.openTimeoutMs,
+          );
           context.signal.throwIfAborted();
           const id = deterministicMessageId(message.idempotencyKey);
-          const providerMessageId = await withTimeout(
+          const providerMessageId = await withinDriverBudget(
             socket.sendText(jid, message.body, id),
+            context,
             WHATSAPP_BAILEYS_DELIVERY_BOUNDS.sendTimeoutMs,
           );
-          await store.flush();
+          await withinDriverBudget(
+            store.flush(),
+            context,
+            WHATSAPP_BAILEYS_DELIVERY_BOUNDS.databaseMarginMs,
+          );
           return { providerMessageId: providerMessageId ?? id };
         } finally {
           removeConnection();
           removeCredentials();
         }
       } catch (error) {
-        if (permanentDisconnect || error instanceof WhatsAppBaileysStateUnavailableError) {
+        if (permanentDisconnect || error instanceof WhatsAppBaileysUnlinkedError) {
           await this.#repository.clearAuthState(channelRef, leaseOwner).catch(() => undefined);
           throw new NotificationSendFailedError('The WhatsApp Web device must be linked again.', false);
+        }
+        if (error instanceof WhatsAppBaileysStateUnavailableError) {
+          throw new NotificationSendFailedError('WhatsApp Web credentials are temporarily unavailable.', true);
         }
         if (isSendFailure(error)) throw error;
         if (error instanceof WhatsAppBaileysPairingConflictError) {
@@ -160,6 +173,29 @@ function withTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
     timeout.unref();
   });
   return Promise.race([operation, expired]).finally(() => {
+    if (timeout) clearTimeout(timeout);
+  });
+}
+
+function withinDriverBudget<T>(
+  operation: Promise<T>,
+  context: DriverSendContext,
+  maximumMs: number,
+): Promise<T> {
+  context.signal.throwIfAborted();
+  const remainingMs = Math.max(1, context.deadlineAt - Date.now());
+  const timeoutMs = Math.min(maximumMs, remainingMs);
+  let timeout: NodeJS.Timeout | undefined;
+  let removeAbort: () => void = () => undefined;
+  const interrupted = new Promise<never>((_resolve, reject) => {
+    const abort = () => reject(context.signal.reason ?? new Error('WhatsApp Web delivery was cancelled.'));
+    context.signal.addEventListener('abort', abort, { once: true });
+    removeAbort = () => context.signal.removeEventListener('abort', abort);
+    timeout = setTimeout(() => reject(new Error('WhatsApp Web operation timed out.')), timeoutMs);
+    timeout.unref();
+  });
+  return Promise.race([operation, interrupted]).finally(() => {
+    removeAbort();
     if (timeout) clearTimeout(timeout);
   });
 }

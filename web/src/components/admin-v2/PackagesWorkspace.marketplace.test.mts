@@ -14,7 +14,7 @@ test('Marketplace clearly identifies independently published community packages'
 });
 
 test('Marketplace uses one accessible dialog state machine and handles failed installs', () => {
-  const marketplaceDialog = source.slice(source.indexOf('function PackageMarketplaceDialog'), source.indexOf('function PackageRow'));
+  const marketplaceDialog = source.slice(source.indexOf('function PackageMarketplaceDialog'), source.indexOf('function PackageActions'));
 
   assert.equal(marketplaceDialog.match(/<Dialog\b/gu)?.length, 1);
   assert.match(marketplaceDialog, /step: 'browse'/u);

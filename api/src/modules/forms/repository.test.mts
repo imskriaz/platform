@@ -25,7 +25,7 @@ const formRow = {
   submission_count: '0', schema_updated_at: timestamp, created_at: timestamp, updated_at: timestamp,
 };
 const answer: NormalizedFormAnswer = {
-  fieldId: '11', fieldKey: 'email', valueKind: 'text', valueText: 'member@example.test',
+  fieldId: '11', fieldKey: 'email', occurrencePath: [], valueKind: 'text', valueText: 'member@example.test',
   valueInteger: null, valueDecimal: null, valueBoolean: null,
   valueTimestamp: null, valueJson: null,
 };
@@ -84,14 +84,16 @@ test('applies identical bounded status and escaped search filters to count and l
 
 test('stores one or more answers atomically with Site-bounded queries', async () => {
   const queries: string[] = [];
+  let insertedOccurrencePaths: unknown;
   let insertCount = 0;
-  const client = clientWith(async (sql) => {
+  const client = clientWith(async (sql, values) => {
     queries.push(sql);
     if (sql.includes('JOIN fields AS field')) return rows([]);
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
     if (sql.includes('INSERT INTO form_data')) {
       insertCount += 1;
+      insertedOccurrencePaths = values[6];
       return rows([{ submitted_at: timestamp }]);
     }
     throw new Error(`Unexpected SQL: ${sql}`);
@@ -106,6 +108,7 @@ test('stores one or more answers atomically with Site-bounded queries', async ()
   );
   assert.equal(receipt.replayed, false);
   assert.equal(insertCount, 1);
+  assert.deepEqual(insertedOccurrencePaths, ['{}']);
   assert.equal(transactionCount, 2);
   for (const sql of queries.filter((value) => value.includes('FROM form') || value.includes('form_data'))) {
     if (sql.includes('INSERT INTO form_data')) {
@@ -141,6 +144,36 @@ test('returns an exact replay without inserting or emitting a second durable wri
   assert.equal(insertCount, 0);
 });
 
+test('includes the stable occurrence path in idempotent replay identity', async () => {
+  const occurrence = '550e8400-e29b-41d4-a716-446655440010';
+  const repeatedAnswer: NormalizedFormAnswer = {
+    ...answer,
+    occurrencePath: [occurrence],
+  };
+  const stored = storedAnswer('member@example.test', [occurrence]);
+  const client = clientWith(async (sql) => {
+    if (sql.includes('JOIN fields AS field')) return rows([stored]);
+    if (sql.includes('FROM form')) return rows([formRow]);
+    if (sql.includes('pg_advisory_xact_lock')) return rows([]);
+    throw new Error(`Unexpected SQL: ${sql}`);
+  });
+  const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
+  const published = await repository.getPublished(tenant, context, 'example');
+  const receipt = await repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440011',
+    published.revision, async () => undefined, async () => [repeatedAnswer],
+  );
+  assert.equal(receipt.replayed, true);
+
+  await assert.rejects(repository.submit(
+    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440011',
+    published.revision, async () => undefined, async () => [{
+      ...repeatedAnswer,
+      occurrencePath: ['550e8400-e29b-41d4-a716-446655440012'],
+    }],
+  ), FormSubmissionConflictError);
+});
+
 test('treats equivalent JSON object key order as the same idempotent replay', async () => {
   const stored = {
     ...storedAnswer('member@example.test'),
@@ -151,7 +184,7 @@ test('treats equivalent JSON object key order as the same idempotent replay', as
     value_json: { locale: 'en', notifications: { email: true, sms: false } },
   };
   const answerWithDifferentOrder: NormalizedFormAnswer = {
-    fieldId: '12', fieldKey: 'preferences', valueKind: 'json', valueText: null,
+    fieldId: '12', fieldKey: 'preferences', occurrencePath: [], valueKind: 'json', valueText: null,
     valueInteger: null, valueDecimal: null, valueBoolean: null,
     valueTimestamp: null,
     valueJson: { notifications: { sms: false, email: true }, locale: 'en' },
@@ -214,9 +247,10 @@ function schemaStore(): FormsFieldSchemaStore {
   };
 }
 
-function storedAnswer(value: string) {
+function storedAnswer(value: string, occurrencePath: string[] = []) {
   return {
-    field_id: '11', field_key: 'email', submitted_by_user_id: '101', value_kind: 'text',
+    field_id: '11', field_key: 'email', occurrence_path: occurrencePath,
+    submitted_by_user_id: '101', value_kind: 'text',
     value_text: value, value_integer: null, value_decimal: null, value_boolean: null,
     value_timestamp: null, value_json: null, submitted_at: timestamp,
   };

@@ -23,6 +23,8 @@ test('effective inherited Platform status is connected but uses revision zero fo
   assert.equal(status.revision, '0');
   assert.equal(status.connected, true);
   assert.match(queries[0] ?? '', /effective_network_package_status/u);
+  assert.match(queries[0] ?? '', /pairing_attempt_ciphertext/u);
+  assert.match(queries[0] ?? '', /clock_timestamp\(\)/u);
   assert.doesNotMatch(queries[0] ?? '', /EXISTS\s*\(\s*SELECT 1 FROM packages/u);
 });
 
@@ -116,6 +118,29 @@ test('credential writes are fenced by the current unexpired lease generation', a
     }, 'a'.repeat(32), 'sealed'),
   );
   assert.equal(calls.some((sql) => /INSERT INTO channel_meta/u.test(sql)), false);
+});
+
+test('pairing snapshots are lease-fenced and stored only as ciphertext', async () => {
+  const calls: Array<{ sql: string; values: unknown[] }> = [];
+  const repository = new PostgreSQLWhatsAppBaileysStateRepository(async (_context, operation) => operation({
+    query: async (sql: string, values: unknown[] = []) => {
+      calls.push({ sql, values });
+      if (/ AS owned FROM channel_meta/u.test(sql)) {
+        return { rows: [{ owned: true }] } as unknown as QueryResult;
+      }
+      return { rows: [] } as unknown as QueryResult;
+    },
+  } as unknown as PoolClient));
+  const ciphertext = 'v1.current.encrypted-artifact.authentication-tag';
+  await repository.savePairingAttempt({
+    id: '8', networkId: '9', effectiveNetworkId: '9', channelKey: 'core.whatsapp',
+    type: 'whatsapp', driverKey: 'whatsapp-baileys.web',
+  }, 'a'.repeat(32), ciphertext);
+
+  const save = calls.find((call) => /pairing-attempt/u.test(String(call.values[1])));
+  assert.equal(save?.values[2], ciphertext);
+  assert.doesNotMatch(JSON.stringify(calls), /ephemeral-qr-value/u);
+  assert.ok(calls.some((call) => / AS owned FROM channel_meta/u.test(call.sql)));
 });
 
 test('state cleanup is capped by the per-channel row quota', async () => {

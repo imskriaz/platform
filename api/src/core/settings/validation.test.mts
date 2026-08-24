@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeNetworkSettings, normalizePermalinkSettings, normalizeSiteSettings, permalinkRevision } from './validation.ts';
 
-test('normalizes valid network settings', () => {
-    assert.deepEqual(normalizeNetworkSettings({ network_name: ' Alumni ', phone: ' +8801712345678 ', locale: 'en', timezone: 'UTC' }), {
-      network_name: 'Alumni', phone: '+8801712345678', locale: 'en', timezone: 'UTC',
+test('normalizes valid revision-safe network settings', () => {
+    assert.deepEqual(normalizeNetworkSettings({ network_name: ' Alumni ', phone: ' +8801712345678 ', locale: 'en', timezone: 'UTC', revision: '12' }), {
+      network_name: 'Alumni', phone: '+8801712345678', locale: 'en', timezone: 'UTC', revision: '12',
     });
 });
 
 test('rejects invalid network settings', () => {
-    assert.throws(() => normalizeNetworkSettings({ network_name: '', phone: '', locale: 'en US', timezone: 'UTC' }));
-    assert.throws(() => normalizeNetworkSettings({ network_name: 'Alumni', phone: '01712345678', locale: 'en', timezone: 'UTC' }));
-    assert.throws(() => normalizeNetworkSettings({ network_name: 'Alumni', phone: '', locale: 'en', timezone: 'bad zone' }));
+    const valid = { network_name: 'Alumni', phone: '', locale: 'en', timezone: 'UTC', revision: '1' };
+    assert.throws(() => normalizeNetworkSettings({ ...valid, network_name: '', locale: 'en US' }));
+    assert.throws(() => normalizeNetworkSettings({ ...valid, phone: '01712345678' }));
+    assert.throws(() => normalizeNetworkSettings({ ...valid, timezone: 'bad zone' }));
+    assert.throws(() => normalizeNetworkSettings({ ...valid, revision: '0' }));
+    assert.throws(() => normalizeNetworkSettings({ ...valid, revision: '9223372036854775808' }));
 });
 
 test('normalizes site text but preserves nullable icon', () => {

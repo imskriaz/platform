@@ -64,7 +64,7 @@ function createFormAdapter(classes: AdapterClasses, exposeRenderType: boolean): 
   function Step({ children, group, headingId }: FormStepSlotProps) {
     return (
       <section aria-labelledby={headingId} className={classes.step} data-form-step={group.step?.key}>
-        <h2 className={classes.stepHeading} id={headingId}>{group.step?.label ?? group.label}</h2>
+        <h2 className={classes.stepHeading} id={headingId} tabIndex={-1}>{group.step?.label ?? group.label}</h2>
         {children}
       </section>
     );
@@ -74,12 +74,12 @@ function createFormAdapter(classes: AdapterClasses, exposeRenderType: boolean): 
     return (
       <fieldset
         aria-describedby={group.description ? `${headingId}-description` : undefined}
-        aria-labelledby={labelledBy ? `${labelledBy} ${headingId}` : headingId}
+        aria-labelledby={labelledBy ?? headingId}
         className={classes.group}
         data-form-depth={depth}
         data-form-group={group.key}
       >
-        <legend className={classes.groupHeading} id={headingId}>{group.label}</legend>
+        {!labelledBy && <legend className={classes.groupHeading} id={headingId}>{group.label}</legend>}
         {group.description && (
           <p className={classes.groupDescription} id={`${headingId}-description`}>{group.description}</p>
         )}

@@ -97,6 +97,32 @@ test('custom roles inherit only their stored base-role lineage', async () => {
   );
 });
 
+test('returns effective audience role lineage from the same policy authority', async () => {
+  const [service, store] = testService();
+  store.assigned = 'custom.member';
+  store.definitionRows.push({
+    scope: { scopeType: 'network', networkId: '2' },
+    roleKey: 'custom.member',
+    state: 'defined',
+    baseRoleKey: 'user',
+    default: false,
+  });
+  assert.deepEqual(
+    await service.audienceRoleKeys(
+      { userId: '42', networkId: '2' },
+      { scopeType: 'site', networkId: '2', siteId: '3' },
+    ),
+    ['custom.member', 'user', 'guest'],
+  );
+  assert.deepEqual(
+    await service.audienceRoleKeys(
+      { userId: '42', networkId: '2', networkAdmin: true },
+      { scopeType: 'site', networkId: '2', siteId: '3' },
+    ),
+    ['network_admin', 'admin', 'user', 'guest'],
+  );
+});
+
 test('nearest Network definition and capability override win across a hierarchy', async () => {
   const [service, store] = testService();
   store.assigned = 'custom.member';

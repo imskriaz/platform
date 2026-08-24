@@ -12,6 +12,7 @@ import type {
   UpdateSitePermalinkSettingsInput,
 } from './types.ts';
 import { normalizePermalinkSettings, permalinkRevision, samePermalinks } from './validation.ts';
+import { NetworkSettingsRevisionConflictError } from './errors.ts';
 
 export type TransactionRunner = <T>(
   context: TransactionContext,
@@ -30,7 +31,8 @@ export class SettingsRepository implements SettingsStore {
       transactionContext(tenant),
       async (client) => {
         const result = await client.query<NetworkSettingsRow>(`
-          SELECT name AS network_name, phone, default_locale AS locale, default_timezone AS timezone
+          SELECT name AS network_name, phone, default_locale AS locale,
+                 default_timezone AS timezone, revision::TEXT AS revision
           FROM networks
           WHERE id = $1::BIGINT
         `, [tenant.network_id]);
@@ -48,11 +50,12 @@ export class SettingsRepository implements SettingsStore {
         const result = await client.query<NetworkSettingsRow>(`
           UPDATE networks
           SET name = $2, phone = $3, default_locale = $4, default_timezone = $5
-          WHERE id = $1::BIGINT
-          RETURNING name AS network_name, phone, default_locale AS locale, default_timezone AS timezone
-        `, [tenant.network_id, input.network_name, input.phone, input.locale, input.timezone]);
+          WHERE id = $1::BIGINT AND revision = $6::BIGINT
+          RETURNING name AS network_name, phone, default_locale AS locale,
+                    default_timezone AS timezone, revision::TEXT AS revision
+        `, [tenant.network_id, input.network_name, input.phone, input.locale, input.timezone, input.revision]);
         const row = result.rows[0];
-        if (!row) throw new Error('Network settings were not found.');
+        if (!row) throw new NetworkSettingsRevisionConflictError();
         return row;
       },
     );

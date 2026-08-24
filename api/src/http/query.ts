@@ -1,6 +1,7 @@
 import type { NormalizedPageInput } from '../core/pagination.ts';
 
 export class InvalidQueryError extends Error {}
+export const MAXIMUM_OFFSET = 10_000;
 
 export function readPageQuery(
   request: Request,
@@ -13,7 +14,7 @@ export function readPageQuery(
   const query = readKnownQuery(request, ['limit', 'offset']);
   return {
     limit: readIntegerQuery(query, 'limit', defaultLimit, 1, maximumLimit),
-    offset: readIntegerQuery(query, 'offset', 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: readIntegerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }
 

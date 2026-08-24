@@ -21,6 +21,10 @@ import {
 } from '@alumnicommons/field';
 import {
   Button,
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
   Dialog,
   DialogBody,
   DialogContent,
@@ -115,7 +119,7 @@ export function FieldSchemaBuilder({
     if (selection?.kind === 'group' && !findGroup(definition, selection.key)) setSelection(firstSelection);
     if (selection?.kind === 'field' && !findField(definition, selection.key)) setSelection(firstSelection);
     if (!definition.groups.some((group) => group.key === activePageKey)) setActivePageKey(definition.groups[0]?.key);
-  }, [definition, firstSelection, selection]);
+  }, [activePageKey, definition, firstSelection, selection]);
 
   const edit = (nextSelection: FieldSelection) => {
     setSelection(nextSelection);
@@ -252,8 +256,7 @@ export function FieldSchemaBuilder({
             <p className="truncate text-xs text-[var(--text-secondary)]">Choose an element, then select it on the canvas to edit.</p>
           </div>
         </div>
-        <div className="mx-auto grid max-w-6xl gap-4 p-3 sm:p-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-          {mode === 'definition' && <ElementPickerPanel onAddField={createBasicElement} onAddPage={createPageElement} onAddContainer={createContainerElement} />}
+        <div className="mx-auto grid max-w-6xl gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_240px]">
           <div className="min-w-0">
             {definition.groups.length > 0 && (
             <Tabs value={activePageKey ?? ''} onValueChange={setActivePageKey}>
@@ -293,6 +296,7 @@ export function FieldSchemaBuilder({
             </div>
             )}
           </div>
+          {mode === 'definition' && <ElementPickerPanel onAddField={createBasicElement} onAddPage={createPageElement} onAddContainer={createContainerElement} />}
         </div>
       </section>
 
@@ -356,19 +360,23 @@ function ElementPickerPanel({
     <aside className="h-fit border border-[var(--border-strong)] bg-[#f6f7f7] p-3 lg:sticky lg:top-4" aria-label="Element library">
       <h3 className="text-[13px] font-semibold">Element library</h3>
       <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Drag ideas into your layout or select one to insert it.</p>
-      <details open className="mt-3 border border-[var(--border-strong)] bg-white">
-        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]">Basic fields</summary>
-        <div className="space-y-2 border-t border-[var(--border)] p-2">
+      <Accordion className="mt-3 border border-[var(--border-strong)]">
+        <AccordionItem open>
+          <AccordionTrigger className="text-xs">Basic fields</AccordionTrigger>
+          <AccordionContent className="space-y-2 p-2">
           {basicElements.map((item) => <button key={item.type} type="button" className="flex min-h-10 w-full items-center border border-[var(--border-strong)] bg-white px-2.5 text-left text-xs font-medium hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={() => onAddField(item.type, item.label)}><Plus className="mr-2 h-3.5 w-3.5 shrink-0 text-[#2271b1]" aria-hidden="true" /> {item.label}</button>)}
-        </div>
-      </details>
-      <details className="mt-2 border border-[var(--border-strong)] bg-white">
-        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]">Layout</summary>
-        <div className="space-y-2 border-t border-[var(--border)] p-2">
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+      <Accordion className="mt-2 border border-[var(--border-strong)]">
+        <AccordionItem>
+          <AccordionTrigger className="text-xs">Layout</AccordionTrigger>
+          <AccordionContent className="space-y-2 p-2">
           <button type="button" className="w-full border border-[var(--border-strong)] bg-white p-3 text-left hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={onAddPage}><span className="block text-sm font-semibold">Page</span><span className="mt-1 block text-xs leading-5 text-[var(--text-secondary)]">A form step with its own tab.</span></button>
           <button type="button" className="w-full border border-[var(--border-strong)] bg-white p-3 text-left hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={onAddContainer}><span className="block text-sm font-semibold">Container</span><span className="mt-1 block text-xs leading-5 text-[var(--text-secondary)]">Group related fields in one layout region.</span></button>
-        </div>
-      </details>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
     </aside>
   );
 }

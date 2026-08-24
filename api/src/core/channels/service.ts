@@ -20,10 +20,12 @@ import { NotificationChannelDriverRegistry } from './registry.ts';
 import type {
   DeliveryClaim, MailInput, NotificationDeliveryContract,
   NotificationDeliveryRepositoryContract, OutboxBatchResult,
-  SendNotificationInput, SendNotificationResult, SmsInput, WhatsAppInput,
+  SendNotificationInput, SendNotificationResult, SmsInput, UnboundNotificationInput,
+  UnboundPreparedQueuedNotification, WhatsAppInput,
 } from './types.ts';
-import { normalizeNotification } from './validation.ts';
+import { bindNotificationRecipientUser, normalizeNotification } from './validation.ts';
 import { withTransaction } from '../../database/pool.ts';
+import type { PoolClient } from 'pg';
 
 const MAXIMUM_BATCH = 64;
 const DELIVERY_CONCURRENCY = 8;
@@ -77,13 +79,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
   }
 
   async sendNotification(tenant: TenantContext, input: SendNotificationInput): Promise<SendNotificationResult> {
-    const filteredInput = await this.hooks.applyFilters(
-      'core.notifications.delivery.before_enqueue',
-      input,
-      tenant,
-    );
-    const notification = normalizeNotification(filteredInput, this.requestHashKey);
-    if (!this.payloadVault.ready()) throw new NotificationSendFailedError('Durable notification delivery is unavailable.');
+    const notification = await this.normalizeForReservation(tenant, input);
     const reservation = await this.repository.reserve(
       tenant,
       notification,
@@ -111,6 +107,42 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
       ...(providerMessageId === undefined ? {} : { providerMessageId }),
       deduplicated: !reservation.created,
     };
+  }
+
+  async prepareQueuedNotification(
+    tenant: TenantContext,
+    input: UnboundNotificationInput,
+  ): Promise<UnboundPreparedQueuedNotification> {
+    const filteredInput = await this.hooks.applyFilters(
+      'core.notifications.delivery.before_enqueue',
+      input,
+      tenant,
+    );
+    if (filteredInput.recipientUserId !== undefined) {
+      throw new NotificationSendFailedError('A prepared notification cannot bind its recipient user.');
+    }
+    const notification = this.normalizeForStorage(filteredInput);
+    if (notification.deliveryMode !== 'queued') {
+      throw new NotificationSendFailedError('Transactional notification reservation must be queued.');
+    }
+    const { requestHash: _requestHash, ...prepared } = notification;
+    return Object.freeze({ ...prepared, deliveryMode: 'queued' as const });
+  }
+
+  async reservePreparedQueuedInTransaction(
+    client: PoolClient,
+    tenant: TenantContext,
+    notification: UnboundPreparedQueuedNotification,
+    recipientUserId: string,
+  ): Promise<SendNotificationResult> {
+    const boundNotification = bindNotificationRecipientUser(notification, recipientUserId, this.requestHashKey);
+    const reservation = await this.repository.reserveInTransaction(
+      client,
+      tenant,
+      boundNotification,
+      false,
+    );
+    return storedResult(reservation);
   }
 
   async processOutboxBatch(rawLimit: number): Promise<OutboxBatchResult> {
@@ -171,6 +203,26 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     }
     await this.repository.markSent(claim, providerMessageId);
     return 'sent';
+  }
+
+  private async normalizeForReservation(
+    tenant: TenantContext,
+    input: SendNotificationInput,
+  ) {
+    const filteredInput = await this.hooks.applyFilters(
+      'core.notifications.delivery.before_enqueue',
+      input,
+      tenant,
+    );
+    return this.normalizeForStorage(filteredInput);
+  }
+
+  private normalizeForStorage(input: SendNotificationInput) {
+    const notification = normalizeNotification(input, this.requestHashKey);
+    if (!this.payloadVault.ready()) {
+      throw new NotificationSendFailedError('Durable notification delivery is unavailable.');
+    }
+    return notification;
   }
 
   private async deliver(claim: DeliveryClaim): Promise<string | undefined> {

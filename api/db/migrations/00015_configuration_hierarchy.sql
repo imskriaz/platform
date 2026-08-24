@@ -63,7 +63,7 @@ AS $$
       AND (
         ancestor.network_id IS NOT NULL
         OR (package.network_id IS NULL AND (
-          (target_network_id IS NULL AND app_is_platform_admin())
+          (target_network_id IS NULL AND (app_is_platform_admin() OR app_is_notification_delivery()))
           OR EXISTS (SELECT 1 FROM ancestors)
         ))
       )

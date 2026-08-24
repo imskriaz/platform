@@ -878,6 +878,7 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /admin/platform/channels:
     get:
@@ -1164,7 +1165,7 @@ paths:
         - {name: status, in: query, schema: {$ref: '#/components/schemas/AssetStatus'}}
         - {name: search, in: query, schema: {type: string, maxLength: 120}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
-        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 10000, default: 0}}
       responses:
         '200':
           description: Site Media Library page.
@@ -1966,7 +1967,7 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 500, default: 100}
         - name: offset
           in: query
-          schema: {type: integer, minimum: 0, default: 0}
+          schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
       responses:
         '200':
           description: Table structure and bounded rows.
@@ -2084,7 +2085,7 @@ paths:
               properties:
                 release_id: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
-        '200': {description: Exact approved release staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplaceInstallation'}}}}
+        '200': {description: Exact approved release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplaceInstallation'}}}}
   /admin/network/member-types:
     get:
       operationId: listNetworkMemberTypes
@@ -2300,7 +2301,7 @@ components:
     Offset:
       name: offset
       in: query
-      schema: {type: integer, minimum: 0, default: 0}
+      schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
     Search:
       name: search
       in: query
@@ -2394,8 +2395,8 @@ components:
       properties:
         package_key: {type: string}
         version: {type: string}
-        status: {type: string, const: staged}
-        restart_required: {type: boolean, const: true}
+        status: {type: string, enum: [staged, installed]}
+        restart_required: {type: boolean}
     MembershipEntitlement:
       type: object
       additionalProperties: false
@@ -3325,9 +3326,13 @@ components:
     FormAnswer:
       type: object
       additionalProperties: false
-      required: [field_key, value]
+      required: [field_key, occurrence_path, value]
       properties:
         field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        occurrence_path:
+          type: array
+          maxItems: 4
+          items: {type: string, format: uuid, pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'}
         value: {$ref: '#/components/schemas/ProfileFieldValue'}
     SubmitForm:
       type: object
@@ -4248,21 +4253,23 @@ components:
     NetworkSettings:
       type: object
       additionalProperties: false
-      required: [network_name, phone, locale, timezone]
+      required: [network_name, phone, locale, timezone, revision]
       properties:
         network_name: {type: string, minLength: 1, maxLength: 160}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
+        revision: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
     UpdateNetworkSettings:
       type: object
       additionalProperties: false
-      required: [network_name, phone, locale, timezone]
+      required: [network_name, phone, locale, timezone, revision]
       properties:
         network_name: {type: string, minLength: 1, maxLength: 160}
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         locale: {type: string, minLength: 1, maxLength: 20}
         timezone: {type: string, minLength: 1, maxLength: 64}
+        revision: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
     ChannelConfiguration:
       type: object
       additionalProperties: false

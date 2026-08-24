@@ -46,6 +46,7 @@ export type CreateFieldDefinitionInput = {
   suggestions?: FieldDefinition['suggestions'];
   conditions?: FieldDefinition['conditions'];
   visibility?: FieldDefinition['visibility'];
+  repeat?: FieldDefinition['repeat'];
 };
 
 export type CreateFieldGroupDefinitionInput = {
@@ -54,6 +55,7 @@ export type CreateFieldGroupDefinitionInput = {
   description?: string;
   sort_order?: number;
   step?: FieldGroupDefinition['step'];
+  repeat?: FieldGroupDefinition['repeat'];
   groups?: readonly FieldGroupDefinition[];
   fields?: readonly FieldDefinition[];
 };
@@ -94,6 +96,7 @@ export function createFieldDefinition(input: CreateFieldDefinitionInput): FieldD
     ...(input.options === undefined ? {} : { options: structuredClone(input.options) }),
     ...(input.default === undefined ? {} : { default: structuredClone(input.default) }),
     ...(input.suggestions === undefined ? {} : { suggestions: structuredClone(input.suggestions) }),
+    ...(input.repeat === undefined ? {} : { repeat: structuredClone(input.repeat) }),
   };
 }
 
@@ -108,6 +111,7 @@ export function createFieldGroupDefinition(
     groups: input.groups ? structuredClone([...input.groups]) : [],
     fields: input.fields ? structuredClone([...input.fields]) : [],
     ...(input.step === undefined ? {} : { step: structuredClone(input.step) }),
+    ...(input.repeat === undefined ? {} : { repeat: structuredClone(input.repeat) }),
   };
 }
 

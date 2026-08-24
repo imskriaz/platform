@@ -5,6 +5,8 @@ import type {
   FieldAudienceContext,
   FieldConditionImpact,
   FieldDefinition,
+  FieldGroupDefinition,
+  FieldSchemaDefinition,
   FieldValueMap,
   FieldVisibilityRule,
 } from './types.ts';
@@ -50,6 +52,54 @@ export function resolveEffectiveFields(
   audience: FieldAudienceContext = { roles: [], member_types: [], user_memberships: [] },
 ): EffectiveFieldState[] {
   return definitions.map((field) => resolveEffectiveFieldState(field, values, audience));
+}
+
+/**
+ * Removes audience facts from a schema while preserving the effective access
+ * decision for one principal. Stored definitions must never use this projection.
+ */
+export function projectFieldSchemaForAudience(
+  schema: FieldSchemaDefinition,
+  audience: FieldAudienceContext,
+): FieldSchemaDefinition {
+  return {
+    ...structuredClone(schema),
+    groups: schema.groups.map((group) => projectGroup(group, audience)),
+  };
+}
+
+function projectGroup(
+  group: FieldGroupDefinition,
+  audience: FieldAudienceContext,
+): FieldGroupDefinition {
+  return {
+    ...structuredClone(group),
+    fields: group.fields.flatMap((definition) => {
+      const access = audienceAccess(definition.visibility, audience);
+      if (access === 'hidden') return [];
+      const field = structuredClone(definition);
+      field.visibility = [];
+      if (access === 'read_only') {
+        field.input.read_only = true;
+        field.conditions = withoutSettingImpacts(field.conditions, 'input.read_only');
+      } else if (access === 'redacted') {
+        field.input.redact = true;
+        field.conditions = withoutSettingImpacts(field.conditions, 'input.redact');
+      }
+      return [field];
+    }),
+    groups: group.groups.map((nested) => projectGroup(nested, audience)),
+  };
+}
+
+function withoutSettingImpacts(
+  conditions: FieldDefinition['conditions'],
+  setting: 'input.read_only' | 'input.redact',
+): FieldDefinition['conditions'] {
+  return conditions.map((condition) => ({
+    ...condition,
+    impacts: condition.impacts.filter((impact) => impact.setting !== setting),
+  }));
 }
 
 function audienceAccess(

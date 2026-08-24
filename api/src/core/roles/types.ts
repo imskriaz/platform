@@ -1,4 +1,5 @@
 import type { TransactionContext } from '../../database/pool.ts';
+import type { PoolClient } from 'pg';
 
 export const ROLE_SCOPE_TYPES = ['platform', 'network', 'site'] as const;
 export type RoleScopeType = (typeof ROLE_SCOPE_TYPES)[number];
@@ -87,6 +88,7 @@ export type RolePolicyReadRequest = {
   actor: RoleActor;
   scope: RoleScope;
   transactionContext?: TransactionContext;
+  client?: PoolClient;
 };
 
 export interface RolePolicyReader {

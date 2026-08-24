@@ -680,6 +680,7 @@ CREATE TABLE user_data (
         CASE WHEN record_type = 'membership' THEN user_id END
     ) STORED,
     field_id BIGINT,
+    occurrence_path UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
     member_slug VARCHAR(120),
     role VARCHAR(30)
         CHECK (role IN ('member', 'administrator')),
@@ -700,6 +701,7 @@ CREATE TABLE user_data (
             record_type = 'membership'
             AND network_id IS NOT NULL
             AND field_id IS NULL
+            AND cardinality(occurrence_path) = 0
             AND member_slug IS NOT NULL
             AND role IS NOT NULL
             AND status IS NOT NULL
@@ -725,13 +727,19 @@ CREATE TABLE user_data (
             )
         )
     ),
+    CONSTRAINT user_data_occurrence_path_valid CHECK (
+        cardinality(occurrence_path) <= 4
+        AND COALESCE(array_ndims(occurrence_path), 1) = 1
+        AND COALESCE(array_lower(occurrence_path, 1), 1) = 1
+        AND array_position(occurrence_path, NULL) IS NULL
+    ),
     CONSTRAINT user_data_network_membership_user_unique UNIQUE (network_id, membership_user_id),
     CONSTRAINT user_data_id_network_unique UNIQUE NULLS NOT DISTINCT (id, network_id)
 );
 CREATE UNIQUE INDEX user_data_network_member_slug_unique
     ON user_data (network_id, member_slug) WHERE record_type = 'membership';
 CREATE UNIQUE INDEX user_data_user_field_unique
-    ON user_data (user_id, field_id) WHERE record_type = 'field';
+    ON user_data (user_id, field_id, occurrence_path) WHERE record_type = 'field';
 CREATE INDEX user_data_network_status_idx
     ON user_data (network_id, status, id) WHERE record_type = 'membership';
 CREATE INDEX user_data_network_member_slug_search_idx
@@ -1050,6 +1058,9 @@ CREATE TABLE field_groups (
     step_key VARCHAR(100),
     step_label VARCHAR(160),
     step_sort_order INTEGER,
+    repeat_minimum_items SMALLINT,
+    repeat_initial_items SMALLINT,
+    repeat_maximum_items SMALLINT,
     sort_order INTEGER NOT NULL DEFAULT 0,
     status VARCHAR(30) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'inactive')),
@@ -1061,6 +1072,26 @@ CREATE TABLE field_groups (
     CONSTRAINT field_groups_step_valid CHECK (
         (step_key IS NULL AND step_label IS NULL AND step_sort_order IS NULL)
         OR (step_key IS NOT NULL AND step_label IS NOT NULL AND step_sort_order IS NOT NULL)
+    ),
+    CONSTRAINT field_groups_repeat_valid CHECK (
+        (
+            repeat_minimum_items IS NULL
+            AND repeat_initial_items IS NULL
+            AND repeat_maximum_items IS NULL
+        )
+        OR (
+            repeat_minimum_items BETWEEN 0 AND 100
+            AND repeat_initial_items BETWEEN repeat_minimum_items AND 100
+            AND repeat_maximum_items BETWEEN repeat_initial_items AND 100
+        )
+    ),
+    CONSTRAINT field_groups_page_repeat_absent CHECK (
+        step_key IS NULL
+        OR (
+            repeat_minimum_items IS NULL
+            AND repeat_initial_items IS NULL
+            AND repeat_maximum_items IS NULL
+        )
     ),
     CONSTRAINT field_groups_scope_key_unique
         UNIQUE NULLS NOT DISTINCT (network_id, site_id, context_key, schema_key, group_key),
@@ -1078,6 +1109,27 @@ CREATE INDEX field_groups_schema_idx
     ON field_groups (network_id, site_id, context_key, schema_key, parent_group_id, sort_order, id);
 CREATE INDEX field_groups_list_idx
     ON field_groups (network_id, status, sort_order, id);
+CREATE OR REPLACE FUNCTION field_group_repeat_role_is_valid()
+RETURNS TRIGGER LANGUAGE plpgsql STABLE AS $$
+BEGIN
+    IF NEW.repeat_minimum_items IS NOT NULL AND (
+        NEW.parent_group_id IS NULL
+        OR EXISTS (
+            SELECT 1
+            FROM field_groups AS parent_group
+            WHERE parent_group.id = NEW.parent_group_id
+              AND parent_group.parent_group_id IS NULL
+        )
+    ) THEN
+        RAISE EXCEPTION 'schema roots and Page field groups cannot repeat';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER field_groups_repeat_role_check
+    BEFORE INSERT OR UPDATE OF parent_group_id, repeat_minimum_items,
+        repeat_initial_items, repeat_maximum_items ON field_groups
+    FOR EACH ROW EXECUTE FUNCTION field_group_repeat_role_is_valid();
 CREATE TRIGGER field_groups_updated_at BEFORE UPDATE ON field_groups
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
@@ -1094,6 +1146,9 @@ CREATE TABLE fields (
     value_kind meta_value_kind NOT NULL,
     is_required BOOLEAN NOT NULL DEFAULT FALSE,
     is_searchable BOOLEAN NOT NULL DEFAULT FALSE,
+    repeat_minimum_items SMALLINT,
+    repeat_initial_items SMALLINT,
+    repeat_maximum_items SMALLINT,
     sort_order INTEGER NOT NULL DEFAULT 0,
     status VARCHAR(30) NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'inactive')),
@@ -1103,7 +1158,19 @@ CREATE TABLE fields (
         REFERENCES field_groups(id) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fields_root_group_fk FOREIGN KEY (root_group_id)
         REFERENCES field_groups(id) ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fields_schema_key_unique UNIQUE (root_group_id, field_key)
+    CONSTRAINT fields_schema_key_unique UNIQUE (root_group_id, field_key),
+    CONSTRAINT fields_repeat_valid CHECK (
+        (
+            repeat_minimum_items IS NULL
+            AND repeat_initial_items IS NULL
+            AND repeat_maximum_items IS NULL
+        )
+        OR (
+            repeat_minimum_items BETWEEN 0 AND 100
+            AND repeat_initial_items BETWEEN repeat_minimum_items AND 100
+            AND repeat_maximum_items BETWEEN repeat_initial_items AND 100
+        )
+    )
 );
 CREATE OR REPLACE FUNCTION field_schema_membership_is_valid()
 RETURNS TRIGGER LANGUAGE plpgsql STABLE AS $$
@@ -1134,6 +1201,56 @@ CREATE INDEX fields_group_status_order_idx
 CREATE TRIGGER fields_updated_at BEFORE UPDATE ON fields
     FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
+CREATE OR REPLACE FUNCTION field_occurrence_path_is_valid(
+    checked_field_id BIGINT,
+    checked_path UUID[]
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+AS $$
+    WITH RECURSIVE field_definition AS (
+        SELECT field.id,
+               field.field_group_id,
+               field.root_group_id,
+               field.repeat_minimum_items
+        FROM fields AS field
+        WHERE field.id = checked_field_id
+    ), group_chain AS (
+        SELECT field_group.id,
+               field_group.parent_group_id,
+               field_group.repeat_minimum_items,
+               ARRAY[field_group.id]::BIGINT[] AS visited
+        FROM field_definition
+        JOIN field_groups AS field_group ON field_group.id = field_definition.field_group_id
+        UNION ALL
+        SELECT parent_group.id,
+               parent_group.parent_group_id,
+               parent_group.repeat_minimum_items,
+               group_chain.visited || parent_group.id
+        FROM group_chain
+        JOIN field_groups AS parent_group ON parent_group.id = group_chain.parent_group_id
+        WHERE cardinality(group_chain.visited) < 6
+          AND NOT parent_group.id = ANY(group_chain.visited)
+    ), required_depth AS (
+        SELECT COUNT(*) FILTER (
+                   WHERE group_chain.repeat_minimum_items IS NOT NULL
+                     AND group_chain.id <> field_definition.root_group_id
+               )
+               + CASE WHEN field_definition.repeat_minimum_items IS NULL THEN 0 ELSE 1 END AS depth,
+               BOOL_OR(group_chain.id = field_definition.root_group_id) AS root_reached
+        FROM field_definition
+        JOIN group_chain ON TRUE
+        GROUP BY field_definition.root_group_id, field_definition.repeat_minimum_items
+    )
+    SELECT COALESCE(
+        required_depth.root_reached
+        AND cardinality(checked_path) = required_depth.depth,
+        FALSE
+    )
+    FROM required_depth
+$$;
+
 ALTER TABLE user_data
     ADD CONSTRAINT user_data_field_fk FOREIGN KEY (field_id)
         REFERENCES fields(id) ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1153,11 +1270,15 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'user field value must match a Platform Profile field';
     END IF;
+    IF NEW.record_type = 'field'
+       AND NOT field_occurrence_path_is_valid(NEW.field_id, NEW.occurrence_path) THEN
+        RAISE EXCEPTION 'user field occurrence path does not match its repeat definition';
+    END IF;
     RETURN NEW;
 END;
 $$;
 CREATE TRIGGER user_data_field_check
-    BEFORE INSERT OR UPDATE OF record_type, field_id, value_kind ON user_data
+    BEFORE INSERT OR UPDATE OF record_type, field_id, value_kind, occurrence_path ON user_data
     FOR EACH ROW EXECUTE FUNCTION user_data_field_is_valid();
 
 CREATE TABLE field_meta (
@@ -1555,6 +1676,7 @@ CREATE TABLE form_data (
     form_id BIGINT NOT NULL,
     submission_key UUID NOT NULL,
     field_id BIGINT NOT NULL,
+    occurrence_path UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
     submitted_by_user_id BIGINT,
     value_kind meta_value_kind NOT NULL,
     value_text TEXT,
@@ -1574,8 +1696,14 @@ CREATE TABLE form_data (
         value_kind, value_text, value_integer, value_decimal,
         value_boolean, value_timestamp, value_json
     )),
+    CONSTRAINT form_data_occurrence_path_valid CHECK (
+        cardinality(occurrence_path) <= 4
+        AND COALESCE(array_ndims(occurrence_path), 1) = 1
+        AND COALESCE(array_lower(occurrence_path, 1), 1) = 1
+        AND array_position(occurrence_path, NULL) IS NULL
+    ),
     CONSTRAINT form_data_submission_field_unique
-        UNIQUE (form_id, submission_key, field_id)
+        UNIQUE (form_id, submission_key, field_id, occurrence_path)
 );
 CREATE OR REPLACE FUNCTION form_data_field_is_valid()
 RETURNS TRIGGER LANGUAGE plpgsql STABLE AS $$
@@ -1592,11 +1720,15 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'form answer field must belong to the form schema';
     END IF;
+    IF NOT field_occurrence_path_is_valid(NEW.field_id, NEW.occurrence_path) THEN
+        RAISE EXCEPTION 'form answer occurrence path does not match its repeat definition';
+    END IF;
     RETURN NEW;
 END;
 $$;
 CREATE TRIGGER form_data_field_check
-    BEFORE INSERT OR UPDATE OF network_id, site_id, form_id, field_id ON form_data
+    BEFORE INSERT OR UPDATE OF network_id, site_id, form_id, field_id,
+        value_kind, occurrence_path ON form_data
     FOR EACH ROW EXECUTE FUNCTION form_data_field_is_valid();
 CREATE INDEX form_data_submission_idx
     ON form_data (network_id, site_id, form_id, submission_key, id);
@@ -1636,9 +1768,19 @@ CREATE POLICY networks_read ON networks FOR SELECT
         OR app_network_matches(id)
         OR app_user_network_member(id)
     );
-CREATE POLICY networks_write ON networks FOR ALL
-    USING (app_is_platform_admin())
+CREATE POLICY networks_insert ON networks FOR INSERT
     WITH CHECK (app_is_platform_admin());
+CREATE POLICY networks_update ON networks FOR UPDATE
+    USING (
+        app_is_platform_admin()
+        OR (app_is_network_admin() AND app_network_matches(id))
+    )
+    WITH CHECK (
+        app_is_platform_admin()
+        OR (app_is_network_admin() AND app_network_matches(id))
+    );
+CREATE POLICY networks_delete ON networks FOR DELETE
+    USING (app_is_platform_admin());
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY users_read ON users FOR SELECT

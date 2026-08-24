@@ -23,6 +23,7 @@ import {
 
 const META_PREFIX = 'state.whatsapp-baileys.web.';
 export const BAILEYS_CREDENTIALS_META_KEY = `${META_PREFIX}credentials`;
+export const BAILEYS_PAIRING_ATTEMPT_META_KEY = `${META_PREFIX}pairing-attempt`;
 const LEASE_META_KEY = `${META_PREFIX}lease`;
 const LAST_PAIRING_META_KEY = `${META_PREFIX}last-pairing`;
 const MAXIMUM_SIGNAL_IDS = 512;
@@ -42,6 +43,7 @@ type ChannelRow = {
   status: 'enabled' | 'disabled';
   revision: string;
   driver_active?: boolean;
+  pairing_attempt_ciphertext?: string | null;
 };
 
 export class PostgreSQLWhatsAppBaileysStateRepository
@@ -76,9 +78,37 @@ implements WhatsAppBaileysStateRepositoryContract {
                  $1::BIGINT,
                  'whatsapp-baileys',
                  'module'
-               ) = 'enabled' AS driver_active
+               ) = 'enabled' AS driver_active,
+               CASE
+                 WHEN effective.network_id IS NOT DISTINCT FROM $1::BIGINT
+                   AND effective.driver_key = $4 THEN (
+                   SELECT attempt.value_text
+                   FROM channel_meta AS attempt
+                   JOIN channel_meta AS lease
+                     ON lease.channel_id = attempt.channel_id
+                    AND lease.meta_key = $2
+                    AND lease.value_kind = 'json'
+                   WHERE attempt.channel_id = effective.id
+                     AND attempt.meta_key = $3
+                     AND attempt.value_kind = 'text'
+                     AND attempt.value_text IS NOT NULL
+                     AND CASE
+                       WHEN lease.value_json->>'expiresAt' ~ '^[0-9]{1,16}$'
+                       THEN (lease.value_json->>'expiresAt')::BIGINT
+                         > FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::BIGINT
+                       ELSE FALSE
+                     END
+                   LIMIT 1
+                 )
+                 ELSE NULL
+               END AS pairing_attempt_ciphertext
         FROM effective
-      `, [scope.networkId ?? null]);
+      `, [
+        scope.networkId ?? null,
+        LEASE_META_KEY,
+        BAILEYS_PAIRING_ATTEMPT_META_KEY,
+        WHATSAPP_BAILEYS_DRIVER_KEY,
+      ]);
       const row = result.rows[0];
       if (!row) return emptyStatus(scope);
       return {
@@ -90,6 +120,9 @@ implements WhatsAppBaileysStateRepositoryContract {
         connected: row.driver_key === WHATSAPP_BAILEYS_DRIVER_KEY
           && row.driver_active === true
           && row.status === 'enabled',
+        ...(row.pairing_attempt_ciphertext
+          ? { pairingAttemptCiphertext: row.pairing_attempt_ciphertext }
+          : {}),
       };
     });
   }
@@ -190,8 +223,30 @@ implements WhatsAppBaileysStateRepositoryContract {
       `, [channel.id, WHATSAPP_BAILEYS_DRIVER_KEY]);
       const row = result.rows[0];
       if (!row) throw new WhatsAppBaileysRevisionConflictError();
+      await deletePairingAttempt(client, channel.id);
       await deleteOwnedLease(client, channel.id, leaseOwner);
       return row.revision;
+    });
+  }
+
+  savePairingAttempt(
+    channel: WhatsAppBaileysChannel,
+    leaseOwner: string,
+    ciphertext: string,
+  ): Promise<void> {
+    validateLease(leaseOwner, 1_000);
+    validateCiphertext(ciphertext);
+    return this.#runTransaction(deliveryContext(channel), async (client) => {
+      await lockState(client, channel.networkId);
+      await requireOwnedLease(client, channel.id, leaseOwner);
+      await client.query(`
+        INSERT INTO channel_meta (channel_id, meta_key, value_kind, value_text)
+        VALUES ($1::BIGINT, $2, 'text', $3)
+        ON CONFLICT (channel_id, meta_key) DO UPDATE
+        SET value_kind = 'text', value_text = EXCLUDED.value_text,
+            value_integer = NULL, value_decimal = NULL,
+            value_boolean = NULL, value_timestamp = NULL, value_json = NULL
+      `, [channel.id, BAILEYS_PAIRING_ATTEMPT_META_KEY, ciphertext]);
     });
   }
 
@@ -257,7 +312,10 @@ implements WhatsAppBaileysStateRepositoryContract {
   releaseLease(channel: WhatsAppBaileysChannel, owner: string): Promise<void> {
     return this.#runTransaction(deliveryContext(channel), async (client) => {
       await lockState(client, channel.networkId);
-      await deleteOwnedLease(client, channel.id, owner);
+      if (await ownsLease(client, channel.id, owner)) {
+        await deletePairingAttempt(client, channel.id);
+        await deleteOwnedLease(client, channel.id, owner);
+      }
     });
   }
 
@@ -369,7 +427,8 @@ implements WhatsAppBaileysStateRepositoryContract {
           AND driver_key = $2
       `, [channel.id, WHATSAPP_BAILEYS_DRIVER_KEY]);
       await deleteBoundedState(client, channel.id, [
-        BAILEYS_CREDENTIALS_META_KEY, `${META_PREFIX}signal.%`, LEASE_META_KEY,
+        BAILEYS_CREDENTIALS_META_KEY, `${META_PREFIX}signal.%`,
+        BAILEYS_PAIRING_ATTEMPT_META_KEY, LEASE_META_KEY,
       ]);
     });
   }
@@ -403,11 +462,12 @@ async function lockState(client: NotificationDatabaseClient, networkId: string |
 
 async function activeLease(client: NotificationDatabaseClient, channelId: string): Promise<boolean> {
   const result = await client.query<{ active: boolean }>(`
-    SELECT COALESCE(
-      (value_json->>'expiresAt')::NUMERIC
-        > EXTRACT(EPOCH FROM clock_timestamp()) * 1000,
-      FALSE
-    ) AS active FROM channel_meta
+    SELECT CASE
+      WHEN value_json->>'expiresAt' ~ '^[0-9]{1,16}$'
+      THEN (value_json->>'expiresAt')::BIGINT
+        > FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::BIGINT
+      ELSE FALSE
+    END AS active FROM channel_meta
     WHERE channel_id = $1::BIGINT AND meta_key = $2 AND value_kind = 'json'
     FOR UPDATE
   `, [channelId, LEASE_META_KEY]);
@@ -416,12 +476,13 @@ async function activeLease(client: NotificationDatabaseClient, channelId: string
 
 async function ownsLease(client: NotificationDatabaseClient, channelId: string, owner: string): Promise<boolean> {
   const result = await client.query<{ owned: boolean }>(`
-    SELECT COALESCE(
-      value_json->>'owner' = $3
-        AND (value_json->>'expiresAt')::NUMERIC
-          > EXTRACT(EPOCH FROM clock_timestamp()) * 1000,
-      FALSE
-    ) AS owned FROM channel_meta
+    SELECT CASE
+      WHEN value_json->>'owner' = $3
+        AND value_json->>'expiresAt' ~ '^[0-9]{1,16}$'
+      THEN (value_json->>'expiresAt')::BIGINT
+        > FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::BIGINT
+      ELSE FALSE
+    END AS owned FROM channel_meta
     WHERE channel_id = $1::BIGINT AND meta_key = $2 AND value_kind = 'json'
     FOR UPDATE
   `, [channelId, LEASE_META_KEY, owner]);
@@ -474,6 +535,16 @@ async function pairingRateLimited(client: NotificationDatabaseClient, channelId:
 
 async function clearAllState(client: NotificationDatabaseClient, channelId: string): Promise<void> {
   await deleteBoundedState(client, channelId, [`${META_PREFIX}%`]);
+}
+
+async function deletePairingAttempt(
+  client: NotificationDatabaseClient,
+  channelId: string,
+): Promise<void> {
+  await client.query(`
+    DELETE FROM channel_meta
+    WHERE channel_id = $1::BIGINT AND meta_key = $2
+  `, [channelId, BAILEYS_PAIRING_ATTEMPT_META_KEY]);
 }
 
 async function deleteBoundedState(

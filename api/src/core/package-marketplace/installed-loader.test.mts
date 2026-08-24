@@ -56,6 +56,27 @@ test('loads a verified installed Theme registration and records startup completi
   assert.deepEqual(writes[0]?.values, ['4']);
 });
 
+test('startup recovery removes only store-owned temporary artifacts before loading packages', async () => {
+  let recovered = 0;
+  const store = {
+    async prepareInstallation() { return { release_path: 'D:/packages/community-theme' }; },
+    async recoverTemporaryArtifacts() { recovered += 1; },
+  };
+  const loader = new InstalledMarketplacePackageLoader(
+    store,
+    async (_context, operation) => operation({
+      async query(sql: string) {
+        if (sql.includes('WHERE installation.status')) return { rows: [themeRelease] };
+        return { rows: [] };
+      },
+    } as never),
+  );
+
+  await loader.load({ builtInManifests: [], validate() {} });
+
+  assert.equal(recovered, 1);
+});
+
 test('quarantines an unavailable dependency using the local numeric-string release ID type', async () => {
   const release = { ...themeRelease, manifest: { ...themeRelease.manifest, dependencies: [{ key: 'forms', version: '2.0.0' }] } };
   const writes: Array<{ sql: string; values: readonly unknown[] }> = [];

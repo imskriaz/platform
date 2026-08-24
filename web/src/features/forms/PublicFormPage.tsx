@@ -2,7 +2,6 @@
 
 import {
   defaultValueForField,
-  flattenFields,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
   type FieldValue,
@@ -32,11 +31,7 @@ export function PublicFormPage({ formSlug }: { formSlug: string }) {
 
   useEffect(() => {
     if (!query.data || loadedRevision) return;
-    const defaults: Record<string, FieldValue | undefined> = {};
-    for (const field of flattenFields(query.data.schema.groups as FieldGroupDefinition[])) {
-      defaults[field.key] = defaultValueForField(field, defaults);
-    }
-    setValues(defaults);
+    setValues(defaultValues(query.data.schema.groups as FieldGroupDefinition[]));
     setLoadedRevision(query.data.revision);
   }, [loadedRevision, query.data]);
 
@@ -125,8 +120,21 @@ function SubmissionError({ error, formSlug, onRetry }: { error: Error; formSlug:
   return <div className="mb-4 border-l-4 border-red-600 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert"><p>{message}</p>{expired ? <Link href={`/login?next=${encodeURIComponent(`/forms/${formSlug}`)}`} className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2">Sign in again</Link> : <button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-2" onClick={onRetry}>Review and try again</button>}</div>;
 }
 
-function defaultValues(groups: Parameters<typeof flattenFields>[0]): FieldValueMap {
+function defaultValues(groups: readonly FieldGroupDefinition[]): FieldValueMap {
   const values: Record<string, FieldValue | undefined> = {};
-  for (const field of flattenFields(groups)) values[field.key] = defaultValueForField(field, values);
+
+  function visit(group: FieldGroupDefinition, repeatedAncestor: boolean) {
+    const repeated = repeatedAncestor || group.repeat !== undefined;
+    if (!repeated) {
+      for (const field of [...group.fields].sort((left, right) => left.sort_order - right.sort_order)) {
+        if (!field.repeat) values[field.key] = defaultValueForField(field, values);
+      }
+    }
+    for (const child of [...group.groups].sort((left, right) => left.sort_order - right.sort_order)) {
+      visit(child, repeated);
+    }
+  }
+
+  for (const group of [...groups].sort((left, right) => left.sort_order - right.sort_order)) visit(group, false);
   return values;
 }

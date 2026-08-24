@@ -225,6 +225,9 @@ test('discovers due Networks after a cursor and wraps so a noisy Network cannot 
   assert.match(discoverySQL, /network\.id > \$2::BIGINT/u);
   assert.match(discoverySQL, /network\.id <= \$2::BIGINT/u);
   assert.match(discoverySQL, /notification\.network_id = network\.id/u);
+  assert.match(discoverySQL, /notification\.expires_at IS NOT NULL/u);
+  assert.match(discoverySQL, /effective_network_package_status\(/u);
+  assert.match(discoverySQL, /active_channel\.status = 'enabled'/u);
   assert.match(discoverySQL, /ORDER BY traversal_pass, network_id/u);
   assert.equal((discoverySQL.match(/LIMIT \$1/gu) ?? []).length, 3);
 });

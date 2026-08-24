@@ -11,6 +11,7 @@ import {
 } from './validation.ts';
 
 const revision = 'A'.repeat(43);
+const occurrence = '550e8400-e29b-41d4-a716-446655440000';
 
 test('creates a Form from only its bounded name and slug', () => {
   assert.deepEqual(createFormInput({ name: 'Event registration', slug: 'event-registration' }), {
@@ -44,20 +45,38 @@ test('validates the complete revisioned Form replacement contract', () => {
 test('requires one to 500 unique answers and keeps idempotency outside the JSON body', () => {
   assert.deepEqual(submitFormInput({
     revision,
-    answers: [{ field_key: 'email', value: 'member@example.test' }],
+    answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
   }), {
     revision,
-    answers: [{ field_key: 'email', value: 'member@example.test' }],
+    answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }],
   });
   assert.throws(() => submitFormInput({ revision, answers: [] }), InvalidFormInputError);
   assert.throws(() => submitFormInput({
     revision,
-    answers: [{ field_key: 'email', value: 'one' }, { field_key: 'email', value: 'two' }],
+    answers: [
+      { field_key: 'email', occurrence_path: [], value: 'one' },
+      { field_key: 'email', occurrence_path: [], value: 'two' },
+    ],
   }), InvalidFormInputError);
   assert.throws(() => submitFormInput({
     revision,
     submission_key: 'not-in-the-body',
-    answers: [{ field_key: 'email', value: 'one' }],
+    answers: [{ field_key: 'email', occurrence_path: [], value: 'one' }],
+  }), InvalidFormInputError);
+
+  assert.deepEqual(submitFormInput({
+    revision,
+    answers: [
+      { field_key: 'email', occurrence_path: [occurrence], value: 'one' },
+      { field_key: 'email', occurrence_path: ['550e8400-e29b-41d4-a716-446655440001'], value: 'two' },
+    ],
+  }).answers.map((answer) => answer.occurrence_path), [
+    [occurrence],
+    ['550e8400-e29b-41d4-a716-446655440001'],
+  ]);
+  assert.throws(() => submitFormInput({
+    revision,
+    answers: [{ field_key: 'email', occurrence_path: [occurrence.toUpperCase()], value: 'one' }],
   }), InvalidFormInputError);
 });
 

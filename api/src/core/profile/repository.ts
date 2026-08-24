@@ -25,6 +25,9 @@ type GroupRow = {
   step_key: string | null;
   step_label: string | null;
   step_sort_order: number | null;
+  repeat_minimum_items: number | null;
+  repeat_initial_items: number | null;
+  repeat_maximum_items: number | null;
   sort_order: number;
 };
 
@@ -37,6 +40,9 @@ type FieldRow = {
   field_type: FieldDefinition['field_type'];
   value_kind: FieldDefinition['value_kind'];
   is_required: boolean;
+  repeat_minimum_items: number | null;
+  repeat_initial_items: number | null;
+  repeat_maximum_items: number | null;
   sort_order: number;
   settings: PlatformFieldSettings;
 };
@@ -62,7 +68,7 @@ export type StoredNetworkProfileLayer = {
   overrides: ProfileSchemaOverrides;
 };
 
-type PlatformFieldSettings = Omit<FieldDefinition, 'id' | 'key' | 'field_type' | 'value_kind' | 'sort_order' | 'general' | 'input'> & {
+type PlatformFieldSettings = Omit<FieldDefinition, 'id' | 'key' | 'field_type' | 'value_kind' | 'sort_order' | 'general' | 'input' | 'repeat'> & {
   general: Omit<FieldDefinition['general'], 'label'>;
   input: Omit<FieldDefinition['input'], 'required'>;
 };
@@ -83,6 +89,9 @@ export class ProfileFieldsRepository {
              step_key,
              step_label,
              step_sort_order,
+             repeat_minimum_items,
+             repeat_initial_items,
+             repeat_maximum_items,
              sort_order
       FROM field_groups
       WHERE network_id IS NULL
@@ -103,6 +112,9 @@ export class ProfileFieldsRepository {
              field.field_type,
              field.value_kind,
              field.is_required,
+             field.repeat_minimum_items,
+             field.repeat_initial_items,
+             field.repeat_maximum_items,
              field.sort_order,
              meta.value_json AS settings
       FROM fields AS field
@@ -195,7 +207,8 @@ export class ProfileFieldsRepository {
              network_id::TEXT AS network_id,
              parent_group_id::TEXT AS parent_group_id,
              group_key, label, description, step_key, step_label,
-             step_sort_order, sort_order
+             step_sort_order, repeat_minimum_items, repeat_initial_items,
+             repeat_maximum_items, sort_order
       FROM field_groups
       WHERE network_id = ANY($1::BIGINT[])
         AND site_id IS NULL
@@ -214,7 +227,9 @@ export class ProfileFieldsRepository {
                  field.root_group_id::TEXT AS root_group_id,
                  field.field_group_id::TEXT AS field_group_id,
                  field.field_key, field.label, field.field_type, field.value_kind,
-                 field.is_required, field.sort_order, meta.value_json AS settings
+                 field.is_required, field.repeat_minimum_items,
+                 field.repeat_initial_items, field.repeat_maximum_items,
+                 field.sort_order, meta.value_json AS settings
           FROM fields AS field
           JOIN field_groups AS root ON root.id = field.root_group_id
           JOIN field_meta AS meta
@@ -485,16 +500,26 @@ export class ProfileFieldsRepository {
     const result = await client.query<{ id: string }>(`
       INSERT INTO field_groups (
         network_id, site_id, parent_group_id, context_key, schema_key, group_key,
-        label, description, step_key, step_label, step_sort_order, sort_order, status
-      ) VALUES ($1::BIGINT, NULL, $2::BIGINT, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active')
+        label, description, step_key, step_label, step_sort_order,
+        repeat_minimum_items, repeat_initial_items, repeat_maximum_items,
+        sort_order, status
+      ) VALUES (
+        $1::BIGINT, NULL, $2::BIGINT, $3, $4, $5, $6, $7, $8, $9, $10,
+        $11, $12, $13, $14, 'active'
+      )
       ON CONFLICT (network_id, site_id, context_key, schema_key, group_key)
       DO UPDATE SET parent_group_id = EXCLUDED.parent_group_id, label = EXCLUDED.label,
                     description = EXCLUDED.description, step_key = EXCLUDED.step_key,
                     step_label = EXCLUDED.step_label, step_sort_order = EXCLUDED.step_sort_order,
+                    repeat_minimum_items = EXCLUDED.repeat_minimum_items,
+                    repeat_initial_items = EXCLUDED.repeat_initial_items,
+                    repeat_maximum_items = EXCLUDED.repeat_maximum_items,
                     sort_order = EXCLUDED.sort_order, status = 'active'
       RETURNING id::TEXT AS id
     `, [networkId, parentId, CONTEXT_KEY, SCHEMA_KEY, group.key, group.label, group.description,
-      group.step?.key ?? null, group.step?.label ?? null, group.step?.sort_order ?? null, group.sort_order]);
+      group.step?.key ?? null, group.step?.label ?? null, group.step?.sort_order ?? null,
+      group.repeat?.minimum_items ?? null, group.repeat?.initial_items ?? null,
+      group.repeat?.maximum_items ?? null, group.sort_order]);
     const groupId = result.rows[0]?.id;
     if (!groupId) throw new Error('Network Profile field group was not returned.');
     activeGroupIds.add(groupId);
@@ -538,15 +563,24 @@ export class ProfileFieldsRepository {
     const result = await client.query<{ id: string }>(`
       INSERT INTO fields (
         field_group_id, root_group_id, field_key, label, field_type, value_kind,
-        is_required, is_searchable, sort_order, status
-      ) VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, $6, $7, FALSE, $8, 'active')
+        is_required, is_searchable, repeat_minimum_items, repeat_initial_items,
+        repeat_maximum_items, sort_order, status
+      ) VALUES (
+        $1::BIGINT, $2::BIGINT, $3, $4, $5, $6, $7, FALSE,
+        $8, $9, $10, $11, 'active'
+      )
       ON CONFLICT (root_group_id, field_key)
       DO UPDATE SET field_group_id = EXCLUDED.field_group_id, label = EXCLUDED.label,
                     field_type = EXCLUDED.field_type, value_kind = EXCLUDED.value_kind,
-                    is_required = EXCLUDED.is_required, sort_order = EXCLUDED.sort_order, status = 'active'
+                    is_required = EXCLUDED.is_required,
+                    repeat_minimum_items = EXCLUDED.repeat_minimum_items,
+                    repeat_initial_items = EXCLUDED.repeat_initial_items,
+                    repeat_maximum_items = EXCLUDED.repeat_maximum_items,
+                    sort_order = EXCLUDED.sort_order, status = 'active'
       RETURNING id::TEXT AS id
     `, [groupId, rootId, field.key, field.general.label, field.field_type,
-      field.value_kind, field.input.required, field.sort_order]);
+      field.value_kind, field.input.required, field.repeat?.minimum_items ?? null,
+      field.repeat?.initial_items ?? null, field.repeat?.maximum_items ?? null, field.sort_order]);
     const fieldId = result.rows[0]?.id;
     if (!fieldId) throw new Error('Network Profile field was not returned.');
     activeFieldIds.add(fieldId);
@@ -601,8 +635,13 @@ export class ProfileFieldsRepository {
     const result = await client.query<{ id: string }>(`
       INSERT INTO field_groups (
         network_id, site_id, parent_group_id, context_key, schema_key, group_key,
-        label, description, step_key, step_label, step_sort_order, sort_order, status
-      ) VALUES (NULL, NULL, $1::BIGINT, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active')
+        label, description, step_key, step_label, step_sort_order,
+        repeat_minimum_items, repeat_initial_items, repeat_maximum_items,
+        sort_order, status
+      ) VALUES (
+        NULL, NULL, $1::BIGINT, $2, $3, $4, $5, $6, $7, $8, $9,
+        $10, $11, $12, $13, 'active'
+      )
       ON CONFLICT (network_id, site_id, context_key, schema_key, group_key)
       DO UPDATE SET parent_group_id = EXCLUDED.parent_group_id,
                     label = EXCLUDED.label,
@@ -610,11 +649,16 @@ export class ProfileFieldsRepository {
                     step_key = EXCLUDED.step_key,
                     step_label = EXCLUDED.step_label,
                     step_sort_order = EXCLUDED.step_sort_order,
+                    repeat_minimum_items = EXCLUDED.repeat_minimum_items,
+                    repeat_initial_items = EXCLUDED.repeat_initial_items,
+                    repeat_maximum_items = EXCLUDED.repeat_maximum_items,
                     sort_order = EXCLUDED.sort_order,
                     status = 'active'
       RETURNING id::TEXT AS id
     `, [parentId, CONTEXT_KEY, SCHEMA_KEY, group.key, group.label, group.description,
-      group.step?.key ?? null, group.step?.label ?? null, group.step?.sort_order ?? null, group.sort_order]);
+      group.step?.key ?? null, group.step?.label ?? null, group.step?.sort_order ?? null,
+      group.repeat?.minimum_items ?? null, group.repeat?.initial_items ?? null,
+      group.repeat?.maximum_items ?? null, group.sort_order]);
     const groupId = result.rows[0]?.id;
     if (!groupId) throw new Error('Profile field group was not returned.');
     activeGroupIds.add(groupId);
@@ -656,19 +700,27 @@ export class ProfileFieldsRepository {
     const result = await client.query<{ id: string }>(`
       INSERT INTO fields (
         field_group_id, root_group_id, field_key, label, field_type, value_kind,
-        is_required, is_searchable, sort_order, status
-      ) VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, $6, $7, FALSE, $8, 'active')
+        is_required, is_searchable, repeat_minimum_items, repeat_initial_items,
+        repeat_maximum_items, sort_order, status
+      ) VALUES (
+        $1::BIGINT, $2::BIGINT, $3, $4, $5, $6, $7, FALSE,
+        $8, $9, $10, $11, 'active'
+      )
       ON CONFLICT (root_group_id, field_key)
       DO UPDATE SET field_group_id = EXCLUDED.field_group_id,
                     label = EXCLUDED.label,
                     field_type = EXCLUDED.field_type,
                     value_kind = EXCLUDED.value_kind,
                     is_required = EXCLUDED.is_required,
+                    repeat_minimum_items = EXCLUDED.repeat_minimum_items,
+                    repeat_initial_items = EXCLUDED.repeat_initial_items,
+                    repeat_maximum_items = EXCLUDED.repeat_maximum_items,
                     sort_order = EXCLUDED.sort_order,
                     status = 'active'
       RETURNING id::TEXT AS id
     `, [groupId, rootId, field.key, field.general.label, field.field_type,
-      field.value_kind, field.input.required, field.sort_order]);
+      field.value_kind, field.input.required, field.repeat?.minimum_items ?? null,
+      field.repeat?.initial_items ?? null, field.repeat?.maximum_items ?? null, field.sort_order]);
     const fieldId = result.rows[0]?.id;
     if (!fieldId) throw new Error('Profile field was not returned.');
     activeFieldIds.add(fieldId);
@@ -707,6 +759,7 @@ function schemaFromRows(rootId: string, groupRows: readonly GroupRow[], fieldRow
       description: row.description ?? '',
       sort_order: row.sort_order,
       ...(row.step_key === null ? {} : { step: { key: row.step_key, label: row.step_label ?? '', sort_order: row.step_sort_order ?? 0 } }),
+      ...repeatFromRow(row),
       groups: [],
       fields: [],
     });
@@ -739,8 +792,28 @@ function fieldFromRow(row: FieldRow): FieldDefinition {
     value_kind: row.value_kind,
     sort_order: row.sort_order,
     ...row.settings,
+    ...repeatFromRow(row),
     general: { ...row.settings.general, label: row.label },
     input: { ...row.settings.input, required: row.is_required },
+  };
+}
+
+function repeatFromRow(row: {
+  repeat_minimum_items: number | null;
+  repeat_initial_items: number | null;
+  repeat_maximum_items: number | null;
+}): Pick<FieldDefinition, 'repeat'> {
+  if (
+    row.repeat_minimum_items === null
+    || row.repeat_initial_items === null
+    || row.repeat_maximum_items === null
+  ) return {};
+  return {
+    repeat: {
+      minimum_items: row.repeat_minimum_items,
+      initial_items: row.repeat_initial_items,
+      maximum_items: row.repeat_maximum_items,
+    },
   };
 }
 

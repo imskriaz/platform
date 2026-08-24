@@ -10,10 +10,13 @@ import {
 } from '../packages/catalog.ts';
 import type { PackageManifest } from '../admin-roles-packages/types.ts';
 import {
-  FileMarketplaceArtifactStore,
   type MarketplaceArtifactStore,
   type MarketplaceInstallCandidate,
 } from '@alumnicommons/marketplace-client';
+import {
+  artifactRecovery,
+  ManagedMarketplaceArtifactStore,
+} from './artifacts.ts';
 
 type InstalledReleaseRow = MarketplaceInstallCandidate & { status: 'staged' | 'installed' };
 type InstalledLoaderTransactionRunner = <T>(
@@ -31,7 +34,7 @@ export class InstalledMarketplacePackageLoader {
   readonly #runTransaction: InstalledLoaderTransactionRunner;
 
   constructor(
-    artifacts: Pick<MarketplaceArtifactStore, 'prepareInstallation'> = new FileMarketplaceArtifactStore(),
+    artifacts: Pick<MarketplaceArtifactStore, 'prepareInstallation'> = new ManagedMarketplaceArtifactStore(),
     runTransaction: InstalledLoaderTransactionRunner = withTransaction,
   ) {
     this.#artifacts = artifacts;
@@ -40,6 +43,7 @@ export class InstalledMarketplacePackageLoader {
 
   async load(options: InstalledMarketplaceLoaderOptions): Promise<readonly CompiledPackageRegistration[]> {
     const releases = await this.#installedReleases();
+    await this.#recoverArtifacts();
     const availableVersions = new Map(options.builtInManifests.map((manifest) => [manifest.key, manifest.version]));
     const registrations: CompiledPackageRegistration[] = [];
     const graph = dependencyOrder(releases, options.builtInManifests);
@@ -90,6 +94,12 @@ export class InstalledMarketplacePackageLoader {
         WHERE marketplace_release_id = $1
       `, [releaseId]);
     });
+  }
+
+  async #recoverArtifacts(): Promise<void> {
+    const recovery = artifactRecovery(this.#artifacts);
+    if (!recovery) return;
+    await recovery.recoverTemporaryArtifacts();
   }
 
   #quarantine(releaseId: string, diagnosticCode: string): Promise<void> {

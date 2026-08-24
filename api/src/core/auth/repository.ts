@@ -250,22 +250,6 @@ export class AuthenticationRepository {
     await client.query('UPDATE otp SET attempts = attempts + 1 WHERE id = $1::BIGINT', [challengeId]);
   }
 
-  async invalidateLoginOtp(
-    client: PoolClient,
-    tenant: TenantContext,
-    recipient: string,
-    channel: 'mail' | 'sms',
-    codeHash: string,
-  ): Promise<void> {
-    await client.query(`
-      UPDATE otp SET consumed_at = NOW()
-      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
-        AND purpose = 'login' AND channel_type = $4
-        AND LOWER(recipient) = LOWER($3) AND code_hash = $5
-        AND consumed_at IS NULL
-    `, [tenant.network_id, tenant.site_id, recipient, channel, codeHash]);
-  }
-
   async consumeOtp(client: PoolClient, challengeId: string): Promise<void> {
     await client.query('UPDATE otp SET consumed_at = NOW() WHERE id = $1::BIGINT', [challengeId]);
   }
@@ -319,8 +303,9 @@ export class AuthenticationRepository {
     const userId = resolved.rows[0]?.id;
     if (!userId) return undefined;
 
-    // The server-resolved identity becomes the narrow RLS authority before
-    // password failure state is locked or changed.
+    // The server-resolved identity becomes the narrow RLS authority for the
+    // short state read. Expensive password derivation happens after this
+    // transaction releases its connection.
     await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
     const result = await client.query<PasswordRow>(`
       SELECT users.id::TEXT AS id,
@@ -341,7 +326,6 @@ export class AuthenticationRepository {
         AND users.password_hash IS NOT NULL
         AND (users.is_platform_admin OR membership.membership_status = 'active')
       LIMIT 1
-      FOR UPDATE OF users
     `, [userId, tenant.network_id]);
     const row = result.rows[0];
     return row ? {
@@ -352,7 +336,12 @@ export class AuthenticationRepository {
     } : undefined;
   }
 
-  async recordPasswordFailure(client: PoolClient, userId: string): Promise<void> {
+  async recordPasswordFailure(
+    client: PoolClient,
+    userId: string,
+    expectedPasswordHash: string,
+  ): Promise<void> {
+    await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
     await client.query(`
       UPDATE users
       SET failed_password_attempts = LEAST(failed_password_attempts + 1, 32767),
@@ -361,16 +350,54 @@ export class AuthenticationRepository {
             ELSE password_locked_until
           END
       WHERE id = $1::BIGINT
-    `, [userId]);
+        AND password_hash = $2
+        AND status = 'active'
+        AND (password_locked_until IS NULL OR password_locked_until <= NOW())
+    `, [userId, expectedPasswordHash]);
   }
 
-  async clearPasswordFailures(client: PoolClient, userId: string): Promise<void> {
+  async completePasswordSignIn(
+    client: PoolClient,
+    tenant: TenantContext,
+    userId: string,
+    expectedPasswordHash: string,
+    tokenHash: string,
+    clientType: 'web' | 'mobile',
+    expiresAt: Date,
+  ): Promise<AuthUser | undefined> {
+    await client.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+    const result = await client.query<PasswordRow>(`
+      SELECT users.id::TEXT AS id,
+             users.email,
+             users.display_name,
+             users.is_platform_admin AS platform_admin,
+             CASE WHEN membership.membership_status = 'active'
+                  THEN membership.network_role ELSE '' END AS network_role,
+             membership.membership_status = 'active' AS network_member,
+             users.password_hash,
+             users.failed_password_attempts,
+             users.password_locked_until
+      FROM users
+      LEFT JOIN LATERAL effective_network_membership($2::BIGINT, users.id) AS membership
+        ON TRUE
+      WHERE users.id = $1::BIGINT
+        AND users.status = 'active'
+        AND users.password_hash = $3
+        AND (users.password_locked_until IS NULL OR users.password_locked_until <= NOW())
+        AND (users.is_platform_admin OR membership.membership_status = 'active')
+      LIMIT 1
+      FOR UPDATE OF users
+    `, [userId, tenant.network_id, expectedPasswordHash]);
+    const row = result.rows[0];
+    if (!row) return undefined;
     await client.query(`
       UPDATE users
       SET failed_password_attempts = 0, password_locked_until = NULL
       WHERE id = $1::BIGINT
         AND (failed_password_attempts <> 0 OR password_locked_until IS NOT NULL)
     `, [userId]);
+    await this.createSession(client, userId, tokenHash, clientType, expiresAt);
+    return userFromRow(row);
   }
 
   async sessionByHash(

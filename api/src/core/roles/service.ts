@@ -15,6 +15,7 @@ import {
   type StoredRoleOverride,
 } from './types.ts';
 import type { TransactionContext } from '../../database/pool.ts';
+import type { PoolClient } from 'pg';
 
 type EffectiveRoleDefinition = {
   key: RoleKey;
@@ -55,6 +56,37 @@ export class RoleAuthorizationService {
     return this.store.read(
       { actor, scope, ...(transactionContext ? { transactionContext } : {}) },
       async (reader) => this.evaluateStoredPolicy(reader, actor.roleKey, scope, capabilityKey, action),
+    );
+  }
+
+  async audienceRoleKeys(
+    actor: RoleActor,
+    scope: RoleScope,
+    transactionContext?: TransactionContext,
+    client?: PoolClient,
+  ): Promise<readonly RoleKey[]> {
+    validateActorAndScope(actor, scope);
+    if (actor.platformAdmin) return this.registry.roleLineage(PROTECTED_ROLE_KEYS.platformAdmin);
+    if (actor.networkAdmin) {
+      if (!actor.networkId || actor.networkId !== scope.networkId || scope.scopeType === 'platform') {
+        throw new ForbiddenRoleScopeError();
+      }
+      return this.registry.roleLineage(PROTECTED_ROLE_KEYS.networkAdmin);
+    }
+    return this.store.read(
+      {
+        actor,
+        scope,
+        ...(transactionContext ? { transactionContext } : {}),
+        ...(client ? { client } : {}),
+      },
+      async (reader) => {
+        const assignedRoleKey = actor.roleKey || (await reader.assignedRole());
+        const definitions = effectiveRoleDefinitions(await reader.definitions(), scope);
+        const roleKey = assignedRoleKey || defaultRoleKey(definitions);
+        const definition = roleKey ? definitions.get(roleKey) : undefined;
+        return definition ? definitionLineage(this.registry, definition) : [];
+      },
     );
   }
 
@@ -135,7 +167,14 @@ export function resolutionScopes(scope: RoleScope): readonly RoleScope[] {
 }
 
 function validateAuthorizationInput(actor: RoleActor, scope: RoleScope, action: RoleAction): void {
-  if (!positiveId(actor.userId) || !validRoleScope(scope) || !validRoleAction(action)) {
+  if (!validRoleAction(action)) {
+    throw new InvalidRoleAuthorizationInputError();
+  }
+  validateActorAndScope(actor, scope);
+}
+
+function validateActorAndScope(actor: RoleActor, scope: RoleScope): void {
+  if (!positiveId(actor.userId) || !validRoleScope(scope)) {
     throw new InvalidRoleAuthorizationInputError();
   }
 }

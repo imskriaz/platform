@@ -142,6 +142,13 @@ export type FieldVisibilityRule = {
   access: 'editable' | 'read_only' | 'redacted' | 'hidden';
 };
 
+/** Bounded cardinality for a repeatable field or layout group. */
+export type FieldRepeatDefinition = {
+  minimum_items: number;
+  initial_items: number;
+  maximum_items: number;
+};
+
 export type FieldDefinition = {
   id?: string;
   key: string;
@@ -155,6 +162,7 @@ export type FieldDefinition = {
   suggestions?: FieldSuggestionSettings;
   conditions: FieldCondition[];
   visibility: FieldVisibilityRule[];
+  repeat?: FieldRepeatDefinition;
 };
 
 export type FieldGroupDefinition = {
@@ -164,6 +172,7 @@ export type FieldGroupDefinition = {
   description: string;
   sort_order: number;
   step?: { key: string; label: string; sort_order: number };
+  repeat?: FieldRepeatDefinition;
   groups: FieldGroupDefinition[];
   fields: FieldDefinition[];
 };

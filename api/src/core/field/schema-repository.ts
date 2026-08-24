@@ -35,6 +35,9 @@ type GroupRow = {
   step_key: string | null;
   step_label: string | null;
   step_sort_order: number | null;
+  repeat_minimum_items: number | null;
+  repeat_initial_items: number | null;
+  repeat_maximum_items: number | null;
   sort_order: number;
 };
 
@@ -46,6 +49,9 @@ type FieldRow = {
   field_type: FieldDefinition['field_type'];
   value_kind: FieldDefinition['value_kind'];
   is_required: boolean;
+  repeat_minimum_items: number | null;
+  repeat_initial_items: number | null;
+  repeat_maximum_items: number | null;
   sort_order: number;
   settings: StoredFieldSettings | null;
 };
@@ -63,7 +69,7 @@ type ExistingFieldRow = {
 
 type StoredFieldSettings = Omit<
   FieldDefinition,
-  'id' | 'key' | 'field_type' | 'value_kind' | 'sort_order' | 'general' | 'input'
+  'id' | 'key' | 'field_type' | 'value_kind' | 'sort_order' | 'general' | 'input' | 'repeat'
 > & {
   general: Omit<FieldDefinition['general'], 'label'>;
   input: Omit<FieldDefinition['input'], 'required'>;
@@ -174,6 +180,9 @@ export class SiteFieldSchemaRepository {
              step_key,
              step_label,
              step_sort_order,
+             repeat_minimum_items,
+             repeat_initial_items,
+             repeat_maximum_items,
              sort_order
       FROM field_groups
       WHERE network_id = $1::BIGINT
@@ -192,6 +201,9 @@ export class SiteFieldSchemaRepository {
              field.field_type,
              field.value_kind,
              field.is_required,
+             field.repeat_minimum_items,
+             field.repeat_initial_items,
+             field.repeat_maximum_items,
              field.sort_order,
              meta.value_json AS settings
       FROM fields AS field
@@ -342,10 +354,12 @@ export class SiteFieldSchemaRepository {
     const result = await client.query<{ id: string }>(`
       INSERT INTO field_groups (
         network_id, site_id, parent_group_id, context_key, schema_key, group_key,
-        label, description, step_key, step_label, step_sort_order, sort_order, status
+        label, description, step_key, step_label, step_sort_order,
+        repeat_minimum_items, repeat_initial_items, repeat_maximum_items,
+        sort_order, status
       ) VALUES (
         $1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6,
-        $7, $8, $9, $10, $11, $12, 'active'
+        $7, $8, $9, $10, $11, $12, $13, $14, $15, 'active'
       )
       ON CONFLICT (network_id, site_id, context_key, schema_key, group_key)
       DO UPDATE SET parent_group_id = EXCLUDED.parent_group_id,
@@ -354,6 +368,9 @@ export class SiteFieldSchemaRepository {
                     step_key = EXCLUDED.step_key,
                     step_label = EXCLUDED.step_label,
                     step_sort_order = EXCLUDED.step_sort_order,
+                    repeat_minimum_items = EXCLUDED.repeat_minimum_items,
+                    repeat_initial_items = EXCLUDED.repeat_initial_items,
+                    repeat_maximum_items = EXCLUDED.repeat_maximum_items,
                     sort_order = EXCLUDED.sort_order,
                     status = 'active'
       RETURNING id::TEXT AS id
@@ -369,6 +386,9 @@ export class SiteFieldSchemaRepository {
       group.step?.key ?? null,
       group.step?.label ?? null,
       group.step?.sort_order ?? null,
+      group.repeat?.minimum_items ?? null,
+      group.repeat?.initial_items ?? null,
+      group.repeat?.maximum_items ?? null,
       group.sort_order,
     ]);
     const groupId = result.rows[0]?.id;
@@ -409,14 +429,21 @@ export class SiteFieldSchemaRepository {
     const result = await client.query<{ id: string }>(`
       INSERT INTO fields (
         field_group_id, root_group_id, field_key, label, field_type, value_kind,
-        is_required, is_searchable, sort_order, status
-      ) VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, $6, $7, FALSE, $8, 'active')
+        is_required, is_searchable, repeat_minimum_items, repeat_initial_items,
+        repeat_maximum_items, sort_order, status
+      ) VALUES (
+        $1::BIGINT, $2::BIGINT, $3, $4, $5, $6, $7, FALSE,
+        $8, $9, $10, $11, 'active'
+      )
       ON CONFLICT (root_group_id, field_key)
       DO UPDATE SET field_group_id = EXCLUDED.field_group_id,
                     label = EXCLUDED.label,
                     field_type = EXCLUDED.field_type,
                     value_kind = EXCLUDED.value_kind,
                     is_required = EXCLUDED.is_required,
+                    repeat_minimum_items = EXCLUDED.repeat_minimum_items,
+                    repeat_initial_items = EXCLUDED.repeat_initial_items,
+                    repeat_maximum_items = EXCLUDED.repeat_maximum_items,
                     sort_order = EXCLUDED.sort_order,
                     status = 'active'
       RETURNING id::TEXT AS id
@@ -428,6 +455,9 @@ export class SiteFieldSchemaRepository {
       field.field_type,
       field.value_kind,
       field.input.required,
+      field.repeat?.minimum_items ?? null,
+      field.repeat?.initial_items ?? null,
+      field.repeat?.maximum_items ?? null,
       field.sort_order,
     ]);
     const fieldId = result.rows[0]?.id;
@@ -475,6 +505,7 @@ function schemaFromRows(
           sort_order: row.step_sort_order ?? 0,
         },
       }),
+      ...repeatFromRow(row),
       groups: [],
       fields: [],
     });
@@ -489,6 +520,7 @@ function schemaFromRows(
       value_kind: row.value_kind,
       sort_order: row.sort_order,
       ...row.settings,
+      ...repeatFromRow(row),
       general: { ...row.settings.general, label: row.label },
       input: { ...row.settings.input, required: row.is_required },
     });
@@ -519,6 +551,25 @@ function settingsFor(field: FieldDefinition): StoredFieldSettings {
     ...(field.options === undefined ? {} : { options: field.options }),
     ...(field.default === undefined ? {} : { default: field.default }),
     ...(field.suggestions === undefined ? {} : { suggestions: field.suggestions }),
+  };
+}
+
+function repeatFromRow(row: {
+  repeat_minimum_items: number | null;
+  repeat_initial_items: number | null;
+  repeat_maximum_items: number | null;
+}): Pick<FieldDefinition, 'repeat'> {
+  if (
+    row.repeat_minimum_items === null
+    || row.repeat_initial_items === null
+    || row.repeat_maximum_items === null
+  ) return {};
+  return {
+    repeat: {
+      minimum_items: row.repeat_minimum_items,
+      initial_items: row.repeat_initial_items,
+      maximum_items: row.repeat_maximum_items,
+    },
   };
 }
 

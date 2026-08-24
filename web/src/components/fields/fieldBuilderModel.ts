@@ -5,20 +5,28 @@ import type {
   FieldType,
   FieldValueKind,
 } from '@alumnicommons/field';
+import {
+  defaultRenderTypeForFieldType,
+  defaultValueKindForFieldType,
+} from '@alumnicommons/field';
 
 export type FieldSelection =
   | { kind: 'group'; key: string }
   | { kind: 'field'; key: string };
 
-export function createField(key: string, label = 'Untitled field'): FieldDefinition {
+export function createField(
+  key: string,
+  label = 'Untitled field',
+  fieldType: FieldType = 'text',
+): FieldDefinition {
   return {
     key,
-    field_type: 'text',
-    value_kind: 'text',
+    field_type: fieldType,
+    value_kind: defaultValueKindForFieldType(fieldType),
     sort_order: 0,
     general: {
       label,
-      render_type: 'text_input',
+      render_type: defaultRenderTypeForFieldType(fieldType),
       description: '',
       placeholder: '',
       description_placement: 'after',
@@ -51,6 +59,20 @@ export function addGroup(schema: FieldSchemaDefinition): FieldSchemaDefinition {
   return { ...schema, groups: reindex([...schema.groups, createGroup(key)]) };
 }
 
+export function addPage(
+  schema: FieldSchemaDefinition,
+): { schema: FieldSchemaDefinition; groupKey: string } {
+  const groupKeys = new Set(flattenGroups(schema.groups).map((group) => group.key));
+  const groupKey = nextKey('page', groupKeys);
+  const pageNumber = schema.groups.filter((group) => group.step !== undefined).length + 1;
+  const label = `Page ${pageNumber}`;
+  const group = {
+    ...createGroup(groupKey, label),
+    step: { key: `${groupKey}_step`, label, sort_order: schema.groups.length },
+  };
+  return { groupKey, schema: { ...schema, groups: reindex([...schema.groups, group]) } };
+}
+
 export function addChildGroup(
   schema: FieldSchemaDefinition,
   parentKey: string,
@@ -66,9 +88,25 @@ export function addChildGroup(
   };
 }
 
+export function addContainer(
+  schema: FieldSchemaDefinition,
+  parentKey: string,
+): { schema: FieldSchemaDefinition; groupKey: string } {
+  const result = addChildGroup(schema, parentKey);
+  return {
+    ...result,
+    schema: updateGroup(result.schema, result.groupKey, (group) => ({
+      ...group,
+      label: 'Container',
+    })),
+  };
+}
+
 export function addField(
   schema: FieldSchemaDefinition,
   groupKey: string,
+  fieldType: FieldType = 'text',
+  label = fieldLabel(fieldType),
 ): { schema: FieldSchemaDefinition; fieldKey: string } {
   const keys = new Set(flattenFields(schema.groups).map((field) => field.key));
   const fieldKey = nextKey('field', keys);
@@ -77,7 +115,7 @@ export function addField(
     schema: {
       ...schema,
       groups: mapGroups(schema.groups, (group) => group.key === groupKey
-        ? { ...group, fields: reindex([...group.fields, createField(fieldKey)]) }
+        ? { ...group, fields: reindex([...group.fields, createField(fieldKey, label, fieldType)]) }
         : group),
     },
   };
@@ -138,6 +176,43 @@ export function moveSelection(
   };
 }
 
+export function moveFieldToGroup(
+  schema: FieldSchemaDefinition,
+  fieldKey: string,
+  targetGroupKey: string,
+  targetIndex: number,
+): FieldSchemaDefinition {
+  const field = findField(schema, fieldKey);
+  const target = findGroup(schema, targetGroupKey);
+  if (!field || !target) return schema;
+  const withoutField = mapGroups(schema.groups, (group) => ({
+    ...group,
+    fields: group.fields.filter((candidate) => candidate.key !== fieldKey),
+  }));
+  return {
+    ...schema,
+    groups: mapGroups(withoutField, (group) => {
+      if (group.key !== targetGroupKey) return { ...group, fields: reindex(group.fields) };
+      const fields = [...group.fields];
+      fields.splice(Math.max(0, Math.min(targetIndex, fields.length)), 0, field);
+      return { ...group, fields: reindex(fields) };
+    }),
+  };
+}
+
+export function resizeField(
+  schema: FieldSchemaDefinition,
+  fieldKey: string,
+  direction: -1 | 1,
+): FieldSchemaDefinition {
+  const widths: FieldDefinition['general']['width'][] = [3, 4, 6, 8, 9, 12];
+  return updateField(schema, fieldKey, (field) => {
+    const index = widths.indexOf(field.general.width);
+    const width = widths[Math.max(0, Math.min(widths.length - 1, index + direction))] ?? field.general.width;
+    return { ...field, general: { ...field.general, width } };
+  });
+}
+
 export function findGroup(schema: FieldSchemaDefinition, key: string): FieldGroupDefinition | undefined {
   return flattenGroups(schema.groups).find((group) => group.key === key);
 }
@@ -155,12 +230,45 @@ export function flattenFields(groups: readonly FieldGroupDefinition[]): FieldDef
 }
 
 export function storageKindForFieldType(fieldType: FieldType): FieldValueKind {
-  if (fieldType === 'number') return 'decimal';
-  if (fieldType === 'checkbox') return 'json';
-  if (fieldType === 'toggle') return 'boolean';
-  if (fieldType === 'date' || fieldType === 'datetime') return 'timestamp';
-  if (fieldType === 'file') return 'json';
-  return 'text';
+  return defaultValueKindForFieldType(fieldType);
+}
+
+export function renderTypeForFieldType(fieldType: FieldType): FieldDefinition['general']['render_type'] {
+  return defaultRenderTypeForFieldType(fieldType);
+}
+
+export function insertionGroupKey(
+  schema: FieldSchemaDefinition,
+  selection?: FieldSelection,
+): string | undefined {
+  if (selection?.kind === 'group' && findGroup(schema, selection.key)) return selection.key;
+  if (selection?.kind === 'field') {
+    const owner = flattenGroups(schema.groups).find((group) =>
+      group.fields.some((field) => field.key === selection.key));
+    if (owner) return owner.key;
+  }
+  return flattenGroups(schema.groups)[0]?.key;
+}
+
+function fieldLabel(fieldType: FieldType): string {
+  const labels: Record<FieldType, string> = {
+    text: 'Single line text',
+    textarea: 'Paragraph text',
+    email: 'Email',
+    phone: 'Phone',
+    url: 'Website',
+    password: 'Password',
+    number: 'Number',
+    date: 'Date',
+    datetime: 'Date and time',
+    select: 'Dropdown',
+    radio: 'Multiple choice',
+    checkbox: 'Checkboxes',
+    toggle: 'Toggle',
+    file: 'File upload',
+    hidden: 'Hidden value',
+  };
+  return labels[fieldType];
 }
 
 function mapGroups(

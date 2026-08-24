@@ -5,19 +5,15 @@ const listener = process.env.SMOKE_LISTENER_URL ?? 'http://127.0.0.1:3000';
 const sourceAuthority = process.env.SMOKE_SOURCE_AUTHORITY ?? 'my.ateb.localhost:3000';
 const targetAuthority = process.env.SMOKE_TARGET_AUTHORITY ?? 'alumnicommons.localhost:3000';
 const email = process.env.SMOKE_AUTH_EMAIL ?? 'skriaz@live.com';
+const password = process.env.SMOKE_AUTH_PASSWORD ?? '123';
 const listenerURL = new URL(listener);
 if (listenerURL.protocol !== 'http:') throw new Error('SMOKE_LISTENER_URL must use http://.');
 
 const sourceOrigin = `http://${sourceAuthority}`;
 const targetOrigin = `http://${targetAuthority}`;
 
-const otp = await jsonRequest(sourceAuthority, '/api/v1/auth/otp/request', {
-  body: { identity_type: 'email', identity: email },
-});
-if (!otp.body.dev_code) throw new Error('Development OTP response omitted dev_code.');
-
-const verified = await jsonRequest(sourceAuthority, '/api/v1/auth/otp/verify', {
-  body: { identity_type: 'email', identity: email, code: otp.body.dev_code, client_type: 'web' },
+const verified = await jsonRequest(sourceAuthority, '/api/v1/auth/password/verify', {
+  body: { identity_type: 'email', identity: email, password, client_type: 'web' },
 });
 if (!verified.body.authenticated) throw new Error('Source Site sign-in failed.');
 const sourceSession = responseCookie(verified.response, 'alumnicommons_session');
