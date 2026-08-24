@@ -76,6 +76,60 @@ body {
   background: var(--accent-subtle);
 }
 
+.admin-list-primary-action {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 20px;
+  align-items: center;
+  color: var(--teal-700);
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+}
+
+.admin-list-primary-action:hover {
+  text-decoration: underline;
+}
+
+.admin-list-primary-action:focus-visible,
+.admin-list-row-actions > :is(a, button):focus-visible {
+  outline: 2px solid var(--teal-600);
+  outline-offset: 2px;
+}
+
+.admin-list-row-actions {
+  display: flex;
+  min-height: 20px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+  opacity: 1;
+  transition: opacity 150ms ease;
+}
+
+.admin-list-row-actions > :is(a, button) {
+  display: inline-flex;
+  min-height: 20px;
+  align-items: center;
+}
+
+.admin-list-row-actions > :is(a, button):hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 640px) {
+  .admin-list-row-actions {
+    opacity: 0;
+  }
+
+  .admin-list-table tbody > tr:hover .admin-list-row-actions,
+  .admin-list-table tbody > tr:focus-within .admin-list-row-actions {
+    opacity: 1;
+  }
+}
+
 .admin-list-table[data-view='table'] table {
   border-collapse: collapse;
   font-size: 12px;
@@ -207,6 +261,11 @@ body {
 }
 
 @media (max-width: 639px) {
+  .admin-list-primary-action,
+  .admin-list-row-actions > :is(a, button) {
+    min-height: 44px;
+  }
+
   .admin-rich-editor [role='toolbar'] {
     min-height: 44px;
     overflow-x: auto;

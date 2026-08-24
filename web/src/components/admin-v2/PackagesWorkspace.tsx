@@ -28,13 +28,15 @@ import {
 import { AlertTriangle, CheckCircle2, CircleOff, Download, Info } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AdminListBottomControls,
+  type AdminListColumn,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -147,6 +149,34 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
     }
   }
 
+  const columns: Array<AdminListColumn<AdminPackage>> = [
+    {
+      key: 'package',
+      header: 'Package',
+      primary: true,
+      headerClassName: 'w-[52%] px-4 py-2',
+      className: 'px-4 py-3',
+      render: (item) => (
+        <>
+          <AdminListPrimaryAction>
+            <button type="button" onClick={() => setDetailsKey(item.key)}>{item.name}</button>
+          </AdminListPrimaryAction>
+          <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.summary}</p>
+          <AdminListRowActions>
+            <button type="button" onClick={() => setDetailsKey(item.key)}>View details</button>
+            <PackageActions
+              item={item}
+              scopeType={scopeType}
+              onChange={(desiredState) => setPendingChange({ item, desiredState })}
+            />
+          </AdminListRowActions>
+        </>
+      ),
+    },
+    { key: 'state', header: 'State', headerClassName: 'w-[20%] px-3 py-2', className: 'px-3 py-3', render: (item) => <StateBadge item={item} /> },
+    { key: 'appliedFrom', header: 'Applied from', headerClassName: 'w-[28%] px-3 py-2', className: 'px-3 py-3 text-xs text-[var(--text-secondary)]', render: (item) => sourceLabel(item, scopeType) },
+  ];
+
   return (
     <AdminWorkspace
       title={`${scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site'} Packages`}
@@ -238,40 +268,20 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           description="Availability comes from built-in code and exact releases installed from the central Marketplace."
         />
       ) : (
-          <AdminListTable className="min-w-[760px]">
-              <caption className="sr-only">
-                {packageTypeLabel(packageType)} and activation state for {scopeLabel}
-              </caption>
-              <AdminListTableHead>
-                <tr>
-                  <th className="w-[42%] px-4 py-2" scope="col">Package</th>
-                  <th className="w-[18%] px-3 py-2" scope="col">State</th>
-                  <th className="w-[22%] px-3 py-2" scope="col">Applied from</th>
-                  <th className="w-[18%] px-3 py-2 text-right" scope="col">Action</th>
-                </tr>
-              </AdminListTableHead>
-              <tbody>
-                {packages.data?.items.map((item) => (
-                  <PackageRow
-                    key={item.key}
-                    item={item}
-                    scopeType={scopeType}
-                    onChange={(desiredState) => setPendingChange({ item, desiredState })}
-                    onDetails={() => setDetailsKey(item.key)}
-                  />
-                ))}
-              </tbody>
-          </AdminListTable>
+          <AdminListTable listId={`${scopeType}-${packageType}-packages`} caption={`${packageTypeLabel(packageType)} and activation state for ${scopeLabel}`} items={packages.data?.items ?? []} getRowKey={(item) => item.key} columns={columns} className="min-w-[760px]" />
       )}
 
       {packages.data && total > 0 && (
-        <AdminListPagination
-          label={packageTypeLabel(packageType)}
-          limit={PAGE_SIZE}
-          offset={offset}
-          total={total}
-          onOffsetChange={setOffset}
-        />
+        <AdminListBottomControls>
+          <AdminListPagination
+            embedded
+            label={packageTypeLabel(packageType)}
+            limit={PAGE_SIZE}
+            offset={offset}
+            total={total}
+            onOffsetChange={setOffset}
+          />
+        </AdminListBottomControls>
       )}
 
       <ChangeStateDialog
@@ -524,33 +534,6 @@ function PackageMarketplaceDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-  );
-}
-
-function PackageRow({
-  item,
-  scopeType,
-  onChange,
-  onDetails,
-}: {
-  item: AdminPackage;
-  scopeType: PackageScopeType;
-  onChange: (state: DesiredState) => void;
-  onDetails: () => void;
-}) {
-  return (
-    <AdminListTableRow className="align-top">
-      <td className="px-4 py-3">
-        <strong className="text-[var(--text-primary)]">{item.name}</strong>
-        <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.summary}</p>
-        <button type="button" className="mt-1 min-h-8 text-xs text-[var(--teal-700)] hover:underline" onClick={onDetails}>
-          View details
-        </button>
-      </td>
-      <td className="px-3 py-3"><StateBadge item={item} /></td>
-      <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">{sourceLabel(item, scopeType)}</td>
-      <td className="px-3 py-3 text-right"><PackageActions item={item} scopeType={scopeType} onChange={onChange} /></td>
-    </AdminListTableRow>
   );
 }
 

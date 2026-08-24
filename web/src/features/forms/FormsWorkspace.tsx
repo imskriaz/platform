@@ -20,12 +20,14 @@ import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import {
   AdminListEmpty,
   AdminListFilters,
+  AdminListBottomControls,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
+  type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { FormApiError } from './api';
@@ -88,7 +90,11 @@ export function FormsWorkspace() {
       ) : (
         <>
           <FormsTable items={query.data?.items ?? []} />
-          {query.data && <AdminListPagination label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={setOffset} />}
+          {query.data && (
+            <AdminListBottomControls>
+              <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={setOffset} />
+            </AdminListBottomControls>
+          )}
         </>
       )}
       <CreateFormDialog
@@ -101,23 +107,63 @@ export function FormsWorkspace() {
 }
 
 function FormsTable({ items }: { items: FormSummary[] }) {
+  const columns: AdminListColumn<FormSummary>[] = [
+    {
+      key: 'form',
+      header: 'Form',
+      primary: true,
+      headerClassName: 'w-[46%] px-4 py-2',
+      className: 'px-4 py-3',
+      render: (form) => (
+        <div className="flex gap-2">
+          <FileText className="mt-0.5 shrink-0 text-[var(--text-secondary)]" size={16} aria-hidden="true" />
+          <div className="min-w-0">
+            <AdminListPrimaryAction>
+              <Link href={`/admin/forms/${form.id}`}>{form.name}</Link>
+            </AdminListPrimaryAction>
+            <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">/forms/{form.slug}</p>
+            <AdminListRowActions>
+              <Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)]">Edit</Link>
+              <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)]">View responses</Link>
+              {form.status === 'published' && <Link href={`/forms/${form.slug}`} className="text-[var(--teal-700)]">View form</Link>}
+            </AdminListRowActions>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      headerClassName: 'w-[16%] px-3 py-2',
+      className: 'px-3 py-3',
+      render: (form) => <StatusBadge status={form.status} />,
+    },
+    {
+      key: 'responses',
+      header: 'Responses',
+      headerClassName: 'w-[18%] px-3 py-2',
+      className: 'px-3 py-3 text-[var(--text-secondary)]',
+      render: (form) => form.submission_count,
+    },
+    {
+      key: 'updated',
+      header: 'Updated',
+      headerClassName: 'w-[20%] px-3 py-2',
+      className: 'px-3 py-3 text-xs text-[var(--text-secondary)]',
+      render: (form) => formatDate(form.updated_at),
+    },
+  ];
+
   return (
-    <AdminListTable className="min-w-[720px]">
-      <caption className="sr-only">Forms for the current Site</caption>
-      <AdminListTableHead><tr><th className="w-[46%] px-4 py-2" scope="col">Form</th><th className="w-[16%] px-3 py-2" scope="col">Status</th><th className="w-[18%] px-3 py-2" scope="col">Responses</th><th className="w-[20%] px-3 py-2" scope="col">Updated</th></tr></AdminListTableHead>
-      <tbody>
-        {items.map((form) => (
-          <AdminListTableRow key={form.id} className="border-t border-[var(--border)] align-top">
-            <td className="px-4 py-3">
-              <div className="flex gap-2"><FileText className="mt-0.5 shrink-0 text-[var(--text-secondary)]" size={16} aria-hidden="true" /><div className="min-w-0"><Link href={`/admin/forms/${form.id}`} className="font-semibold text-[var(--teal-700)] hover:underline">{form.name}</Link><p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">/forms/{form.slug}</p><div className="mt-1 flex min-h-7 flex-wrap items-center gap-3 text-xs"><Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)] hover:underline">Edit</Link><Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)] hover:underline">View responses</Link>{form.status === 'published' && <Link href={`/forms/${form.slug}`} className="text-[var(--teal-700)] hover:underline">View form</Link>}</div></div></div>
-            </td>
-            <td className="px-3 py-3"><StatusBadge status={form.status} /></td>
-            <td className="px-3 py-3 text-[var(--text-secondary)]">{form.submission_count}</td>
-            <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">{formatDate(form.updated_at)}</td>
-          </AdminListTableRow>
-        ))}
-      </tbody>
-    </AdminListTable>
+    <AdminListTable
+      listId="site-forms"
+      caption="Forms for the current Site"
+      items={items}
+      getRowKey={(form) => form.id}
+      columns={columns}
+      className="min-w-[720px]"
+      rowClassName="align-top"
+    />
   );
 }
 

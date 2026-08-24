@@ -33,14 +33,14 @@ import {
 import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
 import {
+  type AdminListColumn,
   AdminListEmpty,
   AdminListBottomControls,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableFoot,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -214,6 +214,99 @@ export function PlatformNetworksWorkspace() {
       </AdminWorkspace>
     );
   }
+
+  const networkColumns: AdminListColumn<PlatformNetwork>[] = [
+    {
+      key: 'selection',
+      header: (
+        <label className="grid min-h-11 place-items-center sm:min-h-9">
+          <span className="sr-only">Select all Networks on this page</span>
+          <input
+            ref={(input) => {
+              if (input) input.indeterminate = someOnPageSelected;
+            }}
+            aria-label="Select all Networks on this page"
+            checked={allOnPageSelected}
+            className="size-4 accent-[var(--teal-600)]"
+            type="checkbox"
+            onChange={(event) => setSelectedNetworkIds(event.target.checked ? pageNetworkIds : [])}
+          />
+        </label>
+      ),
+      selection: true,
+      headerClassName: 'w-10 px-1',
+      className: 'px-1 align-middle',
+      render: (network) => (
+        <label className="grid min-h-11 place-items-center sm:min-h-10">
+          <span className="sr-only">Select {network.name}</span>
+          <input
+            aria-label={`Select ${network.name}`}
+            checked={selectedNetworkIds.includes(network.id)}
+            className="size-4 accent-[var(--teal-600)]"
+            type="checkbox"
+            onChange={(event) => setSelectedNetworkIds((current) => event.target.checked
+              ? [...current, network.id]
+              : current.filter((id) => id !== network.id))}
+          />
+        </label>
+      ),
+    },
+    {
+      key: 'network',
+      header: 'Network Title',
+      primary: true,
+      headerClassName: 'w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[38%]',
+      className: 'px-2 py-2 align-middle',
+      render: (network) => {
+        const viewTarget = network.primary_url && environment.data
+          ? adminSiteTarget(network.primary_url, environment.data.site_url, '/admin/network')
+          : undefined;
+        return (
+          <>
+            <div className="flex flex-wrap items-center gap-x-2">
+              <AdminListPrimaryAction>
+                <button type="button" onClick={(event) => openEditDialog(network, event.currentTarget)}>
+                  {network.name}
+                </button>
+              </AdminListPrimaryAction>
+              <span className="text-xs text-[var(--text-secondary)]">
+                {network.parent_network_name ? `Parent: ${network.parent_network_name}` : 'Top-level Network'}
+              </span>
+            </div>
+            <AdminListRowActions>
+              <button type="button" onClick={(event) => openEditDialog(network, event.currentTarget)}>Edit</button>
+              {viewTarget && <a href={viewTarget} aria-label={`View ${network.name} administration`}>View</a>}
+            </AdminListRowActions>
+          </>
+        );
+      },
+    },
+    {
+      key: 'address',
+      header: 'Address',
+      headerClassName: 'hidden w-[34%] px-2 py-1.5 md:table-cell',
+      className: 'hidden break-all px-2 py-2 align-middle md:table-cell',
+      render: (network) => network.primary_url ? (
+        <a href={network.primary_url} className="font-mono text-xs text-[var(--teal-700)] hover:underline">
+          {network.primary_url}
+        </a>
+      ) : <span className="text-red-700">Root Site unavailable</span>,
+    },
+    {
+      key: 'sites',
+      header: 'Sites',
+      headerClassName: 'w-[18%] px-2 py-1.5 text-center sm:w-[10%]',
+      className: 'px-2 py-2 text-center align-middle text-[var(--text-primary)]',
+      render: (network) => network.site_count,
+    },
+    {
+      key: 'members',
+      header: 'Members',
+      headerClassName: 'hidden w-[12%] px-2 py-1.5 text-center sm:table-cell',
+      className: 'hidden px-2 py-2 text-center align-middle sm:table-cell',
+      render: (network) => network.active_user_count,
+    },
+  ];
 
   return (
     <AdminWorkspace
@@ -626,110 +719,14 @@ export function PlatformNetworksWorkspace() {
           }
         />
       ) : (
-        <AdminListTable className="min-w-[360px] md:min-w-[760px]">
-            <caption className="sr-only">Networks and their primary Sites</caption>
-            <AdminListTableHead>
-              <NetworkTableColumns
-                allSelected={allOnPageSelected}
-                partiallySelected={someOnPageSelected}
-                onSelectAll={(selected) => setSelectedNetworkIds(selected ? pageNetworkIds : [])}
-              />
-            </AdminListTableHead>
-            <tbody>
-              {networks.data?.items.map((network) => {
-                const viewTarget = network.primary_url && environment.data
-                  ? adminSiteTarget(network.primary_url, environment.data.site_url, '/admin/network')
-                  : undefined;
-                return (
-                  <AdminListTableRow
-                    key={network.id}
-                  >
-                    <td className="px-1 align-middle">
-                      <label className="grid min-h-11 place-items-center sm:min-h-10">
-                        <span className="sr-only">Select {network.name}</span>
-                        <input
-                          aria-label={`Select ${network.name}`}
-                          checked={selectedNetworkIds.includes(network.id)}
-                          className="size-4 accent-[var(--teal-600)]"
-                          type="checkbox"
-                          onChange={(event) =>
-                            setSelectedNetworkIds((current) =>
-                              event.target.checked
-                                ? [...current, network.id]
-                                : current.filter((id) => id !== network.id),
-                            )
-                          }
-                        />
-                      </label>
-                    </td>
-                    <td className="px-2 py-2 align-middle">
-                      <button
-                        type="button"
-                        className="block break-words text-left font-semibold text-[var(--teal-700)] hover:underline"
-                        onClick={(event) => openEditDialog(network, event.currentTarget)}
-                      >
-                        {network.name}
-                      </button>
-                      <div className="flex min-h-5 flex-wrap items-center gap-x-1 text-xs">
-                        <span className="text-[var(--text-secondary)]">
-                          {network.parent_network_name
-                            ? `Parent: ${network.parent_network_name}`
-                            : 'Top-level Network'}
-                        </span>
-                        <span className="flex items-center gap-x-1 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                          <span aria-hidden="true">|</span>
-                          <button
-                            type="button"
-                            className="text-[var(--teal-700)] hover:underline"
-                            onClick={(event) => openEditDialog(network, event.currentTarget)}
-                          >
-                            Edit
-                          </button>
-                          {viewTarget ? (
-                            <>
-                              <span aria-hidden="true">|</span>
-                              <a
-                                href={viewTarget}
-                                aria-label={`View ${network.name} administration`}
-                                className="text-[var(--teal-700)] hover:underline"
-                              >
-                                View
-                              </a>
-                            </>
-                          ) : null}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="hidden break-all px-2 py-2 align-middle md:table-cell">
-                      {network.primary_url ? (
-                        <a
-                          href={network.primary_url}
-                          className="font-mono text-xs text-[var(--teal-700)] hover:underline"
-                        >
-                          {network.primary_url}
-                        </a>
-                      ) : (
-                        <span className="text-red-700">Root Site unavailable</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-center align-middle text-[var(--text-primary)]">
-                      {network.site_count}
-                    </td>
-                    <td className="hidden px-2 py-2 text-center align-middle sm:table-cell">
-                      {network.active_user_count}
-                    </td>
-                  </AdminListTableRow>
-                );
-              })}
-            </tbody>
-            <AdminListTableFoot>
-              <NetworkTableColumns
-                allSelected={allOnPageSelected}
-                partiallySelected={someOnPageSelected}
-                onSelectAll={(selected) => setSelectedNetworkIds(selected ? pageNetworkIds : [])}
-              />
-            </AdminListTableFoot>
-        </AdminListTable>
+        <AdminListTable
+          listId="platform-networks"
+          caption="Networks and their primary Sites"
+          items={networks.data?.items ?? []}
+          getRowKey={(network) => network.id}
+          columns={networkColumns}
+          className="min-w-[360px] md:min-w-[760px]"
+        />
       )}
       {networks.data && (
         <AdminListBottomControls
@@ -758,53 +755,6 @@ export function PlatformNetworksWorkspace() {
         </AdminListBottomControls>
       )}
     </AdminWorkspace>
-  );
-}
-
-function NetworkTableColumns({
-  allSelected = false,
-  partiallySelected = false,
-  onSelectAll,
-}: {
-  allSelected?: boolean;
-  partiallySelected?: boolean;
-  onSelectAll?: (selected: boolean) => void;
-}) {
-  const selectable = Boolean(onSelectAll);
-  return (
-    <tr>
-                <th className="w-10 px-1" scope="col">
-                  <label className="grid min-h-11 place-items-center sm:min-h-9">
-                    <span className="sr-only">Select all Networks on this page</span>
-                    <input
-                      ref={(input) => {
-                        if (input) input.indeterminate = partiallySelected;
-                      }}
-                      aria-label="Select all Networks on this page"
-                      checked={allSelected}
-                      className="size-4 accent-[var(--teal-600)]"
-                      disabled={!selectable}
-                      type="checkbox"
-                      onChange={(event) => onSelectAll?.(event.target.checked)}
-                    />
-                  </label>
-                </th>
-                <th className="w-[58%] px-2 py-1.5 sm:w-[48%] lg:w-[38%]" scope="col">
-                  Network Title
-                </th>
-                <th className="hidden w-[34%] px-2 py-1.5 md:table-cell" scope="col">
-                  Address
-                </th>
-                <th className="w-[18%] px-2 py-1.5 text-center sm:w-[10%]" scope="col">
-                  Sites
-                </th>
-                <th
-                  className="hidden w-[12%] px-2 py-1.5 text-center sm:table-cell"
-                  scope="col"
-                >
-                  Members
-                </th>
-    </tr>
   );
 }
 
@@ -868,6 +818,55 @@ export function PlatformSitesWorkspace() {
       </AdminWorkspace>
     );
   }
+
+  const siteColumns: AdminListColumn<PlatformSite>[] = [
+    {
+      key: 'site',
+      header: 'Site',
+      primary: true,
+      headerClassName: 'px-3 py-2',
+      className: 'px-4 py-3',
+      render: (site) => {
+        const viewTarget = environment.data && (site.status === 'public' || site.status === 'private')
+          ? adminSiteTarget(site.url, environment.data.site_url, '/admin')
+          : undefined;
+        return (
+          <>
+            <AdminListPrimaryAction>
+              <button type="button" onClick={(event) => openEditDialog(site, event.currentTarget)}>
+                {site.name}
+              </button>
+            </AdminListPrimaryAction>
+            <AdminListRowActions>
+              <button type="button" onClick={(event) => openEditDialog(site, event.currentTarget)}>Edit</button>
+              {viewTarget && <a href={viewTarget}>View</a>}
+            </AdminListRowActions>
+          </>
+        );
+      },
+    },
+    {
+      key: 'network',
+      header: 'Network',
+      headerClassName: 'px-3 py-2',
+      className: 'px-4 py-3',
+      render: (site) => site.network_name,
+    },
+    {
+      key: 'address',
+      header: 'Address',
+      headerClassName: 'px-3 py-2',
+      className: 'break-all px-4 py-3 font-mono text-xs',
+      render: (site) => <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      headerClassName: 'px-3 py-2',
+      className: 'px-4 py-3 capitalize',
+      render: (site) => site.status,
+    },
+  ];
 
   return (
     <AdminWorkspace
@@ -1173,65 +1172,26 @@ export function PlatformSitesWorkspace() {
           }
         />
       ) : (
-          <AdminListTable className="min-w-[760px]">
-            <caption className="sr-only">Sites, Network ownership, URLs, and status</caption>
-            <AdminListTableHead>
-              <tr>
-                <th className="px-3 py-2" scope="col">Site</th>
-                <th className="px-3 py-2" scope="col">Network</th>
-                <th className="px-3 py-2" scope="col">Address</th>
-                <th className="px-3 py-2" scope="col">Status</th>
-              </tr>
-            </AdminListTableHead>
-            <tbody>
-              {sites.data?.items.map((site) => {
-                const viewTarget = environment.data && (site.status === 'public' || site.status === 'private')
-                  ? adminSiteTarget(site.url, environment.data.site_url, '/admin')
-                  : undefined;
-                return (
-                <AdminListTableRow key={site.id}>
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      className="font-semibold text-[var(--teal-700)] hover:underline"
-                      onClick={(event) => openEditDialog(site, event.currentTarget)}
-                    >
-                      {site.name}
-                    </button>
-                    <div className="mt-1 flex gap-2 text-xs">
-                      <button
-                        type="button"
-                        className="text-[var(--teal-700)] hover:underline"
-                        onClick={(event) => openEditDialog(site, event.currentTarget)}
-                      >
-                        Edit
-                      </button>
-                      {viewTarget && (
-                        <a href={viewTarget} className="text-[var(--teal-700)] hover:underline">
-                          View
-                        </a>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">{site.network_name}</td>
-                  <td className="break-all px-4 py-3 font-mono text-xs">
-                    <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>
-                  </td>
-                  <td className="px-4 py-3 capitalize">{site.status}</td>
-                </AdminListTableRow>
-                );
-              })}
-            </tbody>
-          </AdminListTable>
+        <AdminListTable
+          listId="platform-sites"
+          caption="Sites, Network ownership, URLs, and status"
+          items={sites.data?.items ?? []}
+          getRowKey={(site) => site.id}
+          columns={siteColumns}
+          className="min-w-[760px]"
+        />
       )}
       {sites.data && (
-        <AdminListPagination
-          label="Sites"
-          limit={sites.data.page.limit}
-          offset={sites.data.page.offset}
-          total={sites.data.page.total}
-          onOffsetChange={setOffset}
-        />
+        <AdminListBottomControls>
+          <AdminListPagination
+            embedded
+            label="Sites"
+            limit={sites.data.page.limit}
+            offset={sites.data.page.offset}
+            total={sites.data.page.total}
+            onOffsetChange={setOffset}
+          />
+        </AdminListBottomControls>
       )}
     </AdminWorkspace>
   );

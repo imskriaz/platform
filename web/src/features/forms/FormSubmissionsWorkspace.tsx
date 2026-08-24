@@ -5,17 +5,43 @@ import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import {
   AdminListEmpty,
+  AdminListBottomControls,
   AdminListPagination,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
+  type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useAdminForm, useFormSubmissions } from './hooks';
 import { formatSubmissionTime } from './model';
+import type { FormSubmissionSummary } from './types';
 
 const pageSize = 20;
+
+const submissionColumns: AdminListColumn<FormSubmissionSummary>[] = [
+  {
+    key: 'received',
+    header: 'Received',
+    primary: true,
+    headerClassName: 'w-[45%] px-4 py-2',
+    className: 'px-4 py-3 font-medium text-[var(--text-primary)]',
+    render: (submission) => formatSubmissionTime(submission.submitted_at),
+  },
+  {
+    key: 'submitted-by',
+    header: 'Submitted by',
+    headerClassName: 'w-[30%] px-3 py-2',
+    className: 'px-3 py-3 text-[var(--text-secondary)]',
+    render: (submission) => submission.submitted_by_user_id ? 'Signed-in member' : 'Unavailable',
+  },
+  {
+    key: 'answers',
+    header: 'Answers',
+    headerClassName: 'w-[25%] px-3 py-2',
+    className: 'px-3 py-3 text-[var(--text-secondary)]',
+    render: (submission) => submission.answer_count,
+  },
+];
 
 export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
   const [offset, setOffset] = useState(0);
@@ -41,20 +67,19 @@ export function FormSubmissionsWorkspace({ formId }: { formId: string }) {
         <AdminListEmpty title="No responses yet" description="Responses will appear here after members submit this form." />
       ) : (
         <>
-          <AdminListTable className="min-w-[620px]">
-            <caption className="sr-only">Responses received by {form.data?.name ?? 'this form'}</caption>
-            <AdminListTableHead><tr><th className="w-[45%] px-4 py-2" scope="col">Received</th><th className="w-[30%] px-3 py-2" scope="col">Submitted by</th><th className="w-[25%] px-3 py-2" scope="col">Answers</th></tr></AdminListTableHead>
-            <tbody>
-              {submissions.data?.items.map((submission) => (
-                <AdminListTableRow key={submission.submission_key} className="border-t border-[var(--border)]">
-                  <td className="px-4 py-3 font-medium text-[var(--text-primary)]">{formatSubmissionTime(submission.submitted_at)}</td>
-                  <td className="px-3 py-3 text-[var(--text-secondary)]">{submission.submitted_by_user_id ? 'Signed-in member' : 'Unavailable'}</td>
-                  <td className="px-3 py-3 text-[var(--text-secondary)]">{submission.answer_count}</td>
-                </AdminListTableRow>
-              ))}
-            </tbody>
-          </AdminListTable>
-          {submissions.data && <AdminListPagination label="Responses" limit={pageSize} offset={offset} total={submissions.data.page.total} onOffsetChange={setOffset} />}
+          <AdminListTable
+            listId="form-submissions"
+            caption={<>Responses received by {form.data?.name ?? 'this form'}</>}
+            items={submissions.data?.items ?? []}
+            getRowKey={(submission) => submission.submission_key}
+            columns={submissionColumns}
+            className="min-w-[620px]"
+          />
+          {submissions.data && (
+            <AdminListBottomControls>
+              <AdminListPagination embedded label="Responses" limit={pageSize} offset={offset} total={submissions.data.page.total} onOffsetChange={setOffset} />
+            </AdminListBottomControls>
+          )}
         </>
       )}
     </AdminWorkspace>

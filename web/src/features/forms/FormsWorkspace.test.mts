@@ -16,6 +16,12 @@ test('keeps the default Forms collection compact and complete', () => {
   assert.match(list, /Forms unavailable/);
   assert.match(list, /AdminListEmpty/);
   assert.match(list, /AdminListPagination/);
+  assert.match(list, /AdminListBottomControls/);
+  assert.match(list, /listId="site-forms"/);
+  assert.match(list, /columns=\{columns\}/);
+  assert.match(list, /AdminListPrimaryAction/);
+  assert.match(list, /AdminListRowActions/);
+  assert.doesNotMatch(list, /AdminListTable(?:Head|Foot|Row)/);
   assert.match(list, /AdminSchemaForm/);
 });
 
@@ -27,4 +33,8 @@ test('preserves drafts and exposes publish conflicts and response recovery', () 
   assert.match(editor, /AdminSchemaForm/);
   assert.match(submissions, /No responses yet/);
   assert.match(submissions, /Responses unavailable/);
+  assert.match(submissions, /listId="form-submissions"/);
+  assert.match(submissions, /columns=\{submissionColumns\}/);
+  assert.match(submissions, /AdminListBottomControls/);
+  assert.doesNotMatch(submissions, /AdminListTable(?:Head|Foot|Row)/);
 });

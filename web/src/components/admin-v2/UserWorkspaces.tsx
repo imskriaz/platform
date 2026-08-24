@@ -16,12 +16,13 @@ import { SiteLink as Link } from '@/components/SitePathProvider';
 import { buildNetworkUserCSV, buildPlatformUserCSV } from '../../lib/userCSV';
 import {
   AdminListBottomControls,
+  type AdminListColumn,
   AdminListEmpty,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -288,95 +289,98 @@ function UserTable({
   const selectedOnPage = pageIds.filter((id) => selectedIds.includes(id));
   const allSelected = rows.length > 0 && selectedOnPage.length === rows.length;
   const someSelected = selectedOnPage.length > 0 && !allSelected;
+  const columns: Array<AdminListColumn<UserRow>> = [
+    {
+      key: 'selection',
+      header: (
+        <label className="grid min-h-11 place-items-center sm:min-h-9">
+          <span className="sr-only">Select all Users on this page</span>
+          <input
+            ref={(input) => { if (input) input.indeterminate = someSelected; }}
+            aria-label="Select all Users on this page"
+            checked={allSelected}
+            className="size-4 accent-[var(--teal-600)]"
+            type="checkbox"
+            onChange={(event) => onSelectedIdsChange(event.target.checked ? pageIds : [])}
+          />
+        </label>
+      ),
+      selection: true,
+      className: 'px-1 align-middle',
+      headerClassName: 'w-10 px-1',
+      render: (row) => (
+        <label className="grid min-h-11 place-items-center sm:min-h-10">
+          <span className="sr-only">Select {row.name}</span>
+          <input
+            aria-label={`Select ${row.name}`}
+            checked={selectedIds.includes(row.id)}
+            className="size-4 accent-[var(--teal-600)]"
+            type="checkbox"
+            onChange={(event) => onSelectedIdsChange(event.target.checked ? [...selectedIds, row.id] : selectedIds.filter((id) => id !== row.id))}
+          />
+        </label>
+      ),
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      primary: true,
+      className: 'px-2 py-1.5 align-middle',
+      headerClassName: 'w-[52%] px-2 py-1.5 md:w-[28%]',
+      render: (row) => (
+        <>
+          <AdminListPrimaryAction>
+            <Link href={`${editBase}/${encodeURIComponent(row.id)}`}>
+              <span className="block">{row.name}</span>
+              <span className="block truncate text-xs font-normal text-[var(--text-secondary)] md:hidden">
+                {row.username ? `ID ${row.username} · ` : ''}{row.email}
+              </span>
+            </Link>
+          </AdminListPrimaryAction>
+          <AdminListRowActions>
+            <Link href={`${editBase}/${encodeURIComponent(row.id)}`}>Edit</Link>
+          </AdminListRowActions>
+        </>
+      ),
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      className: 'hidden truncate px-2 py-1.5 align-middle md:table-cell',
+      headerClassName: 'hidden w-[27%] px-2 py-1.5 md:table-cell',
+      render: (row) => <a className="text-[var(--teal-700)] hover:underline" href={`mailto:${row.email}`}>{row.email}</a>,
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      className: 'px-2 py-1.5 align-middle capitalize',
+      headerClassName: 'w-[24%] px-2 py-1.5 md:w-[17%]',
+      render: (row) => row.role,
+    },
+    {
+      key: 'countOrStatus',
+      header: kind === 'platform' ? 'Networks' : 'Status',
+      className: 'hidden px-2 py-1.5 text-center align-middle sm:table-cell',
+      headerClassName: 'hidden w-[12%] px-2 py-1.5 text-center sm:table-cell',
+      render: (row) => kind === 'platform' ? row.count : <StatusBadge value={row.status} />,
+    },
+    {
+      key: 'statusOrJoined',
+      header: kind === 'platform' ? 'Status' : 'Joined',
+      className: 'hidden px-2 py-1.5 align-middle lg:table-cell',
+      headerClassName: 'hidden w-[16%] px-2 py-1.5 lg:table-cell',
+      render: (row) => kind === 'platform' ? <StatusBadge value={row.status} /> : formatDate(row.date),
+    },
+  ];
   return (
-    <AdminListTable className="min-w-[360px] md:min-w-[780px]">
-        <caption className="sr-only">
-          {kind === 'platform' ? 'Platform users' : 'Users in the current Network'}
-        </caption>
-        <AdminListTableHead>
-          <tr>
-            <th className="w-10 px-1" scope="col">
-              <label className="grid min-h-11 place-items-center sm:min-h-9">
-                <span className="sr-only">Select all Users on this page</span>
-                <input
-                  ref={(input) => {
-                    if (input) input.indeterminate = someSelected;
-                  }}
-                  aria-label="Select all Users on this page"
-                  checked={allSelected}
-                  className="size-4 accent-[var(--teal-600)]"
-                  type="checkbox"
-                  onChange={(event) => onSelectedIdsChange(event.target.checked ? pageIds : [])}
-                />
-              </label>
-            </th>
-            <th className="w-[52%] px-2 py-1.5 md:w-[28%]" scope="col">Name</th>
-            <th className="hidden w-[27%] px-2 py-1.5 md:table-cell" scope="col">Email</th>
-            <th className="w-[24%] px-2 py-1.5 md:w-[17%]" scope="col">Role</th>
-            <th className="hidden w-[12%] px-2 py-1.5 text-center sm:table-cell" scope="col">
-              {kind === 'platform' ? 'Networks' : 'Status'}
-            </th>
-            <th className="hidden w-[16%] px-2 py-1.5 lg:table-cell" scope="col">
-              {kind === 'platform' ? 'Status' : 'Joined'}
-            </th>
-          </tr>
-        </AdminListTableHead>
-        <tbody>
-          {rows.map((row) => (
-            <AdminListTableRow
-              key={row.id}
-            >
-              <td className="px-1 align-middle">
-                <label className="grid min-h-11 place-items-center sm:min-h-10">
-                  <span className="sr-only">Select {row.name}</span>
-                  <input
-                    aria-label={`Select ${row.name}`}
-                    checked={selectedIds.includes(row.id)}
-                    className="size-4 accent-[var(--teal-600)]"
-                    type="checkbox"
-                    onChange={(event) =>
-                      onSelectedIdsChange(
-                        event.target.checked
-                          ? [...selectedIds, row.id]
-                          : selectedIds.filter((id) => id !== row.id),
-                      )
-                    }
-                  />
-                </label>
-              </td>
-              <td className="px-2 py-1.5 align-middle sm:relative sm:pr-14">
-                <Link
-                  href={`${editBase}/${encodeURIComponent(row.id)}`}
-                  className="min-h-11 w-full min-w-0 overflow-hidden text-left font-semibold leading-5 text-[var(--teal-700)] hover:underline sm:min-h-9"
-                >
-                  <span className="block">{row.name}</span>
-                  <span className="block truncate text-xs font-normal text-[var(--text-secondary)] md:hidden">
-                    {row.username ? `ID ${row.username} · ` : ''}{row.email}
-                  </span>
-                </Link>
-                <Link
-                  href={`${editBase}/${encodeURIComponent(row.id)}`}
-                  className="hidden min-h-9 text-xs text-[var(--teal-700)] hover:underline sm:absolute sm:right-2 sm:top-1/2 sm:block sm:-translate-y-1/2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                >
-                  Edit
-                </Link>
-              </td>
-              <td className="hidden truncate px-2 py-1.5 align-middle md:table-cell">
-                <a className="text-[var(--teal-700)] hover:underline" href={`mailto:${row.email}`}>
-                  {row.email}
-                </a>
-              </td>
-              <td className="px-2 py-1.5 align-middle capitalize">{row.role}</td>
-              <td className="hidden px-2 py-1.5 text-center align-middle sm:table-cell">
-                {kind === 'platform' ? row.count : <StatusBadge value={row.status} />}
-              </td>
-              <td className="hidden px-2 py-1.5 align-middle lg:table-cell">
-                {kind === 'platform' ? <StatusBadge value={row.status} /> : formatDate(row.date)}
-              </td>
-            </AdminListTableRow>
-          ))}
-        </tbody>
-    </AdminListTable>
+    <AdminListTable
+      listId={`${kind}-users`}
+      caption={kind === 'platform' ? 'Platform users' : 'Users in the current Network'}
+      items={rows}
+      getRowKey={(row) => row.id}
+      columns={columns}
+      className="min-w-[360px] md:min-w-[780px]"
+    />
   );
 }
 

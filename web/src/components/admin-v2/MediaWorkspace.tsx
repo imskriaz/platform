@@ -28,13 +28,14 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import {
   AdminListBottomControls,
+  type AdminListColumn,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -77,6 +78,74 @@ export function MediaWorkspace() {
     setSelected([]);
     setBulkAction('');
   }
+
+  const columns: Array<AdminListColumn<AdminAsset>> = [
+    {
+      key: 'selection',
+      header: (
+        <label className="grid h-10 place-items-center">
+          <span className="sr-only">Select all items on this page</span>
+          <input
+            type="checkbox"
+            checked={allSelected}
+            ref={(node) => { if (node) node.indeterminate = someSelected; }}
+            onChange={(event) => setSelected((current) => event.target.checked
+              ? [...new Set([...current, ...pageIds])]
+              : current.filter((id) => !pageIds.includes(id)))}
+          />
+        </label>
+      ),
+      selection: true,
+      headerClassName: 'h-10 w-10 px-3',
+      className: 'px-3 py-2 align-top',
+      render: (asset) => (
+        <label className="grid min-h-10 place-items-center">
+          <span className="sr-only">Select {asset.file_name}</span>
+          <input
+            type="checkbox"
+            checked={selected.includes(asset.id)}
+            onChange={(event) => setSelected((current) => event.target.checked
+              ? [...current, asset.id]
+              : current.filter((id) => id !== asset.id))}
+          />
+        </label>
+      ),
+    },
+    {
+      key: 'file',
+      header: 'File',
+      primary: true,
+      headerClassName: 'h-10 w-[42%] px-3',
+      className: 'px-3 py-2 align-top',
+      render: (asset) => (
+        <div className="flex min-w-0 gap-2.5">
+          <AssetPreview asset={asset} />
+          <div className="min-w-0">
+            <AdminListPrimaryAction>
+              <button ref={editAsset?.id === asset.id ? editTriggerRef : undefined} type="button" onClick={(event) => { editTriggerRef.current = event.currentTarget; setEditAsset(asset); }}>{asset.file_name}</button>
+            </AdminListPrimaryAction>
+            <AdminListRowActions>
+              {status === 'active' ? (
+                <>
+                  <button type="button" onClick={(event) => { editTriggerRef.current = event.currentTarget; setEditAsset(asset); }}>Edit</button>
+                  <a href={asset.content_url} target="_blank" rel="noreferrer">View</a>
+                  <button type="button" className="text-red-700" onClick={() => updateState.mutate({ status: 'deleted', items: [{ id: asset.id, revision: asset.revision }] }, { onSuccess: () => { setNotice('Item moved to Trash.'); requestAnimationFrame(() => trashFilterRef.current?.focus()); } })}>Trash</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={() => updateState.mutate({ status: 'active', items: [{ id: asset.id, revision: asset.revision }] }, { onSuccess: () => { setNotice('Item restored.'); requestAnimationFrame(() => allFilterRef.current?.focus()); } })}>Restore</button>
+                  <button type="button" className="text-red-700" onClick={() => setDeleteAsset(asset)}>Delete permanently</button>
+                </>
+              )}
+            </AdminListRowActions>
+          </div>
+        </div>
+      ),
+    },
+    { key: 'type', header: 'Type', headerClassName: 'h-10 w-[18%] px-3', className: 'px-3 py-2 align-top', render: (asset) => assetTypeLabel(asset.mime_type) },
+    { key: 'size', header: 'Size', headerClassName: 'h-10 w-[14%] px-3', className: 'px-3 py-2 align-top tabular-nums', render: (asset) => formatBytes(asset.size_bytes) },
+    { key: 'uploaded', header: 'Uploaded', headerClassName: 'h-10 w-[18%] px-3', className: 'px-3 py-2 align-top', render: (asset) => formatDate(asset.created_at) },
+  ];
 
   function applyBulkAction(returnFocus: HTMLSelectElement | null) {
     if (!bulkAction || selectedItems.length === 0) return;
@@ -217,116 +286,7 @@ export function MediaWorkspace() {
         />
       )}
       {list.data && list.data.items.length > 0 && (
-        <AdminListTable className="min-w-[760px]">
-            <caption className="sr-only">Media Library items</caption>
-            <AdminListTableHead>
-              <tr>
-                <th className="h-10 w-10 px-3" scope="col">
-                  <label className="grid h-10 place-items-center">
-                    <span className="sr-only">Select all items on this page</span>
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      ref={(node) => { if (node) node.indeterminate = someSelected; }}
-                      onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...pageIds])] : current.filter((id) => !pageIds.includes(id)))}
-                    />
-                  </label>
-                </th>
-                <th className="h-10 w-[42%] px-3" scope="col">File</th>
-                <th className="h-10 w-[18%] px-3" scope="col">Type</th>
-                <th className="h-10 w-[14%] px-3" scope="col">Size</th>
-                <th className="h-10 w-[18%] px-3" scope="col">Uploaded</th>
-              </tr>
-            </AdminListTableHead>
-            <tbody>
-              {list.data.items.map((asset) => (
-                <AdminListTableRow key={asset.id}>
-                  <td className="px-3 py-2 align-top">
-                    <label className="grid min-h-10 place-items-center">
-                      <span className="sr-only">Select {asset.file_name}</span>
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(asset.id)}
-                        onChange={(event) => setSelected((current) => event.target.checked ? [...current, asset.id] : current.filter((id) => id !== asset.id))}
-                      />
-                    </label>
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    <div className="flex min-w-0 gap-2.5">
-                      <AssetPreview asset={asset} />
-                      <div className="min-w-0">
-                        <button
-                          ref={editAsset?.id === asset.id ? editTriggerRef : undefined}
-                          type="button"
-                          className="max-w-full truncate text-left font-semibold text-[var(--teal-700)] hover:underline"
-                          onClick={(event) => {
-                            editTriggerRef.current = event.currentTarget;
-                            setEditAsset(asset);
-                          }}
-                        >
-                          {asset.file_name}
-                        </button>
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                          {status === 'active' ? (
-                            <>
-                              <button
-                                type="button"
-                                className="text-[var(--teal-700)] hover:underline"
-                                onClick={(event) => {
-                                  editTriggerRef.current = event.currentTarget;
-                                  setEditAsset(asset);
-                                }}
-                              >
-                                Edit
-                              </button>
-                              <a href={asset.content_url} target="_blank" rel="noreferrer" className="text-[var(--teal-700)] hover:underline">View</a>
-                              <button
-                                type="button"
-                                className="text-red-700 hover:underline"
-                                onClick={() => updateState.mutate({ status: 'deleted', items: [{ id: asset.id, revision: asset.revision }] }, {
-                                  onSuccess: () => {
-                                    setNotice('Item moved to Trash.');
-                                    requestAnimationFrame(() => trashFilterRef.current?.focus());
-                                  },
-                                })}
-                              >
-                                Trash
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                className="text-[var(--teal-700)] hover:underline"
-                                onClick={() => updateState.mutate({ status: 'active', items: [{ id: asset.id, revision: asset.revision }] }, {
-                                  onSuccess: () => {
-                                    setNotice('Item restored.');
-                                    requestAnimationFrame(() => allFilterRef.current?.focus());
-                                  },
-                                })}
-                              >
-                                Restore
-                              </button>
-                              <button
-                                type="button"
-                                className="text-red-700 hover:underline"
-                                onClick={() => setDeleteAsset(asset)}
-                              >
-                                Delete permanently
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2 align-top">{assetTypeLabel(asset.mime_type)}</td>
-                  <td className="px-3 py-2 align-top tabular-nums">{formatBytes(asset.size_bytes)}</td>
-                  <td className="px-3 py-2 align-top">{formatDate(asset.created_at)}</td>
-                </AdminListTableRow>
-              ))}
-            </tbody>
-        </AdminListTable>
+        <AdminListTable listId="media" caption="Media Library items" items={list.data.items} getRowKey={(asset) => asset.id} columns={columns} className="min-w-[760px]" />
       )}
       {list.data && (
         <AdminListBottomControls actions={list.data.items.length > 0 ? bulkControls('media-bulk-action-bottom', bottomBulkSelectRef) : undefined}>

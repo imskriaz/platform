@@ -18,6 +18,16 @@ test('all membership lists reuse the canonical admin workspace and list primitiv
     const contents = await source(file);
     assert.match(contents, /<AdminWorkspace/);
     assert.match(contents, /<AdminListTable/);
+    assert.match(contents, /listId=/);
+    assert.match(contents, /items=/);
+    assert.match(contents, /getRowKey=/);
+    assert.match(contents, /columns=\{columns\}/);
+    assert.match(contents, /AdminListBottomControls/);
+    assert.match(contents, /<AdminListPagination[\s\S]*?embedded/);
+    assert.match(contents, /AdminListPrimaryButton/);
+    assert.match(contents, /AdminListRowActions/);
+    assert.doesNotMatch(contents, /AdminListTable(?:Head|Foot|Row)/);
+    assert.doesNotMatch(contents, /header: ['"]Action/);
     assert.match(contents, /<AdminListEmpty/);
     assert.match(contents, /MembershipPermissionState/);
     assert.match(contents, /MembershipErrorState/);

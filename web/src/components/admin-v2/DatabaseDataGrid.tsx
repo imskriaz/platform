@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@alumnicommons/ui";
+import { type AdminListColumn, AdminListTable } from "./AdminList";
 
 type SortState = { column: string; direction: "asc" | "desc" } | null;
 
@@ -56,6 +57,7 @@ export function DatabaseDataGrid({
       rows.map((row, index) => ({
         row,
         key: databaseRowKey(row, primaryKeys, index),
+        index,
       })),
     [primaryKeys, rows],
   );
@@ -137,6 +139,66 @@ export function DatabaseDataGrid({
     link.click();
     URL.revokeObjectURL(link.href);
   };
+  type DatabaseGridRow = (typeof identifiedRows)[number];
+  const gridColumns: Array<AdminListColumn<DatabaseGridRow>> = [
+    {
+      key: "selection",
+      selection: true,
+      headerClassName: "sticky left-0 z-20 w-9 border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center",
+      className: (item) => cn("sticky left-0 z-[5] border-b border-r border-slate-100 bg-white px-2 py-2 text-center group-hover:bg-teal-50", selectedKeys.includes(item.key) && "bg-teal-50"),
+      header: <input type="checkbox" checked={allVisibleSelected} onChange={toggleVisibleSelection} aria-label="Select all visible rows" className="h-3.5 w-3.5 accent-teal-600" />,
+      render: (item) => (
+        <input
+          type="checkbox"
+          checked={selectedKeys.includes(item.key)}
+          onChange={() => setSelectedKeys((current) => selectedKeys.includes(item.key)
+            ? current.filter((key) => key !== item.key)
+            : [...current, item.key])}
+          aria-label={`Select row ${item.index + 1}`}
+          className="h-3.5 w-3.5 accent-teal-600"
+        />
+      ),
+    },
+    ...(hasRowActions ? [{
+      key: "actions",
+      header: "Actions",
+      headerClassName: "border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center",
+      className: "border-b border-r border-slate-100 px-1",
+      render: (item: DatabaseGridRow) => (
+        <div className="flex items-center justify-center gap-0.5">
+          {onEditRow && <button type="button" onClick={() => onEditRow(item.row)} className={rowActionClass} aria-label={`Edit row ${item.index + 1}`}><Pencil size={12} /></button>}
+          {onDuplicateRow && <button type="button" onClick={() => onDuplicateRow(item.row)} className={rowActionClass} aria-label={`Duplicate row ${item.index + 1}`}><Copy size={12} /></button>}
+          {onDeleteRows && <button type="button" onClick={() => onDeleteRows([item.row])} className={cn(rowActionClass, "hover:text-red-700")} aria-label={`Delete row ${item.index + 1}`}><Trash2 size={12} /></button>}
+        </div>
+      ),
+    }] : []),
+    ...visibleColumns.map((column, index): AdminListColumn<DatabaseGridRow> => ({
+      key: column,
+      primary: index === 0,
+      headerClassName: "min-w-32 border-b border-r border-slate-200 bg-slate-50 px-3 py-0",
+      className: "max-w-80 border-b border-r border-slate-100 px-3 py-2 font-mono text-slate-600",
+      header: (
+        <>
+          <button type="button" onClick={() => toggleSort(column)} className="flex h-11 w-full items-center justify-between gap-2 font-mono hover:text-slate-900 sm:h-9">
+            <span>{column}</span>
+            <SortMark state={sort?.column === column ? sort.direction : undefined} />
+          </button>
+          {filtersOpen && (
+            <input
+              value={columnFilters[column] ?? ""}
+              onChange={(event) => setColumnFilters((current) => ({ ...current, [column]: event.target.value }))}
+              placeholder="Filter…"
+              aria-label={`Filter ${column}`}
+              className="mb-1.5 h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
+            />
+          )}
+        </>
+      ),
+      render: (item) => item.row[column] === null || item.row[column] === undefined
+        ? <span className="italic text-slate-300">NULL</span>
+        : <span className="block max-w-80 truncate" title={formatDatabaseValue(item.row[column])}>{formatDatabaseValue(item.row[column])}</span>,
+    })),
+  ];
 
   return (
     <div className="flex h-full min-h-[280px] min-w-0 flex-col overflow-hidden rounded-md border border-slate-200">
@@ -294,171 +356,7 @@ export function DatabaseDataGrid({
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="w-full min-w-max border-separate border-spacing-0 text-left text-[11px]">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="sticky left-0 z-20 w-9 border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleVisibleSelection}
-                    aria-label="Select all visible rows"
-                    className="h-3.5 w-3.5 accent-teal-600"
-                  />
-                </th>
-                {hasRowActions && (
-                  <th className="border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center">
-                    Actions
-                  </th>
-                )}
-                {visibleColumns.map((column) => (
-                  <th
-                    key={column}
-                    className="min-w-32 border-b border-r border-slate-200 bg-slate-50 px-3 py-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(column)}
-                      className="flex h-11 w-full items-center justify-between gap-2 font-mono hover:text-slate-900 sm:h-9"
-                    >
-                      <span>{column}</span>
-                      <SortMark
-                        state={
-                          sort?.column === column ? sort.direction : undefined
-                        }
-                      />
-                    </button>
-                  </th>
-                ))}
-              </tr>
-              {filtersOpen && (
-                <tr>
-                  <th className="sticky left-0 z-20 border-b border-r border-slate-200 bg-slate-50" />
-                  {hasRowActions && (
-                    <th className="border-b border-r border-slate-200 bg-slate-50" />
-                  )}
-                  {visibleColumns.map((column) => (
-                    <th
-                      key={column}
-                      className="border-b border-r border-slate-200 bg-slate-50 p-1.5"
-                    >
-                      <input
-                        value={columnFilters[column] ?? ""}
-                        onChange={(event) =>
-                          setColumnFilters((current) => ({
-                            ...current,
-                            [column]: event.target.value,
-                          }))
-                        }
-                        placeholder="Filter…"
-                        aria-label={`Filter ${column}`}
-                        className="h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
-                      />
-                    </th>
-                  ))}
-                </tr>
-              )}
-            </thead>
-            <tbody>
-              {processedRows.map(({ row, key }, index) => {
-                const selected = selectedKeys.includes(key);
-                return (
-                  <tr
-                    key={key}
-                    className={cn(
-                      "group hover:bg-teal-50/40",
-                      selected && "bg-teal-50/70",
-                    )}
-                  >
-                    <td
-                      className={cn(
-                        "sticky left-0 z-[5] border-b border-r border-slate-100 bg-white px-2 py-2 text-center group-hover:bg-teal-50",
-                        selected && "bg-teal-50",
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        onChange={() =>
-                          setSelectedKeys((current) =>
-                            selected
-                              ? current.filter((item) => item !== key)
-                              : [...current, key],
-                          )
-                        }
-                        aria-label={`Select row ${index + 1}`}
-                        className="h-3.5 w-3.5 accent-teal-600"
-                      />
-                    </td>
-                    {hasRowActions && (
-                      <td className="border-b border-r border-slate-100 px-1">
-                        <div className="flex items-center justify-center gap-0.5">
-                          {onEditRow && (
-                            <button
-                              type="button"
-                              onClick={() => onEditRow(row)}
-                              className={rowActionClass}
-                              aria-label={`Edit row ${index + 1}`}
-                            >
-                              <Pencil size={12} />
-                            </button>
-                          )}
-                          {onDuplicateRow && (
-                            <button
-                              type="button"
-                              onClick={() => onDuplicateRow(row)}
-                              className={rowActionClass}
-                              aria-label={`Duplicate row ${index + 1}`}
-                            >
-                              <Copy size={12} />
-                            </button>
-                          )}
-                          {onDeleteRows && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteRows([row])}
-                              className={cn(
-                                rowActionClass,
-                                "hover:text-red-700",
-                              )}
-                              aria-label={`Delete row ${index + 1}`}
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                    {visibleColumns.map((column) => (
-                      <td
-                        key={column}
-                        className="max-w-80 border-b border-r border-slate-100 px-3 py-2 font-mono text-slate-600"
-                        title={formatDatabaseValue(row[column])}
-                      >
-                        {row[column] === null || row[column] === undefined ? (
-                          <span className="italic text-slate-300">NULL</span>
-                        ) : (
-                          <span className="block max-w-80 truncate">
-                            {formatDatabaseValue(row[column])}
-                          </span>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-              {processedRows.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={visibleColumns.length + (hasRowActions ? 2 : 1)}
-                    className="p-10 text-center text-xs text-slate-500"
-                  >
-                    No loaded rows match these filters.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <AdminListTable variant="grid" listId="database-rows" caption="Database rows" items={processedRows} getRowKey={(item) => item.key} columns={gridColumns} rowClassName={(item) => cn("group hover:bg-teal-50/40", selectedKeys.includes(item.key) && "bg-teal-50/70")} className="w-full min-w-max border-separate border-spacing-0 text-left text-[11px]" empty={<div className="p-10 text-center text-xs text-slate-500">No loaded rows match these filters.</div>} />
         </div>
       )}
     </div>

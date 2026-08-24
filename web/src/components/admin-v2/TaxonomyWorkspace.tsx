@@ -12,12 +12,13 @@ import { Button, ErrorState, Input } from '@alumnicommons/ui';
 import { useState } from 'react';
 import {
   AdminListBottomControls,
+  type AdminListColumn,
   AdminListEmpty,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
   AdminListViewProvider,
 } from './AdminList';
@@ -151,6 +152,35 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   );
 
   const error = create.error ?? update.error ?? remove.error;
+  const columns: Array<AdminListColumn<AdminTerm>> = [
+    {
+      key: 'selection',
+      header: <input aria-label={`Select all ${label.toLowerCase()} on this page`} type="checkbox" checked={allSelected} onChange={(event) => setSelected(event.target.checked ? [...new Set([...selected, ...pageIDs])] : selected.filter((id) => !pageIDs.includes(id)))} />,
+      selection: true,
+      headerClassName: 'h-9 w-10 px-3',
+      className: 'w-10 px-3 py-2 align-top',
+      render: (term) => <input aria-label={`Select ${term.name}`} type="checkbox" checked={selected.includes(term.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, term.id])] : current.filter((id) => id !== term.id))} />,
+    },
+    {
+      key: 'name',
+      header: 'Name',
+      primary: true,
+      headerClassName: 'h-9 px-3',
+      className: 'px-3 py-2 align-top',
+      render: (term) => (
+        <>
+          <AdminListPrimaryAction><button type="button" onClick={() => editTerm(term)}>{term.name}</button></AdminListPrimaryAction>
+          <AdminListRowActions>
+            <button type="button" onClick={() => editTerm(term)}>Edit</button>
+            <button type="button" className="text-red-700" disabled={pending} onClick={() => deleteTerm(term)}>Delete</button>
+          </AdminListRowActions>
+        </>
+      ),
+    },
+    { key: 'description', header: 'Description', headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top text-[var(--text-secondary)]', render: (term) => term.description || '—' },
+    { key: 'slug', header: 'Slug', headerClassName: 'h-9 w-44 px-3', className: 'px-3 py-2 align-top font-mono text-xs', render: (term) => term.slug },
+    { key: 'count', header: 'Count', headerClassName: 'h-9 w-20 px-3 text-right', className: 'px-3 py-2 text-right align-top', render: (term) => term.post_count },
+  ];
 
   return (
     <AdminWorkspace
@@ -189,26 +219,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
             {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
             {list.data && list.data.items.length > 0 && (
               <>
-                <AdminListTable className="min-w-[620px]">
-                  <caption className="sr-only">{label}</caption>
-                  <AdminListTableHead>
-                    <TermTableHeader label={label} checked={allSelected} onChecked={(checked) => setSelected(checked ? [...new Set([...selected, ...pageIDs])] : selected.filter((id) => !pageIDs.includes(id)))} />
-                  </AdminListTableHead>
-                  <tbody>
-                    {list.data.items.map((term) => (
-                      <AdminListTableRow key={term.id}>
-                        <td className="w-10 px-3 py-2 align-top"><input aria-label={`Select ${term.name}`} type="checkbox" checked={selected.includes(term.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, term.id])] : current.filter((id) => id !== term.id))} /></td>
-                        <td className="px-3 py-2 align-top">
-                          <button type="button" className="font-semibold text-[var(--teal-700)] hover:underline" onClick={() => editTerm(term)}>{term.name}</button>
-                          <div className="mt-1 text-xs"><button type="button" className="text-[var(--teal-700)] hover:underline" onClick={() => editTerm(term)}>Edit</button> <span aria-hidden="true">|</span> <button type="button" className="text-red-700 hover:underline" disabled={pending} onClick={() => deleteTerm(term)}>Delete</button></div>
-                        </td>
-                        <td className="px-3 py-2 align-top text-[var(--text-secondary)]">{term.description || '—'}</td>
-                        <td className="px-3 py-2 align-top font-mono text-xs">{term.slug}</td>
-                        <td className="px-3 py-2 text-right align-top">{term.post_count}</td>
-                      </AdminListTableRow>
-                    ))}
-                  </tbody>
-                </AdminListTable>
+                <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} className="min-w-[620px]" />
                 <AdminListBottomControls actions={bulkControls}>
                   <AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelected([]); }} embedded />
                 </AdminListBottomControls>
@@ -277,10 +288,6 @@ function TermForm({
       </div>
     </section>
   );
-}
-
-function TermTableHeader({ label, checked, onChecked }: { label: string; checked: boolean; onChecked: (checked: boolean) => void }) {
-  return <tr><th className="h-9 w-10 px-3" scope="col"><input aria-label={`Select all ${label.toLowerCase()} on this page`} type="checkbox" checked={checked} onChange={(event) => onChecked(event.target.checked)} /></th><th className="h-9 px-3" scope="col">Name</th><th className="h-9 px-3" scope="col">Description</th><th className="h-9 w-44 px-3" scope="col">Slug</th><th className="h-9 w-20 px-3 text-right" scope="col">Count</th></tr>;
 }
 
 function taxonomyError(error: unknown) {

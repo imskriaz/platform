@@ -34,10 +34,11 @@ import { SiteLink, useSiteHref } from '@/components/SitePathProvider';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
 import {
   AdminListBottomControls,
+  type AdminListColumn,
+  AdminListEmpty,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListTable,
-  AdminListTableFoot,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -56,6 +57,7 @@ type DraftChange = {
   source: string;
 };
 type RoleReviewChange = { key: string; label: string; detail: string };
+type RoleCapability = AdminRole['groups'][number]['capabilities'][number];
 
 const roleKeyPattern = /^(?:admin|user|guest|custom\.[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?)$/;
 
@@ -176,6 +178,21 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       </Button>
     </div>
   );
+  const columns: Array<AdminListColumn<(typeof items)[number]>> = [
+    {
+      key: 'selection', selection: true,
+      headerClassName: 'h-9 w-10 px-3', className: 'px-3 py-2 align-top',
+      header: <input type="checkbox" className="size-4 rounded-none accent-[var(--teal-700)]" aria-label="Select all deletable roles" checked={allDeletableSelected} disabled={deletableItems.length === 0} onChange={(event) => toggleAll(event.target.checked)} />,
+      render: (role) => <input type="checkbox" className="size-4 rounded-none accent-[var(--teal-700)]" aria-label={`Select ${role.name}`} checked={selected.has(role.key)} disabled={!role.deletable} onChange={(event) => toggleRole(role.key, event.target.checked)} />,
+    },
+    {
+      key: 'role', header: 'Role', primary: true, headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top',
+      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{role.name}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{role.description}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{role.editable ? 'Edit' : 'View'}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>Delete</button>}</AdminListRowActions></>,
+    },
+    { key: 'capabilities', header: 'Capabilities', className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.capability_count },
+    { key: 'allowed', header: 'Allowed actions', className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.allowed_action_count },
+    { key: 'source', header: 'Source', className: 'px-3 py-2 align-top', render: (role) => <span className="inline-flex items-center gap-1.5">{role.reserved && <LockKeyhole aria-hidden="true" className="size-3.5" />}{roleSourceLabel(role.source)}</span> },
+  ];
 
   return (
     <AdminWorkspace
@@ -192,76 +209,10 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       {roles.isLoading && <LoadingState message="Loading roles…" />}
       {roles.error && <ErrorState title="Roles unavailable" onRetry={() => roles.refetch()} />}
       {error && <div className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{error}</div>}
-      {roles.data && (
+      {roles.data?.items.length === 0 && <AdminListEmpty title="No roles found" description="Add the first role for this administration level." />}
+      {roles.data && roles.data.items.length > 0 && (
         <>
-        <AdminListTable className="min-w-[700px]">
-            <caption className="sr-only">Roles available at the {scopeLabel(area)} level</caption>
-            <AdminListTableHead>
-              <tr>
-                <th className="h-9 w-10 px-3" scope="col">
-                  <input
-                    type="checkbox"
-                    className="size-4 rounded-none accent-[var(--teal-700)]"
-                    aria-label="Select all deletable roles"
-                    checked={allDeletableSelected}
-                    disabled={deletableItems.length === 0}
-                    onChange={(event) => toggleAll(event.target.checked)}
-                  />
-                </th>
-                <RoleColumns />
-              </tr>
-            </AdminListTableHead>
-            <tbody>
-              {items.map((role) => (
-                <AdminListTableRow key={role.key}>
-                  <td className="px-3 py-2 align-top">
-                    <input
-                      type="checkbox"
-                      className="size-4 rounded-none accent-[var(--teal-700)]"
-                      aria-label={`Select ${role.name}`}
-                      checked={selected.has(role.key)}
-                      disabled={!role.deletable}
-                      onChange={(event) => toggleRole(role.key, event.target.checked)}
-                    />
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    <SiteLink
-                      href={`${basePath}/${role.key}`}
-                      className="font-semibold text-[var(--teal-700)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
-                    >
-                      {role.name}
-                    </SiteLink>
-                    <p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{role.description}</p>
-                    <div className="min-h-4 text-xs leading-4 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-                      <SiteLink href={`${basePath}/${role.key}`} className="text-[var(--teal-700)] hover:underline">
-                        {role.editable ? 'Edit' : 'View'}
-                      </SiteLink>
-                      {role.deletable && (
-                        <>
-                          <span aria-hidden="true"> | </span>
-                          <button type="button" className="text-red-700 hover:underline" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>Delete</button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2 align-top tabular-nums">{role.capability_count}</td>
-                  <td className="px-3 py-2 align-top tabular-nums">{role.allowed_action_count}</td>
-                  <td className="px-3 py-2 align-top">
-                    <span className="inline-flex items-center gap-1.5">
-                      {role.reserved && <LockKeyhole aria-hidden="true" className="size-3.5" />}
-                      {roleSourceLabel(role.source)}
-                    </span>
-                  </td>
-                </AdminListTableRow>
-              ))}
-            </tbody>
-            <AdminListTableFoot>
-              <tr>
-                <th className="h-9 px-3" scope="row"><span className="sr-only">Select roles</span></th>
-                <RoleColumns />
-              </tr>
-            </AdminListTableFoot>
-        </AdminListTable>
+        <AdminListTable listId={`${area}-roles`} caption={`Roles available at the ${scopeLabel(area)} level`} items={items} getRowKey={(role) => role.key} columns={columns} className="min-w-[700px]" />
         <AdminListBottomControls actions={bulkControls}><span /></AdminListBottomControls>
         </>
       )}
@@ -303,17 +254,6 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
         </DialogContent>
       </Dialog>
     </AdminWorkspace>
-  );
-}
-
-function RoleColumns() {
-  return (
-    <>
-      <th className="h-9 w-[34%] px-3" scope="col">Role</th>
-      <th className="h-9 w-[18%] px-3" scope="col">Capabilities</th>
-      <th className="h-9 w-[18%] px-3" scope="col">Allowed actions</th>
-      <th className="h-9 w-[24%] px-3" scope="col">Policy source</th>
-    </>
   );
 }
 
@@ -709,53 +649,25 @@ function roleEditorPanels({
   onDefaultChange: (value: boolean) => void;
   onDelete: () => void;
 }): AdminEditorPanelSpec[] {
-  const capabilityPanels = role.groups.map((group): AdminEditorPanelSpec => ({
-    id: `capabilities-${group.key}`,
-    title: group.name,
-    description: group.description,
-    content: (
-      <AdminListTable className="min-w-[520px] border-0">
-        <caption className="sr-only">{group.name} capability policy</caption>
-        <AdminListTableHead>
-          <tr>
-            <th className="h-9 w-[38%] px-3" scope="col">Capability</th>
-            <th className="h-9 px-3" scope="col">Actions</th>
-          </tr>
-        </AdminListTableHead>
-        <tbody>
-          {group.capabilities.map((capability) => (
-            <AdminListTableRow key={capability.key}>
-              <th className="px-3 py-2 align-top font-medium" scope="row">
-                {capability.name}
-                <span className="mt-0.5 block text-xs font-normal leading-4 text-[var(--text-secondary)]">
-                  {capability.description}
-                </span>
-              </th>
-              <td className="px-3 py-1.5 align-middle">
-                <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
-                  {capability.actions.map((action) => {
-                    const selectedState = draft[capability.key]?.[action.key] ?? 'inherit';
-                    return (
-                    <RoleActionCheckbox
-                      area={area}
-                      capabilityName={capability.name}
-                      action={{ key: action.key, label: action.name }}
-                      state={selectedState}
-                      inheritedSource={action.state.inherited_source}
-                      editable={role.editable}
-                      pending={pending}
-                      onChange={(next) => onChange(capability.key, action.key, next)}
-                    />
-                    );
-                  })}
-                </div>
-              </td>
-            </AdminListTableRow>
-          ))}
-        </tbody>
-      </AdminListTable>
-    ),
-  }));
+  const capabilityPanels = role.groups.map((group): AdminEditorPanelSpec => {
+    const columns: Array<AdminListColumn<RoleCapability>> = [
+      {
+        key: 'capability', header: 'Capability', primary: true,
+        headerClassName: 'h-9 w-[38%] px-3', className: 'px-3 py-2 align-top font-medium',
+        render: (capability) => <>{capability.name}<span className="mt-0.5 block text-xs font-normal leading-4 text-[var(--text-secondary)]">{capability.description}</span></>,
+      },
+      {
+        key: 'actions', header: 'Actions', headerClassName: 'h-9 px-3', className: 'px-3 py-1.5 align-middle',
+        render: (capability) => <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">{capability.actions.map((action) => <RoleActionCheckbox key={action.key} area={area} capabilityName={capability.name} action={{ key: action.key, label: action.name }} state={draft[capability.key]?.[action.key] ?? 'inherit'} inheritedSource={action.state.inherited_source} editable={role.editable} pending={pending} onChange={(next) => onChange(capability.key, action.key, next)} />)}</div>,
+      },
+    ];
+    return {
+      id: `capabilities-${group.key}`,
+      title: group.name,
+      description: group.description,
+      content: <AdminListTable variant="grid" listId={`role-capabilities-${group.key}`} caption={`${group.name} capability policy`} items={group.capabilities} getRowKey={(capability) => capability.key} columns={columns} className="min-w-[520px] border-0" />,
+    };
+  });
 
   return [
     ...capabilityPanels,

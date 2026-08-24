@@ -12,7 +12,9 @@ test('uses the shared compact administration list for current-Network Sites', as
   assert.match(source, /<AdminListSearch/);
   assert.match(source, /<AdminListToolbar/);
   assert.match(source, /<AdminListTable/);
-  assert.match(source, /<AdminListTableFoot>/);
+  assert.match(source, /AdminListColumn<PlatformSite>/);
+  assert.match(source, /getRowKey=\{\(site\) => site\.id\}/);
+  assert.doesNotMatch(source, /AdminListTableHead|AdminListTableFoot|AdminListTableRow/);
   assert.match(source, /<AdminListBottomControls>/);
   assert.match(source, /<AdminListPagination/);
   assert.match(source, /Site Title/);
@@ -48,7 +50,7 @@ test('provides real full add, edit, delete, error, empty, and loading states', a
   assert.match(source, /Cannot delete root Site/);
   assert.doesNotMatch(source, /access_mode|Site access/i);
   assert.doesNotMatch(source, /value="active">Active/);
-  assert.match(source, />Address</);
+  assert.match(source, /header: 'Address'/);
   assert.doesNotMatch(source, />Domain<|>Path</);
   assert.match(source, />\s*View\s*</);
   assert.doesNotMatch(source, /Make Primary/);
@@ -66,7 +68,7 @@ test('keeps Site dialog headers and footers fixed around a bounded scroll body',
     source.match(/className="flex max-h-\[calc\(100dvh-2rem\)\] min-h-0 flex-col"/g)?.length,
     2,
   );
-  assert.match(source, /<DialogHeader>[\s\S]*<DialogBody className="grid gap-3\.5 sm:grid-cols-2">[\s\S]*<DialogFooter>/);
+  assert.match(source, /<DialogHeader>[\s\S]*<DialogBody className="grid grid-cols-12 gap-3\.5">[\s\S]*<DialogFooter>/);
 });
 
 test('keeps Network selection out of reusable current-Network hooks', async () => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const sourceURL = new URL('./AdminList.tsx', import.meta.url);
@@ -11,9 +11,9 @@ test('keeps one shared administration list primitive contract', async () => {
   const source = await readFile(sourceURL, 'utf8');
   const expectedExports = [
     'AdminListTable',
-    'AdminListTableHead',
-    'AdminListTableFoot',
-    'AdminListTableRow',
+    'AdminListPrimaryAction',
+    'AdminListPrimaryButton',
+    'AdminListRowActions',
     'AdminListSearch',
     'AdminListFilters',
     'AdminListToolbar',
@@ -27,6 +27,71 @@ test('keeps one shared administration list primitive contract', async () => {
   for (const component of expectedExports) {
     assert.match(source, new RegExp(`export function ${component}\\b`));
   }
+
+  assert.doesNotMatch(source, /export function AdminListTable(?:Head|Foot|Row)\b/);
+});
+
+test('keeps primary record actions and row actions in one shared layout contract', async () => {
+  const [source, styles] = await Promise.all([
+    readFile(sourceURL, 'utf8'),
+    readFile(stylesURL, 'utf8'),
+  ]);
+
+  assert.match(source, /cloneElement\(children/);
+  assert.match(source, /export function AdminListPrimaryButton/);
+  assert.match(source, /admin-list-primary-action/);
+  assert.match(source, /admin-list-row-actions/);
+  assert.match(source, /ComponentPropsWithoutRef<'div'>/);
+  assert.match(styles, /\.admin-list-primary-action\s*\{/);
+  assert.match(styles, /\.admin-list-row-actions\s*\{[\s\S]*min-height: 20px/);
+  assert.match(styles, /tbody > tr:hover \.admin-list-row-actions/);
+  assert.match(styles, /tbody > tr:focus-within \.admin-list-row-actions/);
+  assert.match(styles, /\.admin-list-primary-action:focus-visible,[\s\S]*\.admin-list-row-actions > :is\(a, button\):focus-visible/);
+  assert.match(styles, /@media \(max-width: 639px\)[\s\S]*\.admin-list-primary-action,[\s\S]*\.admin-list-row-actions > :is\(a, button\)[\s\S]*min-height: 44px/);
+});
+
+test('owns the complete data-driven collection table contract', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /export type AdminListColumn<Item>/);
+  assert.match(source, /export type AdminListTableProps<Item, Context = undefined>/);
+  assert.match(source, /listId: string/);
+  assert.match(source, /caption: React\.ReactNode/);
+  assert.match(source, /items: readonly Item\[\]/);
+  assert.match(source, /getRowKey: \(item: Item\) => React\.Key/);
+  assert.match(source, /columns: readonly AdminListColumn<Item>\[\]/);
+  assert.match(source, /rowClassName\?: string \| \(\(item: Item\) => string \| undefined\)/);
+  assert.match(source, /<thead[\s\S]*\{header\}[\s\S]*<\/thead>/);
+  assert.match(source, /items\.map\(\(item\) =>/);
+  assert.match(source, /variant === 'collection' && \([\s\S]*<tfoot[\s\S]*\{header\}[\s\S]*<\/tfoot>/);
+  assert.match(source, /data-primary=\{column\.primary/);
+  assert.match(source, /data-selection=\{column\.selection/);
+  assert.match(source, /data-label=\{column\.primary \|\| column\.selection/);
+  assert.doesNotMatch(source, /LegacyAdminListTableProps/);
+});
+
+test('provides one typed column extension seam before rendering', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /filterColumns\?: \([\s\S]*context: Context \| undefined,[\s\S]*\) => readonly AdminListColumn<Item>\[\]/);
+  assert.match(source, /const resolvedColumns = useMemo/);
+  assert.match(source, /filterColumns \? filterColumns\(columns, context\) : columns/);
+  assert.match(source, /validateColumns\(listId, resolvedColumns\)/);
+  assert.match(source, /duplicate column keys/);
+  assert.match(source, /exactly one primary column/);
+  assert.match(source, /at most one selection column/);
+});
+
+test('supports collection and spreadsheet-grid variants through the same table', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /variant\?: 'collection' \| 'grid'/);
+  assert.match(source, /empty\?: React\.ReactNode/);
+  assert.match(source, /data-variant=\{variant\}/);
+  assert.match(source, /variant === 'grid' \? 'table'/);
+  assert.match(source, /items\.length === 0 && empty/);
+  assert.match(source, /<td colSpan=\{resolvedColumns\.length\}>\{empty\}<\/td>/);
+  assert.match(source, /variant === 'collection' && \([\s\S]*<tfoot/);
 });
 
 test('adds one extensible Table and List view contract for every admin list', async () => {
@@ -57,10 +122,10 @@ test('renders List as the WordPress-style list and Table as a spreadsheet grid',
   assert.match(styles, /admin-list-table\[data-view='table'\] table[\s\S]*min-width: 760px !important/);
 });
 
-test('derives List labels and the primary field from the canonical table headers', async () => {
+test('declares responsive labels and primary fields in the canonical column contract', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
-  assert.match(source, /querySelectorAll\('thead th'\)/);
+  assert.doesNotMatch(source, /querySelectorAll\('thead th'\)/);
   assert.match(source, /data-label/);
   assert.match(source, /data-primary/);
   assert.match(source, /data-selection/);
@@ -73,12 +138,47 @@ test('keeps semantic table structure and reusable bottom controls', async () => 
   assert.match(source, /<table\b/);
   assert.match(source, /<thead\b/);
   assert.match(source, /<tfoot\b/);
-  assert.match(source, /header\.props\.children/);
-  assert.match(source, /table-fixed border-collapse text-left text-sm sm:text-\[13px\]/);
+  assert.match(source, /variant === 'grid' \? 'table-auto' : 'table-fixed'/);
   assert.match(source, /border-strong/);
   assert.match(styles, /data-view='list'[\s\S]*tbody > tr:nth-child\(even\)/);
   assert.match(source, /AdminListBottomControls[\s\S]*items-start justify-between/);
 });
+
+test('keeps raw table composition private to the shared list component', async () => {
+  const consumerSources = await readTSXSources([
+    new URL('./', sourceURL),
+    new URL('../../features/', sourceURL),
+  ]);
+
+  for (const { path, source } of consumerSources) {
+    if (path.endsWith('/AdminList.tsx')) continue;
+    assert.doesNotMatch(source, /<table\b/, `${path} must use AdminListTable`);
+    assert.doesNotMatch(
+      source,
+      /AdminListTable(?:Head|Foot|Row)/,
+      `${path} must not compose shared table internals`,
+    );
+  }
+});
+
+async function readTSXSources(directoryURLs: URL[]) {
+  const sources: Array<{ path: string; source: string }> = [];
+
+  async function visit(directoryURL: URL) {
+    const entries = await readdir(directoryURL, { withFileTypes: true });
+    for (const entry of entries) {
+      const entryURL = new URL(entry.isDirectory() ? `${entry.name}/` : entry.name, directoryURL);
+      if (entry.isDirectory()) {
+        await visit(entryURL);
+      } else if (entry.name.endsWith('.tsx')) {
+        sources.push({ path: entryURL.pathname, source: await readFile(entryURL, 'utf8') });
+      }
+    }
+  }
+
+  for (const directoryURL of directoryURLs) await visit(directoryURL);
+  return sources;
+}
 
 test('keeps shared list controls accessible and compact on desktop', async () => {
   const source = await readFile(sourceURL, 'utf8');

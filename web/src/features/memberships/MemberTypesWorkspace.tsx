@@ -13,14 +13,16 @@ import {
 } from '@alumnicommons/ui';
 import { useState } from 'react';
 import {
+  AdminListBottomControls,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
+  AdminListPrimaryButton,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
+  type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import {
@@ -124,6 +126,77 @@ export function MemberTypesWorkspace({ scope, access, service }: MemberTypesWork
     }
   }
 
+  const columns: AdminListColumn<MemberType>[] = [
+    {
+      key: 'member-type',
+      header: 'Member Type',
+      primary: true,
+      headerClassName: 'w-[35%] px-4 py-2',
+      className: 'px-4 py-2',
+      render: (item) => (
+        <>
+          {access.canManage ? (
+            <AdminListPrimaryButton onClick={() => {
+              setMutationError(null);
+              setDraft(memberTypeDraft(item));
+            }}>
+              {item.name}
+            </AdminListPrimaryButton>
+          ) : <strong className="text-[var(--text-primary)]">{item.name}</strong>}
+          <p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">{item.description || item.pluralName}</p>
+          <div className="mt-1 flex flex-wrap gap-2 text-xs">
+            {item.isDefault && <span className="font-medium text-[var(--text-primary)]">Default</span>}
+            {item.selfSelectable && <span className="text-[var(--text-secondary)]">Available at registration</span>}
+          </div>
+          {access.canManage && (
+            <AdminListRowActions>
+              <button type="button" className="text-[var(--teal-700)]" onClick={() => {
+                setMutationError(null);
+                setDraft(memberTypeDraft(item));
+              }}>{scope === 'network' && item.source === 'platform' ? 'Override' : 'Edit'}</button>
+              {item.source === scope && !item.isDefault && (
+                <button type="button" className="text-red-700" onClick={() => {
+                  setMutationError(null);
+                  setRemoving(item);
+                }}>Remove</button>
+              )}
+            </AdminListRowActions>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      headerClassName: 'w-[15%] px-3 py-2',
+      className: 'px-3 py-2',
+      render: (item) => <StatusPill label={item.status === 'active' ? 'Active' : 'Inactive'} tone={item.status === 'active' ? 'positive' : 'neutral'} />,
+    },
+    {
+      key: 'source',
+      header: 'Applied from',
+      headerClassName: 'w-[18%] px-3 py-2',
+      className: 'px-3 py-2 text-[var(--text-secondary)]',
+      render: (item) => item.source === 'platform' ? 'Platform' : 'This Network',
+    },
+    {
+      key: 'directory',
+      header: 'Directory',
+      headerClassName: 'w-[18%] px-3 py-2',
+      className: 'px-3 py-2 text-xs text-[var(--text-secondary)]',
+      render: (item) => item.directoryVisibility === 'hidden'
+        ? 'Hidden'
+        : item.directoryFilterable ? 'Visible and filterable' : 'Visible',
+    },
+    {
+      key: 'members',
+      header: 'Members',
+      headerClassName: 'w-[14%] px-3 py-2 text-right',
+      className: 'px-3 py-2 text-right tabular-nums',
+      render: (item) => item.assignedUsers,
+    },
+  ];
+
   return (
     <AdminWorkspace
       title={`${scopeLabel} Member Types`}
@@ -193,64 +266,25 @@ export function MemberTypesWorkspace({ scope, access, service }: MemberTypesWork
             />
           ) : list.data ? (
             <>
-                <AdminListTable className="min-w-[820px]">
-                <caption className="sr-only">Member Types available at {scopeLabel} scope</caption>
-                <AdminListTableHead>
-                  <tr>
-                    <th className="w-[30%] px-4 py-2" scope="col">Member Type</th>
-                    <th className="w-[13%] px-3 py-2" scope="col">Status</th>
-                    <th className="w-[16%] px-3 py-2" scope="col">Applied from</th>
-                    <th className="w-[15%] px-3 py-2" scope="col">Directory</th>
-                    <th className="w-[10%] px-3 py-2 text-right" scope="col">Members</th>
-                    <th className="w-[16%] px-3 py-2 text-right" scope="col">Action</th>
-                  </tr>
-                </AdminListTableHead>
-                <tbody>
-                  {list.data.items.map((item) => (
-                    <AdminListTableRow key={`${item.source}:${item.key}`} className="border-t border-[var(--border)] align-top">
-                      <td className="px-4 py-2">
-                        <strong className="text-[var(--text-primary)]">{item.name}</strong>
-                        <p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">{item.description || item.pluralName}</p>
-                        <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                          {item.isDefault && <span className="font-medium text-[var(--text-primary)]">Default</span>}
-                          {item.selfSelectable && <span className="text-[var(--text-secondary)]">Available at registration</span>}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2"><StatusPill label={item.status === 'active' ? 'Active' : 'Inactive'} tone={item.status === 'active' ? 'positive' : 'neutral'} /></td>
-                      <td className="px-3 py-2 text-[var(--text-secondary)]">{item.source === 'platform' ? 'Platform' : 'This Network'}</td>
-                      <td className="px-3 py-2 text-xs text-[var(--text-secondary)]">
-                        {item.directoryVisibility === 'hidden'
-                          ? 'Hidden'
-                          : item.directoryFilterable ? 'Visible and filterable' : 'Visible'}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">{item.assignedUsers}</td>
-                      <td className="px-3 py-2 text-right">
-                        {access.canManage ? (
-                          <div className="inline-flex min-h-11 items-center gap-3 sm:min-h-8">
-                            <button type="button" className="text-[var(--teal-700)] hover:underline" onClick={() => {
-                              setMutationError(null);
-                              setDraft(memberTypeDraft(item));
-                            }}>{scope === 'network' && item.source === 'platform' ? 'Override' : 'Edit'}</button>
-                            {item.source === scope && !item.isDefault && (
-                              <button type="button" className="text-red-700 hover:underline" onClick={() => {
-                                setMutationError(null);
-                                setRemoving(item);
-                              }}>Remove</button>
-                            )}
-                          </div>
-                        ) : <span className="text-xs text-[var(--text-secondary)]">View only</span>}
-                      </td>
-                    </AdminListTableRow>
-                  ))}
-                </tbody>
-              </AdminListTable>
-              <AdminListPagination
-                label="Member Types"
-                limit={MEMBERSHIP_PAGE_SIZE}
-                offset={offset}
-                total={list.data.total}
-                onOffsetChange={setOffset}
+              <AdminListTable
+                listId={`${scope}-member-types`}
+                caption={<>Member Types available at {scopeLabel} scope</>}
+                items={list.data.items}
+                getRowKey={(item) => `${item.source}:${item.key}`}
+                columns={columns}
+                className="min-w-[820px]"
+                rowClassName="align-top"
               />
+              <AdminListBottomControls>
+                <AdminListPagination
+                  embedded
+                  label="Member Types"
+                  limit={MEMBERSHIP_PAGE_SIZE}
+                  offset={offset}
+                  total={list.data.total}
+                  onOffsetChange={setOffset}
+                />
+              </AdminListBottomControls>
             </>
           ) : null}
         </>

@@ -27,12 +27,12 @@ import {
 import {
   AdminListEmpty,
   AdminListBottomControls,
+  type AdminListColumn,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableFoot,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -122,6 +122,45 @@ export function NetworkSitesWorkspace() {
     );
   }
 
+  const columns: Array<AdminListColumn<PlatformSite>> = [
+    {
+      key: 'site',
+      header: 'Site Title',
+      primary: true,
+      headerClassName: 'w-[46%] px-3 py-2 sm:w-[38%]',
+      className: 'px-3 py-2 align-top',
+      render: (site) => {
+        const dashboardTarget = environment.data ? adminSiteTarget(site.url, environment.data.site_url, '/admin') : undefined;
+        return (
+          <div className="flex min-w-0 items-start gap-2">
+            <SiteIcon iconURL={siteIconTarget(site.url, site.icon_url)} name={site.name} />
+            <div className="min-w-0">
+              <AdminListPrimaryAction>
+                <button type="button" onClick={(event) => openEdit(site, event.currentTarget)}>
+                  {site.name}
+                </button>
+              </AdminListPrimaryAction>
+              {site.primary && <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">— Root Site · protected</span>}
+              <AdminListRowActions>
+                <button type="button" onClick={(event) => openEdit(site, event.currentTarget)}>Edit</button>
+                <a aria-disabled={!dashboardTarget} className="aria-disabled:pointer-events-none aria-disabled:opacity-50" href={dashboardTarget}>View</a>
+                {site.primary && <span className="text-[var(--text-secondary)]">Cannot delete root Site</span>}
+              </AdminListRowActions>
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'address',
+      header: 'Address',
+      headerClassName: 'w-[39%] px-3 py-2 sm:w-[47%]',
+      className: 'break-all px-3 py-2 align-top font-mono text-xs',
+      render: (site) => <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>,
+    },
+    { key: 'status', header: 'Status', headerClassName: 'hidden w-[15%] px-3 py-2 md:table-cell', className: 'hidden px-3 py-2 align-top capitalize md:table-cell', render: (site) => site.status },
+  ];
+
   return (
     <AdminWorkspace
       title="Sites"
@@ -207,7 +246,7 @@ export function NetworkSitesWorkspace() {
                 Configure a Site in this Network. Network ownership is set automatically.
               </DialogDescription>
             </DialogHeader>
-            <DialogBody className="grid gap-3.5 sm:grid-cols-2">
+            <DialogBody className="grid grid-cols-12 gap-3.5">
               <SiteConfigurationFields
                 autoFocus
                 disabled={createSite.isPending}
@@ -220,7 +259,7 @@ export function NetworkSitesWorkspace() {
                 })}
               />
               {createSite.error && (
-                <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2" role="alert">
+                <p className="col-span-12 border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
                   We could not create this Site. Check the details and try again.
                 </p>
               )}
@@ -268,7 +307,7 @@ export function NetworkSitesWorkspace() {
                 <DialogTitle>Edit Site</DialogTitle>
                 <DialogDescription>Update this Site’s details and URL aliases.</DialogDescription>
               </DialogHeader>
-              <DialogBody className="grid gap-3.5 sm:grid-cols-2">
+              <DialogBody className="grid grid-cols-12 gap-3.5">
                 <SiteConfigurationFields
                   autoFocus
                   disabled={updateSite.isPending}
@@ -283,7 +322,7 @@ export function NetworkSitesWorkspace() {
                     status: status as UpdateNetworkSiteInput['status'],
                   })}
                 />
-                <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
+                <div className="col-span-12 border-t border-[var(--border)] pt-4">
                   {editingSite.primary ? (
                     <p className="text-sm leading-5 text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">Root Site protected.</strong>{' '}
@@ -305,7 +344,7 @@ export function NetworkSitesWorkspace() {
                   )}
                 </div>
                 {updateSite.error && (
-                  <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2" role="alert">
+                  <p className="col-span-12 border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
                     We could not update this Site. Check the details and try again.
                   </p>
                 )}
@@ -372,61 +411,7 @@ export function NetworkSitesWorkspace() {
           action={search ? { label: 'Clear search', onClick: () => { setSearchInput(''); setSearch(''); setOffset(0); } } : undefined}
         />
       ) : (
-        <AdminListTable className="min-w-[520px]">
-          <caption className="sr-only">Sites in the current Network</caption>
-          <AdminListTableHead>
-            <SiteTableColumns />
-          </AdminListTableHead>
-          <tbody>
-            {sites.data?.items.map((site) => {
-              const dashboardTarget = environment.data
-                ? adminSiteTarget(site.url, environment.data.site_url, '/admin')
-                : undefined;
-              const iconTarget = siteIconTarget(site.url, site.icon_url);
-              return (
-                <AdminListTableRow key={site.id}>
-                  <td className="px-3 py-2 align-top">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <SiteIcon iconURL={iconTarget} name={site.name} />
-                      <div className="min-w-0">
-                        <button
-                          type="button"
-                          className="font-semibold text-[var(--teal-700)] hover:underline"
-                          onClick={(event) => openEdit(site, event.currentTarget)}
-                        >
-                          {site.name}
-                        </button>
-                        {site.primary && <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">— Root Site · protected</span>}
-                        <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                          <button type="button" className="text-[var(--teal-700)] hover:underline" onClick={(event) => openEdit(site, event.currentTarget)}>
-                            Edit
-                          </button>
-                          <a
-                            aria-disabled={!dashboardTarget}
-                            className="text-[var(--teal-700)] hover:underline aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                            href={dashboardTarget}
-                          >
-                            View
-                          </a>
-                          {site.primary && (
-                            <span className="text-[var(--text-secondary)]">Cannot delete root Site</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="break-all px-3 py-2 align-top font-mono text-xs">
-                    <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>
-                  </td>
-                  <td className="hidden px-3 py-2 align-top capitalize md:table-cell">{site.status}</td>
-                </AdminListTableRow>
-              );
-            })}
-          </tbody>
-          <AdminListTableFoot>
-            <SiteTableColumns />
-          </AdminListTableFoot>
-        </AdminListTable>
+        <AdminListTable listId="network-sites" caption="Sites in the current Network" items={sites.data?.items ?? []} getRowKey={(site) => site.id} columns={columns} className="min-w-[520px]" />
       )}
       {sites.data && (
         <AdminListBottomControls>
@@ -454,16 +439,6 @@ function SiteIcon({ iconURL, name }: { iconURL?: string; name: string }) {
         ? <Image alt="" className="size-full object-cover" height={32} src={iconURL} unoptimized width={32} />
         : name.slice(0, 1).toUpperCase()}
     </span>
-  );
-}
-
-function SiteTableColumns() {
-  return (
-    <tr>
-      <th className="w-[46%] px-3 py-2 sm:w-[38%]" scope="col">Site Title</th>
-      <th className="w-[39%] px-3 py-2 sm:w-[47%]" scope="col">Address</th>
-      <th className="hidden w-[15%] px-3 py-2 md:table-cell" scope="col">Status</th>
-    </tr>
   );
 }
 

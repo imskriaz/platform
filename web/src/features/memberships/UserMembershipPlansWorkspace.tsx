@@ -4,14 +4,16 @@ import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFoo
 import { useState } from 'react';
 import { AdminEditor, type AdminEditorPanelSpec } from '@/components/admin-v2/AdminEditor';
 import {
+  AdminListBottomControls,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
+  AdminListPrimaryButton,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
+  type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
@@ -166,6 +168,68 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
     );
   }
 
+  const columns: AdminListColumn<UserMembershipPlan>[] = [
+    {
+      key: 'plan',
+      header: 'Plan',
+      primary: true,
+      headerClassName: 'w-[34%] px-4 py-2',
+      className: 'px-4 py-2',
+      render: (item) => (
+        <>
+          {access.canManage
+            ? <AdminListPrimaryButton onClick={() => editPlan(item)}>{item.name}</AdminListPrimaryButton>
+            : <strong>{item.name}</strong>}
+          <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.description || durationLabel(item.durationDays)}</p>
+          {access.canManage && (
+            <AdminListRowActions>
+              <button type="button" className="text-[var(--teal-700)]" onClick={() => editPlan(item)}>Edit</button>
+              {item.activeMemberships === 0 && <button type="button" className="text-red-700" onClick={() => {
+                setMutationError(null);
+                setRemoving(item);
+              }}>Remove</button>}
+            </AdminListRowActions>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      headerClassName: 'w-[14%] px-3 py-2',
+      className: 'px-3 py-2',
+      render: (item) => <StatusPill label={planStatusLabel(item.status)} tone={item.status === 'active' ? 'positive' : item.status === 'draft' ? 'warning' : 'neutral'} />,
+    },
+    {
+      key: 'membership-role',
+      header: 'Membership role',
+      headerClassName: 'w-[22%] px-3 py-2',
+      className: 'px-3 py-2',
+      render: (item) => (
+        <>
+          <span className="block">{item.roleName}</span>
+          <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">After end: {item.expiryRoleName}</span>
+        </>
+      ),
+    },
+    {
+      key: 'entitlements',
+      header: 'Entitlements',
+      headerClassName: 'w-[20%] px-3 py-2',
+      className: 'px-3 py-2 text-xs text-[var(--text-secondary)]',
+      render: (item) => item.entitlements.length
+        ? item.entitlements.map((entitlement) => entitlement.entitlement_key).join(', ')
+        : 'None',
+    },
+    {
+      key: 'members',
+      header: 'Members',
+      headerClassName: 'w-[10%] px-3 py-2 text-right',
+      className: 'px-3 py-2 text-right tabular-nums',
+      render: (item) => item.activeMemberships,
+    },
+  ];
+
   return (
     <AdminWorkspace
       title="User Membership Plans"
@@ -207,50 +271,18 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
             />
           ) : list.data ? (
             <>
-              <AdminListTable className="min-w-[840px]">
-                <caption className="sr-only">User Membership Plans for this Network</caption>
-                <AdminListTableHead>
-                  <tr>
-                    <th className="w-[29%] px-4 py-2" scope="col">Plan</th>
-                    <th className="w-[13%] px-3 py-2" scope="col">Status</th>
-                    <th className="w-[20%] px-3 py-2" scope="col">Membership role</th>
-                    <th className="w-[18%] px-3 py-2" scope="col">Entitlements</th>
-                    <th className="w-[10%] px-3 py-2 text-right" scope="col">Members</th>
-                    <th className="w-[10%] px-3 py-2 text-right" scope="col">Action</th>
-                  </tr>
-                </AdminListTableHead>
-                <tbody>
-                  {list.data.items.map((item) => (
-                    <AdminListTableRow key={item.key} className="border-t border-[var(--border)] align-top">
-                      <td className="px-4 py-2">
-                        <button type="button" className="font-semibold text-[var(--teal-700)] hover:underline" onClick={() => editPlan(item)}>{item.name}</button>
-                        <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.description || durationLabel(item.durationDays)}</p>
-                      </td>
-                      <td className="px-3 py-2"><StatusPill label={planStatusLabel(item.status)} tone={item.status === 'active' ? 'positive' : item.status === 'draft' ? 'warning' : 'neutral'} /></td>
-                      <td className="px-3 py-2">
-                        <span className="block">{item.roleName}</span>
-                        <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">After end: {item.expiryRoleName}</span>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-[var(--text-secondary)]">{item.entitlements.length
-                        ? item.entitlements.map((entitlement) => entitlement.entitlement_key).join(', ')
-                        : 'None'}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{item.activeMemberships}</td>
-                      <td className="px-3 py-2 text-right">
-                        {access.canManage ? (
-                          <div className="inline-flex min-h-11 items-center gap-3 sm:min-h-8">
-                            <button type="button" className="text-[var(--teal-700)] hover:underline" onClick={() => editPlan(item)}>Edit</button>
-                            {item.activeMemberships === 0 && <button type="button" className="text-red-700 hover:underline" onClick={() => {
-                              setMutationError(null);
-                              setRemoving(item);
-                            }}>Remove</button>}
-                          </div>
-                        ) : <span className="text-xs text-[var(--text-secondary)]">View only</span>}
-                      </td>
-                    </AdminListTableRow>
-                  ))}
-                </tbody>
-              </AdminListTable>
-              <AdminListPagination label="User Membership Plans" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
+              <AdminListTable
+                listId="network-user-membership-plans"
+                caption="User Membership Plans for this Network"
+                items={list.data.items}
+                getRowKey={(item) => item.key}
+                columns={columns}
+                className="min-w-[840px]"
+                rowClassName="align-top"
+              />
+              <AdminListBottomControls>
+                <AdminListPagination embedded label="User Membership Plans" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
+              </AdminListBottomControls>
             </>
           ) : null}
         </>

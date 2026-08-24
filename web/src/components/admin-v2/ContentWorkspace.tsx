@@ -29,14 +29,14 @@ import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { AdminEditor } from './AdminEditor';
 import {
   AdminListBottomControls,
+  type AdminListColumn,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
+  AdminListPrimaryAction,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableFoot,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
 } from './AdminList';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -141,6 +141,69 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       </Button>
     </div>
   );
+  const columns: Array<AdminListColumn<Post>> = [
+    {
+      key: 'selection',
+      header: (
+        <input
+          aria-label={`Select all ${contentType}s on this page`}
+          type="checkbox"
+          checked={allSelected}
+          onChange={(event) => setSelected(event.target.checked
+            ? [...new Set([...selected, ...pageIDs])]
+            : selected.filter((id) => !pageIDs.includes(id)))}
+        />
+      ),
+      selection: true,
+      headerClassName: 'h-9 w-10 px-3',
+      className: 'w-10 px-3 py-2 align-top',
+      render: (item) => (
+        <input
+          aria-label={`Select ${item.title}`}
+          type="checkbox"
+          checked={selected.includes(item.id)}
+          onChange={(event) => setSelected((current) => event.target.checked
+            ? [...new Set([...current, item.id])]
+            : current.filter((id) => id !== item.id))}
+        />
+      ),
+    },
+    {
+      key: 'title',
+      header: 'Title',
+      primary: true,
+      headerClassName: 'h-9 px-3',
+      className: 'px-3 py-2 align-top',
+      render: (item) => (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <AdminListPrimaryAction>
+              <Link href={`${listPath}/${item.id}${listQuery}`}>{item.title}</Link>
+            </AdminListPrimaryAction>
+            {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">Inherited</span>}
+          </div>
+          <AdminListRowActions>
+            <Link href={`${listPath}/${item.id}${listQuery}`}>Edit</Link>
+            {item.status !== 'archived' && (
+              <button
+                className="text-red-700"
+                type="button"
+                onClick={() => update.mutate({
+                  postId: item.id,
+                  input: postUpdate(item, 'archived'),
+                })}
+              >
+                Trash
+              </button>
+            )}
+          </AdminListRowActions>
+        </>
+      ),
+    },
+    { key: 'status', header: 'Status', headerClassName: 'h-9 w-28 px-3', className: 'px-3 py-2 align-top', render: (item) => item.status[0].toUpperCase() + item.status.slice(1) },
+    { key: 'address', header: 'Address', headerClassName: 'h-9 w-52 px-3', className: 'px-3 py-2 align-top font-mono text-xs', render: (item) => item.permalink_path },
+    { key: 'updated', header: 'Updated', headerClassName: 'h-9 w-40 px-3', className: 'px-3 py-2 align-top', render: (item) => formatDate(item.updated_at) },
+  ];
 
   return (
     <AdminWorkspace
@@ -175,26 +238,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {list.data && list.data.items.length > 0 && (
         <>
-          <AdminListTable className="min-w-[760px]">
-            <caption className="sr-only">{label}</caption>
-            <AdminListTableHead><ContentTableHeader contentType={contentType} checked={allSelected} onChecked={(checked) => setSelected(checked ? [...new Set([...selected, ...pageIDs])] : selected.filter((id) => !pageIDs.includes(id)))} /></AdminListTableHead>
-            <tbody>{list.data.items.map((item) => (
-              <AdminListTableRow key={item.id}>
-                <td className="w-10 px-3 py-2 align-top"><input aria-label={`Select ${item.title}`} type="checkbox" checked={selected.includes(item.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, item.id])] : current.filter((id) => id !== item.id))} /></td>
-                <td className="px-3 py-2 align-top">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link className="font-semibold text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>{item.title}</Link>
-                    {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">Inherited</span>}
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]"><Link className="text-[var(--teal-700)] hover:underline" href={`${listPath}/${item.id}${listQuery}`}>Edit</Link>{item.status !== 'archived' && <> <span aria-hidden="true">|</span> <button className="text-red-700 hover:underline" type="button" onClick={() => update.mutate({ postId: item.id, input: postUpdate(item, 'archived') })}>Trash</button></>}</div>
-                </td>
-                <td className="px-3 py-2 align-top">{item.status[0].toUpperCase() + item.status.slice(1)}</td>
-                <td className="px-3 py-2 align-top font-mono text-xs">{item.permalink_path}</td>
-                <td className="px-3 py-2 align-top">{formatDate(item.updated_at)}</td>
-              </AdminListTableRow>
-            ))}</tbody>
-            <AdminListTableFoot><ContentTableHeader contentType={contentType} checked={allSelected} onChecked={(checked) => setSelected(checked ? [...new Set([...selected, ...pageIDs])] : selected.filter((id) => !pageIDs.includes(id)))} /></AdminListTableFoot>
-          </AdminListTable>
+          <AdminListTable listId={`${contentType}s`} caption={label} items={list.data.items} getRowKey={(item) => item.id} columns={columns} className="min-w-[760px]" />
           <AdminListBottomControls actions={actions}><AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(next) => { setOffset(next); setSelected([]); }} embedded /></AdminListBottomControls>
         </>
       )}
@@ -214,10 +258,6 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       </Dialog>
     </AdminWorkspace>
   );
-}
-
-function ContentTableHeader({ contentType, checked, onChecked }: { contentType: ContentType; checked: boolean; onChecked: (checked: boolean) => void }) {
-  return <tr><th className="h-9 w-10 px-3" scope="col"><input aria-label={`Select all ${contentType}s on this page`} type="checkbox" checked={checked} onChange={(event) => onChecked(event.target.checked)} /></th><th className="h-9 px-3" scope="col">Title</th><th className="h-9 w-28 px-3" scope="col">Status</th><th className="h-9 w-52 px-3" scope="col">Address</th><th className="h-9 w-40 px-3" scope="col">Updated</th></tr>;
 }
 
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {

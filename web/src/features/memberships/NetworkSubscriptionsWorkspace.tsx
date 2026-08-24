@@ -12,14 +12,16 @@ import {
 } from '@alumnicommons/ui';
 import { useState } from 'react';
 import {
+  AdminListBottomControls,
   AdminListEmpty,
   AdminListFilters,
   AdminListPagination,
+  AdminListPrimaryButton,
+  AdminListRowActions,
   AdminListSearch,
   AdminListTable,
-  AdminListTableHead,
-  AdminListTableRow,
   AdminListToolbar,
+  type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';
@@ -104,6 +106,55 @@ export function PlatformNetworkSubscriptionsWorkspace({
   const statusChanged = Boolean(editing && status !== editing.status);
   const changed = planChanged || statusChanged;
 
+  const columns: AdminListColumn<NetworkSubscription>[] = [
+    {
+      key: 'network',
+      header: 'Network',
+      primary: true,
+      headerClassName: 'w-[36%] px-4 py-2',
+      className: 'px-4 py-2',
+      render: (item) => (
+        <>
+          {access.canManage
+            ? <AdminListPrimaryButton onClick={() => edit(item)}>{item.networkName}</AdminListPrimaryButton>
+            : <strong>{item.networkName}</strong>}
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{renewalLabel(item)}</p>
+          {access.canManage && (
+            <AdminListRowActions>
+              <button type="button" className="text-[var(--teal-700)]" onClick={() => edit(item)}>Manage</button>
+            </AdminListRowActions>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'plan',
+      header: 'Plan',
+      headerClassName: 'w-[20%] px-3 py-2',
+      className: 'px-3 py-2',
+      render: (item) => item.planName,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      headerClassName: 'w-[16%] px-3 py-2',
+      className: 'px-3 py-2',
+      render: (item) => <SubscriptionStatus status={item.status} />,
+    },
+    {
+      key: 'usage',
+      header: 'Usage',
+      headerClassName: 'w-[28%] px-3 py-2',
+      className: 'px-3 py-2 text-xs text-[var(--text-secondary)]',
+      render: (item) => (
+        <>
+          <span className="block">{item.siteUsage} {item.siteUsage === 1 ? 'Site' : 'Sites'}</span>
+          <span className="mt-0.5 block">{item.userUsage} {item.userUsage === 1 ? 'User' : 'Users'}</span>
+        </>
+      ),
+    },
+  ];
+
   return (
     <AdminWorkspace
       title="Network Subscriptions"
@@ -151,40 +202,18 @@ export function PlatformNetworkSubscriptionsWorkspace({
             />
           ) : list.data ? (
             <>
-              <AdminListTable className="min-w-[820px]">
-                <caption className="sr-only">Organization subscriptions for Networks on this Platform</caption>
-                <AdminListTableHead>
-                  <tr>
-                    <th className="w-[30%] px-4 py-2" scope="col">Network</th>
-                    <th className="w-[17%] px-3 py-2" scope="col">Plan</th>
-                    <th className="w-[14%] px-3 py-2" scope="col">Status</th>
-                    <th className="w-[25%] px-3 py-2" scope="col">Usage</th>
-                    <th className="w-[14%] px-3 py-2 text-right" scope="col">Action</th>
-                  </tr>
-                </AdminListTableHead>
-                <tbody>
-                  {list.data.items.map((item) => (
-                    <AdminListTableRow key={item.networkId} className="border-t border-[var(--border)] align-top">
-                      <td className="px-4 py-2">
-                        <strong>{item.networkName}</strong>
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{renewalLabel(item)}</p>
-                      </td>
-                      <td className="px-3 py-2">{item.planName}</td>
-                      <td className="px-3 py-2"><SubscriptionStatus status={item.status} /></td>
-                      <td className="px-3 py-2 text-xs text-[var(--text-secondary)]">
-                        <span className="block">{item.siteUsage} {item.siteUsage === 1 ? 'Site' : 'Sites'}</span>
-                        <span className="mt-0.5 block">{item.userUsage} {item.userUsage === 1 ? 'User' : 'Users'}</span>
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        {access.canManage ? (
-                          <Button className="h-11 rounded-none sm:h-8" size="sm" variant="outline" onClick={() => edit(item)}>Manage</Button>
-                        ) : <span className="text-xs text-[var(--text-secondary)]">View only</span>}
-                      </td>
-                    </AdminListTableRow>
-                  ))}
-                </tbody>
-              </AdminListTable>
-              <AdminListPagination label="Network Subscriptions" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
+              <AdminListTable
+                listId="platform-network-subscriptions"
+                caption="Organization subscriptions for Networks on this Platform"
+                items={list.data.items}
+                getRowKey={(item) => item.networkId}
+                columns={columns}
+                className="min-w-[820px]"
+                rowClassName="align-top"
+              />
+              <AdminListBottomControls>
+                <AdminListPagination embedded label="Network Subscriptions" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
+              </AdminListBottomControls>
             </>
           ) : null}
         </>

@@ -1,13 +1,11 @@
 'use client';
 
 import {
-  Children,
+  cloneElement,
   createContext,
-  isValidElement,
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ComponentPropsWithoutRef,
 } from 'react';
@@ -15,6 +13,34 @@ import { Button, Input, cn } from '@alumnicommons/ui';
 import { List, Table2 } from 'lucide-react';
 
 type AdminListView = 'table' | 'list';
+
+export type AdminListColumn<Item> = {
+  key: string;
+  header: React.ReactNode;
+  render: (item: Item) => React.ReactNode;
+  className?: string | ((item: Item) => string | undefined);
+  headerClassName?: string;
+  mobileLabel?: string;
+  primary?: boolean;
+  selection?: boolean;
+};
+
+export type AdminListTableProps<Item, Context = undefined> = {
+  listId: string;
+  context?: Context;
+  variant?: 'collection' | 'grid';
+  caption: React.ReactNode;
+  items: readonly Item[];
+  getRowKey: (item: Item) => React.Key;
+  columns: readonly AdminListColumn<Item>[];
+  filterColumns?: (
+    columns: readonly AdminListColumn<Item>[],
+    context: Context | undefined,
+  ) => readonly AdminListColumn<Item>[];
+  empty?: React.ReactNode;
+  className?: string;
+  rowClassName?: string | ((item: Item) => string | undefined);
+};
 
 type AdminListViewContextValue = {
   enabled: boolean;
@@ -72,116 +98,154 @@ export function AdminListViewProvider({
   return <AdminListViewContext.Provider value={value}>{children}</AdminListViewContext.Provider>;
 }
 
-// This is the canonical two-view collection frame for every administration
-// scope. Feature work owns its columns and actions; these primitives own view
-// semantics, borders, density, row feedback, responsive behavior, and spacing.
-export function AdminListTable({
+// This is the sole administration table renderer. Features provide typed data
+// and column definitions; this component owns structure, views, density,
+// responsive semantics, and the extension-filter boundary.
+export function AdminListTable<Item, Context = undefined>({
+  listId,
+  context,
+  variant = 'collection',
+  caption,
+  items,
+  getRowKey,
+  columns,
+  filterColumns,
+  empty,
   className,
-  children,
-  ...properties
-}: ComponentPropsWithoutRef<'table'>) {
+  rowClassName,
+}: AdminListTableProps<Item, Context>) {
   const { enabled, view } = useAdminListView();
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const activeView = enabled ? view : 'table';
-
-  useEffect(() => {
-    const wrapper = wrapperRef.current;
-    if (!wrapper || activeView !== 'list') return;
-
-    const headings = Array.from(wrapper.querySelectorAll('thead th')).map((heading) =>
-      heading.textContent?.trim() ?? '',
-    );
-    for (const row of wrapper.querySelectorAll('tbody tr')) {
-      const cells = Array.from(row.children).filter(
-        (cell): cell is HTMLElement => cell instanceof HTMLElement,
-      );
-      const selectionCell = cells.find((cell) => cell.querySelector('input[type="checkbox"]'));
-      const primaryCell = cells.find((cell) => cell !== selectionCell);
-
-      for (const [index, cell] of cells.entries()) {
-        cell.removeAttribute('data-label');
-        cell.removeAttribute('data-primary');
-        cell.removeAttribute('data-selection');
-        if (cell === selectionCell) {
-          cell.setAttribute('data-selection', '');
-        } else if (cell === primaryCell) {
-          cell.setAttribute('data-primary', '');
-        } else if (headings[index]) {
-          cell.setAttribute('data-label', headings[index]);
-        }
-      }
-    }
-  }, [activeView, children]);
-
-  const tableChildren = Children.toArray(children);
-  const header = tableChildren.find(
-    (child) => isValidElement(child) && child.type === AdminListTableHead,
+  const resolvedColumns = useMemo(
+    () => filterColumns ? filterColumns(columns, context) : columns,
+    [columns, context, filterColumns],
   );
-  const hasFooter = tableChildren.some(
-    (child) => isValidElement(child) && child.type === AdminListTableFoot,
+  const activeView = variant === 'grid' ? 'table' : enabled ? view : 'table';
+
+  validateColumns(listId, resolvedColumns);
+
+  const header = (
+    <tr>
+      {resolvedColumns.map((column) => (
+        <th key={column.key} className={column.headerClassName} scope="col">
+          {column.header}
+        </th>
+      ))}
+    </tr>
   );
 
   return (
     <div
-      ref={wrapperRef}
+      data-list-id={listId}
       data-view={activeView}
-      className={cn(
-        'admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-white',
-      )}
+      data-variant={variant}
+      className="admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-white"
     >
       <table
-        className={cn('w-full table-fixed border-collapse text-left text-sm sm:text-[13px]', className)}
-        {...properties}
+        className={cn(
+          'w-full border-collapse text-left text-sm sm:text-[13px]',
+          variant === 'grid' ? 'table-auto' : 'table-fixed',
+          className,
+        )}
       >
-        {tableChildren}
-        {isValidElement<{ children?: React.ReactNode }>(header) && !hasFooter && (
-          <AdminListTableFoot>{header.props.children}</AdminListTableFoot>
+        <caption className="sr-only">{caption}</caption>
+        <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+          {header}
+        </thead>
+        <tbody>
+          {items.length === 0 && empty ? (
+            <tr>
+              <td colSpan={resolvedColumns.length}>{empty}</td>
+            </tr>
+          ) : (
+            items.map((item) => (
+              <tr
+                key={getRowKey(item)}
+                className={cn('group', resolveItemClassName(rowClassName, item))}
+              >
+                {resolvedColumns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={resolveItemClassName(column.className, item)}
+                    data-label={column.primary || column.selection ? undefined : column.mobileLabel ?? textHeader(column.header)}
+                    data-primary={column.primary ? '' : undefined}
+                    data-selection={column.selection ? '' : undefined}
+                  >
+                    {column.render(item)}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
+        </tbody>
+        {variant === 'collection' && (
+          <tfoot className="border-t border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+            {header}
+          </tfoot>
         )}
       </table>
     </div>
   );
 }
 
-export function AdminListTableHead({
+function resolveItemClassName<Item>(
+  value: string | ((item: Item) => string | undefined) | undefined,
+  item: Item,
+) {
+  return typeof value === 'function' ? value(item) : value;
+}
+
+function textHeader(header: React.ReactNode) {
+  return typeof header === 'string' || typeof header === 'number' ? String(header) : undefined;
+}
+
+function validateColumns<Item>(listId: string, columns: readonly AdminListColumn<Item>[]) {
+  const keys = new Set(columns.map((column) => column.key));
+  if (keys.size !== columns.length) {
+    throw new Error(`Admin list “${listId}” has duplicate column keys.`);
+  }
+
+  if (columns.filter((column) => column.primary).length !== 1) {
+    throw new Error(`Admin list “${listId}” must declare exactly one primary column.`);
+  }
+
+  if (columns.filter((column) => column.selection).length > 1) {
+    throw new Error(`Admin list “${listId}” may declare at most one selection column.`);
+  }
+}
+
+export function AdminListPrimaryAction({
+  children,
   className,
+}: {
+  children: React.ReactElement<{ className?: string }>;
+  className?: string;
+}) {
+  return cloneElement(children, {
+    className: cn('admin-list-primary-action', children.props.className, className),
+  });
+}
+
+export function AdminListPrimaryButton({
+  className,
+  type = 'button',
   ...properties
-}: ComponentPropsWithoutRef<'thead'>) {
+}: ComponentPropsWithoutRef<'button'>) {
   return (
-    <thead
-      className={cn(
-        'border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]',
-        className,
-      )}
+    <button
+      className={cn('admin-list-primary-action', className)}
+      type={type}
       {...properties}
     />
   );
 }
 
-export function AdminListTableFoot({
+export function AdminListRowActions({
   className,
   ...properties
-}: ComponentPropsWithoutRef<'tfoot'>) {
+}: ComponentPropsWithoutRef<'div'>) {
   return (
-    <tfoot
-      className={cn(
-        'border-t border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]',
-        className,
-      )}
-      {...properties}
-    />
-  );
-}
-
-export function AdminListTableRow({
-  className,
-  ...properties
-}: ComponentPropsWithoutRef<'tr'>) {
-  return (
-    <tr
-      className={cn(
-        'group',
-        className,
-      )}
+    <div
+      className={cn('admin-list-row-actions', className)}
       {...properties}
     />
   );

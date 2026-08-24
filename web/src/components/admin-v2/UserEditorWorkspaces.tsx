@@ -16,10 +16,14 @@ import {
   useUpdatePlatformUser,
   useUpdatePlatformUserMembership,
 } from '@alumnicommons/api-client';
-import { Button, ErrorState } from '@alumnicommons/ui';
+import { Button, ErrorState, Tabs, TabsList, TabsTrigger } from '@alumnicommons/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
+import {
+  type AdminListColumn,
+  AdminListTable,
+} from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 import { assignableRoles, type AssignableRole } from './userRoleBulkModel';
 
@@ -339,35 +343,17 @@ function SiteAccessTable({
   if (sites.length === 0) {
     return <p className="py-3 text-sm text-[var(--text-secondary)]">No Sites are available in this Network.</p>;
   }
+  const columns: Array<AdminListColumn<UserSiteAccess>> = [
+    { key: 'site', header: 'Site', primary: true, className: 'px-3 py-2 font-medium', render: (site) => site.site_name },
+    { key: 'address', header: 'Address', className: 'px-3 py-2', render: (site) => <a href={site.site_url} className="text-[var(--teal-700)] hover:underline">{site.site_url}</a> },
+    {
+      key: 'role', header: 'Role', className: 'px-3 py-2',
+      render: (site) => <><select aria-label={`${site.site_name} role`} className="h-9 w-full border border-[var(--border-strong)] bg-white px-2" value={site.role ?? networkRole} disabled={!editable || busy} onChange={(event) => void onRole(site.site_id, event.target.value)}><RoleOptions roles={roles} current={site.role ?? networkRole} /></select>{site.role === null && <span className="text-xs text-[var(--text-secondary)]">Inherited from Network</span>}</>,
+    },
+  ];
   return (
-    <div className="mt-3 overflow-x-auto border border-[var(--border)]">
-      <table className="w-full min-w-[520px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs text-[var(--text-secondary)]">
-          <tr><th className="px-3 py-2">Site</th><th className="px-3 py-2">Address</th><th className="px-3 py-2">Role</th></tr>
-        </thead>
-        <tbody>
-          {sites.map((site) => (
-            <tr key={site.site_id} className="border-t border-[var(--border)]">
-              <td className="px-3 py-2 font-medium">{site.site_name}</td>
-              <td className="px-3 py-2">
-                <a href={site.site_url} className="text-[var(--teal-700)] hover:underline">{site.site_url}</a>
-              </td>
-              <td className="px-3 py-2">
-                <select
-                  aria-label={`${site.site_name} role`}
-                  className="h-9 w-full border border-[var(--border-strong)] bg-white px-2"
-                  value={site.role ?? networkRole}
-                  disabled={!editable || busy}
-                  onChange={(event) => void onRole(site.site_id, event.target.value)}
-                >
-                  <RoleOptions roles={roles} current={site.role ?? networkRole} />
-                </select>
-                {site.role === null && <span className="text-xs text-[var(--text-secondary)]">Inherited from Network</span>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-3">
+      <AdminListTable variant="grid" listId="user-site-role-assignments" caption="Site role assignments" items={sites} getRowKey={(site) => site.site_id} columns={columns} className="min-w-[520px]" />
     </div>
   );
 }
@@ -387,18 +373,12 @@ function ReadOnlyIdentity({ user }: { user: NetworkAdminUser }) {
 
 function TabBar({ value, onChange }: { value: 'networks' | 'sites'; onChange: (value: 'networks' | 'sites') => void }) {
   return (
-    <div className="flex border-b border-[var(--border)] px-3 pt-2" role="tablist">
-      <Tab label="Networks" selected={value === 'networks'} onClick={() => onChange('networks')} />
-      <Tab label="Sites" selected={value === 'sites'} onClick={() => onChange('sites')} />
-    </div>
-  );
-}
-
-function Tab({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
-  return (
-    <button type="button" role="tab" aria-selected={selected} className={`min-h-10 border border-b-0 px-4 text-sm ${selected ? 'bg-white font-semibold' : 'border-transparent text-[var(--text-secondary)]'}`} onClick={onClick}>
-      {label}
-    </button>
+    <Tabs value={value} onValueChange={(next) => onChange(next as 'networks' | 'sites')}>
+      <TabsList aria-label="User access scope" className="px-3 pt-2">
+        <TabsTrigger value="networks">Networks</TabsTrigger>
+        <TabsTrigger value="sites">Sites</TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
 
