@@ -17,6 +17,7 @@ import {
   useUpdatePlatformChannel,
 } from '@alumnicommons/api-client';
 import {
+  AdminFormControl,
   Button,
   Dialog,
   DialogBody,
@@ -26,7 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
-  Input,
   PermissionState,
 } from '@alumnicommons/ui';
 import { useState } from 'react';
@@ -37,6 +37,7 @@ import {
   ManagedChannelConnectionDialog,
   type NotificationArea,
 } from './ManagedChannelConnectionDialog';
+import { notificationSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 type CredentialAction = 'preserve' | 'replace' | 'clear';
@@ -480,97 +481,71 @@ function ChannelEditor({ area, channel, draft, error, pending, dirty, onChange, 
               </p>
             )}
 
-            <EditorField label="Delivery status" htmlFor="channel-status">
-              <select
-                id="channel-status"
-                className="h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-white px-3 text-sm sm:max-w-60"
-                disabled={pending}
-                value={draft.status}
-                onChange={(event) => updateDraft({ status: event.target.value as ChannelDraft['status'] })}
-              >
-                <option value="enabled">Enabled</option>
-                <option value="disabled">Disabled</option>
-              </select>
-              {area === 'network' && draft.status === 'disabled' && (
-                <p className="mt-1.5 text-xs leading-5 text-amber-800">A disabled Network override blocks inherited delivery.</p>
-              )}
-            </EditorField>
+            <AdminFormControl
+              disabled={pending}
+              field={notificationSettingsFields.status}
+              options={[{ label: 'Enabled', value: 'enabled' }, { label: 'Disabled', value: 'disabled' }]}
+              value={draft.status}
+              onChange={(status) => updateDraft({ status: text(status) as ChannelDraft['status'] })}
+            />
+            {area === 'network' && draft.status === 'disabled' && (
+              <p className="text-xs leading-5 text-amber-800">A disabled Network override blocks inherited delivery.</p>
+            )}
 
-            <EditorField label="Provider endpoint" htmlFor="channel-endpoint">
-              <Input
-                id="channel-endpoint"
-                type="url"
-                inputMode="url"
-                autoComplete="url"
-                className="h-11 rounded-[2px] text-sm"
-                disabled={pending}
-                maxLength={2048}
-                placeholder="https://provider.example/v1/send"
-                required={draft.status === 'enabled'}
-                value={draft.endpointURL}
-                onChange={(event) => updateDraft({ endpointURL: event.target.value })}
-              />
-              <p className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">Use the exact HTTPS send endpoint without credentials or query parameters.</p>
-            </EditorField>
+            <AdminFormControl
+              disabled={pending}
+              field={{
+                ...notificationSettingsFields.endpoint_url,
+                input: {
+                  ...notificationSettingsFields.endpoint_url.input,
+                  required: draft.status === 'enabled',
+                },
+              }}
+              value={draft.endpointURL}
+              onChange={(endpointURL) => updateDraft({ endpointURL: text(endpointURL) })}
+            />
 
-            <EditorField label="Sender identity" htmlFor="channel-sender">
-              <Input
-                id="channel-sender"
-                className="h-11 rounded-[2px] text-sm"
-                disabled={pending}
-                maxLength={320}
-                placeholder={channel.channel_type === 'mail' ? 'Community <hello@example.com>' : 'Approved sender'}
-                value={draft.senderIdentity}
-                onChange={(event) => updateDraft({ senderIdentity: event.target.value })}
-              />
-              <p className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">Use an identity already approved by the provider.</p>
-            </EditorField>
+            <AdminFormControl
+              disabled={pending}
+              field={{
+                ...notificationSettingsFields.sender_identity,
+                general: {
+                  ...notificationSettingsFields.sender_identity.general,
+                  placeholder: channel.channel_type === 'mail' ? 'Community <hello@example.com>' : 'Approved sender',
+                },
+              }}
+              value={draft.senderIdentity}
+              onChange={(senderIdentity) => updateDraft({ senderIdentity: text(senderIdentity) })}
+            />
 
-            <EditorField label="Request timeout" htmlFor="channel-timeout">
-              <div className="flex items-center gap-2">
-                <Input
-                  id="channel-timeout"
-                  type="number"
-                  inputMode="numeric"
-                  className="h-11 w-36 rounded-[2px] text-sm"
-                  disabled={pending}
-                  min={250}
-                  max={5000}
-                  step={250}
-                  required
-                  value={draft.timeoutMs}
-                  onChange={(event) => updateDraft({ timeoutMs: event.target.value })}
-                />
-                <span className="text-sm text-[var(--text-secondary)]">milliseconds</span>
-              </div>
-              <p className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">Allowed range: 250–5000 ms. Keep this bounded so failed providers do not hold requests open.</p>
-            </EditorField>
+            <AdminFormControl
+              disabled={pending}
+              field={notificationSettingsFields.timeout_ms}
+              value={draft.timeoutMs}
+              onChange={(timeoutMs) => updateDraft({ timeoutMs: timeoutMs === null ? '' : String(timeoutMs) })}
+            />
 
             <fieldset className="border-t border-[var(--border)] pt-4">
-              <legend className="text-sm font-semibold text-[var(--text-primary)]">Credential</legend>
-              <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
-                Credentials are write-only. Keeping the current value never sends it back to the browser.
-              </p>
-              <div className="mt-2 grid gap-1 sm:grid-cols-3" role="radiogroup" aria-label="Credential action">
-                <CredentialChoice label={hasExactCredential ? 'Keep current' : 'Keep empty'} value="preserve" draft={draft} disabled={pending} onChange={updateDraft} />
-                <CredentialChoice label="Replace" value="replace" draft={draft} disabled={pending} onChange={updateDraft} />
-                <CredentialChoice label="Clear" value="clear" draft={draft} disabled={pending || !hasExactCredential} onChange={updateDraft} />
-              </div>
+              <legend className="sr-only">Credential</legend>
+              <AdminFormControl
+                disabled={pending}
+                field={notificationSettingsFields.credential_action}
+                options={[
+                  { label: hasExactCredential ? 'Keep current' : 'Keep empty', value: 'preserve' },
+                  { label: 'Replace', value: 'replace' },
+                  ...(hasExactCredential ? [{ label: 'Clear', value: 'clear' }] : []),
+                ]}
+                value={draft.credentialAction}
+                onChange={(credentialAction) => updateDraft({ credentialAction: text(credentialAction) as CredentialAction, credential: '' })}
+              />
               {draft.credentialAction === 'replace' && (
                 <div className="mt-3">
-                  <label className="mb-1.5 block text-sm font-medium" htmlFor="channel-credential">New credential</label>
-                  <Input
-                    id="channel-credential"
-                    type="password"
-                    autoComplete="new-password"
-                    className="h-11 rounded-[2px] text-sm"
+                  <AdminFormControl
+                    field={notificationSettingsFields.credential}
                     disabled={pending}
-                    maxLength={4096}
-                    required
                     value={draft.credential}
-                    onChange={(event) => updateDraft({ credential: event.target.value })}
+                    onChange={(credential) => updateDraft({ credential: text(credential) })}
                   />
-                  <p className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">Paste the provider credential. It will not be shown again after saving.</p>
                 </div>
               )}
               {draft.credentialAction === 'clear' && (
@@ -587,21 +562,6 @@ function ChannelEditor({ area, channel, draft, error, pending, dirty, onChange, 
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function CredentialChoice({ label, value, draft, disabled, onChange }: {
-  label: string;
-  value: CredentialAction;
-  draft: ChannelDraft;
-  disabled: boolean;
-  onChange: (change: Partial<ChannelDraft>) => void;
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[2px] border border-[var(--border)] px-3 text-sm has-[:checked]:border-[var(--accent)] has-[:checked]:bg-[var(--surface-2)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
-      <input type="radio" name="credential-action" value={value} checked={draft.credentialAction === value} disabled={disabled} onChange={() => onChange({ credentialAction: value, credential: '' })} />
-      {label}
-    </label>
   );
 }
 
@@ -635,10 +595,6 @@ function RevertDialog({ channel, error, pending, onClose, onConfirm }: {
   );
 }
 
-function EditorField({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
-  return <div><label className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]" htmlFor={htmlFor}>{label}</label>{children}</div>;
-}
-
 function Notice({ tone, children }: { tone: 'success' | 'warning' | 'error'; children: React.ReactNode }) {
   const classes = tone === 'success'
     ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
@@ -646,6 +602,10 @@ function Notice({ tone, children }: { tone: 'success' | 'warning' | 'error'; chi
       ? 'border-amber-500 bg-amber-50 text-amber-950'
       : 'border-red-600 bg-red-50 text-red-900';
   return <div className={`mb-4 border-l-4 px-3 py-2 text-[13px] leading-5 ${classes}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</div>;
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 function ChannelLoadingState() {

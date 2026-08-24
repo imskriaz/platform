@@ -8,7 +8,7 @@ import {
   usePlatformDatabaseReport,
   usePlatformDatabaseTable,
 } from "@alumnicommons/api-client";
-import { ErrorState, LoadingState, cn } from "@alumnicommons/ui";
+import { ErrorState, LoadingState, Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@alumnicommons/ui";
 import { DatabaseDataGrid } from "./DatabaseDataGrid";
 
 type TableTab = "rows" | "columns" | "indexes" | "constraints" | "policies";
@@ -196,29 +196,24 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
 
   return (
     <section className="flex min-h-[520px] min-w-0 flex-col bg-white lg:min-h-0" aria-label="Selected table diagnostics">
+      <Tabs value={tableTab} onValueChange={(value) => setTableTab(value as TableTab)} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Table2 size={15} className="shrink-0 text-teal-700" aria-hidden="true" />
           <h2 className="truncate font-mono text-sm font-semibold text-slate-900">{selectedTable || "Select a table"}</h2>
           {table.data && <span className="hidden text-xs text-slate-400 lg:inline">{formatCount(total)} rows</span>}
         </div>
-        <div className="flex self-stretch overflow-x-auto" role="tablist" aria-label="Table diagnostics">
+        <TabsList aria-label="Table diagnostics" className="self-stretch border-0 bg-transparent">
           {(["rows", "columns", "indexes", "constraints", "policies"] as const).map((tab) => (
-            <button
+            <TabsTrigger
               key={tab}
-              type="button"
-              role="tab"
-              aria-selected={tableTab === tab}
-              onClick={() => setTableTab(tab)}
-              className={cn(
-                "min-h-11 border-b-2 px-3 text-xs font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600",
-                tableTab === tab ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-900",
-              )}
+              value={tab}
+              className="capitalize"
             >
               {tab}
-            </button>
+            </TabsTrigger>
           ))}
-        </div>
+        </TabsList>
         <button
           type="button"
           onClick={() => table.refetch()}
@@ -251,7 +246,7 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
         </div>
       )}
 
-      <div className="min-h-0 flex-1 p-3 sm:p-4" role="tabpanel">
+      <TabsContent value={tableTab} className="min-h-0 flex-1 p-3 sm:p-4">
         {!selectedTable ? (
           <div className="grid h-full min-h-64 place-items-center text-sm text-slate-500">Select a table to inspect it.</div>
         ) : table.isLoading ? (
@@ -261,7 +256,8 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
         ) : (
           <TableTabContent tab={tableTab} table={table.data} />
         )}
-      </div>
+      </TabsContent>
+      </Tabs>
     </section>
   );
 }

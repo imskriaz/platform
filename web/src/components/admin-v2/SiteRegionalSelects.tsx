@@ -1,6 +1,8 @@
 'use client';
 
 import { useActiveLanguages } from '@alumnicommons/api-client';
+import { AdminFormControl, type FormOption } from '@alumnicommons/ui';
+import { siteConfigurationFields } from './settingsFieldDefinitions';
 
 type RegionalSelectProps = {
   className: string;
@@ -12,63 +14,68 @@ type RegionalSelectProps = {
 
 const timeZoneGroups = buildTimeZoneGroups();
 
+export function usePrimaryLanguageOptions(currentLocale: string): {
+  loading: boolean;
+  options: readonly FormOption[];
+} {
+  const languages = useActiveLanguages({ retry: false });
+  const options = (languages.data ?? []).map((language) => ({
+    label: language.name,
+    value: language.locale,
+  }));
+  return {
+    loading: languages.isLoading,
+    options: options.some((option) => option.value === currentLocale)
+      ? options
+      : [{ label: currentLocale, value: currentLocale }, ...options],
+  };
+}
+
+export function timeZoneOptions(currentTimeZone: string): readonly FormOption[] {
+  const options: FormOption[] = [{ label: 'UTC', value: 'UTC' }];
+  for (const group of timeZoneGroups) {
+    for (const timeZone of group.timeZones) {
+      options.push({
+        label: `${group.name} — ${timeZoneLabel(timeZone, group.name)}`,
+        value: timeZone,
+      });
+    }
+  }
+  return currentTimeZone === 'UTC' || options.some((option) => option.value === currentTimeZone)
+    ? options
+    : [{ label: timeZoneLabel(currentTimeZone), value: currentTimeZone }, ...options];
+}
+
 export function PrimaryLanguageSelect({
-  className,
   disabled = false,
-  id,
   value,
   onChange,
 }: RegionalSelectProps) {
-  const languages = useActiveLanguages({ retry: false });
-  const activeLanguages = languages.data ?? [];
-
+  const languages = usePrimaryLanguageOptions(value);
   return (
-    <select
-      className={className}
-      disabled={disabled || languages.isLoading}
-      id={id}
+    <AdminFormControl
+      disabled={disabled || languages.loading}
+      field={labelHidden(siteConfigurationFields.locale)}
+      options={languages.options}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {!activeLanguages.some((language) => language.locale === value) && (
-        <option value={value}>{value}</option>
-      )}
-      {activeLanguages.map((language) => (
-        <option key={language.package_key} value={language.locale}>
-          {language.name}
-        </option>
-      ))}
-    </select>
+      onChange={(locale) => onChange(text(locale))}
+    />
   );
 }
 
 export function TimeZoneSelect({
-  className,
   disabled = false,
-  id,
   value,
   onChange,
 }: RegionalSelectProps) {
-  const knownTimeZone = timeZoneGroups.some((group) => group.timeZones.includes(value));
-
   return (
-    <select
-      className={className}
+    <AdminFormControl
       disabled={disabled}
-      id={id}
+      field={labelHidden(siteConfigurationFields.timezone)}
+      options={timeZoneOptions(value)}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {!knownTimeZone && value !== 'UTC' && <option value={value}>{timeZoneLabel(value)}</option>}
-      <option value="UTC">UTC</option>
-      {timeZoneGroups.map((group) => (
-        <optgroup key={group.name} label={group.name}>
-          {group.timeZones.map((timeZone) => (
-            <option key={timeZone} value={timeZone}>{timeZoneLabel(timeZone, group.name)}</option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+      onChange={(timezone) => onChange(text(timezone))}
+    />
   );
 }
 
@@ -88,4 +95,15 @@ function timeZoneLabel(timeZone: string, group?: string): string {
   if (timeZone === 'UTC') return 'UTC';
   const localName = group ? timeZone.slice(group.length + 1) : timeZone;
   return localName.replaceAll('_', ' ').replaceAll('/', ' — ');
+}
+
+function labelHidden(field: typeof siteConfigurationFields.locale) {
+  return {
+    ...field,
+    general: { ...field.general, label_visibility: 'hidden' as const, width: 12 as const },
+  };
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

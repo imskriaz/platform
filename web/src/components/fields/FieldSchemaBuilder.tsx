@@ -15,20 +15,40 @@ import {
   type FieldSource,
   type FieldSourceKind,
   type FieldScalarValue,
+  type FieldType,
   type FieldValue,
+  type FieldVisibilityRule,
 } from '@alumnicommons/field';
-import { Button, Input } from '@alumnicommons/ui';
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@alumnicommons/ui';
+import { GripVertical, Minus, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   addField,
-  addChildGroup,
-  addGroup,
+  addContainer,
+  addPage,
   findField,
   findGroup,
   flattenFields,
-  moveSelection,
+  flattenGroups,
+  insertionGroupKey,
+  moveFieldToGroup,
   removeSelection,
+  renderTypeForFieldType,
+  resizeField,
   storageKindForFieldType,
   type FieldSelection,
   updateField,
@@ -36,6 +56,26 @@ import {
 } from './fieldBuilderModel';
 
 type InspectorTab = 'general' | 'display' | 'input' | 'suggestions' | 'conditions';
+type SettingsDraft =
+  | { kind: 'field'; value: FieldDefinition }
+  | { kind: 'group'; value: FieldGroupDefinition };
+
+const basicElements: ReadonlyArray<{ type: FieldType; label: string }> = [
+  { type: 'text', label: 'Single line text' },
+  { type: 'textarea', label: 'Paragraph text' },
+  { type: 'email', label: 'Email' },
+  { type: 'phone', label: 'Phone' },
+  { type: 'url', label: 'Website' },
+  { type: 'number', label: 'Number' },
+  { type: 'date', label: 'Date' },
+  { type: 'datetime', label: 'Date and time' },
+  { type: 'select', label: 'Dropdown' },
+  { type: 'radio', label: 'Multiple choice' },
+  { type: 'checkbox', label: 'Checkboxes' },
+  { type: 'toggle', label: 'Toggle' },
+  { type: 'file', label: 'File upload' },
+  { type: 'hidden', label: 'Hidden value' },
+];
 
 const tabs: Array<{ key: InspectorTab; label: string }> = [
   { key: 'general', label: 'General' },
@@ -60,178 +100,377 @@ export function FieldSchemaBuilder({
     ? { kind: 'group' as const, key: definition.groups[0].key }
     : undefined, [definition.groups]);
   const [selection, setSelection] = useState<FieldSelection | undefined>(firstSelection);
-  const selectedGroup = selection?.kind === 'group' ? findGroup(definition, selection.key) : undefined;
-  const selectedField = selection?.kind === 'field' ? findField(definition, selection.key) : undefined;
+  const [settingsDraft, setSettingsDraft] = useState<SettingsDraft>();
+  const [createdBaseline, setCreatedBaseline] = useState<FieldSchemaDefinition>();
+  const [fieldTargetGroupKey, setFieldTargetGroupKey] = useState<string>();
+  const [draggedFieldKey, setDraggedFieldKey] = useState<string>();
+  const pointerDrag = useRef<{ fieldKey: string; startX: number; startY: number; moved: boolean } | undefined>(undefined);
+  const [activePageKey, setActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
+  const selectedGroup = settingsDraft?.kind === 'group' ? settingsDraft.value : undefined;
+  const selectedField = settingsDraft?.kind === 'field' ? settingsDraft.value : undefined;
+  const selectedGroupIsPage = Boolean(selectedGroup && definition.groups.some((group) => group.key === selectedGroup.key));
   const allFields = useMemo(() => flattenFields(definition.groups), [definition.groups]);
 
   useEffect(() => {
-    if (selection?.kind === 'group' && !selectedGroup) setSelection(firstSelection);
-    if (selection?.kind === 'field' && !selectedField) setSelection(firstSelection);
-  }, [firstSelection, selectedField, selectedGroup, selection]);
+    if (selection?.kind === 'group' && !findGroup(definition, selection.key)) setSelection(firstSelection);
+    if (selection?.kind === 'field' && !findField(definition, selection.key)) setSelection(firstSelection);
+    if (!definition.groups.some((group) => group.key === activePageKey)) setActivePageKey(definition.groups[0]?.key);
+  }, [definition, firstSelection, selection]);
 
-  const createSection = () => {
-    const next = addGroup(definition);
-    const group = next.groups.at(-1);
-    onChange(next);
-    if (group) setSelection({ kind: 'group', key: group.key });
+  const edit = (nextSelection: FieldSelection) => {
+    setSelection(nextSelection);
+    const value = nextSelection.kind === 'field'
+      ? findField(definition, nextSelection.key)
+      : findGroup(definition, nextSelection.key);
+    if (value) setSettingsDraft({ kind: nextSelection.kind, value: structuredClone(value) } as SettingsDraft);
+    const owningPage = nextSelection.kind === 'group'
+      ? definition.groups.find((page) => page.key === nextSelection.key)
+      : definition.groups.find((page) => flattenGroups([page]).some((group) => group.fields.some((field) => field.key === nextSelection.key)));
+    if (owningPage) setActivePageKey(owningPage.key);
+    if (nextSelection.kind === 'field') {
+      setFieldTargetGroupKey(flattenGroups(definition.groups).find((group) => group.fields.some((field) => field.key === nextSelection.key))?.key);
+    }
+    setCreatedBaseline(undefined);
   };
 
-  const createFieldIn = (groupKey: string) => {
-    const result = addField(definition, groupKey);
+  const createBasicElement = (fieldType: FieldType, label: string) => {
+    let schema = definition;
+    let groupKey = insertionGroupKey(schema, selection);
+    if (!groupKey) {
+      const page = addPage(schema);
+      schema = page.schema;
+      groupKey = page.groupKey;
+    }
+    const result = addField(schema, groupKey, fieldType, label);
     onChange(result.schema);
     setSelection({ kind: 'field', key: result.fieldKey });
+    setSettingsDraft({ kind: 'field', value: structuredClone(findField(result.schema, result.fieldKey)!) });
+    setFieldTargetGroupKey(groupKey);
+    setCreatedBaseline(definition);
+  };
+
+  const createPageElement = () => {
+    const result = addPage(definition);
+    onChange(result.schema);
+    setSelection({ kind: 'group', key: result.groupKey });
+    setSettingsDraft({ kind: 'group', value: structuredClone(findGroup(result.schema, result.groupKey)!) });
+    setFieldTargetGroupKey(undefined);
+    setCreatedBaseline(definition);
+  };
+
+  const createContainerElement = () => {
+    let schema = definition;
+    let parentKey = insertionGroupKey(schema, selection);
+    if (!parentKey) {
+      const page = addPage(schema);
+      schema = page.schema;
+      parentKey = page.groupKey;
+    }
+    const result = addContainer(schema, parentKey);
+    onChange(result.schema);
+    setSelection({ kind: 'group', key: result.groupKey });
+    setSettingsDraft({ kind: 'group', value: structuredClone(findGroup(result.schema, result.groupKey)!) });
+    setFieldTargetGroupKey(undefined);
+    setCreatedBaseline(definition);
+  };
+
+  const closeSettings = () => {
+    if (createdBaseline) onChange(createdBaseline);
+    setSettingsDraft(undefined);
+    setCreatedBaseline(undefined);
+    setFieldTargetGroupKey(undefined);
+  };
+
+  const applySettings = () => {
+    if (!settingsDraft) return;
+    let next = settingsDraft.kind === 'field'
+      ? updateField(definition, settingsDraft.value.key, () => settingsDraft.value)
+      : updateGroup(definition, settingsDraft.value.key, () => settingsDraft.value);
+    if (settingsDraft.kind === 'field' && fieldTargetGroupKey) {
+      const owner = flattenGroups(definition.groups).find((group) => group.fields.some((field) => field.key === settingsDraft.value.key));
+      if (owner && owner.key !== fieldTargetGroupKey) {
+        next = moveFieldToGroup(next, settingsDraft.value.key, fieldTargetGroupKey, findGroup(next, fieldTargetGroupKey)?.fields.length ?? 0);
+      }
+    }
+    onChange(next);
+    setSettingsDraft(undefined);
+    setCreatedBaseline(undefined);
+    setFieldTargetGroupKey(undefined);
+  };
+
+  const removeSelected = () => {
+    if (!selection) return;
+    onChange(removeSelection(definition, selection));
+    setSettingsDraft(undefined);
+    setCreatedBaseline(undefined);
+    setFieldTargetGroupKey(undefined);
+    setSelection(undefined);
+  };
+
+  const beginPointerDrag = (fieldKey: string, event: React.PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button, input, textarea, select')) return;
+    pointerDrag.current = { fieldKey, startX: event.clientX, startY: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const updatePointerDrag = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = pointerDrag.current;
+    if (!drag || drag.moved) return;
+    if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+    drag.moved = true;
+    setDraggedFieldKey(drag.fieldKey);
+  };
+
+  const finishPointerDrag = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = pointerDrag.current;
+    pointerDrag.current = undefined;
+    if (!drag?.moved) return;
+    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const grid = target?.closest<HTMLElement>('[data-layout-grid]');
+    if (!grid) {
+      setDraggedFieldKey(undefined);
+      return;
+    }
+    const targetField = target?.closest<HTMLElement>('[data-field-key]');
+    const fields = Array.from(grid.querySelectorAll<HTMLElement>(':scope > [data-field-key]'));
+    const index = targetField ? Math.max(0, fields.indexOf(targetField)) : fields.length;
+    onChange(moveFieldToGroup(definition, drag.fieldKey, grid.dataset.layoutGrid!, index));
+    setDraggedFieldKey(undefined);
+  };
+
+  const cancelPointerDrag = () => {
+    pointerDrag.current = undefined;
+    setDraggedFieldKey(undefined);
   };
 
   return (
-    <div className="grid min-h-[620px] border border-[var(--border-strong)] bg-white lg:grid-cols-[230px_minmax(320px,1fr)_minmax(360px,430px)]">
-      <aside className="border-b border-[var(--border)] bg-[#f6f7f7] lg:border-b-0 lg:border-r" aria-label={`${schemaLabel} field outline`}>
-        <div className="flex min-h-12 items-center justify-between border-b border-[var(--border)] px-3">
-          <h2 className="text-[13px] font-semibold">{schemaLabel} layout</h2>
-          {mode === 'definition' && (
-            <Button type="button" size="sm" variant="ghost" className="h-9 rounded-[2px] px-2" onClick={createSection}>
-              <Plus className="h-4 w-4" aria-hidden="true" /> Section
-            </Button>
-          )}
-        </div>
-        {definition.groups.length === 0 ? (
-          <div className="p-4 text-[13px] text-[var(--text-secondary)]">
-            <p>No {schemaLabel.toLocaleLowerCase()} sections yet.</p>
-            {mode === 'definition' && <Button type="button" size="sm" className="mt-3 rounded-[2px]" onClick={createSection}>Add first section</Button>}
-          </div>
-        ) : (
-          <ol className="p-2">
-            {definition.groups.map((group) => (
-              <OutlineGroup
-                key={group.key}
-                group={group}
-                selection={selection}
-                onSelect={setSelection}
-                onAddField={mode === 'definition' ? createFieldIn : undefined}
-              />
-            ))}
-          </ol>
-        )}
-      </aside>
-
-      <section className="min-w-0 border-b border-[var(--border)] lg:border-b-0 lg:border-r" aria-label="Field preview">
-        <div className="flex min-h-12 items-center justify-between border-b border-[var(--border)] px-4">
-          <div>
-            <h2 className="text-[13px] font-semibold">Form preview</h2>
-            <p className="text-xs text-[var(--text-secondary)]">Select a field to configure it.</p>
+    <>
+      <section className="min-w-0 border border-[var(--border-strong)] bg-white" aria-label={`${schemaLabel} builder`}>
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-[var(--border)] bg-[#f6f7f7] px-3 sm:px-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-[13px] font-semibold">{schemaLabel} builder</h2>
+            <p className="truncate text-xs text-[var(--text-secondary)]">Choose an element, then select it on the canvas to edit.</p>
           </div>
         </div>
-        <div className="max-w-3xl p-4 sm:p-5">
-          {definition.groups.map((group) => (
-            <PreviewGroup key={group.key} group={group} selection={selection} onSelect={setSelection} />
-          ))}
-          {definition.groups.length === 0 && <div className="grid min-h-52 place-items-center border border-dashed border-[var(--border-strong)] text-sm text-[var(--text-secondary)]">Add a section to start this {schemaLabel.toLocaleLowerCase()}.</div>}
+        <div className="mx-auto grid max-w-6xl gap-4 p-3 sm:p-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+          {mode === 'definition' && <ElementPickerPanel onAddField={createBasicElement} onAddPage={createPageElement} onAddContainer={createContainerElement} />}
+          <div className="min-w-0">
+            {definition.groups.length > 0 && (
+            <Tabs value={activePageKey ?? ''} onValueChange={setActivePageKey}>
+              <TabsList aria-label={`${schemaLabel} pages`} className="mb-3 w-full justify-start overflow-x-auto border-b border-[var(--border)] px-1">
+                {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key}>{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
+              </TabsList>
+              {definition.groups.map((group) => (
+                <TabsContent key={group.key} value={group.key}>
+                  <PreviewGroup
+                    group={group}
+                    isPage
+                    draggedFieldKey={draggedFieldKey}
+                    selection={selection}
+                    onDragEnd={() => setDraggedFieldKey(undefined)}
+                    onDragStart={setDraggedFieldKey}
+                    onDropField={(fieldKey, groupKey, index) => {
+                      onChange(moveFieldToGroup(definition, fieldKey, groupKey, index));
+                      setDraggedFieldKey(undefined);
+                    }}
+                    onEdit={edit}
+                    onResizeField={(fieldKey, direction) => onChange(resizeField(definition, fieldKey, direction))}
+                    onPointerStart={beginPointerDrag}
+                    onPointerMove={updatePointerDrag}
+                    onPointerEnd={finishPointerDrag}
+                    onPointerCancel={cancelPointerDrag}
+                  />
+                </TabsContent>
+              ))}
+            </Tabs>
+            )}
+            {definition.groups.length === 0 && (
+            <div className="grid min-h-52 place-items-center border border-dashed border-[var(--border-strong)] bg-[#fcfcfc] p-5 text-center">
+              <div>
+                <p className="text-sm font-medium">Start with a field or layout element.</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">Choose an element from the library to begin.</p>
+              </div>
+            </div>
+            )}
+          </div>
         </div>
       </section>
 
-      <aside className="min-w-0" aria-label="Selected field settings">
-        {selectedField ? (
-          <FieldInspector
-            field={selectedField}
-            allFields={allFields}
-            identityLocked={mode === 'override'}
-            onChange={(field) => onChange(updateField(definition, selectedField.key, () => field))}
-          />
-        ) : selectedGroup ? (
-          <GroupInspector
-            group={selectedGroup}
-            identityLocked={mode === 'override'}
-            onChange={(group) => onChange(updateGroup(definition, selectedGroup.key, () => group))}
-            onAddGroup={mode === 'definition' ? () => {
-              const result = addChildGroup(definition, selectedGroup.key);
-              onChange(result.schema);
-              setSelection({ kind: 'group', key: result.groupKey });
-            } : undefined}
-          />
-        ) : (
-          <div className="p-5 text-sm text-[var(--text-secondary)]">Select a section or field to view its settings.</div>
-        )}
-        {selection && mode === 'definition' && (
-          <div className="flex items-center gap-1 border-t border-[var(--border)] p-3">
-            <IconButton label="Move up" onClick={() => onChange(moveSelection(definition, selection, -1))}><ChevronUp /></IconButton>
-            <IconButton label="Move down" onClick={() => onChange(moveSelection(definition, selection, 1))}><ChevronDown /></IconButton>
-            <IconButton label="Remove" danger onClick={() => { onChange(removeSelection(definition, selection)); setSelection(undefined); }}><Trash2 /></IconButton>
-          </div>
-        )}
-      </aside>
-    </div>
+      <Dialog open={Boolean(settingsDraft)} onOpenChange={(open) => { if (!open) closeSettings(); }}>
+        <DialogContent className="max-h-[min(90vh,760px)] max-w-4xl overflow-hidden p-0">
+          <DialogHeader className="border-b border-[var(--border)] px-4 py-3">
+            <DialogTitle>{selectedField?.general.label || selectedGroup?.label || 'Element settings'}</DialogTitle>
+            <DialogDescription>{mode === 'override' ? 'Edit the settings this Network may override.' : selectedField ? 'Configure this field.' : 'Configure this layout element.'}</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="min-h-0 overflow-y-auto p-0">
+            {selectedField ? (
+              <>
+                {mode === 'definition' && (
+                  <div className="border-b border-[var(--border)] bg-[#f6f7f7] px-4 py-3">
+                    <Control label="Place in" htmlFor="field-placement">
+                      <select id="field-placement" className={controlClass} value={fieldTargetGroupKey} onChange={(event) => setFieldTargetGroupKey(event.target.value)}>
+                        {flattenGroups(definition.groups).map((group) => <option key={group.key} value={group.key}>{definition.groups.some((page) => page.key === group.key) ? `Page: ${group.label}` : `Container: ${group.label}`}</option>)}
+                      </select>
+                    </Control>
+                  </div>
+                )}
+                <FieldInspector
+                  field={selectedField}
+                  allFields={allFields}
+                  identityLocked={mode === 'override'}
+                  onChange={(field) => setSettingsDraft({ kind: 'field', value: field })}
+                />
+              </>
+            ) : selectedGroup ? (
+              <GroupInspector
+                group={selectedGroup}
+                isPage={selectedGroupIsPage}
+                identityLocked={mode === 'override'}
+                onChange={(group) => setSettingsDraft({ kind: 'group', value: group })}
+              />
+            ) : null}
+          </DialogBody>
+          <DialogFooter className="border-t border-[var(--border)] bg-[#f6f7f7] px-4 py-3">
+            {selection && mode === 'definition' && <div className="mr-auto flex items-center gap-1">
+              <IconButton label="Remove element" danger onClick={removeSelected}><Trash2 /></IconButton>
+            </div>}
+            <Button type="button" variant="outline" onClick={closeSettings}>Cancel</Button>
+            <Button type="button" onClick={applySettings}>Apply</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
-function OutlineGroup({ group, selection, onSelect, onAddField }: {
-  group: FieldGroupDefinition;
-  selection?: FieldSelection;
-  onSelect: (selection: FieldSelection) => void;
-  onAddField?: (groupKey: string) => void;
+function ElementPickerPanel({
+  onAddField,
+  onAddPage,
+  onAddContainer,
+}: {
+  onAddField: (fieldType: FieldType, label: string) => void;
+  onAddPage: () => void;
+  onAddContainer: () => void;
 }) {
   return (
-    <li className="mb-2 overflow-hidden border border-[var(--border)] bg-white">
-      <button type="button" className={`flex min-h-10 w-full items-center px-3 text-left text-[13px] font-semibold ${selection?.kind === 'group' && selection.key === group.key ? 'border-l-4 border-[#2271b1] bg-[#f0f6fc] pl-2' : ''}`} onClick={() => onSelect({ kind: 'group', key: group.key })}>
-        {group.label || 'Untitled section'}
-      </button>
-      <ol className="border-t border-[var(--border)]">
-        {group.fields.map((field) => (
-          <li key={field.key}>
-            <button type="button" className={`min-h-10 w-full border-b border-[var(--border)] px-4 text-left text-[13px] last:border-b-0 ${selection?.kind === 'field' && selection.key === field.key ? 'border-l-4 border-l-[#2271b1] bg-[#f0f6fc] pl-3 text-[#135e96]' : 'hover:bg-[#f6f7f7]'}`} onClick={() => onSelect({ kind: 'field', key: field.key })}>
-              {field.general.label || 'Untitled field'}
-              {field.input.required && <span className="ml-1 text-red-700" aria-label="required">*</span>}
-            </button>
-          </li>
-        ))}
-        {onAddField && (
-          <li><button type="button" className="min-h-10 w-full px-3 text-left text-[13px] text-[#2271b1] hover:bg-[#f0f6fc]" onClick={() => onAddField(group.key)}>+ Add field</button></li>
-        )}
-        {group.groups.map((child) => (
-          <li key={child.key} className="border-t border-[var(--border)] pl-2">
-            <OutlineGroup group={child} selection={selection} onSelect={onSelect} onAddField={onAddField} />
-          </li>
-        ))}
-      </ol>
-    </li>
+    <aside className="h-fit border border-[var(--border-strong)] bg-[#f6f7f7] p-3 lg:sticky lg:top-4" aria-label="Element library">
+      <h3 className="text-[13px] font-semibold">Element library</h3>
+      <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Drag ideas into your layout or select one to insert it.</p>
+      <details open className="mt-3 border border-[var(--border-strong)] bg-white">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]">Basic fields</summary>
+        <div className="space-y-2 border-t border-[var(--border)] p-2">
+          {basicElements.map((item) => <button key={item.type} type="button" className="flex min-h-10 w-full items-center border border-[var(--border-strong)] bg-white px-2.5 text-left text-xs font-medium hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={() => onAddField(item.type, item.label)}><Plus className="mr-2 h-3.5 w-3.5 shrink-0 text-[#2271b1]" aria-hidden="true" /> {item.label}</button>)}
+        </div>
+      </details>
+      <details className="mt-2 border border-[var(--border-strong)] bg-white">
+        <summary className="cursor-pointer px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]">Layout</summary>
+        <div className="space-y-2 border-t border-[var(--border)] p-2">
+          <button type="button" className="w-full border border-[var(--border-strong)] bg-white p-3 text-left hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={onAddPage}><span className="block text-sm font-semibold">Page</span><span className="mt-1 block text-xs leading-5 text-[var(--text-secondary)]">A form step with its own tab.</span></button>
+          <button type="button" className="w-full border border-[var(--border-strong)] bg-white p-3 text-left hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={onAddContainer}><span className="block text-sm font-semibold">Container</span><span className="mt-1 block text-xs leading-5 text-[var(--text-secondary)]">Group related fields in one layout region.</span></button>
+        </div>
+      </details>
+    </aside>
   );
 }
 
-function PreviewGroup({ group, selection, onSelect }: { group: FieldGroupDefinition; selection?: FieldSelection; onSelect: (selection: FieldSelection) => void }) {
+function PreviewGroup({
+  draggedFieldKey,
+  group,
+  isPage = false,
+  onDragEnd,
+  onDragStart,
+  onDropField,
+  onEdit,
+  onResizeField,
+  onPointerStart,
+  onPointerMove,
+  onPointerEnd,
+  onPointerCancel,
+  selection,
+}: {
+  draggedFieldKey?: string;
+  group: FieldGroupDefinition;
+  isPage?: boolean;
+  selection?: FieldSelection;
+  onDragEnd: () => void;
+  onDragStart: (fieldKey: string) => void;
+  onDropField: (fieldKey: string, groupKey: string, index: number) => void;
+  onEdit: (selection: FieldSelection) => void;
+  onResizeField: (fieldKey: string, direction: -1 | 1) => void;
+  onPointerStart: (fieldKey: string, event: React.PointerEvent<HTMLElement>) => void;
+  onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
+  onPointerEnd: (event: React.PointerEvent<HTMLElement>) => void;
+  onPointerCancel: () => void;
+}) {
   return (
-    <section className={`mb-4 border p-4 ${selection?.kind === 'group' && selection.key === group.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[var(--border)]'}`} onClick={() => onSelect({ kind: 'group', key: group.key })}>
-      {group.step && <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#2271b1]">Step {group.step.sort_order + 1}: {group.step.label}</p>}
-      <h3 className="text-base font-semibold">{group.label || 'Untitled section'}</h3>
-      {group.description && <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{group.description}</p>}
-      <div className="mt-4 grid grid-cols-12 gap-3">
-        {group.fields.filter((field) => !field.input.remove_field).map((field) => (
-          <button
-            type="button"
+    <section className={`mb-3 border bg-white ${selection?.kind === 'group' && selection.key === group.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[var(--border)]'}`}>
+      <button type="button" className="block min-h-11 w-full border-b border-[var(--border)] bg-[#f6f7f7] px-3 py-2 text-left hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'group', key: group.key })}>
+        {isPage && <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wide text-[#2271b1]">Page {group.sort_order + 1}</span>}
+        <span className="block text-[13px] font-semibold">{group.label || (isPage ? 'Untitled page' : 'Untitled container')}{group.repeat && <span className="ml-2 text-[11px] font-medium text-[#2271b1]">Repeater</span>}</span>
+        {group.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{group.description}</span>}
+      </button>
+      <div
+        className={`m-3 grid min-h-16 grid-cols-12 gap-3 border border-dashed p-2 ${draggedFieldKey ? 'border-[#2271b1] bg-[#f0f6fc]' : 'border-transparent'}`}
+        data-layout-grid={group.key}
+        onDragOver={(event) => { if (draggedFieldKey) event.preventDefault(); }}
+        onDrop={(event) => {
+          if (!draggedFieldKey) return;
+          event.preventDefault();
+          onDropField(draggedFieldKey, group.key, group.fields.length);
+        }}
+      >
+        {group.fields.filter((field) => !field.input.remove_field).map((field, index) => (
+          <div
+            draggable
             key={field.key}
-            className={`col-span-12 min-w-0 rounded-[2px] border p-3 text-left sm:col-span-[var(--field-span)] ${selection?.kind === 'field' && selection.key === field.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[var(--border)] hover:border-[#8c8f94]'}`}
+            data-field-key={field.key}
+            className={`group relative col-span-12 min-w-0 border bg-white shadow-sm sm:col-span-[var(--field-span)] ${draggedFieldKey === field.key ? 'opacity-50' : ''} ${selection?.kind === 'field' && selection.key === field.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[var(--border)] hover:border-[#8c8f94]'}`}
             style={{ '--field-span': field.general.width } as React.CSSProperties}
-            onClick={(event) => { event.stopPropagation(); onSelect({ kind: 'field', key: field.key }); }}
+            onDragEnd={onDragEnd}
+            onDragOver={(event) => { if (draggedFieldKey) event.preventDefault(); }}
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', field.key);
+              onDragStart(field.key);
+            }}
+            onPointerDown={(event) => onPointerStart(field.key, event)}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerCancel}
+            onDrop={(event) => {
+              if (!draggedFieldKey) return;
+              event.preventDefault();
+              event.stopPropagation();
+              onDropField(draggedFieldKey, group.key, index);
+            }}
           >
-            {field.general.label_visibility === 'visible' && <span className="mb-1 block text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-red-700">*</span>}</span>}
-            <span className="block min-h-9 border border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[13px] text-[var(--text-secondary)]">{field.general.placeholder || previewLabel(field)}</span>
-            {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
-          </button>
+            <div className="flex min-h-8 items-center justify-between border-b border-[var(--border)] bg-[#f6f7f7] px-1.5 text-[11px] text-[var(--text-secondary)]">
+              <span className="flex items-center gap-1"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /> {field.general.width}/12{field.repeat && ' · Repeater'}</span>
+              <span className="flex items-center">
+                <button type="button" className="grid h-7 w-7 place-items-center hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} narrower`} onClick={() => onResizeField(field.key, -1)}><Minus className="h-3.5 w-3.5" /></button>
+                <button type="button" className="grid h-7 w-7 place-items-center hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} wider`} onClick={() => onResizeField(field.key, 1)}><Plus className="h-3.5 w-3.5" /></button>
+              </span>
+            </div>
+            <button type="button" className="block w-full p-3 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'field', key: field.key })}>
+              {field.general.label_visibility === 'visible' && <span className="mb-1 block text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-red-700">*</span>}</span>}
+              <span className="block min-h-9 border border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[13px] text-[var(--text-secondary)]">{field.general.placeholder || previewLabel(field)}</span>
+              {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
+            </button>
+          </div>
         ))}
       </div>
-      {group.groups.length > 0 && <div className="mt-4 border-l-2 border-[var(--border)] pl-3">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} selection={selection} onSelect={onSelect} />)}</div>}
+      {group.groups.length > 0 && <div className="mx-3 mb-3 mt-4 border-l-2 border-[var(--border)] pl-3">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} draggedFieldKey={draggedFieldKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onEdit={onEdit} onResizeField={onResizeField} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
     </section>
   );
 }
 
-function GroupInspector({ group, identityLocked, onChange, onAddGroup }: { group: FieldGroupDefinition; identityLocked: boolean; onChange: (group: FieldGroupDefinition) => void; onAddGroup?: () => void }) {
+function GroupInspector({ group, identityLocked, isPage, onChange }: { group: FieldGroupDefinition; identityLocked: boolean; isPage: boolean; onChange: (group: FieldGroupDefinition) => void }) {
   return (
-    <div>
-      <InspectorHeader title="Section settings" detail={identityLocked ? 'Override' : 'Definition'} />
-      <div className="space-y-4 p-4">
-        <Control label="Section label" htmlFor="group-label"><Input id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value })} /></Control>
+    <div className="space-y-4 p-4">
+        <Control label={isPage ? 'Page label' : 'Container label'} htmlFor="group-label" hint={identityLocked ? 'The inherited layout identity remains unchanged.' : undefined}><Input id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value, step: group.step ? { ...group.step, label: event.target.value } : group.step })} /></Control>
         <Control label="Description" htmlFor="group-description"><textarea id="group-description" className={controlClass} rows={3} maxLength={1000} value={group.description} onChange={(event) => onChange({ ...group, description: event.target.value })} /></Control>
-        <label className="flex min-h-10 items-center gap-2 text-[13px]"><input type="checkbox" checked={Boolean(group.step)} onChange={(event) => onChange({ ...group, step: event.target.checked ? { key: `${group.key}_step`, label: group.label, sort_order: group.sort_order } : undefined })} /> Starts a new step</label>
-        {group.step && <Control label="Step label" htmlFor="step-label"><Input id="step-label" value={group.step.label} maxLength={160} onChange={(event) => onChange({ ...group, step: { ...group.step!, label: event.target.value } })} /></Control>}
-        {onAddGroup && <Button type="button" size="sm" variant="outline" className="rounded-[2px]" onClick={onAddGroup}>Add nested group</Button>}
-      </div>
+        <p className="text-xs text-[var(--text-secondary)]">{isPage ? 'Pages define navigation steps and cannot repeat.' : 'Containers are optional HTML groups for related fields.'}</p>
+        {!isPage && <RepeatSettings label="Repeat this Container" repeat={group.repeat} onChange={(repeat) => onChange({ ...group, repeat })} />}
     </div>
   );
 }
@@ -240,15 +479,16 @@ function FieldInspector({ field, allFields, identityLocked, onChange }: { field:
   const [tab, setTab] = useState<InspectorTab>('general');
   return (
     <div>
-      <InspectorHeader title={field.general.label || 'Untitled field'} detail={identityLocked ? 'Override' : 'Field settings'} />
-      <SettingsTabs selected={tab} onSelect={setTab} />
-      <div id={`field-tabpanel-${tab}`} role="tabpanel" aria-labelledby={`field-tab-${tab}`} className="p-4">
+      <Tabs value={tab} onValueChange={(next) => setTab(next as InspectorTab)}>
+        <SettingsTabs />
+      <TabsContent value={tab} className="p-4">
         {tab === 'general' && <GeneralSettings field={field} identityLocked={identityLocked} onChange={onChange} />}
         {tab === 'display' && <DisplaySettings field={field} onChange={onChange} />}
         {tab === 'input' && <InputSettings field={field} onChange={onChange} />}
         {tab === 'suggestions' && <SuggestionSettings field={field} fields={allFields} onChange={onChange} />}
         {tab === 'conditions' && <ConditionSettings field={field} fields={allFields} onChange={onChange} />}
-      </div>
+      </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -258,25 +498,201 @@ function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefi
   return <div className="space-y-4">
     <Control label="Field label" htmlFor="field-label"><Input id="field-label" value={field.general.label} maxLength={160} onChange={(event) => onChange({ ...field, general: { ...field.general, label: event.target.value } })} /></Control>
     <Control label="Field type" htmlFor="field-type" hint={identityLocked ? 'Defined by the base schema so stored values remain compatible.' : undefined}>
-      <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => { const fieldType = event.target.value as FieldDefinition['field_type']; onChange({ ...field, field_type: fieldType, value_kind: storageKindForFieldType(fieldType) }); }}>
+      <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => { const fieldType = event.target.value as FieldDefinition['field_type']; onChange({ ...field, field_type: fieldType, value_kind: storageKindForFieldType(fieldType), general: { ...field.general, render_type: renderTypeForFieldType(fieldType) } }); }}>
         {fieldTypes.map((type) => <option key={type} value={type}>{humanize(type)}</option>)}
       </select>
     </Control>
     <Control label="Render type" htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{fieldRenderTypes.map((renderType) => <option key={renderType} value={renderType}>{humanize(renderType)}</option>)}</select></Control>
     <Control label="Description" htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={3} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control>
     {supportsPlaceholder && <Control label="Placeholder" htmlFor="field-placeholder"><Input id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
+    <RepeatSettings label="Repeat this field" repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} />
   </div>;
 }
 
+function RepeatSettings({ label, onChange, repeat }: { label: string; repeat: FieldDefinition['repeat']; onChange: (repeat: FieldDefinition['repeat']) => void }) {
+  const enabled = repeat !== undefined;
+  const value = repeat ?? { minimum_items: 1, initial_items: 1, maximum_items: 10 };
+  return (
+    <fieldset className="border-t border-[var(--border)] pt-4">
+      <legend className="sr-only">Repeater</legend>
+      <Check label={label} checked={enabled} onChange={(checked) => onChange(checked ? value : undefined)} />
+      {enabled && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <Control label="Minimum" htmlFor="repeat-minimum"><Input id="repeat-minimum" type="number" min={0} max={100} value={value.minimum_items} onChange={(event) => { const minimum = boundedInteger(event.target.value); onChange({ minimum_items: minimum, initial_items: Math.max(minimum, value.initial_items), maximum_items: Math.max(minimum, value.maximum_items) }); }} /></Control>
+          <Control label="Initially shown" htmlFor="repeat-initial"><Input id="repeat-initial" type="number" min={value.minimum_items} max={value.maximum_items} value={value.initial_items} onChange={(event) => onChange({ ...value, initial_items: Math.max(value.minimum_items, Math.min(value.maximum_items, boundedInteger(event.target.value))) })} /></Control>
+          <Control label="Maximum" htmlFor="repeat-maximum"><Input id="repeat-maximum" type="number" min={value.initial_items} max={100} value={value.maximum_items} onChange={(event) => onChange({ ...value, maximum_items: Math.max(value.initial_items, boundedInteger(event.target.value)) })} /></Control>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+function boundedInteger(value: string): number {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
+}
+
 function DisplaySettings({ field, onChange }: { field: FieldDefinition; onChange: (field: FieldDefinition) => void }) {
+  const addAudienceRuleRef = useRef<HTMLButtonElement>(null);
   return <div className="space-y-4">
     <Control label="Description placement" htmlFor="description-placement"><select id="description-placement" className={controlClass} value={field.general.description_placement} onChange={(event) => onChange({ ...field, general: { ...field.general, description_placement: event.target.value as 'before' | 'after' } })}><option value="after">Below field</option><option value="before">Above field</option></select></Control>
     <Control label="Field size" htmlFor="field-size"><select id="field-size" className={controlClass} value={field.general.size} onChange={(event) => onChange({ ...field, general: { ...field.general, size: event.target.value as 'small' | 'medium' | 'large' } })}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></Control>
     <Control label="Width" htmlFor="field-width"><select id="field-width" className={controlClass} value={field.general.width} onChange={(event) => onChange({ ...field, general: { ...field.general, width: Number(event.target.value) as FieldDefinition['general']['width'] } })}>{[3, 4, 6, 8, 9, 12].map((width) => <option key={width} value={width}>{width}/12</option>)}</select></Control>
     <Check label="Hide field label" checked={field.general.label_visibility === 'hidden'} onChange={(checked) => onChange({ ...field, general: { ...field.general, label_visibility: checked ? 'hidden' : 'visible' } })} />
     <Check label="Start on a new row" checked={field.general.break_before} onChange={(checked) => onChange({ ...field, general: { ...field.general, break_before: checked } })} />
-    <fieldset className="border-t border-[var(--border)] pt-4"><legend className="mb-2 text-[13px] font-semibold">Audience visibility</legend><p className="text-xs text-[var(--text-secondary)]">Role, Member Type, and User Membership rules use the shared condition processor at render and access boundaries.</p><Button type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={() => onChange({ ...field, visibility: [...field.visibility, { audience: 'role', values: [], access: 'editable' }] })}>Add audience rule</Button>{field.visibility.map((rule, index) => <div key={index} className="mt-2 grid grid-cols-2 gap-2 border border-[var(--border)] p-2"><select className={controlClass} value={rule.audience} onChange={(event) => onChange({ ...field, visibility: field.visibility.map((item, itemIndex) => itemIndex === index ? { ...item, audience: event.target.value as 'role' | 'member_type' | 'user_membership' } : item) })}><option value="role">Role</option><option value="member_type">Member Type</option><option value="user_membership">User Membership</option></select><select className={controlClass} value={rule.access} onChange={(event) => onChange({ ...field, visibility: field.visibility.map((item, itemIndex) => itemIndex === index ? { ...item, access: event.target.value as typeof item.access } : item) })}><option value="editable">Editable</option><option value="read_only">Read only</option><option value="redacted">Redacted</option><option value="hidden">Hidden</option></select><Input className="col-span-2" placeholder="Values, separated by commas" value={rule.values.join(', ')} onChange={(event) => onChange({ ...field, visibility: field.visibility.map((item, itemIndex) => itemIndex === index ? { ...item, values: event.target.value.split(',').map((value) => value.trim()).filter(Boolean) } : item) })} /></div>)}</fieldset>
+    <fieldset className="border-t border-[var(--border)] pt-4">
+      <legend className="mb-2 text-[13px] font-semibold">Audience visibility</legend>
+      <p className="text-xs text-[var(--text-secondary)]">Role, Member Type, and User Membership rules use the shared condition processor at render and access boundaries.</p>
+      <Button ref={addAudienceRuleRef} type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={() => onChange({ ...field, visibility: [...field.visibility, { audience: 'role', values: [], access: 'editable' }] })}>Add audience rule</Button>
+      {field.visibility.map((rule, index) => (
+        <AudienceRuleEditor
+          key={index}
+          index={index}
+          rule={rule}
+          onAudienceChange={(audience) => onChange({
+            ...field,
+            visibility: audienceRulesWithType(field.visibility, index, audience),
+          })}
+          onAccessChange={(access) => onChange({
+            ...field,
+            visibility: field.visibility.map((item, itemIndex) => itemIndex === index ? { ...item, access } : item),
+          })}
+          onValuesChange={(values) => onChange({
+            ...field,
+            visibility: field.visibility.map((item, itemIndex) => itemIndex === index ? { ...item, values } : item),
+          })}
+          onRemove={() => {
+            onChange({ ...field, visibility: audienceRulesWithout(field.visibility, index) });
+            window.requestAnimationFrame(() => addAudienceRuleRef.current?.focus());
+          }}
+        />
+      ))}
+    </fieldset>
   </div>;
+}
+
+function AudienceRuleEditor({
+  index,
+  rule,
+  onAudienceChange,
+  onAccessChange,
+  onValuesChange,
+  onRemove,
+}: {
+  index: number;
+  rule: FieldVisibilityRule;
+  onAudienceChange: (audience: FieldVisibilityRule['audience']) => void;
+  onAccessChange: (access: FieldVisibilityRule['access']) => void;
+  onValuesChange: (values: string[]) => void;
+  onRemove: () => void;
+}) {
+  const id = useId();
+  const ruleNumber = index + 1;
+  const audienceId = `${id}-audience`;
+  const accessId = `${id}-access`;
+  const valuesId = `${id}-values`;
+  const valuesHintId = `${id}-values-hint`;
+  const canonicalValues = rule.values.join(', ');
+  const [valuesText, setValuesText] = useState(canonicalValues);
+  const lastEmittedCanonical = useRef(canonicalValues);
+
+  useEffect(() => {
+    if (canonicalValues !== lastEmittedCanonical.current) setValuesText(canonicalValues);
+    lastEmittedCanonical.current = canonicalValues;
+  }, [canonicalValues]);
+
+  return (
+    <fieldset className="mt-3 border border-[var(--border)] bg-[#f6f7f7] p-3">
+      <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">Audience rule {ruleNumber}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-xs font-medium text-[var(--text-secondary)]" htmlFor={audienceId}>
+          Audience
+          <select
+            id={audienceId}
+            aria-label={`Audience for rule ${ruleNumber}`}
+            className={audienceControlClass}
+            value={rule.audience}
+            onChange={(event) => onAudienceChange(event.target.value as FieldVisibilityRule['audience'])}
+          >
+            <option value="role">Role</option>
+            <option value="member_type">Member Type</option>
+            <option value="user_membership">User Membership</option>
+          </select>
+        </label>
+        <label className="block text-xs font-medium text-[var(--text-secondary)]" htmlFor={accessId}>
+          Access
+          <select
+            id={accessId}
+            aria-label={`Access for rule ${ruleNumber}`}
+            className={audienceControlClass}
+            value={rule.access}
+            onChange={(event) => onAccessChange(event.target.value as FieldVisibilityRule['access'])}
+          >
+            <option value="editable">Editable</option>
+            <option value="read_only">Read only</option>
+            <option value="redacted">Redacted</option>
+            <option value="hidden">Hidden</option>
+          </select>
+        </label>
+        <label className="block text-xs font-medium text-[var(--text-secondary)] sm:col-span-2" htmlFor={valuesId}>
+          Values
+          <Input
+             id={valuesId}
+             aria-label={`Values for rule ${ruleNumber}`}
+             aria-describedby={valuesHintId}
+             className="mt-1 rounded-[2px]"
+             value={valuesText}
+             onChange={(event) => {
+               const nextText = event.target.value;
+               const nextValues = audienceValues(nextText);
+               setValuesText(nextText);
+               lastEmittedCanonical.current = nextValues.join(', ');
+               onValuesChange(nextValues);
+             }}
+             onBlur={() => {
+               const nextValues = audienceValues(valuesText);
+               const nextCanonical = nextValues.join(', ');
+               setValuesText(nextCanonical);
+               lastEmittedCanonical.current = nextCanonical;
+               onValuesChange(nextValues);
+             }}
+           />
+          <span id={valuesHintId} className="mt-1 block text-[11px] font-normal text-[var(--text-muted)]">
+            Separate multiple values with commas.
+          </span>
+        </label>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="mt-2 rounded-[2px] px-2 text-red-700 hover:bg-red-50 hover:text-red-800"
+        aria-label={`Remove audience rule ${ruleNumber}`}
+        onClick={onRemove}
+      >
+        Remove audience rule
+      </Button>
+    </fieldset>
+  );
+}
+
+function audienceRulesWithType(
+  rules: readonly FieldVisibilityRule[],
+  index: number,
+  audience: FieldVisibilityRule['audience'],
+): FieldVisibilityRule[] {
+  return rules.map((rule, ruleIndex) => ruleIndex === index ? { ...rule, audience, values: [] } : rule);
+}
+
+function audienceRulesWithout(
+  rules: readonly FieldVisibilityRule[],
+  index: number,
+): FieldVisibilityRule[] {
+  return rules.filter((_, ruleIndex) => ruleIndex !== index);
+}
+
+function audienceValues(value: string): string[] {
+  return [...new Set(value.split(',').map((item) => item.trim()).filter(Boolean))];
 }
 
 function InputSettings({ field, onChange }: { field: FieldDefinition; onChange: (field: FieldDefinition) => void }) {
@@ -366,25 +782,12 @@ function QuerySourceEditor({ value, onChange, prefix }: { value: FieldSource; on
   </div>;
 }
 
-function SettingsTabs({ selected, onSelect }: { selected: InspectorTab; onSelect: (tab: InspectorTab) => void }) {
-  const references = useRef<Array<HTMLButtonElement | null>>([]);
-  const moveFocus = (current: number, event: React.KeyboardEvent<HTMLButtonElement>) => {
-    let next: number | undefined;
-    if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
-    if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
-    if (event.key === 'Home') next = 0;
-    if (event.key === 'End') next = tabs.length - 1;
-    if (next === undefined) return;
-    event.preventDefault();
-    const tab = tabs[next];
-    if (tab) onSelect(tab.key);
-    references.current[next]?.focus();
-  };
-  return <div role="tablist" aria-label="Field settings" className="flex overflow-x-auto border-b border-[var(--border)] bg-[#f6f7f7]">{tabs.map((item, index) => <button key={item.key} ref={(element) => { references.current[index] = element; }} id={`field-tab-${item.key}`} role="tab" aria-selected={selected === item.key} aria-controls={`field-tabpanel-${item.key}`} tabIndex={selected === item.key ? 0 : -1} className={`min-h-10 shrink-0 border-r border-[var(--border)] px-3 text-xs font-medium ${selected === item.key ? 'bg-white text-[#135e96]' : 'text-[var(--text-secondary)] hover:bg-white'}`} onClick={() => onSelect(item.key)} onKeyDown={(event) => moveFocus(index, event)}>{item.label}</button>)}</div>;
-}
-
-function InspectorHeader({ title, detail }: { title: string; detail: string }) {
-  return <div className="flex min-h-12 items-center justify-between border-b border-[var(--border)] px-4"><h2 className="truncate text-[13px] font-semibold">{title}</h2><span className="ml-2 shrink-0 text-xs text-[var(--text-secondary)]">{detail}</span></div>;
+function SettingsTabs() {
+  return (
+    <TabsList aria-label="Field settings">
+      {tabs.map((item) => <TabsTrigger key={item.key} value={item.key}>{item.label}</TabsTrigger>)}
+    </TabsList>
+  );
 }
 
 function Control({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
@@ -400,6 +803,7 @@ function IconButton({ label, danger = false, onClick, children }: { label: strin
 }
 
 const controlClass = 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f0f0f1] disabled:text-[#646970]';
+const audienceControlClass = 'mt-1 min-h-11 w-full rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f0f0f1] disabled:text-[#646970] sm:min-h-10';
 
 function previewLabel(field: FieldDefinition): string {
   if (field.field_type === 'select') return 'Select an option';

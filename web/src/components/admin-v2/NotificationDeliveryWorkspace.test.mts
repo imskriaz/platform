@@ -30,8 +30,9 @@ test('renders mail, SMS, and WhatsApp with nearest-scope status and write-only c
   assert.match(source, /credentialAction === 'replace' \? \{ credential \} : \{\}/u);
   assert.match(source, /credentialAction === 'clear' \? \{ credential: null \} : \{\}/u);
   assert.match(source, /Inherited credentials are not copied/u);
-  assert.match(source, /min=\{250\}/u);
-  assert.match(source, /max=\{5000\}/u);
+  assert.match(source, /timeout_ms/u);
+  assert.match(source, /250/u);
+  assert.match(source, /5000/u);
 });
 
 test('discovers managed connection providers from channel data without a package import or driver branch', async () => {

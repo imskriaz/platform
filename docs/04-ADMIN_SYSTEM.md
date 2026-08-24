@@ -85,6 +85,8 @@ Platform Domain is deployment-owned through required `PLATFORM_URL` and is not e
 
 Network Settings and Site General Settings use separate scope-aware contracts. Settings are placed at the narrowest scope that owns the fact; a higher administration surface may edit a lower-scope record only while explicitly managing that Network or Site, and does not create a duplicate higher-scope copy.
 
+All structured administration fields use the shared `@alumnicommons/ui` field renderer and the shared `@alumnicommons/field` control registry. Settings screens provide only typed values and option data; labels, descriptions, control HTML, required-state presentation, errors, widths, and responsive field layout are rendered centrally. The same shared UI package owns Tabs and Accordion behavior, including ARIA relationships, keyboard navigation, focus treatment, disclosure affordances, and active styling. Feature screens must not add local tab, accordion, or generic field markup.
+
 | Authority | Owned configuration | Override behavior |
 |---|---|---|
 | Platform/deployment | Required `PLATFORM_URL`, database connection, asset storage, process limits, and secrets | Not editable as product settings and never overridden by a Network or Site. |

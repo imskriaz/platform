@@ -1,7 +1,8 @@
 'use client';
 
-import { Button, Input } from '@alumnicommons/ui';
+import { AdminFormControl, Button } from '@alumnicommons/ui';
 import { Plus, Trash2 } from 'lucide-react';
+import { urlAliasField } from './settingsFieldDefinitions';
 
 const MAX_URL_ALIASES = 20;
 
@@ -28,24 +29,17 @@ export function SiteURLAliasesEditor({
         <div className="grid gap-2">
           {aliases.map((alias, index) => (
             <div className="flex items-center gap-2" key={index}>
-              <label className="min-w-0 flex-1">
-                <span className="sr-only">URL alias {index + 1}</span>
-                <Input
-                  aria-label={`URL alias ${index + 1}`}
-                  autoComplete="url"
-                  className="h-11 font-mono text-sm sm:h-10"
-                  inputMode="url"
-                  maxLength={2300}
-                  placeholder="https://community.example.org"
-                  required
+              <div className="min-w-0 flex-1 font-mono">
+                <AdminFormControl
+                  field={aliasField(index)}
                   value={alias}
-                  onChange={(event) => {
+                  onChange={(value) => {
                     const next = [...aliases];
-                    next[index] = event.target.value;
+                    next[index] = typeof value === 'string' ? value : '';
                     onChange(next);
                   }}
                 />
-              </label>
+              </div>
               <Button
                 aria-label={`Remove URL alias ${index + 1}`}
                 className="size-11 shrink-0 p-0 text-red-700 sm:size-10"
@@ -74,4 +68,16 @@ export function SiteURLAliasesEditor({
       </p>
     </fieldset>
   );
+}
+
+function aliasField(index: number) {
+  return {
+    ...urlAliasField,
+    key: `url_alias.${index + 1}`,
+    general: {
+      ...urlAliasField.general,
+      label: `URL alias ${index + 1}`,
+      label_visibility: 'hidden' as const,
+    },
+  };
 }

@@ -8,9 +8,8 @@ import {
   useSiteSettings,
   useUpdateSiteSettings,
 } from '@alumnicommons/api-client';
-import { Button, cn, ErrorState, Input, LoadingState } from '@alumnicommons/ui';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AdminFormControl, Button, cn, ErrorState, LoadingState } from '@alumnicommons/ui';
 import {
-  ChevronDown,
   ExternalLink,
   ImageIcon,
   Monitor,
@@ -22,6 +21,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AssetPickerDialog } from './AssetPickerDialog';
+import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 /**
@@ -115,40 +115,27 @@ export function CustomiserWorkspace() {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <details open className="group border-b border-[var(--border-strong)] bg-white">
-            <summary className="flex h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-[var(--text-primary)] hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]">
-              Site Identity
-              <ChevronDown className="transition-transform group-open:rotate-180" size={17} aria-hidden="true" />
-            </summary>
-            <div className="space-y-4 border-t border-[var(--border)] p-4">
-              <label className="block text-sm font-medium text-[var(--text-primary)]" htmlFor="customiser-site-title">
-                Site Title
-                <Input
-                  id="customiser-site-title"
-                  className="mt-1.5 h-10 rounded-none bg-white"
-                  maxLength={160}
-                  required
-                  value={draft.site_title}
-                  onChange={(event) => {
-                    setDraft({ ...draft, site_title: event.target.value });
-                    updateSettings.reset();
-                  }}
-                />
-              </label>
+          <Accordion className="border border-[var(--border-strong)]">
+            <AccordionItem open>
+              <AccordionTrigger>Site Identity</AccordionTrigger>
+              <AccordionContent className="space-y-4">
+              <AdminFormControl
+                field={siteSettingsFields.site_title}
+                value={draft.site_title}
+                onChange={(siteTitle) => {
+                  setDraft({ ...draft, site_title: text(siteTitle) });
+                  updateSettings.reset();
+                }}
+              />
 
-              <label className="block text-sm font-medium text-[var(--text-primary)]" htmlFor="customiser-tagline">
-                Tagline
-                <Input
-                  id="customiser-tagline"
-                  className="mt-1.5 h-10 rounded-none bg-white"
-                  maxLength={240}
-                  value={draft.tagline}
-                  onChange={(event) => {
-                    setDraft({ ...draft, tagline: event.target.value });
-                    updateSettings.reset();
-                  }}
-                />
-              </label>
+              <AdminFormControl
+                field={siteSettingsFields.tagline}
+                value={draft.tagline}
+                onChange={(tagline) => {
+                  setDraft({ ...draft, tagline: text(tagline) });
+                  updateSettings.reset();
+                }}
+              />
 
               <section aria-labelledby="customiser-site-icon">
                 <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">Site Icon</h2>
@@ -198,8 +185,9 @@ export function CustomiserWorkspace() {
                   Discard changes
                 </button>
               )}
-            </div>
-          </details>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
         </div>
 
         <footer
@@ -276,6 +264,10 @@ export function CustomiserWorkspace() {
       </section>
     </main>
   );
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 function PreviewModeButton({

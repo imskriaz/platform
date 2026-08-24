@@ -7,10 +7,11 @@ import {
   useSitePermalinkSettings,
   useUpdateSitePermalinkSettings,
 } from '@alumnicommons/api-client';
-import { Button, ErrorState, Input } from '@alumnicommons/ui';
-import { useEffect, useRef, useState } from 'react';
+import { AdminFormControl, Button, ErrorState } from '@alumnicommons/ui';
+import { useEffect, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
+import { permalinkSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 const presets = [
@@ -31,7 +32,6 @@ export function PermalinkSettingsWorkspace() {
   const settings = useSitePermalinkSettings({ retry: false });
   const update = useUpdateSitePermalinkSettings();
   const [draft, setDraft] = useState<SitePermalinkSettings>();
-  const customInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (settings.data && !draft) setDraft(settings.data);
@@ -53,7 +53,6 @@ export function PermalinkSettingsWorkspace() {
     );
   }
 
-  const custom = !presets.some((preset) => preset.structure === draft.structure);
   const siteURL = environment.data?.site_url?.replace(/\/$/, '') ?? 'https://example.com';
 
   function change(change: Partial<SitePermalinkSettings>) {
@@ -62,15 +61,7 @@ export function PermalinkSettingsWorkspace() {
   }
 
   function insertToken(token: string) {
-    const input = customInputRef.current;
-    const start = input?.selectionStart ?? draft!.structure.length;
-    const end = input?.selectionEnd ?? start;
-    const structure = `${draft!.structure.slice(0, start)}${token}${draft!.structure.slice(end)}`;
-    change({ structure });
-    requestAnimationFrame(() => {
-      input?.focus();
-      input?.setSelectionRange(start + token.length, start + token.length);
-    });
+    change({ structure: `${draft!.structure}${token}` });
   }
 
   return (
@@ -83,7 +74,7 @@ export function PermalinkSettingsWorkspace() {
       )}
 
       <form
-        className="max-w-[960px] text-[13px] text-[var(--text-primary)]"
+        className="grid max-w-[960px] grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
         aria-busy={update.isPending}
         onSubmit={(event) => {
           event.preventDefault();
@@ -96,68 +87,46 @@ export function PermalinkSettingsWorkspace() {
           }, { onSuccess: (saved) => setDraft(saved) });
         }}
       >
-        <fieldset className="border-0 p-0">
-          <legend className="mb-2 text-sm font-semibold">Common Settings</legend>
-          <div className="border-y border-[var(--border)] bg-white">
+        <AdminFormControl
+          field={permalinkSettingsFields.structure}
+          value={draft.structure}
+          onChange={(structure) => change({ structure: text(structure) })}
+        />
+        <div className="col-span-12 grid gap-2 border border-[var(--border)] bg-white p-3">
+          <div className="flex flex-wrap gap-1.5" aria-label="Common permalink structures">
             {presets.map((preset) => (
-              <label key={preset.label} className="grid min-h-16 cursor-pointer gap-1 border-b border-[var(--border)] px-3 py-2.5 last:border-b-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-center sm:gap-4">
-                <span className="flex items-center gap-2 font-semibold">
-                  <input type="radio" name="permalink-structure" value={preset.structure} checked={draft.structure === preset.structure} onChange={() => change({ structure: preset.structure })} />
-                  {preset.label}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[var(--text-secondary)]">{preset.description}</span>
-                  <code className="mt-0.5 block break-all text-[12px] text-[var(--teal-700)]">{`${siteURL}/${preset.example}`}</code>
-                </span>
-              </label>
+              <button
+                key={preset.label}
+                type="button"
+                className="min-h-10 border border-[var(--border-strong)] bg-white px-3 text-[12px] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)]"
+                title={preset.description}
+                onClick={() => change({ structure: preset.structure })}
+              >
+                {preset.label}
+              </button>
             ))}
-            <div className="grid gap-2 px-3 py-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
-              <label className="flex min-h-9 items-center gap-2 font-semibold" htmlFor="custom-permalink-structure">
-                <input type="radio" name="permalink-structure" checked={custom} onChange={() => change({ structure: draft.structure || '/%postname%/' })} />
-                Custom Structure
-              </label>
-              <div className="min-w-0">
-                <div className="grid min-w-0 grid-cols-1 sm:flex sm:items-center">
-                  <span className="truncate border border-b-0 border-[var(--border-strong)] bg-slate-100 px-2 leading-[43px] text-[var(--text-secondary)] sm:max-w-[45%] sm:border-b sm:border-r-0 sm:leading-[38px]" title={siteURL}>{siteURL}</span>
-                  <Input
-                    ref={customInputRef}
-                    id="custom-permalink-structure"
-                    className="h-11 min-w-0 flex-1 rounded-none font-mono text-[13px] sm:h-10"
-                    maxLength={240}
-                    value={custom ? draft.structure : ''}
-                    onFocus={() => {
-                      if (!custom) change({ structure: '/%postname%/' });
-                    }}
-                    onChange={(event) => change({ structure: event.target.value })}
-                  />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Available permalink tokens">
-                  {structureTokens.map((token) => (
-                    <button key={token} type="button" className="min-h-11 border border-[var(--border-strong)] bg-white px-2 font-mono text-[12px] text-[var(--teal-700)] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)] sm:min-h-8" onClick={() => insertToken(token)}>{token}</button>
-                  ))}
-                </div>
-                <p className="mt-2 break-all text-[12px] text-[var(--text-secondary)]">Example: <code className="text-[var(--teal-700)]">{permalinkExample(siteURL, draft.structure)}</code></p>
-              </div>
-            </div>
           </div>
-        </fieldset>
-
-        <fieldset className="mt-6 border-0 p-0">
-          <legend className="mb-1 text-sm font-semibold">Optional</legend>
-          <p className="mb-2 text-[var(--text-secondary)]">Use custom words before category and tag archive addresses.</p>
-          <div className="border-y border-[var(--border)] bg-white px-3">
-            <SettingsRow label="Category base" htmlFor="category-base">
-              <Input id="category-base" className="h-11 w-full max-w-[360px] rounded-[2px] font-mono text-[13px] sm:h-10" maxLength={80} placeholder="category" value={draft.category_base} onChange={(event) => change({ category_base: slugBase(event.target.value) })} />
-              <ExampleText>{`${siteURL}/${draft.category_base || 'category'}/news/`}</ExampleText>
-            </SettingsRow>
-            <SettingsRow label="Tag base" htmlFor="tag-base">
-              <Input id="tag-base" className="h-11 w-full max-w-[360px] rounded-[2px] font-mono text-[13px] sm:h-10" maxLength={80} placeholder="tag" value={draft.tag_base} onChange={(event) => change({ tag_base: slugBase(event.target.value) })} />
-              <ExampleText>{`${siteURL}/${draft.tag_base || 'tag'}/featured/`}</ExampleText>
-            </SettingsRow>
+          <div className="flex flex-wrap gap-1.5" aria-label="Available permalink tokens">
+            {structureTokens.map((token) => (
+              <button key={token} type="button" className="min-h-10 border border-[var(--border-strong)] bg-white px-2 font-mono text-[12px] text-[var(--teal-700)] hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[var(--teal-600)]" onClick={() => insertToken(token)}>{token}</button>
+            ))}
           </div>
-        </fieldset>
+          <p className="break-all text-[12px] text-[var(--text-secondary)]">Example: <code className="text-[var(--teal-700)]">{permalinkExample(siteURL, draft.structure)}</code></p>
+        </div>
+        <AdminFormControl
+          field={permalinkSettingsFields.category_base}
+          value={draft.category_base}
+          onChange={(categoryBase) => change({ category_base: slugBase(text(categoryBase)) })}
+        />
+        <AdminFormControl
+          field={permalinkSettingsFields.tag_base}
+          value={draft.tag_base}
+          onChange={(tagBase) => change({ tag_base: slugBase(text(tagBase)) })}
+        />
+        <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">Category example: <code className="text-[var(--teal-700)]">{`${siteURL}/${draft.category_base || 'category'}/news/`}</code></p>
+        <p className="col-span-12 break-all text-[12px] text-[var(--text-secondary)] sm:col-span-6">Tag example: <code className="text-[var(--teal-700)]">{`${siteURL}/${draft.tag_base || 'tag'}/featured/`}</code></p>
 
-        <div className="mt-5 flex items-center gap-3 sm:ml-[200px]">
+        <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
           <Button type="submit" size="sm" className="h-11 rounded-[2px] sm:h-10" disabled={!dirty || update.isPending}>{update.isPending ? 'Saving…' : 'Save Changes'}</Button>
           {dirty && !update.isPending && (
             <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>Discard changes</button>
@@ -176,19 +145,6 @@ function PermalinkMain({ children }: { children: React.ReactNode }) {
       {children}
     </main>
   );
-}
-
-function SettingsRow({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 border-b border-[var(--border)] py-3 last:border-b-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:items-start sm:gap-4">
-      <label className="pt-2 font-semibold" htmlFor={htmlFor}>{label}</label>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-function ExampleText({ children }: { children: React.ReactNode }) {
-  return <p className="mt-1 break-all text-[12px] text-[var(--text-secondary)]">Example: <code className="text-[var(--teal-700)]">{children}</code></p>;
 }
 
 function comparable(settings: SitePermalinkSettings) {
@@ -230,4 +186,8 @@ function permalinkSettingsError(error: unknown) {
   if (error instanceof ApiError && error.status === 400) return 'Choose a valid permalink structure and archive bases.';
   if (error instanceof ApiError && error.status === 403) return 'Your access changed before these settings could be saved.';
   return 'Permalink settings could not be saved. Try again.';
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

@@ -8,9 +8,10 @@ test('uses the unified public or private status in current-Site settings', async
   const source = await readFile(workspaceURL, 'utf8');
 
   assert.match(source, /status: draft\.status/);
-  assert.match(source, /<SettingsRow label="Status" htmlFor="site-status">/);
-  assert.match(source, /<option value="public">Public<\/option>/);
-  assert.match(source, /<option value="private">Private<\/option>/);
+  assert.match(source, /<AdminFormControl/);
+  assert.match(source, /siteSettingsFields\.status/);
+  assert.match(source, /value: 'public'/);
+  assert.match(source, /value: 'private'/);
   assert.doesNotMatch(source, /value="inactive"|value="archived"/);
   assert.doesNotMatch(source, /access_mode|Site Access/);
 });

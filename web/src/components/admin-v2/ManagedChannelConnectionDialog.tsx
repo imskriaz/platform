@@ -9,6 +9,7 @@ import {
   type StartManagedChannelConnectionInput,
 } from '@alumnicommons/api-client';
 import {
+  AdminFormControl,
   Button,
   Dialog,
   DialogBody,
@@ -18,10 +19,10 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
-  Input,
 } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { managedConnectionFields } from './settingsFieldDefinitions';
 
 export type NotificationArea = 'platform' | 'network';
 type PairingArtifactKind = StartManagedChannelConnectionInput['artifact_kind'];
@@ -337,30 +338,23 @@ function PairingChoice({ method, phone, provider, disabled, onMethodChange, onPh
           Linking an account replaces the current {channelLabel(channel)} provider settings at this {area === 'platform' ? 'Platform' : 'Network'} scope. The old endpoint and credential will be removed.
         </div>
       )}
-      <fieldset>
-        <legend className="text-sm font-semibold text-[var(--text-primary)]">Choose how to link</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {provider.artifact_kinds.includes('qr') && <PairingMethodChoice label="Scan QR code" value="qr" method={method} disabled={disabled} onChange={onMethodChange} />}
-          {provider.artifact_kinds.includes('pairing_code') && <PairingMethodChoice label="Use pairing code" value="pairing_code" method={method} disabled={disabled} onChange={onMethodChange} />}
-        </div>
-      </fieldset>
+      <AdminFormControl
+        disabled={disabled}
+        field={managedConnectionFields.method}
+        options={[
+          ...(provider.artifact_kinds.includes('qr') ? [{ label: 'Scan QR code', value: 'qr' }] : []),
+          ...(provider.artifact_kinds.includes('pairing_code') ? [{ label: 'Use pairing code', value: 'pairing_code' }] : []),
+        ]}
+        value={method}
+        onChange={(nextMethod) => onMethodChange(text(nextMethod) as PairingArtifactKind)}
+      />
       {method === 'pairing_code' && (
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-[var(--text-primary)]" htmlFor="managed-connection-phone">Account phone number</label>
-          <Input
-            id="managed-connection-phone"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            className="h-11 rounded-[2px] text-sm"
-            disabled={disabled}
-            maxLength={24}
-            placeholder="+8801712345678"
-            value={phone}
-            onChange={(event) => onPhoneChange(event.target.value)}
-          />
-          <p className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">Include the country code. Spaces and punctuation are accepted.</p>
-        </div>
+        <AdminFormControl
+          disabled={disabled}
+          field={managedConnectionFields.phone}
+          value={phone}
+          onChange={(nextPhone) => onPhoneChange(text(nextPhone))}
+        />
       )}
       <p className="text-xs leading-5 text-[var(--text-secondary)]">
         Follow the linking steps in {provider.name}. Keep the account device online while linking.
@@ -380,21 +374,6 @@ function ProviderUnavailable({ provider, packagesHref }: { provider: ManagedChan
   );
 }
 
-function PairingMethodChoice({ label, value, method, disabled, onChange }: {
-  label: string;
-  value: PairingArtifactKind;
-  method: PairingArtifactKind;
-  disabled: boolean;
-  onChange: (method: PairingArtifactKind) => void;
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[2px] border border-[var(--border)] px-3 text-sm has-[:checked]:border-[var(--accent)] has-[:checked]:bg-[var(--surface-2)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
-      <input type="radio" name="managed-connection-artifact-kind" value={value} checked={method === value} disabled={disabled} onChange={() => onChange(value)} />
-      {label}
-    </label>
-  );
-}
-
 function PairingProgress({ title, description }: { title: string; description: string }) {
   return (
     <div className="border border-[var(--border)] bg-[var(--surface-2)] p-4" role="status">
@@ -402,6 +381,10 @@ function PairingProgress({ title, description }: { title: string; description: s
       <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{description}</p>
     </div>
   );
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 function QrPairing({ providerName, qr, expiresAt }: { providerName: string; qr: string; expiresAt?: string }) {

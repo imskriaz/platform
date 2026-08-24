@@ -19,6 +19,7 @@ import {
   useUpdatePlatformSite,
 } from '@alumnicommons/api-client';
 import {
+  AdminFormControl,
   Button,
   Dialog,
   DialogBody,
@@ -45,11 +46,12 @@ import {
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 import { adminSiteTarget } from './adminToolbarModel';
-import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
+import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
 import {
   initialSiteConfiguration,
   SiteConfigurationFields,
 } from './SiteConfigurationFields';
+import { networkConfigurationFields } from './settingsFieldDefinitions';
 
 const initialNetworkInput: CreateNetworkInput = {
   name: '',
@@ -88,6 +90,10 @@ function networkUpdateErrorMessage(error: unknown): string {
     return 'Choose an active Network outside this Network’s descendant branch.';
   }
   return 'We could not update this Network. Check the details and try again.';
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
 function primarySiteAddress(value?: string): { domain: string; path: string } {
@@ -138,6 +144,8 @@ export function PlatformNetworksWorkspace() {
   const [bulkAction, setBulkAction] = useState('');
   const [selectedNetworkIds, setSelectedNetworkIds] = useState<string[]>([]);
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
+  const createLanguages = usePrimaryLanguageOptions(networkInput.default_locale);
+  const editLanguages = usePrimaryLanguageOptions(editInput?.default_locale ?? 'en');
   const [notice, setNotice] = useState('');
   const dialogTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -404,76 +412,50 @@ export function PlatformNetworksWorkspace() {
                 Configure the Network and its required root Site. Both are created together.
               </DialogDescription>
             </DialogHeader>
-            <DialogBody className="grid gap-4 sm:grid-cols-2">
-              <h3 className="text-sm font-semibold text-[var(--text-primary)] sm:col-span-2">
+            <DialogBody className="grid grid-cols-12 gap-3.5">
+              <h3 className="col-span-12 text-sm font-semibold text-[var(--text-primary)]">
                 Network configuration
               </h3>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Network name
-                <Input
-                  autoFocus
-                  className="h-11 sm:h-10"
-                  disabled={createNetwork.isPending}
-                  maxLength={160}
-                  required
-                  value={networkInput.name}
-                  onChange={(event) =>
-                    setNetworkInput((current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Network phone number
-                <Input
-                  autoComplete="tel"
-                  className="h-11 sm:h-10"
-                  disabled={createNetwork.isPending}
-                  inputMode="tel"
-                  maxLength={16}
-                  placeholder="+8801234567890"
-                  type="tel"
-                  value={networkInput.phone}
-                  onChange={(event) =>
-                    setNetworkInput((current) => ({
-                      ...current,
-                      phone: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Primary Language
-                <PrimaryLanguageSelect
-                  className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                  disabled={createNetwork.isPending}
-                  value={networkInput.default_locale}
-                  onChange={(default_locale) =>
-                    setNetworkInput((current) => ({
-                      ...current,
-                      default_locale,
-                      root_site: { ...current.root_site, locale: default_locale },
-                    }))
-                  }
-                />
-              </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Time Zone
-                <TimeZoneSelect
-                  className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                  disabled={createNetwork.isPending}
-                  value={networkInput.default_timezone}
-                  onChange={(default_timezone) =>
-                    setNetworkInput((current) => ({
-                      ...current,
-                      default_timezone,
-                      root_site: { ...current.root_site, timezone: default_timezone },
-                    }))
-                  }
-                />
-              </label>
+              <AdminFormControl
+                disabled={createNetwork.isPending}
+                field={networkConfigurationFields.name}
+                value={networkInput.name}
+                onChange={(name) => setNetworkInput((current) => ({ ...current, name: text(name) }))}
+              />
+              <AdminFormControl
+                disabled={createNetwork.isPending}
+                field={networkConfigurationFields.phone}
+                value={networkInput.phone}
+                onChange={(phone) => setNetworkInput((current) => ({ ...current, phone: text(phone) }))}
+              />
+              <AdminFormControl
+                disabled={createNetwork.isPending || createLanguages.loading}
+                field={networkConfigurationFields.default_locale}
+                options={createLanguages.options}
+                value={networkInput.default_locale}
+                onChange={(locale) => {
+                  const default_locale = text(locale);
+                  setNetworkInput((current) => ({
+                    ...current,
+                    default_locale,
+                    root_site: { ...current.root_site, locale: default_locale },
+                  }));
+                }}
+              />
+              <AdminFormControl
+                disabled={createNetwork.isPending}
+                field={networkConfigurationFields.default_timezone}
+                options={timeZoneOptions(networkInput.default_timezone)}
+                value={networkInput.default_timezone}
+                onChange={(timezone) => {
+                  const default_timezone = text(timezone);
+                  setNetworkInput((current) => ({
+                    ...current,
+                    default_timezone,
+                    root_site: { ...current.root_site, timezone: default_timezone },
+                  }));
+                }}
+              />
               <ParentNetworkPicker
                 disabled={createNetwork.isPending}
                 value={networkInput.parent_network_id}
@@ -481,7 +463,7 @@ export function PlatformNetworksWorkspace() {
                   setNetworkInput((current) => ({ ...current, parent_network_id }))
                 }
               />
-              <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
+              <div className="col-span-12 border-t border-[var(--border)] pt-4">
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">Root Site</h3>
                 <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
                   This active Site is the Network’s permanent root. It cannot be deleted. Its
@@ -507,7 +489,7 @@ export function PlatformNetworksWorkspace() {
               />
               {createNetwork.error && (
                 <p
-                  className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                  className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                   role="alert"
                 >
                   We could not create this Network. Check the details and try again.
@@ -574,73 +556,44 @@ export function PlatformNetworksWorkspace() {
                   Update this Network’s details and its place in the Network hierarchy.
                 </DialogDescription>
               </DialogHeader>
-              <DialogBody className="grid gap-4 sm:grid-cols-2">
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                  Network name
-                  <Input
-                    autoFocus
-                    className="h-11 sm:h-10"
-                    disabled={updateNetwork.isPending}
-                    maxLength={160}
-                    required
-                    value={editInput.name}
-                    onChange={(event) => setEditInput({ ...editInput, name: event.target.value })}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                  Network phone number
-                  <Input
-                    autoComplete="tel"
-                    className="h-11 sm:h-10"
-                    disabled={updateNetwork.isPending}
-                    inputMode="tel"
-                    maxLength={16}
-                    placeholder="+8801234567890"
-                    type="tel"
-                    value={editInput.phone}
-                    onChange={(event) => setEditInput({ ...editInput, phone: event.target.value })}
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Primary Language
-                  <PrimaryLanguageSelect
-                    className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                    disabled={updateNetwork.isPending}
-                    value={editInput.default_locale}
-                    onChange={(default_locale) =>
-                      setEditInput({ ...editInput, default_locale })
-                    }
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                  Time Zone
-                  <TimeZoneSelect
-                    className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-                    disabled={updateNetwork.isPending}
-                    value={editInput.default_timezone}
-                    onChange={(default_timezone) =>
-                      setEditInput({ ...editInput, default_timezone })
-                    }
-                  />
-                </label>
-                <label className="grid gap-1.5 text-sm font-semibold text-slate-700 sm:col-span-2">
-                  Status
-                  <select
-                    className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
-                    disabled={updateNetwork.isPending}
-                    value={editInput.status}
-                    onChange={(event) =>
-                      setEditInput({
-                        ...editInput,
-                        status: event.target.value as UpdateNetworkInput['status'],
-                      })
-                    }
-                  >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="archived">Archived</option>
-                  </select>
-                </label>
+              <DialogBody className="grid grid-cols-12 gap-3.5">
+                <AdminFormControl
+                  disabled={updateNetwork.isPending}
+                  field={networkConfigurationFields.name}
+                  value={editInput.name}
+                  onChange={(name) => setEditInput({ ...editInput, name: text(name) })}
+                />
+                <AdminFormControl
+                  disabled={updateNetwork.isPending}
+                  field={networkConfigurationFields.phone}
+                  value={editInput.phone}
+                  onChange={(phone) => setEditInput({ ...editInput, phone: text(phone) })}
+                />
+                <AdminFormControl
+                  disabled={updateNetwork.isPending || editLanguages.loading}
+                  field={networkConfigurationFields.default_locale}
+                  options={editLanguages.options}
+                  value={editInput.default_locale}
+                  onChange={(default_locale) => setEditInput({ ...editInput, default_locale: text(default_locale) })}
+                />
+                <AdminFormControl
+                  disabled={updateNetwork.isPending}
+                  field={networkConfigurationFields.default_timezone}
+                  options={timeZoneOptions(editInput.default_timezone)}
+                  value={editInput.default_timezone}
+                  onChange={(default_timezone) => setEditInput({ ...editInput, default_timezone: text(default_timezone) })}
+                />
+                <AdminFormControl
+                  disabled={updateNetwork.isPending}
+                  field={networkConfigurationFields.status}
+                  options={[
+                    { label: 'Active', value: 'active' },
+                    { label: 'Inactive', value: 'inactive' },
+                    { label: 'Archived', value: 'archived' },
+                  ]}
+                  value={editInput.status}
+                  onChange={(status) => setEditInput({ ...editInput, status: text(status) as UpdateNetworkInput['status'] })}
+                />
                 <ParentNetworkPicker
                   disabled={updateNetwork.isPending}
                   excludeNetworkId={editingNetwork.id}
@@ -652,7 +605,7 @@ export function PlatformNetworksWorkspace() {
                   }}
                 />
                 {editInput.parent_network_id !== editingNetwork.parent_network_id && (
-                  <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 sm:col-span-2">
+                  <div className="col-span-12 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
                     <p className="font-semibold">Hierarchy change</p>
                     <p className="mt-1">
                       {editingNetwork.parent_network_name ?? 'Top-level'} → {editParentName || 'Top-level'}
@@ -664,7 +617,7 @@ export function PlatformNetworksWorkspace() {
                 )}
                 {updateNetwork.error && (
                   <p
-                    className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                    className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                     role="alert"
                   >
                     {networkUpdateErrorMessage(updateNetwork.error)}
@@ -946,7 +899,7 @@ export function PlatformSitesWorkspace() {
                 Configure the Site and assign it to a Network.
               </DialogDescription>
             </DialogHeader>
-            <DialogBody className="grid gap-3.5 sm:grid-cols-2">
+            <DialogBody className="grid grid-cols-12 gap-3.5">
               <NetworkPicker
                 disabled={createSite.isPending}
                 value={siteInput.network_id}
@@ -972,7 +925,7 @@ export function PlatformSitesWorkspace() {
               />
               {createSite.error && (
                 <p
-                  className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                  className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                   role="alert"
                 >
                   We could not create this Site. Check the details and try again.
@@ -1042,7 +995,7 @@ export function PlatformSitesWorkspace() {
                   Update {editingSite.name}&apos;s Site details and URL aliases.
                 </DialogDescription>
               </DialogHeader>
-              <DialogBody className="grid gap-3.5 sm:grid-cols-2">
+              <DialogBody className="grid grid-cols-12 gap-3.5">
                 <SiteConfigurationFields
                   autoFocus
                   disabled={updateSite.isPending}
@@ -1057,7 +1010,7 @@ export function PlatformSitesWorkspace() {
                     status: status as UpdateSiteInput['status'],
                   })}
                 />
-                <div className="border-t border-[var(--border)] pt-4 sm:col-span-2">
+                <div className="col-span-12 border-t border-[var(--border)] pt-4">
                   {editingSite.primary ? (
                     <p className="text-sm leading-5 text-[var(--text-secondary)]">
                       <strong className="text-[var(--text-primary)]">Root Site protected.</strong>{' '}
@@ -1080,7 +1033,7 @@ export function PlatformSitesWorkspace() {
                 </div>
                 {updateSite.error && (
                   <p
-                    className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2"
+                    className="col-span-12 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
                     role="alert"
                   >
                     We could not update this Site. Check the details and try again.
@@ -1219,8 +1172,7 @@ function ParentNetworkPicker({
   const selectedIsMissing = value !== null && !choices.some((network) => network.id === value);
 
   return (
-    <div className="grid gap-2 text-sm font-semibold text-slate-700 sm:col-span-2">
-      <span>Parent Network</span>
+    <div className="col-span-12 grid gap-2 text-sm font-semibold text-slate-700">
       <div className="flex gap-2" role="search">
         <label className="sr-only" htmlFor={searchId}>
           Search for a parent Network
@@ -1249,34 +1201,25 @@ function ParentNetworkPicker({
           Search
         </Button>
       </div>
-      <select
-        aria-label="Parent Network"
-        className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+      <AdminFormControl
         disabled={disabled || networks.isLoading || Boolean(networks.error)}
+        field={networkConfigurationFields.parent_network_id}
+        options={[
+          { label: 'No parent (top-level)', value: '' },
+          ...(selectedIsMissing
+            ? [{ label: selectedNetworkName || 'Selected parent Network', value: value ?? '' }]
+            : []),
+          ...choices.map((network) => ({ label: network.name, value: network.id })),
+        ]}
         value={value ?? ''}
-        onChange={(event) => {
-          const nextValue = event.target.value;
+        onChange={(next) => {
+          const nextValue = text(next);
           setSelectedNetworkName(
             choices.find((network) => network.id === nextValue)?.name ?? '',
           );
           onChange(nextValue || null, choices.find((network) => network.id === nextValue)?.name ?? '');
         }}
-      >
-        <option value="">No parent (top-level)</option>
-        {selectedIsMissing && (
-          <option value={value ?? ''}>
-            {selectedNetworkName || 'Selected parent Network'}
-          </option>
-        )}
-        {choices.map((network) => (
-          <option key={network.id} value={network.id}>
-            {network.name}
-          </option>
-        ))}
-      </select>
-      <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
-        This places the Network in the hierarchy. Leave blank for a top-level Network.
-      </span>
+      />
       {networks.isLoading && (
         <span className="text-xs font-normal text-[var(--text-secondary)]" role="status">
           Loading Networks…
@@ -1322,8 +1265,7 @@ function NetworkPicker({
     value !== '' && !networks.data?.items.some((network) => network.id === value);
 
   return (
-    <div className="grid gap-2 text-sm font-semibold text-slate-700 sm:col-span-2">
-      <span>Network</span>
+    <div className="col-span-12 grid gap-2 text-sm font-semibold text-slate-700">
       <div className="flex gap-2" role="search">
         <label className="sr-only" htmlFor="site-network-search">
           Search Networks
@@ -1352,30 +1294,25 @@ function NetworkPicker({
           Search
         </Button>
       </div>
-      <select
-        aria-label="Network"
-        className="h-11 w-full min-w-0 rounded-md border border-[var(--border-strong)] bg-white px-3 text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 sm:h-10"
+      <AdminFormControl
         disabled={disabled || networks.isLoading || Boolean(networks.error)}
-        required
+        field={networkConfigurationFields.network_id}
+        options={[
+          { label: 'Select Network', value: '' },
+          ...(selectedIsMissing
+            ? [{ label: selectedName || 'Selected Network', value }]
+            : []),
+          ...(networks.data?.items.map((network) => ({ label: network.name, value: network.id })) ?? []),
+        ]}
         value={value}
-        onChange={(event) => {
+        onChange={(next) => {
           const selected = networks.data?.items.find(
-            (network) => network.id === event.target.value,
+            (network) => network.id === text(next),
           );
           setSelectedName(selected?.name ?? '');
           onChange(selected);
         }}
-      >
-        <option value="">Select Network</option>
-        {selectedIsMissing && (
-          <option value={value}>{selectedName || 'Selected Network'}</option>
-        )}
-        {networks.data?.items.map((network) => (
-          <option key={network.id} value={network.id}>
-            {network.name}
-          </option>
-        ))}
-      </select>
+      />
       {networks.isLoading && (
         <span className="text-xs font-normal text-[var(--text-secondary)]" role="status">
           Loading Networks…

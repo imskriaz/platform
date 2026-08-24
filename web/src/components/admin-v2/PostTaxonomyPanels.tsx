@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiError, type AdminTerm, useAdminTerms, useCreateAdminTerm } from '@alumnicommons/api-client';
-import { Button, Input } from '@alumnicommons/ui';
+import { Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from '@alumnicommons/ui';
 import { useMemo, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { contentSlug } from './contentModel';
@@ -42,11 +42,12 @@ export function PostCategoriesPanel({ value, onChange }: { value: string[]; onCh
 
   return (
     <div className="p-3">
-      <div className="flex border-b border-[var(--border)] text-xs" role="tablist" aria-label="Category choices">
-        <TaxonomyTab active={tab === 'all'} onClick={() => setTab('all')}>All Categories</TaxonomyTab>
-        <TaxonomyTab active={tab === 'used'} onClick={() => setTab('used')}>Most Used</TaxonomyTab>
-      </div>
-      <div className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-white p-2">
+      <Tabs value={tab} onValueChange={(next) => setTab(next as 'all' | 'used')}>
+        <TabsList aria-label="Category choices" className="text-xs" >
+          <TabsTrigger value="all">All Categories</TabsTrigger>
+          <TabsTrigger value="used">Most Used</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab} className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-white p-2">
         {terms.isLoading && <p className="py-2 text-xs text-[var(--text-secondary)]">Loading categories…</p>}
         {visible.map(({ term, depth }) => (
           <label key={term.id} className="flex min-h-7 items-center gap-2 text-[13px]" style={{ paddingLeft: `${depth * 14}px` }}>
@@ -55,7 +56,8 @@ export function PostCategoriesPanel({ value, onChange }: { value: string[]; onCh
           </label>
         ))}
         {!terms.isLoading && visible.length === 0 && <p className="py-2 text-xs text-[var(--text-secondary)]">No categories yet.</p>}
-      </div>
+        </TabsContent>
+      </Tabs>
       <button type="button" className="mt-2 text-xs text-[var(--teal-700)] underline" onClick={() => setAdding((current) => !current)}>+ Add Category</button>
       {adding && (
         <div className="mt-2 space-y-2 border-l-2 border-[var(--teal-600)] pl-2">
@@ -134,10 +136,6 @@ export function PostTagsPanel({ value, onChange }: { value: string[]; onChange: 
       <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/tags">Manage Tags</Link>
     </div>
   );
-}
-
-function TaxonomyTab({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
-  return <button type="button" role="tab" aria-selected={active} className={active ? '-mb-px border border-b-white border-[var(--border)] bg-white px-2 py-1.5 font-semibold text-[var(--text-primary)]' : 'px-2 py-1.5 text-[var(--teal-700)]'} onClick={onClick}>{children}</button>;
 }
 
 function categoryOrder(terms: AdminTerm[]) {

@@ -11,6 +11,7 @@ test('uses active language packages and the complete runtime timezone catalog', 
   assert.match(source, /language\.name/);
   assert.match(source, /language\.locale/);
   assert.match(source, /Intl\.supportedValuesOf\('timeZone'\)/);
-  assert.match(source, /<option value="UTC">UTC<\/option>/);
-  assert.match(source, /<optgroup key=\{group\.name\} label=\{group\.name\}>/);
+  assert.match(source, /timeZoneOptions/);
+  assert.match(source, /<AdminFormControl/);
+  assert.match(source, /siteConfigurationFields\.timezone/);
 });

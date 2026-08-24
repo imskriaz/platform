@@ -23,20 +23,15 @@ test('derives the Site form from the generated configuration type', async () => 
 
 test('orders the compact identity fields and leaves presentation to themes', async () => {
   const source = await readFile(fieldsURL, 'utf8');
-  const fieldSource = (label: string) => {
-    const labelIndex = source.indexOf(`label="${label}"`);
-    return source.slice(source.lastIndexOf('<SiteField', labelIndex), source.indexOf('/>', labelIndex));
-  };
-
-  const siteName = source.indexOf('label="Site name"');
-  const tagline = source.indexOf('label="Tagline"');
-  const email = source.indexOf('label="Administration email"');
-  const phone = source.indexOf('label="Site phone number"');
-  const language = source.indexOf('Primary Language');
-  const timezone = source.indexOf('Time Zone');
+  const siteName = source.indexOf('siteConfigurationFields.name');
+  const tagline = source.indexOf('siteConfigurationFields.tagline');
+  const email = source.indexOf('siteConfigurationFields.administration_email');
+  const phone = source.indexOf('siteConfigurationFields.phone');
+  const language = source.indexOf('siteConfigurationFields.locale');
+  const timezone = source.indexOf('siteConfigurationFields.timezone');
   const aliases = source.indexOf('<SiteURLAliasesEditor');
-  const status = source.indexOf('<SiteStatusSelect');
-  const dateFormat = source.indexOf('label="Date format"');
+  const status = source.indexOf('siteConfigurationFields.status');
+  const dateFormat = source.indexOf('siteConfigurationFields.date_format');
 
   assert.ok(siteName < tagline);
   assert.ok(tagline < email);
@@ -46,12 +41,8 @@ test('orders the compact identity fields and leaves presentation to themes', asy
   assert.ok(timezone < aliases);
   assert.ok(aliases < status);
   assert.ok(status < dateFormat);
-  assert.match(fieldSource('Site name'), /fullWidth/);
-  assert.match(fieldSource('Tagline'), /fullWidth/);
-  assert.doesNotMatch(fieldSource('Administration email'), /fullWidth/);
-  assert.doesNotMatch(fieldSource('Site phone number'), /fullWidth/);
-  assert.match(source, /<PrimaryLanguageSelect/);
-  assert.match(source, /<TimeZoneSelect/);
+  assert.match(source, /<AdminFormControl/);
+  assert.match(source, /siteConfigurationFields/);
   assert.doesNotMatch(source, /label="Site experience"/);
   assert.doesNotMatch(source, /surface:/);
   assert.doesNotMatch(source, /access_mode|Site access/i);
@@ -59,17 +50,10 @@ test('orders the compact identity fields and leaves presentation to themes', asy
 
 test('uses one unified half-width Site status control', async () => {
   const source = await readFile(fieldsURL, 'utf8');
-  const statusControl = source.slice(
-    source.indexOf('function SiteStatusSelect'),
-    source.indexOf('function SiteField'),
-  );
-
-  assert.match(source, /<option value="public">Public<\/option>/);
-  assert.match(source, /<option value="private">Private<\/option>/);
-  assert.match(source, /<option disabled=\{rootSite\} value="inactive">Inactive<\/option>/);
-  assert.match(source, /<option disabled=\{rootSite\} value="archived">Archived<\/option>/);
+  assert.match(source, /publicStatusOptions/);
+  assert.match(source, /siteStatusOptions/);
+  assert.match(source, /<AdminFormControl/);
   assert.match(source, /permanent root Site must remain public or private/);
-  assert.doesNotMatch(statusControl, /sm:col-span-2/);
 });
 
 test('can hide the canonical URL without changing the configuration value', async () => {
@@ -77,7 +61,7 @@ test('can hide the canonical URL without changing the configuration value', asyn
 
   assert.match(source, /showCanonicalURL = true/);
   assert.match(source, /\{showCanonicalURL && \(/);
-  assert.match(source, /label="Canonical Site URL"/);
+  assert.match(source, /siteConfigurationFields\.url/);
 });
 
 test('bounds URL aliases to the API limit', async () => {

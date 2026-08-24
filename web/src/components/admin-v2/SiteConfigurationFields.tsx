@@ -1,11 +1,12 @@
 'use client';
 
 import { type SiteConfigurationInput } from '@alumnicommons/api-client';
-import { Input } from '@alumnicommons/ui';
+import { AdminFormControl } from '@alumnicommons/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
-import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
+import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
 import { SiteURLAliasesEditor } from './SiteURLAliasesEditor';
+import { siteConfigurationFields } from './settingsFieldDefinitions';
 
 export const initialSiteConfiguration: SiteConfigurationInput = {
   name: '',
@@ -21,8 +22,18 @@ export const initialSiteConfiguration: SiteConfigurationInput = {
   icon_asset_id: null,
 };
 
+const publicStatusOptions = [
+  { label: 'Public', value: 'public' },
+  { label: 'Private', value: 'private' },
+] as const;
+
+const siteStatusOptions = [
+  ...publicStatusOptions,
+  { label: 'Inactive', value: 'inactive' },
+  { label: 'Archived', value: 'archived' },
+] as const;
+
 export function SiteConfigurationFields({
-  autoFocus = false,
   disabled = false,
   showCanonicalURL = true,
   iconURL,
@@ -42,74 +53,54 @@ export function SiteConfigurationFields({
   onChange: (value: SiteConfigurationInput) => void;
   onStatusChange?: (status: string) => void;
 }) {
+  const languages = usePrimaryLanguageOptions(value.locale);
+
   return (
     <>
-      <SiteField
-        autoFocus={autoFocus}
+      <AdminFormControl
         disabled={disabled}
-        fullWidth
-        label="Site name"
-        maxLength={160}
+        field={siteConfigurationFields.name}
         value={value.name}
-        onChange={(name) => onChange({ ...value, name })}
+        onChange={(name) => onChange({ ...value, name: text(name) })}
       />
-      <SiteField
+      <AdminFormControl
         disabled={disabled}
-        fullWidth
-        label="Tagline"
-        maxLength={240}
-        required={false}
+        field={siteConfigurationFields.tagline}
         value={value.tagline}
-        onChange={(tagline) => onChange({ ...value, tagline })}
+        onChange={(tagline) => onChange({ ...value, tagline: text(tagline) })}
       />
-      <SiteField
+      <AdminFormControl
         disabled={disabled}
-        email
-        label="Administration email"
-        maxLength={320}
-        required={false}
+        field={siteConfigurationFields.administration_email}
         value={value.administration_email}
-        onChange={(administration_email) => onChange({ ...value, administration_email })}
+        onChange={(administration_email) => onChange({ ...value, administration_email: text(administration_email) })}
       />
-      <SiteField
+      <AdminFormControl
         disabled={disabled}
-        label="Site phone number"
-        maxLength={16}
-        placeholder="+8801234567890"
-        phone
-        required={false}
+        field={siteConfigurationFields.phone}
         value={value.phone}
-        onChange={(phone) => onChange({ ...value, phone })}
+        onChange={(phone) => onChange({ ...value, phone: text(phone) })}
       />
-      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-        Primary Language
-        <PrimaryLanguageSelect
-          className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-          disabled={disabled}
-          value={value.locale}
-          onChange={(locale) => onChange({ ...value, locale })}
-        />
-      </label>
-      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-        Time Zone
-        <TimeZoneSelect
-          className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-          disabled={disabled}
-          value={value.timezone}
-          onChange={(timezone) => onChange({ ...value, timezone })}
-        />
-      </label>
+      <AdminFormControl
+        disabled={disabled || languages.loading}
+        field={siteConfigurationFields.locale}
+        options={languages.options}
+        value={value.locale}
+        onChange={(locale) => onChange({ ...value, locale: text(locale) })}
+      />
+      <AdminFormControl
+        disabled={disabled}
+        field={siteConfigurationFields.timezone}
+        options={timeZoneOptions(value.timezone)}
+        value={value.timezone}
+        onChange={(timezone) => onChange({ ...value, timezone: text(timezone) })}
+      />
       {showCanonicalURL && (
-        <SiteField
+        <AdminFormControl
           disabled={disabled}
-          fullWidth
-          help="Use the full canonical address, including an optional port and path prefix."
-          label="Canonical Site URL"
-          maxLength={2300}
-          placeholder="https://alumni.example.org/community"
-          url
+          field={siteConfigurationFields.url}
           value={value.url}
-          onChange={(url) => onChange({ ...value, url })}
+          onChange={(url) => onChange({ ...value, url: text(url) })}
         />
       )}
       <SiteURLAliasesEditor
@@ -118,21 +109,21 @@ export function SiteConfigurationFields({
         onChange={(url_aliases) => onChange({ ...value, url_aliases })}
       />
       {status !== undefined && onStatusChange && (
-        <SiteStatusSelect
+        <AdminFormControl
           disabled={disabled}
-          rootSite={rootSite}
+          field={rootSite ? rootStatusField() : siteConfigurationFields.status}
+          options={rootSite ? publicStatusOptions : siteStatusOptions}
           value={status}
-          onChange={onStatusChange}
+          onChange={(nextStatus) => onStatusChange(text(nextStatus))}
         />
       )}
-      <SiteField
+      <AdminFormControl
         disabled={disabled}
-        label="Date format"
-        maxLength={40}
+        field={siteConfigurationFields.date_format}
         value={value.date_format}
-        onChange={(date_format) => onChange({ ...value, date_format })}
+        onChange={(date_format) => onChange({ ...value, date_format: text(date_format) })}
       />
-      <div className="grid gap-1.5 text-sm text-slate-700 sm:col-span-2">
+      <div className="col-span-12 grid gap-1.5 text-sm text-slate-700">
         <span className="font-semibold">Site Icon</span>
         <div className="flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
           <span className="grid size-12 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-white">
@@ -153,86 +144,16 @@ export function SiteConfigurationFields({
   );
 }
 
-function SiteStatusSelect({
-  disabled,
-  rootSite,
-  value,
-  onChange,
-}: {
-  disabled: boolean;
-  rootSite: boolean;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-      Status
-      <select
-        className="h-11 border border-[var(--border-strong)] bg-white px-3 text-sm sm:h-10"
-        disabled={disabled}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="public">Public</option>
-        <option value="private">Private</option>
-        <option disabled={rootSite} value="inactive">Inactive</option>
-        <option disabled={rootSite} value="archived">Archived</option>
-      </select>
-      {rootSite && (
-        <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
-          The permanent root Site must remain public or private.
-        </span>
-      )}
-    </label>
-  );
+function rootStatusField() {
+  return {
+    ...siteConfigurationFields.status,
+    general: {
+      ...siteConfigurationFields.status.general,
+      description: 'The permanent root Site must remain public or private.',
+    },
+  };
 }
 
-function SiteField({
-  autoFocus = false,
-  disabled,
-  email = false,
-  fullWidth = false,
-  help,
-  label,
-  maxLength,
-  placeholder,
-  phone = false,
-  required = true,
-  url = false,
-  value,
-  onChange,
-}: {
-  autoFocus?: boolean;
-  disabled: boolean;
-  email?: boolean;
-  fullWidth?: boolean;
-  help?: string;
-  label: string;
-  maxLength: number;
-  placeholder?: string;
-  phone?: boolean;
-  required?: boolean;
-  url?: boolean;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className={`grid gap-1.5 text-sm font-semibold text-slate-700${fullWidth ? ' sm:col-span-2' : ''}`}>
-      {label}
-      <Input
-        autoFocus={autoFocus}
-        autoComplete={email ? 'email' : phone ? 'tel' : url ? 'url' : undefined}
-        className="h-11 sm:h-10"
-        disabled={disabled}
-        inputMode={email ? 'email' : phone ? 'tel' : url ? 'url' : undefined}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        required={required}
-        type={email ? 'email' : phone ? 'tel' : 'text'}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {help && <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{help}</span>}
-    </label>
-  );
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

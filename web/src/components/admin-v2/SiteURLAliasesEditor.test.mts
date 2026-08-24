@@ -12,6 +12,6 @@ test('supports adding, editing, and removing multiple full URL aliases', async (
   assert.match(source, /Remove URL alias/);
   assert.match(source, /onChange\(\[\.\.\.aliases, ''\]\)/);
   assert.match(source, /aliases\.filter/);
-  assert.match(source, /inputMode="url"/);
-  assert.match(source, /maxLength=\{2300\}/);
+  assert.match(source, /<AdminFormControl/);
+  assert.match(source, /urlAliasField/);
 });

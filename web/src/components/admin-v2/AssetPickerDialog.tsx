@@ -18,13 +18,17 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@alumnicommons/ui';
 import Uppy, { type UppyFile } from '@uppy/core';
 import ImageEditor from '@uppy/image-editor';
 import Dashboard from '@uppy/react/dashboard';
 import { Check, ChevronLeft, ChevronRight, ImageIcon, Search } from 'lucide-react';
 import Image from 'next/image';
-import { useEffect, useId, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useId, useMemo, useState, type ComponentType } from 'react';
 import {
   ASSET_PICKER_TABS,
   DEFAULT_ASSET_PICKER_RESTRICTIONS,
@@ -78,8 +82,6 @@ export function AssetPickerDialog({
   const [selected, setSelected] = useState<AdminAsset>();
   const [uploaded, setUploaded] = useState<AdminAsset>();
   const [pending, setPending] = useState(false);
-  const tabID = useId();
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,19 +92,6 @@ export function AssetPickerDialog({
   }, [open]);
 
   const chosen = tab === 'upload' ? uploaded : selected;
-
-  function selectTab(nextTab: AssetPickerTab) {
-    if (pending) return;
-    setTab(nextTab);
-  }
-
-  function moveTabFocus(currentIndex: number, direction: -1 | 1) {
-    const nextIndex = (currentIndex + direction + ASSET_PICKER_TABS.length) % ASSET_PICKER_TABS.length;
-    const nextTab = ASSET_PICKER_TABS[nextIndex];
-    if (!nextTab) return;
-    selectTab(nextTab.id);
-    tabRefs.current[nextIndex]?.focus();
-  }
 
   function close() {
     if (pending) return;
@@ -119,50 +108,17 @@ export function AssetPickerDialog({
           triggerRef?.current?.focus();
         }}
       >
-        <DialogHeader className="pb-0">
-          <DialogTitle className="text-lg">{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-          <div className="-mx-5 mt-3 flex border-t border-slate-200" role="tablist" aria-label="Choose image source">
-            {ASSET_PICKER_TABS.map((item, index) => (
-              <button
-                key={item.id}
-                ref={(element) => { tabRefs.current[index] = element; }}
-                id={`${tabID}-${item.id}-tab`}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                aria-controls={`${tabID}-${item.id}-panel`}
-                tabIndex={tab === item.id ? 0 : -1}
-                className={`min-h-11 border-b-2 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)] ${
-                  tab === item.id
-                    ? 'border-[var(--teal-600)] text-[var(--teal-700)]'
-                    : 'border-transparent text-slate-600 hover:text-slate-950'
-                }`}
-                disabled={pending}
-                onClick={() => selectTab(item.id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'ArrowLeft') {
-                    event.preventDefault();
-                    moveTabFocus(index, -1);
-                  }
-                  if (event.key === 'ArrowRight') {
-                    event.preventDefault();
-                    moveTabFocus(index, 1);
-                  }
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </DialogHeader>
+        <Tabs className="contents" value={tab} onValueChange={(next) => !pending && setTab(next as AssetPickerTab)}>
+          <DialogHeader className="pb-0">
+            <DialogTitle className="text-lg">{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+            <TabsList aria-label="Choose image source" className="-mx-5 mt-3 border-t border-slate-200 bg-white">
+              {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{item.label}</TabsTrigger>)}
+            </TabsList>
+          </DialogHeader>
 
-        <DialogBody
-          id={`${tabID}-${tab}-panel`}
-          role="tabpanel"
-          aria-labelledby={`${tabID}-${tab}-tab`}
-          className="p-0"
-        >
+          <TabsContent value={tab}>
+            <DialogBody className="p-0">
           {tab === 'upload' ? (
             <AssetImageUpload
               crop={crop}
@@ -176,7 +132,9 @@ export function AssetPickerDialog({
               onSelect={setSelected}
             />
           )}
-        </DialogBody>
+            </DialogBody>
+          </TabsContent>
+        </Tabs>
 
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <p className="min-w-0 truncate text-xs text-slate-600" aria-live="polite">

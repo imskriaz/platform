@@ -18,6 +18,10 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
@@ -75,22 +79,21 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
       <MutationNotice error={update.error} success={update.isSuccess} dirty={dirty} />
       {publishing && !publishReady && <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Add at least one field before publishing this form.</p>}
 
-      <div className="mb-2 flex border-b border-[var(--border-strong)]" role="tablist" aria-label="Form editor">
-        {(['build', 'settings'] as const).map((item, index, all) => <button key={item} id={`form-editor-tab-${item}`} type="button" role="tab" aria-selected={section === item} aria-controls={`form-editor-panel-${item}`} tabIndex={section === item ? 0 : -1} className={`min-h-11 border-x border-t px-4 text-[13px] font-semibold sm:min-h-9 ${section === item ? 'border-[var(--border-strong)] bg-white text-[var(--teal-700)]' : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--teal-700)]'}`} onClick={() => setSection(item)} onKeyDown={(event) => { if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return; event.preventDefault(); const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length; const next = all[nextIndex]; setSection(next); document.getElementById(`form-editor-tab-${next}`)?.focus(); }}>{item === 'build' ? 'Build' : 'Settings'}</button>)}
-      </div>
-
-      {section === 'build' ? (
-        <div id="form-editor-panel-build" role="tabpanel" aria-labelledby="form-editor-tab-build" tabIndex={0} className="max-w-full overflow-x-auto">
+      <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
+        <TabsList aria-label="Form editor">
+          <TabsTrigger value="build">Build</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
+        </TabsList>
+        <TabsContent value="build" className="max-w-full overflow-x-auto">
           <FieldSchemaBuilder
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
             schemaLabel="Form"
             onChange={(schema) => { update.reset(); setDraft((current) => current ? { ...current, schema: schema as FormDefinition['schema'] } : current); }}
           />
-        </div>
-      ) : (
-        <div id="form-editor-panel-settings" role="tabpanel" aria-labelledby="form-editor-tab-settings" tabIndex={0}><FormSettings draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></div>
-      )}
+        </TabsContent>
+        <TabsContent value="settings"><FormSettings draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
+      </Tabs>
 
       <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} onOpenChange={setReviewOpen} onConfirm={save} />
     </main>

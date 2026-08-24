@@ -16,7 +16,7 @@ import {
   useUpdatePlatformUser,
   useUpdatePlatformUserMembership,
 } from '@alumnicommons/api-client';
-import { Button, ErrorState, Tabs, TabsList, TabsTrigger } from '@alumnicommons/ui';
+import { AdminFormControl, Button, ErrorState, Tabs, TabsList, TabsTrigger, type FormOption } from '@alumnicommons/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminEditor, type AdminEditorPanelSpec } from './AdminEditor';
@@ -26,6 +26,7 @@ import {
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 import { assignableRoles, type AssignableRole } from './userRoleBulkModel';
+import { userEditorFields } from './settingsFieldDefinitions';
 
 type Area = 'platform' | 'network' | 'site';
 type Notice = { message: string; tone: 'success' | 'error' };
@@ -89,9 +90,7 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
             <p className="p-3 text-sm text-[var(--text-secondary)]">This user has no Network memberships.</p>
           ) : tab === 'networks' ? (
             <div className="space-y-3 p-3">
-              <LabeledSelect label="Network" value={selectedNetwork} onChange={(networkId) => selectPlatformNetwork(networkId, user.memberships, setSelectedNetwork, setSelectedSite)}>
-                {user.memberships.map((item) => <option key={item.network_id} value={item.network_id}>{item.network_name}</option>)}
-              </LabeledSelect>
+              <AdminFormControl field={userEditorFields.network} options={user.memberships.map((item) => ({ label: item.network_name, value: item.network_id }))} value={selectedNetwork} onChange={(networkId) => selectPlatformNetwork(text(networkId), user.memberships, setSelectedNetwork, setSelectedSite)} />
               {networkRoleQuery.isLoading ? (
                 <p className="text-sm text-[var(--text-secondary)]" role="status">Loading Network roles…</p>
               ) : networkRoleQuery.error ? (
@@ -124,15 +123,11 @@ function PlatformUserEditorReady({ user }: { user: PlatformUser }) {
             </div>
           ) : (
             <div className="p-3">
-              <LabeledSelect label="Network" value={selectedNetwork} onChange={(networkId) => selectPlatformNetwork(networkId, user.memberships, setSelectedNetwork, setSelectedSite)}>
-                {user.memberships.map((item) => <option key={item.network_id} value={item.network_id}>{item.network_name}</option>)}
-              </LabeledSelect>
+              <AdminFormControl field={userEditorFields.network} options={user.memberships.map((item) => ({ label: item.network_name, value: item.network_id }))} value={selectedNetwork} onChange={(networkId) => selectPlatformNetwork(text(networkId), user.memberships, setSelectedNetwork, setSelectedSite)} />
               {membership && (
                 <>
                 <div className="mt-3">
-                  <LabeledSelect label="Site" value={selectedSite} onChange={setSelectedSite}>
-                    {membership.sites.map((item) => <option key={item.site_id} value={item.site_id}>{item.site_name}</option>)}
-                  </LabeledSelect>
+                  <AdminFormControl field={userEditorFields.site} options={membership.sites.map((item) => ({ label: item.site_name, value: item.site_id }))} value={selectedSite} onChange={(siteId) => setSelectedSite(text(siteId))} />
                 </div>
                 {siteRoleQuery.isLoading ? (
                   <p className="mt-3 text-sm text-[var(--text-secondary)]" role="status">Loading Site roles…</p>
@@ -216,19 +211,19 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
           {area === 'network' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Fact label="Member ID" value={user.member_slug} mono />
-              <LabeledSelect
-                label="Network role"
+              <AdminFormControl
+                field={userEditorFields.role}
+                options={roleOptions(roles, user.role)}
                 value={user.role}
                 disabled={!user.role_editable || user.status !== 'active' || assignNetworkRole.isPending}
-                onChange={async (role_key) => {
+                onChange={async (roleValue) => {
+                  const role_key = text(roleValue);
                   try {
                     await assignNetworkRole.mutateAsync({ scope_type: 'network', user_ids: [user.id], role_key });
                     setNotice(successNotice('Network role updated.'));
                   } catch (error) { setNotice(errorNotice(error)); }
                 }}
-              >
-                <RoleOptions roles={roles} current={user.role} />
-              </LabeledSelect>
+              />
             </div>
           )}
           <SiteAccessTable
@@ -252,9 +247,7 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
       content: (
         <div className="space-y-3 p-3">
           {area === 'network' ? <>
-            <LabeledSelect label="Status" value={status} disabled={!user.role_editable} onChange={(value) => setStatus(value as typeof status)}>
-              <StatusOptions />
-            </LabeledSelect>
+            <AdminFormControl field={userEditorFields.membership_status} options={statusOptions} value={status} disabled={!user.role_editable} onChange={(value) => setStatus(text(value) as typeof status)} />
             <ConfirmRegenerateButton
               disabled={!user.role_editable || regenerateSlug.isPending}
               onConfirm={async () => {
@@ -309,12 +302,12 @@ type IdentityFormValue = { display_name: string; email: string; phone: string | 
 function IdentityForm({ value, onChange }: { value: IdentityFormValue; onChange: (next: IdentityFormValue) => void }) {
   return (
     <div className="grid gap-4 p-3 sm:grid-cols-2">
-      <TextField label="Display name" value={value.display_name} onChange={(display_name) => onChange({ ...value, display_name })} />
-      <TextField label="Email" type="email" value={value.email} onChange={(email) => onChange({ ...value, email })} />
-      <TextField label="Phone" value={value.phone ?? ''} placeholder="+880…" onChange={(phone) => onChange({ ...value, phone: phone || null })} />
-      <LabeledSelect label="Account status" value={value.status} onChange={(status) => onChange({ ...value, status: status as IdentityFormValue['status'] })}><StatusOptions /></LabeledSelect>
-      <TextField label="Locale" value={value.locale} onChange={(locale) => onChange({ ...value, locale })} />
-      <TextField label="Timezone" value={value.timezone} onChange={(timezone) => onChange({ ...value, timezone })} />
+      <AdminFormControl field={userEditorFields.display_name} value={value.display_name} onChange={(display_name) => onChange({ ...value, display_name: text(display_name) })} />
+      <AdminFormControl field={userEditorFields.email} value={value.email} onChange={(email) => onChange({ ...value, email: text(email) })} />
+      <AdminFormControl field={userEditorFields.phone} value={value.phone ?? ''} onChange={(phone) => onChange({ ...value, phone: text(phone) || null })} />
+      <AdminFormControl field={userEditorFields.status} options={statusOptions} value={value.status} onChange={(status) => onChange({ ...value, status: text(status) as IdentityFormValue['status'] })} />
+      <AdminFormControl field={userEditorFields.locale} value={value.locale} onChange={(locale) => onChange({ ...value, locale: text(locale) })} />
+      <AdminFormControl field={userEditorFields.timezone} value={value.timezone} onChange={(timezone) => onChange({ ...value, timezone: text(timezone) })} />
     </div>
   );
 }
@@ -323,8 +316,8 @@ function MembershipRow({ membership, roles, busy, onStatus, onRole, onRegenerate
   return (
     <section className="grid gap-3 p-3 lg:grid-cols-[minmax(12rem,1fr)_12rem_12rem_auto] lg:items-end">
       <div><h3 className="font-semibold">{membership.network_name}</h3><p className="font-mono text-xs text-[var(--text-secondary)]">{membership.member_slug}</p></div>
-      <LabeledSelect label="Role" value={membership.role} disabled={!membership.role_editable || membership.status !== 'active' || busy} onChange={(value) => void onRole(value)}><RoleOptions roles={roles} current={membership.role} /></LabeledSelect>
-      <LabeledSelect label="Status" value={membership.status} disabled={!membership.role_editable || busy} onChange={(value) => void onStatus(value)}><StatusOptions /></LabeledSelect>
+      <AdminFormControl field={userEditorFields.role} options={roleOptions(roles, membership.role)} value={membership.role} disabled={!membership.role_editable || membership.status !== 'active' || busy} onChange={(value) => void onRole(text(value))} />
+      <AdminFormControl field={userEditorFields.membership_status} options={statusOptions} value={membership.status} disabled={!membership.role_editable || busy} onChange={(value) => void onStatus(text(value))} />
       <ConfirmRegenerateButton disabled={!membership.role_editable || busy} compact onConfirm={onRegenerate} />
     </section>
   );
@@ -348,7 +341,7 @@ function SiteAccessTable({
     { key: 'address', header: 'Address', className: 'px-3 py-2', render: (site) => <a href={site.site_url} className="text-[var(--teal-700)] hover:underline">{site.site_url}</a> },
     {
       key: 'role', header: 'Role', className: 'px-3 py-2',
-      render: (site) => <><select aria-label={`${site.site_name} role`} className="h-9 w-full border border-[var(--border-strong)] bg-white px-2" value={site.role ?? networkRole} disabled={!editable || busy} onChange={(event) => void onRole(site.site_id, event.target.value)}><RoleOptions roles={roles} current={site.role ?? networkRole} /></select>{site.role === null && <span className="text-xs text-[var(--text-secondary)]">Inherited from Network</span>}</>,
+      render: (site) => <><AdminFormControl field={userEditorFields.role} options={roleOptions(roles, site.role ?? networkRole)} value={site.role ?? networkRole} disabled={!editable || busy} onChange={(value) => void onRole(site.site_id, text(value))} />{site.role === null && <span className="text-xs text-[var(--text-secondary)]">Inherited from Network</span>}</>,
     },
   ];
   return (
@@ -382,36 +375,18 @@ function TabBar({ value, onChange }: { value: 'networks' | 'sites'; onChange: (v
   );
 }
 
-function RoleOptions({ roles, current }: { roles: AssignableRole[]; current: string }) {
+function roleOptions(roles: AssignableRole[], current: string): FormOption[] {
   const options = roles.some((role) => role.key === current)
     ? roles
     : [{ key: current, name: displayRole(current) }, ...roles];
-  return <>{options.map((role) => <option key={role.key} value={role.key}>{role.name}</option>)}</>;
+  return options.map((role) => ({ label: role.name, value: role.key }));
 }
 
-function StatusOptions() {
-  return <><option value="active">Active</option><option value="inactive">Inactive</option><option value="blocked">Blocked</option></>;
-}
-
-function LabeledSelect({ label, value, disabled, onChange, children }: { label: string; value: string; disabled?: boolean; onChange: (value: string) => void; children: React.ReactNode }) {
-  return (
-    <label className="block text-xs font-medium text-[var(--text-secondary)]">
-      {label}
-      <select className="mt-1 h-10 w-full border border-[var(--border-strong)] bg-white px-2 text-sm disabled:bg-slate-100" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-        {children}
-      </select>
-    </label>
-  );
-}
-
-function TextField({ label, value, type = 'text', placeholder, onChange }: { label: string; value: string; type?: string; placeholder?: string; onChange: (value: string) => void }) {
-  return (
-    <label className="block text-xs font-medium text-[var(--text-secondary)]">
-      {label}
-      <input className="mt-1 h-10 w-full border border-[var(--border-strong)] px-2 text-sm" value={value} type={type} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
-    </label>
-  );
-}
+const statusOptions: FormOption[] = [
+  { label: 'Active', value: 'active' },
+  { label: 'Inactive', value: 'inactive' },
+  { label: 'Blocked', value: 'blocked' },
+];
 
 function ConfirmRegenerateButton({ disabled, compact = false, onConfirm }: { disabled: boolean; compact?: boolean; onConfirm: () => Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
@@ -453,6 +428,7 @@ function errorNotice(error: unknown): Notice {
   void error;
   return { message: 'The update could not be completed. Review the current values and try again.', tone: 'error' };
 }
+function text(value: unknown): string { return typeof value === 'string' ? value : ''; }
 function selectPlatformNetwork(
   networkId: string,
   memberships: PlatformUserMembership[],

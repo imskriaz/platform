@@ -7,9 +7,9 @@ import {
   useUpdateSiteSettings,
 } from '@alumnicommons/api-client';
 import {
+  AdminFormControl,
   Button,
   ErrorState,
-  Input,
 } from '@alumnicommons/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
@@ -17,18 +17,11 @@ import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { AssetPickerDialog } from './AssetPickerDialog';
-import { PrimaryLanguageSelect, TimeZoneSelect } from './SiteRegionalSelects';
+import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
-
-const dateFormats = [
-  { value: 'F j, Y', example: 'August 12, 2026' },
-  { value: 'Y-m-d', example: '2026-08-12' },
-  { value: 'm/d/Y', example: '08/12/2026' },
-  { value: 'd/m/Y', example: '12/08/2026' },
-  { value: 'd.m.Y', example: '12.08.2026' },
-];
 
 export function SiteSettingsWorkspace() {
   const settings = useSiteSettings({ retry: false });
@@ -36,6 +29,7 @@ export function SiteSettingsWorkspace() {
   const [draft, setDraft] = useState<DraftSettings>();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const iconButtonRef = useRef<HTMLButtonElement>(null);
+  const languages = usePrimaryLanguageOptions(draft?.primary_locale ?? 'en');
 
   useEffect(() => {
     if (settings.data && !draft) {
@@ -76,7 +70,7 @@ export function SiteSettingsWorkspace() {
         </p>
       )}
       <form
-        className="max-w-[900px] text-[13px] text-[var(--text-primary)]"
+        className="grid max-w-[900px] grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
         aria-busy={update.isPending}
         onSubmit={(event) => {
           event.preventDefault();
@@ -96,29 +90,19 @@ export function SiteSettingsWorkspace() {
           });
         }}
       >
-        <SettingsRow label="Site Title" htmlFor="site-title">
-          <Input
-            id="site-title"
-            className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]"
-            maxLength={160}
-            required
-            value={draft.site_title}
-            onChange={(event) => changeDraft(setDraft, draft, { site_title: event.target.value }, update.reset)}
-          />
-        </SettingsRow>
+        <AdminFormControl
+          field={siteSettingsFields.site_title}
+          value={draft.site_title}
+          onChange={(siteTitle) => changeDraft(setDraft, draft, { site_title: text(siteTitle) }, update.reset)}
+        />
+        <AdminFormControl
+          field={siteSettingsFields.tagline}
+          value={draft.tagline}
+          onChange={(tagline) => changeDraft(setDraft, draft, { tagline: text(tagline) }, update.reset)}
+        />
 
-        <SettingsRow label="Tagline" htmlFor="site-tagline">
-          <Input
-            id="site-tagline"
-            className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]"
-            maxLength={240}
-            value={draft.tagline}
-            onChange={(event) => changeDraft(setDraft, draft, { tagline: event.target.value }, update.reset)}
-          />
-          <HelpText>In a few words, explain what this Site is about.</HelpText>
-        </SettingsRow>
-
-        <SettingsRow label="Site Icon">
+        <div className="col-span-12 grid gap-1.5">
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">Site Icon</span>
           <div className="flex items-center gap-3">
             <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-white sm:size-20">
               {draft.icon_url ? (
@@ -138,94 +122,45 @@ export function SiteSettingsWorkspace() {
               )}
             </div>
           </div>
-          <HelpText>The Site Icon becomes this Site&apos;s favicon. A Network&apos;s icon is derived from its root Site Icon. Choose a square image from this Site&apos;s Media Library.</HelpText>
-        </SettingsRow>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--text-secondary)]">The Site Icon becomes this Site&apos;s favicon. A Network&apos;s icon is derived from its root Site Icon. Choose a square image from this Site&apos;s Media Library.</p>
+        </div>
 
-        <SettingsRow label="Administration Email Address" htmlFor="administration-email">
-          <Input
-            id="administration-email"
-            className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]"
-            type="email"
-            maxLength={320}
-            value={draft.administration_email}
-            onChange={(event) => changeDraft(setDraft, draft, { administration_email: event.target.value }, update.reset)}
-          />
-          <HelpText>This address is used for Site administration notices.</HelpText>
-        </SettingsRow>
+        <AdminFormControl
+          field={siteSettingsFields.administration_email}
+          value={draft.administration_email}
+          onChange={(administrationEmail) => changeDraft(setDraft, draft, { administration_email: text(administrationEmail) }, update.reset)}
+        />
+        <AdminFormControl
+          field={siteSettingsFields.phone}
+          value={draft.phone}
+          onChange={(phone) => changeDraft(setDraft, draft, { phone: text(phone) }, update.reset)}
+        />
+        <AdminFormControl
+          field={siteSettingsFields.status}
+          options={[{ label: 'Public', value: 'public' }, { label: 'Private', value: 'private' }]}
+          value={draft.status}
+          onChange={(status) => changeDraft(setDraft, draft, { status: text(status) as DraftSettings['status'] }, update.reset)}
+        />
+        <AdminFormControl
+          disabled={languages.loading}
+          field={siteSettingsFields.primary_locale}
+          options={languages.options}
+          value={draft.primary_locale}
+          onChange={(primaryLocale) => changeDraft(setDraft, draft, { primary_locale: text(primaryLocale) }, update.reset)}
+        />
+        <AdminFormControl
+          field={siteSettingsFields.timezone}
+          options={timeZoneOptions(draft.timezone)}
+          value={draft.timezone}
+          onChange={(timezone) => changeDraft(setDraft, draft, { timezone: text(timezone) }, update.reset)}
+        />
+        <AdminFormControl
+          field={siteSettingsFields.date_format}
+          value={draft.date_format}
+          onChange={(dateFormat) => changeDraft(setDraft, draft, { date_format: text(dateFormat) }, update.reset)}
+        />
 
-        <SettingsRow label="Site Phone Number" htmlFor="site-phone">
-          <Input
-            id="site-phone"
-            className="h-10 w-full max-w-[350px] rounded-[2px] text-[13px]"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            maxLength={16}
-            placeholder="+8801234567890"
-            value={draft.phone}
-            onChange={(event) => changeDraft(setDraft, draft, { phone: event.target.value }, update.reset)}
-          />
-          <HelpText>Optional. Use international format, beginning with + and the country code.</HelpText>
-        </SettingsRow>
-
-        <SettingsRow label="Status" htmlFor="site-status">
-          <select
-            id="site-status"
-            className="h-10 w-full max-w-[350px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
-            value={draft.status}
-            onChange={(event) => changeDraft(setDraft, draft, { status: event.target.value as DraftSettings['status'] }, update.reset)}
-          >
-            <option value="public">Public</option>
-            <option value="private">Private</option>
-          </select>
-          <HelpText>Private Sites require an active member session before pages or public API resources are shown.</HelpText>
-        </SettingsRow>
-
-        <SettingsRow label="Primary Language" htmlFor="site-language">
-          <PrimaryLanguageSelect
-            id="site-language"
-            className="h-10 w-[262px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
-            value={draft.primary_locale}
-            onChange={(primary_locale) => changeDraft(setDraft, draft, { primary_locale }, update.reset)}
-          />
-          <HelpText>The primary language uses addresses without a language prefix. Other languages use their ISO path, such as <code>/bn/</code> for Bangla.</HelpText>
-        </SettingsRow>
-
-        <SettingsRow label="Time Zone" htmlFor="site-timezone">
-          <TimeZoneSelect
-            id="site-timezone"
-            className="h-10 w-[220px] rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px]"
-            value={draft.timezone}
-            onChange={(timezone) => changeDraft(setDraft, draft, { timezone }, update.reset)}
-          />
-          <HelpText>Choose a city in the same timezone as this Site.</HelpText>
-        </SettingsRow>
-
-        <SettingsRow label="Date Format">
-          <fieldset className="grid gap-2">
-            <legend className="sr-only">Date Format</legend>
-            {dateFormats.map((format) => (
-              <label key={format.value} className="flex min-h-7 items-center gap-2">
-                <input type="radio" name="date-format" value={format.value} checked={draft.date_format === format.value} onChange={() => changeDraft(setDraft, draft, { date_format: format.value }, update.reset)} />
-                <span>{format.example}</span>
-                <code className="bg-slate-200 px-1 text-[12px]">{format.value}</code>
-              </label>
-            ))}
-            <label className="flex min-h-8 flex-wrap items-center gap-2">
-              <input type="radio" name="date-format" checked={!dateFormats.some((format) => format.value === draft.date_format)} onChange={() => changeDraft(setDraft, draft, { date_format: 'F j, Y' }, update.reset)} />
-              <span>Custom:</span>
-              <Input
-                aria-label="Custom date format"
-                className="h-8 w-28 rounded-none px-2 text-[13px]"
-                maxLength={40}
-                value={draft.date_format}
-                onChange={(event) => changeDraft(setDraft, draft, { date_format: event.target.value }, update.reset)}
-              />
-            </label>
-          </fieldset>
-        </SettingsRow>
-
-        <div className="mt-5 flex items-center gap-3 border-t border-[var(--border)] pt-4 sm:ml-[220px]">
+        <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
           <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || update.isPending}>
             {update.isPending ? 'Saving…' : 'Save Changes'}
           </Button>
@@ -265,20 +200,6 @@ function SettingsMain({ children }: { children: React.ReactNode }) {
   );
 }
 
-function SettingsRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
-  const content = <span className="font-semibold leading-5">{label}</span>;
-  return (
-    <div className="grid gap-1 border-b border-slate-200 py-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-5 sm:border-0 sm:py-[15px]">
-      {htmlFor ? <label htmlFor={htmlFor}>{content}</label> : <div>{content}</div>}
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-function HelpText({ children }: { children: React.ReactNode }) {
-  return <p className="mt-1 max-w-3xl leading-5 text-[var(--text-secondary)]">{children}</p>;
-}
-
 function comparable(settings: DraftSettings | SiteSettings): string {
   return JSON.stringify({
     site_title: settings.site_title,
@@ -311,4 +232,8 @@ function siteSettingsError(error: unknown): string {
     return 'Check the highlighted values and choose an active image from this Site.';
   }
   return 'Settings could not be saved. Try again.';
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }

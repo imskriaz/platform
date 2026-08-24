@@ -9,7 +9,7 @@ test('creates a Network atomically with complete root Site configuration', async
 
   assert.match(source, /type CreateNetworkInput/);
   assert.match(source, /root_site: \{ \.\.\.initialSiteConfiguration, status: 'private' \}/);
-  assert.match(source, /Network phone number/);
+  assert.match(source, /networkConfigurationFields\.phone/);
   assert.match(source, /value=\{networkInput\.phone\}/);
   assert.match(source, /value=\{networkInput\.root_site\}/);
   assert.match(source, /status=\{networkInput\.root_site\.status\}/);
@@ -32,7 +32,7 @@ test('creates and edits Networks with an optional parent Network', async () => {
   assert.match(source, /revision: network\.revision/);
   assert.match(source, /Hierarchy change/);
   assert.match(source, /No parent \(top-level\)/);
-  assert.match(source, /Leave blank for a top-level Network/);
+  assert.match(source, /networkConfigurationFields\.parent_network_id/);
   assert.match(source, /Parent: \$\{network\.parent_network_name\}/);
 });
 
@@ -58,7 +58,7 @@ test('uses full generated Site configuration and protects the permanent root Sit
   assert.doesNotMatch(source, /useSetNetworkPrimarySite/);
   assert.match(source, /adminSiteTarget\(network\.primary_url, environment\.data\.site_url, '\/admin\/network'\)/);
   assert.match(source, /adminSiteTarget\(site\.url, environment\.data\.site_url, '\/admin'\)/);
-  assert.match(source, />Address</);
+  assert.match(source, /header: 'Address'/);
   assert.doesNotMatch(source, />Domain<|>Path</);
   assert.match(source, />\s*View\s*</);
 });

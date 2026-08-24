@@ -20,6 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from '@alumnicommons/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { FieldSchemaBuilder } from '../fields/FieldSchemaBuilder';
@@ -138,16 +142,15 @@ function NetworkProfileFields() {
             });
           }}>Reset inherited settings</Button>
         </div>
-        <div className="mb-2 flex gap-1 border-b border-[var(--border)]" role="tablist" aria-label="Profile field source">
-          <Button type="button" size="sm" variant={view === 'inherited' ? 'default' : 'ghost'} className="rounded-b-none rounded-t-[2px]" role="tab" aria-selected={view === 'inherited'} onClick={() => setView('inherited')}>Inherited fields</Button>
-          <Button type="button" size="sm" variant={view === 'owned' ? 'default' : 'ghost'} className="rounded-b-none rounded-t-[2px]" role="tab" aria-selected={view === 'owned'} onClick={() => setView('owned')}>This Network’s fields</Button>
-        </div>
+        <Tabs value={view} onValueChange={(next) => setView(next as 'inherited' | 'owned')}>
+          <TabsList aria-label="Profile field source">
+            <TabsTrigger value="inherited">Inherited fields</TabsTrigger>
+            <TabsTrigger value="owned">This Network’s fields</TabsTrigger>
+          </TabsList>
         <StatusNotice mutation={update} dirty={dirty} />
-        {view === 'inherited' ? (
-          <FieldSchemaBuilder definition={overrideDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOverrideDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Inherited Profile" />
-        ) : (
-          <FieldSchemaBuilder definition={ownedDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOwnedDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Network Profile" />
-        )}
+          <TabsContent value="inherited"><FieldSchemaBuilder definition={overrideDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOverrideDraft(next as ProfileFieldSchema); }} mode="override" schemaLabel="Inherited Profile" /></TabsContent>
+          <TabsContent value="owned"><FieldSchemaBuilder definition={ownedDraft as FieldSchemaDefinition} onChange={(next) => { update.reset(); setOwnedDraft(next as ProfileFieldSchema); }} mode="definition" schemaLabel="Network Profile" /></TabsContent>
+        </Tabs>
         <ReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} definition={overrideDraft} pending={update.isPending} onPublish={publish} network />
       </>}
     </ProfileWorkspaceFrame>
