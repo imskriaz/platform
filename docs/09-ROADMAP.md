@@ -53,14 +53,14 @@ The in-app inbox and generic external delivery path are implemented. Core expose
 
 This roadmap does not mark the current Forms administration rendering as browser-verified.
 
-## 6. Member Types and Memberships — implemented, current browser acceptance pending
+## 6. Member Types and Memberships — implemented and responsive rendering verified
 
 - Provide Platform and Network Member Types as a core People capability. **Implemented.**
 - Register the Network-only Memberships module with Membership plans, eligibility, memberships, role selection, and entitlement lifecycle contracts. **Implemented.**
 - Show Membership plans and Memberships in Network People only while the module is effectively enabled. **Implemented in the navigation contract.**
 - Keep Network subscriptions in Platform Operations. **Implemented in the navigation contract.**
 
-This roadmap does not mark these new administration surfaces or revised menu grouping as browser-verified.
+Verified 2026-08-24 through SmartOfficeChrome on `Windows PC 190E`: the Platform Sites list and revised grouping rendered at 1600px, the Network Profile fields workspace and complete Network People group rendered at 390px, and the Platform and Network Member Types, Profile fields, Membership plans, Memberships, and Network subscriptions routes rendered their canonical headings.
 
 ## 7. Themes, languages, and clients
 

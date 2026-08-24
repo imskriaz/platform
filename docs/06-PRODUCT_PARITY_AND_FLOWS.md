@@ -56,7 +56,7 @@ Implemented delivery resolves effective Platform and Network channels, reserves 
 2. The Memberships module exposes Membership plans and Memberships in the Network People group only while it is effectively enabled for that Network.
 3. Platform administrators manage Network subscriptions from Platform Operations; a Network administration menu never claims that Platform-owned responsibility.
 
-These flows are implemented in the API and web contracts, but this document does not mark their current desktop or mobile rendering as browser-verified.
+Verified 2026-08-24 through SmartOfficeChrome on `Windows PC 190E`: the Platform Sites list and revised grouped navigation rendered at a 1600px desktop viewport; Network Profile fields and its grouped People navigation rendered at a 390px mobile viewport; and every Member Types, Profile fields, Membership plans, Memberships, and Network subscriptions route rendered its canonical heading.
 
 ## Approved next capabilities
 
