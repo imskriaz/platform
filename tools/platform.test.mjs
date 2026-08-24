@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,6 +17,7 @@ import {
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
+  pruneProductionWebBuilds,
   productionWebBuildDirectory,
   requireConstrainedDatabaseEnvelope,
   resetDevelopmentBundlerCache,
@@ -52,7 +53,7 @@ test('resource profile protects small development machines', () => {
   assert.equal(profile.name, 'constrained');
   assert.equal(profile.webBundler, 'turbopack');
   assert.equal(profile.webDevelopmentMemoryMB, 768);
-  assert.equal(profile.webRuntimeMemoryMB, 384);
+  assert.equal(profile.webRuntimeMemoryMB, 1024);
 });
 
 test('constrained startup fails closed when PostgreSQL exceeds its resource envelope', () => {
@@ -116,7 +117,7 @@ test('Next production launch never enables a development bundler', () => {
   assert.ok(launch.args.includes('start'));
   assert.ok(!launch.args.includes('--turbopack'));
   assert.ok(!launch.args.includes('--webpack'));
-  assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=384');
+  assert.equal(launch.env.NODE_OPTIONS, '--max-old-space-size=1024');
   assert.equal(launch.env.NEXT_DIST_DIR, '.next');
 });
 
@@ -142,6 +143,13 @@ test('production build integrity rejects manifests that reference missing chunks
   try {
     mkdirSync(path.join(directory, 'server'), { recursive: true });
     writeFileSync(path.join(directory, 'BUILD_ID'), 'test-build');
+    for (const manifest of [
+      'build-manifest.json',
+      'prerender-manifest.json',
+      'required-server-files.json',
+      'routes-manifest.json',
+      'server/app-paths-manifest.json',
+    ]) writeFileSync(path.join(directory, manifest), '{}');
     writeFileSync(path.join(directory, 'server', 'manifest.js'), '"static/chunks/required.js"');
     assert.equal(productionBuildIntegrity(directory), false);
     mkdirSync(path.join(directory, 'static', 'chunks'), { recursive: true });
@@ -152,13 +160,52 @@ test('production build integrity rejects manifests that reference missing chunks
   }
 });
 
+test('production build integrity rejects an empty or malformed build', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-'));
+  try {
+    mkdirSync(path.join(directory, 'server'), { recursive: true });
+    writeFileSync(path.join(directory, 'BUILD_ID'), 'partial');
+    assert.equal(productionBuildIntegrity(directory), false);
+    writeFileSync(path.join(directory, 'build-manifest.json'), '{');
+    assert.equal(productionBuildIntegrity(directory), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('production build cleanup retains the active and newest fallback builds', () => {
+  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-builds-'));
+  const names = [
+    '.next-production-aaaaaaaaaaaaaaaa',
+    '.next-production-bbbbbbbbbbbbbbbb',
+    '.next-production-cccccccccccccccc',
+  ];
+  try {
+    for (const [index, name] of names.entries()) {
+      const directory = path.join(webRoot, name);
+      mkdirSync(directory);
+      utimesSync(directory, new Date(index * 1_000), new Date(index * 1_000));
+    }
+    const removed = pruneProductionWebBuilds(path.join(webRoot, names[0]), webRoot, 2);
+    assert.deepEqual(removed.sort(), [names[1]]);
+    assert.equal(existsSync(path.join(webRoot, names[0])), true);
+    assert.equal(existsSync(path.join(webRoot, names[2])), true);
+  } finally {
+    rmSync(webRoot, { recursive: true, force: true });
+  }
+});
+
 test('production startup builds a replacement before stopping the serving web process', () => {
   const source = readFileSync(new URL('./platform.mjs', import.meta.url), 'utf8');
   const buildPosition = source.indexOf("if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);");
-  const stopPosition = source.indexOf("stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);", buildPosition);
+  const migrationPosition = source.indexOf('applyDatabaseMigrations(env);', buildPosition);
+  const workerPosition = source.indexOf('await waitForNotificationWorker(state, notificationWorker);', migrationPosition);
+  const cutoverPosition = source.indexOf('await ensureWebRuntime(state, env, webMode', workerPosition);
 
   assert.ok(buildPosition >= 0);
-  assert.ok(stopPosition > buildPosition);
+  assert.ok(migrationPosition > buildPosition);
+  assert.ok(workerPosition > migrationPosition);
+  assert.ok(cutoverPosition > workerPosition);
 });
 
 test('Node development routes internal API requests to the monolith listener', () => {

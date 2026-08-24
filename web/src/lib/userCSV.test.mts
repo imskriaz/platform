@@ -29,6 +29,7 @@ test('exports only the Network-projected role', () => {
         email: 'operator@example.com',
         member_slug: 'operator',
         role: 'network_admin',
+        role_editable: true,
         status: 'active',
         joined_at: '2026-08-01T10:00:00Z',
       },

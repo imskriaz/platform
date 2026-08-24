@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -55,6 +55,25 @@ export const nodeDevelopmentStartupTimeoutMs = 180_000;
 function ensureStateDirectories() {
   mkdirSync(binDirectory, { recursive: true });
   mkdirSync(logDirectory, { recursive: true });
+}
+
+function replaceFileSync(temporaryPath, destinationPath) {
+  try {
+    renameSync(temporaryPath, destinationPath);
+    return;
+  } catch (error) {
+    if (!isWindows) throw error;
+  }
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      if (existsSync(destinationPath)) unlinkSync(destinationPath);
+      renameSync(temporaryPath, destinationPath);
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      waitSynchronously(25 * (attempt + 1));
+    }
+  }
 }
 
 export function parseEnv(content) {
@@ -116,7 +135,7 @@ function saveState(state) {
   ensureStateDirectories();
   const temporaryPath = `${statePath}.${process.pid}.tmp`;
   writeFileSync(temporaryPath, `${JSON.stringify(state, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-  renameSync(temporaryPath, statePath);
+  replaceFileSync(temporaryPath, statePath);
 }
 
 function pidIsRunning(pid) {
@@ -207,9 +226,15 @@ function run(command, args, options = {}) {
     env: options.env || process.env,
     stdio: options.quiet ? 'pipe' : 'inherit',
     encoding: 'utf8',
+    timeout: options.timeoutMs,
     windowsHide: true,
   });
-  if (result.error) throw result.error;
+  if (result.error) {
+    if (result.error.code === 'ETIMEDOUT') {
+      throw new Error(`${command} exceeded its ${Math.round(options.timeoutMs / 1000)} second timeout`);
+    }
+    throw result.error;
+  }
   if (result.status !== 0) {
     const detail = options.quiet ? `: ${(result.stderr || result.stdout || '').trim()}` : '';
     throw new Error(`${command} exited with status ${result.status}${detail}`);
@@ -275,7 +300,10 @@ function localDatabaseHost(host) {
 function applyDatabaseMigrations(env) {
   console.log('Applying PostgreSQL migrations...');
   try {
-    runPackageManager(['--filter', '@alumnicommons/api', 'db:migrate'], { env });
+    run(process.execPath, [path.join(repositoryRoot, 'api', 'scripts', 'migrate.mjs'), 'up'], {
+      env,
+      timeoutMs: 120_000,
+    });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`Database migration failed. Check MIGRATION_DATABASE_URL, migration checksums, and database locks. ${detail}`);
@@ -356,25 +384,64 @@ function startOwnedProcess(state, name, command, args, env, cwd = repositoryRoot
   return record;
 }
 
-function acquireStartLock() {
+function waitSynchronously(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function lockOwnerRecord(content) {
+  try {
+    const parsed = JSON.parse(content);
+    if (!parsed || !Number.isInteger(parsed.pid)) return undefined;
+    return parsed;
+  } catch {
+    const legacyPid = Number.parseInt(content.trim(), 10);
+    if (!Number.isInteger(legacyPid)) return undefined;
+    return { pid: legacyPid, command: process.execPath, args: [scriptPath] };
+  }
+}
+
+function lockOwnerIsActive(owner) {
+  if (!owner || !pidIsRunning(owner.pid)) return false;
+  const commandLine = normalizeCommandPart(processCommandLine(owner.pid));
+  const operation = normalizeCommandPart(owner.operation);
+  return commandLine.includes('platform.mjs')
+    && (!operation || commandLine.includes(operation));
+}
+
+function acquireStartLock(operation) {
   ensureStateDirectories();
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const token = randomUUID();
+  const owner = { token, pid: process.pid, operation, command: process.execPath, args: [scriptPath] };
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     try {
       const descriptor = openSync(startLockPath, 'wx');
-      writeFileSync(descriptor, `${process.pid}\n`, 'utf8');
-      closeSync(descriptor);
+      try {
+        writeFileSync(descriptor, `${JSON.stringify(owner)}\n`, 'utf8');
+      } finally {
+        closeSync(descriptor);
+      }
       return () => {
         try {
-          unlinkSync(startLockPath);
+          const current = lockOwnerRecord(readFileSync(startLockPath, 'utf8'));
+          if (current?.token === token) unlinkSync(startLockPath);
         } catch {
           // A missing lock already represents the released state.
         }
       };
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      const owner = Number.parseInt(readFileSync(startLockPath, 'utf8').trim(), 10);
-      if (pidIsRunning(owner)) {
-        throw new Error(`another platform start is already running (pid ${owner})`);
+      let current;
+      try {
+        current = lockOwnerRecord(readFileSync(startLockPath, 'utf8'));
+      } catch {
+        // The creator may still be writing the newly-created lock.
+      }
+      if (!current && attempt < 10) {
+        waitSynchronously(50);
+        continue;
+      }
+      if (lockOwnerIsActive(current)) {
+        throw new Error(`another platform operation is already running (pid ${current.pid})`);
       }
       unlinkSync(startLockPath);
     }
@@ -396,10 +463,22 @@ function stopProcess(record) {
     if (!pidIsRunning(record.pid)) return;
   }
   if (isWindows) {
-    spawnSync('taskkill.exe', ['/PID', String(record.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    const result = spawnSync('taskkill.exe', ['/PID', String(record.pid), '/T', '/F'], {
+      stdio: 'ignore',
+      timeout: 20_000,
+      windowsHide: true,
+    });
+    if (result.status !== 0 && processMatchesRecord(record)) {
+      throw new Error(`could not stop owned process ${record.pid}`);
+    }
     return;
   }
   process.kill(-record.pid, isNotificationWorker ? 'SIGKILL' : 'SIGTERM');
+  const deadline = Date.now() + 20_000;
+  while (processMatchesRecord(record) && Date.now() < deadline) waitSynchronously(100);
+  if (processMatchesRecord(record)) {
+    process.kill(-record.pid, 'SIGKILL');
+  }
 }
 
 function tcpReady(host, port, timeoutMs = 800) {
@@ -445,6 +524,10 @@ async function waitFor(name, check, timeoutMs = 45_000) {
   throw new Error(`${name} did not become ready within ${Math.round(timeoutMs / 1000)} seconds`);
 }
 
+async function waitForPortToClose(host, port, timeoutMs = 20_000) {
+  await waitFor('Former web server shutdown', async () => !(await tcpReady(host, port)), timeoutMs);
+}
+
 function walkFiles(directory, matcher, files = []) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (
@@ -462,12 +545,18 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
   const roots = [
     path.join(repositoryRootInput, 'api'),
     path.join(repositoryRootInput, 'packages', 'marketplace-client'),
+    path.join(repositoryRootInput, 'packages', 'field'),
+    path.join(repositoryRootInput, 'packages', 'notification-contracts'),
+    path.join(repositoryRootInput, 'packages', 'theme-alumnicommons'),
     path.join(repositoryRootInput, 'web'),
     path.join(repositoryRootInput, 'packages', 'api-client'),
     path.join(repositoryRootInput, 'packages', 'design-tokens'),
     path.join(repositoryRootInput, 'packages', 'ui'),
   ];
-  const files = roots.flatMap((root) => walkFiles(root, (file) => !file.endsWith('.tsbuildinfo')));
+  const files = roots.flatMap((root) => walkFiles(root, (file) => {
+    const name = path.basename(file);
+    return !file.endsWith('.tsbuildinfo') && name !== 'next-env.d.ts';
+  }));
   // Runtime secrets and credentials are deliberately excluded from the build
   // fingerprint. Rotating a secret must not force a web rebuild or persist a
   // secret-derived digest in launcher state.
@@ -507,7 +596,22 @@ function newestProductionWebSourceTime() {
 export function productionBuildIntegrity(nextRoot = path.join(repositoryRoot, 'web', '.next')) {
   const serverRoot = path.join(nextRoot, 'server');
   const buildIDPath = path.join(nextRoot, 'BUILD_ID');
-  if (!existsSync(buildIDPath) || !existsSync(serverRoot)) return false;
+  const requiredFiles = [
+    buildIDPath,
+    path.join(nextRoot, 'build-manifest.json'),
+    path.join(nextRoot, 'prerender-manifest.json'),
+    path.join(nextRoot, 'required-server-files.json'),
+    path.join(nextRoot, 'routes-manifest.json'),
+    path.join(serverRoot, 'app-paths-manifest.json'),
+  ];
+  if (requiredFiles.some((file) => !existsSync(file))) return false;
+  try {
+    for (const file of requiredFiles.filter((candidate) => candidate.endsWith('.json'))) {
+      JSON.parse(readFileSync(file, 'utf8'));
+    }
+  } catch {
+    return false;
+  }
 
   const referencedChunks = new Set();
   const visit = (directory) => {
@@ -523,12 +627,42 @@ export function productionBuildIntegrity(nextRoot = path.join(repositoryRoot, 'w
     }
   };
   visit(serverRoot);
-  return [...referencedChunks].every((chunk) => existsSync(path.join(nextRoot, chunk)));
+  return referencedChunks.size > 0
+    && [...referencedChunks].every((chunk) => existsSync(path.join(nextRoot, chunk)));
 }
 
 export function productionWebBuildDirectory(fingerprint, webRoot = path.join(repositoryRoot, 'web')) {
   if (!/^[a-f0-9]{64}$/u.test(fingerprint)) throw new Error('Production web fingerprint must be a SHA-256 digest.');
   return path.join(webRoot, `.next-production-${fingerprint.slice(0, 16)}`);
+}
+
+export function pruneProductionWebBuilds(
+  activeDirectory,
+  webRoot = path.join(repositoryRoot, 'web'),
+  retainedBuilds = 2,
+) {
+  const buildPattern = /^\.next-production-[a-f0-9]{16}$/u;
+  const candidates = readdirSync(webRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && buildPattern.test(entry.name))
+    .map((entry) => ({
+      name: entry.name,
+      path: path.join(webRoot, entry.name),
+      modifiedAt: statSync(path.join(webRoot, entry.name)).mtimeMs,
+    }))
+    .sort((left, right) => right.modifiedAt - left.modifiedAt);
+  const activeName = path.basename(activeDirectory);
+  const keep = new Set([activeName]);
+  for (const candidate of candidates) {
+    if (keep.size >= retainedBuilds) break;
+    keep.add(candidate.name);
+  }
+  const removed = [];
+  for (const candidate of candidates) {
+    if (keep.has(candidate.name)) continue;
+    rmSync(candidate.path, { recursive: true, force: true });
+    removed.push(candidate.name);
+  }
+  return removed;
 }
 
 function ensureProductionWebBuild(env, fingerprint) {
@@ -544,11 +678,23 @@ function ensureProductionWebBuild(env, fingerprint) {
   }
 
   console.log('Building the production web application...');
-  rmSync(nextRoot, { recursive: true, force: true });
-  runPackageManager(['--filter', 'web', 'build'], {
-    env: { ...env, NEXT_DIST_DIR: path.basename(nextRoot) },
-  });
-  if (!productionBuildIntegrity(nextRoot)) throw new Error('Production web build is incomplete: a server manifest references a missing static chunk.');
+  const stagingRoot = `${nextRoot}.building-${process.pid}-${randomUUID()}`;
+  try {
+    runPackageManager(['--filter', 'web', 'build'], {
+      env: { ...env, NEXT_DIST_DIR: path.basename(stagingRoot) },
+      timeoutMs: 15 * 60_000,
+    });
+    if (!productionBuildIntegrity(stagingRoot)) {
+      throw new Error('Production web build is incomplete or has invalid manifests.');
+    }
+    if (webFingerprint() !== fingerprint) {
+      throw new Error('Production sources changed during the build. Run platform start again.');
+    }
+    rmSync(nextRoot, { recursive: true, force: true });
+    renameSync(stagingRoot, nextRoot);
+  } finally {
+    rmSync(stagingRoot, { recursive: true, force: true });
+  }
   writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
 }
 
@@ -666,6 +812,50 @@ function stopOwnedProcessWhenIdentityChanges(state, name, identity) {
   stopProcess(existing);
   delete state.processes[name];
   saveState(state);
+}
+
+async function ensureWebRuntime(state, env, mode, identity) {
+  const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
+  const existing = state.processes.web;
+  const reusable = existing
+    && processMatchesRecord(existing)
+    && existing.identity === identity
+    && await httpReady(`${applicationURL}/ready`);
+  if (reusable) return existing;
+
+  if (existing && processMatchesRecord(existing)) {
+    stopProcess(existing);
+    await waitForPortToClose(env.WEB_HOST, env.WEB_PORT);
+  }
+  delete state.processes.web;
+  saveState(state);
+
+  if (await tcpReady(env.WEB_HOST, env.WEB_PORT)) {
+    throw new Error(`Web port ${env.WEB_HOST}:${env.WEB_PORT} is occupied by a process the launcher does not own.`);
+  }
+
+  const webRoot = path.join(repositoryRoot, 'web');
+  const launch = nextLaunchConfiguration(mode, runtimeNodeEnvironment(env, mode));
+  if (mode === 'dev') resetDevelopmentBundlerCache(webRoot);
+  const record = startOwnedProcess(
+    state,
+    'web',
+    process.execPath,
+    launch.args,
+    launch.env,
+    webRoot,
+    identity,
+  );
+  try {
+    const timeoutMs = mode === 'dev' ? nodeDevelopmentStartupTimeoutMs : 60_000;
+    await waitFor('Node readiness', () => httpReady(`${applicationURL}/ready`), timeoutMs);
+    return record;
+  } catch (error) {
+    stopProcess(record);
+    delete state.processes.web;
+    saveState(state);
+    throw error;
+  }
 }
 
 async function warmDevelopmentRoutes(env) {
@@ -828,7 +1018,6 @@ async function start(command = 'start') {
   console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
   console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
   if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);
-  stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   if (dockerAvailable) await startDockerInfrastructure(env);
   else await startNativeInfrastructure(env);
@@ -836,16 +1025,12 @@ async function start(command = 'start') {
   applyDatabaseMigrations(env);
   const notificationWorker = startNotificationWorker(state, workerLaunch);
   await waitForNotificationWorker(state, notificationWorker);
-
-  if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
-    const webRoot = path.join(repositoryRoot, 'web');
-    const launch = nextLaunchConfiguration(webMode, runtimeNodeEnvironment(env, webMode));
-    startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
+  await ensureWebRuntime(state, env, webMode, webIdentity);
+  try {
+    pruneProductionWebBuilds(productionWebBuildDirectory(fingerprint));
+  } catch (error) {
+    console.warn(`Could not prune old production builds: ${error instanceof Error ? error.message : String(error)}`);
   }
-
-  await waitFor('Node readiness', () => httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`), 60_000);
-  await waitFor('Web server', () => tcpReady(env.WEB_HOST, env.WEB_PORT), 60_000);
-  if (webMode === 'dev') await warmDevelopmentRoutes(env);
 
   saveState(state);
   console.log('AlumniCommons is ready.');
@@ -856,14 +1041,6 @@ async function start(command = 'start') {
 
 async function startNodeDevelopment(state, env, profile, dockerAvailable, workerLaunch) {
   const webIdentity = webProcessIdentity('dev', env, profile);
-  stopOwnedProcessWhenIdentityChanges(state, 'web', webIdentity);
-  for (const name of ['api', 'proxy']) {
-    const record = state.processes[name];
-    if (record) stopProcess(record);
-    delete state.processes[name];
-  }
-  saveState(state);
-
   console.log(`Resource profile: ${profile.name} (${profile.webDevelopmentMemoryMB} MB Node development limit, ${profile.webBundler})`);
   console.log('Application runtime: Node.js monolith');
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
@@ -872,16 +1049,14 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable, worker
   applyDatabaseMigrations(env);
   const notificationWorker = startNotificationWorker(state, workerLaunch);
   await waitForNotificationWorker(state, notificationWorker);
-
-  if (!(await tcpReady(env.WEB_HOST, env.WEB_PORT))) {
-    const webRoot = path.join(repositoryRoot, 'web');
-    const launch = nextLaunchConfiguration('dev', env);
-    resetDevelopmentBundlerCache(webRoot);
-    startOwnedProcess(state, 'web', process.execPath, launch.args, launch.env, webRoot, webIdentity);
+  for (const name of ['api', 'proxy']) {
+    const record = state.processes[name];
+    if (record) stopProcess(record);
+    delete state.processes[name];
   }
-
+  saveState(state);
+  await ensureWebRuntime(state, env, 'dev', webIdentity);
   const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
-  await waitFor('Node readiness', () => httpReady(`${applicationURL}/ready`), nodeDevelopmentStartupTimeoutMs);
   await warmDevelopmentRoutes(env);
   saveState(state);
   console.log('AlumniCommons Node development runtime is ready.');
@@ -1020,16 +1195,16 @@ export function parseCommand(args) {
 
 async function main() {
   const command = parseCommand(process.argv.slice(2));
-  if (command === 'start' || command === 'dev') {
-    const release = acquireStartLock();
+  if (command === 'start' || command === 'dev' || command === 'stop') {
+    const release = acquireStartLock(command);
     try {
-      await start(command);
+      if (command === 'stop') stop();
+      else await start(command);
     } finally {
       release();
     }
   }
   else if (command === 'status') await status();
-  else if (command === 'stop') stop();
   else if (command === 'logs') logs();
   else if (command === 'doctor') await doctor();
 }

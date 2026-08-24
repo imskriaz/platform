@@ -18,7 +18,7 @@ export function resolveResourceProfile(requested = 'auto', system = {}) {
       name,
       webBundler: 'turbopack',
       webDevelopmentMemoryMB: 768,
-      webRuntimeMemoryMB: 384,
+      webRuntimeMemoryMB: 1024,
     };
   }
 

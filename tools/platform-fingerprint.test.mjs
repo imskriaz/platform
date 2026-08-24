@@ -34,6 +34,7 @@ test('production fingerprint ignores Next build output but changes for source', 
       mkdirSync(output, { recursive: true });
       writeFileSync(path.join(output, 'generated.js'), 'generated output');
     }
+    writeFileSync(path.join(root, 'web', 'next-env.d.ts'), 'generated route references');
     assert.equal(webFingerprint(root), before);
 
     writeFileSync(sourcePath, 'export const value = 2;');

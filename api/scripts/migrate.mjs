@@ -57,35 +57,45 @@ async function ensureHistory(client) {
   await client.query('REVOKE ALL ON schema_migrations FROM PUBLIC');
 }
 
-async function applyMigrations(client, directories) {
+async function withMigrationLock(client, operation) {
   await client.query(`SELECT pg_advisory_lock(hashtextextended('alumnicommons.schema-migrations',0))`);
   try {
-    await ensureHistory(client);
-    const applied = await client.query('SELECT version::TEXT AS version,name,checksum FROM schema_migrations ORDER BY version');
-    const byVersion = new Map(applied.rows.map((row) => [Number(row.version), row]));
-    for (const migration of await migrationFiles(directories)) {
-      const source = await readFile(path.join(migration.directory, migration.name), 'utf8');
-      const sql = migrationSQL(source);
-      const checksum = createHash('sha256').update(sql).digest('hex');
-      const existing = byVersion.get(migration.version);
-      if (existing) {
-        if (existing.name !== migration.name || existing.checksum !== checksum) throw new Error(`Applied migration ${migration.version} no longer matches its authoritative file.`);
-        continue;
-      }
-      await client.query('BEGIN');
-      try {
-        await client.query(sql);
-        await client.query('INSERT INTO schema_migrations(version,name,checksum) VALUES($1,$2,$3)', [migration.version, migration.name, checksum]);
-        await client.query('COMMIT');
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      }
-      console.log(`Applied ${migration.name}.`);
-    }
+    return await operation();
   } finally {
     await client.query(`SELECT pg_advisory_unlock(hashtextextended('alumnicommons.schema-migrations',0))`);
   }
+}
+
+async function applyMigrationsUnderLock(client, directories, manageTransactions = true) {
+  await ensureHistory(client);
+  const applied = await client.query('SELECT version::TEXT AS version,name,checksum FROM schema_migrations ORDER BY version');
+  const byVersion = new Map(applied.rows.map((row) => [Number(row.version), row]));
+  for (const migration of await migrationFiles(directories)) {
+    const source = await readFile(path.join(migration.directory, migration.name), 'utf8');
+    const sql = migrationSQL(source);
+    const checksum = createHash('sha256').update(sql).digest('hex');
+    const existing = byVersion.get(migration.version);
+    if (existing) {
+      if (existing.name !== migration.name || existing.checksum !== checksum) throw new Error(`Applied migration ${migration.version} no longer matches its authoritative file.`);
+      continue;
+    }
+    if (manageTransactions) await client.query('BEGIN');
+    try {
+      await client.query(sql);
+      await client.query('INSERT INTO schema_migrations(version,name,checksum) VALUES($1,$2,$3)', [migration.version, migration.name, checksum]);
+      if (manageTransactions) await client.query('COMMIT');
+    } catch (error) {
+      if (manageTransactions) await client.query('ROLLBACK');
+      throw error;
+    }
+    console.log(`Applied ${migration.name}.`);
+  }
+}
+
+async function applyMigrations(client, directories) {
+  await withMigrationLock(client, async () => {
+    await applyMigrationsUnderLock(client, directories);
+  });
 }
 
 async function status(client, directories) {
@@ -94,15 +104,27 @@ async function status(client, directories) {
   for (const migration of await migrationFiles(directories)) console.log(`${migration.name}: ${applied.get(migration.version) ?? 'pending'}`);
 }
 
-async function reset(client, directories, seedPath) {
-  const expected = process.env.DEVELOPMENT_RESET_DATABASE;
+export async function resetDatabase(client, directories, seedPath, expected) {
   if (!expected) throw new Error('DEVELOPMENT_RESET_DATABASE must name the exact database to reset.');
   const current = (await client.query('SELECT current_database() AS name')).rows[0]?.name;
   if (current !== expected || protectedDatabases.has(current)) throw new Error(`Refusing to reset database ${String(current)}.`);
-  await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-  await applyMigrations(client, directories);
-  await client.query(await readFile(seedPath, 'utf8'));
+  await withMigrationLock(client, async () => {
+    await client.query('BEGIN');
+    try {
+      await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+      await applyMigrationsUnderLock(client, directories, false);
+      await client.query(await readFile(seedPath, 'utf8'));
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
   console.log(`Reset and seeded development database ${current}.`);
+}
+
+async function reset(client, directories, seedPath) {
+  await resetDatabase(client, directories, seedPath, process.env.DEVELOPMENT_RESET_DATABASE);
 }
 
 async function main() {

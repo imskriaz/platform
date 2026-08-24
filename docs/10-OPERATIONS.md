@@ -33,7 +33,7 @@ PostgreSQL is the sole tenant and Site identity authority. The Node API uses bou
 
 The production stack is designed to remain inside a 1–2 GiB application memory envelope. The launcher selects one canonical resource profile from `tools/resource-profile.mjs`:
 
-- `constrained` targets a 384 MiB Next.js production heap. Development uses a separate 768 MiB web ceiling because the compiler is resident.
+- `constrained` targets a 1 GiB Next.js production heap. Development uses a separate 768 MiB web ceiling because the compiler is resident; PostgreSQL and worker limits remain bounded so the complete stack stays within the 1–2 GiB host envelope.
 - `balanced` targets a 768 MiB Next.js production heap and is intended for larger hosts while keeping the application stack below 2 GiB.
 - Builds run sequentially and are not rejected based on a free-memory estimate. Build peaks are not part of the steady-state runtime envelope.
 
