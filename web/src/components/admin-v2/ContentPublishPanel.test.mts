@@ -17,6 +17,8 @@ test('provides a compact WordPress-style publishing summary and actions', async 
   assert.match(source, /Delete permanently/);
   assert.match(source, /Restore/);
   assert.match(source, /aria-expanded=\{editingStatus\}/);
+  assert.match(source, /grid min-h-8 grid-cols-\[16px_auto_minmax\(0,1fr\)\] items-center/u);
+  assert.match(source, /grid min-w-0 grid-cols-\[minmax\(0,1fr\)_auto\] items-center/u);
   assert.match(source, /target="_blank" rel="noopener noreferrer"/);
 });
 

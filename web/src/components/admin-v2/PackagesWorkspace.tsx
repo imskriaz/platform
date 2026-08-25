@@ -25,7 +25,7 @@ import {
   ErrorState,
   LoadingState,
 } from '@alumnicommons/ui';
-import { AlertTriangle, CheckCircle2, CircleOff, Download, Info } from 'lucide-react';
+import { AlertTriangle, Download, Info } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdminListBottomControls,
@@ -68,6 +68,9 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<DesiredState | ''>('');
+  const [bulkReview, setBulkReview] = useState<DesiredState | null>(null);
   const [pendingChange, setPendingChange] = useState<{
     item: AdminPackage;
     desiredState: DesiredState;
@@ -115,13 +118,83 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
       ? 'Network package state applies across this Network when the compiled package supports Network scope.'
       : 'Site package state applies only to this Site. Network-managed packages remain controlled in Network Admin.';
   const total = packages.data?.page.total ?? 0;
+  const selectedItems = packages.data?.items.filter((item) => selected.includes(item.key)) ?? [];
+  const bulkItems = bulkReview
+    ? selectedItems.filter((item) => packageSupportsBulkState(item, scopeType, bulkReview))
+    : [];
 
   function changeType(nextType: PackageType) {
     setPackageType(nextType);
     setFilter('all');
     setOffset(0);
+    setSelected([]);
+    setBulkAction('');
     setNotice('');
   }
+
+  async function applyBulkChange() {
+    if (!bulkReview || bulkItems.length === 0) return;
+    let completed = 0;
+    try {
+      for (const item of bulkItems) {
+        await updateState.mutateAsync({
+          packageKey: item.key,
+          input: {
+            scope: { scope_type: scopeType },
+            desired_state: bulkReview,
+            revision: item.revision,
+          },
+        });
+        completed += 1;
+      }
+      setNotice(`${completed} ${completed === 1 ? 'package' : 'packages'} updated.`);
+      setSelected([]);
+      setBulkAction('');
+      setBulkReview(null);
+      setChangeError('');
+      await packages.refetch();
+    } catch (error) {
+      await packages.refetch();
+      setSelected(bulkItems.slice(completed).map((item) => item.key));
+      setBulkReview(null);
+      setNotice(completed > 0
+        ? `${completed} ${completed === 1 ? 'package was' : 'packages were'} updated. The remaining selection was kept.`
+        : 'No packages were changed.');
+      setChangeError(stateChangeError(error instanceof Error ? error : new Error('unknown')));
+    }
+  }
+
+  const bulkControls = (controlID: string) => (
+    <div className="flex min-w-0 items-center gap-2">
+      <label className="sr-only" htmlFor={controlID}>Bulk actions</label>
+      <select
+        id={controlID}
+        className="h-11 min-w-40 border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
+        value={bulkAction}
+        disabled={updateState.isPending}
+        onChange={(event) => setBulkAction(event.target.value as DesiredState | '')}
+      >
+        <option value="">Bulk actions</option>
+        <option value="enabled">Activate</option>
+        <option value="disabled">Deactivate</option>
+        <option value="inherit">Use inherited setting</option>
+      </select>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="rounded-none"
+        disabled={!bulkAction || !selectedItems.some((item) => bulkAction && packageSupportsBulkState(item, scopeType, bulkAction)) || updateState.isPending}
+        onClick={() => {
+          if (!bulkAction) return;
+          setChangeError('');
+          setBulkReview(bulkAction);
+        }}
+      >
+        Apply
+      </Button>
+    </div>
+  );
 
   async function applyChange() {
     if (!pendingChange) return;
@@ -167,7 +240,9 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           <AdminListPrimaryAction>
             <button type="button" onClick={() => setDetailsKey(item.key)}>{item.name}</button>
           </AdminListPrimaryAction>
-          <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.summary}</p>
+          <p className="mt-0.5 text-xs font-medium text-[var(--text-secondary)]">
+            {effectiveStateLabel(item)} · {sourceLabel(item, scopeType)}
+          </p>
           <PackageRequirementNotice item={item} />
           <AdminListRowActions>
             <button type="button" onClick={() => setDetailsKey(item.key)}>View details</button>
@@ -180,9 +255,26 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
         </>
       ),
     },
-    { key: 'dependencies', header: 'Dependencies', headerClassName: 'w-[28%] px-3 py-2', className: 'px-3 py-3', render: (item) => <PackageDependencyList item={item} compact /> },
-    { key: 'state', header: 'State', headerClassName: 'w-[14%] px-3 py-2', className: 'px-3 py-3', render: (item) => <StateBadge item={item} /> },
-    { key: 'appliedFrom', header: 'Applied from', headerClassName: 'w-[20%] px-3 py-2', className: 'px-3 py-3 text-xs text-[var(--text-secondary)]', render: (item) => sourceLabel(item, scopeType) },
+    {
+      key: 'description',
+      header: 'Description',
+      headerClassName: 'w-[62%] px-3 py-2',
+      className: 'px-3 py-3',
+      render: (item) => (
+        <div className="space-y-1.5">
+          <p className="text-[13px] leading-5 text-[var(--text-primary)]">{item.summary}</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Version {item.version || 'unavailable'} · Package key <code>{item.key}</code>
+          </p>
+          {item.dependencies.length > 0 && (
+            <div className="flex flex-wrap items-start gap-x-1.5 text-xs">
+              <span className="font-semibold">Requires:</span>
+              <PackageDependencyList item={item} compact />
+            </div>
+          )}
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -252,19 +344,21 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
       }
       listControls={
         <AdminListToolbar
+          actions={bulkControls(`${scopeType}-packages-bulk-action-top`)}
           label={packageTypeLabel(packageType)}
           total={packages.data?.page.total}
         />
       }
     >
 
-      <div className="min-h-6" aria-live="polite">
-        {notice && (
-          <p className="mb-3 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
-            {notice}
-          </p>
-        )}
-      </div>
+      {notice && (
+        <p className="mb-2 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" aria-live="polite">
+          {notice}
+        </p>
+      )}
+      {changeError && !pendingChange && (
+        <p className="mb-2 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{changeError}</p>
+      )}
 
       {packages.isLoading ? (
         <LoadingState message={`Loading ${packageTypeLabel(packageType).toLowerCase()}…`} />
@@ -276,11 +370,25 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           description="Availability comes from built-in code and exact releases installed from the central Marketplace."
         />
       ) : (
-          <AdminListTable listId={`${scopeType}-${packageType}-packages`} caption={`${packageTypeLabel(packageType)}, dependencies, and activation state for ${scopeLabel}`} items={packages.data?.items ?? []} getRowKey={(item) => item.key} columns={columns} className="min-w-[920px]" />
+          <AdminListTable
+            listId={`${scopeType}-${packageType}-packages`}
+            caption={`${packageTypeLabel(packageType)}, descriptions, dependencies, and activation state for ${scopeLabel}`}
+            items={packages.data?.items ?? []}
+            getRowKey={(item) => item.key}
+            columns={columns}
+            selection={{
+              selectedKeys: selected,
+              onSelectionChange: (keys) => setSelected(keys.map(String)),
+              getLabel: (item) => item.name,
+              isDisabled: (item) => !packageHasBulkAction(item, scopeType),
+            }}
+            rowClassName={(item) => item.effective_state === 'enabled' ? 'package-row--active' : undefined}
+            className="min-w-[760px]"
+          />
       )}
 
       {packages.data && total > 0 && (
-        <AdminListBottomControls>
+        <AdminListBottomControls actions={bulkControls(`${scopeType}-packages-bulk-action-bottom`)}>
           <AdminListPagination
             embedded
             label={packageTypeLabel(packageType)}
@@ -304,6 +412,15 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           setChangeError('');
         }}
         onConfirm={applyChange}
+      />
+      <BulkStateDialog
+        action={bulkReview}
+        selectedCount={selectedItems.length}
+        items={bulkItems}
+        scopeLabel={scopeLabel}
+        pending={updateState.isPending}
+        onCancel={() => setBulkReview(null)}
+        onConfirm={applyBulkChange}
       />
 
       <Dialog open={detailsKey !== ''} onOpenChange={(open) => !open && setDetailsKey('')}>
@@ -552,45 +669,22 @@ function PackageActions({ item, scopeType, onChange }: { item: AdminPackage; sco
   }
   const desiredState = action.desiredState as 'enabled' | 'disabled';
   return (
-    <div className="inline-flex flex-wrap justify-end gap-2">
-      <Button
+    <>
+      <button
         type="button"
-        size="sm"
-        variant={desiredState === 'disabled' ? 'outline' : 'default'}
+        className={desiredState === 'disabled' ? 'text-red-700' : undefined}
         disabled={action.disabled}
         title={action.disabled ? packageActionBlockedReason(item) : undefined}
         onClick={() => onChange(desiredState)}
       >
         {desiredState === 'disabled' ? 'Deactivate' : 'Activate'}
-      </Button>
+      </button>
       {action.inheritAllowed && (
-        <Button type="button" size="sm" variant="ghost" onClick={() => onChange('inherit')}>
+        <button type="button" onClick={() => onChange('inherit')}>
           Use inherited
-        </Button>
+        </button>
       )}
-    </div>
-  );
-}
-
-function StateBadge({ item }: { item: AdminPackage }) {
-  if (!item.available || item.blockers.some((blocker) => ['lifecycle_type_mismatch', 'dependency_inactive', 'dependency_unavailable'].includes(blocker.code))) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">
-        <AlertTriangle size={13} aria-hidden="true" /> Attention
-      </span>
-    );
-  }
-  if (item.effective_state === 'enabled') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-900">
-        <CheckCircle2 size={13} aria-hidden="true" /> Active
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700">
-      <CircleOff size={13} aria-hidden="true" /> Inactive
-    </span>
+    </>
   );
 }
 
@@ -611,6 +705,65 @@ function PackageDependencyList({ item, compact = false }: { item: AdminPackage; 
         );
       })}
     </ul>
+  );
+}
+
+function BulkStateDialog({
+  action,
+  selectedCount,
+  items,
+  scopeLabel,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  action: DesiredState | null;
+  selectedCount: number;
+  items: AdminPackage[];
+  scopeLabel: string;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const skipped = selectedCount - items.length;
+  const label = action ? desiredStateLabel(action) : '';
+  return (
+    <Dialog open={action !== null} onOpenChange={(open) => !open && !pending && onCancel()}>
+      <DialogContent closeDisabled={pending}>
+        <DialogHeader>
+          <DialogTitle>{label} selected packages?</DialogTitle>
+          <DialogDescription>
+            {action ? changeDescription(action, scopeLabel) : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <p className="text-sm">
+            {items.length} {items.length === 1 ? 'package is' : 'packages are'} ready for this action.
+          </p>
+          {skipped > 0 && (
+            <p className="mt-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              {skipped} selected {skipped === 1 ? 'package already has' : 'packages already have'} this state or cannot use this action.
+            </p>
+          )}
+          {items.some((item) => action === 'enabled' && dependenciesNeedingActivation(item).length > 0) && (
+            <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+              Required inactive dependencies will be activated with their selected packages.
+            </p>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
+          <Button
+            type="button"
+            variant={action === 'disabled' ? 'destructive' : 'default'}
+            disabled={pending || items.length === 0}
+            onClick={onConfirm}
+          >
+            {pending ? 'Saving…' : `${label} ${items.length} ${items.length === 1 ? 'package' : 'packages'}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -750,6 +903,21 @@ function packageActionBlockedReason(item: AdminPackage): string {
   const dependents = blockerPackageKeys(item, 'active_dependent');
   if (dependents.length > 0) return `Deactivate ${formatPackageKeys(dependents)} first.`;
   return 'View details to resolve this package first.';
+}
+
+function packageHasBulkAction(item: AdminPackage, scopeType: PackageScopeType): boolean {
+  const action = moduleLifecycleAction(item, scopeType);
+  return (!action.statusLabel && !action.disabled && action.desiredState !== null) || action.inheritAllowed;
+}
+
+function packageSupportsBulkState(
+  item: AdminPackage,
+  scopeType: PackageScopeType,
+  desiredState: DesiredState,
+): boolean {
+  const action = moduleLifecycleAction(item, scopeType);
+  if (desiredState === 'inherit') return action.inheritAllowed;
+  return !action.statusLabel && !action.disabled && action.desiredState === desiredState;
 }
 
 function blockerPackageKeys(item: AdminPackage, code: string): string[] {

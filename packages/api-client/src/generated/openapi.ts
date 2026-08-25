@@ -2743,6 +2743,7 @@ export interface components {
         AdminTerm: {
             id: string;
             network_id: string;
+            inherited: boolean;
             parent_term_id?: string | null;
             taxonomy: components["schemas"]["Taxonomy"];
             name: string;
@@ -5032,6 +5033,7 @@ export interface operations {
             query: {
                 post_type: components["schemas"]["PostTypeKey"];
                 status?: "draft" | "published" | "archived";
+                locale?: string;
                 search?: string;
                 limit?: number;
                 offset?: components["parameters"]["Offset"];

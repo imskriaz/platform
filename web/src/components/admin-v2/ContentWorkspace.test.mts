@@ -50,6 +50,9 @@ test('drives post list columns and parent editing from the registered post type'
   assert.match(source, /parent_post_id: draft\.parent_post_id/);
   assert.match(source, /menu_order: draft\.menu_order/);
   assert.match(source, /id="content-menu-order"/);
+  assert.match(source, /aria-controls="publish-language-settings"/u);
+  assert.match(source, /\{editing \? 'OK' : 'Edit'\}/u);
+  assert.match(source, /max-h-64 space-y-3 overflow-y-auto/u);
   assert.match(source, /item\.author_display_name/);
   assert.match(source, /item\.category_terms/);
   assert.match(source, /item\.tag_terms/);
@@ -57,5 +60,8 @@ test('drives post list columns and parent editing from the registered post type'
   assert.match(source, /contentListPreferenceKey\(contentType\)/);
   assert.match(source, /parseContentListPreferences\(stored\)/);
   assert.match(source, /serializeContentListPreferences\(pageSize, hiddenColumns\)/);
+  assert.match(source, /locale: requestedLanguage \|\| undefined/u);
+  assert.match(source, /searchParameters\.get\('language'\)/u);
+  assert.match(source, /editorOptions\.data\.languages\.some/u);
   assert.doesNotMatch(source, /key: 'address'/);
 });

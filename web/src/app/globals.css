@@ -107,6 +107,19 @@ body {
   background: var(--accent-subtle);
 }
 
+.admin-list-table[data-list-id$='-packages'] tbody > tr.package-row--active > :is(td, th) {
+  background: #f0f6fc;
+}
+
+.admin-list-table[data-list-id$='-packages'] tbody > tr.package-row--active > :first-child {
+  box-shadow: inset 4px 0 #2271b1;
+}
+
+.admin-list-table[data-list-id$='-packages'] tbody > tr.package-row--active:hover > :is(td, th),
+.admin-list-table[data-list-id$='-packages'] tbody > tr.package-row--active:focus-within > :is(td, th) {
+  background: #e7f3ff;
+}
+
 .admin-list-table {
   min-width: 0;
   overscroll-behavior-x: contain;
@@ -621,13 +634,14 @@ body {
 
 /* Keep the shared asset picker focused; Uppy owns editing, not page layout. */
 .asset-picker-dashboard .uppy-Dashboard-inner {
-  border: 1px dashed var(--border-strong, #c3c4c7);
-  border-radius: 4px;
+  border: 0;
+  border-radius: 0;
   background: #fff;
 }
 
-.asset-picker-dashboard .uppy-Dashboard-AddFiles {
-  border: 0;
+.asset-picker-dashboard .uppy-Dashboard-AddFiles,
+.asset-picker-dashboard .uppy-Dashboard-dropFilesHereHint {
+  border: 0 !important;
 }
 
 .asset-picker-dashboard .uppy-Dashboard-AddFiles-title {
@@ -647,5 +661,5 @@ body {
 }
 
 .asset-picker-dashboard--active .uppy-Dashboard-inner {
-  border-style: solid;
+  border: 1px solid var(--border, #dcdcde);
 }

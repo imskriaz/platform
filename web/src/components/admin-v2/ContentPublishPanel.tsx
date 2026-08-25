@@ -88,11 +88,11 @@ export function ContentPublishPanel({
       <div className="space-y-2.5 px-3 py-3 text-[13px]">
         <PublishFact icon={<KeyRound aria-hidden="true" />} label="Status">
           {editingStatus ? (
-            <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
               <label className="sr-only" htmlFor="content-publish-status">Status</label>
               <select
                 id="content-publish-status"
-                className="h-8 border border-[var(--border-strong)] bg-white px-2 text-[13px]"
+                className="h-8 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-[13px]"
                 value={status}
                 disabled={pending}
                 onChange={(event) => onStatusChange(event.target.value as ContentStatus)}
@@ -111,9 +111,9 @@ export function ContentPublishPanel({
         </PublishFact>
         <PublishFact icon={<Eye aria-hidden="true" />} label="Visibility">
           {editingVisibility ? (
-            <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
               <label className="sr-only" htmlFor="content-visibility">Visibility</label>
-              <select id="content-visibility" className="h-8 border border-[var(--border-strong)] bg-white px-2 text-[13px]" value={visibility} disabled={pending} onChange={(event) => onVisibilityChange(event.target.value as 'public' | 'private')}>
+              <select id="content-visibility" className="h-8 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-[13px]" value={visibility} disabled={pending} onChange={(event) => onVisibilityChange(event.target.value as 'public' | 'private')}>
                 <option value="public">Public</option>
                 <option value="private">Private</option>
               </select>
@@ -125,9 +125,9 @@ export function ContentPublishPanel({
         </PublishFact>
         <PublishFact icon={<CalendarDays aria-hidden="true" />} label={publishedAt ? (isFuture(publishedAt) ? 'Schedule for' : 'Published on') : 'Publish'}>
           {editingDate ? (
-            <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
               <label className="sr-only" htmlFor="content-published-at">Publication date</label>
-              <input id="content-published-at" type="datetime-local" className="h-8 max-w-full border border-[var(--border-strong)] bg-white px-1 text-[12px]" value={toLocalDateTime(publishedAt)} onChange={(event) => onPublishedAtChange(event.target.value ? new Date(event.target.value).toISOString() : null)} />
+              <input id="content-published-at" type="datetime-local" className="h-8 min-w-0 w-full border border-[var(--border-strong)] bg-white px-1 text-[12px]" value={toLocalDateTime(publishedAt)} onChange={(event) => onPublishedAtChange(event.target.value ? new Date(event.target.value).toISOString() : null)} />
               <button type="button" className="text-[var(--teal-700)] underline" onClick={() => setEditingDate(false)}>OK</button>
             </span>
           ) : (
@@ -155,8 +155,8 @@ export function ContentPublishPanel({
 
 function PublishFact({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[16px_auto_minmax(0,1fr)] items-start gap-x-1.5">
-      <span className="mt-0.5 [&>svg]:size-4 [&>svg]:stroke-[1.8]">{icon}</span>
+    <div className="grid min-h-8 grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-x-1.5">
+      <span className="[&>svg]:size-4 [&>svg]:stroke-[1.8]">{icon}</span>
       <span>{label}:</span>
       <span className="min-w-0">{children}</span>
     </div>

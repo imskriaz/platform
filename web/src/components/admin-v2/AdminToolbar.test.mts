@@ -17,6 +17,7 @@ test('keeps the requested WordPress toolbar order without a separate My Sites it
   const networks = toolbar.indexOf('aria-label="My Networks"');
   const create = toolbar.indexOf('href="/admin/posts/new"');
   const search = toolbar.indexOf('aria-label="Search administration"');
+  const languages = toolbar.indexOf('aria-label="Content language"');
   const notifications = toolbar.indexOf('<NotificationCenter');
   const account = toolbar.indexOf('aria-label="Account"');
 
@@ -24,9 +25,19 @@ test('keeps the requested WordPress toolbar order without a separate My Sites it
   assert.ok(identity < networks);
   assert.ok(networks < create);
   assert.ok(create < search);
-  assert.ok(search < notifications);
+  assert.ok(search < languages);
+  assert.ok(languages < notifications);
   assert.ok(notifications < account);
   assert.doesNotMatch(toolbar, />My Sites</);
+});
+
+test('shows the content language switcher only when multiple language packages are active', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /useActiveLanguages\(\{ retry: false \}\)/u);
+  assert.match(source, /toolbarLanguages\.length > 1/u);
+  assert.match(source, /role="menu" aria-label="Content language"/u);
+  assert.match(source, /adminLanguageHref\('\/admin\/posts', '', language\.locale\)/u);
 });
 
 test('opens toolbar menus for mouse and keyboard users with touch click fallback', async () => {

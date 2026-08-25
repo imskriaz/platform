@@ -159,10 +159,19 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       className: 'px-3 py-2 align-top',
       render: (term) => (
         <>
-          <AdminListPrimaryAction><button type="button" onClick={() => editTerm(term)}>{term.name}</button></AdminListPrimaryAction>
+          <AdminListPrimaryAction>
+            {term.inherited ? <span>{term.name}</span> : <button type="button" onClick={() => editTerm(term)}>{term.name}</button>}
+          </AdminListPrimaryAction>
+          {term.inherited && <p className="text-xs text-[var(--text-secondary)]">Inherited from an ancestor Network</p>}
           <AdminListRowActions>
-            <button type="button" onClick={() => editTerm(term)}>Edit</button>
-            <button type="button" className="text-red-700" disabled={pending} onClick={() => deleteTerm(term)}>Delete</button>
+            {term.inherited ? (
+              <span className="text-[var(--text-secondary)]">Managed by its owning Network</span>
+            ) : (
+              <>
+                <button type="button" onClick={() => editTerm(term)}>Edit</button>
+                <button type="button" className="text-red-700" disabled={pending} onClick={() => deleteTerm(term)}>Delete</button>
+              </>
+            )}
           </AdminListRowActions>
         </>
       ),
@@ -209,7 +218,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
             {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
             {list.data && list.data.items.length > 0 && (
               <>
-                <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name }} className="min-w-[620px]" />
+            <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name, isDisabled: (term) => term.inherited }} className="min-w-[620px]" />
                 <AdminListBottomControls actions={bulkControls}>
                   <AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelected([]); }} embedded />
                 </AdminListBottomControls>

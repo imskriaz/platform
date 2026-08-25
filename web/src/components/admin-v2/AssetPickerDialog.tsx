@@ -32,6 +32,7 @@ import { useEffect, useId, useMemo, useState, type ComponentType } from 'react';
 import {
   ASSET_PICKER_TABS,
   DEFAULT_ASSET_PICKER_RESTRICTIONS,
+  type AssetPickerKind,
   type AssetPickerTab,
   assetPickerErrorMessage,
   assetPickerPage,
@@ -54,7 +55,7 @@ export type AssetPickerDialogProps = {
   title: string;
   description: string;
   selectLabel: string;
-  kind?: 'image' | 'video';
+  kind?: AssetPickerKind;
   crop?: {
     aspectRatio: number;
     outputWidth: number;
@@ -65,7 +66,7 @@ export type AssetPickerDialogProps = {
 };
 
 /**
- * Shared image-asset workflow. The Media Library API remains the only asset
+ * Shared asset workflow. The Media Library API remains the only asset
  * authority; Uppy is limited to local selection and browser-side editing.
  */
 export function AssetPickerDialog({
@@ -84,12 +85,14 @@ export function AssetPickerDialog({
   const [selected, setSelected] = useState<AdminAsset>();
   const [uploaded, setUploaded] = useState<AdminAsset>();
   const [pending, setPending] = useState(false);
+  const [libraryKind, setLibraryKind] = useState<'image' | 'video'>('image');
 
   useEffect(() => {
     if (!open) return;
     setSelected(undefined);
     setUploaded(undefined);
     setPending(false);
+    setLibraryKind('image');
     setTab('upload');
   }, [open]);
 
@@ -103,26 +106,29 @@ export function AssetPickerDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
-        className="grid max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl grid-rows-[auto_minmax(0,1fr)_auto] rounded-[2px] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]"
+        className="h-[calc(100dvh-1rem)] max-h-[760px] w-[calc(100%-1rem)] max-w-[1480px] rounded-md sm:h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]"
         closeDisabled={pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           triggerRef?.current?.focus();
         }}
       >
-        <Tabs className="contents" value={tab} onValueChange={(next) => !pending && setTab(next as AssetPickerTab)}>
-          <DialogHeader className="pb-0">
-            <DialogTitle className="text-lg">{title}</DialogTitle>
+        <Tabs className="flex min-h-0 flex-1 flex-col" value={tab} onValueChange={(next) => !pending && setTab(next as AssetPickerTab)}>
+          <DialogHeader className="border-b-0 pb-3">
+            <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
-            <TabsList aria-label="Choose image source" className="-mx-5 mt-3 border-t border-slate-200 bg-white">
-              {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{item.label}</TabsTrigger>)}
-            </TabsList>
           </DialogHeader>
+          <TabsList
+            aria-label={`Choose ${kind === 'media' ? 'media' : kind} source`}
+            className="shrink-0 border-y border-slate-200 border-b-slate-200 bg-slate-50 px-5"
+          >
+            {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{item.label}</TabsTrigger>)}
+          </TabsList>
 
-          <TabsContent value={tab}>
-            <DialogBody className="p-0">
+          <TabsContent className="min-h-0 flex-1 overflow-hidden" value={tab}>
+            <DialogBody className="h-full p-0">
           {tab === 'upload' ? (
-            <AssetImageUpload
+            <AssetUpload
               kind={kind}
               crop={crop}
               disabled={pending}
@@ -131,7 +137,12 @@ export function AssetPickerDialog({
             />
           ) : (
             <AssetImageLibrary
-              kind={kind}
+              kind={kind === 'media' ? libraryKind : kind}
+              mediaKind={kind === 'media' ? libraryKind : undefined}
+              onMediaKindChange={kind === 'media' ? (nextKind) => {
+                setLibraryKind(nextKind);
+                setSelected(undefined);
+              } : undefined}
               selectedID={selected?.id ?? selectedID}
               onSelect={setSelected}
             />
@@ -142,7 +153,7 @@ export function AssetPickerDialog({
 
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <p className="min-w-0 truncate text-xs text-slate-600" aria-live="polite">
-            {chosen ? `Selected: ${chosen.file_name}` : `Select or upload one ${kind}.`}
+            {chosen ? `Selected: ${chosen.file_name}` : `Select or upload one ${kind === 'media' ? 'image or video' : kind}.`}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="outline" disabled={pending} onClick={close}>Cancel</Button>
@@ -160,14 +171,14 @@ export function AssetPickerDialog({
   );
 }
 
-function AssetImageUpload({
+function AssetUpload({
   kind,
   crop,
   disabled,
   onPendingChange,
   onUploaded,
 }: {
-  kind: 'image' | 'video';
+  kind: AssetPickerKind;
   crop?: AssetPickerDialogProps['crop'];
   disabled: boolean;
   onPendingChange: (pending: boolean) => void;
@@ -186,17 +197,22 @@ function AssetImageUpload({
 
   const uppy = useMemo(() => {
     const video = kind === 'video';
+    const media = kind === 'media';
     const next = new Uppy<PickerMeta, PickerBody>({
       id: `asset-picker-${instanceID}`,
       autoProceed: false,
       allowMultipleUploadBatches: false,
       restrictions: {
         maxNumberOfFiles: 1,
-        maxFileSize: video ? 32 * 1024 * 1024 : DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize,
-        allowedFileTypes: video ? ['video/mp4', 'video/webm'] : [...DEFAULT_ASSET_PICKER_RESTRICTIONS.editableMimeTypes],
+        maxFileSize: video || media ? 32 * 1024 * 1024 : DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize,
+        allowedFileTypes: media
+          ? [...DEFAULT_ASSET_PICKER_RESTRICTIONS.editableMimeTypes, 'video/mp4', 'video/webm']
+          : video
+            ? ['video/mp4', 'video/webm']
+            : [...DEFAULT_ASSET_PICKER_RESTRICTIONS.editableMimeTypes],
       },
     });
-    if (!video) next.use(ImageEditor, {
+    if (kind !== 'video') next.use(ImageEditor, {
       quality: 0.9,
       actions: {
         revert: true,
@@ -274,21 +290,22 @@ function AssetImageUpload({
     );
   }
 
+  const imageFile = kind === 'image' || (kind === 'media' && file?.type?.startsWith('image/'));
+
   return (
-    <div className="asset-picker-upload bg-slate-50">
-      <div className="px-4 py-5 sm:px-6 sm:py-6">
-        <div className={`mx-auto w-full transition-[max-width] ${file ? 'max-w-2xl' : 'max-w-lg'}`}>
+    <div className="asset-picker-upload flex h-full min-h-[320px] flex-col bg-white">
+      <div className="flex min-h-0 flex-1 items-center justify-center p-4 sm:p-6">
+        <div className={`w-full transition-[max-width] ${file ? 'max-w-3xl' : 'max-w-xl'}`}>
           <DashboardComponent
             uppy={uppy}
             className={file ? 'asset-picker-dashboard asset-picker-dashboard--active' : 'asset-picker-dashboard'}
             width="100%"
-            height={file ? 420 : 248}
-            autoOpen={kind === 'image' ? 'imageEditor' : undefined}
+            height={file ? 420 : 320}
             disabled={disabled}
             disableStatusBar
             hideUploadButton
             proudlyDisplayPoweredByUppy={false}
-            note={kind === 'video' ? 'MP4 or WebM · maximum 32 MB' : 'JPEG, PNG, or WebP · maximum 10 MB'}
+            note={kind === 'media' ? 'JPEG, PNG, WebP, MP4, or WebM · maximum 32 MB' : kind === 'video' ? 'MP4 or WebM · maximum 32 MB' : 'JPEG, PNG, or WebP · maximum 10 MB'}
             singleFileFullScreen
             theme="light"
           />
@@ -301,7 +318,7 @@ function AssetImageUpload({
       </div>
       {file && (
         <div className="grid gap-3 border-t border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-6">
-          {kind === 'image' && <label className="grid gap-1 text-sm font-medium text-slate-700">
+          {imageFile && <label className="grid gap-1 text-sm font-medium text-slate-700">
             Alternative text <span className="font-normal text-slate-500">(optional)</span>
             <Input
               value={altText}
@@ -316,7 +333,7 @@ function AssetImageUpload({
             disabled={editing || upload.isPending || Boolean(uploadedID)}
             onClick={uploadImage}
           >
-            {uploadedID ? 'Uploaded' : upload.isPending ? 'Uploading…' : editing ? 'Finish editing first' : `Upload ${kind}`}
+            {uploadedID ? 'Uploaded' : upload.isPending ? 'Uploading…' : editing ? 'Finish editing first' : `Upload ${kind === 'media' ? 'media' : kind}`}
           </Button>
           {upload.error && (
             <p className="border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900 sm:col-span-2" role="alert">
@@ -331,10 +348,14 @@ function AssetImageUpload({
 
 function AssetImageLibrary({
   kind,
+  mediaKind,
+  onMediaKindChange,
   selectedID,
   onSelect,
 }: {
   kind: 'image' | 'video';
+  mediaKind?: 'image' | 'video';
+  onMediaKindChange?: (kind: 'image' | 'video') => void;
   selectedID?: string | null;
   onSelect: (asset: AdminAsset) => void;
 }) {
@@ -343,14 +364,9 @@ function AssetImageLibrary({
   const [offset, setOffset] = useState(0);
   const query = useAdminAssets(assetPickerQuery(search, offset, kind));
   const page = assetPickerPage(offset, query.data?.page.total ?? 0);
-  const hasItems = Boolean(query.data?.items.length);
 
   return (
-    <div className={`flex min-h-[240px] flex-col ${
-      hasItems
-        ? 'h-[min(440px,calc(100dvh-13rem))]'
-        : 'h-[min(300px,calc(100dvh-13rem))]'
-    }`}>
+    <div className="flex h-full min-h-[320px] flex-col">
       <form
         className="flex gap-2 border-b border-slate-200 bg-slate-50 p-3"
         role="search"
@@ -360,6 +376,20 @@ function AssetImageLibrary({
           setOffset(0);
         }}
       >
+        {mediaKind && onMediaKindChange && (
+          <label className="sr-only" htmlFor="asset-picker-media-kind">Media type</label>
+        )}
+        {mediaKind && onMediaKindChange && (
+          <select
+            id="asset-picker-media-kind"
+            className="h-10 border border-[var(--border-strong)] bg-white px-2 text-sm"
+            value={mediaKind}
+            onChange={(event) => onMediaKindChange(event.target.value as 'image' | 'video')}
+          >
+            <option value="image">Images</option>
+            <option value="video">Videos</option>
+          </select>
+        )}
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search Media Library</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />

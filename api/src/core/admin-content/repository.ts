@@ -119,11 +119,12 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId: access.userId }, async (client) => {
       const search = `%${escapeLike(input.search ?? '')}%`;
       const args: unknown[] = [tenant.network_id, tenant.site_id, input.post_type, input.status ?? '', input.search ?? '', search,
-        access.readOwn, access.userId, access.readOthers, access.readPrivate];
+        access.readOwn, access.userId, access.readOthers, access.readPrivate, input.locale ?? ''];
       const where = `post.post_type=$3
         AND ($4='' OR post.status=$4) AND ($5='' OR post.title ILIKE $6 ESCAPE E'\\\\' OR post.slug ILIKE $6 ESCAPE E'\\\\')
         AND (($7::BOOLEAN AND post.author_user_id=$8::BIGINT) OR ($9::BOOLEAN AND post.author_user_id IS DISTINCT FROM $8::BIGINT))
-        AND (post.status='published' OR $10::BOOLEAN)`;
+        AND (post.status='published' OR $10::BOOLEAN)
+        AND ($11='' OR post.locale=$11)`;
       const result = await client.query<PostListRow>(input.hierarchical ? `
         WITH RECURSIVE effective AS MATERIALIZED (${EFFECTIVE_ADMIN_POSTS}),
         matching_posts AS MATERIALIZED (
@@ -154,7 +155,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
           SELECT id, updated_at, tree_path
           FROM ordered_posts
           ORDER BY tree_path
-          LIMIT $11 OFFSET $12
+          LIMIT $12 OFFSET $13
         ), page_total AS (
           SELECT COUNT(*)::TEXT AS total FROM matching_posts
         )
@@ -172,7 +173,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
           SELECT id, updated_at
           FROM matching_posts
           ORDER BY updated_at DESC, id DESC
-          LIMIT $11 OFFSET $12
+          LIMIT $12 OFFSET $13
         ), page_total AS (
           SELECT COUNT(*)::TEXT AS total FROM matching_posts
         )
@@ -500,7 +501,7 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         WHERE ${where}
         ORDER BY term.sort_order,term.name,term.id LIMIT $6 OFFSET $7
       `, [...args, input.limit, input.offset]);
-      return { items: rows.rows.map(termFromRow), page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(count.rows[0]?.total) } };
+      return { items: rows.rows.map((row) => termFromRow(row, tenant)), page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(count.rows[0]?.total) } };
     });
   }
 
@@ -513,20 +514,23 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         WHERE term.id=$2::BIGINT
         LIMIT 1
       `, [tenant.network_id, termId]);
-      return result.rows[0] ? termFromRow(result.rows[0]) : undefined;
+      return result.rows[0] ? termFromRow(result.rows[0], tenant) : undefined;
     });
   }
 
   async create(tenant: TenantContext, input: TermMutationInput): Promise<AdminTerm> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
-      await validateParent(client, tenant.network_id, input.taxonomy, '', input.parent_term_id);
+      const parentTermId = input.parent_term_id === null
+        ? null
+        : (await materializeTermIDs(client, tenant.network_id, input.taxonomy, [input.parent_term_id], []))[0] ?? null;
+      await validateParent(client, tenant.network_id, input.taxonomy, '', parentTermId);
       let result;
       try {
         result = await client.query<{ id: string }>(`
           INSERT INTO term (network_id, parent_term_id, taxonomy, name, slug, description, sort_order)
           VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, NULLIF($6, ''), $7)
           RETURNING id::TEXT AS id
-        `, [tenant.network_id, input.parent_term_id, input.taxonomy, input.name, input.slug, input.description, input.sort_order]);
+        `, [tenant.network_id, parentTermId, input.taxonomy, input.name, input.slug, input.description, input.sort_order]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
@@ -544,7 +548,7 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         WHERE id = $1::BIGINT AND network_id = $2::BIGINT
         LIMIT 1
       `, [termId, tenant.network_id]);
-      return result.rows[0] ? termFromRow(result.rows[0]) : undefined;
+      return result.rows[0] ? termFromRow(result.rows[0], tenant) : undefined;
     });
   }
 
@@ -553,7 +557,10 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
       const current = await readTermForUpdate(client, tenant, termId);
       if (!current) throw new AdminContentNotFoundError();
       if (current.revision !== input.revision) throw new AdminContentConflictError();
-      await validateParent(client, tenant.network_id, current.taxonomy, termId, input.parent_term_id);
+      const parentTermId = input.parent_term_id === null
+        ? null
+        : (await materializeTermIDs(client, tenant.network_id, current.taxonomy, [input.parent_term_id], []))[0] ?? null;
+      await validateParent(client, tenant.network_id, current.taxonomy, termId, parentTermId);
       try {
         await client.query(`
           UPDATE term
@@ -564,7 +571,7 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
               sort_order = $7,
               status = $8
           WHERE network_id = $1::BIGINT AND id = $2::BIGINT
-        `, [tenant.network_id, termId, input.parent_term_id, input.name, input.slug, input.description, input.sort_order, input.status]);
+        `, [tenant.network_id, termId, parentTermId, input.name, input.slug, input.description, input.sort_order, input.status]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
@@ -648,9 +655,10 @@ async function withEffectiveTranslations<T extends Post>(
   }));
 }
 
-function termFromRow(row: TermRow): AdminTerm {
+function termFromRow(row: TermRow, tenant: TenantContext): AdminTerm {
   return {
-    id: row.id, network_id: row.network_id, parent_term_id: row.parent_term_id, taxonomy: row.taxonomy as AdminTerm['taxonomy'],
+    id: row.id, network_id: row.network_id, inherited: row.network_id !== tenant.network_id,
+    parent_term_id: row.parent_term_id, taxonomy: row.taxonomy as AdminTerm['taxonomy'],
     name: row.name, slug: row.slug, description: row.description, sort_order: row.sort_order, status: row.status as AdminTerm['status'],
     post_count: parseDatabaseCount(row.post_count), created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(), revision: revision(row),
   };
@@ -1158,7 +1166,7 @@ async function readTerm(client: PoolClient, tenant: TenantContext, termId: strin
   `, [tenant.network_id, termId]);
   const row = result.rows[0];
   if (!row) throw new AdminContentNotFoundError();
-  return termFromRow(row);
+  return termFromRow(row, tenant);
 }
 
 async function readTermForUpdate(client: PoolClient, tenant: TenantContext, termId: string): Promise<AdminTerm | undefined> {
@@ -1168,7 +1176,7 @@ async function readTermForUpdate(client: PoolClient, tenant: TenantContext, term
     WHERE network_id = $1::BIGINT AND id = $2::BIGINT
     FOR UPDATE
   `, [tenant.network_id, termId]);
-  return result.rows[0] ? termFromRow(result.rows[0]) : undefined;
+  return result.rows[0] ? termFromRow(result.rows[0], tenant) : undefined;
 }
 
 async function validateParent(

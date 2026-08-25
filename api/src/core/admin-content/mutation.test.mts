@@ -176,7 +176,7 @@ test('rejects post mutation without the compiled capability', async () => {
 test('authorizes term creation and uses the term mutation repository', async () => {
   let received: unknown;
   const term: AdminTerm = {
-    id: '5', network_id: '2', taxonomy: 'category', name: 'News', slug: 'news', description: '', sort_order: 0,
+    id: '5', network_id: '2', inherited: false, taxonomy: 'category', name: 'News', slug: 'news', description: '', sort_order: 0,
     status: 'active', post_count: 0, created_at: '2026-08-01T00:00:00.000Z', updated_at: '2026-08-01T00:00:00.000Z', revision: 'b'.repeat(43),
   };
   const reads: AdminTermRepository = {

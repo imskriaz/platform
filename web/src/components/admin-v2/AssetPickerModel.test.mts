@@ -88,6 +88,7 @@ test('uses the canonical video filter without changing image-picker defaults', (
   assert.equal(assetPickerQuery('', 0).kind, 'image');
   assert.equal(assetPickerQuery('', 0, 'video').kind, 'video');
   assert.equal(assetPickerErrorMessage({ code: 'unsupported_file' }, 'upload', 'video'), 'Choose an MP4 or WebM video.');
+  assert.equal(assetPickerErrorMessage({ code: 'unsupported_file' }, 'upload', 'media'), 'Choose a JPEG, PNG, WebP, MP4, or WebM file.');
 });
 
 test('selects an item only when it is present in the loaded Media Library page', () => {

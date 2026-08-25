@@ -7,6 +7,7 @@ import {
   useAdminPackage,
   useAdminPostTypes,
   useAccessibleNetworks,
+  useActiveLanguages,
   useLogout,
 } from '@alumnicommons/api-client';
 import {
@@ -16,6 +17,7 @@ import {
   Database,
   FileText,
   Files,
+  Globe2,
   Images,
   LayoutDashboard,
   ListChecks,
@@ -32,7 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { ThemeRegion } from '@alumnicommons/ui';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SiteLink as Link,
@@ -56,6 +58,7 @@ import {
 } from './adminToolbarModel';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { siteExtensionRegistry } from '@/extensions/registry';
+import { adminLanguageHref, selectedAdminLanguage } from './adminLanguageContext';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
@@ -75,7 +78,7 @@ const navigationIcons = {
   database: Database,
 };
 
-type ToolbarMenu = 'networks' | 'search' | 'notifications' | 'account';
+type ToolbarMenu = 'networks' | 'search' | 'languages' | 'notifications' | 'account';
 
 export function AdminShell({
   children,
@@ -108,7 +111,9 @@ export function AdminShell({
   const toolbarCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const siteHref = useSiteHref();
   const pathname = usePathname();
+  const searchParameters = useSearchParams();
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
+  const activeLanguages = useActiveLanguages({ retry: false });
   const postTypes = useAdminPostTypes({ enabled: area === 'site' });
   const formsPackage = useAdminPackage(
     'forms',
@@ -141,6 +146,11 @@ export function AdminShell({
   const destinationLabel = navigationDestinationLabel(navigation, destination, postType)
     ?? 'Administration';
   const toolbarNetworks = accessibleNetworks.data?.items;
+  const toolbarLanguages = activeLanguages.data ?? [];
+  const activeLanguage = selectedAdminLanguage(
+    toolbarLanguages,
+    searchParameters.get('language'),
+  );
   const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
   const searchDestinations = useMemo(() => {
     const unique = new Map<string, { href: string; label: string }>();
@@ -618,6 +628,40 @@ export function AdminShell({
             </div>
           )}
         </div>
+
+        {toolbarLanguages.length > 1 && (
+          <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('languages')}>
+            <button
+              type="button"
+              aria-label="Content language"
+              aria-haspopup="menu"
+              aria-expanded={toolbarMenu === 'languages'}
+              className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
+              onClick={() => toggleToolbarMenu('languages')}
+            >
+              <Globe2 size={16} aria-hidden="true" />
+              <span className="hidden lg:inline">{activeLanguage?.name ?? 'Languages'}</span>
+            </button>
+            {toolbarMenu === 'languages' && (
+              <div role="menu" aria-label="Content language" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-48">
+                <p className="border-b border-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#a7aaad]">Manage content in</p>
+                {toolbarLanguages.map((language) => (
+                  <Link
+                    key={language.package_key}
+                    role="menuitem"
+                    href={adminLanguageHref('/admin/posts', '', language.locale)}
+                    aria-current={activeLanguage?.locale === language.locale ? 'true' : undefined}
+                    className="flex h-8 items-center justify-between gap-3 px-3 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                    onClick={closeToolbarMenu}
+                  >
+                    <span>{language.name}</span>
+                    <span className="text-[10px] uppercase text-[#a7aaad]">{language.locale}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="ml-auto h-11 sm:h-8">
           <NotificationCenter

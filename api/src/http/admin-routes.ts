@@ -902,14 +902,17 @@ function settingsTenant(tenant: TenantContext, principal: AuthUser, siteAdmin = 
 }
 
 function adminPostQuery(request: Request) {
-  const query = readKnownQuery(request, ['post_type', 'status', 'search', 'limit', 'offset']);
+  const query = readKnownQuery(request, ['post_type', 'status', 'locale', 'search', 'limit', 'offset']);
   const postType = query.get('post_type');
   if (!postType) throw new InvalidQueryError('post_type is required.');
   const status = query.get('status') ?? undefined;
   if (status !== undefined && !['draft', 'published', 'archived'].includes(status)) throw new InvalidQueryError('status is invalid.');
+  const locale = query.get('locale') ?? undefined;
+  if (locale !== undefined && !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(locale)) throw new InvalidQueryError('locale is invalid.');
   return {
     post_type: postType,
     ...(status ? { status: status as 'draft' | 'published' | 'archived' } : {}),
+    ...(locale ? { locale } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 200),
     offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),

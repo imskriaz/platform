@@ -757,6 +757,9 @@ paths:
         - name: status
           in: query
           schema: {type: string, enum: [draft, published, archived]}
+        - name: locale
+          in: query
+          schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         - name: search
           in: query
           schema: {type: string, maxLength: 100}
@@ -3882,10 +3885,11 @@ components:
     AdminTerm:
       type: object
       additionalProperties: false
-      required: [id, network_id, taxonomy, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
+      required: [id, network_id, inherited, taxonomy, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$'}
         network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        inherited: {type: boolean}
         parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
         name: {type: string, minLength: 1, maxLength: 160}

@@ -1,4 +1,5 @@
 export type AssetPickerTab = 'upload' | 'library';
+export type AssetPickerKind = 'image' | 'video' | 'media';
 
 export type AssetPickerRestrictions = Readonly<{
   acceptedExtensions: readonly string[];
@@ -139,7 +140,7 @@ export function assetPickerPage(
 export function assetPickerErrorMessage(
   error: unknown,
   context: AssetPickerErrorContext,
-  kind: 'image' | 'video' = 'image',
+  kind: AssetPickerKind = 'image',
 ): string {
   const details = apiErrorDetails(error);
 
@@ -148,13 +149,16 @@ export function assetPickerErrorMessage(
   }
   if (context === 'upload') {
     if (details.status === 413 || details.code === 'file_too_large') {
+      if (kind === 'media') return 'Choose an image or video no larger than 32 MB.';
       return kind === 'video' ? 'Choose a video no larger than 32 MB.' : `Choose an image no larger than ${formatMegabytes(DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize)}.`;
     }
     if (details.code === 'unsupported_file') {
+      if (kind === 'media') return 'Choose a JPEG, PNG, WebP, MP4, or WebM file.';
       return kind === 'video' ? 'Choose an MP4 or WebM video.' : 'Choose a JPEG, PNG, or WebP image.';
     }
-    return `The ${kind} could not be uploaded. Try again.`;
+    return `The ${kind === 'media' ? 'media item' : kind} could not be uploaded. Try again.`;
   }
+  if (kind === 'media') return 'The Media Library could not be loaded. Try again.';
   return kind === 'video'
     ? 'The video library could not be loaded. Try again.'
     : 'The Media Library could not be loaded. Try again.';

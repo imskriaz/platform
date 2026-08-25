@@ -9,7 +9,7 @@ import {
   useReplaceAdminPostFeaturedMedia,
 } from '@alumnicommons/api-client';
 import { Button, Input } from '@alumnicommons/ui';
-import { ChevronDown, ChevronUp, ImageIcon, Video } from 'lucide-react';
+import { ChevronDown, ChevronUp, Images, Video } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { AssetPickerDialog } from './AssetPickerDialog';
@@ -19,7 +19,7 @@ type DraftItem = FeaturedMediaItemInput & {
   poster?: Pick<AdminAsset, 'id' | 'kind' | 'file_name' | 'content_url' | 'alt_text'> | null;
 };
 
-type PickerTarget = { kind: 'asset'; mediaKind: 'image' | 'video' } | { kind: 'poster'; index: number };
+type PickerTarget = { kind: 'asset' } | { kind: 'poster'; index: number };
 
 export function FeaturedMediaPanel({ postId }: { postId?: string }) {
   const query = useAdminPostFeaturedMedia(postId ?? '', { enabled: Boolean(postId) });
@@ -65,6 +65,20 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
   const pending = replace.isPending || remove.isPending;
   const presentationMode: FeaturedMedia['presentation_mode'] = items.length > 1 ? 'slideshow' : 'single';
 
+  function appendAsset(asset: AdminAsset) {
+    setItems((current) => {
+      if (current.some((item) => item.asset_id === asset.id)) return current;
+      return [...current, {
+        asset_id: asset.id,
+        poster_asset_id: null,
+        caption: '',
+        focal_point: null,
+        asset,
+        poster: null,
+      }].slice(0, 50);
+    });
+  }
+
   function choose(asset: AdminAsset) {
     if (!picker) return;
     if (picker.kind === 'poster') {
@@ -72,18 +86,7 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
         ? { ...item, poster_asset_id: asset.id, poster: asset }
         : item));
     } else {
-      setItems((current) => {
-        if (current.some((item) => item.asset_id === asset.id)) return current;
-        const next: DraftItem = {
-          asset_id: asset.id,
-          poster_asset_id: null,
-          caption: '',
-          focal_point: null,
-          asset,
-          poster: null,
-        };
-        return [...current, next].slice(0, 50);
-      });
+      appendAsset(asset);
     }
     setPicker(undefined);
   }
@@ -134,10 +137,17 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
         </ol>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button ref={triggerRef} type="button" size="sm" variant="outline" disabled={pending} onClick={() => setPicker({ kind: 'asset', mediaKind: 'image' })}><ImageIcon size={16} /> Add image</Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setPicker({ kind: 'asset', mediaKind: 'video' })}><Video size={16} /> Add video</Button>
-      </div>
+      <Button
+        ref={triggerRef}
+        type="button"
+        variant="outline"
+        className="h-10 w-full rounded-none"
+        disabled={pending}
+        onClick={() => setPicker({ kind: 'asset' })}
+      >
+        <Images size={17} aria-hidden="true" />
+        {items.length > 0 ? 'Add media' : 'Choose featured media'}
+      </Button>
 
       {(replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">Featured media could not be saved. Refresh and try again.</p>}
 
@@ -168,11 +178,11 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
       <AssetPickerDialog
         open={Boolean(picker)}
         triggerRef={triggerRef}
-        kind={picker?.kind === 'asset' ? picker.mediaKind : 'image'}
+        kind={picker?.kind === 'asset' ? 'media' : 'image'}
         selectedID={picker?.kind === 'poster' ? items[picker.index]?.poster_asset_id : undefined}
-        title={picker?.kind === 'poster' ? 'Choose video poster' : `Choose featured ${picker?.kind === 'asset' ? picker.mediaKind : 'media'}`}
-        description="Choose an active asset from this Site Media Library or upload a new one."
-        selectLabel="Use this media"
+        title={picker?.kind === 'poster' ? 'Choose video poster' : 'Featured media'}
+        description={picker?.kind === 'poster' ? 'Upload a poster image or choose one from the Media Library.' : 'Upload an image or video, or choose one from the Media Library.'}
+        selectLabel={picker?.kind === 'poster' ? 'Use as poster' : 'Add media'}
         onClose={() => setPicker(undefined)}
         onSelect={choose}
       />

@@ -974,6 +974,7 @@ export function useAdminPosts(
   const normalized = { ...query, search: query.search?.trim() };
   const parameters = new URLSearchParams({ post_type: normalized.post_type });
   if (normalized.status) parameters.set('status', normalized.status);
+  if (normalized.locale) parameters.set('locale', normalized.locale);
   if (normalized.search) parameters.set('search', normalized.search);
   parameters.set('limit', String(normalized.limit ?? 50));
   parameters.set('offset', String(normalized.offset ?? 0));

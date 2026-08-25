@@ -24,8 +24,9 @@ import {
   ErrorState,
   Input,
 } from '@alumnicommons/ui';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Languages } from 'lucide-react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { formatMediumDateTime } from '@/lib/dateFormat';
 import { AdminEditor } from './AdminEditor';
@@ -85,13 +86,19 @@ const emptyDraft = {
 
 export function ContentListWorkspace({ contentType }: { contentType: ContentType }) {
   const router = useRouter();
+  const searchParameters = useSearchParams();
   const siteHref = useSiteHref();
   const postTypes = useAdminPostTypes();
   const definition = findPostTypeDefinition(postTypes.data?.items, contentType);
   const features = contentListFeatures(definition);
   const { plural: label, singular } = contentTypeLabels(definition, contentType);
   const listPath = contentCollectionPath(contentType);
-  const listQuery = contentType === 'post' || contentType === 'page' ? '' : `?post_type=${encodeURIComponent(contentType)}`;
+  const requestedLanguage = searchParameters.get('language') ?? '';
+  const listParameters = new URLSearchParams();
+  if (contentType !== 'post' && contentType !== 'page') listParameters.set('post_type', contentType);
+  if (requestedLanguage) listParameters.set('language', requestedLanguage);
+  const serializedListParameters = listParameters.toString();
+  const listQuery = serializedListParameters ? `?${serializedListParameters}` : '';
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [status, setStatus] = useState<ContentStatus | ''>('');
@@ -103,7 +110,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const [preferencesFor, setPreferencesFor] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const list = useAdminPosts({ post_type: contentType, status: status || undefined, search: search || undefined, limit: pageSize, offset });
+  const list = useAdminPosts({ post_type: contentType, locale: requestedLanguage || undefined, status: status || undefined, search: search || undefined, limit: pageSize, offset });
   const update = useUpdateAdminPost();
   const remove = useDeleteAdminPost();
   const selectedItems = list.data?.items.filter((item) => selected.includes(item.id)) ?? [];
@@ -354,6 +361,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
 
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {
   const router = useRouter();
+  const searchParameters = useSearchParams();
   const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
   const postTypes = useAdminPostTypes();
@@ -379,6 +387,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     limit: 50,
   });
   const pending = create.isPending || update.isPending || remove.isPending;
+  const requestedLanguage = searchParameters.get('language');
 
   useUnsavedChanges(dirty && !pending, `Discard your unsaved ${label.toLowerCase()} changes?`);
 
@@ -407,9 +416,12 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
 
   useEffect(() => {
     if (!item && !draft.locale && editorOptions.data?.primary_locale) {
-      setDraft((current) => ({ ...current, locale: editorOptions.data!.primary_locale }));
+      const initialLanguage = editorOptions.data.languages.some((language) => language.locale === requestedLanguage)
+        ? requestedLanguage!
+        : editorOptions.data.primary_locale;
+      setDraft((current) => ({ ...current, locale: initialLanguage }));
     }
-  }, [draft.locale, editorOptions.data, item]);
+  }, [draft.locale, editorOptions.data, item, requestedLanguage]);
 
   function change<Key extends keyof typeof draft>(key: Key, value: (typeof draft)[Key]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -606,57 +618,84 @@ function PublishLanguageAndSites({
   options?: PostEditorOptions;
   onChange: <Key extends keyof typeof emptyDraft>(key: Key, value: (typeof emptyDraft)[Key]) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const languageName = (
+    options?.languages.find((language) => language.locale === draft.locale)?.name
+    ?? draft.locale
+  ) || 'Not selected';
+
   return (
-    <div className="space-y-3 border-t border-[var(--border)] px-3 py-3 text-[13px]">
-      <label className="grid gap-1 font-semibold" htmlFor="post-language">
-        Language
-        <select
-          id="post-language"
-          className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
-          value={draft.locale}
-          onChange={(event) => {
-            onChange('locale', event.target.value);
-            onChange('translation_post_id', null);
-            onChange('parent_post_id', null);
-          }}
-        >
-          {!options?.languages.some((language) => language.locale === draft.locale) && draft.locale && <option value={draft.locale}>{draft.locale}</option>}
-          {options?.languages.map((language) => <option key={language.package_key} value={language.locale}>{language.name}</option>)}
-        </select>
-      </label>
+    <div className="border-t border-[var(--border)] text-[13px]">
+      <div className="grid min-h-11 grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-x-1.5 px-3">
+        <Languages className="size-4 stroke-[1.8]" aria-hidden="true" />
+        <span>Language:</span>
+        <span className="min-w-0">
+          <span className="font-semibold">{languageName}</span>{' '}
+          <button
+            type="button"
+            className="text-[var(--teal-700)] underline"
+            aria-expanded={editing}
+            aria-controls="publish-language-settings"
+            onClick={() => setEditing((current) => !current)}
+          >
+            {editing ? 'OK' : 'Edit'}
+          </button>
+        </span>
+      </div>
 
-      <label className="grid gap-1 font-semibold" htmlFor="post-translation">
-        Link to another language
-        <select
-          id="post-translation"
-          className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
-          value={draft.translation_post_id ?? ''}
-          onChange={(event) => onChange('translation_post_id', event.target.value || null)}
-        >
-          <option value="">Not linked</option>
-          {options?.translation_candidates.map((candidate) => (
-            <option key={candidate.post_id} value={candidate.post_id}>{candidate.title} ({candidate.locale})</option>
-          ))}
-        </select>
-      </label>
+      {editing && (
+        <div id="publish-language-settings" className="max-h-64 space-y-3 overflow-y-auto border-t border-[var(--border)] bg-slate-50 px-3 py-3">
+          <label className="grid gap-1 font-semibold" htmlFor="post-language">
+            Language
+            <select
+              id="post-language"
+              className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
+              value={draft.locale}
+              onChange={(event) => {
+                onChange('locale', event.target.value);
+                onChange('translation_post_id', null);
+                onChange('parent_post_id', null);
+              }}
+            >
+              {!options?.languages.some((language) => language.locale === draft.locale) && draft.locale && <option value={draft.locale}>{draft.locale}</option>}
+              {options?.languages.map((language) => <option key={language.package_key} value={language.locale}>{language.name}</option>)}
+            </select>
+          </label>
 
-      <fieldset>
-        <legend className="font-semibold">Share to Sites in {options?.network_name ?? 'this Network'}</legend>
-        <div className="mt-1 max-h-32 space-y-1 overflow-y-auto border border-[var(--border)] bg-white p-2">
-          {options?.distribution_sites.length ? options.distribution_sites.map((site) => (
-            <label key={site.id} className="flex min-h-7 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={draft.distribution_site_ids.includes(site.id)}
-                onChange={(event) => onChange('distribution_site_ids', event.target.checked
-                  ? [...draft.distribution_site_ids, site.id]
-                  : draft.distribution_site_ids.filter((id) => id !== site.id))}
-              />
-              <span>{site.name}</span>
-            </label>
-          )) : <p className="text-[var(--text-secondary)]">No other Sites are available.</p>}
+          <label className="grid gap-1 font-semibold" htmlFor="post-translation">
+            Link to another language
+            <select
+              id="post-translation"
+              className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
+              value={draft.translation_post_id ?? ''}
+              onChange={(event) => onChange('translation_post_id', event.target.value || null)}
+            >
+              <option value="">Not linked</option>
+              {options?.translation_candidates.map((candidate) => (
+                <option key={candidate.post_id} value={candidate.post_id}>{candidate.title} ({candidate.locale})</option>
+              ))}
+            </select>
+          </label>
+
+          <fieldset>
+            <legend className="font-semibold">Share to Sites in {options?.network_name ?? 'this Network'}</legend>
+            <div className="mt-1 max-h-32 space-y-1 overflow-y-auto border border-[var(--border)] bg-white p-2">
+              {options?.distribution_sites.length ? options.distribution_sites.map((site) => (
+                <label key={site.id} className="flex min-h-7 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={draft.distribution_site_ids.includes(site.id)}
+                    onChange={(event) => onChange('distribution_site_ids', event.target.checked
+                      ? [...draft.distribution_site_ids, site.id]
+                      : draft.distribution_site_ids.filter((id) => id !== site.id))}
+                  />
+                  <span>{site.name}</span>
+                </label>
+              )) : <p className="text-[var(--text-secondary)]">No other Sites are available.</p>}
+            </div>
+          </fieldset>
         </div>
-      </fieldset>
+      )}
     </div>
   );
 }

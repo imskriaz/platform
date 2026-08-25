@@ -24,6 +24,24 @@ test('admin post repository carries authenticated RLS context and deterministic 
   assert.equal(result.items[0]?.translations.length, 0);
 });
 
+test('admin post repository applies the requested language before bounded pagination', async () => {
+  const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
+  const client = { query: async (text: string, values?: readonly unknown[]) => {
+    calls.push({ text, values });
+    return { rows: [{ total: '0', item_present: false }] };
+  } } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (_context, operation) => operation(client));
+
+  await repository.list(
+    tenant,
+    { post_type: 'post', locale: 'bn', limit: 25, offset: 0 },
+    { userId: '7', readOwn: true, readOthers: true, readPrivate: true },
+  );
+
+  assert.match(calls[0]?.text ?? '', /\(\$11='' OR post\.locale=\$11\)/u);
+  assert.deepEqual(calls[0]?.values?.slice(-3), ['bn', 25, 0]);
+});
+
 test('admin post list keeps the snapshot total when the selected page is empty', async () => {
   const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
   const client = { query: async (text: string, values?: readonly unknown[]) => {
