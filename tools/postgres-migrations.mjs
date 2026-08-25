@@ -22,20 +22,19 @@ export function migrationVersion(fileName) {
 }
 
 export function migrationSQL(source) {
-  const normalizedSource = source.replace(/\r\n?|\n/gu, '\n');
   const upMarker = '-- +migrate Up';
   const downMarker = '-- +migrate Down';
-  const start = normalizedSource.indexOf(upMarker);
+  const start = source.indexOf(upMarker);
   if (start < 0) throw new Error('Migration is missing its Up section.');
   const bodyStart = start + upMarker.length;
-  const end = normalizedSource.indexOf(downMarker, bodyStart);
-  const sql = normalizedSource.slice(bodyStart, end < 0 ? undefined : end).trim();
+  const end = source.indexOf(downMarker, bodyStart);
+  const sql = source.slice(bodyStart, end < 0 ? undefined : end).trim();
   if (!sql) throw new Error('Migration Up section is empty.');
   return sql;
 }
 
 export function migrationChecksum(sql) {
-  return createHash('sha256').update(sql.replace(/\r\n?|\n/gu, '\n')).digest('hex');
+  return createHash('sha256').update(sql).digest('hex');
 }
 
 function engineConfiguration(options = {}) {

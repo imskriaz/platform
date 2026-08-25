@@ -347,11 +347,12 @@ WHERE (setting.value_kind, setting.value_text, setting.value_integer, setting.va
     IS DISTINCT FROM (EXCLUDED.value_kind, NULL, NULL, NULL, EXCLUDED.value_boolean, NULL, NULL);
 
 INSERT INTO packages
-    (id, package_key, package_type, status)
+    (package_key, package_type, status)
 VALUES
-(1, 'english', 'language', 'enabled'),
-(2, 'bangla', 'language', 'enabled'),
-(3, 'alumnicommons', 'theme', 'enabled')
+('english', 'language', 'enabled'),
+('bangla', 'language', 'enabled'),
+('alumnicommons', 'theme', 'enabled'),
+('profile', 'module', 'enabled')
 ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,
@@ -362,11 +363,11 @@ WHERE (packages.package_type, packages.status)
 -- The Forms module is enabled at Network scope in the development fixture so
 -- every seeded Site can exercise the complete authoring and submission flow.
 INSERT INTO packages
-    (id, network_id, site_id, package_key, package_type, status)
+    (network_id, site_id, package_key, package_type, status)
 VALUES
-(4, 1, NULL, 'forms', 'module', 'enabled'),
-(5, 2, NULL, 'forms', 'module', 'enabled'),
-(6, 3, NULL, 'forms', 'module', 'enabled')
+(1, NULL, 'forms', 'module', 'enabled'),
+(2, NULL, 'forms', 'module', 'enabled'),
+(3, NULL, 'forms', 'module', 'enabled')
 ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,
@@ -377,11 +378,11 @@ WHERE (packages.package_type, packages.status)
 -- User Membership is a Network module. Seed it enabled so the fixture covers
 -- plan eligibility, membership-controlled roles, and entitlement resolution.
 INSERT INTO packages
-    (id, network_id, site_id, package_key, package_type, status)
+    (network_id, site_id, package_key, package_type, status)
 VALUES
-(7, 1, NULL, 'memberships', 'module', 'enabled'),
-(8, 2, NULL, 'memberships', 'module', 'enabled'),
-(9, 3, NULL, 'memberships', 'module', 'enabled')
+(1, NULL, 'memberships', 'module', 'enabled'),
+(2, NULL, 'memberships', 'module', 'enabled'),
+(3, NULL, 'memberships', 'module', 'enabled')
 ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
     package_type = EXCLUDED.package_type,
     status = EXCLUDED.status,
