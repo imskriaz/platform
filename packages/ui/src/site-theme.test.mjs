@@ -13,7 +13,8 @@ function theme(key, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
     slotApiVersion,
     blockTheme: createBlockTheme(key, () => {}),
     formAdapter: {},
-    navigation: [],
+    menuLocations: [],
+    widgetAreas: [],
     Root: Component,
     Header: Component,
     Footer: Component,
@@ -36,8 +37,11 @@ test('resolves a compiled theme and falls back to its single default', () => {
     registration('alternate'),
   ]);
 
-  assert.equal(registry.resolve('alternate').key, 'alternate');
-  assert.equal(registry.resolve('missing').key, 'default');
+  assert.equal(registry.resolve('alternate').theme.key, 'alternate');
+  assert.equal(registry.resolve('alternate').fallbackReason, null);
+  assert.equal(registry.resolve('missing').theme.key, 'default');
+  assert.equal(registry.resolve('missing').fallbackReason, 'unknown');
+  assert.equal(registry.resolve(undefined).fallbackReason, 'missing');
   assert.deepEqual(registry.keys(), ['default', 'alternate']);
 });
 

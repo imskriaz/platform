@@ -19,6 +19,7 @@ import type {
 import { compilePostTypes, type PostTypeRegistrar } from '../post-type/index.ts';
 import { compileBlocks, registerCoreBlocks, type BlockRegistrar, type BlockCatalog } from '../blocks/index.ts';
 import { formsManifest, formsRoleContribution } from '../../modules/forms/manifest.ts';
+import { profileManifest, profileRoleContribution } from '../../modules/profile/manifest.ts';
 import { membershipsManifest, membershipsRoleContribution } from '../../modules/memberships/manifest.ts';
 export type RegisterManagedChannelConnections = (
   scope: ManagedChannelConnectionRegistrationScope,
@@ -181,11 +182,11 @@ export class CompiledPackageCatalog implements PostTypeCatalog {
 function registerCorePostTypes(scope: { register_post_type(postType: string, args?: import('../post-type/types.ts').WordPressPostTypeArgs): PostTypeDefinition }): void {
   scope.register_post_type('post', {
     labels: { name: 'Posts', singular_name: 'Post', add_new_item: 'Add new post', edit_item: 'Edit post', view_item: 'View post', search_items: 'Search posts', not_found: 'No posts found' },
-    capability_key: 'core.posts', public: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'revisions'], taxonomies: ['category', 'tag'], menu_position: 100, menu_icon: 'dashicons-admin-post', show_in_rest: true,
+    capability_key: 'core.posts', public: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'thumbnail', 'comments', 'revisions'], taxonomies: ['category', 'tag'], menu_position: 100, menu_icon: 'dashicons-admin-post', show_in_rest: true,
   });
   scope.register_post_type('page', {
     labels: { name: 'Pages', singular_name: 'Page', add_new_item: 'Add new page', edit_item: 'Edit page', view_item: 'View page', search_items: 'Search pages', not_found: 'No pages found' },
-    capability_key: 'core.pages', public: true, hierarchical: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'revisions', 'page-attributes'], menu_position: 200, menu_icon: 'dashicons-admin-page', show_in_rest: true,
+    capability_key: 'core.pages', public: true, hierarchical: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'thumbnail', 'revisions', 'page-attributes'], menu_position: 200, menu_icon: 'dashicons-admin-page', show_in_rest: true,
   });
 }
 
@@ -198,6 +199,11 @@ export const builtInPackageRegistrations = Object.freeze([
     type: 'module',
     manifest: formsManifest,
     roleContribution: formsRoleContribution,
+  },
+  {
+    type: 'module',
+    manifest: profileManifest,
+    roleContribution: profileRoleContribution,
   },
   {
     type: 'module',

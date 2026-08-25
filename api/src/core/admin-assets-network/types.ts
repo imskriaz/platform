@@ -8,12 +8,16 @@ import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 export type AssetListInput = {
-  kind?: 'all' | 'image' | 'file';
+  kind?: 'all' | 'image' | 'video' | 'file';
   status?: 'active' | 'deleted';
   search?: string;
   limit: number;
   offset: number;
 };
+
+export type AssetKind = 'image' | 'video' | 'file';
+export type AdminAsset = Omit<AdminAssetPage['items'][number], 'kind'> & { kind: AssetKind };
+export type AssetPage = Omit<AdminAssetPage, 'items'> & { items: AdminAsset[] };
 
 export type AssetActor = {
   userId: string;
@@ -23,7 +27,7 @@ export type AssetActor = {
 };
 
 export type AssetListRepository = {
-  list(client: PoolClient, tenant: TenantContext, input: AssetListInput): Promise<AdminAssetPage>;
+  list(client: PoolClient, tenant: TenantContext, input: AssetListInput): Promise<AssetPage>;
   active(client: PoolClient, tenant: TenantContext, assetId: string): Promise<AssetMetadata | undefined>;
 };
 
@@ -61,7 +65,7 @@ export type AssetMutationRepository = AssetListRepository & {
 
 export type StoredAsset = { object_key: string; size_bytes: number; checksum_sha256: string; mime_type: string };
 
-export type AssetMetadata = AdminAssetPage['items'][number] & {
+export type AssetMetadata = AdminAsset & {
   object_key: string;
   checksum_sha256: string;
   purge_started_at: string | null;

@@ -7,12 +7,14 @@ import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts
 import { PostgreSQLPackageActivationRepository } from '../../core/packages/activation.ts';
 import type { RoleAuthorizationService } from '../../core/roles/service.ts';
 import type { CoreHooks } from '../../core/extensions/core-hooks.ts';
+import type { PackageManifest } from '../../core/admin-roles-packages/types.ts';
 import { FieldRuntime } from '../../core/field/runtime.ts';
 import { FieldAudienceResolver } from '../../core/field/audience.ts';
 import { FormsInactiveError } from './errors.ts';
 import { PostgreSQLFormsRepository } from './repository.ts';
 import { registerForms } from './register.ts';
 import { createFormsHooks } from './hooks.ts';
+import { formsManifest } from './manifest.ts';
 import { FormsService } from './service.ts';
 import type {
   FormsActor,
@@ -23,11 +25,14 @@ import type {
 export function createFormsRegistration(
   authorization: RoleAuthorizationService,
   coreHooks: CoreHooks,
+  manifests: readonly PackageManifest[],
 ) {
-  const activationRepository = new PostgreSQLPackageActivationRepository();
+  const activationRepository = new PostgreSQLPackageActivationRepository(manifests);
   const activation = {
-    assertActive: async (tenant: { network_id: string; site_id: string }, client?: Parameters<typeof activationRepository.enabled>[3]) => {
-      if (!await activationRepository.enabled(tenant, 'forms', 'module', client)) {
+    assertActive: async (tenant: { network_id: string; site_id: string }, client?: Parameters<typeof activationRepository.enabled>[2]) => {
+      if (!await activationRepository.enabled({
+        scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id,
+      }, formsManifest, client)) {
         throw new FormsInactiveError();
       }
     },

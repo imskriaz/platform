@@ -10,7 +10,7 @@ const tenant: TenantContext = { network_id: '2', network_name: 'Network', site_i
 test('admin post repository carries authenticated RLS context and deterministic bounds', async () => {
   const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
   const responses = [
-    { rows: [{ total: '1', item_present: true, id: '42', network_id: '2', site_id: '21', origin_post_id: '42', author_user_id: '7', post_type: 'post', locale: 'en', translation_group_id: '42', title: 'Title', slug: 'title', excerpt: '', body_markdown: '', translations: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], status: 'draft', visibility: 'public', published_at: null, created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z') }] },
+    { rows: [{ total: '1', item_present: true, id: '42', network_id: '2', site_id: '21', origin_post_id: '42', parent_post_id: null, menu_order: 0, author_user_id: '7', author_display_name: 'Editor', comment_count: '0', post_type: 'post', locale: 'en', translation_group_id: '42', title: 'Title', slug: 'title', excerpt: '', body_markdown: '', translations: [], category_term_ids: [], category_terms: [], tag_term_ids: [], tag_terms: [], distribution_site_ids: [], status: 'draft', visibility: 'public', published_at: null, created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z') }] },
     { rows: [] },
   ];
   const client = { query: async (text: string, values?: readonly unknown[]) => { calls.push({ text, values }); return responses.shift() as QueryResult<never>; } } as unknown as PoolClient;
@@ -81,9 +81,9 @@ test('post editor translation candidates include effective ancestor posts', asyn
 test('admin post creation is one RLS transaction with atomic related writes', async () => {
   const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
   const row = {
-    id: '42', network_id: '2', site_id: '21', author_user_id: '7', post_type: 'post', locale: 'en',
+    id: '42', network_id: '2', site_id: '21', parent_post_id: null, menu_order: 0, author_user_id: '7', author_display_name: 'Editor', comment_count: '0', post_type: 'post', locale: 'en',
     translation_group_id: '42', title: 'Title', slug: 'title', excerpt: '', body_markdown: '',
-    translations: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], status: 'draft',
+    translations: [], category_term_ids: [], category_terms: [], tag_term_ids: [], tag_terms: [], distribution_site_ids: [], status: 'draft',
     visibility: 'public', published_at: null, created_at: new Date('2026-08-14T10:00:00Z'),
     updated_at: new Date('2026-08-14T11:00:00Z'),
   };
@@ -107,7 +107,7 @@ test('admin post creation is one RLS transaction with atomic related writes', as
     return operation(client);
   });
   const result = await repository.create(tenant, '7', {
-    post_type: 'post', locale: 'en', translation_post_id: null, visibility: 'public',
+    post_type: 'post', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, visibility: 'public',
     title: 'Title', slug: 'title', excerpt: '', body_markdown: '', category_term_ids: [],
     tag_term_ids: [], distribution_site_ids: [],
   });
@@ -115,6 +115,26 @@ test('admin post creation is one RLS transaction with atomic related writes', as
   assert.equal(calls.length, 7);
   assert.match(calls[2]?.text ?? '', /DELETE FROM term_relationship/u);
   assert.match(calls[4]?.text ?? '', /DELETE FROM post_distribution/u);
+});
+
+test('hierarchical post lists paginate a deterministic parent-first tree', async () => {
+  let statement = '';
+  const client = {
+    query: async (text: string) => {
+      statement = text;
+      return { rows: [{ total: '0', item_present: false }] } as QueryResult<never>;
+    },
+  } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (_context, operation) => operation(client));
+  const result = await repository.list(tenant, {
+    post_type: 'page', limit: 20, offset: 0, hierarchical: true,
+  }, { userId: '7', readOwn: true, readOthers: true, readPrivate: true });
+
+  assert.equal(result.page.total, 0);
+  assert.match(statement, /WITH RECURSIVE/u);
+  assert.match(statement, /JOIN post_tree AS parent ON parent\.id=child\.parent_post_id/u);
+  assert.match(statement, /LPAD\(child\.menu_order::TEXT/u);
+  assert.match(statement, /ORDER BY selected_page\.tree_path/u);
 });
 
 test('admin term creation returns the counted generated term contract', async () => {
@@ -188,7 +208,7 @@ test('inherited post override materializes child terms and keeps the effective t
 
   const result = await repository.update(tenant, '7', '100', {
     revision: createHash('sha256').update(JSON.stringify(sourcePost)).digest('base64url'),
-    locale: 'en', translation_post_id: '101', title: 'Local title', slug: 'local-title', excerpt: '',
+    locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: '101', title: 'Local title', slug: 'local-title', excerpt: '',
     body_markdown: '', status: 'published', visibility: 'public', published_at: '2026-08-01T00:00:00.000Z',
     expected_category_term_ids: ['500'], expected_tag_term_ids: [], category_term_ids: ['500'],
     tag_term_ids: [], distribution_site_ids: [],
@@ -198,7 +218,7 @@ test('inherited post override materializes child terms and keeps the effective t
   assert.deepEqual(result.category_term_ids, ['501']);
   assert.deepEqual(result.translations.map(({ post_id: postId }) => postId), ['101']);
   const postInsert = calls.find(({ text }) => text.includes('INSERT INTO post ('));
-  assert.equal(postInsert?.values?.[5], '900');
+  assert.equal(postInsert?.values?.[7], '900');
   const termInsert = calls.find(({ text }) => text.includes('INSERT INTO term ('));
   assert.equal(termInsert?.values?.[2], '500');
   const relationshipInsert = calls.find(({ text }) => text.includes('INSERT INTO term_relationship'));
@@ -207,9 +227,9 @@ test('inherited post override materializes child terms and keeps the effective t
 
 function postRow(overrides: Record<string, unknown> = {}) {
   return {
-    id: '42', network_id: '2', site_id: '21', origin_post_id: '42', author_user_id: '7',
+    id: '42', network_id: '2', site_id: '21', origin_post_id: '42', parent_post_id: null, menu_order: 0, author_user_id: '7', author_display_name: 'Editor', comment_count: '0',
     post_type: 'post', locale: 'en', translation_group_id: '42', title: 'Title', slug: 'title',
-    excerpt: '', body_markdown: '', translations: [], category_term_ids: [], tag_term_ids: [],
+    excerpt: '', body_markdown: '', translations: [], category_term_ids: [], category_terms: [], tag_term_ids: [], tag_terms: [],
     distribution_site_ids: [], status: 'draft', visibility: 'public', published_at: null,
     created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z'),
     ...overrides,

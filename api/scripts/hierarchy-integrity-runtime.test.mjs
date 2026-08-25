@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import pg from 'pg';
 import { PostgreSQLUserMembershipRepository } from '../src/modules/memberships/repository.ts';
+import { PostgreSQLProfileEligibilityReader } from '../src/modules/profile/eligibility.ts';
 
 const connectionString = process.env.MIGRATION_DATABASE_URL;
 
@@ -259,6 +260,7 @@ if (!connectionString) {
         networkAdmin: true,
       });
       const repository = new PostgreSQLUserMembershipRepository(
+        new PostgreSQLProfileEligibilityReader(),
         async (_context, operation) => operation(client),
       );
       const values = await repository.transact(

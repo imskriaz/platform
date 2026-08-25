@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   adminPath,
+  adminDestinationPackage,
   createNetworkAdminNavigation,
+  createPlatformAdminNavigation,
   createSiteAdminNavigation,
   groupAdminNavigation,
   networkAdminNavigation,
@@ -37,11 +39,11 @@ const expectedNetworkNavigation = [
   ['Sites', '/admin/network/sites', []],
   ['Packages', '/admin/network/packages', []],
   ['Users', '/admin/network/users', []],
-  ['Member Types', '/admin/network/member-types', []],
-  ['Profile fields', '/admin/network/profile-fields', []],
-  ['Membership plans', '/admin/network/membership-plans', []],
-  ['Memberships', '/admin/network/memberships', []],
   ['Roles', '/admin/network/roles', []],
+  ['Types', '/admin/network/member-types', []],
+  ['Fields', '/admin/network/profile-fields', []],
+  ['Plans', '/admin/network/membership-plans', []],
+  ['Memberships', '/admin/network/memberships', []],
   ['Settings', '/admin/network/settings', [
     ['Notification delivery', '/admin/network/settings/notifications'],
   ]],
@@ -53,9 +55,9 @@ const expectedPlatformNavigation = [
   ['Sites', '/admin/platform/sites', []],
   ['Packages', '/admin/platform/packages', []],
   ['Users', '/admin/platform/users', []],
-  ['Member Types', '/admin/platform/member-types', []],
-  ['Profile fields', '/admin/platform/profile-fields', []],
   ['Roles', '/admin/platform/roles', []],
+  ['Types', '/admin/platform/member-types', []],
+  ['Fields', '/admin/platform/profile-fields', []],
   ['Network subscriptions', '/admin/platform/network-subscriptions', []],
   ['Database', '/admin/platform/database', []],
   ['Settings', '/admin/platform/settings', [
@@ -95,13 +97,69 @@ test('groups every administration scope below the primary navigation limit', () 
   }
 });
 
+test('separates Profiles and package-owned Membership work from People', () => {
+  const networkGroups = groupAdminNavigation(networkAdminNavigation);
+  assert.deepEqual(networkGroups.map((group) => [
+    group.label,
+    group.items.map((item) => item.label),
+  ]), [
+    [undefined, ['Dashboard']],
+    ['Network', ['Sites', 'Packages']],
+    ['People', ['Users', 'Roles']],
+    ['Profiles', ['Types', 'Fields']],
+    ['Membership', ['Plans', 'Memberships']],
+    ['Operations', ['Settings']],
+  ]);
+
+  const platformProfiles = groupAdminNavigation(platformAdminNavigation)
+    .find((group) => group.label === 'Profiles');
+  assert.deepEqual(platformProfiles?.items.map((item) => item.label), ['Types', 'Fields']);
+});
+
 test('shows Memberships only while the Network module is active', () => {
-  const destinations = (enabled: boolean) => createNetworkAdminNavigation(enabled).flatMap((item) => [
+  const destinations = (enabled: boolean) => createNetworkAdminNavigation(true, enabled).flatMap((item) => [
     item.destination,
   ]);
   assert.equal(destinations(false).includes('memberships'), false);
   assert.equal(destinations(false).includes('membership-plans'), false);
   assert.equal(destinations(true).includes('memberships'), true);
+  assert.equal(
+    groupAdminNavigation(createNetworkAdminNavigation(true, false))
+      .some((group) => group.label === 'Membership'),
+    false,
+  );
+});
+
+test('shows Profiles only while the Profile module is active at each supported scope', () => {
+  const networkDestinations = (enabled: boolean) => createNetworkAdminNavigation(enabled, true)
+    .map((item) => item.destination);
+  const platformDestinations = (enabled: boolean) => createPlatformAdminNavigation(enabled)
+    .map((item) => item.destination);
+
+  for (const destinations of [networkDestinations(false), platformDestinations(false)]) {
+    assert.equal(destinations.includes('member-types'), false);
+    assert.equal(destinations.includes('profile-fields'), false);
+  }
+  assert.equal(networkDestinations(true).includes('member-types'), true);
+  assert.equal(platformDestinations(true).includes('profile-fields'), true);
+  assert.equal(
+    groupAdminNavigation(createNetworkAdminNavigation(false, true))
+      .some((group) => group.label === 'Profiles'),
+    false,
+  );
+  assert.equal(
+    groupAdminNavigation(createPlatformAdminNavigation(false))
+      .some((group) => group.label === 'Profiles'),
+    false,
+  );
+});
+
+test('declares one package owner for package-bound administration destinations', () => {
+  assert.equal(adminDestinationPackage('member-types'), 'profile');
+  assert.equal(adminDestinationPackage('profile-fields'), 'profile');
+  assert.equal(adminDestinationPackage('membership-plans'), 'memberships');
+  assert.equal(adminDestinationPackage('memberships'), 'memberships');
+  assert.equal(adminDestinationPackage('users'), undefined);
 });
 
 test('keeps Network administration in the Network namespace', () => {

@@ -51,7 +51,7 @@ function Text({ block, children }: BlockRendererProps) {
 }
 
 function RichText({ block, children }: BlockRendererProps) {
-  return <div className="prose prose-slate max-w-none">{textContent(block, 'markdown') || textContent(block, 'text')}{children}</div>;
+  return <div className="whitespace-pre-wrap text-base leading-7 text-slate-700">{textContent(block, 'markdown') || textContent(block, 'text')}{children}</div>;
 }
 
 function Image({ block }: BlockRendererProps) {
@@ -63,9 +63,10 @@ function Image({ block }: BlockRendererProps) {
 }
 
 function Button({ block, children }: BlockRendererProps) {
-  const href = textContent(block, 'href') || '#';
+  const href = textContent(block, 'href');
   const label = textContent(block, 'text') || textContent(block, 'label') || 'Learn more';
-  return <a className="inline-flex min-h-10 items-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800" href={isSafeThemeUrl(href) ? href : '#'}>{label}{children}</a>;
+  if (!isSafeThemeUrl(href)) return null;
+  return <a className="inline-flex min-h-10 items-center rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800" href={href}>{label}{children}</a>;
 }
 
 function Passthrough({ children }: BlockRendererProps) {

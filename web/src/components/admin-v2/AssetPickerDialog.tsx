@@ -26,7 +26,7 @@ import {
 import Uppy, { type UppyFile } from '@uppy/core';
 import ImageEditor from '@uppy/image-editor';
 import Dashboard from '@uppy/react/dashboard';
-import { Check, ChevronLeft, ChevronRight, ImageIcon, Search } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ImageIcon, Search, Video } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useId, useMemo, useState, type ComponentType } from 'react';
 import {
@@ -54,6 +54,7 @@ export type AssetPickerDialogProps = {
   title: string;
   description: string;
   selectLabel: string;
+  kind?: 'image' | 'video';
   crop?: {
     aspectRatio: number;
     outputWidth: number;
@@ -74,6 +75,7 @@ export function AssetPickerDialog({
   title,
   description,
   selectLabel,
+  kind = 'image',
   crop,
   onClose,
   onSelect,
@@ -121,6 +123,7 @@ export function AssetPickerDialog({
             <DialogBody className="p-0">
           {tab === 'upload' ? (
             <AssetImageUpload
+              kind={kind}
               crop={crop}
               disabled={pending}
               onPendingChange={setPending}
@@ -128,6 +131,7 @@ export function AssetPickerDialog({
             />
           ) : (
             <AssetImageLibrary
+              kind={kind}
               selectedID={selected?.id ?? selectedID}
               onSelect={setSelected}
             />
@@ -138,7 +142,7 @@ export function AssetPickerDialog({
 
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <p className="min-w-0 truncate text-xs text-slate-600" aria-live="polite">
-            {chosen ? `Selected: ${chosen.file_name}` : 'Select or upload one image.'}
+            {chosen ? `Selected: ${chosen.file_name}` : `Select or upload one ${kind}.`}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button type="button" variant="outline" disabled={pending} onClick={close}>Cancel</Button>
@@ -157,11 +161,13 @@ export function AssetPickerDialog({
 }
 
 function AssetImageUpload({
+  kind,
   crop,
   disabled,
   onPendingChange,
   onUploaded,
 }: {
+  kind: 'image' | 'video';
   crop?: AssetPickerDialogProps['crop'];
   disabled: boolean;
   onPendingChange: (pending: boolean) => void;
@@ -179,17 +185,18 @@ function AssetImageUpload({
   const cropOutputHeight = crop?.outputHeight;
 
   const uppy = useMemo(() => {
+    const video = kind === 'video';
     const next = new Uppy<PickerMeta, PickerBody>({
       id: `asset-picker-${instanceID}`,
       autoProceed: false,
       allowMultipleUploadBatches: false,
       restrictions: {
         maxNumberOfFiles: 1,
-        maxFileSize: DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize,
-        allowedFileTypes: [...DEFAULT_ASSET_PICKER_RESTRICTIONS.editableMimeTypes],
+        maxFileSize: video ? 32 * 1024 * 1024 : DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize,
+        allowedFileTypes: video ? ['video/mp4', 'video/webm'] : [...DEFAULT_ASSET_PICKER_RESTRICTIONS.editableMimeTypes],
       },
     });
-    next.use(ImageEditor, {
+    if (!video) next.use(ImageEditor, {
       quality: 0.9,
       actions: {
         revert: true,
@@ -216,7 +223,7 @@ function AssetImageUpload({
       } : undefined,
     });
     return next;
-  }, [cropAspectRatio, cropOutputHeight, cropOutputWidth, hasCrop, instanceID]);
+  }, [cropAspectRatio, cropOutputHeight, cropOutputWidth, hasCrop, instanceID, kind]);
 
   useEffect(() => {
     const refreshFile = () => {
@@ -276,16 +283,16 @@ function AssetImageUpload({
             className={file ? 'asset-picker-dashboard asset-picker-dashboard--active' : 'asset-picker-dashboard'}
             width="100%"
             height={file ? 420 : 248}
-            autoOpen="imageEditor"
+            autoOpen={kind === 'image' ? 'imageEditor' : undefined}
             disabled={disabled}
             disableStatusBar
             hideUploadButton
             proudlyDisplayPoweredByUppy={false}
-            note="JPEG, PNG, or WebP · maximum 10 MB"
+            note={kind === 'video' ? 'MP4 or WebM · maximum 32 MB' : 'JPEG, PNG, or WebP · maximum 10 MB'}
             singleFileFullScreen
             theme="light"
           />
-          {!file && (
+          {!file && kind === 'image' && (
             <p className="mt-3 text-center text-xs leading-5 text-slate-500">
               For a sharp Site Icon, use a square image at least 512 × 512 pixels.
             </p>
@@ -294,7 +301,7 @@ function AssetImageUpload({
       </div>
       {file && (
         <div className="grid gap-3 border-t border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-6">
-          <label className="grid gap-1 text-sm font-medium text-slate-700">
+          {kind === 'image' && <label className="grid gap-1 text-sm font-medium text-slate-700">
             Alternative text <span className="font-normal text-slate-500">(optional)</span>
             <Input
               value={altText}
@@ -303,17 +310,17 @@ function AssetImageUpload({
               placeholder="Describe the image if it conveys meaning"
               onChange={(event) => setAltText(event.target.value)}
             />
-          </label>
+          </label>}
           <Button
             type="button"
             disabled={editing || upload.isPending || Boolean(uploadedID)}
             onClick={uploadImage}
           >
-            {uploadedID ? 'Uploaded' : upload.isPending ? 'Uploading…' : editing ? 'Finish editing first' : 'Upload image'}
+            {uploadedID ? 'Uploaded' : upload.isPending ? 'Uploading…' : editing ? 'Finish editing first' : `Upload ${kind}`}
           </Button>
           {upload.error && (
             <p className="border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900 sm:col-span-2" role="alert">
-              {assetPickerErrorMessage(upload.error, 'upload')}
+              {assetPickerErrorMessage(upload.error, 'upload', kind)}
             </p>
           )}
         </div>
@@ -323,16 +330,18 @@ function AssetImageUpload({
 }
 
 function AssetImageLibrary({
+  kind,
   selectedID,
   onSelect,
 }: {
+  kind: 'image' | 'video';
   selectedID?: string | null;
   onSelect: (asset: AdminAsset) => void;
 }) {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const query = useAdminAssets(assetPickerQuery(search, offset));
+  const query = useAdminAssets(assetPickerQuery(search, offset, kind));
   const page = assetPickerPage(offset, query.data?.page.total ?? 0);
   const hasItems = Boolean(query.data?.items.length);
 
@@ -359,7 +368,7 @@ function AssetImageLibrary({
             className="pl-9"
             value={searchInput}
             maxLength={DEFAULT_ASSET_PICKER_RESTRICTIONS.maxSearchLength}
-            placeholder="Search images"
+            placeholder={`Search ${kind === 'image' ? 'images' : 'videos'}`}
             onChange={(event) => setSearchInput(event.target.value)}
           />
         </label>
@@ -371,13 +380,13 @@ function AssetImageLibrary({
         {query.error && (
           <div className="grid min-h-48 place-items-center text-center">
             <div>
-              <p className="text-sm text-red-800" role="alert">{assetPickerErrorMessage(query.error, 'library')}</p>
+              <p className="text-sm text-red-800" role="alert">{assetPickerErrorMessage(query.error, 'library', kind)}</p>
               <Button type="button" variant="outline" className="mt-3" onClick={() => query.refetch()}>Try again</Button>
             </div>
           </div>
         )}
         {query.data?.items.length === 0 && (
-          <LibraryMessage message={search ? 'No images match this search.' : 'No images have been uploaded yet. Use Upload files to add one.'} />
+          <LibraryMessage message={search ? `No ${kind}s match this search.` : `No ${kind}s have been uploaded yet. Use Upload files to add one.`} />
         )}
         {query.data && query.data.items.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
@@ -393,7 +402,9 @@ function AssetImageLibrary({
                   }`}
                   onClick={() => onSelect(asset)}
                 >
-                  <Image unoptimized src={asset.content_url} alt={asset.alt_text || ''} fill sizes="(max-width: 640px) 45vw, 140px" className="object-cover" />
+                  {asset.kind === 'video'
+                    ? <span className="grid size-full place-items-center bg-slate-900 text-white"><Video className="size-9" aria-hidden="true" /></span>
+                    : <Image unoptimized src={asset.content_url} alt={asset.alt_text || ''} fill sizes="(max-width: 640px) 45vw, 140px" className="object-cover" />}
                   <span className="absolute inset-x-0 bottom-0 truncate bg-slate-950/75 px-2 py-1 text-left text-[11px] text-white">{asset.file_name}</span>
                   {active && <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-[var(--teal-600)] text-white"><Check size={15} aria-hidden="true" /></span>}
                 </button>

@@ -25,6 +25,7 @@ import type {
   AdminTermPage,
   AdminTermRepository,
   EditorOptionsInput,
+  PostMutationInput,
   PostTypeCatalog,
   RoleAuthorization,
 } from './types.ts';
@@ -76,7 +77,7 @@ export class DefaultAdminPostService implements AdminPostService {
     const definition = this.definition(input.post_type);
     const access = await this.access(tenant, actor, definition.capability_key, false);
     if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
-    const page = await this.repository.list(tenant, input, access);
+    const page = await this.repository.list(tenant, { ...input, hierarchical: definition.hierarchical }, access);
     const [settings, languages] = await Promise.all([
       this.repository.permalinkSettings(tenant),
       this.languages.list(tenant),
@@ -121,7 +122,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (!access.readOwn && !access.readOthers && !access.readPrivate && !access.canCreate) {
       throw new AdminContentForbiddenError();
     }
-    const value = await this.repository.editorOptions(tenant, input, access);
+    const value = await this.repository.editorOptions(tenant, { ...input, hierarchical: definition.hierarchical }, access);
     const languages = await this.languages.list(tenant);
     const result = { ...value, languages: [...languages] };
     return this.hooks ? this.hooks.applyFilters('core.admin.posts.editor_options', result, tenant, actor, input) : result;
@@ -151,6 +152,13 @@ export class DefaultAdminPostService implements AdminPostService {
     if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)) {
       throw new InvalidAdminContentInputError();
     }
+    requireSupportedContent(definition, normalized);
+    if (!definition.hierarchical && normalized.parent_post_id !== null) {
+      throw new InvalidAdminContentInputError();
+    }
+    if (!definition.editor_features.includes('page-attributes') && normalized.menu_order !== 0) {
+      throw new InvalidAdminContentInputError();
+    }
     await this.requireAllowed(tenant, actor, definition.capability_key, 'create');
     await this.requireActiveLocale(tenant, normalized.locale);
     const repository = this.postMutationRepository();
@@ -173,6 +181,13 @@ export class DefaultAdminPostService implements AdminPostService {
     const definition = this.definition(current.post_type);
     if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)
       || !definitionSupportsAssignments(definition, normalized.expected_category_term_ids, normalized.expected_tag_term_ids)) {
+      throw new InvalidAdminContentInputError();
+    }
+    requireSupportedContent(definition, normalized);
+    if (!definition.hierarchical && normalized.parent_post_id !== null) {
+      throw new InvalidAdminContentInputError();
+    }
+    if (!definition.editor_features.includes('page-attributes') && normalized.menu_order !== 0) {
       throw new InvalidAdminContentInputError();
     }
     await this.requireOwnerAction(tenant, actor, current, 'edit_own', 'edit_others');
@@ -439,6 +454,18 @@ function definitionSupportsAssignments(
   const supported = new Set(definition.taxonomies);
   return (categoryTermIDs.length === 0 || supported.has('category'))
     && (tagTermIDs.length === 0 || supported.has('tag'));
+}
+
+function requireSupportedContent(
+  definition: PostTypeDefinition,
+  input: Pick<PostMutationInput, 'title' | 'excerpt' | 'body_markdown'>,
+): void {
+  const features = new Set(definition.editor_features);
+  if ((!features.has('title') && input.title !== '')
+    || (!features.has('editor') && input.body_markdown !== '')
+    || (!features.has('excerpt') && input.excerpt !== '')) {
+    throw new InvalidAdminContentInputError();
+  }
 }
 
 function validatedTypes(types: readonly ReturnType<PostTypeCatalog['types']>[number][]) {

@@ -1,4 +1,5 @@
 import type { RoleAuthorizationService } from '../../core/roles/service.ts';
+import type { PackageManifest } from '../../core/admin-roles-packages/types.ts';
 import { PostgreSQLPackageActivationRepository } from '../../core/packages/activation.ts';
 import { MembershipsInactiveError } from './errors.ts';
 import {
@@ -8,6 +9,7 @@ import {
 } from './admin-repositories.ts';
 import { PostgreSQLUserMembershipRepository } from './repository.ts';
 import { registerMemberships } from './register.ts';
+import { membershipsManifest } from './manifest.ts';
 import {
   NetworkPlanService,
   NetworkSubscriptionService,
@@ -15,24 +17,36 @@ import {
   UserMembershipService,
 } from './service.ts';
 import type { MembershipActor, MembershipAuthorizer } from './types.ts';
+import type { ProfileEligibilityReader } from '../profile/eligibility.ts';
 
-export function createMembershipsRegistration(authorization: RoleAuthorizationService) {
+export function createMembershipsRegistration(
+  authorization: RoleAuthorizationService,
+  manifests: readonly PackageManifest[],
+  profileEligibility: ProfileEligibilityReader,
+) {
   const authorizer = new RoleMembershipAuthorizer(authorization);
-  const packages = new PostgreSQLPackageActivationRepository();
+  const packages = new PostgreSQLPackageActivationRepository(manifests);
   const activation = {
     async assert_active(actor: MembershipActor, networkId: string) {
       if (!actor.site_id || actor.network_id !== networkId || !await packages.enabled(
-        { network_id: networkId, site_id: actor.site_id },
-        'memberships',
-        'module',
+        { scopeType: 'network', networkId },
+        membershipsManifest,
       )) throw new MembershipsInactiveError();
     },
   };
   return registerMemberships({
     networkPlans: new NetworkPlanService(new PostgreSQLNetworkPlanRepository(), authorizer),
     networkSubscriptions: new NetworkSubscriptionService(new PostgreSQLNetworkSubscriptionRepository(), authorizer),
-    userMembershipPlans: new UserMembershipPlanService(new PostgreSQLUserMembershipPlanRepository(), authorizer, activation),
-    userMemberships: new UserMembershipService(new PostgreSQLUserMembershipRepository(), authorizer, activation),
+    userMembershipPlans: new UserMembershipPlanService(
+      new PostgreSQLUserMembershipPlanRepository(profileEligibility),
+      authorizer,
+      activation,
+    ),
+    userMemberships: new UserMembershipService(
+      new PostgreSQLUserMembershipRepository(profileEligibility),
+      authorizer,
+      activation,
+    ),
   });
 }
 

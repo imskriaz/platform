@@ -5,8 +5,13 @@ import {
   type BlockThemeDefinition,
 } from "./block-theme.ts";
 
-export const SITE_THEME_SLOT_API_VERSION = 3;
-export const SITE_EXTENSION_API_VERSION = 3;
+export const SITE_THEME_SLOT_API_VERSION = 4;
+export const SITE_EXTENSION_API_VERSION = 4;
+
+const MAX_EXTENSION_PACKAGES = 100;
+const MAX_CONTRIBUTIONS_PER_PACKAGE = 100;
+const MAX_NAVIGATION_ITEMS = 200;
+const MAX_NAVIGATION_DEPTH = 2;
 
 export type ThemeLinkProps = {
   href: string;
@@ -30,7 +35,8 @@ export type ThemeSiteOption = Readonly<{
   id: string;
   name: string;
   networkName: string;
-  url: string;
+  /** A controller-prepared URL, including the secure Site handoff when needed. */
+  href: string;
   active: boolean;
 }>;
 
@@ -45,8 +51,15 @@ export type ThemeNavigationItem = Readonly<{
 
 export type ThemeNavigationContribution = ThemeNavigationItem &
   Readonly<{
+    /** Attach this item below an existing navigation destination. */
+    parentKey?: string;
     priority?: number;
   }>;
+
+export type ThemeLocationDefinition = Readonly<{
+  id: string;
+  label: string;
+}>;
 
 export type ThemePostSummary = {
   id: string;
@@ -58,12 +71,27 @@ export type ThemePostSummary = {
   publishedLabel: string;
 };
 
+export type ThemePublicHomeContent = Readonly<{
+  eyebrow: string;
+  title: string;
+  description: string;
+  primaryAction: Readonly<{ href: string; label: string }>;
+  secondaryAction: Readonly<{ href: string; label: string }>;
+  featureEyebrow: string;
+  featureTitle: string;
+  featureDescription: string;
+  updatesEyebrow: string;
+  updatesTitle: string;
+  updatesAction: Readonly<{ href: string; label: string }>;
+}>;
+
 export type SiteThemeDefinition = Readonly<{
   key: string;
   slotApiVersion: number;
   blockTheme: BlockThemeDefinition;
   formAdapter: FormThemeAdapter;
-  navigation: readonly ThemeNavigationItem[];
+  menuLocations: readonly ThemeLocationDefinition[];
+  widgetAreas: readonly ThemeLocationDefinition[];
   Root: ComponentType<{ children: ReactNode; surface: ThemeSurface }>;
   Header: ComponentType<{
     site: ThemeSite;
@@ -73,11 +101,16 @@ export type SiteThemeDefinition = Readonly<{
     navigation: readonly ThemeNavigationItem[];
     userDisplayName?: string;
     notification?: ReactNode;
+    search?: ReactNode;
     logoutPending: boolean;
     onLogout: () => void;
     Link: ThemeLink;
   }>;
-  Footer: ComponentType<{ site: ThemeSite; surface: ThemeSurface }>;
+  Footer: ComponentType<{
+    site: ThemeSite;
+    surface: ThemeSurface;
+    widgets?: ReactNode;
+  }>;
   Home: ComponentType<{
     site: ThemeSite;
     surface: ThemeSurface;
@@ -85,6 +118,7 @@ export type SiteThemeDefinition = Readonly<{
     navigation: readonly ThemeNavigationItem[];
     posts: readonly ThemePostSummary[];
     postsState: ReactNode;
+    publicContent: ThemePublicHomeContent;
     Link: ThemeLink;
     rightRail?: ReactNode;
   }>;
@@ -125,7 +159,10 @@ export type SiteThemePackage<
 }>;
 
 export type SiteThemeRegistry = Readonly<{
-  resolve(key: string | null | undefined): SiteThemeDefinition;
+  resolve(key: string | null | undefined): Readonly<{
+    theme: SiteThemeDefinition;
+    fallbackReason: "missing" | "unknown" | null;
+  }>;
   keys(): readonly string[];
 }>;
 
@@ -133,7 +170,6 @@ export type ExtensionSurface = "public" | "member" | "admin";
 export type AdminExtensionArea = "site" | "network" | "platform";
 export type SiteThemeRegion =
   | "wp_body_open"
-  | "wp_head"
   | "wp_footer"
   | "header.before"
   | "header.after"
@@ -173,11 +209,6 @@ export type ThemeWidgetContribution = Readonly<{
   render: ComponentType<{ context: ThemeExtensionContext }>;
 }>;
 
-export type ThemeSidebarDefinition = Readonly<{
-  id: string;
-  label: string;
-}>;
-
 export type AdminMenuContribution = Readonly<{
   key: string;
   area: AdminExtensionArea;
@@ -205,7 +236,6 @@ export type SiteExtensionPackage = Readonly<{
   key: string;
   apiVersion: number;
   regions?: readonly ThemeRegionContribution[];
-  sidebars?: readonly ThemeSidebarDefinition[];
   widgets?: readonly ThemeWidgetContribution[];
   adminMenus?: readonly AdminMenuContribution[];
   shortcodes?: readonly ShortcodeContribution[];
@@ -215,25 +245,146 @@ export type SiteExtensionPackage = Readonly<{
 export type SiteExtensionRegistry = Readonly<{
   regions(region: SiteThemeRegion): readonly ThemeRegionContribution[];
   adminMenus(area: AdminExtensionArea): readonly AdminMenuContribution[];
-  sidebar(id: string): ThemeSidebarDefinition | undefined;
   widgets(sidebarId: string): readonly ThemeWidgetContribution[];
   shortcode(tag: string): ShortcodeContribution | undefined;
   shortcodeTags(): readonly string[];
   navigation(surface: ThemeSurface): readonly ThemeNavigationContribution[];
 }>;
 
+type NavigationRecord = {
+  item: ThemeNavigationItem;
+  parentKey?: string;
+  priority: number;
+  order: number;
+};
+
+/**
+ * Composes Core and enabled-package destinations into one bounded two-level
+ * navigation tree. Themes only present the returned model.
+ */
+export function composeSiteNavigation(
+  coreItems: readonly ThemeNavigationItem[],
+  contributions: readonly ThemeNavigationContribution[],
+  surface: ThemeSurface,
+): readonly ThemeNavigationItem[] {
+  const flatItems = flattenNavigation(coreItems);
+  if (flatItems.length + contributions.length > MAX_NAVIGATION_ITEMS)
+    throw new Error("The Site navigation has too many destinations.");
+
+  const records = new Map<string, NavigationRecord>();
+  let order = 0;
+  for (const { item, parentKey } of flatItems) {
+    assertNavigationItem(item);
+    addNavigationRecord(records, item, parentKey, 0, order++);
+  }
+  for (const contribution of contributions) {
+    assertNavigationContribution(contribution);
+    const { parentKey, priority = 100, ...item } = contribution;
+    addNavigationRecord(records, item, parentKey, priority, order++);
+  }
+
+  for (const [key, record] of records) {
+    if (record.parentKey && !records.has(record.parentKey))
+      throw new Error(
+        `Frontend navigation contribution ${key} references unknown parent ${record.parentKey}.`,
+      );
+    let depth = 1;
+    let parentKey = record.parentKey;
+    const ancestors = new Set([key]);
+    while (parentKey) {
+      if (ancestors.has(parentKey))
+        throw new Error(`Frontend navigation contribution ${key} creates a cycle.`);
+      ancestors.add(parentKey);
+      depth += 1;
+      if (depth > MAX_NAVIGATION_DEPTH)
+        throw new Error(
+          `Frontend navigation contribution ${key} exceeds the supported navigation depth.`,
+        );
+      parentKey = records.get(parentKey)?.parentKey;
+    }
+  }
+
+  const children = new Map<string, NavigationRecord[]>();
+  const roots: NavigationRecord[] = [];
+  for (const record of records.values()) {
+    if (!record.item.surfaces.includes(surface)) continue;
+    if (!record.parentKey) roots.push(record);
+    else {
+      const parent = records.get(record.parentKey);
+      if (!parent?.item.surfaces.includes(surface)) continue;
+      const list = children.get(record.parentKey) ?? [];
+      list.push(record);
+      children.set(record.parentKey, list);
+    }
+  }
+  const sortRecords = <T extends { priority: number; order: number }>(items: T[]) =>
+    items.sort((left, right) => left.priority - right.priority || left.order - right.order);
+  sortRecords(roots);
+  for (const list of children.values()) sortRecords(list);
+
+  return Object.freeze(
+    roots.map((record) =>
+      Object.freeze({
+        ...record.item,
+        surfaces: Object.freeze([...record.item.surfaces]),
+        ...(children.has(record.item.key)
+          ? {
+              children: Object.freeze(
+                children.get(record.item.key)!.map((child) =>
+                  Object.freeze({
+                    ...child.item,
+                    surfaces: Object.freeze([...child.item.surfaces]),
+                  }),
+                ),
+              ),
+            }
+          : {}),
+      }),
+    ),
+  );
+}
+
+function flattenNavigation(
+  items: readonly ThemeNavigationItem[],
+  parentKey?: string,
+): readonly { item: ThemeNavigationItem; parentKey?: string }[] {
+  return items.flatMap((item) => [
+    { item: { ...item, children: undefined }, ...(parentKey ? { parentKey } : {}) },
+    ...flattenNavigation(item.children ?? [], item.key),
+  ]);
+}
+
+function addNavigationRecord(
+  records: Map<string, NavigationRecord>,
+  item: ThemeNavigationItem,
+  parentKey: string | undefined,
+  priority: number,
+  order: number,
+): void {
+  if (records.has(item.key))
+    throw new Error(`Site navigation destination ${item.key} is registered more than once.`);
+  records.set(item.key, { item, ...(parentKey ? { parentKey } : {}), priority, order });
+}
+
+function assertNavigationItem(item: ThemeNavigationItem): void {
+  assertContributionReference(item.key);
+  assertNavigationContribution(item);
+}
+
 export function createSiteExtensionRegistry(
   packages: readonly SiteExtensionPackage[],
 ): SiteExtensionRegistry {
+  if (packages.length > MAX_EXTENSION_PACKAGES)
+    throw new Error("Too many frontend extension packages are registered.");
   const regionMap = new Map<SiteThemeRegion, ThemeRegionContribution[]>();
   const menuMap = new Map<AdminExtensionArea, AdminMenuContribution[]>();
-  const sidebarMap = new Map<string, ThemeSidebarDefinition>();
   const widgetMap = new Map<string, ThemeWidgetContribution[]>();
   const shortcodeMap = new Map<string, ShortcodeContribution>();
   const navigation: ThemeNavigationContribution[] = [];
   const keys = new Set<string>();
 
   for (const extension of packages) {
+    assertPackageKey(extension.key);
     if (keys.has(extension.key))
       throw new Error(
         `Frontend extension ${extension.key} is registered more than once.`,
@@ -244,6 +395,16 @@ export function createSiteExtensionRegistry(
       );
     }
     keys.add(extension.key);
+    const contributionCount =
+      (extension.regions?.length ?? 0) +
+      (extension.widgets?.length ?? 0) +
+      (extension.adminMenus?.length ?? 0) +
+      (extension.shortcodes?.length ?? 0) +
+      (extension.navigation?.length ?? 0);
+    if (contributionCount > MAX_CONTRIBUTIONS_PER_PACKAGE)
+      throw new Error(
+        `Frontend extension ${extension.key} has too many contributions.`,
+      );
     for (const contribution of extension.regions ?? []) {
       assertContributionKey(extension.key, contribution.key);
       const list = regionMap.get(contribution.region) ?? [];
@@ -264,24 +425,9 @@ export function createSiteExtensionRegistry(
       list.push(contribution);
       menuMap.set(contribution.area, list);
     }
-    for (const sidebar of extension.sidebars ?? []) {
-      assertContributionKey(extension.key, sidebar.id);
-      if (sidebarMap.has(sidebar.id))
-        throw new Error(`Sidebar ${sidebar.id} is registered more than once.`);
-      sidebarMap.set(sidebar.id, sidebar);
-    }
     for (const widget of extension.widgets ?? []) {
       assertContributionKey(extension.key, widget.key);
-      if (
-        !sidebarMap.has(widget.sidebarId) &&
-        !(extension.sidebars ?? []).some(
-          (sidebar) => sidebar.id === widget.sidebarId,
-        )
-      ) {
-        throw new Error(
-          `Widget ${widget.key} references an unregistered sidebar ${widget.sidebarId}.`,
-        );
-      }
+      assertLocationId(widget.sidebarId);
       const list = widgetMap.get(widget.sidebarId) ?? [];
       if (list.some((item) => item.key === widget.key))
         throw new Error(`Widget ${widget.key} is registered more than once.`);
@@ -298,6 +444,7 @@ export function createSiteExtensionRegistry(
     }
     for (const contribution of extension.navigation ?? []) {
       assertContributionKey(extension.key, contribution.key);
+      assertNavigationContribution(contribution);
       if (navigation.some((item) => item.key === contribution.key))
         throw new Error(
           `Frontend navigation contribution ${contribution.key} is registered more than once.`,
@@ -324,9 +471,6 @@ export function createSiteExtensionRegistry(
     },
     adminMenus(area) {
       return Object.freeze([...(menuMap.get(area) ?? [])]);
-    },
-    sidebar(id) {
-      return sidebarMap.get(id);
     },
     widgets(sidebarId) {
       return Object.freeze([...(widgetMap.get(sidebarId) ?? [])]);
@@ -378,7 +522,6 @@ export type SiteExtensionRegistrar = Readonly<{
     menu_slug: string,
     callback?: () => ReactNode,
   ): string;
-  register_sidebar(sidebar: ThemeSidebarDefinition): void;
   wp_register_sidebar_widget(widget: ThemeWidgetContribution): void;
   add_shortcode(shortcode: ShortcodeContribution): void;
   remove_shortcode(tag: string): boolean;
@@ -393,7 +536,6 @@ export function createSiteExtensionPackage(
 ): SiteExtensionPackage {
   const regions: ThemeRegionContribution[] = [];
   const adminMenus: AdminMenuContribution[] = [];
-  const sidebars: ThemeSidebarDefinition[] = [];
   const widgets: ThemeWidgetContribution[] = [];
   const shortcodes: ShortcodeContribution[] = [];
   const navigation: ThemeNavigationContribution[] = [];
@@ -487,9 +629,6 @@ export function createSiteExtensionPackage(
       adminMenus.push(contribution);
       return contribution.key;
     },
-    register_sidebar(sidebar) {
-      sidebars.push(sidebar);
-    },
     wp_register_sidebar_widget(widget) {
       widgets.push(widget);
     },
@@ -516,7 +655,6 @@ export function createSiteExtensionPackage(
     apiVersion: SITE_EXTENSION_API_VERSION,
     regions: Object.freeze(regions),
     adminMenus: Object.freeze(adminMenus),
-    sidebars: Object.freeze(sidebars),
     widgets: Object.freeze(widgets),
     shortcodes: Object.freeze(shortcodes),
     navigation: Object.freeze(navigation),
@@ -558,8 +696,42 @@ function menuContribution(
 }
 
 function assertContributionKey(owner: string, key: string): void {
-  if (!key.startsWith(`${owner}.`))
+  if (!/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9._-]{0,127}$/u.test(key) || !key.startsWith(`${owner}.`))
     throw new Error(`Frontend contribution ${key} must be owned by ${owner}.`);
+}
+
+function assertPackageKey(key: string): void {
+  if (!/^[a-z][a-z0-9-]{0,63}$/u.test(key))
+    throw new Error(`Frontend extension key ${key} is invalid.`);
+}
+
+function assertLocationId(id: string): void {
+  if (!/^[a-z][a-z0-9._-]{0,127}$/u.test(id))
+    throw new Error(`Theme location ${id} is invalid.`);
+}
+
+function assertNavigationContribution(
+  contribution: ThemeNavigationContribution,
+): void {
+  if (!isSafeSitePath(contribution.href))
+    throw new Error(
+      `Frontend navigation contribution ${contribution.key} has an invalid Site path.`,
+    );
+  if (contribution.label.trim().length === 0 || contribution.label.length > 80)
+    throw new Error(
+      `Frontend navigation contribution ${contribution.key} has an invalid label.`,
+    );
+  if (contribution.parentKey)
+    assertContributionReference(contribution.parentKey);
+}
+
+function assertContributionReference(key: string): void {
+  if (!/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9._-]{0,127}$/u.test(key))
+    throw new Error(`Frontend navigation parent ${key} is invalid.`);
+}
+
+function isSafeSitePath(href: string): boolean {
+  return href.startsWith("/") && !href.startsWith("//") && !href.includes("\\");
 }
 
 function assertShortcodeTag(owner: string, tag: string): void {
@@ -603,6 +775,8 @@ export function createSiteThemeRegistry(
     if (themes.has(manifest.key)) {
       throw new Error(`Theme ${manifest.key} is registered more than once.`);
     }
+    assertThemeLocations(manifest.key, theme.menuLocations, "menu");
+    assertThemeLocations(manifest.key, theme.widgetAreas, "widget");
     if (manifest.theme.isDefault) {
       if (defaultTheme) {
         throw new Error(
@@ -622,10 +796,36 @@ export function createSiteThemeRegistry(
 
   return Object.freeze({
     resolve(key: string | null | undefined) {
-      return themes.get(key ?? "") ?? defaultTheme;
+      const theme = themes.get(key ?? "");
+      return Object.freeze({
+        theme: theme ?? defaultTheme,
+        fallbackReason: theme ? null : key ? "unknown" : "missing",
+      });
     },
     keys() {
       return Object.freeze([...themes.keys()]);
     },
   });
+}
+
+function assertThemeLocations(
+  themeKey: string,
+  locations: readonly ThemeLocationDefinition[],
+  kind: "menu" | "widget",
+): void {
+  if (locations.length > 32)
+    throw new Error(`Theme ${themeKey} declares too many ${kind} locations.`);
+  const ids = new Set<string>();
+  for (const location of locations) {
+    assertLocationId(location.id);
+    if (location.label.trim().length === 0 || location.label.length > 80)
+      throw new Error(
+        `Theme ${themeKey} declares an invalid ${kind} location label.`,
+      );
+    if (ids.has(location.id))
+      throw new Error(
+        `Theme ${themeKey} declares ${kind} location ${location.id} more than once.`,
+      );
+    ids.add(location.id);
+  }
 }

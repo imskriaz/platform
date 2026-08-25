@@ -48,14 +48,16 @@ export class InstalledMarketplacePackageLoader {
     const registrations: CompiledPackageRegistration[] = [];
     const graph = dependencyOrder(releases, options.builtInManifests);
     await this.#quarantineMany(graph.invalidReleaseIds, 'dependency_invalid');
+    const unavailableThemeIds = graph.ordered
+      .filter((release) => release.package_type === 'theme')
+      .map((release) => release.release_id);
+    await this.#quarantineMany(unavailableThemeIds, 'web_runtime_unavailable');
 
-    for (const release of graph.ordered) {
+    for (const release of graph.ordered.filter((candidate) => candidate.package_type !== 'theme')) {
       try {
         assertCompatible(release, availableVersions);
         const { release_path: releasePath } = await this.#artifacts.prepareInstallation(release);
-        const registration = release.package_type === 'module'
-          ? await moduleRegistration(release, releasePath)
-          : themeRegistration(release);
+        const registration = await moduleRegistration(release, releasePath);
         options.validate([...registrations, registration]);
         registrations.push(registration);
         availableVersions.set(release.package_key, release.version);
@@ -161,7 +163,6 @@ async function moduleRegistration(
     'roleContribution',
     'registerPostTypes',
     'registerBlocks',
-    'registerCoreHooks',
     'registerNotificationDrivers',
     'registerManagedChannelConnections',
   ];
@@ -187,17 +188,6 @@ const nativeModuleImport = Function(
   'specifier',
   'return import(specifier)',
 ) as (specifier: string) => Promise<InstalledModuleNamespace>;
-
-function themeRegistration(release: MarketplaceInstallCandidate): CompiledPackageRegistration {
-  return {
-    type: 'theme',
-    manifest: {
-      ...packageManifest(release),
-      type: 'theme',
-      theme: { isDefault: false, slotApiVersion: 1 },
-    },
-  };
-}
 
 function packageManifest(release: MarketplaceInstallCandidate) {
   return {

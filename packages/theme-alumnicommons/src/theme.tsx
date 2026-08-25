@@ -12,6 +12,7 @@ import {
   type ThemeLink,
   type ThemeNavigationItem,
   type ThemePostSummary,
+  type ThemePublicHomeContent,
   type ThemeSite,
   type ThemeSiteOption,
   type ThemeSurface,
@@ -19,7 +20,16 @@ import {
 import { alumniCommonsThemeManifest } from "./manifest.ts";
 import { alumniCommonsBlockTheme } from "./block-theme.tsx";
 
-const navigation = Object.freeze([] satisfies readonly ThemeNavigationItem[]);
+const menuLocations = Object.freeze([
+  { id: "primary", label: "Primary navigation" },
+  { id: "network", label: "Network navigation" },
+  { id: "utility", label: "Utility navigation" },
+  { id: "special", label: "Highlighted member action" },
+]);
+const widgetAreas = Object.freeze([
+  { id: "member.right", label: "Member right rail" },
+  { id: "public.footer", label: "Public footer" },
+]);
 
 function Root({
   children,
@@ -47,6 +57,7 @@ function Header(props: {
   navigation: readonly ThemeNavigationItem[];
   userDisplayName?: string;
   notification?: ReactNode;
+  search?: ReactNode;
   logoutPending: boolean;
   onLogout: () => void;
   Link: ThemeLink;
@@ -149,6 +160,7 @@ function MemberHeader({
   navigation,
   userDisplayName,
   notification,
+  search,
   logoutPending,
   onLogout,
   Link,
@@ -165,7 +177,10 @@ function MemberHeader({
         <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-2 px-3 sm:px-5">
           <Brand Link={Link} site={site} tone="member" compact />
           <SiteSwitcher site={site} sites={sites} />
-          <div className="hidden min-w-0 flex-1 lg:block" />
+          <div className="hidden min-w-40 max-w-sm flex-1 md:flex">
+            {search}
+          </div>
+          <div className="min-w-0 flex-1 md:hidden" />
           <nav
             aria-label="Member navigation"
             className="ml-auto hidden h-full items-stretch sm:flex"
@@ -208,15 +223,6 @@ function MemberHeader({
                     </span>
                   </div>
                 </div>
-                {specialItems.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    className="block rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-50"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
                 <button
                   className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   disabled={logoutPending}
@@ -227,6 +233,15 @@ function MemberHeader({
                 </button>
               </div>
             </details>
+            {specialItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className="hidden min-h-9 items-center rounded-md bg-[#ef7b22] px-3 text-xs font-bold text-white hover:bg-[#d96815] lg:inline-flex"
+              >
+                {item.label}
+              </Link>
+            ))}
             <details className="relative sm:hidden">
               <summary
                 className="grid size-10 cursor-pointer list-none place-items-center rounded-md hover:bg-white/10"
@@ -270,8 +285,13 @@ function MemberHeader({
               </div>
             </details>
             <span className="truncate text-xs text-slate-500">
-              Search and filters follow the selected destination.
+              {activeNetwork.href === "/directory"
+                ? "People in this Network"
+                : `Browse ${activeNetwork.label.toLowerCase()}`}
             </span>
+            <div className="ml-auto flex min-w-0 max-w-xs flex-1 md:hidden">
+              {search}
+            </div>
           </div>
         </div>
       )}
@@ -343,7 +363,7 @@ function SiteSwitcher({
         {sites.map((option) => (
           <a
             key={option.id}
-            href={option.url}
+            href={option.href}
             aria-current={option.active ? "page" : undefined}
             className={`block rounded-lg px-3 py-2 ${option.active ? "bg-blue-50 text-[#0a66c2]" : "hover:bg-slate-50"}`}
           >
@@ -420,15 +440,25 @@ function NestedMobileItem({
   );
 }
 
-function Footer({ site, surface }: { site: ThemeSite; surface: ThemeSurface }) {
+function Footer({
+  site,
+  surface,
+  widgets,
+}: {
+  site: ThemeSite;
+  surface: ThemeSurface;
+  widgets?: ReactNode;
+}) {
   if (surface === "member")
     return (
       <footer className="mt-auto border-t border-slate-200 bg-white px-4 py-5 text-center text-xs text-slate-500">
+        {widgets}
         {site.siteName} · Powered by AlumniCommons
       </footer>
     );
   return (
     <footer className="mt-auto bg-[#102e4a] px-4 py-10 text-center text-sm text-white/70">
+      {widgets}
       <strong className="block text-white">{site.siteName}</strong>
       <span className="mt-1 block">Connected through {site.networkName}</span>
     </footer>
@@ -442,6 +472,7 @@ function Home(props: {
   navigation: readonly ThemeNavigationItem[];
   posts: readonly ThemePostSummary[];
   postsState: ReactNode;
+  publicContent: ThemePublicHomeContent;
   Link: ThemeLink;
   rightRail?: ReactNode;
 }) {
@@ -453,9 +484,9 @@ function Home(props: {
 }
 
 function PublicHome({
-  site,
   posts,
   postsState,
+  publicContent,
   Link,
 }: Parameters<typeof Home>[0]) {
   return (
@@ -464,40 +495,38 @@ function PublicHome({
         <div className="mx-auto grid max-w-[1180px] gap-7 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] lg:py-16">
           <div className="self-center">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-[#ef7b22]">
-              {site.networkName}
+              {publicContent.eyebrow}
             </p>
             <h1 className="mt-4 max-w-3xl text-4xl font-black tracking-[-0.035em] text-[#102e4a] sm:text-5xl">
-              A stronger alumni community starts here.
+              {publicContent.title}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-slate-650">
-              Reconnect with people, follow association updates, and take part
-              in the life of {site.siteName}.
+              {publicContent.description}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link
-                href="/register"
+                href={publicContent.primaryAction.href}
                 className="inline-flex min-h-11 items-center rounded-full bg-[#ef7b22] px-5 text-sm font-bold text-white hover:bg-[#d96815]"
               >
-                Join the community
+                {publicContent.primaryAction.label}
               </Link>
               <Link
-                href="/content"
+                href={publicContent.secondaryAction.href}
                 className="inline-flex min-h-11 items-center rounded-full border border-[#102e4a]/25 bg-white px-5 text-sm font-bold text-[#102e4a] hover:bg-white/70"
               >
-                Explore updates
+                {publicContent.secondaryAction.label}
               </Link>
             </div>
           </div>
           <div className="rounded-2xl bg-[#102e4a] p-6 text-white shadow-[0_18px_45px_rgba(16,46,74,0.18)]">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#f5a25f]">
-              Alumni network
+              {publicContent.featureEyebrow}
             </p>
             <h2 className="mt-3 text-2xl font-bold">
-              Find people. Share knowledge. Stay connected.
+              {publicContent.featureTitle}
             </h2>
             <p className="mt-8 border-t border-white/15 pt-4 text-sm leading-6 text-white/70">
-              A focused place for people, stories, and the next chapter of your
-              community.
+              {publicContent.featureDescription}
             </p>
           </div>
         </div>
@@ -506,17 +535,17 @@ function PublicHome({
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#ef7b22]">
-              From this Site
+              {publicContent.updatesEyebrow}
             </p>
             <h2 className="mt-1 text-2xl font-black text-[#102e4a]">
-              Latest updates
+              {publicContent.updatesTitle}
             </h2>
           </div>
           <Link
-            href="/content"
+            href={publicContent.updatesAction.href}
             className="text-sm font-bold text-[#0a66c2] hover:underline"
           >
-            View all
+            {publicContent.updatesAction.label}
           </Link>
         </div>
         {postsState}
@@ -551,7 +580,7 @@ function MemberHome({
   return (
     <main className="mx-auto grid w-full max-w-[1180px] flex-1 items-start gap-4 px-3 py-4 sm:px-5 lg:grid-cols-[220px_minmax(0,1fr)_250px]">
       <aside
-        className="space-y-3 lg:sticky lg:top-[4.5rem]"
+        className="hidden space-y-3 lg:sticky lg:top-[4.5rem] lg:block"
         aria-label="Member shortcuts"
       >
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -608,6 +637,20 @@ function MemberHome({
         </nav>
       </aside>
       <section className="min-w-0" aria-label="Home feed">
+        <details className="mb-3 rounded-xl border border-slate-200 bg-white shadow-xs lg:hidden">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 text-sm font-bold">
+            <Avatar name={viewerDisplayName ?? site.siteName} />
+            <span className="min-w-0 flex-1 truncate">
+              {viewerDisplayName ?? "Member"}
+            </span>
+            <ChevronDown className="size-4 text-slate-500" aria-hidden="true" />
+          </summary>
+          <nav className="border-t border-slate-100 p-2" aria-label="Member menu">
+            {items.map((item) => (
+              <NestedMobileItem key={item.key} item={item} Link={Link} />
+            ))}
+          </nav>
+        </details>
         <div className="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
           <div className="flex items-center gap-3">
             <Avatar name={viewerDisplayName ?? site.siteName} />
@@ -655,7 +698,7 @@ function MemberHome({
         </div>
       </section>
       <aside
-        className="space-y-3 lg:sticky lg:top-[4.5rem]"
+        className="hidden space-y-3 lg:sticky lg:top-[4.5rem] lg:block"
         aria-label="Important information"
       >
         {rightRail}
@@ -866,7 +909,8 @@ export const alumniCommonsSiteTheme: SiteThemeDefinition = Object.freeze({
   slotApiVersion: SITE_THEME_SLOT_API_VERSION,
   blockTheme: alumniCommonsBlockTheme,
   formAdapter: publicFormAdapter,
-  navigation,
+  menuLocations,
+  widgetAreas,
   Root,
   Header,
   Footer,

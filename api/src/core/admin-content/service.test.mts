@@ -20,7 +20,7 @@ class Posts implements AdminPostRepository {
   async list(): Promise<any> { return { items: [], page: { limit: 50, offset: 0, total: 0 } }; }
   async get(): Promise<any> { return undefined; }
   async type(): Promise<string | undefined> { return undefined; }
-  async editorOptions(): Promise<PostEditorOptions> { return { network_id: '7', network_name: 'Network', primary_locale: 'en-US', languages: [], distribution_sites: [], translation_candidates: [] }; }
+  async editorOptions(): Promise<PostEditorOptions> { return { network_id: '7', network_name: 'Network', primary_locale: 'en-US', languages: [], distribution_sites: [], translation_candidates: [], parent_candidates: [] }; }
   async permalinkSettings(): Promise<{ structure: string; primaryLocale: string }> { return { structure: '', primaryLocale: 'en-US' }; }
 }
 class Terms implements AdminTermRepository {
@@ -29,7 +29,7 @@ class Terms implements AdminTermRepository {
 }
 class PostWithItem extends Posts {
   async list(): Promise<any> {
-    return { items: [{ id: '22', network_id: '7', site_id: '8', author_user_id: '12', post_type: 'post', locale: 'en-US', permalink_path: '/', translation_group_id: '22', translations: [], title: 'Hello', slug: 'hello', body_markdown: '', category_term_ids: [], tag_term_ids: [], distribution_site_ids: [], status: 'draft', visibility: 'public', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', revision: 'r' }], page: { limit: 50, offset: 0, total: 1 } };
+    return { items: [{ id: '22', network_id: '7', site_id: '8', parent_post_id: null, menu_order: 0, author_user_id: '12', author_display_name: 'Editor', comment_count: 0, post_type: 'post', locale: 'en-US', permalink_path: '/', translation_group_id: '22', translations: [], title: 'Hello', slug: 'hello', body_markdown: '', category_term_ids: [], category_terms: [], tag_term_ids: [], tag_terms: [], distribution_site_ids: [], status: 'draft', visibility: 'public', created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', revision: 'r' }], page: { limit: 50, offset: 0, total: 1 } };
   }
 }
 

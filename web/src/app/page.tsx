@@ -1,15 +1,20 @@
 "use client";
 
-import { useLogout, usePosts } from "@alumnicommons/api-client";
-import { ErrorState, RemoteDataContainer } from "@alumnicommons/ui";
+import { usePosts } from "@alumnicommons/api-client";
+import {
+  ErrorState,
+  RemoteDataContainer,
+  ThemeWidgetArea,
+} from "@alumnicommons/ui";
 import { Bell, Network, UsersRound } from "lucide-react";
-import { SiteHeader, useSitePresentation } from "@/components/SiteChrome";
-import { SiteLink as Link } from "@/components/SitePathProvider";
+import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
+import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
+import { siteExtensionRegistry } from "@/extensions/registry";
 
 export default function HomePage() {
-  const logout = useLogout();
   const posts = usePosts({ limit: 6, offset: 0 });
-  const { info, session, site, sites, surface, navigation, theme } =
+  const siteHref = useSiteHref();
+  const { info, session, site, surface, navigation, theme } =
     useSitePresentation();
 
   if (info.isLoading) {
@@ -47,25 +52,42 @@ export default function HomePage() {
   }));
 
   return (
-    <theme.Root surface={surface}>
-      <SiteHeader
-        activePath="/"
-        navigation={navigation}
-        site={site}
-        sites={sites}
-        surface={surface}
-        userDisplayName={user?.display_name}
-        logoutPending={logout.isPending}
-        onLogout={() => logout.mutate()}
-      />
+    <SitePageChrome>
       <theme.Home
         Link={Link}
         navigation={navigation}
         posts={summaries}
+        publicContent={{
+          eyebrow: info.data.network_name,
+          title: "A stronger alumni community starts here.",
+          description: `Reconnect with people, follow association updates, and take part in the life of ${info.data.site_name}.`,
+          primaryAction: { href: "/register", label: "Join the community" },
+          secondaryAction: { href: "/content", label: "Explore updates" },
+          featureEyebrow: "Alumni network",
+          featureTitle: "Find people. Share knowledge. Stay connected.",
+          featureDescription:
+            "A focused place for people, stories, and the next chapter of your community.",
+          updatesEyebrow: "From this Site",
+          updatesTitle: "Latest updates",
+          updatesAction: { href: "/content", label: "View all" },
+        }}
         site={site}
         surface={surface}
         viewerDisplayName={user?.display_name}
-        rightRail={surface === "member" ? <CoreImportantRail /> : undefined}
+        rightRail={
+          surface === "member" ? (
+            <>
+              <CoreImportantRail />
+              {theme.widgetAreas.some(({ id }) => id === "member.right") && (
+                <ThemeWidgetArea
+                  context={{ path: "/", siteHref, site, surface }}
+                  registry={siteExtensionRegistry}
+                  sidebarId="member.right"
+                />
+              )}
+            </>
+          ) : undefined
+        }
         postsState={
           <RemoteDataContainer
             data={posts.data}
@@ -80,16 +102,7 @@ export default function HomePage() {
           </RemoteDataContainer>
         }
       />
-      {logout.error && (
-        <p
-          className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 shadow-lg"
-          role="alert"
-        >
-          We could not sign you out. Please try again.
-        </p>
-      )}
-      <theme.Footer site={site} surface={surface} />
-    </theme.Root>
+    </SitePageChrome>
   );
 }
 

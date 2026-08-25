@@ -46,17 +46,17 @@ Implemented delivery resolves effective Platform and Network channels, reserves 
 
 ### Define fields and collect submissions
 
-1. Platform and Network administrators manage Profile field definitions through the shared field schema at the standalone People routes `/admin/platform/profile-fields` and `/admin/network/profile-fields`.
+1. While Profile is effectively enabled, Platform and Network administrators manage its field definitions through the shared core field schema at `/admin/platform/profile-fields` and `/admin/network/profile-fields`, presented contextually as Profiles → Fields.
 2. Active Forms module routes use that same field engine for definitions and validation.
 3. Forms retain lifecycle and presentation in `form` and `form_meta`; immutable non-profile answers are stored only in `form_data`.
 
 ### Manage memberships
 
-1. Platform and Network administrators manage their scope-owned Member Types as a People capability.
-2. The Memberships module exposes Membership plans and Memberships in the Network People group only while it is effectively enabled for that Network.
+1. The Profile module exposes scope-owned Member Types at the existing member-types routes, presented contextually as Profiles → Types while Profile is effectively enabled.
+2. The independently activated Memberships module uses core Users and Roles and exposes Membership plans and Memberships as Membership → Plans, Memberships only while it is effectively enabled for that Network. Active Profile Types and Fields may enrich eligibility controls but are optional.
 3. Platform administrators manage Network subscriptions from Platform Operations; a Network administration menu never claims that Platform-owned responsibility.
 
-Verified 2026-08-24 through SmartOfficeChrome on `Windows PC 190E`: the Platform Sites list and revised grouped navigation rendered at a 1600px desktop viewport; Network Profile fields and its grouped People navigation rendered at a 390px mobile viewport; and every Member Types, Profile fields, Membership plans, Memberships, and Network subscriptions route rendered its canonical heading.
+The underlying Member Types, Profile fields, Membership plans, Memberships, and Network subscriptions routes are implemented. The 2026-08-24 browser pass covered their previous labels and People grouping, so the Profiles and Membership navigation contract is a target pending fresh desktop and mobile browser evidence.
 
 ## Approved next capabilities
 

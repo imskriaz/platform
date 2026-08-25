@@ -9,7 +9,7 @@ const roots = [
   new URL('./AssetPickerDialog.tsx', import.meta.url),
   new URL('./DatabaseWorkspace.tsx', import.meta.url),
   new URL('./CustomiserWorkspace.tsx', import.meta.url),
-  new URL('./ProfileFieldsWorkspace.tsx', import.meta.url),
+  new URL('../../features/profile/ProfileFieldsWorkspace.tsx', import.meta.url),
   new URL('./UserEditorWorkspaces.tsx', import.meta.url),
   new URL('./PostTaxonomyPanels.tsx', import.meta.url),
 ];

@@ -1,9 +1,33 @@
+"use client";
+
 import * as React from "react";
 import type {
   SiteExtensionRegistry,
   SiteThemeRegion,
   ThemeExtensionContext,
 } from "./site-theme";
+
+class ContributionBoundary extends React.Component<
+  { contributionKey: string; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error(
+      `Frontend contribution ${this.props.contributionKey} could not render.`,
+      error,
+    );
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export function ThemeRegion({
   registry,
@@ -17,7 +41,9 @@ export function ThemeRegion({
   return (
     <>
       {registry.regions(region).map(({ key, render: Render }) => (
-        <Render key={key} context={context} />
+        <ContributionBoundary key={key} contributionKey={key}>
+          <Render context={context} />
+        </ContributionBoundary>
       ))}
     </>
   );
@@ -34,9 +60,21 @@ export function ThemeWidgetArea({
 }) {
   return (
     <>
+      <ThemeRegion
+        context={context}
+        registry={registry}
+        region="dynamic_sidebar_before"
+      />
       {registry.widgets(sidebarId).map(({ key, render: Render }) => (
-        <Render key={key} context={context} />
+        <ContributionBoundary key={key} contributionKey={key}>
+          <Render context={context} />
+        </ContributionBoundary>
       ))}
+      <ThemeRegion
+        context={context}
+        registry={registry}
+        region="dynamic_sidebar_after"
+      />
     </>
   );
 }

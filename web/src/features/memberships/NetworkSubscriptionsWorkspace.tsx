@@ -25,6 +25,7 @@ import {
 } from '@/components/admin-v2/AdminList';
 import { formatMediumDate } from '@/lib/dateFormat';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
+import type { AdminWorkspaceAccess } from '@/components/admin-v2/adminWorkspaceTypes';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';
 import {
   MembershipErrorState,
@@ -34,12 +35,11 @@ import {
   StatusPill,
 } from './MembershipWorkspaceStates';
 import type {
-  AdminAccess,
   NetworkSubscription,
   NetworkSubscriptionAdminService,
   NetworkSubscriptionStatus,
 } from './types';
-import { useMembershipResource } from './useMembershipResource';
+import { useAdminResource } from '@/components/admin-v2/useAdminResource';
 
 type SubscriptionFilter = 'all' | NetworkSubscriptionStatus;
 
@@ -47,7 +47,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
   access,
   service,
 }: {
-  access: AdminAccess;
+  access: AdminWorkspaceAccess;
   service: NetworkSubscriptionAdminService;
 }) {
   const [offset, setOffset] = useState(0);
@@ -62,7 +62,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
   const [mutationError, setMutationError] = useState<Error | null>(null);
   const [notice, setNotice] = useState('');
 
-  const list = useMembershipResource(
+  const list = useAdminResource(
     () => access.canView ? service.list({
       search,
       status: filter === 'all' ? undefined : filter,
@@ -71,7 +71,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
     }) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, search, filter, offset],
   );
-  const plans = useMembershipResource(() => access.canView ? service.listPlans() : Promise.resolve([]), [service, access.canView]);
+  const plans = useAdminResource(() => access.canView ? service.listPlans() : Promise.resolve([]), [service, access.canView]);
 
   function edit(item: NetworkSubscription) {
     setMutationError(null);

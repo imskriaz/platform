@@ -93,6 +93,41 @@ test('asset mutations validate uploads and remove objects when metadata creation
     { file_name: '../avatar.png', declared_type: 'image/png', alt_text: '', content: png }), /File name/);
 });
 
+test('asset uploads accept bounded MP4 media through the canonical asset authority', async () => {
+  let storedMimeType = '';
+  const video = Buffer.alloc(16);
+  video.writeUInt32BE(16, 0);
+  video.write('ftyp', 4, 'ascii');
+  video.write('isom', 8, 'ascii');
+  const metadata = {
+    id: '5', file_name: 'clip.mp4', mime_type: 'video/mp4', kind: 'video' as const, size_bytes: video.length,
+    alt_text: '', status: 'active' as const, content_url: '/api/v1/assets/5/content', revision: 'A'.repeat(43),
+    created_at: '2026-08-25T00:00:00.000Z', updated_at: '2026-08-25T00:00:00.000Z', object_key: '7/9/clip',
+    checksum_sha256: 'hash', purge_started_at: null,
+  };
+  const repository = {
+    list: async () => ({ items: [], page: { limit: 1, offset: 0, total: 0 } }), active: async () => undefined,
+    create: async (_client: never, _tenant: TenantContext, _actor: object, _input: object, stored: { mime_type: string }) => {
+      storedMimeType = stored.mime_type;
+      return metadata;
+    },
+    get: async () => undefined, updateMetadata: async () => metadata, changeState: async () => ({ updated: 0 }),
+    beginPurge: async () => ({ object_key: metadata.object_key }), completePurge: async () => undefined,
+  } as unknown as AssetMutationRepository;
+  const store: AssetMutationObjectStore = {
+    open: async () => video,
+    put: async () => ({ object_key: metadata.object_key, size_bytes: video.length, checksum_sha256: 'hash' }),
+    exists: async () => true,
+    remove: async () => undefined,
+  };
+  const service = new AdminAssetMutationService(repository, store, runTransaction);
+  const result = await service.upload(tenant, { userId: '1', platformAdmin: false, networkAdmin: false, siteAdmin: true }, {
+    file_name: 'clip.mp4', declared_type: 'video/mp4', alt_text: '', content: video,
+  });
+  assert.equal(result.kind, 'video');
+  assert.equal(storedMimeType, 'video/mp4');
+});
+
 test('asset state changes enforce revisions, duplicate ids, and bounded restore checks', async () => {
   const revision = 'A'.repeat(43);
   const metadata = { id: '4', file_name: 'photo.png', mime_type: 'image/png', kind: 'image' as const, size_bytes: 3,

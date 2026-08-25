@@ -1,72 +1,108 @@
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
-
-export type PackageActivationTenant = {
-  network_id: string;
-  site_id: string;
-};
+import type { AdminScope, PackageLifecycleRow, PackageManifest } from '../admin-roles-packages/types.ts';
+import { resolveEffectivePackageLifecycle } from './lifecycle.ts';
 
 export type PackageActivationRepository = {
   enabled(
-    tenant: PackageActivationTenant,
-    packageKey: string,
-    packageType: 'module' | 'theme' | 'language',
+    scope: AdminScope,
+    manifest: PackageManifest,
     client?: PoolClient,
   ): Promise<boolean>;
 };
 
 export class PostgreSQLPackageActivationRepository implements PackageActivationRepository {
+  readonly #manifests: ReadonlyMap<string, PackageManifest>;
+
+  constructor(manifests: readonly PackageManifest[]) {
+    this.#manifests = new Map(manifests.map((manifest) => [manifest.key, manifest]));
+  }
+
   async enabled(
-    tenant: PackageActivationTenant,
-    packageKey: string,
-    packageType: 'module' | 'theme' | 'language',
+    scope: AdminScope,
+    manifest: PackageManifest,
     client?: PoolClient,
   ): Promise<boolean> {
-    if (client) return readEffectiveState(client, tenant, packageKey, packageType, true);
-    return withTransaction(transactionContext(tenant), (transactionClient) =>
-      readEffectiveState(transactionClient, tenant, packageKey, packageType, false));
+    if (client) return readEffectiveState(client, scope, manifest, this.#manifests, true);
+    return withTransaction(transactionContext(scope), (transactionClient) =>
+      readEffectiveState(transactionClient, scope, manifest, this.#manifests, false));
   }
 }
 
 async function readEffectiveState(
   client: PoolClient,
-  tenant: PackageActivationTenant,
-  packageKey: string,
-  packageType: 'module' | 'theme' | 'language',
+  scope: AdminScope,
+  manifest: PackageManifest,
+  manifests: ReadonlyMap<string, PackageManifest>,
   lockRows: boolean,
 ): Promise<boolean> {
+  const packageKeys = dependencyClosure(manifest, manifests);
   const result = await client.query<{
-    network_id: string | null; site_id: string | null; network_depth: number | null; status: string;
+    network_id: string | null; site_id: string | null; network_depth: number | null;
+    package_key: string; package_type: string; status: string;
   }>(`
     WITH ancestors AS (
       SELECT network_id, depth FROM network_ancestor_chain($1::BIGINT)
+      WHERE $1::BIGINT IS NOT NULL
     )
     SELECT package.network_id::TEXT, package.site_id::TEXT,
-           ancestor.depth AS network_depth, package.status
+           ancestor.depth AS network_depth, package.package_key,
+           package.package_type, package.status
     FROM packages AS package
     LEFT JOIN ancestors AS ancestor ON ancestor.network_id=package.network_id
-    WHERE package.package_key = $3
-      AND package.package_type = $4
+    WHERE package.package_key = ANY($3::TEXT[])
       AND (
         (package.network_id IS NULL AND package.site_id IS NULL)
-        OR (ancestor.network_id IS NOT NULL AND package.site_id IS NULL)
-        OR (package.network_id=$1::BIGINT AND package.site_id=$2::BIGINT)
+        OR ($1::BIGINT IS NOT NULL AND ancestor.network_id IS NOT NULL AND package.site_id IS NULL)
+        OR ($2::BIGINT IS NOT NULL AND package.network_id=$1::BIGINT AND package.site_id=$2::BIGINT)
       )
-    ORDER BY ancestor.depth NULLS FIRST, package.site_id NULLS FIRST
+    ORDER BY package.package_key, ancestor.depth NULLS FIRST, package.site_id NULLS FIRST
     ${lockRows ? 'FOR SHARE OF package' : ''}
-  `, [tenant.network_id, tenant.site_id, packageKey, packageType]);
-  const networkRow = result.rows
-    .filter((row) => row.network_id !== null && row.site_id === null)
-    .sort((left, right) => (right.network_depth ?? -1) - (left.network_depth ?? -1))[0];
-  if (packageType === 'module' && networkRow?.status === 'enabled') return true;
-  const siteRow = result.rows.find((row) => (
-    row.network_id === tenant.network_id && row.site_id === tenant.site_id
-  ));
-  if (siteRow) return siteRow.status === 'enabled';
-  if (networkRow) return networkRow.status === 'enabled';
-  return result.rows.find((row) => row.network_id === null && row.site_id === null)?.status === 'enabled';
+  `, [scope.networkId ?? null, scope.siteId ?? null, packageKeys]);
+  return resolveEffectivePackageLifecycle(
+    scope,
+    result.rows.flatMap(toLifecycleRow),
+    manifest,
+    manifests,
+  ).state === 'enabled';
 }
 
-function transactionContext(tenant: PackageActivationTenant): TransactionContext {
-  return { networkId: tenant.network_id, siteId: tenant.site_id };
+function toLifecycleRow(row: {
+  network_id: string | null;
+  site_id: string | null;
+  network_depth: number | null;
+  package_key: string;
+  package_type: string;
+  status: string;
+}): PackageLifecycleRow[] {
+  if (row.status !== 'enabled' && row.status !== 'disabled') return [];
+  return [{
+    networkId: row.network_id,
+    siteId: row.site_id,
+    ...(row.network_depth === null ? {} : { networkDepth: row.network_depth }),
+    packageKey: row.package_key,
+    packageType: row.package_type,
+    status: row.status,
+  }];
+}
+
+function dependencyClosure(
+  manifest: PackageManifest,
+  manifests: ReadonlyMap<string, PackageManifest>,
+): string[] {
+  const keys = new Set<string>();
+  const visit = (candidate: PackageManifest): void => {
+    if (keys.has(candidate.key)) return;
+    keys.add(candidate.key);
+    for (const dependency of candidate.dependencies ?? []) {
+      const dependencyManifest = manifests.get(dependency.key);
+      if (dependencyManifest) visit(dependencyManifest);
+    }
+  };
+  visit(manifest);
+  return [...keys].sort();
+}
+
+function transactionContext(scope: AdminScope): TransactionContext {
+  return { networkId: scope.networkId, siteId: scope.siteId };
 }

@@ -9,6 +9,7 @@ import {
   applyNotificationWorkerHealthEnvironment,
   apiHealthReady,
   databaseEndpoint,
+  databaseMigrationCommand,
   discoverStaticPageRoutes,
   nodeDevelopmentEnvironment,
   notificationWorkerLaunchConfiguration,
@@ -17,8 +18,11 @@ import {
   parseCommand,
   parseEnv,
   productionBuildIntegrity,
+  prepareProductionBuildCache,
   pruneProductionWebBuilds,
   productionWebBuildDirectory,
+  productionWebStagingDirectory,
+  retainProductionBuildCache,
   requireConstrainedDatabaseEnvelope,
   resetDevelopmentBundlerCache,
   rotateLog,
@@ -195,9 +199,39 @@ test('production build cleanup retains the active and newest fallback builds', (
   }
 });
 
+test('production builds reuse and retain one compiler cache across immutable output directories', () => {
+  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-cache-'));
+  const previousBuild = path.join(webRoot, '.next-production-aaaaaaaaaaaaaaaa');
+  const firstStaging = path.join(webRoot, '.next-production-first-building');
+  const secondStaging = path.join(webRoot, '.next-production-second-building');
+  try {
+    mkdirSync(path.join(previousBuild, 'cache'), { recursive: true });
+    writeFileSync(path.join(previousBuild, 'cache', 'compiler.bin'), 'first cache');
+
+    assert.equal(prepareProductionBuildCache(firstStaging, webRoot), true);
+    assert.equal(readFileSync(path.join(firstStaging, 'cache', 'compiler.bin'), 'utf8'), 'first cache');
+    writeFileSync(path.join(firstStaging, 'cache', 'compiler.bin'), 'updated cache');
+    assert.equal(retainProductionBuildCache(firstStaging, webRoot), true);
+
+    assert.equal(prepareProductionBuildCache(secondStaging, webRoot), true);
+    assert.equal(readFileSync(path.join(secondStaging, 'cache', 'compiler.bin'), 'utf8'), 'updated cache');
+    assert.equal(existsSync(path.join(webRoot, '.next-production-cache')), false);
+  } finally {
+    rmSync(webRoot, { recursive: true, force: true });
+  }
+});
+
+test('production compilation uses one short fixed staging directory before immutable promotion', () => {
+  const webRoot = path.join('D:', 'platform', 'web');
+  const stagingRoot = productionWebStagingDirectory(webRoot);
+
+  assert.equal(stagingRoot, path.join(webRoot, '.next-production-build'));
+  assert.equal(path.basename(stagingRoot).length, 22);
+});
+
 test('production startup builds a replacement before stopping the serving web process', () => {
   const source = readFileSync(new URL('./platform.mjs', import.meta.url), 'utf8');
-  const buildPosition = source.indexOf("if (webMode === 'start') ensureProductionWebBuild(env, fingerprint);");
+  const buildPosition = source.indexOf("if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);");
   const migrationPosition = source.indexOf('applyDatabaseMigrations(env);', buildPosition);
   const workerPosition = source.indexOf('await waitForNotificationWorker(state, notificationWorker);', migrationPosition);
   const cutoverPosition = source.indexOf('await ensureWebRuntime(state, env, webMode', workerPosition);
@@ -206,6 +240,14 @@ test('production startup builds a replacement before stopping the serving web pr
   assert.ok(migrationPosition > buildPosition);
   assert.ok(workerPosition > migrationPosition);
   assert.ok(cutoverPosition > workerPosition);
+});
+
+test('a timed-out production build terminates its complete process tree', () => {
+  const source = readFileSync(new URL('./platform.mjs', import.meta.url), 'utf8');
+
+  assert.match(source, /stopSpawnedProcessTree\(child\.pid\)/u);
+  assert.match(source, /taskkill\.exe['"], \['\/PID', String\(pid\), '\/T', '\/F'\]/u);
+  assert.match(source, /process\.kill\(-pid, 'SIGKILL'\)/u);
 });
 
 test('Node development routes internal API requests to the monolith listener', () => {
@@ -228,6 +270,8 @@ test('launcher explicitly separates development and production Node environments
   assert.equal(production.NODE_ENV, 'production');
   assert.equal(production.API_INTERNAL_URL, 'http://127.0.0.1:3000');
   assert.equal(runtimeNodeEnvironment({ WEB_HOST: '127.0.0.1', WEB_PORT: '3000', NODE_ENV: 'production' }, 'dev').NODE_ENV, 'development');
+  assert.equal(databaseMigrationCommand('start'), 'up');
+  assert.equal(databaseMigrationCommand('dev'), 'dev-up');
 });
 
 test('notification worker launch is one constrained process with a bounded database pool', () => {

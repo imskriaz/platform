@@ -70,6 +70,7 @@ test('Membership eligibility uses shared field condition semantics', () => {
   const evaluator = new MembershipEligibilityEvaluator();
   assert.equal(evaluator.matches(plan.eligibility_conditions!, { member_type: 'graduate' }), true);
   assert.equal(evaluator.matches(plan.eligibility_conditions!, { member_type: 'student' }), false);
+  assert.equal(evaluator.matches(plan.eligibility_conditions!, {}), false);
   assert.throws(() => eligibilityCondition({
     match: 'all',
     rules: [{ field_key: 'membership.plan', operator: 'equals', value: 'graduate_plus' }],

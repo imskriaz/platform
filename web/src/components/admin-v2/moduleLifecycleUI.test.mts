@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { moduleLifecycleAction } from './moduleLifecycleUI.ts';
+import {
+  dependenciesNeedingActivation,
+  moduleLifecycleAction,
+  packageDependencyState,
+} from './moduleLifecycleUI.ts';
 
 const inactive = {
   available: true,
@@ -44,4 +48,39 @@ test('applies dependency blockers only to the unsafe direction', () => {
   }, 'site');
   assert.equal(activeWithMissingDependency.desiredState, 'disabled');
   assert.equal(activeWithMissingDependency.disabled, false);
+});
+
+test('allows activation to co-activate inactive dependencies but blocks missing packages', () => {
+  const coActivation = moduleLifecycleAction({
+    ...inactive,
+    blockers: [{ code: 'dependency_inactive', package_key: 'profile' }],
+  }, 'network');
+  assert.equal(coActivation.desiredState, 'enabled');
+  assert.equal(coActivation.disabled, false);
+
+  const missing = moduleLifecycleAction({
+    ...inactive,
+    blockers: [{ code: 'dependency_unavailable', package_key: 'profile' }],
+  }, 'network');
+  assert.equal(missing.desiredState, 'enabled');
+  assert.equal(missing.disabled, true);
+});
+
+test('derives dependency status from the package-key blocker contract', () => {
+  const item = {
+    dependencies: [
+      { key: 'active', version: '1.0.0' },
+      { key: 'inactive', version: '2.0.0' },
+      { key: 'missing', version: '3.0.0' },
+    ],
+    blockers: [
+      { code: 'dependency_inactive', package_key: 'inactive' },
+      { code: 'dependency_unavailable', package_key: 'missing' },
+    ],
+  };
+
+  assert.equal(packageDependencyState(item, 'active'), 'active');
+  assert.equal(packageDependencyState(item, 'inactive'), 'needs_activation');
+  assert.equal(packageDependencyState(item, 'missing'), 'unavailable');
+  assert.deepEqual(dependenciesNeedingActivation(item), [{ key: 'inactive', version: '2.0.0' }]);
 });

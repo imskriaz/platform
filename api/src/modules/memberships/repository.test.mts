@@ -7,6 +7,7 @@ import {
   type MembershipTransactionRunner,
 } from './repository.ts';
 import type { MembershipActor } from './types.ts';
+import type { ProfileEligibilityReader } from '../profile/eligibility.ts';
 
 const actor: MembershipActor = {
   user_id: '3',
@@ -17,7 +18,7 @@ const actor: MembershipActor = {
 
 test('User Membership list is bounded, tenant-scoped, and omits lifecycle command identity', async () => {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
-  const repository = new PostgreSQLUserMembershipRepository(runner(async (sql, values) => {
+  const repository = new PostgreSQLUserMembershipRepository(profileEligibility, runner(async (sql, values) => {
     calls.push({ sql, values });
     return { rows: [{ total: '1', item: summaryRow() }], rowCount: 1 };
   }));
@@ -40,7 +41,7 @@ test('User Membership list is bounded, tenant-scoped, and omits lifecycle comman
 });
 
 test('User Membership list preserves the total for an empty out-of-range page', async () => {
-  const repository = new PostgreSQLUserMembershipRepository(runner(async () => ({
+  const repository = new PostgreSQLUserMembershipRepository(profileEligibility, runner(async () => ({
     rows: [{ total: '17', item: null }],
     rowCount: 1,
   })));
@@ -57,7 +58,7 @@ test('User Membership list preserves the total for an empty out-of-range page', 
 
 test('User Membership detail is constrained by Network and membership identity', async () => {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
-  const repository = new PostgreSQLUserMembershipRepository(runner(async (sql, values) => {
+  const repository = new PostgreSQLUserMembershipRepository(profileEligibility, runner(async (sql, values) => {
     calls.push({ sql, values });
     return { rows: values[1] === '41' ? [summaryRow()] : [], rowCount: values[1] === '41' ? 1 : 0 };
   }));
@@ -69,18 +70,28 @@ test('User Membership detail is constrained by Network and membership identity',
   assert.ok(calls.every(({ sql }) => sql.includes('membership.network_id = $1::BIGINT AND membership.id = $2::BIGINT')));
 });
 
-test('membership lifecycle eligibility composes inherited membership, Profile, and Role state', async () => {
-  const source = await import('node:fs/promises').then(({ readFile }) => readFile(
+test('membership lifecycle delegates Profile eligibility semantics to the Profile contract', async () => {
+  const [membershipSource, profileSource] = await Promise.all([
+    import('node:fs/promises').then(({ readFile }) => readFile(
     new URL('./repository.ts', import.meta.url),
     'utf8',
-  ));
-  assert.match(source, /lock_active_effective_network_membership\([\s\S]*\$1::BIGINT,[\s\S]*\$2::BIGINT/u);
-  assert.match(source, /FROM effective_network_membership\(\$1::BIGINT, \$2::BIGINT\)/u);
-  assert.match(source, /root\.network_id IS NULL[\s\S]*network_ancestor_chain\(\$1::BIGINT\)/u);
-  assert.match(source, /root\.status = 'active'[\s\S]*owning_group\.status = 'active'[\s\S]*field\.status = 'active'/u);
-  assert.match(source, /COALESCE\(assigned_role\.role_key, default_role\.role_key, 'user'\)/u);
-  assert.match(source, /duplicate field key/u);
+    )),
+    import('node:fs/promises').then(({ readFile }) => readFile(
+      new URL('../profile/eligibility.ts', import.meta.url),
+      'utf8',
+    )),
+  ]);
+  assert.match(membershipSource, /this\.#profileEligibility\.values/u);
+  assert.doesNotMatch(membershipSource, /root\.context_key = 'profile'/u);
+  assert.match(profileSource, /FROM effective_network_membership\(\$1::BIGINT, \$2::BIGINT\)/u);
+  assert.match(profileSource, /root\.network_id IS NULL[\s\S]*network_ancestor_chain\(\$1::BIGINT\)/u);
+  assert.match(profileSource, /duplicate field key/u);
 });
+
+const profileEligibility: ProfileEligibilityReader = {
+  fields: async () => [],
+  values: async () => ({}),
+};
 
 function runner(
   query: (sql: string, values: readonly unknown[]) => Promise<{ rows: unknown[]; rowCount: number }>,

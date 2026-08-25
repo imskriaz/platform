@@ -27,11 +27,11 @@ const moduleRelease = {
   },
 };
 
-test('loads a verified installed Theme registration and records startup completion', async () => {
+test('quarantines an installed Theme until its verified web runtime can be compiled', async () => {
   const writes: Array<{ sql: string; values: readonly unknown[] }> = [];
   let transactions = 0;
   const loader = new InstalledMarketplacePackageLoader(
-    { async prepareInstallation() { return { release_path: 'D:/packages/community-theme' }; } },
+    { async prepareInstallation() { throw new Error('must not prepare'); } },
     async (_context, operation) => {
       transactions += 1;
       return operation({
@@ -50,10 +50,10 @@ test('loads a verified installed Theme registration and records startup completi
   });
 
   assert.equal(transactions, 2);
-  assert.equal(registrations[0]?.manifest.key, 'community-theme');
-  assert.equal(validated.length, 1);
-  assert.match(writes[0]?.sql ?? '', /status = 'installed'/u);
-  assert.deepEqual(writes[0]?.values, ['4']);
+  assert.deepEqual(registrations, []);
+  assert.equal(validated.length, 0);
+  assert.match(writes[0]?.sql ?? '', /status = 'quarantined'/u);
+  assert.deepEqual(writes[0]?.values, [['4'], 'web_runtime_unavailable']);
 });
 
 test('startup recovery removes only store-owned temporary artifacts before loading packages', async () => {
@@ -102,7 +102,7 @@ test('quarantines an unavailable dependency using the local numeric-string relea
   assert.deepEqual(writes[0]?.values, [['4'], 'dependency_invalid']);
 });
 
-test('quarantines a dependency cycle and still loads an independent package', async () => {
+test('quarantines a dependency cycle and an independent Theme without a web runtime', async () => {
   const alpha = { ...moduleRelease, release_id: '6', package_key: 'alpha', manifest: { ...moduleRelease.manifest, key: 'alpha', dependencies: [{ key: 'beta', version: '1.2.0' }] } };
   const beta = { ...moduleRelease, release_id: '7', package_key: 'beta', manifest: { ...moduleRelease.manifest, key: 'beta', dependencies: [{ key: 'alpha', version: '1.2.0' }] } };
   let prepared = 0;
@@ -119,10 +119,10 @@ test('quarantines a dependency cycle and still loads an independent package', as
   );
 
   const registrations = await loader.load({ builtInManifests: [], validate() {} });
-  assert.deepEqual(registrations.map(({ manifest }) => manifest.key), ['community-theme']);
-  assert.equal(prepared, 1);
+  assert.deepEqual(registrations, []);
+  assert.equal(prepared, 0);
   assert.deepEqual(writes[0]?.values, [['6', '7'], 'dependency_invalid']);
-  assert.match(writes[1]?.sql ?? '', /status = 'installed'/u);
+  assert.deepEqual(writes[1]?.values, [['4'], 'web_runtime_unavailable']);
 });
 
 test('requires an installed server module to export exactly registration', async () => {
@@ -143,6 +143,29 @@ test('requires an installed server module to export exactly registration', async
 
     assert.deepEqual(await loader.load({ builtInManifests: [], validate() {} }), []);
     assert.match(writes[0]?.sql ?? '', /status = 'quarantined'/u);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('quarantines tenant-agnostic Core hooks from installed Modules', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'alumnicommons-module-'));
+  try {
+    await writeFile(path.join(directory, 'server.mjs'), 'export const registration = { registerCoreHooks() {} };');
+    const writes: Array<{ sql: string; values: readonly unknown[] }> = [];
+    const loader = new InstalledMarketplacePackageLoader(
+      { async prepareInstallation() { return { release_path: directory }; } },
+      async (_context, operation) => operation({
+        async query(sql: string, values: readonly unknown[] = []) {
+          if (sql.includes('FROM package_installations')) return { rows: [moduleRelease] };
+          writes.push({ sql, values });
+          return { rows: [] };
+        },
+      } as never),
+    );
+
+    assert.deepEqual(await loader.load({ builtInManifests: [], validate() {} }), []);
+    assert.deepEqual(writes[0]?.values, ['5', 'load_failed']);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

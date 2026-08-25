@@ -279,6 +279,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posts/{postId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listPostComments"];
+        put?: never;
+        post: operations["submitPostComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/comments/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPostCommentUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["editOwnComment"];
+        trace?: never;
+    };
+    "/comments/{commentId}/reaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setCommentReaction"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/comment-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setCommentSubscription"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -407,6 +489,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAdminComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminComment"];
+        put?: never;
+        post?: never;
+        delete: operations["deleteAdminComment"];
+        options?: never;
+        head?: never;
+        patch: operations["editAdminComment"];
+        trace?: never;
+    };
+    "/admin/comments/{commentId}/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["moderateAdminComment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/comments/{commentId}/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setAdminCommentMeta"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/comments/{commentId}/meta/{metaKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteAdminCommentMeta"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts": {
         parameters: {
             query?: never;
@@ -486,6 +650,24 @@ export interface paths {
         put: operations["replaceAdminPostBlocks"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/featured-media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminPostFeaturedMedia"];
+        put: operations["replaceAdminPostFeaturedMedia"];
+        post?: never;
+        delete: operations["deleteAdminPostFeaturedMedia"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2473,7 +2655,12 @@ export interface components {
             inherited?: boolean;
             network_id: string;
             site_id: string;
+            parent_post_id: string | null;
+            menu_order: number;
             author_user_id: string;
+            author_display_name: string;
+            /** Format: int64 */
+            comment_count: number;
             post_type: components["schemas"]["PostTypeKey"];
             locale: string;
             permalink_path: string;
@@ -2484,7 +2671,9 @@ export interface components {
             excerpt?: string;
             body_markdown: string;
             category_term_ids: components["schemas"]["TermIDs"];
+            category_terms: components["schemas"]["TermReference"][];
             tag_term_ids: components["schemas"]["TermIDs"];
+            tag_terms: components["schemas"]["TermReference"][];
             distribution_site_ids: components["schemas"]["DistributionSiteIDs"];
             status: string;
             visibility: components["schemas"]["PostVisibility"];
@@ -2598,6 +2787,11 @@ export interface components {
             taxonomy: components["schemas"]["Taxonomy"];
             term_ids: string[];
         };
+        TermReference: {
+            id: string;
+            name: string;
+            slug: string;
+        };
         ReplacePostTermAssignment: {
             taxonomy: components["schemas"]["Taxonomy"];
             expected_term_ids: string[];
@@ -2670,9 +2864,164 @@ export interface components {
         NotificationReadAllResult: {
             updated_count: number;
         };
+        /** @enum {string} */
+        FeaturedMediaPresentationMode: "single" | "gallery" | "slideshow";
+        FeaturedMediaAsset: {
+            id: string;
+            /** @enum {string} */
+            mime_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp" | "video/mp4" | "video/webm";
+            /** @enum {string} */
+            kind: "image" | "video";
+            alt_text: string;
+            content_url: string;
+        };
+        FeaturedMediaFocalPoint: {
+            x: number;
+            y: number;
+        };
+        FeaturedMediaItem: {
+            asset: components["schemas"]["FeaturedMediaAsset"];
+            poster: components["schemas"]["FeaturedMediaAsset"] | null;
+            sort_order: number;
+            caption: string;
+            focal_point: components["schemas"]["FeaturedMediaFocalPoint"] | null;
+        };
+        FeaturedMedia: {
+            post_id: string;
+            presentation_mode: components["schemas"]["FeaturedMediaPresentationMode"];
+            items: components["schemas"]["FeaturedMediaItem"][];
+            revision: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FeaturedMediaItemInput: {
+            asset_id: string;
+            poster_asset_id: string | null;
+            caption: string;
+            focal_point: components["schemas"]["FeaturedMediaFocalPoint"] | null;
+        };
+        ReplaceFeaturedMedia: {
+            revision: string | null;
+            presentation_mode: components["schemas"]["FeaturedMediaPresentationMode"];
+            items: components["schemas"]["FeaturedMediaItemInput"][];
+        };
+        /** @enum {string} */
+        CommentStatus: "pending" | "approved" | "spam" | "trash";
+        /** @enum {string} */
+        CommentReaction: "upvote" | "downvote" | "like" | "love" | "celebrate" | "insightful";
+        Comment: {
+            id: string;
+            post_id: string;
+            post_type: components["schemas"]["PostTypeKey"];
+            parent_comment_id: string | null;
+            author_user_id: string;
+            author_display_name: string;
+            attachment_asset_id: string | null;
+            attachment_content_url: string | null;
+            body_markdown: string;
+            status: components["schemas"]["CommentStatus"];
+            reaction_counts: {
+                [key: string]: number;
+            };
+            viewer_reaction: components["schemas"]["CommentReaction"] | null;
+            /** Format: int64 */
+            reply_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            revision: string;
+        };
+        AdminComment: components["schemas"]["Comment"] & {
+            status_before_trash: ("pending" | "approved" | "spam") | null;
+            moderated_by_user_id: string | null;
+            /** Format: date-time */
+            moderated_at: string | null;
+            edited_by_user_id: string | null;
+            meta: components["schemas"]["CommentMeta"][];
+        };
+        CommentPage: {
+            items: components["schemas"]["Comment"][];
+            page: {
+                limit: number;
+                /** Format: int64 */
+                total: number;
+                next_cursor?: string;
+            };
+        };
+        AdminCommentPage: {
+            items: components["schemas"]["AdminComment"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        SubmitComment: {
+            parent_comment_id: string | null;
+            attachment_asset_id: string | null;
+            body_markdown: string;
+            idempotency_key: string;
+        };
+        EditComment: {
+            attachment_asset_id: string | null;
+            body_markdown: string;
+            revision: string;
+        };
+        ModerateComment: {
+            status: components["schemas"]["CommentStatus"];
+            revision: string;
+        };
+        SetCommentReaction: {
+            reaction: components["schemas"]["CommentReaction"] | null;
+        };
+        SetCommentSubscription: {
+            comment_id: string | null;
+            subscribed: boolean;
+        };
+        CommentSubscription: {
+            subscribed: boolean;
+        };
+        CommentMeta: {
+            key: string;
+            value: components["schemas"]["CommentMetaText"] | components["schemas"]["CommentMetaInteger"] | components["schemas"]["CommentMetaDecimal"] | components["schemas"]["CommentMetaBoolean"] | components["schemas"]["CommentMetaTimestamp"] | components["schemas"]["CommentMetaJson"];
+        };
+        CommentMetaText: {
+            /** @constant */
+            kind: "text";
+            value: string;
+        };
+        CommentMetaInteger: {
+            /** @constant */
+            kind: "integer";
+            value: number;
+        };
+        CommentMetaDecimal: {
+            /** @constant */
+            kind: "decimal";
+            value: string;
+        };
+        CommentMetaBoolean: {
+            /** @constant */
+            kind: "boolean";
+            value: boolean;
+        };
+        CommentMetaTimestamp: {
+            /** @constant */
+            kind: "timestamp";
+            /** Format: date-time */
+            value: string;
+        };
+        CommentMetaJson: {
+            /** @constant */
+            kind: "json";
+            value: unknown;
+        };
         CreatePost: {
             post_type: components["schemas"]["PostTypeKey"];
             locale: string;
+            parent_post_id: string | null;
+            menu_order: number;
             translation_post_id: string | null;
             visibility: components["schemas"]["PostVisibility"];
             title: string;
@@ -2686,6 +3035,8 @@ export interface components {
         UpdatePost: {
             revision: string;
             locale: string;
+            parent_post_id: string | null;
+            menu_order: number;
             translation_post_id: string | null;
             title: string;
             slug: string;
@@ -2774,6 +3125,12 @@ export interface components {
             languages: components["schemas"]["PostLanguageOption"][];
             distribution_sites: components["schemas"]["PostDistributionSiteOption"][];
             translation_candidates: components["schemas"]["PostTranslationCandidate"][];
+            parent_candidates: components["schemas"]["PostParentReference"][];
+        };
+        PostParentReference: {
+            id: string;
+            title: string;
+            parent_post_id: string | null;
         };
         PackageKey: string;
         /** @enum {string} */
@@ -2852,7 +3209,7 @@ export interface components {
         /** @description Platform and Network authority roles are intentionally absent from the management contract. */
         RoleKey: string;
         /** @enum {string} */
-        AssetKind: "image" | "file";
+        AssetKind: "image" | "video" | "file";
         /**
          * @default active
          * @enum {string}
@@ -3539,6 +3896,9 @@ export interface components {
         NetworkId: string;
         SiteId: string;
         UserId: string;
+        PostId: string;
+        CommentId: string;
+        IfMatch: string;
         MembershipId: string;
         PlanKey: string;
         MemberTypeKey: string;
@@ -3967,6 +4327,196 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listPostComments: {
+        parameters: {
+            query?: {
+                parent_comment_id?: string;
+                after_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved direct replies for one parent in a bounded comment thread. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    submitPostComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitComment"];
+            };
+        };
+        responses: {
+            /** @description Idempotent replay of the accepted comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            /** @description Comment accepted with a safe pending-moderation default. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listPostCommentUpdates: {
+        parameters: {
+            query: {
+                updated_since: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved comments changed since the requested snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    editOwnComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditComment"];
+            };
+        };
+        responses: {
+            /** @description Comment edited by its author and returned to pending moderation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCommentReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCommentReaction"];
+            };
+        };
+        responses: {
+            /** @description Updated viewer reaction and aggregate reaction counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setCommentSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCommentSubscription"];
+            };
+        };
+        responses: {
+            /** @description Current subscription state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentSubscription"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listNotifications: {
         parameters: {
             query?: {
@@ -4269,6 +4819,214 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listAdminComments: {
+        parameters: {
+            query?: {
+                post_id?: string;
+                status?: components["schemas"]["CommentStatus"];
+                search?: components["parameters"]["Search"];
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded comments visible to the current Site administrator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommentPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment moderation detail including extension metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminComment: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trashed comment permanently deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    editAdminComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditComment"];
+            };
+        };
+        responses: {
+            /** @description Administratively edited comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moderateAdminComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerateComment"];
+            };
+        };
+        responses: {
+            /** @description Moderated comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setAdminCommentMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentMeta"];
+            };
+        };
+        responses: {
+            /** @description Comment extension metadata after replacement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteAdminCommentMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["parameters"]["CommentId"];
+                metaKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment detail after metadata deletion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listAdminPosts: {
         parameters: {
             query: {
@@ -4504,6 +5262,89 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BlockTree"];
                 };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAdminPostFeaturedMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Featured media configured for this post, or null when it has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturedMedia"] | null;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    replaceAdminPostFeaturedMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceFeaturedMedia"];
+            };
+        };
+        responses: {
+            /** @description Replaced featured image, video, gallery, or slideshow. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeaturedMedia"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteAdminPostFeaturedMedia: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Featured media removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
@@ -5317,7 +6158,7 @@ export interface operations {
     listAdminAssets: {
         parameters: {
             query?: {
-                kind?: "all" | "image" | "file";
+                kind?: "all" | "image" | "video" | "file";
                 status?: components["schemas"]["AssetStatus"];
                 search?: string;
                 limit?: number;

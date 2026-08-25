@@ -32,3 +32,30 @@ test('protects unsaved work and confirms only permanent content deletion', async
   assert.match(source, /This removes the selected content and cannot be undone\./);
   assert.match(source, /onTrash=\{\(\) => save\('archived'\)\}/);
 });
+
+test('drives post list columns and parent editing from the registered post type', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /useAdminPostTypes\(\)/);
+  assert.match(source, /contentListFeatures\(definition\)/);
+  assert.match(source, /features\.author/);
+  assert.match(source, /features\.categories/);
+  assert.match(source, /features\.tags/);
+  assert.match(source, /features\.comments/);
+  assert.match(source, /arrangeContentHierarchy\(list\.data\?\.items \?\? \[\], features\.hierarchical\)/);
+  assert.match(source, /features\.hierarchical/);
+  assert.match(source, /editorFeatures\.excerpt/);
+  assert.match(source, /editorFeatures\.hierarchical && editorFeatures\.pageAttributes/);
+  assert.match(source, /parent_candidates/);
+  assert.match(source, /parent_post_id: draft\.parent_post_id/);
+  assert.match(source, /menu_order: draft\.menu_order/);
+  assert.match(source, /id="content-menu-order"/);
+  assert.match(source, /item\.author_display_name/);
+  assert.match(source, /item\.category_terms/);
+  assert.match(source, /item\.tag_terms/);
+  assert.match(source, /item\.comment_count/);
+  assert.match(source, /contentListPreferenceKey\(contentType\)/);
+  assert.match(source, /parseContentListPreferences\(stored\)/);
+  assert.match(source, /serializeContentListPreferences\(pageSize, hiddenColumns\)/);
+  assert.doesNotMatch(source, /key: 'address'/);
+});

@@ -16,6 +16,7 @@ import {
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
+import type { AdminWorkspaceAccess } from '@/components/admin-v2/adminWorkspaceTypes';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { MembershipEligibilityEditor } from './MembershipEligibilityEditor';
 import {
@@ -33,7 +34,6 @@ import {
   StatusPill,
 } from './MembershipWorkspaceStates';
 import type {
-  AdminAccess,
   EligibilityField,
   MembershipRoleOption,
   UserMembershipAdminService,
@@ -41,12 +41,12 @@ import type {
   UserMembershipPlanDraft,
   UserMembershipPlanStatus,
 } from './types';
-import { useMembershipResource } from './useMembershipResource';
+import { useAdminResource } from '@/components/admin-v2/useAdminResource';
 
 type PlanFilter = 'all' | UserMembershipPlanStatus;
 
 export function NetworkUserMembershipPlansWorkspace({ access, service }: {
-  access: AdminAccess;
+  access: AdminWorkspaceAccess;
   service: UserMembershipAdminService;
 }) {
   const [offset, setOffset] = useState(0);
@@ -61,7 +61,7 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
   const [mutationError, setMutationError] = useState<Error | null>(null);
   const [notice, setNotice] = useState('');
 
-  const list = useMembershipResource(
+  const list = useAdminResource(
     () => access.canView ? service.listPlans({
       search,
       status: filter === 'all' ? undefined : filter,
@@ -70,13 +70,13 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
     }) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, search, filter, offset],
   );
-  const options = useMembershipResource(async () => {
+  const options = useAdminResource(async () => {
     if (!access.canView) return { roles: [], fields: [] };
     return service.getPlanOptions();
   }, [service, access.canView]);
 
   const dirty = Boolean(draft && (!source || JSON.stringify(draft) !== JSON.stringify(source)));
-  useUnsavedChanges(dirty && !saving, 'Discard your unsaved User Membership plan changes?');
+  useUnsavedChanges(dirty && !saving, 'Discard your unsaved plan changes?');
 
   function createPlan() {
     const next = emptyUserMembershipPlan();
@@ -144,7 +144,7 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
 
   function closePlan() {
     if (saving) return;
-    if (dirty && !window.confirm('Discard your unsaved User Membership plan changes?')) return;
+    if (dirty && !window.confirm('Discard your unsaved plan changes?')) return;
     setDraft(null);
     setSource(null);
   }
@@ -232,16 +232,16 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
 
   return (
     <AdminWorkspace
-      title="User Membership Plans"
+      title="Plans"
       description="Define the memberships this Network offers to its users."
       help="Eligibility is evaluated first. An active User Membership then controls the user's Network role assignment and declared entitlements."
-      action={access.canManage ? <Button className="h-11 rounded-none sm:h-9" size="sm" disabled={options.loading || Boolean(options.error)} onClick={createPlan}>Add Membership Plan</Button> : null}
-      searchControls={access.canView ? <AdminListSearch label="User Membership Plans" value={searchInput} onChange={setSearchInput} onSearch={() => {
+      action={access.canManage ? <Button className="h-11 rounded-none sm:h-9" size="sm" disabled={options.loading || Boolean(options.error)} onClick={createPlan}>Add Plan</Button> : null}
+      searchControls={access.canView ? <AdminListSearch label="Plans" value={searchInput} onChange={setSearchInput} onSearch={() => {
         setSearch(searchInput.trim());
         setOffset(0);
       }} /> : undefined}
       filterControls={access.canView ? (
-        <AdminListFilters label="User Membership Plan status">
+        <AdminListFilters label="Plan status">
           {(['all', 'draft', 'active', 'archived'] as const).map((next) => (
             <button key={next} type="button" aria-pressed={filter === next} className={filter === next ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'} onClick={() => {
               setFilter(next);
@@ -250,7 +250,7 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
           ))}
         </AdminListFilters>
       ) : undefined}
-      listControls={access.canView ? <AdminListToolbar label="User Membership Plans" total={list.data?.total} /> : undefined}
+      listControls={access.canView ? <AdminListToolbar label="Plans" total={list.data?.total} /> : undefined}
     >
       {!access.canView ? (
         <MembershipPermissionState scope="Network" />
@@ -258,22 +258,22 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
         <>
           <MembershipMutationNotice error={mutationError} success={notice} />
           {editorLoading || list.loading ? (
-            <MembershipLoadingState label="User Membership Plans" />
+            <MembershipLoadingState label="Plans" />
           ) : list.error ? (
-            <MembershipErrorState error={list.error} title="User Membership Plans unavailable" onRetry={list.reload} />
+            <MembershipErrorState error={list.error} title="Plans unavailable" onRetry={list.reload} />
           ) : options.error ? (
             <MembershipErrorState error={options.error} title="Membership settings unavailable" onRetry={options.reload} />
           ) : list.data?.items.length === 0 ? (
             <AdminListEmpty
-              title={search || filter !== 'all' ? 'No plans match this view' : 'No User Membership Plans yet'}
+              title={search || filter !== 'all' ? 'No Plans match this view' : 'No Plans yet'}
               description={access.canManage ? 'Add a plan to define eligibility and its assigned role.' : 'No plans are available for this Network.'}
-              action={!search && filter === 'all' && access.canManage ? { label: 'Add Membership Plan', onClick: createPlan } : undefined}
+              action={!search && filter === 'all' && access.canManage ? { label: 'Add Plan', onClick: createPlan } : undefined}
             />
           ) : list.data ? (
             <>
               <AdminListTable
                 listId="network-user-membership-plans"
-                caption="User Membership Plans for this Network"
+                caption="Plans for this Network"
                 items={list.data.items}
                 getRowKey={(item) => item.key}
                 columns={columns}
@@ -281,7 +281,7 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
                 rowClassName="align-top"
               />
               <AdminListBottomControls>
-                <AdminListPagination embedded label="User Membership Plans" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
+                <AdminListPagination embedded label="Plans" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
               </AdminListBottomControls>
             </>
           ) : null}
@@ -300,12 +300,12 @@ export function NetworkUserMembershipPlansWorkspace({ access, service }: {
 }
 
 function MembershipPlanEditor({ access, draft, dirty, saving, error, options, onChange, onBack, onSave }: {
-  access: AdminAccess;
+  access: AdminWorkspaceAccess;
   draft: UserMembershipPlanDraft;
   dirty: boolean;
   saving: boolean;
   error: Error | null;
-  options: ReturnType<typeof useMembershipResource<{
+  options: ReturnType<typeof useAdminResource<{
     roles: MembershipRoleOption[];
     fields: EligibilityField[];
   }>>;
@@ -405,7 +405,7 @@ function MembershipPlanEditor({ access, draft, dirty, saving, error, options, on
 
   return (
     <AdminWorkspace
-      title={editing ? `Edit ${draft.name || 'Membership Plan'}` : 'Add Membership Plan'}
+      title={editing ? `Edit ${draft.name || 'Plan'}` : 'Add Plan'}
       description="Set eligibility first, then define the role the membership controls."
       help="Role assignment is membership-controlled while the membership is active. Ending the membership applies the declared exit role. Existing typed entitlements are preserved."
       action={(
@@ -416,7 +416,7 @@ function MembershipPlanEditor({ access, draft, dirty, saving, error, options, on
       )}
     >
       <MembershipMutationNotice error={error} success="" />
-      {options.error ? <MembershipErrorState error={options.error} title="Membership settings unavailable" onRetry={options.reload} /> : <AdminEditor ariaLabel="User Membership Plan editor" panels={panels} />}
+      {options.error ? <MembershipErrorState error={options.error} title="Plan settings unavailable" onRetry={options.reload} /> : <AdminEditor ariaLabel="Plan editor" panels={panels} />}
     </AdminWorkspace>
   );
 }

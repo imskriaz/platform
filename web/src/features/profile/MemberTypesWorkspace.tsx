@@ -1,0 +1,415 @@
+'use client';
+
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+} from '@alumnicommons/ui';
+import { useState } from 'react';
+import {
+  AdminListBottomControls,
+  AdminListEmpty,
+  AdminListFilters,
+  AdminListPagination,
+  AdminListPrimaryButton,
+  AdminListRowActions,
+  AdminListSearch,
+  AdminListTable,
+  AdminListToolbar,
+  type AdminListColumn,
+} from '@/components/admin-v2/AdminList';
+import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
+import type { AdminWorkspaceAccess } from '@/components/admin-v2/adminWorkspaceTypes';
+import {
+  automaticPlural,
+  emptyMemberType,
+  memberTypeDraft,
+  memberTypeIsValid,
+  PROFILE_PAGE_SIZE,
+  normalizedKey,
+} from './model';
+import {
+  ProfileErrorState,
+  ProfileLoadingState,
+  ProfileMutationNotice,
+  ProfilePermissionState,
+  StatusPill,
+} from './ProfileWorkspaceStates';
+import type {
+  MemberType,
+  MemberTypeAdminService,
+  MemberTypeDraft,
+  MemberTypeScope,
+  MemberTypeStatus,
+} from './types';
+import { useAdminResource } from '@/components/admin-v2/useAdminResource';
+
+type MemberTypeFilter = 'all' | MemberTypeStatus;
+
+export function PlatformMemberTypesWorkspace(props: Omit<MemberTypesWorkspaceProps, 'scope'>) {
+  return <MemberTypesWorkspace {...props} scope="platform" />;
+}
+
+export function NetworkMemberTypesWorkspace(props: Omit<MemberTypesWorkspaceProps, 'scope'>) {
+  return <MemberTypesWorkspace {...props} scope="network" />;
+}
+
+type MemberTypesWorkspaceProps = {
+  scope: MemberTypeScope;
+  access: AdminWorkspaceAccess;
+  service: MemberTypeAdminService;
+};
+
+export function MemberTypesWorkspace({ scope, access, service }: MemberTypesWorkspaceProps) {
+  const [offset, setOffset] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<MemberTypeFilter>('all');
+  const [draft, setDraft] = useState<MemberTypeDraft | null>(null);
+  const [removing, setRemoving] = useState<MemberType | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [mutationError, setMutationError] = useState<Error | null>(null);
+  const [notice, setNotice] = useState('');
+  const list = useAdminResource(
+    () => access.canView ? service.list(scope, {
+      search,
+      status: filter === 'all' ? undefined : filter,
+      offset,
+      limit: PROFILE_PAGE_SIZE,
+    }) : Promise.resolve({ items: [], total: 0 }),
+    [service, scope, access.canView, search, filter, offset],
+  );
+
+  const scopeLabel = scope === 'platform' ? 'Platform' : 'Network';
+
+  async function save() {
+    if (!draft || !memberTypeIsValid(draft)) return;
+    setSaving(true);
+    setMutationError(null);
+    try {
+      const saved = await service.save(scope, {
+        ...draft,
+        key: normalizedKey(draft.key),
+        name: draft.name.trim(),
+        pluralName: draft.pluralName.trim(),
+        description: draft.description.trim(),
+      });
+      setDraft(null);
+      setNotice(`${saved.name} saved.`);
+      list.reload();
+    } catch (error) {
+      setMutationError(error instanceof Error ? error : new Error('The member type could not be saved.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove() {
+    if (!removing) return;
+    setSaving(true);
+    setMutationError(null);
+    try {
+      await service.remove(scope, removing.key, removing.revision);
+      setNotice(`${removing.name} removed.`);
+      setRemoving(null);
+      list.reload();
+    } catch (error) {
+      setMutationError(error instanceof Error ? error : new Error('The member type could not be removed.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const columns: AdminListColumn<MemberType>[] = [
+    {
+      key: 'member-type',
+      header: 'Type',
+      primary: true,
+      headerClassName: 'w-[35%] px-4 py-2',
+      className: 'px-4 py-2',
+      render: (item) => (
+        <>
+          {access.canManage ? (
+            <AdminListPrimaryButton onClick={() => {
+              setMutationError(null);
+              setDraft(memberTypeDraft(item));
+            }}>
+              {item.name}
+            </AdminListPrimaryButton>
+          ) : <strong className="text-[var(--text-primary)]">{item.name}</strong>}
+          <p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">{item.description || item.pluralName}</p>
+          <div className="mt-1 flex flex-wrap gap-2 text-xs">
+            {item.isDefault && <span className="font-medium text-[var(--text-primary)]">Default</span>}
+            {item.selfSelectable && <span className="text-[var(--text-secondary)]">Available at registration</span>}
+          </div>
+          {access.canManage && (
+            <AdminListRowActions>
+              <button type="button" className="text-[var(--teal-700)]" onClick={() => {
+                setMutationError(null);
+                setDraft(memberTypeDraft(item));
+              }}>{scope === 'network' && item.source === 'platform' ? 'Override' : 'Edit'}</button>
+              {item.source === scope && !item.isDefault && (
+                <button type="button" className="text-red-700" onClick={() => {
+                  setMutationError(null);
+                  setRemoving(item);
+                }}>Remove</button>
+              )}
+            </AdminListRowActions>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      headerClassName: 'w-[15%] px-3 py-2',
+      className: 'px-3 py-2',
+      render: (item) => <StatusPill label={item.status === 'active' ? 'Active' : 'Inactive'} tone={item.status === 'active' ? 'positive' : 'neutral'} />,
+    },
+    {
+      key: 'source',
+      header: 'Applied from',
+      headerClassName: 'w-[18%] px-3 py-2',
+      className: 'px-3 py-2 text-[var(--text-secondary)]',
+      render: (item) => item.source === 'platform' ? 'Platform' : 'This Network',
+    },
+    {
+      key: 'directory',
+      header: 'Directory',
+      headerClassName: 'w-[18%] px-3 py-2',
+      className: 'px-3 py-2 text-xs text-[var(--text-secondary)]',
+      render: (item) => item.directoryVisibility === 'hidden'
+        ? 'Hidden'
+        : item.directoryFilterable ? 'Visible and filterable' : 'Visible',
+    },
+    {
+      key: 'members',
+      header: 'Members',
+      headerClassName: 'w-[14%] px-3 py-2 text-right',
+      className: 'px-3 py-2 text-right tabular-nums',
+      render: (item) => item.assignedUsers,
+    },
+  ];
+
+  return (
+    <AdminWorkspace
+      title="Types"
+      description={scope === 'platform'
+        ? 'Define the member classifications Networks can use.'
+        : 'Choose how this Network classifies its members.'}
+      help={scope === 'platform'
+        ? 'Types classify people. They do not grant permissions or features.'
+        : 'Platform types are inherited. Network overrides change presentation and availability only for this Network.'}
+      action={access.canManage ? (
+        <Button className="h-11 rounded-none sm:h-9" size="sm" onClick={() => {
+          setMutationError(null);
+          setDraft(emptyMemberType());
+        }}>
+          Add Type
+        </Button>
+      ) : null}
+      searchControls={access.canView ? (
+        <AdminListSearch
+          label="Types"
+          value={searchInput}
+          onChange={setSearchInput}
+          onSearch={() => {
+            setSearch(searchInput.trim());
+            setOffset(0);
+          }}
+        />
+      ) : undefined}
+      filterControls={access.canView ? (
+        <AdminListFilters label="Type status">
+          {(['all', 'active', 'inactive'] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={filter === status}
+              className={filter === status ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
+              onClick={() => {
+                setFilter(status);
+                setOffset(0);
+              }}
+            >
+              {status === 'all' ? 'All' : status === 'active' ? 'Active' : 'Inactive'}
+            </button>
+          ))}
+        </AdminListFilters>
+      ) : undefined}
+      listControls={access.canView ? <AdminListToolbar label="Types" total={list.data?.total} /> : undefined}
+    >
+      {!access.canView ? (
+        <ProfilePermissionState scope={scopeLabel} />
+      ) : (
+        <>
+          <ProfileMutationNotice error={mutationError} success={notice} />
+          {list.loading ? (
+            <ProfileLoadingState label="Types" />
+          ) : list.error ? (
+            <ProfileErrorState error={list.error} title="Types unavailable" onRetry={list.reload} />
+          ) : list.data?.items.length === 0 ? (
+            <AdminListEmpty
+              title={search || filter !== 'all' ? 'No Types match this view' : 'No Types yet'}
+              description={access.canManage
+                ? 'Add the first classification or change the current filters.'
+                : 'No classifications are available for this scope.'}
+              action={!search && filter === 'all' && access.canManage
+                ? { label: 'Add Type', onClick: () => setDraft(emptyMemberType()) }
+                : undefined}
+            />
+          ) : list.data ? (
+            <>
+              <AdminListTable
+                listId={`${scope}-member-types`}
+                caption={<>Types available at {scopeLabel} scope</>}
+                items={list.data.items}
+                getRowKey={(item) => `${item.source}:${item.key}`}
+                columns={columns}
+                className="min-w-[820px]"
+                rowClassName="align-top"
+              />
+              <AdminListBottomControls>
+                <AdminListPagination
+                  embedded
+                  label="Types"
+                  limit={PROFILE_PAGE_SIZE}
+                  offset={offset}
+                  total={list.data.total}
+                  onOffsetChange={setOffset}
+                />
+              </AdminListBottomControls>
+            </>
+          ) : null}
+        </>
+      )}
+
+      <MemberTypeDialog
+        draft={draft}
+        scope={scope}
+        pending={saving}
+        error={draft ? mutationError : null}
+        onChange={setDraft}
+        onCancel={() => setDraft(null)}
+        onSave={save}
+      />
+      <Dialog open={removing !== null} onOpenChange={(open) => !open && !saving && setRemoving(null)}>
+        <DialogContent closeDisabled={saving}>
+          <DialogHeader>
+            <DialogTitle>Remove {removing?.name}</DialogTitle>
+            <DialogDescription>
+              The type can be removed only when it is not the default and no members still use it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody><ProfileMutationNotice error={removing ? mutationError : null} success="" /></DialogBody>
+          <DialogFooter>
+            <Button variant="outline" disabled={saving} onClick={() => setRemoving(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={saving} onClick={remove}>{saving ? 'Removing…' : 'Remove Type'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AdminWorkspace>
+  );
+}
+
+function MemberTypeDialog({ draft, scope, pending, error, onChange, onCancel, onSave }: {
+  draft: MemberTypeDraft | null;
+  scope: MemberTypeScope;
+  pending: boolean;
+  error: Error | null;
+  onChange: (draft: MemberTypeDraft) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const editing = Boolean(draft?.existing);
+  return (
+    <Dialog open={draft !== null} onOpenChange={(open) => !open && !pending && onCancel()}>
+      <DialogContent closeDisabled={pending}>
+        <DialogHeader>
+          <DialogTitle>{editing ? 'Edit Type' : 'Add Type'}</DialogTitle>
+          <DialogDescription>
+            {scope === 'platform' ? 'Define a classification Networks can use.' : 'Configure this classification for the current Network.'}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {draft && (
+            <div className="space-y-4">
+              <ProfileMutationNotice error={error} success="" />
+              <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-name">
+                Name
+                <Input id="member-type-name" className="h-11 rounded-none font-normal sm:h-9" maxLength={100} value={draft.name} onChange={(event) => {
+                  const name = event.target.value;
+                  const pluralWasAutomatic = !draft.pluralName || draft.pluralName === automaticPlural(draft.name);
+                  onChange({
+                    ...draft,
+                    name,
+                    key: draft.existing ? draft.key : normalizedKey(name),
+                    pluralName: !draft.existing && pluralWasAutomatic ? automaticPlural(name) : draft.pluralName,
+                  });
+                }} />
+              </label>
+              <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-plural">
+                Plural name
+                <Input id="member-type-plural" className="h-11 rounded-none font-normal sm:h-9" maxLength={100} value={draft.pluralName} onChange={(event) => onChange({ ...draft, pluralName: event.target.value })} />
+              </label>
+              <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-key">
+                Key
+                <Input id="member-type-key" className="h-11 rounded-none font-mono font-normal sm:h-9" disabled={editing} maxLength={80} value={draft.key} onChange={(event) => onChange({ ...draft, key: normalizedKey(event.target.value) })} />
+                <span className="text-xs font-normal text-[var(--text-secondary)]">The key becomes permanent after this type is created.</span>
+              </label>
+              <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-description">
+                Description
+                <textarea id="member-type-description" className="min-h-24 rounded-none border border-[var(--border-strong)] bg-white p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={500} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+              </label>
+              <label className="grid gap-1 text-[13px] font-semibold" htmlFor="member-type-status">
+                Status
+                <select id="member-type-status" className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" value={draft.status} onChange={(event) => {
+                  const status = event.target.value as MemberTypeStatus;
+                  onChange({
+                    ...draft,
+                    status,
+                    isDefault: status === 'active' && draft.isDefault,
+                    selfSelectable: status === 'active' && draft.selfSelectable,
+                  });
+                }}>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-[13px]">
+                <input type="checkbox" disabled={draft.status === 'inactive'} checked={draft.isDefault} onChange={(event) => onChange({ ...draft, isDefault: event.target.checked })} />
+                Use for new Network members by default
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-[13px]">
+                <input type="checkbox" disabled={draft.status === 'inactive'} checked={draft.selfSelectable} onChange={(event) => onChange({ ...draft, selfSelectable: event.target.checked })} />
+                Let people select this type during registration
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={draft.directoryVisibility === 'visible'} onChange={(event) => onChange({
+                  ...draft,
+                  directoryVisibility: event.target.checked ? 'visible' : 'hidden',
+                  directoryFilterable: event.target.checked && draft.directoryFilterable,
+                })} />
+                Show this type in the member directory
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-[13px]">
+                <input type="checkbox" disabled={draft.directoryVisibility === 'hidden'} checked={draft.directoryFilterable} onChange={(event) => onChange({ ...draft, directoryFilterable: event.target.checked })} />
+                Let people filter the directory by this type
+              </label>
+            </div>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
+          <Button disabled={pending || !draft || !memberTypeIsValid(draft)} onClick={onSave}>{pending ? 'Saving…' : 'Save Type'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

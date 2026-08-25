@@ -6,7 +6,7 @@ test('the standalone Marketplace owns and applies its schema migration', async (
   const migrator = await readFile(new URL('../scripts/migrate.mjs', import.meta.url), 'utf8');
   const migration = await readFile(new URL('../db/migrations/00009_package_marketplace.sql', import.meta.url), 'utf8');
   assert.match(migrator, /db['"], 'migrations'/u);
-  assert.match(migrator, /alumnicommons\.schema-migrations/u);
+  assert.match(migrator, /alumnicommons\.marketplace\.schema-migrations/u);
   assert.match(migration, /CREATE TABLE package_marketplace_entries/u);
   assert.match(migration, /CREATE TABLE package_marketplace_releases/u);
 });

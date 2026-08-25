@@ -38,9 +38,11 @@ import {
 
 type PostRow = {
   id: string; network_id: string; site_id: string; author_user_id: string | null; post_type: string;
+  parent_post_id: string | null; menu_order: number; author_display_name: string; comment_count: string;
   origin_post_id: string;
   locale: string; translation_group_id: string; title: string; slug: string; excerpt: string | null;
-  body_markdown: string; translations: Post['translations']; category_term_ids: string[]; tag_term_ids: string[]; distribution_site_ids: string[];
+  body_markdown: string; translations: Post['translations']; category_term_ids: string[]; category_terms: Post['category_terms'];
+  tag_term_ids: string[]; tag_terms: Post['tag_terms']; distribution_site_ids: string[];
   status: string; visibility: string; published_at: Date | null; created_at: Date; updated_at: Date;
 };
 type PostListRow = PostRow & { total: string; item_present: boolean };
@@ -52,7 +54,12 @@ type TermRow = {
 const POST_COLUMNS = `
   post.id::TEXT AS id, post.network_id::TEXT AS network_id, post.site_id::TEXT AS site_id,
   post.origin_post_id::TEXT AS origin_post_id,
-  post.author_user_id::TEXT AS author_user_id, post.post_type, post.locale,
+  post.parent_post_id::TEXT AS parent_post_id,
+  post.menu_order,
+  post.author_user_id::TEXT AS author_user_id,
+  COALESCE((SELECT account.display_name FROM users AS account WHERE account.id=post.author_user_id), '') AS author_display_name,
+  (SELECT COUNT(*)::TEXT FROM comment WHERE comment.post_id=post.id AND comment.status='approved') AS comment_count,
+  post.post_type, post.locale,
   post.translation_group_id::TEXT AS translation_group_id, post.title, post.slug,
   COALESCE(post.excerpt, '') AS excerpt, post.body_markdown,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('post_id', translated.id::TEXT, 'locale', translated.locale,
@@ -63,10 +70,18 @@ const POST_COLUMNS = `
     ON term.id = relation.term_id AND term.network_id = relation.network_id
     WHERE relation.network_id = post.network_id AND relation.post_id = post.id AND term.taxonomy='category'
     ORDER BY relation.sort_order, relation.term_id) AS category_term_ids,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('id', term.id::TEXT, 'name', term.name, 'slug', term.slug)
+    ORDER BY relation.sort_order, relation.term_id) FROM term_relationship relation JOIN term
+    ON term.id = relation.term_id AND term.network_id = relation.network_id
+    WHERE relation.network_id = post.network_id AND relation.post_id = post.id AND term.taxonomy='category'), '[]'::JSONB) AS category_terms,
   ARRAY(SELECT relation.term_id::TEXT FROM term_relationship relation JOIN term
     ON term.id = relation.term_id AND term.network_id = relation.network_id
     WHERE relation.network_id = post.network_id AND relation.post_id = post.id AND term.taxonomy='tag'
     ORDER BY relation.sort_order, relation.term_id) AS tag_term_ids,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('id', term.id::TEXT, 'name', term.name, 'slug', term.slug)
+    ORDER BY relation.sort_order, relation.term_id) FROM term_relationship relation JOIN term
+    ON term.id = relation.term_id AND term.network_id = relation.network_id
+    WHERE relation.network_id = post.network_id AND relation.post_id = post.id AND term.taxonomy='tag'), '[]'::JSONB) AS tag_terms,
   ARRAY(SELECT distribution.target_site_id::TEXT FROM post_distribution distribution
     WHERE distribution.network_id = post.network_id AND distribution.site_id = post.site_id AND distribution.post_id = post.id
     ORDER BY distribution.target_site_id) AS distribution_site_ids,
@@ -109,7 +124,45 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         AND ($4='' OR post.status=$4) AND ($5='' OR post.title ILIKE $6 ESCAPE E'\\\\' OR post.slug ILIKE $6 ESCAPE E'\\\\')
         AND (($7::BOOLEAN AND post.author_user_id=$8::BIGINT) OR ($9::BOOLEAN AND post.author_user_id IS DISTINCT FROM $8::BIGINT))
         AND (post.status='published' OR $10::BOOLEAN)`;
-      const result = await client.query<PostListRow>(`
+      const result = await client.query<PostListRow>(input.hierarchical ? `
+        WITH RECURSIVE effective AS MATERIALIZED (${EFFECTIVE_ADMIN_POSTS}),
+        matching_posts AS MATERIALIZED (
+          SELECT post.id, post.parent_post_id, post.menu_order, post.title, post.updated_at
+          FROM effective JOIN post ON post.id=effective.post_id
+          WHERE ${where}
+        ), post_tree AS (
+          SELECT match.id, match.parent_post_id, match.updated_at,
+                 ARRAY[LPAD(match.menu_order::TEXT, 7, '0') || ':' || LOWER(match.title) || ':' || LPAD(match.id::TEXT, 20, '0')] AS tree_path,
+                 ARRAY[match.id] AS visited_ids
+          FROM matching_posts AS match
+          WHERE match.parent_post_id IS NULL
+             OR NOT EXISTS (SELECT 1 FROM matching_posts AS parent WHERE parent.id=match.parent_post_id)
+          UNION ALL
+          SELECT child.id, child.parent_post_id, child.updated_at,
+                 parent.tree_path || (LPAD(child.menu_order::TEXT, 7, '0') || ':' || LOWER(child.title) || ':' || LPAD(child.id::TEXT, 20, '0')),
+                 parent.visited_ids || child.id
+          FROM matching_posts AS child
+          JOIN post_tree AS parent ON parent.id=child.parent_post_id
+          WHERE NOT child.id=ANY(parent.visited_ids)
+        ), ordered_posts AS (
+          SELECT tree.id, tree.updated_at, tree.tree_path FROM post_tree AS tree
+          UNION ALL
+          SELECT match.id, match.updated_at, ARRAY['~', LPAD(match.id::TEXT, 20, '0')]
+          FROM matching_posts AS match
+          WHERE NOT EXISTS (SELECT 1 FROM post_tree AS placed WHERE placed.id=match.id)
+        ), selected_page AS MATERIALIZED (
+          SELECT id, updated_at, tree_path
+          FROM ordered_posts
+          ORDER BY tree_path
+          LIMIT $11 OFFSET $12
+        ), page_total AS (
+          SELECT COUNT(*)::TEXT AS total FROM matching_posts
+        )
+        SELECT page_total.total, selected_page.id IS NOT NULL AS item_present, ${POST_COLUMNS}
+        FROM page_total
+        LEFT JOIN selected_page ON TRUE
+        LEFT JOIN post ON post.id=selected_page.id
+        ORDER BY selected_page.tree_path NULLS LAST` : `
         WITH effective AS MATERIALIZED (${EFFECTIVE_ADMIN_POSTS}),
         matching_posts AS MATERIALIZED (
           SELECT post.id, post.updated_at
@@ -189,6 +242,55 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         [tenant.network_id, tenant.site_id, input.post_type, input.locale ?? '', input.exclude_post_id ?? '', input.search ?? '', search,
           access.readOwn, access.userId, access.readOthers, access.readPrivate, input.limit],
       );
+      const parentCandidates = input.hierarchical
+        ? await client.query<PostEditorOptions['parent_candidates'][number]>(`
+          WITH RECURSIVE effective AS (${EFFECTIVE_ADMIN_POSTS}), excluded_descendants AS (
+            SELECT post.id
+            FROM effective JOIN post ON post.id=effective.post_id
+            WHERE post.id=NULLIF($5, '')::BIGINT
+            UNION ALL
+            SELECT child.id
+            FROM effective JOIN post AS child ON child.id=effective.post_id
+            JOIN excluded_descendants AS parent ON child.parent_post_id=parent.id
+          ), candidate_matches AS MATERIALIZED (
+            SELECT post.id, post.parent_post_id, post.menu_order, post.title
+            FROM effective JOIN post ON post.id=effective.post_id
+            WHERE post.post_type=$3
+              AND post.network_id=$1::BIGINT AND post.site_id=$2::BIGINT
+              AND ($4='' OR post.locale=$4)
+              AND NOT EXISTS (SELECT 1 FROM excluded_descendants AS excluded WHERE excluded.id=post.id)
+              AND ($6='' OR post.title ILIKE $7 ESCAPE E'\\\\' OR post.slug ILIKE $7 ESCAPE E'\\\\')
+              AND (($8::BOOLEAN AND post.author_user_id=$9::BIGINT) OR ($10::BOOLEAN AND post.author_user_id IS DISTINCT FROM $9::BIGINT))
+              AND (post.status='published' OR $11::BOOLEAN) AND post.status<>'archived'
+          ), candidate_tree AS (
+            SELECT match.id, match.parent_post_id, match.title,
+                   ARRAY[LPAD(match.menu_order::TEXT, 7, '0') || ':' || LOWER(match.title) || ':' || LPAD(match.id::TEXT, 20, '0')] AS tree_path,
+                   ARRAY[match.id] AS visited_ids
+            FROM candidate_matches AS match
+            WHERE match.parent_post_id IS NULL
+               OR NOT EXISTS (SELECT 1 FROM candidate_matches AS parent WHERE parent.id=match.parent_post_id)
+            UNION ALL
+            SELECT child.id, child.parent_post_id, child.title,
+                   parent.tree_path || (LPAD(child.menu_order::TEXT, 7, '0') || ':' || LOWER(child.title) || ':' || LPAD(child.id::TEXT, 20, '0')),
+                   parent.visited_ids || child.id
+            FROM candidate_matches AS child
+            JOIN candidate_tree AS parent ON parent.id=child.parent_post_id
+            WHERE NOT child.id=ANY(parent.visited_ids)
+          ), ordered_candidates AS (
+            SELECT id, parent_post_id, title, tree_path FROM candidate_tree
+            UNION ALL
+            SELECT match.id, match.parent_post_id, match.title, ARRAY['~', LPAD(match.id::TEXT, 20, '0')]
+            FROM candidate_matches AS match
+            WHERE NOT EXISTS (SELECT 1 FROM candidate_tree AS placed WHERE placed.id=match.id)
+          )
+          SELECT candidate.id::TEXT AS id, candidate.title, candidate.parent_post_id::TEXT AS parent_post_id
+          FROM ordered_candidates AS candidate
+          ORDER BY candidate.tree_path
+          LIMIT $12`,
+          [tenant.network_id, tenant.site_id, input.post_type, input.locale ?? '', input.exclude_post_id ?? '', input.search ?? '', search,
+            access.readOwn, access.userId, access.readOthers, access.readPrivate, input.limit],
+        )
+        : { rows: [] };
       return {
         network_id: tenant.network_id,
         network_name: tenant.network_name,
@@ -196,6 +298,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         languages: [],
         distribution_sites: sites.rows.map((site) => ({ id: site.id, name: site.name, url: site.url, primary_locale: site.default_locale })),
         translation_candidates: candidates.rows.map((candidate) => ({ post_id: candidate.id, locale: candidate.locale, title: candidate.title, status: candidate.status })),
+        parent_candidates: parentCandidates.rows,
       };
     });
   }
@@ -220,17 +323,18 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
 
   async create(tenant: TenantContext, userId: string, input: PostMutationInput): Promise<Post> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+      await validatePostParent(client, tenant, input.post_type, input.locale, '', input.parent_post_id);
       const translationGroupId = await resolveTranslationGroup(client, tenant, '', input.post_type, input.locale, input.translation_post_id, '');
       let inserted;
       try {
         inserted = await client.query<{ id: string }>(`
           INSERT INTO post (
-            network_id, site_id, author_user_id, post_type, locale, translation_group_id,
+            network_id, site_id, parent_post_id, menu_order, author_user_id, post_type, locale, translation_group_id,
             title, slug, excerpt, body_markdown, status, visibility
-          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6::BIGINT,
-                    $7, $8, NULLIF($9, ''), $10, 'draft', $11)
+          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7, $8::BIGINT,
+                    $9, $10, NULLIF($11, ''), $12, 'draft', $13)
           RETURNING id::TEXT AS id
-        `, [tenant.network_id, tenant.site_id, userId, input.post_type, input.locale, translationGroupId,
+        `, [tenant.network_id, tenant.site_id, input.parent_post_id, input.menu_order, userId, input.post_type, input.locale, translationGroupId,
           input.title, input.slug, input.excerpt, input.body_markdown, input.visibility]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
@@ -284,23 +388,26 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         input.translation_post_id,
         current.translation_group_id,
       );
+      await validatePostParent(client, tenant, current.post_type, input.locale, current.id, input.parent_post_id);
       try {
         await client.query(`
           UPDATE post
-          SET locale = $4,
-              translation_group_id = $5::BIGINT,
-              title = $6,
-              slug = $7,
-              excerpt = NULLIF($8, ''),
-              body_markdown = $9,
-              status = $10,
-              visibility = $11,
+          SET parent_post_id = $4::BIGINT,
+              menu_order = $5,
+              locale = $6,
+              translation_group_id = $7::BIGINT,
+              title = $8,
+              slug = $9,
+              excerpt = NULLIF($10, ''),
+              body_markdown = $11,
+              status = $12,
+              visibility = $13,
               published_at = CASE
-                WHEN $10 = 'published' THEN COALESCE($12::TIMESTAMPTZ, published_at, NOW())
+                WHEN $12 = 'published' THEN COALESCE($14::TIMESTAMPTZ, published_at, NOW())
                 ELSE published_at
               END
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
-        `, [tenant.network_id, tenant.site_id, current.id, input.locale, translationGroupId, input.title,
+        `, [tenant.network_id, tenant.site_id, current.id, input.parent_post_id, input.menu_order, input.locale, translationGroupId, input.title,
           input.slug, input.excerpt, input.body_markdown, input.status, input.visibility, input.published_at]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
@@ -489,9 +596,12 @@ function postFromRow(row: PostRow, tenant?: TenantContext): Post {
   const value: Post = {
     id: row.id, origin_post_id: row.origin_post_id,
     ...(tenant === undefined ? {} : { inherited: row.network_id !== tenant.network_id || row.site_id !== tenant.site_id }),
-    network_id: row.network_id, site_id: row.site_id, author_user_id: row.author_user_id ?? '', post_type: row.post_type,
+    network_id: row.network_id, site_id: row.site_id, parent_post_id: row.parent_post_id, menu_order: row.menu_order,
+    author_user_id: row.author_user_id ?? '', author_display_name: row.author_display_name, post_type: row.post_type,
+    comment_count: parseDatabaseCount(row.comment_count),
     locale: row.locale, permalink_path: '/', translation_group_id: row.translation_group_id, translations: row.translations ?? [], title: row.title,
-    slug: row.slug, body_markdown: row.body_markdown, category_term_ids: row.category_term_ids ?? [], tag_term_ids: row.tag_term_ids ?? [],
+    slug: row.slug, body_markdown: row.body_markdown, category_term_ids: row.category_term_ids ?? [], category_terms: row.category_terms ?? [],
+    tag_term_ids: row.tag_term_ids ?? [], tag_terms: row.tag_terms ?? [],
     distribution_site_ids: row.distribution_site_ids ?? [], status: row.status, visibility: row.visibility as Post['visibility'],
     created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(), revision: revision(row),
   };
@@ -609,6 +719,8 @@ async function createPostOverride(
   `, [tenant.network_id, source.origin_post_id]);
   if (existing.rows[0]) throw new AdminContentConflictError();
 
+  await validatePostParent(client, tenant, source.post_type, input.locale, '', input.parent_post_id);
+
   const translationGroupId = await resolveTranslationGroup(
     client,
     tenant,
@@ -622,19 +734,19 @@ async function createPostOverride(
   try {
     inserted = await client.query<{ id: string }>(`
       INSERT INTO post (
-        network_id, site_id, author_user_id, post_type, locale,
+        network_id, site_id, parent_post_id, menu_order, author_user_id, post_type, locale,
         translation_group_id, title, slug, excerpt, body_markdown,
         status, visibility, published_at, origin_post_id
       ) VALUES (
-        $1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5,
-        $6::BIGINT, $7, $8, NULLIF($9, ''), $10,
-        $11::VARCHAR, $12::VARCHAR, CASE WHEN $11::TEXT='published'
-          THEN COALESCE($13::TIMESTAMPTZ, NOW()) ELSE NULL END,
-        $14::BIGINT
+        $1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7,
+        $8::BIGINT, $9, $10, NULLIF($11, ''), $12,
+        $13::VARCHAR, $14::VARCHAR, CASE WHEN $13::TEXT='published'
+          THEN COALESCE($15::TIMESTAMPTZ, NOW()) ELSE NULL END,
+        $16::BIGINT
       )
       RETURNING id::TEXT AS id
     `, [
-      tenant.network_id, tenant.site_id, userId, source.post_type, input.locale,
+      tenant.network_id, tenant.site_id, input.parent_post_id, input.menu_order, userId, source.post_type, input.locale,
       translationGroupId, input.title, input.slug, input.excerpt, input.body_markdown,
       input.status, input.visibility, input.published_at, source.origin_post_id,
     ]);
@@ -982,7 +1094,9 @@ function samePostUpdate(current: Post, input: PostUpdateMutationInput): boolean 
     || input.published_at === null && current.published_at !== undefined
     || input.published_at !== null && current.published_at !== undefined
       && input.published_at === current.published_at;
-  return current.locale === input.locale
+  return current.parent_post_id === input.parent_post_id
+    && current.menu_order === input.menu_order
+    && current.locale === input.locale
     && translationGroupUnchanged
     && current.title === input.title
     && current.slug === input.slug
@@ -994,6 +1108,45 @@ function samePostUpdate(current: Post, input: PostUpdateMutationInput): boolean 
     && sameIDs(current.category_term_ids, input.category_term_ids)
     && sameIDs(current.tag_term_ids, input.tag_term_ids)
     && sameIDs(current.distribution_site_ids, input.distribution_site_ids);
+}
+
+async function validatePostParent(
+  client: PoolClient,
+  tenant: TenantContext,
+  postType: string,
+  locale: string,
+  postId: string,
+  parentPostId: string | null,
+): Promise<void> {
+  if (parentPostId === null) return;
+  if (postId !== '' && parentPostId === postId) throw new InvalidAdminContentInputError();
+  await client.query('SELECT pg_advisory_xact_lock(1347376212, $1::INTEGER)', [advisoryKey(tenant.site_id)]);
+  const parent = await client.query<{ post_type: string; locale: string }>(`
+    SELECT post_type, locale
+    FROM post
+    WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND id=$3::BIGINT
+    FOR SHARE
+  `, [tenant.network_id, tenant.site_id, parentPostId]);
+  if (!parent.rows[0]
+    || parent.rows[0].post_type !== postType
+    || parent.rows[0].locale !== locale) {
+    throw new InvalidAdminContentInputError();
+  }
+  if (postId === '') return;
+  const cycle = await client.query<{ exists: boolean }>(`
+    WITH RECURSIVE descendants AS (
+      SELECT id
+      FROM post
+      WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND parent_post_id=$3::BIGINT
+      UNION ALL
+      SELECT child.id
+      FROM post AS child
+      JOIN descendants AS parent ON child.parent_post_id=parent.id
+      WHERE child.network_id=$1::BIGINT AND child.site_id=$2::BIGINT
+    )
+    SELECT EXISTS(SELECT 1 FROM descendants WHERE id=$4::BIGINT) AS exists
+  `, [tenant.network_id, tenant.site_id, postId, parentPostId]);
+  if (cycle.rows[0]?.exists) throw new InvalidAdminContentInputError();
 }
 
 async function readTerm(client: PoolClient, tenant: TenantContext, termId: string): Promise<AdminTerm> {

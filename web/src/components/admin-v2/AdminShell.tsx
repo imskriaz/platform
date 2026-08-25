@@ -41,12 +41,12 @@ import {
 import {
   type AdminArea,
   type AdminDestination,
+  createPlatformAdminNavigation,
   createSiteAdminNavigation,
   createNetworkAdminNavigation,
   groupAdminNavigation,
   navigationDestinationLabel,
   navigationItemIsActive,
-  platformAdminNavigation,
 } from './adminNavigation';
 import {
   adminSiteTarget,
@@ -83,12 +83,16 @@ export function AdminShell({
   area,
   environment,
   postType,
+  profileEnabled,
+  membershipsEnabled,
 }: {
   children: React.ReactNode;
   destination: AdminDestination;
   area: AdminArea;
   environment: AdminEnvironment;
   postType?: string;
+  profileEnabled: boolean;
+  membershipsEnabled: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -111,22 +115,17 @@ export function AdminShell({
     { scope_type: 'site' },
     { enabled: area === 'site', retry: false },
   );
-  const membershipsPackage = useAdminPackage(
-    'memberships',
-    { scope_type: 'network' },
-    { enabled: area === 'network', retry: false },
-  );
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
   const navigation = useMemo(() => area === 'platform'
-    ? platformAdminNavigation
+    ? createPlatformAdminNavigation(profileEnabled)
     : area === 'network'
-      ? createNetworkAdminNavigation(membershipsPackage.data?.effective_state === 'enabled')
+      ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled)
       : createSiteAdminNavigation(
           postTypes.data?.items ?? [],
           formsPackage.data?.effective_state === 'enabled' ? ['forms'] : [],
-        ), [area, formsPackage.data?.effective_state, membershipsPackage.data?.effective_state, postTypes.data?.items]);
+        ), [area, formsPackage.data?.effective_state, membershipsEnabled, postTypes.data?.items, profileEnabled]);
   const navigationGroups = useMemo(() => groupAdminNavigation(navigation), [navigation]);
   const surfaceName = area === 'network'
     ? environment.network_name
@@ -695,6 +694,17 @@ export function AdminShell({
         >
           {sidebar()}
         </aside>
+        <ThemeRegion
+          context={{
+            area,
+            path: pathname,
+            siteHref,
+            site: { networkName: environment.network_name, siteName: environment.site_name },
+            surface: 'admin',
+          }}
+          registry={siteExtensionRegistry}
+          region="admin.navigation.after"
+        />
 
         {mobileOpen && (
           <div className="fixed inset-x-0 bottom-0 top-11 z-50 md:hidden">

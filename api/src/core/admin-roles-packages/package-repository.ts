@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { AdminPolicyConflictError } from './errors.ts';
-import type { AdminRequestContext, AdminScope, PackageLifecycleRow, PackageRepository, TransactionRunner } from './types.ts';
+import type { AdminRequestContext, AdminScope, PackageLifecycleRow, PackageRepository, PackageStateChange, TransactionRunner } from './types.ts';
 
 type Row = { network_id: string | null; site_id: string | null; network_depth: number | null; package_key: string; package_type: string; status: 'enabled' | 'disabled'; updated_at: string };
 
@@ -11,48 +11,59 @@ export class PostgreSQLAdminPackageRepository implements PackageRepository {
   async list(scope: AdminScope, context: AdminRequestContext): Promise<PackageLifecycleRow[]> {
     return this.runTransaction(packageContext(scope, context), (client) => readLifecycleRows(client, scope));
   }
-  async replaceState(
-    scope: AdminScope,
-    packageKey: string,
-    packageType: 'module' | 'theme' | 'language',
-    desiredState: 'inherit' | 'enabled' | 'disabled',
+  async replaceStates(
+    requestedScope: AdminScope,
+    changes: readonly PackageStateChange[],
     _revision: string,
     expectedRows: readonly PackageLifecycleRow[],
     context: AdminRequestContext,
   ): Promise<void> {
-    await this.runTransaction(packageContext(scope, context), async (client) => {
-      await lockPackageHierarchy(client, scope);
-      const lockedRows = await readLifecycleRows(client, scope);
+    await this.runTransaction(packageContext(requestedScope, context), async (client) => {
+      await lockPackageHierarchy(client, requestedScope, changes);
+      const lockedRows = await readLifecycleRows(client, requestedScope);
       if (!sameLifecycleRows(lockedRows, expectedRows)) throw new AdminPolicyConflictError();
-
-      if (packageType === 'theme' && desiredState === 'enabled') {
-        await client.query(
-          `UPDATE packages
-           SET status='disabled'
-           WHERE network_id IS NOT DISTINCT FROM $1::BIGINT
-             AND site_id IS NOT DISTINCT FROM $2::BIGINT
-             AND package_type='theme'
-             AND package_key<>$3
-             AND status='enabled'`,
-          [scope.networkId ?? null, scope.siteId ?? null, packageKey],
-        );
-      }
-      const row = await client.query<{ id: string; status: 'enabled' | 'disabled'; updated_at: string }>('SELECT id::TEXT AS id, status, updated_at::TEXT AS updated_at FROM packages WHERE network_id IS NOT DISTINCT FROM $1::BIGINT AND site_id IS NOT DISTINCT FROM $2::BIGINT AND package_key=$3 FOR UPDATE', [scope.networkId ?? null, scope.siteId ?? null, packageKey]);
-      const current = row.rows[0];
-      if (desiredState === 'inherit') {
-        if (!current) return;
-        const deleted = await client.query('DELETE FROM packages WHERE id=$1::BIGINT', [current.id]);
-        if (deleted.rowCount !== 1) throw new AdminPolicyConflictError();
-        return;
-      }
-      if (current) {
-        const updated = await client.query('UPDATE packages SET status=$3 WHERE id=$1::BIGINT AND updated_at=$2::TIMESTAMPTZ', [current.id, current.updated_at, desiredState]);
-        if (updated.rowCount !== 1) throw new AdminPolicyConflictError();
-      } else {
-        await client.query('INSERT INTO packages(network_id,site_id,package_key,package_type,status) VALUES($1::BIGINT,$2::BIGINT,$3,$4,$5)', [scope.networkId ?? null, scope.siteId ?? null, packageKey, packageType, desiredState]);
-      }
+      for (const change of changes) await replaceState(client, change);
     });
   }
+}
+
+async function replaceState(client: PoolClient, change: PackageStateChange): Promise<void> {
+  const { scope, packageKey, packageType, desiredState } = change;
+  if (packageType === 'theme' && desiredState === 'enabled') {
+    await client.query(
+      `UPDATE packages
+       SET status='disabled'
+       WHERE network_id IS NOT DISTINCT FROM $1::BIGINT
+         AND site_id IS NOT DISTINCT FROM $2::BIGINT
+         AND package_type='theme'
+         AND package_key<>$3
+         AND status='enabled'`,
+      [scope.networkId ?? null, scope.siteId ?? null, packageKey],
+    );
+  }
+  const row = await client.query<{ id: string; status: 'enabled' | 'disabled'; updated_at: string }>(
+    'SELECT id::TEXT AS id, status, updated_at::TEXT AS updated_at FROM packages WHERE network_id IS NOT DISTINCT FROM $1::BIGINT AND site_id IS NOT DISTINCT FROM $2::BIGINT AND package_key=$3 FOR UPDATE',
+    [scope.networkId ?? null, scope.siteId ?? null, packageKey],
+  );
+  const current = row.rows[0];
+  if (desiredState === 'inherit') {
+    if (!current) return;
+    const deleted = await client.query('DELETE FROM packages WHERE id=$1::BIGINT', [current.id]);
+    if (deleted.rowCount !== 1) throw new AdminPolicyConflictError();
+    return;
+  }
+  if (current) {
+    const updated = await client.query(
+      'UPDATE packages SET status=$3 WHERE id=$1::BIGINT AND updated_at=$2::TIMESTAMPTZ',
+      [current.id, current.updated_at, desiredState],
+    );
+    if (updated.rowCount !== 1) throw new AdminPolicyConflictError();
+    return;
+  }
+  await client.query(
+    'INSERT INTO packages(network_id,site_id,package_key,package_type,status) VALUES($1::BIGINT,$2::BIGINT,$3,$4,$5)',
+    [scope.networkId ?? null, scope.siteId ?? null, packageKey, packageType, desiredState],
+  );
 }
 
 async function readLifecycleRows(client: PoolClient, scope: AdminScope): Promise<PackageLifecycleRow[]> {
@@ -83,12 +94,17 @@ async function readLifecycleRows(client: PoolClient, scope: AdminScope): Promise
   }));
 }
 
-async function lockPackageHierarchy(client: PoolClient, scope: AdminScope): Promise<void> {
+async function lockPackageHierarchy(
+  client: PoolClient,
+  scope: AdminScope,
+  changes: readonly PackageStateChange[],
+): Promise<void> {
+  const changesScope = (candidate: AdminScope): boolean => changes.some((change) => sameScope(change.scope, candidate));
   if (scope.scopeType === 'platform') {
     await advisoryLock(client, 'packages:platform', false);
     return;
   }
-  await advisoryLock(client, 'packages:platform', true);
+  await advisoryLock(client, 'packages:platform', !changesScope({ scopeType: 'platform' }));
   const ancestors = await client.query<{ network_id: string }>(`
     SELECT network_id::TEXT
     FROM network_ancestor_chain($1::BIGINT)
@@ -98,13 +114,19 @@ async function lockPackageHierarchy(client: PoolClient, scope: AdminScope): Prom
     await advisoryLock(
       client,
       `packages:network:${ancestor.network_id}`,
-      scope.scopeType === 'site' || ancestor.network_id !== scope.networkId,
+      !changesScope({ scopeType: 'network', networkId: ancestor.network_id }),
     );
   }
   if (scope.scopeType === 'network') {
     return;
   }
   await advisoryLock(client, `packages:site:${scope.networkId}:${scope.siteId}`, false);
+}
+
+function sameScope(left: AdminScope, right: AdminScope): boolean {
+  return left.scopeType === right.scopeType
+    && left.networkId === right.networkId
+    && left.siteId === right.siteId;
 }
 
 async function advisoryLock(client: PoolClient, key: string, shared: boolean): Promise<void> {

@@ -23,7 +23,7 @@ import {
   ErrorState,
   Input,
 } from '@alumnicommons/ui';
-import { File, Image as ImageIcon, Upload } from 'lucide-react';
+import { File, Image as ImageIcon, Upload, Video } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { formatMediumDate } from '@/lib/dateFormat';
@@ -42,7 +42,7 @@ import {
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 
-const allowedFileTypes = '.jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.md,.csv,.zip,.docx,.xlsx,.pptx';
+const allowedFileTypes = '.jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.pdf,.txt,.md,.csv,.zip,.docx,.xlsx,.pptx';
 
 export function MediaWorkspace() {
   const [offset, setOffset] = useState(0);
@@ -162,8 +162,8 @@ export function MediaWorkspace() {
   return (
     <AdminWorkspace
       title="Media Library"
-      description="Manage the images and files available to this Site."
-      help="Images can be displayed in Site content. Other supported files download safely. Trash is reversible until an item is permanently deleted."
+      description="Manage the images, videos, and files available to this Site."
+      help="Images and videos can be used as featured media. Other supported files download safely. Trash is reversible until an item is permanently deleted."
       screenOptions={
         <label className="grid gap-1 text-xs font-semibold text-slate-700">
           Items per page
@@ -196,7 +196,7 @@ export function MediaWorkspace() {
       }
       filterControls={
         <AdminListFilters label="Media status">
-          {(['all', 'image', 'file'] as const).map((value) => (
+          {(['all', 'image', 'video', 'file'] as const).map((value) => (
             <button
               key={value}
               ref={value === 'all' ? allFilterRef : undefined}
@@ -204,7 +204,7 @@ export function MediaWorkspace() {
               className={kind === value && status === 'active' ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
               onClick={() => changeView(value, 'active')}
             >
-              {value === 'all' ? 'All' : value === 'image' ? 'Images' : 'Files'}
+              {value === 'all' ? 'All' : value === 'image' ? 'Images' : value === 'video' ? 'Videos' : 'Files'}
             </button>
           ))}
           <button
@@ -248,7 +248,7 @@ export function MediaWorkspace() {
       {list.data?.items.length === 0 && (
         <AdminListEmpty
           title={status === 'deleted' ? 'Trash is empty' : 'No media found'}
-          description={status === 'deleted' ? 'Items moved to Trash appear here.' : 'Upload an image or file to make it available to this Site.'}
+          description={status === 'deleted' ? 'Items moved to Trash appear here.' : 'Upload an image, video, or file to make it available to this Site.'}
           action={status === 'active' && !search ? { label: 'Add New', onClick: () => setUploadOpen(true) } : undefined}
         />
       )}
@@ -320,7 +320,7 @@ function UploadDialog({ open, triggerRef, onClose, onUploaded }: { open: boolean
         }}>
           <DialogHeader>
             <DialogTitle>Upload media or file</DialogTitle>
-            <DialogDescription>Choose one supported file up to 10 MB.</DialogDescription>
+            <DialogDescription>Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB.</DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-4">
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
@@ -397,7 +397,7 @@ function DeleteDialog({ asset, returnFocusRef, pending, onClose, onDelete }: { a
 }
 
 function AssetPreview({ asset }: { asset: AdminAsset }) {
-  const Icon = asset.kind === 'image' ? ImageIcon : File;
+  const Icon = asset.kind === 'image' ? ImageIcon : asset.kind === 'video' ? Video : File;
   return (
     <AdminListImage
       src={asset.kind === 'image' && asset.status === 'active' ? asset.content_url : null}
@@ -412,7 +412,7 @@ function Notice({ message, onDismiss }: { message: string; onDismiss: () => void
 }
 
 function assetTypeLabel(mimeType: string): string {
-  const labels: Record<string, string> = { 'image/jpeg': 'JPEG image', 'image/png': 'PNG image', 'image/gif': 'GIF image', 'image/webp': 'WebP image', 'application/pdf': 'PDF document', 'text/plain': 'Text file', 'text/csv': 'CSV file', 'application/zip': 'ZIP archive', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel workbook', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint presentation' };
+  const labels: Record<string, string> = { 'image/jpeg': 'JPEG image', 'image/png': 'PNG image', 'image/gif': 'GIF image', 'image/webp': 'WebP image', 'video/mp4': 'MP4 video', 'video/webm': 'WebM video', 'application/pdf': 'PDF document', 'text/plain': 'Text file', 'text/csv': 'CSV file', 'application/zip': 'ZIP archive', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel workbook', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint presentation' };
   return labels[mimeType] ?? 'File';
 }
 
@@ -424,8 +424,8 @@ function formatBytes(value: number): string {
 
 function assetErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.code === 'unsupported_file') return 'Choose a supported image or document file.';
-    if (error.code === 'file_too_large') return 'Choose a file no larger than 10 MB.';
+    if (error.code === 'unsupported_file') return 'Choose a supported image, MP4/WebM video, or document file.';
+    if (error.code === 'file_too_large') return 'Choose a file no larger than 10 MB, or a video no larger than 32 MB.';
     if (error.code === 'asset_revision_conflict') return 'This item changed. Refresh the list and try again.';
     if (error.status === 403) return 'You no longer have permission to perform this action.';
   }

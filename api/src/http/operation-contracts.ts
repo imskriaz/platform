@@ -97,6 +97,13 @@ export const listPostsOperation = Object.freeze({
   path: '/posts',
 } satisfies OperationContract);
 
+export const listPostCommentsOperation = Object.freeze({ operationId: 'listPostComments', method: 'GET', path: '/posts/{postId}/comments' } satisfies OperationContract);
+export const submitPostCommentOperation = Object.freeze({ operationId: 'submitPostComment', method: 'POST', path: '/posts/{postId}/comments' } satisfies OperationContract);
+export const listPostCommentUpdatesOperation = Object.freeze({ operationId: 'listPostCommentUpdates', method: 'GET', path: '/posts/{postId}/comments/updates' } satisfies OperationContract);
+export const editOwnCommentOperation = Object.freeze({ operationId: 'editOwnComment', method: 'PATCH', path: '/comments/{commentId}' } satisfies OperationContract);
+export const setCommentReactionOperation = Object.freeze({ operationId: 'setCommentReaction', method: 'PUT', path: '/comments/{commentId}/reaction' } satisfies OperationContract);
+export const setCommentSubscriptionOperation = Object.freeze({ operationId: 'setCommentSubscription', method: 'PUT', path: '/posts/{postId}/comment-subscription' } satisfies OperationContract);
+
 export const listBlockTypesOperation = Object.freeze({
   operationId: 'listBlockTypes',
   method: 'GET',
@@ -188,6 +195,13 @@ export const endNetworkUserMembershipOperation = Object.freeze({ operationId: 'e
 export const searchPackageMarketplaceOperation = Object.freeze({ operationId: 'searchPackageMarketplace', method: 'GET', path: '/admin/platform/packages/marketplace' } satisfies OperationContract);
 export const installPackageMarketplaceReleaseOperation = Object.freeze({ operationId: 'installPackageMarketplaceRelease', method: 'PUT', path: '/admin/platform/packages/marketplace/{slug}/install' } satisfies OperationContract);
 export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
+export const listAdminCommentsOperation = Object.freeze({ operationId: 'listAdminComments', method: 'GET', path: '/admin/comments' } satisfies OperationContract);
+export const getAdminCommentOperation = Object.freeze({ operationId: 'getAdminComment', method: 'GET', path: '/admin/comments/{commentId}' } satisfies OperationContract);
+export const editAdminCommentOperation = Object.freeze({ operationId: 'editAdminComment', method: 'PATCH', path: '/admin/comments/{commentId}' } satisfies OperationContract);
+export const deleteAdminCommentOperation = Object.freeze({ operationId: 'deleteAdminComment', method: 'DELETE', path: '/admin/comments/{commentId}' } satisfies OperationContract);
+export const moderateAdminCommentOperation = Object.freeze({ operationId: 'moderateAdminComment', method: 'PUT', path: '/admin/comments/{commentId}/moderation' } satisfies OperationContract);
+export const setAdminCommentMetaOperation = Object.freeze({ operationId: 'setAdminCommentMeta', method: 'PUT', path: '/admin/comments/{commentId}/meta' } satisfies OperationContract);
+export const deleteAdminCommentMetaOperation = Object.freeze({ operationId: 'deleteAdminCommentMeta', method: 'DELETE', path: '/admin/comments/{commentId}/meta/{metaKey}' } satisfies OperationContract);
 export const createAdminPostOperation = Object.freeze({ operationId: 'createAdminPost', method: 'POST', path: '/admin/posts' } satisfies OperationContract);
 export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
 export const listAdminPostTypesOperation = Object.freeze({ operationId: 'listAdminPostTypes', method: 'GET', path: '/admin/post-types' } satisfies OperationContract);
@@ -198,6 +212,9 @@ export const deleteAdminPostOperation = Object.freeze({ operationId: 'deleteAdmi
 export const getPostTermAssignmentOperation = Object.freeze({ operationId: 'getPostTermAssignment', method: 'GET', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
 export const getAdminPostBlocksOperation = Object.freeze({ operationId: 'getAdminPostBlocks', method: 'GET', path: '/admin/posts/{postId}/blocks' } satisfies OperationContract);
 export const replaceAdminPostBlocksOperation = Object.freeze({ operationId: 'replaceAdminPostBlocks', method: 'PUT', path: '/admin/posts/{postId}/blocks' } satisfies OperationContract);
+export const getAdminPostFeaturedMediaOperation = Object.freeze({ operationId: 'getAdminPostFeaturedMedia', method: 'GET', path: '/admin/posts/{postId}/featured-media' } satisfies OperationContract);
+export const replaceAdminPostFeaturedMediaOperation = Object.freeze({ operationId: 'replaceAdminPostFeaturedMedia', method: 'PUT', path: '/admin/posts/{postId}/featured-media' } satisfies OperationContract);
+export const deleteAdminPostFeaturedMediaOperation = Object.freeze({ operationId: 'deleteAdminPostFeaturedMedia', method: 'DELETE', path: '/admin/posts/{postId}/featured-media' } satisfies OperationContract);
 export const replacePostTermAssignmentOperation = Object.freeze({ operationId: 'replacePostTermAssignment', method: 'PUT', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
 export const getAdminTermOperation = Object.freeze({ operationId: 'getAdminTerm', method: 'GET', path: '/admin/terms/{termId}' } satisfies OperationContract);
 export const createAdminTermOperation = Object.freeze({ operationId: 'createAdminTerm', method: 'POST', path: '/admin/terms' } satisfies OperationContract);
@@ -265,6 +282,12 @@ export const implementedOperationContracts = Object.freeze([
   listAccessibleNetworksOperation,
   listFieldGroupsOperation,
   listPostsOperation,
+  listPostCommentsOperation,
+  submitPostCommentOperation,
+  listPostCommentUpdatesOperation,
+  editOwnCommentOperation,
+  setCommentReactionOperation,
+  setCommentSubscriptionOperation,
   listBlockTypesOperation,
   getPublicPostBlocksOperation,
   listActiveLanguagesOperation,
@@ -325,6 +348,13 @@ export const implementedOperationContracts = Object.freeze([
   searchPackageMarketplaceOperation,
   installPackageMarketplaceReleaseOperation,
   listAdminPostsOperation,
+  listAdminCommentsOperation,
+  getAdminCommentOperation,
+  editAdminCommentOperation,
+  deleteAdminCommentOperation,
+  moderateAdminCommentOperation,
+  setAdminCommentMetaOperation,
+  deleteAdminCommentMetaOperation,
   createAdminPostOperation,
   getAdminPostEditorOptionsOperation,
   listAdminPostTypesOperation,
@@ -335,6 +365,9 @@ export const implementedOperationContracts = Object.freeze([
   getPostTermAssignmentOperation,
   getAdminPostBlocksOperation,
   replaceAdminPostBlocksOperation,
+  getAdminPostFeaturedMediaOperation,
+  replaceAdminPostFeaturedMediaOperation,
+  deleteAdminPostFeaturedMediaOperation,
   replacePostTermAssignmentOperation,
   getAdminTermOperation,
   createAdminTermOperation,

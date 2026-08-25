@@ -62,6 +62,8 @@ test('a descendant can edit inherited post taxonomy and translations without cha
     const overridden = await repository.update(childTenant, authorId, english, {
       revision: inherited.revision,
       locale: 'en',
+      parent_post_id: null,
+      menu_order: 0,
       translation_post_id: bengali,
       title: 'Child override title',
       slug: 'child-override-title',

@@ -40,7 +40,12 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
-import { moduleLifecycleAction } from './moduleLifecycleUI';
+import {
+  dependenciesNeedingActivation,
+  moduleLifecycleAction,
+  packageDependencyState,
+  type PackageDependencyState,
+} from './moduleLifecycleUI';
 
 const PAGE_SIZE = 50;
 const MARKETPLACE_PAGE_SIZE = 20;
@@ -91,7 +96,8 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
     enabled: detailsKey !== '',
   });
   const updateState = useUpdateAdminPackageState({
-    onSuccess: (item) => {
+    onSuccess: async (item) => {
+      await packages.refetch();
       setNotice(`${item.name} is now ${effectiveStateLabel(item).toLowerCase()} for this ${scopeType}.`);
       setPendingChange(null);
       setChangeError('');
@@ -154,7 +160,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
       key: 'package',
       header: 'Package',
       primary: true,
-      headerClassName: 'w-[52%] px-4 py-2',
+      headerClassName: 'w-[38%] px-4 py-2',
       className: 'px-4 py-3',
       render: (item) => (
         <>
@@ -162,6 +168,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
             <button type="button" onClick={() => setDetailsKey(item.key)}>{item.name}</button>
           </AdminListPrimaryAction>
           <p className="mt-0.5 line-clamp-2 text-xs leading-5 text-[var(--text-secondary)]">{item.summary}</p>
+          <PackageRequirementNotice item={item} />
           <AdminListRowActions>
             <button type="button" onClick={() => setDetailsKey(item.key)}>View details</button>
             <PackageActions
@@ -173,8 +180,9 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
         </>
       ),
     },
-    { key: 'state', header: 'State', headerClassName: 'w-[20%] px-3 py-2', className: 'px-3 py-3', render: (item) => <StateBadge item={item} /> },
-    { key: 'appliedFrom', header: 'Applied from', headerClassName: 'w-[28%] px-3 py-2', className: 'px-3 py-3 text-xs text-[var(--text-secondary)]', render: (item) => sourceLabel(item, scopeType) },
+    { key: 'dependencies', header: 'Dependencies', headerClassName: 'w-[28%] px-3 py-2', className: 'px-3 py-3', render: (item) => <PackageDependencyList item={item} compact /> },
+    { key: 'state', header: 'State', headerClassName: 'w-[14%] px-3 py-2', className: 'px-3 py-3', render: (item) => <StateBadge item={item} /> },
+    { key: 'appliedFrom', header: 'Applied from', headerClassName: 'w-[20%] px-3 py-2', className: 'px-3 py-3 text-xs text-[var(--text-secondary)]', render: (item) => sourceLabel(item, scopeType) },
   ];
 
   return (
@@ -268,7 +276,7 @@ export function PackagesWorkspace({ scopeType }: { scopeType: PackageScopeType }
           description="Availability comes from built-in code and exact releases installed from the central Marketplace."
         />
       ) : (
-          <AdminListTable listId={`${scopeType}-${packageType}-packages`} caption={`${packageTypeLabel(packageType)} and activation state for ${scopeLabel}`} items={packages.data?.items ?? []} getRowKey={(item) => item.key} columns={columns} className="min-w-[760px]" />
+          <AdminListTable listId={`${scopeType}-${packageType}-packages`} caption={`${packageTypeLabel(packageType)}, dependencies, and activation state for ${scopeLabel}`} items={packages.data?.items ?? []} getRowKey={(item) => item.key} columns={columns} className="min-w-[920px]" />
       )}
 
       {packages.data && total > 0 && (
@@ -550,7 +558,7 @@ function PackageActions({ item, scopeType, onChange }: { item: AdminPackage; sco
         size="sm"
         variant={desiredState === 'disabled' ? 'outline' : 'default'}
         disabled={action.disabled}
-        title={action.disabled ? 'View details to resolve this package first.' : undefined}
+        title={action.disabled ? packageActionBlockedReason(item) : undefined}
         onClick={() => onChange(desiredState)}
       >
         {desiredState === 'disabled' ? 'Deactivate' : 'Activate'}
@@ -565,7 +573,7 @@ function PackageActions({ item, scopeType, onChange }: { item: AdminPackage; sco
 }
 
 function StateBadge({ item }: { item: AdminPackage }) {
-  if (!item.available || item.blockers.some((blocker) => ['lifecycle_type_mismatch', 'dependency_inactive'].includes(blocker.code))) {
+  if (!item.available || item.blockers.some((blocker) => ['lifecycle_type_mismatch', 'dependency_inactive', 'dependency_unavailable'].includes(blocker.code))) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">
         <AlertTriangle size={13} aria-hidden="true" /> Attention
@@ -586,6 +594,48 @@ function StateBadge({ item }: { item: AdminPackage }) {
   );
 }
 
+function PackageDependencyList({ item, compact = false }: { item: AdminPackage; compact?: boolean }) {
+  if (item.dependencies.length === 0) {
+    return <span className="text-xs text-[var(--text-secondary)]">None</span>;
+  }
+  return (
+    <ul className={compact ? 'space-y-1 text-xs' : 'mt-1 space-y-1.5 text-sm'} aria-label={`${item.name} dependencies`}>
+      {item.dependencies.map((dependency) => {
+        const state = packageDependencyState(item, dependency.key);
+        return (
+          <li key={dependency.key} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <code className="break-all text-[var(--text-primary)]">{dependency.key}</code>
+            <span className="text-[var(--text-secondary)]">{dependency.version}</span>
+            <DependencyStateLabel state={state} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function DependencyStateLabel({ state }: { state: PackageDependencyState }) {
+  const label = state === 'active' ? 'Active' : state === 'needs_activation' ? 'Needs activation' : 'Unavailable';
+  const className = state === 'active'
+    ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+    : state === 'needs_activation'
+      ? 'border-amber-300 bg-amber-50 text-amber-950'
+      : 'border-red-300 bg-red-50 text-red-900';
+  return <span className={`inline-flex rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${className}`}>{label}</span>;
+}
+
+function PackageRequirementNotice({ item }: { item: AdminPackage }) {
+  const missing = blockerPackageKeys(item, 'dependency_unavailable');
+  const dependents = blockerPackageKeys(item, 'active_dependent');
+  if (missing.length > 0) {
+    return <p className="mt-1.5 text-xs font-medium text-amber-900">Install {formatPackageKeys(missing)} before activating this package.</p>;
+  }
+  if (dependents.length > 0 && item.effective_state === 'enabled') {
+    return <p className="mt-1.5 text-xs font-medium text-amber-900">Deactivate {formatPackageKeys(dependents)} before deactivating this package.</p>;
+  }
+  return null;
+}
+
 function ChangeStateDialog({
   change,
   scopeLabel,
@@ -604,6 +654,9 @@ function ChangeStateDialog({
   onConfirm: () => void;
 }) {
   const action = change ? desiredStateLabel(change.desiredState) : '';
+  const coActivatedDependencies = change?.desiredState === 'enabled'
+    ? dependenciesNeedingActivation(change.item)
+    : [];
   return (
     <Dialog open={change !== null} onOpenChange={(open) => !open && !pending && onCancel()}>
       <DialogContent closeDisabled={pending}>
@@ -612,12 +665,13 @@ function ChangeStateDialog({
           <DialogDescription>{change ? changeDescription(change.desiredState, scopeLabel) : ''}</DialogDescription>
         </DialogHeader>
         <DialogBody>
-          {change?.item.dependencies.length ? (
+          {coActivatedDependencies.length > 0 ? (
             <div className="flex gap-2 border-l-4 border-sky-500 bg-sky-50 p-3 text-sm text-sky-950">
               <Info className="mt-0.5 shrink-0" size={17} aria-hidden="true" />
-              <p>This package depends on {change.item.dependencies.map((dependency) => dependency.key).join(', ')}.</p>
+              <p>Activating {change?.item.name} will also activate {formatPackageKeys(coActivatedDependencies.map((dependency) => dependency.key))}.</p>
             </div>
           ) : null}
+          {change?.item.dependencies.length ? <PackageDependencyList item={change.item} /> : null}
           {(message || error) && (
             <p className="mt-3 border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-900" role="alert">
               {message || (error ? stateChangeError(error) : '')}
@@ -632,7 +686,7 @@ function ChangeStateDialog({
             disabled={pending}
             onClick={onConfirm}
           >
-            {pending ? 'Saving…' : action}
+            {pending ? 'Saving…' : coActivatedDependencies.length > 0 ? 'Activate package and dependencies' : action}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -659,11 +713,7 @@ function PackageDetails({ item }: { item: AdminPackage }) {
         {item.dependencies.length === 0 ? (
           <p className="mt-1 text-sm text-[var(--text-secondary)]">No package dependencies.</p>
         ) : (
-          <ul className="mt-1 list-disc space-y-1 pl-5">
-            {item.dependencies.map((dependency) => (
-              <li key={dependency.key}><code>{dependency.key}</code> {dependency.version}</li>
-            ))}
-          </ul>
+          <PackageDependencyList item={item} />
         )}
       </section>
       {item.blockers.length > 0 && (
@@ -690,8 +740,28 @@ function sourceLabel(item: AdminPackage, scopeType: PackageScopeType): string {
 }
 
 function effectiveStateLabel(item: AdminPackage): string {
-  if (!item.available || item.blockers.some((blocker) => ['lifecycle_type_mismatch', 'dependency_inactive'].includes(blocker.code))) return 'Needs attention';
+  if (!item.available || item.blockers.some((blocker) => ['lifecycle_type_mismatch', 'dependency_inactive', 'dependency_unavailable'].includes(blocker.code))) return 'Needs attention';
   return item.effective_state === 'enabled' ? 'Active' : 'Inactive';
+}
+
+function packageActionBlockedReason(item: AdminPackage): string {
+  const missing = blockerPackageKeys(item, 'dependency_unavailable');
+  if (missing.length > 0) return `Install ${formatPackageKeys(missing)} before activating this package.`;
+  const dependents = blockerPackageKeys(item, 'active_dependent');
+  if (dependents.length > 0) return `Deactivate ${formatPackageKeys(dependents)} first.`;
+  return 'View details to resolve this package first.';
+}
+
+function blockerPackageKeys(item: AdminPackage, code: string): string[] {
+  return item.blockers
+    .filter((blocker) => blocker.code === code && blocker.package_key)
+    .map((blocker) => blocker.package_key!);
+}
+
+function formatPackageKeys(keys: readonly string[]): string {
+  if (keys.length === 1) return keys[0]!;
+  if (keys.length === 2) return `${keys[0]} and ${keys[1]}`;
+  return `${keys.slice(0, -1).join(', ')}, and ${keys.at(-1)}`;
 }
 
 function desiredStateLabel(state: DesiredState): string {

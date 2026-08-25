@@ -175,6 +175,9 @@ export function isAdminOperation(operationId: string): boolean {
     || operationId.startsWith('createAdmin')
     || operationId.startsWith('updateAdmin')
     || operationId.startsWith('deleteAdmin')
+    || operationId.startsWith('editAdmin')
+    || operationId.startsWith('moderateAdmin')
+    || operationId.startsWith('setAdmin')
     || operationId.startsWith('regeneratePlatform')
     || operationId.startsWith('assignPlatform')
     || operationId.startsWith('regenerateNetwork')
@@ -188,6 +191,12 @@ function isPublicOperation(operationId: string): operationId is
   | 'listAccessibleNetworks'
   | 'listFieldGroups'
   | 'listPosts'
+  | 'listPostComments'
+  | 'submitPostComment'
+  | 'listPostCommentUpdates'
+  | 'editOwnComment'
+  | 'setCommentReaction'
+  | 'setCommentSubscription'
   | 'listBlockTypes'
   | 'getPublicPostBlocks'
   | 'listActiveLanguages'
@@ -201,6 +210,12 @@ function isPublicOperation(operationId: string): operationId is
     'listAccessibleNetworks',
     'listFieldGroups',
     'listPosts',
+    'listPostComments',
+    'submitPostComment',
+    'listPostCommentUpdates',
+    'editOwnComment',
+    'setCommentReaction',
+    'setCommentSubscription',
     'listBlockTypes',
     'getPublicPostBlocks',
     'listActiveLanguages',

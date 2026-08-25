@@ -85,7 +85,7 @@ export function NotificationsPage() {
   }
 
   return (
-    <SitePageChrome activePath="/notifications">
+    <SitePageChrome>
       <theme.Page
         title="Notifications"
         description="Updates that need your attention."

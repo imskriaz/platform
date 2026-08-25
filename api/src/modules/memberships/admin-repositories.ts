@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { escapeLike } from '../../core/sql.ts';
 import { parseDatabaseCount } from '../../core/pagination.ts';
+import type { ProfileEligibilityReader } from '../profile/eligibility.ts';
 import { MembershipConflictError, MembershipNotFoundError } from './errors.ts';
 import type {
-  MembershipEligibilityField,
   MembershipEntitlement,
   MembershipListQuery,
   MembershipPage,
@@ -86,8 +86,10 @@ export class PostgreSQLNetworkPlanRepository implements NetworkPlanRepository {
 
 export class PostgreSQLUserMembershipPlanRepository implements UserMembershipPlanRepository {
   private readonly runTransaction: TransactionRunner;
+  private readonly profileEligibility: ProfileEligibilityReader;
 
-  constructor(runTransaction: TransactionRunner = withTransaction) {
+  constructor(profileEligibility: ProfileEligibilityReader, runTransaction: TransactionRunner = withTransaction) {
+    this.profileEligibility = profileEligibility;
     this.runTransaction = runTransaction;
   }
 
@@ -137,8 +139,8 @@ export class PostgreSQLUserMembershipPlanRepository implements UserMembershipPla
   options(networkId: string, context: TransactionContext): Promise<UserMembershipPlanOptions> {
     return this.runTransaction(context, async (client) => {
       const roles = await effectiveMembershipRoles(client, networkId);
-      const fields = await effectiveEligibilityFields(client, networkId, roles);
-      return { roles, eligibility_fields: fields };
+      const fields = await this.profileEligibility.fields(client, networkId);
+      return { roles, eligibility_fields: [baseRoleEligibilityField(roles), ...fields] };
     });
   }
 
@@ -602,6 +604,19 @@ async function effectiveMembershipRoles(client: PoolClient, networkId: string): 
     .sort((left, right) => left.name.localeCompare(right.name) || left.role_key.localeCompare(right.role_key));
 }
 
+function baseRoleEligibilityField(
+  roles: readonly MembershipRoleOption[],
+): UserMembershipPlanOptions['eligibility_fields'][number] {
+  return {
+    field_key: 'role',
+    label: 'Base Role',
+    source: 'base_role',
+    value_kind: 'text',
+    operators: ['equals', 'not_equals', 'is_empty', 'is_not_empty', 'in', 'not_in'],
+    choices: roles.map((role) => ({ value: role.role_key, label: role.name })),
+  };
+}
+
 async function resolveMembershipRoles(
   client: PoolClient,
   networkId: string,
@@ -631,90 +646,6 @@ async function resolveMembershipRoles(
   `, [networkId, roleKeys ? [...new Set(roleKeys)] : null]);
   if (result.rows.length > 1_000) throw new Error('Membership role option limit exceeded.');
   return new Map(result.rows.map((role) => [role.role_key, role]));
-}
-
-async function effectiveEligibilityFields(
-  client: PoolClient,
-  networkId: string,
-  roles: readonly MembershipRoleOption[],
-): Promise<MembershipEligibilityField[]> {
-  const result = await client.query<{
-    field_key: string; label: string;
-    value_kind: MembershipEligibilityField['value_kind'];
-  }>(`
-    WITH candidates AS (
-      SELECT field.field_key, field.label, field.value_kind,
-             CASE WHEN root.network_id IS NULL THEN -1 ELSE ancestor.depth END AS depth,
-             field.id
-      FROM fields AS field
-      JOIN field_groups AS root ON root.id = field.root_group_id
-      LEFT JOIN network_ancestor_chain($1::BIGINT) AS ancestor ON ancestor.network_id = root.network_id
-      WHERE root.context_key = 'profile' AND root.schema_key = 'default'
-        AND root.site_id IS NULL AND root.status = 'active' AND field.status = 'active'
-        AND (root.network_id IS NULL OR ancestor.network_id IS NOT NULL)
-        AND field.field_key <> ALL(ARRAY['member_type', 'role']::TEXT[])
-        AND field.field_type <> ALL(ARRAY['password', 'file', 'hidden', 'checkbox']::TEXT[])
-        AND field.value_kind <> 'json'
-    )
-    SELECT DISTINCT ON (field_key) field_key, label, value_kind
-    FROM candidates
-    ORDER BY field_key, depth DESC, id DESC
-    LIMIT 499
-  `, [networkId]);
-  const memberTypes = await client.query<{ value: string; label: string }>(`
-    WITH lineage AS (
-      SELECT network_id, depth FROM network_ancestor_chain($1::BIGINT)
-    ), candidates AS (
-      SELECT definition.*, -1 AS depth
-      FROM member_types AS definition
-      WHERE definition.scope_type = 'platform' AND definition.definition_state = 'defined'
-      UNION ALL
-      SELECT definition.*, lineage.depth
-      FROM lineage
-      JOIN member_types AS definition
-        ON definition.scope_type = 'network' AND definition.network_id = lineage.network_id
-      WHERE definition.definition_state <> 'inherit'
-    ), effective AS (
-      SELECT DISTINCT ON (member_type_key) *
-      FROM candidates
-      ORDER BY member_type_key, depth DESC
-    )
-    SELECT member_type_key AS value, singular_name AS label
-    FROM effective
-    WHERE definition_state = 'defined' AND status = 'active'
-    ORDER BY singular_name, member_type_key
-    LIMIT 1000
-  `, [networkId]);
-  const choiceOperators = ['equals', 'not_equals', 'is_empty', 'is_not_empty', 'in', 'not_in'] as const;
-  return [
-    {
-      field_key: 'member_type', label: 'Member Type', source: 'member_type',
-      value_kind: 'text', operators: choiceOperators, choices: memberTypes.rows,
-    },
-    {
-      field_key: 'role', label: 'Base Role', source: 'base_role',
-      value_kind: 'text', operators: choiceOperators,
-      choices: roles.map((role) => ({ value: role.role_key, label: role.name })),
-    },
-    ...result.rows.map(({ field_key, label, value_kind }) => ({
-      field_key, label, source: 'profile' as const, value_kind,
-      operators: eligibilityOperators(value_kind), choices: [],
-    })),
-  ];
-}
-
-function eligibilityOperators(valueKind: MembershipEligibilityField['value_kind']) {
-  if (valueKind === 'boolean') return ['equals', 'not_equals'] as const;
-  if (valueKind === 'integer' || valueKind === 'decimal' || valueKind === 'timestamp') {
-    return [
-      'equals', 'not_equals', 'greater_than', 'greater_than_or_equal',
-      'less_than', 'less_than_or_equal', 'is_empty', 'is_not_empty',
-    ] as const;
-  }
-  return [
-    'equals', 'not_equals', 'contains', 'not_contains', 'starts_with',
-    'ends_with', 'is_empty', 'is_not_empty', 'in', 'not_in',
-  ] as const;
 }
 
 function revisionFor(updatedAt: string): string {

@@ -5,6 +5,15 @@ export type ResolvedPackageLifecycle = Readonly<{
   source: AdminScope | null;
 }>;
 
+export function resolveEffectivePackageLifecycle(
+  scope: AdminScope,
+  rows: readonly PackageLifecycleRow[],
+  manifest: PackageManifest,
+  manifests: ReadonlyMap<string, PackageManifest>,
+): ResolvedPackageLifecycle {
+  return resolveWithDependencies(scope, rows, manifest, manifests, new Set());
+}
+
 /** Resolve one package only. Callers may pass lifecycle rows for the entire catalog. */
 export function resolveNearestPackageLifecycle(
   scope: AdminScope,
@@ -48,4 +57,28 @@ export function nearestNetworkRow(
 function networkRowRank(row: PackageLifecycleRow, currentNetworkId: string): number {
   if (row.networkDepth !== undefined) return row.networkDepth;
   return row.networkId === currentNetworkId ? Number.MAX_SAFE_INTEGER : -1;
+}
+
+function resolveWithDependencies(
+  scope: AdminScope,
+  rows: readonly PackageLifecycleRow[],
+  manifest: PackageManifest,
+  manifests: ReadonlyMap<string, PackageManifest>,
+  resolving: ReadonlySet<string>,
+): ResolvedPackageLifecycle {
+  const lifecycle = resolveNearestPackageLifecycle(scope, rows, manifest);
+  if (lifecycle.state !== 'enabled') return lifecycle;
+  if (resolving.has(manifest.key)) return { state: 'disabled', source: lifecycle.source };
+
+  const next = new Set(resolving).add(manifest.key);
+  for (const dependency of manifest.dependencies ?? []) {
+    const dependencyManifest = manifests.get(dependency.key);
+    if (!dependencyManifest || dependencyManifest.version !== dependency.version) {
+      return { state: 'disabled', source: lifecycle.source };
+    }
+    if (resolveWithDependencies(scope, rows, dependencyManifest, manifests, next).state !== 'enabled') {
+      return { state: 'disabled', source: lifecycle.source };
+    }
+  }
+  return lifecycle;
 }

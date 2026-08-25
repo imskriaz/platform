@@ -1,5 +1,4 @@
 import { FieldGroupsService, FieldRuntime } from './field/index.ts';
-import { ProfileFieldsService } from './profile/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
 import { loadCompiledPackageCatalog } from './package-marketplace/installed-loader.ts';
@@ -33,9 +32,11 @@ import {
   NotificationDeliveryService,
 } from './channels/index.ts';
 import { AuthenticationService } from './auth/service.ts';
-import { createMemberTypesRegistration } from './member-types/runtime.ts';
+import { createProfileRegistration } from '../modules/profile/runtime.ts';
 import { createMembershipsRegistration } from '../modules/memberships/runtime.ts';
 import { createMarketplaceClientService } from './package-marketplace/runtime.ts';
+import { CommentsService, PostgreSQLCommentRepository } from './comments/index.ts';
+import { DefaultFeaturedMediaService, PostgresFeaturedMediaRepository } from './featured-media/index.ts';
 
 export type PublicRuntime = Awaited<ReturnType<typeof createPublicRuntime>>;
 
@@ -56,9 +57,10 @@ async function createPublicRuntime() {
   const languages = new ActiveLanguagesService(catalog.languages(), undefined, undefined, hooks);
   const roleRegistry = new RoleCapabilityRegistry(catalog.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
-  const forms = createFormsRegistration(authorization, hooks);
-  const memberTypes = createMemberTypesRegistration(authorization);
-  const memberships = createMembershipsRegistration(authorization);
+  const manifests = catalog.manifests();
+  const forms = createFormsRegistration(authorization, hooks, manifests);
+  const profile = createProfileRegistration(authorization, field, manifests);
+  const memberships = createMembershipsRegistration(authorization, manifests, profile.eligibility);
   const marketplace = createMarketplaceClientService();
   const blocks = new DefaultBlockService(new PostgresBlockRepository(), catalog.blocks(), catalog, authorization, hooks);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
@@ -83,9 +85,24 @@ async function createPublicRuntime() {
     networks: new AccessibleNetworksService(undefined, undefined, hooks),
     fields: new FieldGroupsService(undefined, undefined, hooks),
     field,
-    profileFields: new ProfileFieldsService(undefined, undefined, hooks, field),
+    profileFields: profile.profileFields,
+    profileActivation: profile.activation,
     languages,
     posts: new PublicPostService(new PublishedPostRepository(), catalog, languages, hooks),
+    comments: new CommentsService(
+      new PostgreSQLCommentRepository(),
+      authorization,
+      catalog,
+      notificationDelivery,
+      {
+        filterPublicList: (value, tenant, postId, input) => hooks.applyFilters('core.comments.public.list', value, tenant, postId, input),
+        filterBeforeSubmit: (value, tenant, actor, postId) => hooks.applyFilters('core.comments.before_submit', value, tenant, actor, postId),
+        commentSubmitted: (tenant, actor, comment) => hooks.doAction('core.comments.submitted', tenant, actor, comment),
+        commentUpdated: (tenant, actor, comment) => hooks.doAction('core.comments.updated', tenant, actor, comment),
+        commentModerated: (tenant, actor, comment) => hooks.doAction('core.comments.moderated', tenant, actor, comment),
+        commentDeleted: (tenant, actor, commentId) => hooks.doAction('core.comments.deleted', tenant, actor, commentId),
+      },
+    ),
     notifications: new NotificationService(new NotificationRepository(), hooks),
     channelConfigurations: new ChannelConfigurationService(
       undefined,
@@ -97,7 +114,7 @@ async function createPublicRuntime() {
     notificationDelivery,
     authentication,
     forms: forms.service,
-    memberTypes: memberTypes.service,
+    memberTypes: profile.memberTypes,
     networkPlans: memberships.networkPlans,
     networkSubscriptions: memberships.networkSubscriptions,
     userMembershipPlans: memberships.userMembershipPlans,
@@ -113,6 +130,17 @@ async function createPublicRuntime() {
       hooks,
     ),
     adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization, hooks),
+    featuredMedia: new DefaultFeaturedMediaService(
+      new PostgresFeaturedMediaRepository(),
+      catalog,
+      authorization,
+      {
+        filterGet: (value, tenant, actor, postId) => hooks.applyFilters('core.featured_media.get', value, tenant, actor, postId),
+        filterBeforeSave: (value, tenant, actor, postId) => hooks.applyFilters('core.featured_media.before_save', value, tenant, actor, postId),
+        saved: (tenant, actor, media) => hooks.doAction('core.featured_media.saved', tenant, actor, media),
+        deleted: (tenant, actor, postId) => hooks.doAction('core.featured_media.deleted', tenant, actor, postId),
+      },
+    ),
     blocks,
     dashboard: new PlatformDashboardService(),
     databaseReport: new PlatformDatabaseReportService(),

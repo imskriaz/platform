@@ -243,6 +243,143 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /posts/{postId}/comments:
+    parameters:
+      - {$ref: '#/components/parameters/PostId'}
+    get:
+      operationId: listPostComments
+      parameters:
+        - name: parent_comment_id
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: after_id
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Approved direct replies for one parent in a bounded comment thread.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommentPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: submitPostComment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SubmitComment'}
+      responses:
+        '201':
+          description: Comment accepted with a safe pending-moderation default.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comment'}
+        '200':
+          description: Idempotent replay of the accepted comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /posts/{postId}/comments/updates:
+    get:
+      operationId: listPostCommentUpdates
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+        - name: updated_since
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+        - name: cursor
+          in: query
+          schema: {type: string, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Approved comments changed since the requested snapshot.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommentPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /comments/{commentId}:
+    patch:
+      operationId: editOwnComment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CommentId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EditComment'}
+      responses:
+        '200':
+          description: Comment edited by its author and returned to pending moderation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /comments/{commentId}/reaction:
+    put:
+      operationId: setCommentReaction
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CommentId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetCommentReaction'}
+      responses:
+        '200':
+          description: Updated viewer reaction and aggregate reaction counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /posts/{postId}/comment-subscription:
+    put:
+      operationId: setCommentSubscription
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/PostId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetCommentSubscription'}
+      responses:
+        '200':
+          description: Current subscription state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CommentSubscription'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /notifications:
     get:
       operationId: listNotifications
@@ -466,6 +603,148 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/comments:
+    get:
+      operationId: listAdminComments
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: post_id
+          in: query
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/CommentStatus'}
+        - {$ref: '#/components/parameters/Search'}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200':
+          description: Bounded comments visible to the current Site administrator.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminCommentPage'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/comments/{commentId}:
+    parameters:
+      - {$ref: '#/components/parameters/CommentId'}
+    get:
+      operationId: getAdminComment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Comment moderation detail including extension metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminComment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: editAdminComment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EditComment'}
+      responses:
+        '200':
+          description: Administratively edited comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminComment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminComment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '204': {description: Trashed comment permanently deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/comments/{commentId}/moderation:
+    put:
+      operationId: moderateAdminComment
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CommentId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModerateComment'}
+      responses:
+        '200':
+          description: Moderated comment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminComment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/comments/{commentId}/meta:
+    put:
+      operationId: setAdminCommentMeta
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CommentId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommentMeta'}
+      responses:
+        '200':
+          description: Comment extension metadata after replacement.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminComment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/comments/{commentId}/meta/{metaKey}:
+    delete:
+      operationId: deleteAdminCommentMeta
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/CommentId'}
+        - name: metaKey
+          in: path
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$'}
+      responses:
+        '200':
+          description: Comment detail after metadata deletion.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminComment'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/posts:
     get:
       operationId: listAdminPosts
@@ -483,7 +762,7 @@ paths:
           schema: {type: string, maxLength: 100}
         - name: limit
           in: query
-          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
         - {$ref: '#/components/parameters/Offset'}
       responses:
         '200':
@@ -634,6 +913,55 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/BlockTree'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/posts/{postId}/featured-media:
+    parameters:
+      - {$ref: '#/components/parameters/PostId'}
+    get:
+      operationId: getAdminPostFeaturedMedia
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Featured media configured for this post, or null when it has none.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/FeaturedMedia'}
+                  - {type: 'null'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: replaceAdminPostFeaturedMedia
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceFeaturedMedia'}
+      responses:
+        '200':
+          description: Replaced featured image, video, gallery, or slideshow.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FeaturedMedia'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAdminPostFeaturedMedia
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      responses:
+        '204': {description: Featured media removed.}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -1161,7 +1489,7 @@ paths:
       description: Lists bounded Media Library items for the Site resolved from the request URL.
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - {name: kind, in: query, schema: {type: string, enum: [all, image, file], default: all}}
+        - {name: kind, in: query, schema: {type: string, enum: [all, image, video, file], default: all}}
         - {name: status, in: query, schema: {$ref: '#/components/schemas/AssetStatus'}}
         - {name: search, in: query, schema: {type: string, maxLength: 120}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
@@ -2258,6 +2586,21 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: {type: string, pattern: '^(?:"[A-Za-z0-9_-]{43}"|[A-Za-z0-9_-]{43})$'}
     MembershipId:
       name: membershipId
       in: path
@@ -3404,14 +3747,18 @@ components:
         page: {$ref: '#/components/schemas/PageInfo'}
     Post:
       type: object
-      required: [id, network_id, site_id, author_user_id, post_type, locale, permalink_path, translation_group_id, translations, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, created_at, updated_at, revision]
+      required: [id, network_id, site_id, parent_post_id, menu_order, author_user_id, author_display_name, comment_count, post_type, locale, permalink_path, translation_group_id, translations, title, slug, body_markdown, category_term_ids, category_terms, tag_term_ids, tag_terms, distribution_site_ids, status, visibility, created_at, updated_at, revision]
       properties:
         id: {type: string}
         origin_post_id: {type: string, pattern: '^[1-9][0-9]*$'}
         inherited: {type: boolean, description: True when this effective post is owned by an ancestor Network and editing creates a current-Network override.}
         network_id: {type: string}
         site_id: {type: string}
+        parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        menu_order: {type: integer, minimum: 0, maximum: 1000000}
         author_user_id: {type: string}
+        author_display_name: {type: string, maxLength: 160}
+        comment_count: {type: integer, format: int64, minimum: 0}
         post_type: {$ref: '#/components/schemas/PostTypeKey'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         permalink_path: {type: string, maxLength: 500, pattern: '^/[^ #]*$'}
@@ -3425,7 +3772,15 @@ components:
         excerpt: {type: string, maxLength: 1000}
         body_markdown: {type: string, maxLength: 32768}
         category_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        category_terms:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/TermReference'}
         tag_term_ids: {$ref: '#/components/schemas/TermIDs'}
+        tag_terms:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/TermReference'}
         distribution_site_ids: {$ref: '#/components/schemas/DistributionSiteIDs'}
         status: {type: string}
         visibility: {$ref: '#/components/schemas/PostVisibility'}
@@ -3585,6 +3940,14 @@ components:
           maxItems: 100
           uniqueItems: true
           items: {type: string, pattern: '^[1-9][0-9]*$'}
+    TermReference:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1, maxLength: 160}
+        slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
     ReplacePostTermAssignment:
       type: object
       additionalProperties: false
@@ -3680,13 +4043,251 @@ components:
       required: [updated_count]
       properties:
         updated_count: {type: integer, minimum: 0}
+    FeaturedMediaPresentationMode:
+      type: string
+      enum: [single, gallery, slideshow]
+    FeaturedMediaAsset:
+      type: object
+      additionalProperties: false
+      required: [id, mime_type, kind, alt_text, content_url]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        mime_type: {type: string, enum: [image/jpeg, image/png, image/gif, image/webp, video/mp4, video/webm]}
+        kind: {type: string, enum: [image, video]}
+        alt_text: {type: string, maxLength: 500}
+        content_url: {type: string, pattern: '^/api/v1/assets/[1-9][0-9]*/content$'}
+    FeaturedMediaFocalPoint:
+      type: object
+      additionalProperties: false
+      required: [x, y]
+      properties:
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+    FeaturedMediaItem:
+      type: object
+      additionalProperties: false
+      required: [asset, poster, sort_order, caption, focal_point]
+      properties:
+        asset: {$ref: '#/components/schemas/FeaturedMediaAsset'}
+        poster:
+          oneOf:
+            - {$ref: '#/components/schemas/FeaturedMediaAsset'}
+            - {type: 'null'}
+        sort_order: {type: integer, minimum: 0, maximum: 49}
+        caption: {type: string, maxLength: 1000}
+        focal_point:
+          oneOf:
+            - {$ref: '#/components/schemas/FeaturedMediaFocalPoint'}
+            - {type: 'null'}
+    FeaturedMedia:
+      type: object
+      additionalProperties: false
+      required: [post_id, presentation_mode, items, revision, created_at, updated_at]
+      properties:
+        post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        presentation_mode: {$ref: '#/components/schemas/FeaturedMediaPresentationMode'}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/FeaturedMediaItem'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    FeaturedMediaItemInput:
+      type: object
+      additionalProperties: false
+      required: [asset_id, poster_asset_id, caption, focal_point]
+      properties:
+        asset_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        poster_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        caption: {type: string, maxLength: 1000}
+        focal_point:
+          oneOf:
+            - {$ref: '#/components/schemas/FeaturedMediaFocalPoint'}
+            - {type: 'null'}
+    ReplaceFeaturedMedia:
+      type: object
+      additionalProperties: false
+      required: [revision, presentation_mode, items]
+      properties:
+        revision: {type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{43}$'}
+        presentation_mode: {$ref: '#/components/schemas/FeaturedMediaPresentationMode'}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/FeaturedMediaItemInput'}
+    CommentStatus:
+      type: string
+      enum: [pending, approved, spam, trash]
+    CommentReaction:
+      type: string
+      enum: [upvote, downvote, like, love, celebrate, insightful]
+    Comment:
+      type: object
+      required: [id, post_id, post_type, parent_comment_id, author_user_id, author_display_name, attachment_asset_id, attachment_content_url, body_markdown, status, reaction_counts, viewer_reaction, reply_count, created_at, updated_at, edited_at, revision]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        post_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        post_type: {$ref: '#/components/schemas/PostTypeKey'}
+        parent_comment_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        author_user_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        author_display_name: {type: string, minLength: 1, maxLength: 160}
+        attachment_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        attachment_content_url: {type: [string, 'null'], maxLength: 500}
+        body_markdown: {type: string, minLength: 1, maxLength: 32768}
+        status: {$ref: '#/components/schemas/CommentStatus'}
+        reaction_counts:
+          type: object
+          additionalProperties: {type: integer, minimum: 0}
+        viewer_reaction:
+          oneOf:
+            - {$ref: '#/components/schemas/CommentReaction'}
+            - {type: 'null'}
+        reply_count: {type: integer, format: int64, minimum: 0}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        edited_at: {type: [string, 'null'], format: date-time}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AdminComment:
+      unevaluatedProperties: false
+      allOf:
+        - {$ref: '#/components/schemas/Comment'}
+        - type: object
+          required: [status_before_trash, moderated_by_user_id, moderated_at, edited_by_user_id, meta]
+          properties:
+            status_before_trash:
+              oneOf:
+                - {type: string, enum: [pending, approved, spam]}
+                - {type: 'null'}
+            moderated_by_user_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+            moderated_at: {type: [string, 'null'], format: date-time}
+            edited_by_user_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+            meta:
+              type: array
+              maxItems: 100
+              items: {$ref: '#/components/schemas/CommentMeta'}
+    CommentPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/Comment'} }
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, total]
+          properties:
+            limit: {type: integer, minimum: 1, maximum: 100}
+            total: {type: integer, format: int64, minimum: 0}
+            next_cursor: {type: string, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$'}
+    AdminCommentPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AdminComment'} }
+        page: {$ref: '#/components/schemas/PageInfo'}
+    SubmitComment:
+      type: object
+      additionalProperties: false
+      required: [parent_comment_id, attachment_asset_id, body_markdown, idempotency_key]
+      properties:
+        parent_comment_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        attachment_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        body_markdown: {type: string, minLength: 1, maxLength: 32768}
+        idempotency_key: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'}
+    EditComment:
+      type: object
+      additionalProperties: false
+      required: [attachment_asset_id, body_markdown, revision]
+      properties:
+        attachment_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        body_markdown: {type: string, minLength: 1, maxLength: 32768}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    ModerateComment:
+      type: object
+      additionalProperties: false
+      required: [status, revision]
+      properties:
+        status: {$ref: '#/components/schemas/CommentStatus'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    SetCommentReaction:
+      type: object
+      additionalProperties: false
+      required: [reaction]
+      properties:
+        reaction:
+          oneOf:
+            - {$ref: '#/components/schemas/CommentReaction'}
+            - {type: 'null'}
+    SetCommentSubscription:
+      type: object
+      additionalProperties: false
+      required: [comment_id, subscribed]
+      properties:
+        comment_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        subscribed: {type: boolean}
+    CommentSubscription:
+      type: object
+      additionalProperties: false
+      required: [subscribed]
+      properties:
+        subscribed: {type: boolean}
+    CommentMeta:
+      type: object
+      additionalProperties: false
+      required: [key, value]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 120, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$'}
+        value:
+          oneOf:
+            - {$ref: '#/components/schemas/CommentMetaText'}
+            - {$ref: '#/components/schemas/CommentMetaInteger'}
+            - {$ref: '#/components/schemas/CommentMetaDecimal'}
+            - {$ref: '#/components/schemas/CommentMetaBoolean'}
+            - {$ref: '#/components/schemas/CommentMetaTimestamp'}
+            - {$ref: '#/components/schemas/CommentMetaJson'}
+    CommentMetaText:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties: {kind: {type: string, const: text}, value: {type: string, maxLength: 16384}}
+    CommentMetaInteger:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties: {kind: {type: string, const: integer}, value: {type: integer}}
+    CommentMetaDecimal:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties: {kind: {type: string, const: decimal}, value: {type: string, pattern: '^-?(?:0|[1-9][0-9]{0,37})(?:\.[0-9]{1,18})?$'}}
+    CommentMetaBoolean:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties: {kind: {type: string, const: boolean}, value: {type: boolean}}
+    CommentMetaTimestamp:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties: {kind: {type: string, const: timestamp}, value: {type: string, format: date-time}}
+    CommentMetaJson:
+      type: object
+      additionalProperties: false
+      required: [kind, value]
+      properties: {kind: {type: string, const: json}, value: {}}
     CreatePost:
       type: object
       additionalProperties: false
-      required: [post_type, locale, translation_post_id, visibility, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids]
+      required: [post_type, locale, parent_post_id, menu_order, translation_post_id, visibility, title, slug, body_markdown, category_term_ids, tag_term_ids, distribution_site_ids]
       properties:
         post_type: {$ref: '#/components/schemas/PostTypeKey'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        menu_order: {type: integer, minimum: 0, maximum: 1000000}
         translation_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         visibility: {$ref: '#/components/schemas/PostVisibility'}
         title: {type: string, maxLength: 300}
@@ -3699,10 +4300,12 @@ components:
     UpdatePost:
       type: object
       additionalProperties: false
-      required: [revision, locale, translation_post_id, title, slug, body_markdown, expected_category_term_ids, expected_tag_term_ids, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, published_at]
+      required: [revision, locale, parent_post_id, menu_order, translation_post_id, title, slug, body_markdown, expected_category_term_ids, expected_tag_term_ids, category_term_ids, tag_term_ids, distribution_site_ids, status, visibility, published_at]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        menu_order: {type: integer, minimum: 0, maximum: 1000000}
         translation_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         title: {type: string, maxLength: 300}
         slug: {type: string, maxLength: 180}
@@ -3822,7 +4425,7 @@ components:
     PostEditorOptions:
       type: object
       additionalProperties: false
-      required: [network_id, network_name, primary_locale, languages, distribution_sites, translation_candidates]
+      required: [network_id, network_name, primary_locale, languages, distribution_sites, translation_candidates, parent_candidates]
       properties:
         network_id: {type: string, pattern: '^[1-9][0-9]*$'}
         network_name: {type: string, minLength: 1, maxLength: 160}
@@ -3839,6 +4442,18 @@ components:
           type: array
           maxItems: 50
           items: {$ref: '#/components/schemas/PostTranslationCandidate'}
+        parent_candidates:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/PostParentReference'}
+    PostParentReference:
+      type: object
+      additionalProperties: false
+      required: [id, title, parent_post_id]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        title: {type: string, maxLength: 300}
+        parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
     PackageKey:
       type: string
       minLength: 1
@@ -3994,7 +4609,7 @@ components:
       description: Platform and Network authority roles are intentionally absent from the management contract.
     AssetKind:
       type: string
-      enum: [image, file]
+      enum: [image, video, file]
     AssetStatus:
       type: string
       enum: [active, deleted]
@@ -4008,7 +4623,7 @@ components:
         file_name: {type: string, minLength: 1, maxLength: 255}
         mime_type: {type: string, minLength: 1, maxLength: 160}
         kind: {$ref: '#/components/schemas/AssetKind'}
-        size_bytes: {type: integer, format: int64, minimum: 1, maximum: 10485760}
+        size_bytes: {type: integer, format: int64, minimum: 1, maximum: 33554432}
         alt_text: {type: string, maxLength: 500}
         status: {$ref: '#/components/schemas/AssetStatus'}
         content_url: {type: string, pattern: '^/api/v1/assets/[1-9][0-9]*/content$'}

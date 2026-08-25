@@ -53,7 +53,17 @@ import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbid
 import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError } from '../core/admin-platform/database-report.ts';
 import { NetworkHierarchyConflictError, NetworkManagementForbiddenError, NetworkManagementInputError, NetworkManagementNotFoundError, NetworkManagementRevisionConflictError, NetworkReparentBlockedError } from '../core/admin-platform/network-management.ts';
 import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
-import { InvalidProfileFieldInputError, ProfileFieldDefinitionConflictError, ProfileFieldForbiddenError, ProfileFieldRevisionConflictError } from '../core/profile/service.ts';
+import {
+  InvalidMemberTypeInputError,
+  InvalidProfileFieldInputError,
+  MemberTypeConflictError,
+  MemberTypeForbiddenError,
+  MemberTypeNotFoundError,
+  ProfileFieldDefinitionConflictError,
+  ProfileFieldForbiddenError,
+  ProfileFieldRevisionConflictError,
+  ProfileInactiveError,
+} from '../modules/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@alumnicommons/field';
 import { FormNotFoundError, FormRevisionConflictError, FormSlugConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
@@ -65,12 +75,6 @@ import {
   type CoreNotificationTransport,
 } from '../core/channels/index.ts';
 import {
-  InvalidMemberTypeInputError,
-  MemberTypeConflictError,
-  MemberTypeForbiddenError,
-  MemberTypeNotFoundError,
-} from '../core/member-types/index.ts';
-import {
   InvalidMembershipInputError,
   MembershipConflictError,
   MembershipForbiddenError,
@@ -78,6 +82,27 @@ import {
   MembershipNotFoundError,
   MembershipsInactiveError,
 } from '../modules/memberships/index.ts';
+import {
+  CommentConflictError,
+  CommentForbiddenError,
+  CommentInUseError,
+  CommentNotFoundError,
+  InvalidCommentInputError,
+  adminCommentListInput,
+  commentMeta,
+  editCommentInput,
+  metaKey,
+  moderateCommentInput,
+} from '../core/comments/index.ts';
+import {
+  FeaturedMediaAssetError,
+  FeaturedMediaForbiddenError,
+  FeaturedMediaNotFoundError,
+  FeaturedMediaRevisionConflictError,
+  FeaturedMediaUnsupportedError,
+  InvalidFeaturedMediaInputError,
+  type ReplaceFeaturedMediaInput,
+} from '../core/featured-media/index.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
@@ -92,6 +117,8 @@ type AdminOperation =
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
   | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
   | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
+  | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
+  | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
@@ -189,9 +216,11 @@ export async function routeAdminOperation(
         )));
       case 'getPlatformProfileFields':
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'platform' });
         return jsonResponse(await runtime.profileFields.getPlatform(tenant, networkActor(principal)));
       case 'updatePlatformProfileFields':
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'platform' });
         return jsonResponse(await runtime.profileFields.updatePlatform(
           tenant,
           networkActor(principal),
@@ -199,11 +228,13 @@ export async function routeAdminOperation(
         ));
       case 'getNetworkProfileFields':
         assertNoQuery(request);
-        await requireCapability(runtime, actor, tenant, 'network', 'view', principal);
+        await runtime.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+        await requireCapability(runtime, actor, tenant, 'network', 'view', principal, 'profile.fields');
         return jsonResponse(await runtime.profileFields.getNetwork(tenant, networkActor(principal)));
       case 'updateNetworkProfileFields':
         assertNoQuery(request);
-        await requireCapability(runtime, actor, tenant, 'network', 'manage', principal);
+        await runtime.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+        await requireCapability(runtime, actor, tenant, 'network', 'manage', principal, 'profile.fields');
         return jsonResponse(await runtime.profileFields.updateNetwork(
           tenant,
           networkActor(principal),
@@ -211,18 +242,21 @@ export async function routeAdminOperation(
         ));
       case 'listPlatformMemberTypes':
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'platform' });
         return jsonResponse(await runtime.memberTypes.list(
           { scope_type: 'platform' },
           membershipActor(principal, tenant),
         ));
       case 'updatePlatformMemberType':
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'platform' });
         return jsonResponse(await runtime.memberTypes.save(
           { scope_type: 'platform' },
           membershipActor(principal, tenant),
           await readBody<SaveMemberTypeInput>(request, memberTypeInputKeys),
         ));
       case 'deletePlatformMemberType':
+        await runtime.profileActivation.assertActive({ scopeType: 'platform' });
         await runtime.memberTypes.delete(
           { scope_type: 'platform' }, membershipActor(principal, tenant),
           pathParameters.memberTypeKey ?? '', requiredRevision(request),
@@ -230,18 +264,21 @@ export async function routeAdminOperation(
         return new Response(null, { status: 204 });
       case 'listNetworkMemberTypes':
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
         return jsonResponse(await runtime.memberTypes.listEffective(
           tenant.network_id,
           membershipActor(principal, tenant),
         ));
       case 'updateNetworkMemberType':
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
         return jsonResponse(await runtime.memberTypes.save(
           { scope_type: 'network', network_id: tenant.network_id },
           membershipActor(principal, tenant),
           await readBody<SaveMemberTypeInput>(request, memberTypeInputKeys),
         ));
       case 'deleteNetworkMemberType':
+        await runtime.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
         await runtime.memberTypes.delete(
           { scope_type: 'network', network_id: tenant.network_id }, membershipActor(principal, tenant),
           pathParameters.memberTypeKey ?? '', requiredRevision(request),
@@ -249,6 +286,7 @@ export async function routeAdminOperation(
         return new Response(null, { status: 204 });
       case 'assignNetworkUserMemberType': {
         assertNoQuery(request);
+        await runtime.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
         const input = await readBody<AssignMemberTypeInput>(request, ['member_type_key']);
         await runtime.memberTypes.assign(
           tenant.network_id,
@@ -391,10 +429,77 @@ export async function routeAdminOperation(
           pathParameters.formId ?? '',
           formsPageQuery(request),
         ));
+      case 'listAdminComments':
+        return jsonResponse(await runtime.comments.adminList(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          adminCommentQuery(request),
+        ));
+      case 'getAdminComment':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.comments.adminGet(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          pathParameters.commentId ?? '',
+        ));
+      case 'editAdminComment': {
+        assertNoQuery(request);
+        const input = await readBody(request, ['attachment_asset_id', 'body_markdown', 'revision']);
+        return jsonResponse(await runtime.comments.adminEdit(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          pathParameters.commentId ?? '',
+          editCommentInput(input),
+        ));
+      }
+      case 'moderateAdminComment': {
+        assertNoQuery(request);
+        const input = await readBody(request, ['status', 'revision']);
+        return jsonResponse(await runtime.comments.adminModerate(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          pathParameters.commentId ?? '',
+          moderateCommentInput(input),
+        ));
+      }
+      case 'deleteAdminComment':
+        assertNoQuery(request);
+        await runtime.comments.adminDelete(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          pathParameters.commentId ?? '',
+          requiredEntityTag(request),
+        );
+        return new Response(null, { status: 204 });
+      case 'setAdminCommentMeta': {
+        assertNoQuery(request);
+        const input = await readBody(request, ['key', 'value']);
+        return jsonResponse(await runtime.comments.setMeta(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          pathParameters.commentId ?? '',
+          commentMeta(input),
+        ));
+      }
+      case 'deleteAdminCommentMeta':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.comments.deleteMeta(
+          tenant,
+          commentActor(tenant, principal),
+          actor,
+          pathParameters.commentId ?? '',
+          metaKey(pathParameters.metaKey),
+        ));
       case 'listAdminPosts':
         return jsonResponse(await runtime.adminPosts.list(tenant, actor, adminPostQuery(request)));
       case 'createAdminPost':
-        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['post_type', 'locale', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'])), 201);
+        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['post_type', 'locale', 'parent_post_id', 'menu_order', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'])), 201);
       case 'getAdminPostEditorOptions':
         return jsonResponse(await runtime.adminPosts.editorOptions(tenant, actor, editorOptionsQuery(request)));
       case 'listAdminPostTypes':
@@ -416,8 +521,32 @@ export async function routeAdminOperation(
           pathParameters.postId ?? '',
           await readBody<ReplaceBlocks>(request, ['revision', 'blocks'], 500_000),
         ));
+      case 'getAdminPostFeaturedMedia':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.featuredMedia.get(tenant, actor, pathParameters.postId ?? ''));
+      case 'replaceAdminPostFeaturedMedia':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.featuredMedia.replace(
+          tenant,
+          actor,
+          pathParameters.postId ?? '',
+          await readBody<ReplaceFeaturedMediaInput>(
+            request,
+            ['revision', 'presentation_mode', 'items'],
+            100_000,
+          ),
+        ));
+      case 'deleteAdminPostFeaturedMedia':
+        assertNoQuery(request);
+        await runtime.featuredMedia.delete(
+          tenant,
+          actor,
+          pathParameters.postId ?? '',
+          requiredEntityTag(request),
+        );
+        return new Response(null, { status: 204 });
       case 'updateAdminPost':
-        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
+        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
       case 'deleteAdminPost':
         await runtime.adminPosts.delete(tenant, actor, pathParameters.postId ?? '', requiredRevision(request));
         return new Response(null, { status: 204 });
@@ -606,9 +735,15 @@ export async function routeAdminOperation(
     }
   } catch (error) {
     if (error instanceof AuthenticationRequiredError) return apiError(401, 'authentication_required', 'Sign in to continue.');
-    if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError) {
+    if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
+    if (error instanceof CommentNotFoundError) return apiError(404, 'comment_not_found', 'The requested comment was not found.');
+    if (error instanceof CommentForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this comment action.');
+    if (error instanceof CommentConflictError || error instanceof CommentInUseError) return apiError(409, 'comment_conflict', 'This comment changed. Refresh and try again.');
+    if (error instanceof FeaturedMediaNotFoundError || error instanceof FeaturedMediaUnsupportedError) return apiError(404, 'featured_media_not_found', 'Featured media is not available for this content.');
+    if (error instanceof FeaturedMediaForbiddenError) return apiError(403, 'capability_required', 'You do not have access to featured media.');
+    if (error instanceof FeaturedMediaRevisionConflictError) return apiError(409, 'featured_media_changed', 'Featured media changed. Refresh and try again.');
     if (error instanceof NetworkSettingsRevisionConflictError) return apiError(409, 'revision_conflict', 'The Network settings changed. Load the latest settings and try again.');
     if (error instanceof AdminContentNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminContentConflictError || error instanceof AdminContentInUseError) return apiError(409, 'conflict', 'The requested change could not be applied.');
@@ -635,6 +770,7 @@ export async function routeAdminOperation(
     if (error instanceof PlatformUsersInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
     if (error instanceof PlatformUserNotFoundError) return apiError(404, 'not_found', 'The requested user was not found.');
     if (error instanceof PlatformUsersConflictError) return apiError(409, 'conflict', 'The requested change could not be applied.');
+    if (error instanceof ProfileInactiveError) return apiError(404, 'not_found', 'Profiles are not active for this Network.');
     if (error instanceof InvalidProfileFieldInputError) return apiError(400, 'invalid_request', 'Check the field settings and try again.');
     if (error instanceof ProfileFieldForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof ProfileFieldRevisionConflictError) return apiError(409, 'revision_conflict', 'The field settings changed. Refresh and try again.');
@@ -706,7 +842,7 @@ async function requireCapability(
   scopeType: 'site' | 'network',
   action: 'view' | 'manage',
   principal: AuthUser,
-  capabilityKey: 'core.settings' | 'core.assets' | 'core.directory' = 'core.settings',
+  capabilityKey: 'core.settings' | 'core.assets' | 'core.directory' | 'profile.fields' = 'core.settings',
 ): Promise<void> {
   const scope = scopeType === 'site' ? siteScope(tenant) : { scopeType: 'network' as const, networkId: tenant.network_id };
   const allowed = await runtime.authorization.allowed(actor, scope, capabilityKey, action, principalTransactionContext(tenant, principal));
@@ -747,6 +883,10 @@ function actorFor(principal: AuthUser, tenant: TenantContext) {
   };
 }
 
+function commentActor(tenant: TenantContext, principal: AuthUser) {
+  return { userId: principal.id, transactionContext: principalTransactionContext(tenant, principal) };
+}
+
 function siteScope(tenant: TenantContext) {
   return { scopeType: 'site' as const, networkId: tenant.network_id, siteId: tenant.site_id };
 }
@@ -771,9 +911,20 @@ function adminPostQuery(request: Request) {
     post_type: postType,
     ...(status ? { status: status as 'draft' | 'published' | 'archived' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
-    limit: integerQuery(query, 'limit', 50, 1, 50),
+    limit: integerQuery(query, 'limit', 50, 1, 200),
     offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
+}
+
+function adminCommentQuery(request: Request) {
+  const query = readKnownQuery(request, ['post_id', 'status', 'search', 'limit', 'offset']);
+  return adminCommentListInput({
+    post_id: query.get('post_id'),
+    status: query.get('status'),
+    search: query.get('search'),
+    limit: integerQuery(query, 'limit', 20, 1, 100),
+    offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
+  });
 }
 
 function editorOptionsQuery(request: Request) {
@@ -987,6 +1138,13 @@ function requiredRevision(request: Request): string {
   const value = query.get('revision');
   if (!value || !/^[A-Za-z0-9_-]{43}$/u.test(value)) throw new InvalidQueryError('revision is required.');
   return value;
+}
+
+function requiredEntityTag(request: Request): string {
+  const raw = request.headers.get('if-match')?.trim() ?? '';
+  const revision = raw.startsWith('"') && raw.endsWith('"') ? raw.slice(1, -1) : raw;
+  if (!/^[A-Za-z0-9_-]{43}$/u.test(revision)) throw new InvalidRequestError('If-Match is required.');
+  return revision;
 }
 
 function requiredTaxonomy(request: Request): 'category' | 'tag' {

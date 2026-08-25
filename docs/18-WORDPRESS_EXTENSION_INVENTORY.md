@@ -78,8 +78,10 @@ These are the first stable names exposed by Core. Each name must have a typed va
 | `core.networks.list` | filter | Network page and tenant/actor/input |
 | `core.languages.list` | filter | Active language list and tenant |
 | `core.field.list` | filter | Field-group page and tenant/input |
-| `core.profile.platform.get` | filter | Platform Profile schema and tenant/actor |
-| `core.profile.network.get` | filter | Network Profile schema and tenant/actor |
+| `profile.fields.platform.get` | filter | Platform Profile schema and tenant/actor |
+| `profile.fields.network.get` | filter | Network Profile schema and tenant/actor |
+| `profile.fields.platform.updated` | action | Updated Platform Profile schema and tenant/actor |
+| `profile.fields.network.updated` | action | Updated Network Profile schema and tenant/actor |
 | `core.settings.site.get` | filter | Site settings and resolved tenant |
 | `core.settings.network.get` | filter | Network settings and resolved tenant |
 | `core.packages.list` | filter | Package page, request context, scope, and query |
@@ -160,16 +162,16 @@ Block renderer visibility conditions use the same `matchesConditionGroup` operat
 
 | Function | Input | Output |
 |---|---|---|
-| `register_sidebar` | sidebar definition with `id`, label, and bounded widget area settings | `void` |
-| `unregister_sidebar` | `(sidebar_id)` | `void` |
-| `is_active_sidebar` | `(sidebar_id, context)` | `boolean` |
-| `dynamic_sidebar` | `(sidebar_id, context)` | `Promise<ReactNode>` |
-| `wp_register_sidebar_widget` | widget key, label, render callback, options | `void` |
+| Theme `widgetAreas` | bounded location definitions with `id` and label | compiled declaration |
+| Core Widget manager | durable ordered placement for an active Theme area | target |
+| `is_active_sidebar` | `(sidebar_id, context)` | target |
+| `dynamic_sidebar` | `(sidebar_id, context)` | implemented by `ThemeWidgetArea` for compiled contributions |
+| `wp_register_sidebar_widget` | namespaced widget key, Theme area ID, render callback, priority | implemented during package registration |
 | `wp_unregister_sidebar_widget` | `(widget_id)` | `void` |
 | `wp_register_widget_control` | widget key and settings callback | `void` |
 | `wp_unregister_widget_control` | `(widget_id)` | `void` |
 
-Themes declare the available regions. Modules and Themes register widgets for those regions. A widget is never rendered outside an active package, an allowed scope, or the current authorization context.
+Themes declare the available regions. Modules register widgets for those regions. The current compiled registry validates namespace, bounds, ordering, and render isolation. Lifecycle- and authorization-filtered public contribution projection plus durable administrator placement remain required before third-party frontend widget delivery is enabled.
 
 ### Shortcode functions
 

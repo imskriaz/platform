@@ -41,6 +41,7 @@ export type PlatformAdminDestination =
   | 'settings';
 
 export type AdminDestination = SiteAdminDestination | NetworkAdminDestination | PlatformAdminDestination | (string & {});
+export type AdminFeaturePackage = 'profile' | 'memberships';
 
 export type AdminNavigationItem = {
   destination: AdminDestination;
@@ -87,9 +88,26 @@ export function createSiteAdminNavigation(
   );
 }
 
-export function createNetworkAdminNavigation(membershipsEnabled = false): AdminNavigationItem[] {
-  return networkAdminCoreNavigation.filter((item) => membershipsEnabled
-    || (item.destination !== 'membership-plans' && item.destination !== 'memberships'));
+export function createNetworkAdminNavigation(
+  profileEnabled = false,
+  membershipsEnabled = false,
+): AdminNavigationItem[] {
+  return networkAdminCoreNavigation.filter((item) => (
+    (profileEnabled || adminDestinationPackage(item.destination) !== 'profile')
+    && (membershipsEnabled || adminDestinationPackage(item.destination) !== 'memberships')
+  ));
+}
+
+export function createPlatformAdminNavigation(profileEnabled = false): AdminNavigationItem[] {
+  return platformAdminCoreNavigation.filter((item) => (
+    profileEnabled || adminDestinationPackage(item.destination) !== 'profile'
+  ));
+}
+
+export function adminDestinationPackage(destination: AdminDestination): AdminFeaturePackage | undefined {
+  if (destination === 'member-types' || destination === 'profile-fields') return 'profile';
+  if (destination === 'membership-plans' || destination === 'memberships') return 'memberships';
+  return undefined;
 }
 
 export function groupAdminNavigation(navigation: ReadonlyArray<AdminNavigationItem>): AdminNavigationGroup[] {
@@ -194,11 +212,11 @@ const networkAdminCoreNavigation: AdminNavigationItem[] = [
     icon: 'users',
     section: 'People',
   },
-  { destination: 'member-types', label: 'Member Types', href: '/admin/network/member-types', icon: 'member-types', section: 'People' },
-  { destination: 'profile-fields', label: 'Profile fields', href: '/admin/network/profile-fields', icon: 'users', section: 'People' },
-  { destination: 'membership-plans', label: 'Membership plans', href: '/admin/network/membership-plans', icon: 'memberships', section: 'People' },
-  { destination: 'memberships', label: 'Memberships', href: '/admin/network/memberships', icon: 'memberships', section: 'People' },
   { destination: 'roles', label: 'Roles', href: '/admin/network/roles', icon: 'roles', section: 'People' },
+  { destination: 'member-types', label: 'Types', href: '/admin/network/member-types', icon: 'member-types', section: 'Profiles' },
+  { destination: 'profile-fields', label: 'Fields', href: '/admin/network/profile-fields', icon: 'users', section: 'Profiles' },
+  { destination: 'membership-plans', label: 'Plans', href: '/admin/network/membership-plans', icon: 'memberships', section: 'Membership' },
+  { destination: 'memberships', label: 'Memberships', href: '/admin/network/memberships', icon: 'memberships', section: 'Membership' },
   {
     destination: 'settings',
     label: 'Settings',
@@ -209,9 +227,9 @@ const networkAdminCoreNavigation: AdminNavigationItem[] = [
   },
 ];
 
-export const networkAdminNavigation: AdminNavigationItem[] = createNetworkAdminNavigation(true);
+export const networkAdminNavigation: AdminNavigationItem[] = createNetworkAdminNavigation(true, true);
 
-export const platformAdminNavigation: AdminNavigationItem[] = [
+const platformAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/platform', icon: 'dashboard' },
   {
     destination: 'networks',
@@ -230,9 +248,9 @@ export const platformAdminNavigation: AdminNavigationItem[] = [
     icon: 'users',
     section: 'People',
   },
-  { destination: 'member-types', label: 'Member Types', href: '/admin/platform/member-types', icon: 'member-types', section: 'People' },
-  { destination: 'profile-fields', label: 'Profile fields', href: '/admin/platform/profile-fields', icon: 'users', section: 'People' },
   { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles', section: 'People' },
+  { destination: 'member-types', label: 'Types', href: '/admin/platform/member-types', icon: 'member-types', section: 'Profiles' },
+  { destination: 'profile-fields', label: 'Fields', href: '/admin/platform/profile-fields', icon: 'users', section: 'Profiles' },
   { destination: 'network-subscriptions', label: 'Network subscriptions', href: '/admin/platform/network-subscriptions', icon: 'memberships', section: 'Operations' },
   { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Operations' },
   {
@@ -244,6 +262,8 @@ export const platformAdminNavigation: AdminNavigationItem[] = [
     submenu: [{ label: 'Notification delivery', href: '/admin/platform/settings/notifications' }],
   },
 ];
+
+export const platformAdminNavigation: AdminNavigationItem[] = createPlatformAdminNavigation(true);
 
 export function adminPath(area: AdminArea, destination: AdminDestination): string {
   if (area === 'site') return destination === 'dashboard' ? '/admin' : `/admin/${destination}`;

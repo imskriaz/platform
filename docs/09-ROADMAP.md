@@ -16,20 +16,20 @@ status: target
 ## 2. Generic package-lifecycle foundation — completed
 
 - Define and boot-validate the immutable compiled package catalog and minimal registration contract.
-- Keep scoped lifecycle state only in `packages`, with inherited state, manifest-permitted scopes, forced Network enablement for modules, and no new table.
+- Keep scoped lifecycle state only in `packages`, with inherited state, manifest-permitted lower-scope overrides, and no new table.
 - Establish `/admin` as current-Site administration, `/admin/network` as current-Network administration for Sites, Packages, Users, Roles, and Settings, and `/admin/platform` as the only administration surface that owns Networks and Database.
-- Expose Site activation only for Site-capable modules and Network activation only for Network-capable modules; a Network-enabled module must be active on every Site without a Site override.
+- Resolve package activation from the nearest explicit permitted scope: Site, current or ancestor Network, then Platform. A lower scope may override inherited state only when its manifest permits that scope.
 - Add dependency-safe, revisioned, retry-safe activation management and indexed request-time route gating.
 - Publish the shared web/mobile OpenAPI operations and implement WordPress-quality Site, Network, and Platform package-lifecycle controls at their canonical `/packages` destinations.
 - Verify authorization, tenant isolation, concurrency, rollback, unavailable-code handling, query plans, builds, browser behavior, and the constrained runtime envelope.
 
-This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Profile field-definition administration is a separate core stage; member Profile editing remains a later stage. Forms now has a registered module path, described below.
+This foundation passed its API, database, query-plan, build, browser, and constrained-runtime completion gate on 2026-08-11. Reusable Fields remain core; Profile field-definition administration is composed by the Profile module, and member Profile editing remains a later stage. Forms now has a registered module path, described below.
 
-## 3. Profile core capability — definition administration implemented
+## 3. Profile module — definition administration implemented
 
 The definition administration path passed its API, migration, query-plan, build, and desktop/mobile browser completion gate on 2026-08-21.
 
-- Implement the focused `api/src/core/profile` capability without package lifecycle state. **Implemented for definitions.**
+- Implement Profile as a registered `api/src/modules/profile` package that composes reusable core Fields and owns Member Types plus Profile-specific administration. **Implemented for definitions and administration.**
 - Publish Platform definitions and sparse Network overrides from `field_groups`, `fields`, and `field_meta`. **Implemented.**
 - Share bounded nested validation, conditions, impacts, sources, and auto-fill mappings through `@alumnicommons/field`. **Implemented.**
 - Provide revision-safe Platform and Network definition administration through the shared OpenAPI contract and reusable web builder. **Implemented.**
@@ -53,14 +53,15 @@ The in-app inbox and generic external delivery path are implemented. Core expose
 
 This roadmap does not mark the current Forms administration rendering as browser-verified.
 
-## 6. Member Types and Memberships — implemented and responsive rendering verified
+## 6. Profiles and Memberships — implemented; updated navigation pending browser verification
 
-- Provide Platform and Network Member Types as a core People capability. **Implemented.**
+- Register Profile at Platform and Network scope, keep reusable Fields in core, and present its Member Types and field administration as Profiles → Types, Fields while effectively enabled. **Implemented in the module and navigation contracts; browser evidence pending.**
 - Register the Network-only Memberships module with Membership plans, eligibility, memberships, role selection, and entitlement lifecycle contracts. **Implemented.**
-- Show Membership plans and Memberships in Network People only while the module is effectively enabled. **Implemented in the navigation contract.**
+- Keep People limited to Users and Roles; let the Profile module contribute Profiles → Types, Fields at Platform and Network scope while effectively enabled. **Implemented in the navigation contract; fresh browser evidence pending.**
+- Show Membership plans and Memberships as Membership → Plans, Memberships only while the module is effectively enabled. **Implemented in the navigation contract; fresh browser evidence pending.**
 - Keep Network subscriptions in Platform Operations. **Implemented in the navigation contract.**
 
-Verified 2026-08-24 through SmartOfficeChrome on `Windows PC 190E`: the Platform Sites list and revised grouping rendered at 1600px, the Network Profile fields workspace and complete Network People group rendered at 390px, and the Platform and Network Member Types, Profile fields, Membership plans, Memberships, and Network subscriptions routes rendered their canonical headings.
+The underlying workspaces and routes are implemented. The 2026-08-24 browser pass covered the previous labels and People grouping and does not verify the replacement Profiles and Membership sections; fresh desktop and mobile browser acceptance is pending.
 
 ## 7. Themes, languages, and clients
 

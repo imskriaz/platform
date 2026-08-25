@@ -586,7 +586,7 @@ Shared code is moved to Core when two or more capabilities need the same behavio
 | Pagination and bounded query contracts | `packages/core-contracts` | `api/src/core/pagination` | Per-feature pagination implementations |
 | Revision and optimistic-lock contracts | `packages/core-contracts` | Core repositories/services | Module-local revision algorithms |
 | Renderer and editor contribution contracts | `packages/ui` | Core editor registry | Feature-specific editor shells |
-| Design tokens and responsive values | `packages/design-tokens` | Core Theme settings | Theme-local incompatible token models |
+| AlumniCommons design tokens and responsive values | `packages/theme-alumnicommons` | Theme package | Parallel token authorities outside the owning Theme |
 
 Pure packages must remain deterministic and tenant-agnostic. They may define types, schemas, validators, processors, and renderer contracts, but they must not query PostgreSQL, resolve authorization, or infer the active Site. The API Core layer owns tenancy, RLS context, persistence, lifecycle, authorization, and hooks.
 

@@ -10,8 +10,8 @@ status: implemented
 web/                              Next.js web application
 api/                              Node.js API workspace and application services
 packages/api-client/              Shared generated OpenAPI client surface
-packages/design-tokens/           Shared design tokens
-packages/field/             Runtime-neutral field definitions, validation, and conditions
+packages/theme-alumnicommons/     Default Theme, layouts, and design tokens
+packages/field/                   Runtime-neutral field definitions, validation, and conditions
 packages/ui/                      Shared UI primitives
 api/scripts/migrate.mjs            Migration runner
 api/db/migrations/                Executable schema authority
@@ -34,7 +34,7 @@ The generic module foundation keeps catalog, manifest validation, dependency res
 
 `/packages/marketplace` is the standalone central Marketplace application while both products share this repository, and may later move unchanged into its own private repository. It owns public host `market.alumnicommons.com`, directory/search, publishers, review, downloads, artifacts, and Marketplace migrations. Its port `3010` is a localhost-only listener and is never part of the public URL. The distributable main app owns only `/packages/marketplace-client` and the installed-release loader. The loader accepts an exact approved central release, then verifies checksum, manifest, compatibility, dependencies, paths, and ownership before controlled startup. It never scans arbitrary directories, executes install scripts, loads per-tenant code, or treats scoped activation as installation.
 
-Profile field-definition administration is implemented under `api/src/core/profile/` with focused service and repository responsibilities. It composes `@alumnicommons/field`, the existing field authorities, and revisioned Platform/Network routes, but has no package manifest or activation lifecycle. Member Profile value routes remain future work and will use the global `user_data` field-value authority. Forms is a focused registered module under `api/src/modules/forms/` and shares the same field engine. Membership plans, eligibility, subscription, and user-membership lifecycle behavior are separated under `api/src/modules/memberships/`; the module allows Network activation only.
+Profile field-definition administration and Member Types are implemented under the registered `api/src/modules/profile/` package with focused services and repositories. Profile composes `@alumnicommons/field`, the reusable core field authorities, and revisioned Platform/Network routes; effective package state bounds its workspaces and API. Member Profile value routes remain future work and will use the global `user_data` field-value authority. Forms is a focused registered module under `api/src/modules/forms/` and shares the same core field engine. Membership plans, eligibility, subscription, and user-membership lifecycle behavior remain separated under `api/src/modules/memberships/`; Memberships uses core Users and Roles, permits Network activation only, and treats active Profile Types and Fields as optional eligibility inputs.
 
 ## Generated authorities
 

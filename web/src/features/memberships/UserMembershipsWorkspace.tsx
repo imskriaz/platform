@@ -15,6 +15,7 @@ import {
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
+import type { AdminWorkspaceAccess } from '@/components/admin-v2/adminWorkspaceTypes';
 import { formatMediumDate } from '@/lib/dateFormat';
 import { MEMBERSHIP_PAGE_SIZE, statusLabel } from './model';
 import {
@@ -25,18 +26,17 @@ import {
   StatusPill,
 } from './MembershipWorkspaceStates';
 import type {
-  AdminAccess,
   UserMembership,
   UserMembershipAdminService,
   UserMembershipChange,
   UserMembershipStatus,
 } from './types';
-import { useMembershipResource } from './useMembershipResource';
+import { useAdminResource } from '@/components/admin-v2/useAdminResource';
 
 type MembershipFilter = 'all' | UserMembershipStatus;
 
 export function NetworkUserMembershipsWorkspace({ access, service }: {
-  access: AdminAccess;
+  access: AdminWorkspaceAccess;
   service: UserMembershipAdminService;
 }) {
   const [offset, setOffset] = useState(0);
@@ -53,7 +53,7 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
   const [mutationError, setMutationError] = useState<Error | null>(null);
   const [notice, setNotice] = useState('');
 
-  const list = useMembershipResource(
+  const list = useAdminResource(
     () => access.canView ? service.listMemberships({
       search,
       status: filter === 'all' ? undefined : filter,
@@ -62,11 +62,11 @@ export function NetworkUserMembershipsWorkspace({ access, service }: {
     }) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, search, filter, offset],
   );
-  const plans = useMembershipResource(
+  const plans = useAdminResource(
     () => access.canView ? service.listPlans({ search: planSearch, status: 'active', offset: 0, limit: 100 }) : Promise.resolve({ items: [], total: 0 }),
     [service, access.canView, planSearch],
   );
-  const userResults = useMembershipResource(
+  const userResults = useAdminResource(
     () => access.canManage && draft && !draft.membershipId && userQuery.length >= 2
       ? service.searchUsers(userQuery)
       : Promise.resolve([]),

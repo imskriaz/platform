@@ -84,9 +84,10 @@ export function normalizeAssetPickerSearch(
 export function assetPickerQuery(
   searchInput: string,
   offset: number,
+  kind: 'image' | 'video' = 'image',
   restrictions: AssetPickerRestrictions = DEFAULT_ASSET_PICKER_RESTRICTIONS,
 ): Readonly<{
-  kind: 'image';
+  kind: 'image' | 'video';
   status: 'active';
   search?: string;
   limit: number;
@@ -94,7 +95,7 @@ export function assetPickerQuery(
 }> {
   const search = normalizeAssetPickerSearch(searchInput, restrictions);
   return {
-    kind: 'image',
+    kind,
     status: 'active',
     ...(search ? { search } : {}),
     limit: restrictions.pageSize,
@@ -138,6 +139,7 @@ export function assetPickerPage(
 export function assetPickerErrorMessage(
   error: unknown,
   context: AssetPickerErrorContext,
+  kind: 'image' | 'video' = 'image',
 ): string {
   const details = apiErrorDetails(error);
 
@@ -146,14 +148,16 @@ export function assetPickerErrorMessage(
   }
   if (context === 'upload') {
     if (details.status === 413 || details.code === 'file_too_large') {
-      return `Choose an image no larger than ${formatMegabytes(DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize)}.`;
+      return kind === 'video' ? 'Choose a video no larger than 32 MB.' : `Choose an image no larger than ${formatMegabytes(DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize)}.`;
     }
     if (details.code === 'unsupported_file') {
-      return 'Choose a JPEG, PNG, or WebP image.';
+      return kind === 'video' ? 'Choose an MP4 or WebM video.' : 'Choose a JPEG, PNG, or WebP image.';
     }
-    return 'The image could not be uploaded. Try again.';
+    return `The ${kind} could not be uploaded. Try again.`;
   }
-  return 'The Media Library could not be loaded. Try again.';
+  return kind === 'video'
+    ? 'The video library could not be loaded. Try again.'
+    : 'The Media Library could not be loaded. Try again.';
 }
 
 function fileExtension(fileName: string): string {

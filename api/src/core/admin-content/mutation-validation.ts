@@ -33,11 +33,13 @@ export function normalizeCreatePost(input: CreatePostInput): PostMutationInput {
     tag_term_ids: canonicalIds(input.tag_term_ids),
     distribution_site_ids: canonicalIds(input.distribution_site_ids),
     translation_post_id: normalizeOptionalId(input.translation_post_id),
+    parent_post_id: normalizeOptionalId(input.parent_post_id),
   } satisfies PostMutationInput;
   if (!postTypePattern.test(value.post_type) || value.post_type.length > 60) invalid();
   if (!localePattern.test(value.locale)) invalid();
   if (!['public', 'private'].includes(value.visibility)) invalid();
   validateContent(value.title, value.slug, value.excerpt, value.body_markdown);
+  validateMenuOrder(value.menu_order);
   return value;
 }
 
@@ -58,11 +60,13 @@ export function normalizeUpdatePost(input: UpdatePostInput): PostUpdateMutationI
     expected_tag_term_ids: canonicalIds(input.expected_tag_term_ids),
     distribution_site_ids: canonicalIds(input.distribution_site_ids),
     translation_post_id: normalizeOptionalId(input.translation_post_id),
+    parent_post_id: normalizeOptionalId(input.parent_post_id),
   } satisfies PostUpdateMutationInput;
   if (!revisionPattern.test(value.revision) || !localePattern.test(value.locale)) invalid();
   if (!['draft', 'published', 'archived'].includes(value.status)) invalid();
   if (!['public', 'private'].includes(value.visibility)) invalid();
   validateContent(value.title, value.slug, value.excerpt, value.body_markdown);
+  validateMenuOrder(value.menu_order);
   if (value.published_at !== null) {
     const publishedAt = new Date(value.published_at);
     const latest = Date.now() + 10 * 365 * 24 * 60 * 60 * 1_000;
@@ -115,12 +119,15 @@ export function normalizeAssignment(input: ReplacePostTermAssignmentInput): Repl
 
 function validateContent(title: string, slug: string, excerpt: string, body: string): void {
   if (
-    characterCount(title) < 1
-    || characterCount(title) > 300
+    characterCount(title) > 300
     || characterCount(excerpt) > 1_000
     || characterCount(body) > 32_768
   ) invalid();
   if (!validSlug(slug, 180)) invalid();
+}
+
+function validateMenuOrder(value: number): void {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 1_000_000) invalid();
 }
 
 function validateTermText(

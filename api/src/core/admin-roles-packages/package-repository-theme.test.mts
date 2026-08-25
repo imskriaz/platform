@@ -18,11 +18,14 @@ test('enabling a theme serializes the scope and disables the prior exact-scope t
   } as unknown as PoolClient;
   const repository = new PostgreSQLAdminPackageRepository(async (_context, operation) => operation(client));
 
-  await repository.replaceState(
+  await repository.replaceStates(
     { scopeType: 'site', networkId: '7', siteId: '9' },
-    'alumnicommons',
-    'theme',
-    'enabled',
+    [{
+      scope: { scopeType: 'site', networkId: '7', siteId: '9' },
+      packageKey: 'alumnicommons',
+      packageType: 'theme',
+      desiredState: 'enabled',
+    }],
     'revision',
     [],
     {
@@ -65,11 +68,14 @@ test('rejects a package write when locked lifecycle state changed after the call
   const repository = new PostgreSQLAdminPackageRepository(async (_context, operation) => operation(client));
 
   await assert.rejects(
-    repository.replaceState(
+    repository.replaceStates(
       { scopeType: 'site', networkId: '7', siteId: '9' },
-      'forms',
-      'module',
-      'disabled',
+      [{
+        scope: { scopeType: 'site', networkId: '7', siteId: '9' },
+        packageKey: 'forms',
+        packageType: 'module',
+        desiredState: 'disabled',
+      }],
       'revision',
       [],
       { tenant: {} as never, actor: { userId: '2', networkId: '7', siteAdmin: true } },

@@ -21,7 +21,7 @@ import type { RoleActor, RoleAction, RoleScope } from '../roles/types.ts';
 
 export type AdminPostPage = { items: Post[]; page: PageInfo };
 export type AdminPostListInput = Required<Pick<AdminPostListQuery, 'post_type'>> &
-  Omit<AdminPostListQuery, 'post_type'> & { limit: number; offset: number };
+  Omit<AdminPostListQuery, 'post_type'> & { limit: number; offset: number; hierarchical?: boolean };
 
 export type EditorOptionsInput = {
   post_type: string;
@@ -29,6 +29,7 @@ export type EditorOptionsInput = {
   search?: string;
   exclude_post_id?: string;
   limit: number;
+  hierarchical?: boolean;
 };
 
 export type AdminTermListInput = Required<Pick<AdminTermListQuery, 'taxonomy'>> &

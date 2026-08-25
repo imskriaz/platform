@@ -1,6 +1,5 @@
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
-import type { FieldValueMap } from '@alumnicommons/field';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { escapeLike } from '../../core/sql.ts';
 import { parseDatabaseCount } from '../../core/pagination.ts';
@@ -16,6 +15,7 @@ import type {
   UserMembershipSummary,
   UserMembershipTransaction,
 } from './types.ts';
+import type { ProfileEligibilityReader } from '../profile/eligibility.ts';
 
 export function membershipTransactionContext(
   actor: MembershipActor,
@@ -54,8 +54,10 @@ export type MembershipTransactionRunner = <T>(
 /** PostgreSQL adapter for the atomic user-membership, role, and entitlement lifecycle. */
 export class PostgreSQLUserMembershipRepository implements UserMembershipRepository {
   readonly #runTransaction: MembershipTransactionRunner;
+  readonly #profileEligibility: ProfileEligibilityReader;
 
-  constructor(runTransaction: MembershipTransactionRunner = withTransaction) {
+  constructor(profileEligibility: ProfileEligibilityReader, runTransaction: MembershipTransactionRunner = withTransaction) {
+    this.#profileEligibility = profileEligibility;
     this.#runTransaction = runTransaction;
   }
 
@@ -134,15 +136,19 @@ export class PostgreSQLUserMembershipRepository implements UserMembershipReposit
     context: TransactionContext,
     operation: (transaction: UserMembershipTransaction) => Promise<T>,
   ): Promise<T> {
-    return this.#runTransaction(context, (client) => operation(new PostgreSQLUserMembershipTransaction(client)));
+    return this.#runTransaction(context, (client) => operation(
+      new PostgreSQLUserMembershipTransaction(client, this.#profileEligibility),
+    ));
   }
 }
 
 class PostgreSQLUserMembershipTransaction implements UserMembershipTransaction {
   readonly #client: PoolClient;
+  readonly #profileEligibility: ProfileEligibilityReader;
 
-  constructor(client: PoolClient) {
+  constructor(client: PoolClient, profileEligibility: ProfileEligibilityReader) {
     this.#client = client;
+    this.#profileEligibility = profileEligibility;
   }
 
   async lock_network_member(networkId: string, userId: string): Promise<void> {
@@ -228,91 +234,11 @@ class PostgreSQLUserMembershipTransaction implements UserMembershipTransaction {
     return result.rows[0] ? mapUserMembership(result.rows[0]) : undefined;
   }
 
-  async get_eligibility_values(networkId: string, userId: string): Promise<FieldValueMap> {
-    const result = await this.#client.query<EligibilityRow>(`
-      SELECT field.id::TEXT AS field_id, field.field_key, value.value_kind, value.value_text,
-             value.value_integer::TEXT, value.value_decimal::TEXT,
-             value.value_boolean, value.value_timestamp::TEXT, value.value_json
-      FROM user_data AS value
-      JOIN fields AS field ON field.id = value.field_id
-      JOIN field_groups AS owning_group ON owning_group.id = field.field_group_id
-      JOIN field_groups AS root ON root.id = field.root_group_id
-      WHERE value.record_type = 'field'
-        AND value.user_id = $2::BIGINT
-        AND root.context_key = 'profile'
-        AND root.schema_key = 'default'
-        AND root.site_id IS NULL
-        AND root.status = 'active'
-        AND owning_group.status = 'active'
-        AND field.status = 'active'
-        AND (
-          root.network_id IS NULL
-          OR EXISTS (
-            SELECT 1
-            FROM network_ancestor_chain($1::BIGINT) AS ancestor
-            WHERE ancestor.network_id = root.network_id
-          )
-        )
-      ORDER BY field.field_key, field.id
-      LIMIT 501
-    `, [networkId, userId]);
-    if (result.rows.length > 500) throw new Error('Membership eligibility field limit exceeded.');
-    const values: Record<string, FieldValueMap[string]> = {};
-    for (const row of result.rows) {
-      if (Object.hasOwn(values, row.field_key)) {
-        throw new Error('Effective Profile fields contain a duplicate field key.');
-      }
-      values[row.field_key] = eligibilityValue(row);
-    }
-
-    const audience = await this.#client.query<AudienceRow>(`
-      SELECT membership.member_type_key,
-             COALESCE(assigned_role.role_key, default_role.role_key, 'user') AS role_key
-      FROM effective_network_membership($1::BIGINT, $2::BIGINT) AS membership
-      LEFT JOIN LATERAL (
-        SELECT role.role_key
-        FROM role_assignments AS assignment
-        JOIN roles AS role ON role.id = assignment.role_id
-        JOIN network_ancestor_chain($1::BIGINT) AS ancestor
-          ON assignment.scope_type = 'network'
-         AND assignment.network_id = ancestor.network_id
-        WHERE assignment.user_id = membership.user_id
-          AND assignment.site_id IS NULL
-          AND (
-            assignment.assignment_source = 'manual'
-            OR EXISTS (
-              SELECT 1 FROM user_memberships AS source_membership
-              WHERE source_membership.id = assignment.source_user_membership_id
-                AND source_membership.status = 'active'
-                AND source_membership.started_at <= NOW()
-                AND (source_membership.expires_at IS NULL OR source_membership.expires_at > NOW())
-            )
-          )
-        ORDER BY ancestor.depth DESC, assignment.id DESC
-        LIMIT 1
-      ) AS assigned_role ON TRUE
-      LEFT JOIN LATERAL (
-        SELECT role.role_key
-        FROM roles AS role
-        LEFT JOIN network_ancestor_chain($1::BIGINT) AS ancestor
-          ON role.scope_type = 'network'
-         AND role.network_id = ancestor.network_id
-        WHERE role.definition_state = 'defined'
-          AND role.is_default
-          AND (
-            role.scope_type = 'platform'
-            OR (role.scope_type = 'network' AND ancestor.network_id IS NOT NULL)
-          )
-        ORDER BY CASE role.scope_type WHEN 'network' THEN 0 ELSE 1 END,
-                 ancestor.depth DESC NULLS LAST,
-                 role.id DESC
-        LIMIT 1
-      ) AS default_role ON TRUE
-    `, [networkId, userId]);
-    const row = audience.rows[0];
-    if (row?.member_type_key) values.member_type = row.member_type_key;
-    if (row?.role_key) values.role = row.role_key;
-    return values;
+  async get_eligibility_values(networkId: string, userId: string) {
+    return {
+      ...await this.#profileEligibility.values(this.#client, networkId, userId),
+      role: await effectiveMembershipRoleKey(this.#client, networkId, userId),
+    };
   }
 
   async apply_lifecycle(change: UserMembershipLifecycleChange): Promise<UserMembership> {
@@ -460,14 +386,6 @@ type EntitlementRow = {
   entitlement_key: string; value_kind: MembershipEntitlement['value_kind']; value_text: string | null;
   value_integer: string | null; value_decimal: string | null; value_boolean: boolean | null;
 };
-type EligibilityRow = {
-  field_id: string;
-  field_key: string;
-  value_kind: 'text' | 'integer' | 'decimal' | 'boolean' | 'timestamp' | 'json';
-  value_text: string | null; value_integer: string | null; value_decimal: string | null;
-  value_boolean: boolean | null; value_timestamp: string | null; value_json: unknown;
-};
-type AudienceRow = { member_type_key: string | null; role_key: string | null };
 type CommandReplayRow = UserMembershipRow & {
   command_type: UserMembershipLifecycleChange['action'];
   request_hash: string;
@@ -519,19 +437,52 @@ function mapEntitlement(row: EntitlementRow): MembershipEntitlement {
   return { entitlement_key: row.entitlement_key, value_kind: row.value_kind, value };
 }
 
-function eligibilityValue(row: EligibilityRow): FieldValueMap[string] {
-  switch (row.value_kind) {
-    case 'text': return row.value_text;
-    case 'integer': return row.value_integer;
-    case 'decimal': return row.value_decimal;
-    case 'boolean': return row.value_boolean;
-    default:
-      if (row.value_timestamp !== null) return row.value_timestamp;
-      if (Array.isArray(row.value_json) || row.value_json === null || ['string', 'number', 'boolean'].includes(typeof row.value_json)) {
-        return row.value_json as FieldValueMap[string];
-      }
-      return undefined;
-  }
+async function effectiveMembershipRoleKey(
+  client: PoolClient,
+  networkId: string,
+  userId: string,
+): Promise<string> {
+  const result = await client.query<{ role_key: string }>(`
+    SELECT COALESCE(assigned_role.role_key, default_role.role_key, 'user') AS role_key
+    FROM (SELECT $2::BIGINT AS user_id) AS member
+    LEFT JOIN LATERAL (
+      SELECT role.role_key
+      FROM role_assignments AS assignment
+      JOIN roles AS role ON role.id = assignment.role_id
+      JOIN network_ancestor_chain($1::BIGINT) AS ancestor
+        ON assignment.scope_type = 'network' AND assignment.network_id = ancestor.network_id
+      WHERE assignment.user_id = member.user_id
+        AND assignment.site_id IS NULL
+        AND (
+          assignment.assignment_source = 'manual'
+          OR EXISTS (
+            SELECT 1 FROM user_memberships AS source_membership
+            WHERE source_membership.id = assignment.source_user_membership_id
+              AND source_membership.status = 'active'
+              AND source_membership.started_at <= NOW()
+              AND (source_membership.expires_at IS NULL OR source_membership.expires_at > NOW())
+          )
+        )
+      ORDER BY ancestor.depth DESC, assignment.id DESC
+      LIMIT 1
+    ) AS assigned_role ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT role.role_key
+      FROM roles AS role
+      LEFT JOIN network_ancestor_chain($1::BIGINT) AS ancestor
+        ON role.scope_type = 'network' AND role.network_id = ancestor.network_id
+      WHERE role.definition_state = 'defined'
+        AND role.is_default
+        AND (
+          role.scope_type = 'platform'
+          OR (role.scope_type = 'network' AND ancestor.network_id IS NOT NULL)
+        )
+      ORDER BY CASE role.scope_type WHEN 'network' THEN 0 ELSE 1 END,
+               ancestor.depth DESC NULLS LAST, role.id DESC
+      LIMIT 1
+    ) AS default_role ON TRUE
+  `, [networkId, userId]);
+  return result.rows[0]?.role_key ?? 'user';
 }
 
 const userMembershipSummarySelect = `

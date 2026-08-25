@@ -7,13 +7,11 @@ import type {
   AuthUser,
   FieldGroupPage,
   NetworkAccessPage,
-  NetworkProfileFieldSchema,
   Notification,
   NotificationPage,
   Post,
   PostEditorOptions,
   PostTypeDefinitionPage,
-  ProfileFieldSchema,
   PublishedPostPage,
   SitePermalinkSettings,
   SiteSettings,
@@ -50,8 +48,15 @@ import type { UserDirectoryActor } from '../users/service.ts';
 import type { NetworkActor } from '../networks/repository.ts';
 import type { ListFieldGroupsQuery } from '@alumnicommons/api-client';
 import type { AdminPostListInput, AdminPostPage, AdminTermListInput, EditorOptionsInput } from '../admin-content/types.ts';
+import type {
+  AdminComment,
+  CommentActor,
+  CommentPage,
+  PublicCommentListInput,
+  SubmitCommentInput,
+} from '../comments/types.ts';
+import type { FeaturedMedia, NormalizedFeaturedMediaInput } from '../featured-media/types.ts';
 import type { RoleActor } from '../roles/types.ts';
-import type { ProfileFieldActor } from '../profile/service.ts';
 import type { AdminRequestContext, AdminScope } from '../admin-roles-packages/types.ts';
 import type {
   SettingsTenant,
@@ -162,6 +167,22 @@ export type CoreFilterDefinitions = {
     value: AdminTermPage;
     args: readonly [tenant: TenantContext, actor: RoleActor, input: AdminTermListInput];
   };
+  'core.comments.public.list': {
+    value: CommentPage;
+    args: readonly [tenant: TenantContext, postId: string, input: PublicCommentListInput];
+  };
+  'core.comments.before_submit': {
+    value: SubmitCommentInput;
+    args: readonly [tenant: TenantContext, actor: CommentActor, postId: string];
+  };
+  'core.featured_media.get': {
+    value: FeaturedMedia | null;
+    args: readonly [tenant: TenantContext, actor: RoleActor, postId: string];
+  };
+  'core.featured_media.before_save': {
+    value: NormalizedFeaturedMediaInput;
+    args: readonly [tenant: TenantContext, actor: RoleActor, postId: string];
+  };
   'core.packages.list': {
     value: AdminPackagePage;
     args: readonly [context: AdminRequestContext, scope: AdminScope, query: AdminPackageListQuery];
@@ -186,14 +207,6 @@ export type CoreFilterDefinitions = {
     value: SitePermalinkSettings;
     args: readonly [tenant: SettingsTenant];
   };
-  'core.profile.platform.get': {
-    value: ProfileFieldSchema;
-    args: readonly [tenant: TenantContext, actor: ProfileFieldActor];
-  };
-  'core.profile.network.get': {
-    value: NetworkProfileFieldSchema;
-    args: readonly [tenant: TenantContext, actor: ProfileFieldActor];
-  };
 };
 
 export type CoreActionDefinitions = {
@@ -215,11 +228,15 @@ export type CoreActionDefinitions = {
   'core.taxonomy.created': readonly [tenant: TenantContext, actor: RoleActor, term: AdminTerm];
   'core.taxonomy.updated': readonly [tenant: TenantContext, actor: RoleActor, term: AdminTerm];
   'core.taxonomy.deleted': readonly [tenant: TenantContext, actor: RoleActor, termId: string];
+  'core.comments.submitted': readonly [tenant: TenantContext, actor: CommentActor, comment: AdminComment];
+  'core.comments.updated': readonly [tenant: TenantContext, actor: CommentActor, comment: AdminComment];
+  'core.comments.moderated': readonly [tenant: TenantContext, actor: RoleActor, comment: AdminComment];
+  'core.comments.deleted': readonly [tenant: TenantContext, actor: RoleActor, commentId: string];
+  'core.featured_media.saved': readonly [tenant: TenantContext, actor: RoleActor, media: FeaturedMedia];
+  'core.featured_media.deleted': readonly [tenant: TenantContext, actor: RoleActor, postId: string];
   'core.settings.network.updated': readonly [tenant: SettingsTenant, input: UpdateNetworkSettingsInput, result: NetworkSettings];
   'core.settings.site.updated': readonly [tenant: SettingsTenant, input: UpdateSiteSettingsInput, result: SiteSettings];
   'core.settings.permalinks.updated': readonly [tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput, result: SitePermalinkSettings];
-  'core.profile.platform.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: ProfileFieldSchema];
-  'core.profile.network.updated': readonly [tenant: TenantContext, actor: ProfileFieldActor, result: NetworkProfileFieldSchema];
   'core.packages.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminPackage];
   'core.block.validated': readonly [tenant: TenantContext, actor: RoleActor, postId: string, input: ReplaceBlocks];
   'core.block.saved': readonly [tenant: TenantContext, actor: RoleActor, postId: string, result: BlockTree];
@@ -266,14 +283,16 @@ export function createCoreHooks(
       'core.block.before_save',
       'core.block.render',
       'core.admin.terms.list',
+      'core.comments.public.list',
+      'core.comments.before_submit',
+      'core.featured_media.get',
+      'core.featured_media.before_save',
       'core.packages.list',
       'core.packages.get',
       'core.packages.state.before_update',
       'core.settings.network.get',
       'core.settings.site.get',
       'core.settings.permalinks.get',
-      'core.profile.platform.get',
-      'core.profile.network.get',
       'core.users.listed',
       'core.networks.listed',
       'core.field.listed',
@@ -284,11 +303,15 @@ export function createCoreHooks(
       'core.taxonomy.created',
       'core.taxonomy.updated',
       'core.taxonomy.deleted',
+      'core.comments.submitted',
+      'core.comments.updated',
+      'core.comments.moderated',
+      'core.comments.deleted',
+      'core.featured_media.saved',
+      'core.featured_media.deleted',
       'core.settings.network.updated',
       'core.settings.site.updated',
       'core.settings.permalinks.updated',
-      'core.profile.platform.updated',
-      'core.profile.network.updated',
       'core.packages.state.updated',
       'core.block.validated',
       'core.block.saved',

@@ -14,7 +14,7 @@ The current foundation is intentionally compact. Its 43 application tables are o
 - `otp`, `channels`, `notifications`, and their metadata tables are generic core authorities. `send_notification`, `wp_mail`, `wp_sms`, and `wp_whatsapp` enqueue through one encrypted, retry-safe delivery path; package transports extend the same channel registry.
 - Web authentication uses host-only HttpOnly cookies. Navigation across unrelated Site domains uses participating Site `/login` routes and a PKCE-bound, target-scoped, single-use `otp` handoff that creates a fresh destination session without exposing the Platform URL. Mobile clients use the same opaque session authority through a Bearer token. Only hashes are persisted, and sessions are independently revocable.
 
-Profile is a core capability, not a module. Profile and the Forms module consume the shared field engine; Profile saves answers in `user_data`, while non-profile Forms submissions save typed answers in `form_data`.
+Profile and Forms are modules that consume the shared core field engine. Profile owns Profile-specific administration and presentation; reusable Fields remain core, future Profile answers will use `user_data`, and non-profile Forms submissions save typed answers in `form_data`.
 
 ## Developer map
 
@@ -24,13 +24,12 @@ The repository has one shared runtime and one set of contracts for browser and f
 |---|---|---|
 | Browser frontend | `web/` | Next.js routes, server/client components, generated API hooks, admin UI, and public Site composition |
 | API host | `api/src/` | HTTP handlers, authentication, tenancy, authorization, validation, services, repositories, and startup registration |
-| Core capabilities | `api/src/core/` | Users, Sites, Networks, roles, Profile, fields, posts, taxonomy, settings, assets, packages, hooks, and other reusable authorities |
-| Product modules | `api/src/modules/` | Feature workflows such as Forms; each module owns its routes, service, persistence adapter, validation, types, tests, and one registration entry point |
+| Core capabilities | `api/src/core/` | Users, Sites, Networks, roles, fields, posts, taxonomy, settings, assets, packages, hooks, and other reusable authorities |
+| Product modules | `api/src/modules/` | Product capabilities such as Profile, Forms, and Memberships; each module owns its routes, service, persistence adapter, validation, types, tests, and one registration entry point |
 | Shared API contract | `api/openapi/openapi.yaml` | Versioned HTTP authority consumed by web and mobile; generated client output lives in `packages/api-client/` |
 | Field | `packages/field/` | Shared field definitions, groups, conditions, normalization, access, redaction, validation, and value handling |
 | Shared UI and form runtime | `packages/ui/` | Admin/public primitives, form adapters, schema rendering, field controls, states, the versioned Site Theme slot contract, and WordPress-shaped menu/widget/shortcode registrars |
-| Default frontend Theme | `packages/theme-alumnicommons/` | Complete public layout, CSS classes, navigation, content templates, auth frame, components, and public form presentation |
-| Design tokens | `packages/design-tokens/` | Generated semantic colors, typography, spacing, radii, shadows, and focus tokens used by UI and Themes |
+| Default frontend Theme | `packages/theme-alumnicommons/` | Complete public and member layouts, generated design tokens, CSS, navigation, content templates, auth frame, components, and public form presentation |
 | Database authority | `api/db/migrations/` | Executable PostgreSQL schema, constraints, indexes, forced RLS policies, and migration history |
 | Seed authority | `api/db/seeds/` | Deterministic development data only; never production configuration or secrets |
 | Operations | `tools/`, `infrastructure/` | Local launcher, health checks, migration helpers, PostgreSQL and deployment configuration |
@@ -101,7 +100,7 @@ web/                           Next.js web application
 api/                           Node.js API workspace and application services
 app/                           Reserved future application client workspace
 packages/api-client/           Generated shared API types and client
-packages/design-tokens/        Shared design tokens
+packages/theme-alumnicommons/  Default Theme, layouts, and design tokens
 packages/ui/                   Shared UI primitives
 api/db/migrations/             Executable schema authority
 api/db/seeds/                  Deterministic development seed

@@ -14,9 +14,10 @@ test('exposes immutable core post types and compiled package manifests', () => {
     'bangla',
     DEFAULT_THEME_KEY,
     'forms',
+    'profile',
     'memberships',
   ]);
-  assert.deepEqual(catalog.roleContributions().map(({ owner }) => owner), ['forms', 'memberships']);
+  assert.deepEqual(catalog.roleContributions().map(({ owner }) => owner), ['forms', 'profile', 'memberships']);
   assert.deepEqual(catalog.blocks().types().map(({ key, owner }) => ({ key, owner })), [
     { key: 'core.container', owner: 'core' },
     { key: 'core.section', owner: 'core' },

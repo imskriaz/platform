@@ -10,7 +10,6 @@ async function source(file: string) {
 
 test('all membership lists reuse the canonical admin workspace and list primitives', async () => {
   for (const file of [
-    'MemberTypesWorkspace.tsx',
     'NetworkSubscriptionsWorkspace.tsx',
     'UserMembershipPlansWorkspace.tsx',
     'UserMembershipsWorkspace.tsx',
@@ -37,6 +36,10 @@ test('all membership lists reuse the canonical admin workspace and list primitiv
 test('plan editor expresses the directional eligibility and role contract', async () => {
   const contents = await source('UserMembershipPlansWorkspace.tsx');
   assert.match(contents, /<AdminEditor/);
+  assert.match(contents, /title="Plans"/);
+  assert.match(contents, />Add Plan</);
+  assert.match(contents, /No Plans yet/);
+  assert.doesNotMatch(contents, /title="User Membership Plans"/);
   assert.match(contents, /MembershipEligibilityEditor/);
   assert.match(contents, /Eligible user → active membership → assigned role/);
   assert.match(contents, /Role while active/);

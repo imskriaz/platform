@@ -51,7 +51,9 @@ test("keeps member navigation compact, nested, and contribution driven", async (
   assert.match(core, /key: ["']core\.network["']/u);
   assert.match(core, /key: ["']core\.network\.people["']/u);
   assert.match(theme, /flattenNetworkItems/u);
-  assert.match(theme, /Search and filters follow the selected destination/u);
+  assert.match(theme, /People in this Network/u);
+  assert.match(chrome, /function ContextSearch/u);
+  assert.match(chrome, /composeSiteNavigation/u);
   assert.match(chrome, /siteExtensionRegistry\.navigation\(surface\)/u);
   assert.doesNotMatch(
     `${theme}\n${core}`,
@@ -65,6 +67,7 @@ test("derives the Site switcher from accessible Site context", async () => {
   assert.match(chrome, /useAccessibleNetworks/u);
   assert.match(chrome, /network\.sites\.map/u);
   assert.match(chrome, /candidate\.id === info\.data\?\.site_id/u);
+  assert.match(chrome, /crossSiteLoginURL/u);
   assert.doesNotMatch(chrome, /network switcher/iu);
 });
 
@@ -74,9 +77,9 @@ test("uses the shared Site chrome on content and directory pages", async () => {
     readFile(directoryURL, "utf8"),
   ]);
 
-  assert.match(content, /<SitePageChrome activePath="\/content">/u);
+  assert.match(content, /<SitePageChrome>/u);
   assert.doesNotMatch(content, /useCreatePost|Create post|Save draft/u);
-  assert.match(directory, /<SitePageChrome activePath="\/directory">/u);
+  assert.match(directory, /<SitePageChrome>/u);
 });
 
 test("delegates ordinary Site structure to the compiled theme package", async () => {

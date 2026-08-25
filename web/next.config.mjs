@@ -13,7 +13,7 @@ export function createNextConfig(environment = process.env) {
       '@alumnicommons/api',
       '@alumnicommons/ui',
       '@alumnicommons/api-client',
-      '@alumnicommons/design-tokens',
+      '@alumnicommons/theme-alumnicommons',
       '@alumnicommons/field',
     ],
     experimental: {

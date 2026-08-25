@@ -5,6 +5,7 @@ import {
   principalTransactionContext,
 } from '../core/auth/principal.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
+import { sessionCredential } from '../core/auth/credentials.ts';
 import type { FieldGroupsService } from '../core/field/service.ts';
 import type { ActiveLanguagesService } from '../core/languages/service.ts';
 import type { AccessibleNetworksService } from '../core/networks/service.ts';
@@ -23,6 +24,19 @@ import type { PublicPostServiceContract } from '../core/posts/service.ts';
 import type { BlockService } from '../core/blocks/types.ts';
 import { BlockNotFoundError } from '../core/blocks/index.ts';
 import { readPublicPostListQuery } from '../core/posts/validation.ts';
+import {
+  CommentConflictError,
+  CommentForbiddenError,
+  CommentNotFoundError,
+  InvalidCommentInputError,
+  type CommentsService,
+  commentReaction,
+  commentUpdatesInput,
+  editCommentInput,
+  publicCommentListInput,
+  submitCommentInput,
+  subscriptionInput,
+} from '../core/comments/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import type { UserDirectoryService } from '../core/users/service.ts';
 import { InvalidFieldSubmissionError } from '@alumnicommons/field';
@@ -73,6 +87,14 @@ export type PublicRouteServices = {
   notifications: NotificationServiceContract;
   forms: Pick<FormsService, 'getPublished' | 'submit'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
+  comments: Pick<CommentsService,
+    | 'listApproved'
+    | 'listApprovedUpdates'
+    | 'submit'
+    | 'edit'
+    | 'setReaction'
+    | 'setSubscription'
+  >;
 };
 
 export async function routePublicOperation(
@@ -95,6 +117,90 @@ export async function routePublicOperation(
         return jsonResponse(await services.fields.list(tenant, readPageQuery(request, MAXIMUM_PAGE_SIZE)));
       case 'listPosts':
         return jsonResponse(await services.posts.listPublished(tenant, readPublicPostListQuery(request)));
+      case 'listPostComments': {
+        const principal = sitePrincipal ?? await optionalPrincipal(request, tenant, services.authentication);
+        const query = readKnownQuery(request, ['parent_comment_id', 'after_id', 'limit']);
+        return jsonResponse(await services.comments.listApproved(
+          tenant,
+          pathParameters.postId ?? '',
+          principal ? commentActor(tenant, principal) : undefined,
+          publicCommentListInput({
+            parent_comment_id: query.get('parent_comment_id'),
+            after_id: query.get('after_id'),
+            limit: readIntegerQuery(query, 'limit', 20, 1, 50),
+          }),
+        ));
+      }
+      case 'listPostCommentUpdates': {
+        const principal = sitePrincipal ?? await optionalPrincipal(request, tenant, services.authentication);
+        const query = readKnownQuery(request, ['updated_since', 'cursor', 'limit']);
+        return jsonResponse(await services.comments.listApprovedUpdates(
+          tenant,
+          pathParameters.postId ?? '',
+          principal ? commentActor(tenant, principal) : undefined,
+          commentUpdatesInput({
+            updated_since: query.get('updated_since'),
+            cursor: query.get('cursor'),
+            limit: readIntegerQuery(query, 'limit', 50, 1, 100),
+          }),
+        ));
+      }
+      case 'submitPostComment': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(
+          request,
+          ['parent_comment_id', 'attachment_asset_id', 'body_markdown', 'idempotency_key'],
+          ['parent_comment_id', 'attachment_asset_id', 'body_markdown', 'idempotency_key'],
+        );
+        return jsonResponse(await services.comments.submit(
+          tenant,
+          commentActor(tenant, principal),
+          commentRoleActor(tenant, principal),
+          pathParameters.postId ?? '',
+          submitCommentInput(body),
+        ), 201);
+      }
+      case 'editOwnComment': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(
+          request,
+          ['attachment_asset_id', 'body_markdown', 'revision'],
+          ['attachment_asset_id', 'body_markdown', 'revision'],
+        );
+        return jsonResponse(await services.comments.edit(
+          tenant,
+          commentActor(tenant, principal),
+          commentRoleActor(tenant, principal),
+          pathParameters.commentId ?? '',
+          editCommentInput(body),
+        ));
+      }
+      case 'setCommentReaction': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['reaction'], ['reaction']);
+        return jsonResponse(await services.comments.setReaction(
+          tenant,
+          commentActor(tenant, principal),
+          commentRoleActor(tenant, principal),
+          pathParameters.commentId ?? '',
+          commentReaction(body.reaction),
+        ));
+      }
+      case 'setCommentSubscription': {
+        assertNoQuery(request);
+        const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+        const body = await readStrictJSONObject(request, ['comment_id', 'subscribed'], ['comment_id', 'subscribed']);
+        return jsonResponse(await services.comments.setSubscription(
+          tenant,
+          commentActor(tenant, principal),
+          commentRoleActor(tenant, principal),
+          pathParameters.postId ?? '',
+          subscriptionInput(body),
+        ));
+      }
       case 'listBlockTypes':
         assertNoQuery(request);
         return jsonResponse(await services.blocks.types());
@@ -161,11 +267,21 @@ export async function routePublicOperation(
       error instanceof InvalidQueryError
       || error instanceof InvalidRequestError
       || error instanceof InvalidNotificationInputError
+      || error instanceof InvalidCommentInputError
     ) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
     if (error instanceof AuthenticationRequiredError) {
       return apiError(401, 'authentication_required', 'Sign in to continue.');
+    }
+    if (error instanceof CommentNotFoundError) {
+      return apiError(404, 'comment_not_found', 'This conversation is not available.');
+    }
+    if (error instanceof CommentForbiddenError) {
+      return apiError(403, 'comment_action_forbidden', 'You do not have access to this comment action.');
+    }
+    if (error instanceof CommentConflictError) {
+      return apiError(409, 'comment_changed', 'This comment changed. Refresh and try again.');
     }
     if (error instanceof FormsInactiveError || error instanceof FormNotFoundError) {
       return apiError(404, 'form_not_found', 'This form is not available.');
@@ -192,6 +308,31 @@ export async function routePublicOperation(
     console.error(`Public API operation ${operationId} failed.`, error);
     return unavailable(operationId);
   }
+}
+
+async function optionalPrincipal(
+  request: Request,
+  tenant: TenantContext,
+  authentication: Pick<AuthenticationServiceContract, 'session'>,
+): Promise<AuthUser | undefined> {
+  const credential = sessionCredential(request);
+  if (!credential) return undefined;
+  const session = await authentication.session(tenant, credential);
+  return session.authenticated ? session.user : undefined;
+}
+
+function commentActor(tenant: TenantContext, principal: AuthUser) {
+  return { userId: principal.id, transactionContext: principalTransactionContext(tenant, principal) };
+}
+
+function commentRoleActor(tenant: TenantContext, principal: AuthUser) {
+  return {
+    userId: principal.id,
+    networkId: tenant.network_id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'network_admin',
+    siteAdmin: false,
+  };
 }
 
 function formsActor(principal: AuthUser) {
@@ -269,6 +410,13 @@ function unavailable(operationId: string): Response {
       return apiError(503, 'fields_unavailable', 'Fields are temporarily unavailable.');
     case 'listPosts':
       return apiError(503, 'posts_unavailable', 'Content is temporarily unavailable.');
+    case 'listPostComments':
+    case 'listPostCommentUpdates':
+    case 'submitPostComment':
+    case 'editOwnComment':
+    case 'setCommentReaction':
+    case 'setCommentSubscription':
+      return apiError(503, 'comments_unavailable', 'Comments are temporarily unavailable.');
     case 'listActiveLanguages':
       return apiError(503, 'packages_unavailable', 'Language choices are temporarily unavailable.');
     case 'listNotifications':

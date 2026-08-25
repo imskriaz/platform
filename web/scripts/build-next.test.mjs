@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { createNextConfig } from '../next.config.mjs';
 import { createBuildTypeScriptConfig } from './build-next.mjs';
+
+test('source type checking excludes volatile development output', () => {
+  const packageConfig = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const checkConfig = JSON.parse(readFileSync(new URL('../tsconfig.check.json', import.meta.url), 'utf8'));
+
+  assert.equal(packageConfig.scripts['check-types'], 'tsc --noEmit -p tsconfig.check.json');
+  assert.deepEqual(checkConfig.include, ['src/**/*.mts', 'src/**/*.ts', 'src/**/*.tsx']);
+  assert.equal(checkConfig.include.some((entry) => entry.includes('.next')), false);
+  assert.equal(checkConfig.compilerOptions.incremental, true);
+});
 
 test('production builds isolate generated type paths from canonical tsconfig', () => {
   const canonicalConfig = { include: ['next-env.d.ts', 'src/**/*.ts', '.next/types/**/*.ts'] };

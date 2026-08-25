@@ -7,11 +7,15 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./tokens": "./tokens.ts",
+    "./tokens.css": "./tokens.css",
     "./manifest": "./src/manifest.ts",
     "./theme": "./src/theme.tsx",
     "./registration": "./src/registration.ts"
   },
   "scripts": {
+    "generate:tokens": "node scripts/generate-tokens.mjs",
+    "check:tokens": "node scripts/generate-tokens.mjs --check",
     "check-types": "tsc --noEmit"
   },
   "peerDependencies": {

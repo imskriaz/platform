@@ -86,13 +86,18 @@ export type PackageLifecycleRow = {
   updatedAt?: string;
 };
 
+export type PackageStateChange = {
+  scope: AdminScope;
+  packageKey: string;
+  packageType: PackageManifest['type'];
+  desiredState: 'inherit' | 'enabled' | 'disabled';
+};
+
 export type PackageRepository = {
   list(scope: AdminScope, context: AdminRequestContext): Promise<readonly PackageLifecycleRow[]>;
-  replaceState(
-    scope: AdminScope,
-    packageKey: string,
-    packageType: PackageManifest['type'],
-    desiredState: 'inherit' | 'enabled' | 'disabled',
+  replaceStates(
+    requestedScope: AdminScope,
+    changes: readonly PackageStateChange[],
     revision: string,
     expectedRows: readonly PackageLifecycleRow[],
     context: AdminRequestContext,

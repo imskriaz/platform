@@ -18,7 +18,7 @@ export default function DirectoryPage() {
   }
 
   return (
-    <SitePageChrome activePath="/directory">
+    <SitePageChrome>
       <theme.Page title="Users" description="Active users in this Network.">
         <RemoteDataContainer
           data={users.data}

@@ -66,6 +66,24 @@ export type UpdateNetworkProfileFieldSchemaInput = Schemas['UpdateNetworkProfile
 export type PostPage = Schemas['PostPage'];
 export type PublishedPostPage = Schemas['PublishedPostPage'];
 export type ListPostsQuery = NonNullable<operations['listPosts']['parameters']['query']>;
+export type Comment = Schemas['Comment'];
+export type AdminComment = Schemas['AdminComment'];
+export type CommentPage = Schemas['CommentPage'];
+export type AdminCommentPage = Schemas['AdminCommentPage'];
+export type SubmitCommentInput = Schemas['SubmitComment'];
+export type EditCommentInput = Schemas['EditComment'];
+export type ModerateCommentInput = Schemas['ModerateComment'];
+export type CommentMeta = Schemas['CommentMeta'];
+export type CommentReaction = Schemas['CommentReaction'];
+export type CommentSubscription = Schemas['CommentSubscription'];
+export type SetCommentReactionInput = Schemas['SetCommentReaction'];
+export type SetCommentSubscriptionInput = Schemas['SetCommentSubscription'];
+export type AdminCommentListQuery = NonNullable<operations['listAdminComments']['parameters']['query']>;
+export type PostCommentListQuery = NonNullable<operations['listPostComments']['parameters']['query']>;
+export type FeaturedMedia = Schemas['FeaturedMedia'];
+export type FeaturedMediaItem = Schemas['FeaturedMediaItem'];
+export type FeaturedMediaItemInput = Schemas['FeaturedMediaItemInput'];
+export type ReplaceFeaturedMediaInput = Schemas['ReplaceFeaturedMedia'];
 export type ActiveLanguage = Schemas['ActiveLanguage'];
 export type Notification = Schemas['Notification'];
 export type NotificationPage = Schemas['NotificationPage'];
@@ -386,6 +404,16 @@ export const queryKeys = {
   blockTypes: ['api', 'blocks', 'types'] as const,
   publicPostBlocks: (postId: string) => ['api', 'posts', postId, 'blocks'] as const,
   adminPostBlocks: (postId: string) => ['api', 'admin', 'posts', postId, 'blocks'] as const,
+  adminPostFeaturedMedia: (postId: string) => ['api', 'admin', 'posts', postId, 'featured-media'] as const,
+  postComments: (postId: string, query: PostCommentListQuery = {}) => [
+    'api', 'posts', postId, 'comments', query.parent_comment_id ?? '', query.after_id ?? '', query.limit ?? 20,
+  ] as const,
+  adminComments: ['api', 'admin', 'comments'] as const,
+  adminCommentList: (query: AdminCommentListQuery = {}) => [
+    'api', 'admin', 'comments', 'list', query.post_id ?? '', query.status ?? '',
+    query.search?.trim() ?? '', query.limit ?? 20, query.offset ?? 0,
+  ] as const,
+  adminComment: (commentId: string) => ['api', 'admin', 'comments', commentId] as const,
   adminTerms: ['api', 'admin', 'terms'] as const,
   adminTermList: (query: AdminTermListQuery) => [
     'api', 'admin', 'terms', 'list', query.taxonomy, query.status ?? '',
@@ -681,6 +709,135 @@ export function usePosts(
   });
 }
 
+export function usePostComments(
+  postId: string,
+  query: PostCommentListQuery = {},
+  options?: Omit<UseQueryOptions<CommentPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const parameters = new URLSearchParams();
+  if (query.parent_comment_id) parameters.set('parent_comment_id', query.parent_comment_id);
+  if (query.after_id) parameters.set('after_id', query.after_id);
+  parameters.set('limit', String(query.limit ?? 20));
+  return useQuery({
+    queryKey: queryKeys.postComments(postId, query),
+    queryFn: () => browserApi.request<CommentPage>(
+      `/api/v1/posts/${encodeURIComponent(postId)}/comments?${parameters}`,
+    ),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useSubmitPostComment(
+  options?: UseMutationOptions<Comment, ApiError, { postId: string; input: SubmitCommentInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<Comment>(
+      `/api/v1/posts/${encodeURIComponent(postId)}/comments`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: ['api', 'posts', variables.postId, 'comments'] });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useEditOwnComment(
+  options?: UseMutationOptions<Comment, ApiError, { commentId: string; input: EditCommentInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ commentId, input }) => browserApi.request<Comment>(
+      `/api/v1/comments/${encodeURIComponent(commentId)}`,
+      { method: 'PATCH', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: ['api', 'posts', data.post_id, 'comments'] });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useSetCommentReaction(
+  options?: UseMutationOptions<Comment, ApiError, { commentId: string; input: SetCommentReactionInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ commentId, input }) => browserApi.request<Comment>(
+      `/api/v1/comments/${encodeURIComponent(commentId)}/reaction`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: ['api', 'posts', data.post_id, 'comments'] });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useSetCommentSubscription(
+  options?: UseMutationOptions<CommentSubscription, ApiError, { postId: string; input: SetCommentSubscriptionInput }>,
+) {
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<CommentSubscription>(
+      `/api/v1/posts/${encodeURIComponent(postId)}/comment-subscription`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+  });
+}
+
+export function useAdminComments(
+  query: AdminCommentListQuery = {},
+  options?: Omit<UseQueryOptions<AdminCommentPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const parameters = new URLSearchParams();
+  if (query.post_id) parameters.set('post_id', query.post_id);
+  if (query.status) parameters.set('status', query.status);
+  if (query.search?.trim()) parameters.set('search', query.search.trim());
+  parameters.set('limit', String(query.limit ?? 20));
+  parameters.set('offset', String(query.offset ?? 0));
+  return useQuery({
+    queryKey: queryKeys.adminCommentList(query),
+    queryFn: () => browserApi.request<AdminCommentPage>(`/api/v1/admin/comments?${parameters}`),
+    ...options,
+  });
+}
+
+export function useAdminComment(
+  commentId: string,
+  options?: Omit<UseQueryOptions<AdminComment, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminComment(commentId),
+    queryFn: () => browserApi.request<AdminComment>(`/api/v1/admin/comments/${encodeURIComponent(commentId)}`),
+    enabled: Boolean(commentId),
+    ...options,
+  });
+}
+
+export function useModerateAdminComment(
+  options?: UseMutationOptions<AdminComment, ApiError, { commentId: string; input: ModerateCommentInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ commentId, input }) => browserApi.request<AdminComment>(
+      `/api/v1/admin/comments/${encodeURIComponent(commentId)}/moderation`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminComment(data.id), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminComments });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
 export function useActiveLanguages(
   options?: Omit<UseQueryOptions<ActiveLanguage[], ApiError>, 'queryKey' | 'queryFn'>,
 ) {
@@ -916,6 +1073,56 @@ export function useReplaceAdminPostBlocks(
       queryClient.setQueryData(queryKeys.adminPostBlocks(variables.postId), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.publicPostBlocks(variables.postId) });
       options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useAdminPostFeaturedMedia(
+  postId: string,
+  options?: Omit<UseQueryOptions<FeaturedMedia | null, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPostFeaturedMedia(postId),
+    queryFn: () => browserApi.request<FeaturedMedia | null>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/featured-media`,
+    ),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useReplaceAdminPostFeaturedMedia(
+  options?: UseMutationOptions<FeaturedMedia, ApiError, { postId: string; input: ReplaceFeaturedMediaInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<FeaturedMedia>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/featured-media`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminPostFeaturedMedia(variables.postId), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.posts });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteAdminPostFeaturedMedia(
+  options?: UseMutationOptions<void, ApiError, { postId: string; revision: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, revision }) => browserApi.request<void>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/featured-media`,
+      { method: 'DELETE', headers: { 'If-Match': `"${revision}"` } },
+    ),
+    ...options,
+    onSuccess: (_data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminPostFeaturedMedia(variables.postId), null);
+      queryClient.invalidateQueries({ queryKey: queryKeys.posts });
+      options?.onSuccess?.(_data, variables, ...arguments_);
     },
   });
 }

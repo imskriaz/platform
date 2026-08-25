@@ -88,6 +88,25 @@ function services(authenticated = true): PublicRouteServices {
       types: async () => ({ items: [] }),
       getPublic: async (_tenant, postId) => ({ post_id: postId, blocks: [], revision: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }),
     },
+    comments: {
+      listApproved: async (_tenant, _postId, _viewer, input) => ({ items: [], page: { limit: input.limit, total: 0 } }),
+      listApprovedUpdates: async (_tenant, _postId, _viewer, input) => ({ items: [], page: { limit: input.limit, total: 0 } }),
+      submit: async () => comment(),
+      edit: async () => comment(),
+      setReaction: async () => comment(),
+      setSubscription: async (_tenant, _actor, _roleActor, _postId, input) => ({ subscribed: input.subscribed }),
+    },
+  };
+}
+
+function comment() {
+  return {
+    id: '3', post_id: '2', post_type: 'post', parent_comment_id: null, author_user_id: '7',
+    author_display_name: 'Member', attachment_asset_id: null, attachment_content_url: null,
+    body_markdown: 'Comment', status: 'pending' as const, reaction_counts: {}, viewer_reaction: null,
+    reply_count: 0, created_at: '2026-08-25T00:00:00.000Z', updated_at: '2026-08-25T00:00:00.000Z',
+    edited_at: null, revision: 'A'.repeat(43), status_before_trash: null, moderated_by_user_id: null,
+    moderated_at: null, edited_by_user_id: null, meta: [],
   };
 }
 
@@ -146,6 +165,35 @@ test('routes authenticated published Forms and keeps idempotency outside the JSO
   );
   assert.equal(submitted.status, 201);
   assert.equal((await submitted.json() as { submission_key: string }).submission_key, '550e8400-e29b-41d4-a716-446655440000');
+});
+
+test('routes bounded comment reads and authenticated submissions through the shared comment service', async () => {
+  const listed = await routePublicOperation(
+    'listPostComments',
+    new Request('http://site.localhost/posts/2/comments?limit=10'),
+    tenant,
+    services(false),
+    { postId: '2' },
+  );
+  assert.equal(listed.status, 200);
+
+  const submitted = await routePublicOperation(
+    'submitPostComment',
+    new Request('http://site.localhost/posts/2/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        parent_comment_id: null,
+        attachment_asset_id: null,
+        body_markdown: 'A useful reply',
+        idempotency_key: 'comment-request-1',
+      }),
+    }),
+    tenant,
+    services(),
+    { postId: '2' },
+  );
+  assert.equal(submitted.status, 201);
 });
 
 test('routes strict notification state changes for the authenticated recipient', async () => {

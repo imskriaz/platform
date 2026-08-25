@@ -15,7 +15,7 @@ export default function ContentPage() {
   const theme = useSiteTheme();
 
   return (
-    <SitePageChrome activePath="/content">
+    <SitePageChrome>
       <theme.Page title="Posts" description="Content published for this Site.">
         <RemoteDataContainer
           data={posts.data}
