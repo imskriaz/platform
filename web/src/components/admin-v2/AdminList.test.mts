@@ -152,7 +152,9 @@ test('handles shared loading rows without replacing empty-state semantics', asyn
   assert.match(source, /loading\?: boolean/);
   assert.match(source, /loadingRowCount\?: number/);
   assert.match(source, /aria-busy=\{loading \|\| undefined\}/);
-  assert.match(source, /Math\.min\(20, Math\.max\(1, Math\.trunc\(loadingRowCount\)\)\)/);
+  assert.match(source, /function resolveLoadingRowCount\(value: number\)/);
+  assert.match(source, /Number\.isFinite\(value\)/);
+  assert.match(source, /Math\.min\(20, Math\.max\(1, Math\.trunc\(value\)\)\)/);
   assert.match(source, /Array\.from\(\{ length: skeletonRowCount \}/);
   assert.match(source, /items\.length === 0 && empty/);
   assert.match(styles, /\.admin-list-skeleton/);
@@ -258,12 +260,22 @@ async function readTSXSources(directoryURLs: URL[]) {
 }
 
 test('keeps shared list controls accessible and compact on desktop', async () => {
-  const source = await readFile(sourceURL, 'utf8');
+  const [source, styles] = await Promise.all([
+    readFile(sourceURL, 'utf8'),
+    readFile(stylesURL, 'utf8'),
+  ]);
 
   assert.match(source, /role="search"/);
   assert.match(source, /sm:sr-only/);
   assert.match(source, /aria-live="polite"/);
   assert.match(source, /aria-label={`\$\{label\} pagination`}/);
+  assert.match(source, /safeLimit = Number\.isFinite\(limit\)/);
+  assert.match(source, /safeTotal = Number\.isFinite\(total\)/);
+  assert.match(source, /admin-list-bottom-controls/);
+  assert.match(source, /function searchInputId\(label: string\)/);
+  assert.match(source, /slug \|\| 'items'/);
+  assert.match(styles, /data-view='list'[\s\S]*data-column-kind='actions'[\s\S]*grid-column: 1 \/ -1/);
+  assert.match(styles, /admin-list-pagination[\s\S]*flex-wrap: wrap/);
   assert.match(source, /sm:h-8/);
   assert.match(source, /sm:min-h-8/);
 });

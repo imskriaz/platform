@@ -155,7 +155,7 @@ export function AdminListTable<Item, Context = undefined>({
     [columns, context, filterColumns, getRowKey, items, selection],
   );
   const activeView = variant === 'grid' ? 'table' : enabled ? view : 'table';
-  const skeletonRowCount = Math.min(20, Math.max(1, Math.trunc(loadingRowCount)));
+  const skeletonRowCount = resolveLoadingRowCount(loadingRowCount);
   const resolvedSort = sort && resolvedColumns.some(
     (column) => column.key === sort.key && column.sortable,
   ) ? sort : undefined;
@@ -270,6 +270,11 @@ function alignmentClassName(align: AdminListColumn<unknown>['align']) {
   if (align === 'center') return 'text-center';
   if (align === 'end') return 'text-right';
   return undefined;
+}
+
+function resolveLoadingRowCount(value: number) {
+  if (!Number.isFinite(value)) return 5;
+  return Math.min(20, Math.max(1, Math.trunc(value)));
 }
 
 function AdminListColumnHeader<Item>({
@@ -533,20 +538,22 @@ export function AdminListMeta({
 }
 
 export function AdminListSearch({
+  id,
   label,
   value,
   onChange,
   onSearch,
 }: {
+  id?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   onSearch: () => void;
 }) {
-  const inputId = `${label.toLowerCase()}-search`;
+  const inputId = id ?? searchInputId(label);
   return (
     <form
-      className="flex flex-wrap items-center gap-2 lg:justify-end"
+      className="admin-list-search flex flex-wrap items-center gap-2 lg:justify-end"
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
@@ -569,6 +576,11 @@ export function AdminListSearch({
       </Button>
     </form>
   );
+}
+
+function searchInputId(label: string) {
+  const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `admin-list-search-${slug || 'items'}`;
 }
 
 export function AdminListFilters({
@@ -601,7 +613,7 @@ export function AdminListToolbar({
 }) {
   const { enabled } = useAdminListView();
   return (
-    <div className="mb-1.5 flex min-h-11 flex-wrap items-start justify-between gap-2 sm:min-h-8 sm:items-center">
+    <div className="admin-list-toolbar mb-1.5 flex min-h-11 flex-wrap items-start justify-between gap-2 sm:min-h-8 sm:items-center">
       {actions ?? <span />}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {extensions}
@@ -684,32 +696,35 @@ export function AdminListPagination({
   onOffsetChange: (offset: number) => void;
   embedded?: boolean;
 }) {
-  const first = total === 0 ? 0 : offset + 1;
-  const last = Math.min(offset + limit, total);
+  const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.max(1, Math.trunc(limit)) : 1;
+  const safeTotal = Number.isFinite(total) ? Math.max(0, Math.trunc(total)) : 0;
+  const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0;
+  const first = safeTotal === 0 ? 0 : Math.min(safeOffset + 1, safeTotal);
+  const last = Math.min(safeOffset + safeLimit, safeTotal);
   return (
     <nav
       className={cn(
-        'flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]',
+        'admin-list-pagination flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]',
         !embedded && 'mt-1.5',
       )}
       aria-label={`${label} pagination`}
     >
       <span>
-        {first}–{last} of {total}
+        {first}–{last} of {safeTotal}
       </span>
       <button
         type="button"
         className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
-        disabled={offset === 0}
-        onClick={() => onOffsetChange(Math.max(0, offset - limit))}
+        disabled={safeOffset === 0}
+        onClick={() => onOffsetChange(Math.max(0, safeOffset - safeLimit))}
       >
         Previous
       </button>
       <button
         type="button"
         className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
-        disabled={offset + limit >= total}
-        onClick={() => onOffsetChange(offset + limit)}
+        disabled={safeOffset + safeLimit >= safeTotal}
+        onClick={() => onOffsetChange(safeOffset + safeLimit)}
       >
         Next
       </button>
@@ -725,7 +740,7 @@ export function AdminListBottomControls({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-start justify-between gap-2">
+    <div className="admin-list-bottom-controls mt-1.5 flex flex-wrap items-start justify-between gap-2">
       <div>{actions}</div>
       <div>{children}</div>
     </div>
