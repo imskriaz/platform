@@ -5,6 +5,7 @@ import {
   fieldSettingPaths,
   fieldRenderTypes,
   fieldTypes,
+  renderTypesForFieldType,
   type ConditionOperator,
   type FieldCondition,
   type FieldConditionImpact,
@@ -21,10 +22,6 @@ import {
 } from '@alumnicommons/field';
 import {
   Button,
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
   Dialog,
   DialogBody,
   DialogContent,
@@ -38,22 +35,54 @@ import {
   TabsList,
   TabsTrigger,
 } from '@alumnicommons/ui';
-import { GripVertical, Minus, Plus, Trash2 } from 'lucide-react';
+import {
+  AlignLeft,
+  BadgeDollarSign,
+  Calculator,
+  CalendarDays,
+  CheckSquare,
+  ChevronDown,
+  CircleDot,
+  Clock3,
+  EyeOff,
+  FileUp,
+  Grid2X2,
+  GripVertical,
+  Hash,
+  Image as ImageIcon,
+  Link,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  Minus,
+  PenTool,
+  Percent,
+  Phone,
+  Plus,
+  Search,
+  ShieldCheck,
+  Star,
+  TextCursorInput,
+  ToggleLeft,
+  Trash2,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  addField,
+  addFieldPreset,
   addContainer,
   addPage,
   findField,
   findGroup,
+  fieldWithType,
   flattenFields,
   flattenGroups,
   insertionGroupKey,
   moveFieldToGroup,
   removeSelection,
-  renderTypeForFieldType,
   resizeField,
-  storageKindForFieldType,
+  type FieldPreset,
   type FieldSelection,
   updateField,
   updateGroup,
@@ -64,22 +93,81 @@ type SettingsDraft =
   | { kind: 'field'; value: FieldDefinition }
   | { kind: 'group'; value: FieldGroupDefinition };
 
-const basicElements: ReadonlyArray<{ type: FieldType; label: string }> = [
-  { type: 'text', label: 'Single line text' },
-  { type: 'textarea', label: 'Paragraph text' },
-  { type: 'email', label: 'Email' },
-  { type: 'phone', label: 'Phone' },
-  { type: 'url', label: 'Website' },
-  { type: 'number', label: 'Number' },
-  { type: 'date', label: 'Date' },
-  { type: 'datetime', label: 'Date and time' },
-  { type: 'select', label: 'Dropdown' },
-  { type: 'radio', label: 'Multiple choice' },
-  { type: 'checkbox', label: 'Checkboxes' },
-  { type: 'toggle', label: 'Toggle' },
-  { type: 'file', label: 'File upload' },
-  { type: 'hidden', label: 'Hidden value' },
-];
+type PaletteField = { key: string; type: FieldType; label: string; icon: LucideIcon; preset?: FieldPreset };
+type PaletteCategory = { key: string; label: string; fields: readonly PaletteField[] };
+
+const fieldPalette: readonly PaletteCategory[] = [
+  {
+    key: 'basic-information',
+    label: 'Basic information',
+    fields: [
+      { key: 'name', type: 'text', label: 'Name', icon: UserRound, preset: 'name' },
+      { key: 'address', type: 'textarea', label: 'Address', icon: MapPin, preset: 'address' },
+      { key: 'phone', type: 'phone', label: 'Phone', icon: Phone },
+      { key: 'email', type: 'email', label: 'Email', icon: Mail },
+      { key: 'website', type: 'url', label: 'Website', icon: Link },
+    ],
+  },
+  {
+    key: 'text',
+    label: 'Text',
+    fields: [
+      { key: 'single-line', type: 'text', label: 'Single line', icon: TextCursorInput },
+      { key: 'paragraph', type: 'textarea', label: 'Paragraph', icon: AlignLeft },
+      { key: 'password', type: 'password', label: 'Password', icon: LockKeyhole },
+    ],
+  },
+  {
+    key: 'numbers',
+    label: 'Numbers',
+    fields: [
+      { key: 'number', type: 'number', label: 'Number', icon: Hash },
+      { key: 'decimal', type: 'number', label: 'Decimal', icon: Hash, preset: 'decimal' },
+      { key: 'currency', type: 'number', label: 'Currency', icon: BadgeDollarSign, preset: 'currency' },
+      { key: 'percentage', type: 'number', label: 'Percentage', icon: Percent, preset: 'percentage' },
+      { key: 'calculated', type: 'number', label: 'Calculated', icon: Calculator, preset: 'calculated' },
+    ],
+  },
+  {
+    key: 'choices',
+    label: 'Choices',
+    fields: [
+      { key: 'dropdown', type: 'select', label: 'Dropdown', icon: ChevronDown },
+      { key: 'single-choice', type: 'radio', label: 'Single choice', icon: CircleDot },
+      { key: 'multiple-choice', type: 'checkbox', label: 'Multiple choice', icon: CheckSquare },
+      { key: 'yes-no', type: 'toggle', label: 'Yes / No', icon: ToggleLeft },
+      { key: 'rating', type: 'radio', label: 'Rating', icon: Star, preset: 'rating' },
+      { key: 'opinion-scale', type: 'radio', label: 'Opinion scale', icon: Hash, preset: 'opinion_scale' },
+      { key: 'consent', type: 'toggle', label: 'Consent', icon: ShieldCheck, preset: 'consent' },
+    ],
+  },
+  {
+    key: 'date-time',
+    label: 'Date and time',
+    fields: [
+      { key: 'date', type: 'date', label: 'Date', icon: CalendarDays },
+      { key: 'date-time', type: 'datetime', label: 'Date & time', icon: CalendarDays },
+      { key: 'time', type: 'text', label: 'Time', icon: Clock3, preset: 'time' },
+      { key: 'month', type: 'text', label: 'Month', icon: CalendarDays, preset: 'month' },
+    ],
+  },
+  {
+    key: 'uploads',
+    label: 'Uploads',
+    fields: [
+      { key: 'file-upload', type: 'file', label: 'File upload', icon: FileUp },
+      { key: 'image-upload', type: 'file', label: 'Image upload', icon: ImageIcon, preset: 'image' },
+      { key: 'signature', type: 'file', label: 'Signature', icon: PenTool, preset: 'signature' },
+    ],
+  },
+  {
+    key: 'advanced',
+    label: 'Advanced',
+    fields: [
+      { key: 'hidden-value', type: 'hidden', label: 'Hidden value', icon: EyeOff },
+    ],
+  },
+] as const;
 
 const tabs: Array<{ key: InspectorTab; label: string }> = [
   { key: 'general', label: 'General' },
@@ -137,38 +225,44 @@ export function FieldSchemaBuilder({
     setCreatedBaseline(undefined);
   };
 
-  const createBasicElement = (fieldType: FieldType, label: string) => {
+  const createBasicElement = (fieldType: FieldType, label: string, preset: FieldPreset = 'default') => {
     let schema = definition;
     let groupKey = insertionGroupKey(schema, selection);
+    let createdPageKey: string | undefined;
     if (!groupKey) {
       const page = addPage(schema);
       schema = page.schema;
       groupKey = page.groupKey;
+      createdPageKey = page.groupKey;
     }
-    const result = addField(schema, groupKey, fieldType, label);
+    const result = addFieldPreset(schema, groupKey, fieldType, label, preset);
     onChange(result.schema);
     setSelection({ kind: 'field', key: result.fieldKey });
     setSettingsDraft({ kind: 'field', value: structuredClone(findField(result.schema, result.fieldKey)!) });
     setFieldTargetGroupKey(groupKey);
     setCreatedBaseline(definition);
+    if (createdPageKey) setActivePageKey(createdPageKey);
   };
 
   const createPageElement = () => {
     const result = addPage(definition);
     onChange(result.schema);
+    setActivePageKey(result.groupKey);
     setSelection({ kind: 'group', key: result.groupKey });
-    setSettingsDraft({ kind: 'group', value: structuredClone(findGroup(result.schema, result.groupKey)!) });
+    setSettingsDraft(undefined);
     setFieldTargetGroupKey(undefined);
-    setCreatedBaseline(definition);
+    setCreatedBaseline(undefined);
   };
 
   const createContainerElement = () => {
     let schema = definition;
     let parentKey = insertionGroupKey(schema, selection);
+    let createdPageKey: string | undefined;
     if (!parentKey) {
       const page = addPage(schema);
       schema = page.schema;
       parentKey = page.groupKey;
+      createdPageKey = page.groupKey;
     }
     const result = addContainer(schema, parentKey);
     onChange(result.schema);
@@ -176,6 +270,7 @@ export function FieldSchemaBuilder({
     setSettingsDraft({ kind: 'group', value: structuredClone(findGroup(result.schema, result.groupKey)!) });
     setFieldTargetGroupKey(undefined);
     setCreatedBaseline(definition);
+    if (createdPageKey) setActivePageKey(createdPageKey);
   };
 
   const closeSettings = () => {
@@ -257,15 +352,12 @@ export function FieldSchemaBuilder({
             <p className="truncate text-xs text-[var(--text-secondary)]">Choose an element, then select it on the canvas to edit.</p>
           </div>
         </div>
-        <div className="mx-auto grid max-w-6xl gap-4 p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="mx-auto grid max-w-7xl gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="min-w-0">
             {definition.groups.length > 0 && (
-            <Tabs value={activePageKey ?? ''} onValueChange={setActivePageKey}>
-              <TabsList aria-label={`${schemaLabel} pages`} className="mb-3 w-full justify-start overflow-x-auto border-b border-[var(--border)] px-1">
-                {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key}>{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
-              </TabsList>
+            <Tabs value={activePageKey ?? ''} onValueChange={(pageKey) => { setActivePageKey(pageKey); setSelection({ kind: 'group', key: pageKey }); }}>
               {definition.groups.map((group) => (
-                <TabsContent key={group.key} value={group.key}>
+                <TabsContent key={group.key} value={group.key} className="min-h-64 bg-[#f6f7f7] p-2.5">
                   <PreviewGroup
                     group={group}
                     isPage
@@ -286,18 +378,26 @@ export function FieldSchemaBuilder({
                   />
                 </TabsContent>
               ))}
+              <div className="flex min-w-0 items-end border border-t-0 border-[var(--border-strong)] bg-[#e5e5e5] px-1 pt-1" aria-label="Page tabs">
+                <span className="shrink-0 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Pages</span>
+                <TabsList aria-label={`${schemaLabel} pages`} className="min-w-0 flex-1 border-0 bg-transparent">
+                  {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key} className="min-h-10 border-[var(--border-strong)] px-3 text-[12px] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
+                  {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[#2271b1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
+                </TabsList>
+              </div>
             </Tabs>
             )}
             {definition.groups.length === 0 && (
             <div className="grid min-h-52 place-items-center border border-dashed border-[var(--border-strong)] bg-[#fcfcfc] p-5 text-center">
               <div>
-                <p className="text-sm font-medium">Start with a field or layout element.</p>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">Choose an element from the library to begin.</p>
+                <p className="text-sm font-medium">Start your first page.</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">Add a page here or choose a field and the first page will be created for you.</p>
+                {mode === 'definition' && <Button type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={createPageElement}>Add first page</Button>}
               </div>
             </div>
             )}
           </div>
-          {mode === 'definition' && <ElementPickerPanel onAddField={createBasicElement} onAddPage={createPageElement} onAddContainer={createContainerElement} />}
+          {mode === 'definition' && <ElementPickerPanel onAddField={createBasicElement} onAddContainer={createContainerElement} />}
         </div>
       </section>
 
@@ -350,35 +450,67 @@ export function FieldSchemaBuilder({
 
 function ElementPickerPanel({
   onAddField,
-  onAddPage,
   onAddContainer,
 }: {
-  onAddField: (fieldType: FieldType, label: string) => void;
-  onAddPage: () => void;
+  onAddField: (fieldType: FieldType, label: string, preset?: FieldPreset) => void;
   onAddContainer: () => void;
 }) {
+  const [search, setSearch] = useState('');
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const categories = fieldPalette
+    .map((category) => ({
+      ...category,
+      fields: category.fields.filter((field) => `${category.label} ${field.label}`.toLocaleLowerCase().includes(normalizedSearch)),
+    }))
+    .filter((category) => category.fields.length > 0);
   return (
-    <aside className="h-fit border border-[var(--border-strong)] bg-[#f6f7f7] p-3 lg:sticky lg:top-4" aria-label="Element library">
-      <h3 className="text-[13px] font-semibold">Element library</h3>
-      <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Drag ideas into your layout or select one to insert it.</p>
-      <Accordion className="mt-3 border border-[var(--border-strong)]">
-        <AccordionItem open>
-          <AccordionTrigger className="text-xs">Basic fields</AccordionTrigger>
-          <AccordionContent className="space-y-2 p-2">
-          {basicElements.map((item) => <button key={item.type} type="button" className="flex min-h-10 w-full items-center border border-[var(--border-strong)] bg-white px-2.5 text-left text-xs font-medium hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={() => onAddField(item.type, item.label)}><Plus className="mr-2 h-3.5 w-3.5 shrink-0 text-[#2271b1]" aria-hidden="true" /> {item.label}</button>)}
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
-      <Accordion className="mt-2 border border-[var(--border-strong)]">
-        <AccordionItem>
-          <AccordionTrigger className="text-xs">Layout</AccordionTrigger>
-          <AccordionContent className="space-y-2 p-2">
-          <button type="button" className="w-full border border-[var(--border-strong)] bg-white p-3 text-left hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={onAddPage}><span className="block text-sm font-semibold">Page</span><span className="mt-1 block text-xs leading-5 text-[var(--text-secondary)]">A form step with its own tab.</span></button>
-          <button type="button" className="w-full border border-[var(--border-strong)] bg-white p-3 text-left hover:border-[#2271b1] hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-[#2271b1]" onClick={onAddContainer}><span className="block text-sm font-semibold">Container</span><span className="mt-1 block text-xs leading-5 text-[var(--text-secondary)]">Group related fields in one layout region.</span></button>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+    <aside className="h-fit max-h-[min(76vh,760px)] overflow-y-auto border border-[var(--border-strong)] bg-[#f6f7f7] lg:sticky lg:top-4" aria-label="Field library">
+      <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#f6f7f7] p-3">
+        <h3 className="text-[13px] font-semibold">Add fields</h3>
+        <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Select a field to add it to the current page.</p>
+        <label className="relative mt-3 block">
+          <span className="sr-only">Search fields</span>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
+          <Input type="search" value={search} className="h-10 rounded-[2px] bg-white pl-8 text-[13px]" placeholder="Search fields" onChange={(event) => setSearch(event.target.value)} />
+        </label>
+      </div>
+
+      <div className="space-y-3 p-3">
+        {normalizedSearch === '' && (
+          <section aria-labelledby="field-library-layout">
+            <h4 id="field-library-layout" className="mb-2 text-xs font-semibold">Layout</h4>
+            <div className="grid grid-cols-3 gap-2">
+              <PaletteButton label="Container" icon={Grid2X2} onClick={onAddContainer} />
+            </div>
+          </section>
+        )}
+
+        {categories.map((category) => (
+          <section key={category.key} aria-labelledby={`field-library-${category.key}`}>
+            <h4 id={`field-library-${category.key}`} className="mb-2 text-xs font-semibold">{category.label}</h4>
+            <div className="grid grid-cols-3 gap-2">
+              {category.fields.map((field) => <PaletteButton key={field.key} label={field.label} icon={field.icon} onClick={() => onAddField(field.type, field.label, field.preset)} />)}
+            </div>
+          </section>
+        ))}
+
+        {categories.length === 0 && <p className="border border-dashed border-[var(--border-strong)] bg-white p-3 text-center text-xs text-[var(--text-secondary)]">No fields match “{search.trim()}”.</p>}
+      </div>
     </aside>
+  );
+}
+
+function PaletteButton({ label, icon: Icon, onClick }: { label: string; icon: LucideIcon; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="group grid min-h-16 min-w-0 place-items-center gap-1 border border-[var(--border)] bg-white px-1.5 py-1.5 text-center text-[11px] font-medium leading-4 text-[var(--text-primary)] transition-colors hover:border-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] disabled:cursor-not-allowed disabled:bg-[#f0f0f1] disabled:text-[#8c8f94] sm:min-h-[68px]"
+      title={label}
+      onClick={onClick}
+    >
+      <Icon className="h-5 w-5 text-[#2271b1] group-disabled:text-[#a7aaad]" aria-hidden="true" />
+      <span>{label}</span>
+    </button>
   );
 }
 
@@ -462,7 +594,7 @@ function PreviewGroup({
             </div>
             <button type="button" className="block w-full p-3 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'field', key: field.key })}>
               {field.general.label_visibility === 'visible' && <span className="mb-1 block text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-red-700">*</span>}</span>}
-              <span className="block min-h-9 border border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[13px] text-[var(--text-secondary)]">{field.general.placeholder || previewLabel(field)}</span>
+              <FieldPreviewControl field={field} />
               {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
             </button>
           </div>
@@ -473,11 +605,34 @@ function PreviewGroup({
   );
 }
 
+function FieldPreviewControl({ field }: { field: FieldDefinition }) {
+  const label = field.general.placeholder || previewLabel(field);
+  const frame = 'block min-h-9 border border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[13px] font-normal text-[var(--text-secondary)]';
+
+  if (field.field_type === 'textarea') return <span className={`${frame} min-h-16`}>{label}</span>;
+  if (field.field_type === 'select') return <span className={`${frame} flex items-center justify-between`}><span>{label}</span><ChevronDown className="h-4 w-4" aria-hidden="true" /></span>;
+  if (field.field_type === 'radio') return <span className="grid gap-1.5 py-1 text-[12px] font-normal text-[var(--text-secondary)]"><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-[var(--border-strong)] bg-white" />Option one</span><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 rounded-full border border-[var(--border-strong)] bg-white" />Option two</span></span>;
+  if (field.field_type === 'checkbox') return <span className="grid gap-1.5 py-1 text-[12px] font-normal text-[var(--text-secondary)]"><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 border border-[var(--border-strong)] bg-white" />Option one</span><span className="flex items-center gap-2"><span className="h-3.5 w-3.5 border border-[var(--border-strong)] bg-white" />Option two</span></span>;
+  if (field.field_type === 'toggle') return <span className="flex min-h-9 items-center gap-2 text-[12px] font-normal text-[var(--text-secondary)]"><span className="relative h-5 w-9 rounded-full bg-[#c3c4c7]"><span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm" /></span>No</span>;
+  if (field.field_type === 'file') return <span className="flex min-h-14 items-center justify-center gap-2 border border-dashed border-[var(--border-strong)] bg-[#f6f7f7] px-2 py-2 text-[12px] font-normal text-[var(--text-secondary)]"><FileUp className="h-4 w-4" aria-hidden="true" />Choose a file</span>;
+  if (field.field_type === 'hidden') return <span className="inline-flex min-h-8 items-center gap-1.5 border border-dashed border-[var(--border-strong)] bg-[#f6f7f7] px-2 text-[12px] font-normal text-[var(--text-secondary)]"><EyeOff className="h-3.5 w-3.5" aria-hidden="true" />Not shown to respondents</span>;
+  return <span className={frame}>{label}</span>;
+}
+
 function GroupInspector({ group, identityLocked, isPage, onChange }: { group: FieldGroupDefinition; identityLocked: boolean; isPage: boolean; onChange: (group: FieldGroupDefinition) => void }) {
+  const columnLayout = directFieldColumnLayout(group);
   return (
     <div className="space-y-4 p-4">
         <Control label={isPage ? 'Page label' : 'Container label'} htmlFor="group-label" hint={identityLocked ? 'The inherited layout identity remains unchanged.' : undefined}><Input id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value, step: group.step ? { ...group.step, label: event.target.value } : group.step })} /></Control>
         <Control label="Description" htmlFor="group-description"><textarea id="group-description" className={controlClass} rows={3} maxLength={1000} value={group.description} onChange={(event) => onChange({ ...group, description: event.target.value })} /></Control>
+        <Control label="Field columns" htmlFor="group-columns" hint="Sets the grid width of fields directly inside this page or container.">
+          <select id="group-columns" className={controlClass} value={columnLayout} onChange={(event) => onChange(groupWithColumnLayout(group, Number(event.target.value) as 1 | 2 | 3))}>
+            {columnLayout === 'custom' && <option value="custom" disabled>Custom widths</option>}
+            <option value="1">1 column</option>
+            <option value="2">2 columns</option>
+            <option value="3">3 columns</option>
+          </select>
+        </Control>
         <p className="text-xs text-[var(--text-secondary)]">{isPage ? 'Pages define navigation steps and cannot repeat.' : 'Containers are optional HTML groups for related fields.'}</p>
         {!isPage && <RepeatSettings label="Repeat this Container" repeat={group.repeat} onChange={(repeat) => onChange({ ...group, repeat })} />}
     </div>
@@ -507,11 +662,11 @@ function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefi
   return <div className="space-y-4">
     <Control label="Field label" htmlFor="field-label"><Input id="field-label" value={field.general.label} maxLength={160} onChange={(event) => onChange({ ...field, general: { ...field.general, label: event.target.value } })} /></Control>
     <Control label="Field type" htmlFor="field-type" hint={identityLocked ? 'Defined by the base schema so stored values remain compatible.' : undefined}>
-      <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => { const fieldType = event.target.value as FieldDefinition['field_type']; onChange({ ...field, field_type: fieldType, value_kind: storageKindForFieldType(fieldType), general: { ...field.general, render_type: renderTypeForFieldType(fieldType) } }); }}>
+      <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => onChange(fieldWithType(field, event.target.value as FieldDefinition['field_type']))}>
         {fieldTypes.map((type) => <option key={type} value={type}>{humanize(type)}</option>)}
       </select>
     </Control>
-    <Control label="Render type" htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{fieldRenderTypes.map((renderType) => <option key={renderType} value={renderType}>{humanize(renderType)}</option>)}</select></Control>
+    <Control label="Presentation" htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{renderTypesForFieldType(field.field_type).map((renderType) => <option key={renderType} value={renderType}>{humanize(renderType)}</option>)}</select></Control>
     <Control label="Description" htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={3} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control>
     {supportsPlaceholder && <Control label="Placeholder" htmlFor="field-placeholder"><Input id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
     <RepeatSettings label="Repeat this field" repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} />
@@ -541,12 +696,30 @@ function boundedInteger(value: string): number {
   return Number.isInteger(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
 }
 
+function directFieldColumnLayout(group: FieldGroupDefinition): 'custom' | '1' | '2' | '3' {
+  if (group.fields.length === 0 || group.fields.every((field) => field.general.width === 12)) return '1';
+  if (group.fields.every((field) => field.general.width === 6)) return '2';
+  if (group.fields.every((field) => field.general.width === 4)) return '3';
+  return 'custom';
+}
+
+function groupWithColumnLayout(group: FieldGroupDefinition, columns: 1 | 2 | 3): FieldGroupDefinition {
+  const width: FieldDefinition['general']['width'] = columns === 1 ? 12 : columns === 2 ? 6 : 4;
+  return {
+    ...group,
+    fields: group.fields.map((field) => ({
+      ...field,
+      general: { ...field.general, width, break_before: false },
+    })),
+  };
+}
+
 function DisplaySettings({ field, onChange }: { field: FieldDefinition; onChange: (field: FieldDefinition) => void }) {
   const addAudienceRuleRef = useRef<HTMLButtonElement>(null);
   return <div className="space-y-4">
     <Control label="Description placement" htmlFor="description-placement"><select id="description-placement" className={controlClass} value={field.general.description_placement} onChange={(event) => onChange({ ...field, general: { ...field.general, description_placement: event.target.value as 'before' | 'after' } })}><option value="after">Below field</option><option value="before">Above field</option></select></Control>
     <Control label="Field size" htmlFor="field-size"><select id="field-size" className={controlClass} value={field.general.size} onChange={(event) => onChange({ ...field, general: { ...field.general, size: event.target.value as 'small' | 'medium' | 'large' } })}><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></Control>
-    <Control label="Width" htmlFor="field-width"><select id="field-width" className={controlClass} value={field.general.width} onChange={(event) => onChange({ ...field, general: { ...field.general, width: Number(event.target.value) as FieldDefinition['general']['width'] } })}>{[3, 4, 6, 8, 9, 12].map((width) => <option key={width} value={width}>{width}/12</option>)}</select></Control>
+    <Control label="Grid width" htmlFor="field-width"><select id="field-width" className={controlClass} value={field.general.width} onChange={(event) => onChange({ ...field, general: { ...field.general, width: Number(event.target.value) as FieldDefinition['general']['width'] } })}>{[3, 4, 6, 8, 9, 12].map((width) => <option key={width} value={width}>{width}/12</option>)}</select></Control>
     <Check label="Hide field label" checked={field.general.label_visibility === 'hidden'} onChange={(checked) => onChange({ ...field, general: { ...field.general, label_visibility: checked ? 'hidden' : 'visible' } })} />
     <Check label="Start on a new row" checked={field.general.break_before} onChange={(checked) => onChange({ ...field, general: { ...field.general, break_before: checked } })} />
     <fieldset className="border-t border-[var(--border)] pt-4">

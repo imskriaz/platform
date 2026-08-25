@@ -7,6 +7,7 @@ import {
   createFieldSchemaDocument,
   flattenFieldGroups,
   flattenFields,
+  renderTypesForFieldType,
   validateFieldSchemaDefinition,
 } from './index.ts';
 
@@ -55,6 +56,11 @@ test('rejects incompatible value and renderer contracts', () => {
     context_key: 'payment', schema_key: 'create', revision,
     groups: [createFieldGroupDefinition({ key: 'payment', label: 'Payment', fields: [invalid] })],
   }), InvalidFieldSchemaError);
+});
+
+test('exposes only compatible presentations for each canonical field type', () => {
+  assert.deepEqual(renderTypesForFieldType('number'), ['number_input']);
+  assert.deepEqual(renderTypesForFieldType('checkbox'), ['checkbox_group']);
 });
 
 test('rejects condition impacts whose value does not match the semantic setting', () => {

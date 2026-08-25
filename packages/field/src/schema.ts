@@ -147,6 +147,10 @@ export function defaultRenderTypeForFieldType(fieldType: FieldType): FieldRender
   return fieldContracts[fieldType].defaultRenderType;
 }
 
+export function renderTypesForFieldType(fieldType: FieldType): readonly FieldRenderType[] {
+  return [...fieldContracts[fieldType].renderTypes];
+}
+
 export function isFieldContractCompatible(
   fieldType: FieldType,
   valueKind: FieldValueKind,

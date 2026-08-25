@@ -24,23 +24,27 @@ import {
   TabsTrigger,
 } from '@alumnicommons/ui';
 import { useEffect, useState } from 'react';
-import { SiteLink as Link } from '@/components/SitePathProvider';
+import { useRouter } from 'next/navigation';
+import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { AdminPageHeader } from '@/components/admin-v2/AdminPageHeader';
 import { AdminScreenMeta } from '@/components/admin-v2/AdminScreenMeta';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
 import { FormApiError } from './api';
-import { useAdminForm, useUpdateForm } from './hooks';
+import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
 import { formSlug, formStatusLabel } from './model';
 import type { FormDefinition, FormStatus, UpdateFormInput } from './types';
 
-type EditorSection = 'build' | 'settings';
+type EditorSection = 'edit' | 'settings' | 'confirmations';
 
 export function FormEditorWorkspace({ formId }: { formId: string }) {
+  const router = useRouter();
+  const siteHref = useSiteHref();
   const query = useAdminForm(formId);
+  const formsQuery = useAdminForms({ limit: 100, offset: 0 });
   const update = useUpdateForm({ onSuccess: (saved) => { setDraft(saved); setReviewOpen(false); } });
   const [draft, setDraft] = useState<FormDefinition>();
-  const [section, setSection] = useState<EditorSection>('build');
+  const [section, setSection] = useState<EditorSection>('edit');
   const [reviewOpen, setReviewOpen] = useState(false);
 
   useEffect(() => {
@@ -57,19 +61,40 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     update.mutate({ formId, input: updateInput(draft) });
   };
 
+  const switchForm = (nextFormId: string) => {
+    if (nextFormId === formId) return;
+    if (dirty && !window.confirm('Discard your unsaved form changes?')) return;
+    router.push(siteHref(`/admin/forms/${encodeURIComponent(nextFormId)}`));
+  };
+
   if (query.isLoading || (!draft && !query.error)) {
     return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><p className="border border-[var(--border-strong)] bg-white py-12 text-center text-[13px] text-[var(--text-secondary)]" role="status">Loading form…</p></main>;
   }
   if (query.error || !draft) {
     return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><ErrorState title="Form unavailable" onRetry={() => query.refetch()} /></main>;
   }
+  const formOptions = formsQuery.data?.items.some((form) => form.id === formId)
+    ? formsQuery.data.items
+    : [{ id: formId, name: draft.name }, ...(formsQuery.data?.items ?? [])];
 
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help="Build the form, review its public wording, then publish it when it is ready to accept responses." />
+      <div className="mb-1 flex min-w-0 items-center gap-2 text-[12px]">
+        <label htmlFor="form-switcher" className="font-semibold text-[var(--text-secondary)]">Form</label>
+        <select
+          id="form-switcher"
+          className="h-8 min-w-0 max-w-sm border border-[var(--border-strong)] bg-white px-2 text-[13px] font-semibold focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
+          value={formId}
+          onChange={(event) => switchForm(event.target.value)}
+        >
+          {formOptions.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}
+        </select>
+        <Link href="/admin/forms" className="shrink-0 text-[#2271b1] hover:underline">All forms</Link>
+      </div>
       <AdminPageHeader
-        title={draft.name}
-        action={<div className="flex flex-wrap items-center gap-2"><Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`/admin/forms/${formId}/submissions`}>Responses</Link></Button><Button size="sm" className="rounded-none" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save changes'}</Button></div>}
+        title="Edit form"
+        action={<Button size="sm" className="rounded-none" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save changes'}</Button>}
       />
 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
@@ -80,11 +105,15 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
       {publishing && !publishReady && <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Add at least one field before publishing this form.</p>}
 
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
-        <TabsList aria-label="Form editor">
-          <TabsTrigger value="build">Build</TabsTrigger>
+        <div className="mb-2 flex min-w-0 items-end border-b border-[var(--border-strong)] bg-[#f6f7f7]">
+        <TabsList aria-label="Form editor" className="min-w-0 flex-1 border-0 bg-transparent">
+          <TabsTrigger value="edit">Edit</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="confirmations">Confirmations</TabsTrigger>
         </TabsList>
-        <TabsContent value="build" className="max-w-full overflow-x-auto">
+        <Link href={`/admin/forms/${formId}/submissions`} className="inline-flex min-h-11 shrink-0 items-center border-l border-[var(--border)] px-4 text-sm font-medium text-[var(--text-secondary)] hover:bg-white hover:text-[#2271b1] sm:min-h-9">Entries</Link>
+        </div>
+        <TabsContent value="edit" className="max-w-full overflow-x-auto">
           <FieldSchemaBuilder
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
@@ -93,10 +122,27 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           />
         </TabsContent>
         <TabsContent value="settings"><FormSettings draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
+        <TabsContent value="confirmations"><FormConfirmations draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
       </Tabs>
 
       <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} onOpenChange={setReviewOpen} onConfirm={save} />
     </main>
+  );
+}
+
+function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
+  return (
+    <section className="max-w-2xl border border-[var(--border-strong)] bg-white p-4" aria-labelledby="form-confirmations-heading">
+      <h2 id="form-confirmations-heading" className="text-base font-semibold">Default confirmation</h2>
+      <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Shown after a response is accepted.</p>
+      <label htmlFor="form-confirmation-message" className="mt-4 block text-[13px] font-semibold">Message</label>
+      <textarea
+        id="form-confirmation-message"
+        className="mt-1 min-h-28 w-full border border-[var(--border-strong)] bg-white px-3 py-2 text-[14px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
+        value={draft.confirmation_message}
+        onChange={(event) => onChange({ ...draft, confirmation_message: event.target.value })}
+      />
+    </section>
   );
 }
 
@@ -175,9 +221,8 @@ const formSettingsSchema: FieldSchemaDefinition = {
       settingsField('slug', 'Address', 'text_input', 'text', 1, 'The public form address, without spaces.'),
       settingsField('description', 'Description', 'textarea', 'textarea', 2),
       settingsField('submit_label', 'Submit button', 'text_input', 'text', 3, 'The action label shown to members.'),
-      settingsField('confirmation_message', 'Confirmation message', 'textarea', 'textarea', 4),
       {
-        ...settingsField('status', 'Status', 'select', 'select', 5),
+        ...settingsField('status', 'Status', 'select', 'select', 4),
         options: { type: 'entries', entries: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }, { value: 'archived', label: 'Archived' }] },
       },
     ],
@@ -229,7 +274,6 @@ function formSettingsValues(draft: FormDefinition): FieldValueMap {
     slug: draft.slug,
     description: draft.description,
     submit_label: draft.submit_label,
-    confirmation_message: draft.confirmation_message,
     status: draft.status,
   };
 }
@@ -242,7 +286,6 @@ function formFromSettingsValues(draft: FormDefinition, values: FieldValueMap): F
     slug: formSlug(text('slug', draft.slug)),
     description: text('description', draft.description),
     submit_label: text('submit_label', draft.submit_label),
-    confirmation_message: text('confirmation_message', draft.confirmation_message),
     status: text('status', draft.status) as FormStatus,
   };
 }

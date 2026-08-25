@@ -5,11 +5,15 @@ import {
   addChildGroup,
   addContainer,
   addField,
+  addFieldPreset,
   addGroup,
   addPage,
+  applyColumnLayout,
+  createField,
   createGroup,
   findField,
   findGroup,
+  fieldWithType,
   insertionGroupKey,
   moveFieldToGroup,
   resizeField,
@@ -41,6 +45,28 @@ test('derives one storage kind for each input type', () => {
   assert.equal(createGroup('identity').fields.length, 0);
 });
 
+test('changes field types without retaining incompatible presentation state', () => {
+  const select = fieldWithType(createField('choice'), 'select');
+  assert.deepEqual(select.options, { type: 'entries', entries: [] });
+
+  const password = fieldWithType(select, 'password');
+  assert.equal(password.input.password, true);
+  assert.equal(password.general.render_type, 'password_input');
+  assert.equal(password.options, undefined);
+});
+
+test('creates reusable vendor-neutral field presets from the core field contract', () => {
+  const page = addPage(empty);
+  const currency = addFieldPreset(page.schema, page.groupKey, 'number', 'Currency', 'currency');
+  const rating = addFieldPreset(currency.schema, page.groupKey, 'radio', 'Rating', 'rating');
+  const consent = addFieldPreset(rating.schema, page.groupKey, 'toggle', 'Consent', 'consent');
+
+  assert.equal(findField(consent.schema, currency.fieldKey)?.input.mask, 'currency');
+  assert.equal(findField(consent.schema, currency.fieldKey)?.value_kind, 'decimal');
+  assert.deepEqual(findField(consent.schema, rating.fieldKey)?.options?.entries?.map((entry) => entry.value), ['1', '2', '3', '4', '5']);
+  assert.equal(findField(consent.schema, consent.fieldKey)?.input.required, true);
+});
+
 test('adds Gutenberg-style Page, Container, and typed field elements', () => {
   const page = addPage(empty);
   assert.equal(page.schema.groups[0]?.label, 'Page 1');
@@ -52,6 +78,20 @@ test('adds Gutenberg-style Page, Container, and typed field elements', () => {
   assert.equal(field.schema.groups[0]?.groups[0]?.fields[0]?.field_type, 'email');
   assert.equal(field.schema.groups[0]?.groups[0]?.fields[0]?.general.render_type, 'email_input');
   assert.equal(field.schema.groups[0]?.groups[0]?.fields[0]?.general.label, 'Email');
+  assert.equal(createField('password', 'Password', 'password').input.password, true);
+});
+
+test('promotes existing root sections to ordered pages when a page is added', () => {
+  const section = addGroup(empty);
+  const page = addPage(section);
+  const nextPage = addPage(page.schema);
+  const moved = moveSelection(nextPage.schema, { kind: 'group', key: nextPage.groupKey }, -1);
+
+  assert.deepEqual(page.schema.groups.map((group) => group.step?.sort_order), [0, 1]);
+  assert.equal(page.schema.groups[0]?.step?.label, 'Untitled section');
+  assert.equal(page.schema.groups[1]?.label, 'Page 2');
+  assert.equal(moved.groups[1]?.key, nextPage.groupKey);
+  assert.deepEqual(moved.groups.map((group) => group.step?.sort_order), [0, 1, 2]);
 });
 
 test('inserts beside the current field or into the first available layout container', () => {
@@ -76,4 +116,19 @@ test('moves fields between 12-column layout containers and resizes on bounded gr
   let bounded = smaller;
   for (let index = 0; index < 10; index += 1) bounded = resizeField(bounded, added.fieldKey, -1);
   assert.equal(findField(bounded, added.fieldKey)?.general.width, 3);
+});
+
+test('applies one, two, or three column layouts to the selected container fields', () => {
+  const page = addPage(empty);
+  const first = addField(page.schema, page.groupKey, 'text', 'First');
+  const second = addField(first.schema, page.groupKey, 'email', 'Second');
+
+  const twoColumns = applyColumnLayout(second.schema, page.groupKey, 2);
+  assert.deepEqual(findGroup(twoColumns, page.groupKey)?.fields.map((field) => field.general.width), [6, 6]);
+
+  const threeColumns = applyColumnLayout(twoColumns, page.groupKey, 3);
+  assert.deepEqual(findGroup(threeColumns, page.groupKey)?.fields.map((field) => field.general.width), [4, 4]);
+
+  const oneColumn = applyColumnLayout(threeColumns, page.groupKey, 1);
+  assert.deepEqual(findGroup(oneColumn, page.groupKey)?.fields.map((field) => field.general.width), [12, 12]);
 });

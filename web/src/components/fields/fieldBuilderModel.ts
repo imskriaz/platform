@@ -6,6 +6,8 @@ import type {
   FieldValueKind,
 } from '@alumnicommons/field';
 import {
+  createFieldDefinition,
+  createFieldGroupDefinition,
   defaultRenderTypeForFieldType,
   defaultValueKindForFieldType,
 } from '@alumnicommons/field';
@@ -14,44 +16,36 @@ export type FieldSelection =
   | { kind: 'group'; key: string }
   | { kind: 'field'; key: string };
 
+export type FieldPreset =
+  | 'default'
+  | 'name'
+  | 'address'
+  | 'decimal'
+  | 'currency'
+  | 'percentage'
+  | 'calculated'
+  | 'rating'
+  | 'opinion_scale'
+  | 'consent'
+  | 'time'
+  | 'month'
+  | 'image'
+  | 'signature';
+
 export function createField(
   key: string,
   label = 'Untitled field',
   fieldType: FieldType = 'text',
 ): FieldDefinition {
-  return {
+  return createFieldDefinition({
     key,
+    label,
     field_type: fieldType,
-    value_kind: defaultValueKindForFieldType(fieldType),
-    sort_order: 0,
-    general: {
-      label,
-      render_type: defaultRenderTypeForFieldType(fieldType),
-      description: '',
-      placeholder: '',
-      description_placement: 'after',
-      size: 'medium',
-      label_visibility: 'visible',
-      width: 12,
-      break_before: false,
-    },
-    input: {
-      required: false,
-      mask: '',
-      read_only: false,
-      password: false,
-      edit_lock: 'none',
-      redact: false,
-      moderation: false,
-      remove_field: false,
-    },
-    conditions: [],
-    visibility: [],
-  };
+  });
 }
 
 export function createGroup(key: string, label = 'Untitled section'): FieldGroupDefinition {
-  return { key, label, description: '', sort_order: 0, groups: [], fields: [] };
+  return createFieldGroupDefinition({ key, label });
 }
 
 export function addGroup(schema: FieldSchemaDefinition): FieldSchemaDefinition {
@@ -64,13 +58,17 @@ export function addPage(
 ): { schema: FieldSchemaDefinition; groupKey: string } {
   const groupKeys = new Set(flattenGroups(schema.groups).map((group) => group.key));
   const groupKey = nextKey('page', groupKeys);
-  const pageNumber = schema.groups.filter((group) => group.step !== undefined).length + 1;
+  const existingPages = schema.groups.map((group, index) => ({
+    ...group,
+    step: group.step ?? { key: `${group.key}_step`, label: group.label, sort_order: index },
+  }));
+  const pageNumber = existingPages.length + 1;
   const label = `Page ${pageNumber}`;
   const group = {
     ...createGroup(groupKey, label),
     step: { key: `${groupKey}_step`, label, sort_order: schema.groups.length },
   };
-  return { groupKey, schema: { ...schema, groups: reindex([...schema.groups, group]) } };
+  return { groupKey, schema: { ...schema, groups: reindexRootGroups([...existingPages, group]) } };
 }
 
 export function addChildGroup(
@@ -121,6 +119,20 @@ export function addField(
   };
 }
 
+export function addFieldPreset(
+  schema: FieldSchemaDefinition,
+  groupKey: string,
+  fieldType: FieldType,
+  label: string,
+  preset: FieldPreset = 'default',
+): { schema: FieldSchemaDefinition; fieldKey: string } {
+  const result = addField(schema, groupKey, fieldType, label);
+  return {
+    ...result,
+    schema: updateField(result.schema, result.fieldKey, (field) => fieldForPreset(field, preset)),
+  };
+}
+
 export function updateGroup(
   schema: FieldSchemaDefinition,
   groupKey: string,
@@ -156,7 +168,7 @@ export function removeSelection(
       })),
     };
   }
-  return { ...schema, groups: removeGroup(schema.groups, selection.key) };
+  return { ...schema, groups: reindexRootGroups(removeGroup(schema.groups, selection.key)) };
 }
 
 export function moveSelection(
@@ -165,7 +177,7 @@ export function moveSelection(
   direction: -1 | 1,
 ): FieldSchemaDefinition {
   if (selection.kind === 'group') {
-    return { ...schema, groups: moveItem(schema.groups, selection.key, direction) };
+    return { ...schema, groups: reindexRootGroups(moveItem(schema.groups, selection.key, direction)) };
   }
   return {
     ...schema,
@@ -213,6 +225,21 @@ export function resizeField(
   });
 }
 
+export function applyColumnLayout(
+  schema: FieldSchemaDefinition,
+  groupKey: string,
+  columns: 1 | 2 | 3,
+): FieldSchemaDefinition {
+  const width: FieldDefinition['general']['width'] = columns === 1 ? 12 : columns === 2 ? 6 : 4;
+  return updateGroup(schema, groupKey, (group) => ({
+    ...group,
+    fields: group.fields.map((field) => ({
+      ...field,
+      general: { ...field.general, width, break_before: false },
+    })),
+  }));
+}
+
 export function findGroup(schema: FieldSchemaDefinition, key: string): FieldGroupDefinition | undefined {
   return flattenGroups(schema.groups).find((group) => group.key === key);
 }
@@ -235,6 +262,56 @@ export function storageKindForFieldType(fieldType: FieldType): FieldValueKind {
 
 export function renderTypeForFieldType(fieldType: FieldType): FieldDefinition['general']['render_type'] {
   return defaultRenderTypeForFieldType(fieldType);
+}
+
+export function fieldWithType(field: FieldDefinition, fieldType: FieldType): FieldDefinition {
+  const { options, ...fieldWithoutOptions } = field;
+  const acceptsOptions = ['select', 'radio', 'checkbox'].includes(fieldType);
+  return {
+    ...fieldWithoutOptions,
+    field_type: fieldType,
+    value_kind: defaultValueKindForFieldType(fieldType),
+    general: { ...field.general, render_type: defaultRenderTypeForFieldType(fieldType) },
+    input: { ...field.input, password: fieldType === 'password' },
+    ...(acceptsOptions ? { options: options ?? { type: 'entries', entries: [] } } : {}),
+  };
+}
+
+function fieldForPreset(field: FieldDefinition, preset: FieldPreset): FieldDefinition {
+  switch (preset) {
+    case 'name':
+      return { ...field, general: { ...field.general, placeholder: 'Full name' } };
+    case 'address':
+      return { ...field, general: { ...field.general, placeholder: 'Street, city, region, postal code' } };
+    case 'decimal':
+      return { ...field, value_kind: 'decimal', general: { ...field.general, placeholder: '0.00' } };
+    case 'currency':
+      return { ...field, value_kind: 'decimal', general: { ...field.general, placeholder: '0.00' }, input: { ...field.input, mask: 'currency' } };
+    case 'percentage':
+      return { ...field, value_kind: 'decimal', general: { ...field.general, placeholder: '0–100' }, input: { ...field.input, mask: 'percentage' } };
+    case 'calculated':
+      return { ...field, value_kind: 'decimal', general: { ...field.general, placeholder: 'Calculated value' }, input: { ...field.input, read_only: true } };
+    case 'rating':
+      return { ...field, options: optionSource(['1', '2', '3', '4', '5']) };
+    case 'opinion_scale':
+      return { ...field, options: optionSource(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']) };
+    case 'consent':
+      return { ...field, input: { ...field.input, required: true } };
+    case 'time':
+      return { ...field, general: { ...field.general, placeholder: 'HH:MM' }, input: { ...field.input, mask: 'time' } };
+    case 'month':
+      return { ...field, general: { ...field.general, placeholder: 'YYYY-MM' }, input: { ...field.input, mask: 'month' } };
+    case 'image':
+      return { ...field, general: { ...field.general, description: 'Accept an image from the respondent.' } };
+    case 'signature':
+      return { ...field, general: { ...field.general, description: 'Collect a signature image.' } };
+    case 'default':
+      return field;
+  }
+}
+
+function optionSource(values: readonly string[]): NonNullable<FieldDefinition['options']> {
+  return { type: 'entries', entries: values.map((value) => ({ value, label: value })) };
 }
 
 export function insertionGroupKey(
@@ -299,6 +376,14 @@ function moveItem<T extends { key: string; sort_order: number }>(items: readonly
 
 function reindex<T extends { sort_order: number }>(items: readonly T[]): T[] {
   return items.map((item, index) => ({ ...item, sort_order: index }));
+}
+
+function reindexRootGroups(groups: readonly FieldGroupDefinition[]): FieldGroupDefinition[] {
+  return groups.map((group, index) => ({
+    ...group,
+    sort_order: index,
+    ...(group.step ? { step: { ...group.step, sort_order: index } } : {}),
+  }));
 }
 
 function nextKey(prefix: string, keys: ReadonlySet<string>): string {

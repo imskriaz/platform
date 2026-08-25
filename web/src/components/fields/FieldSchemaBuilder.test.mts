@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { fieldTypes } from '@alumnicommons/field';
 import ts from 'typescript';
 
 const source = await readFile(new URL('./FieldSchemaBuilder.tsx', import.meta.url), 'utf8');
 
-test('provides the compact Gutenberg-style shared builder and modal settings contract', () => {
+test('provides the compact shared builder and modal settings contract', () => {
   for (const label of ['General', 'Display', 'Input', 'Suggestions', 'Conditions']) {
     assert.match(source, new RegExp(`label: '${label}'`));
   }
@@ -14,16 +15,31 @@ test('provides the compact Gutenberg-style shared builder and modal settings con
   assert.match(source, /<TabsTrigger/);
   assert.match(source, /<TabsContent/);
   assert.doesNotMatch(source, /role="tablist"/);
-  assert.match(source, /Element library/);
-  assert.match(source, /<Accordion/);
-  assert.match(source, /<AccordionItem open>/);
-  assert.match(source, /<AccordionTrigger/);
-  assert.match(source, />Basic fields</);
+  assert.match(source, /aria-label="Field library"/);
+  assert.match(source, />Add fields</);
+  assert.match(source, /placeholder="Search fields"/);
+  for (const category of ['Basic information', 'Text', 'Numbers', 'Choices', 'Date and time', 'Uploads', 'Advanced']) {
+    assert.match(source, new RegExp(`label: '${category}'`));
+  }
+  for (const fieldType of fieldTypes) {
+    assert.match(source, new RegExp(`type: '${fieldType}'`));
+  }
   assert.match(source, />Layout</);
   assert.match(source, /aria-label=\{`\$\{schemaLabel\} pages`\}/);
-  assert.match(source, /<TabsContent key=\{group\.key\} value=\{group\.key\}>/);
-  assert.match(source, />Page</);
-  assert.match(source, />Container</);
+  assert.match(source, /<TabsContent key=\{group\.key\} value=\{group\.key\} className=/);
+  assert.match(source, /aria-label="Page tabs"/);
+  for (const field of ['Currency', 'Percentage', 'Calculated', 'Rating', 'Opinion scale', 'Consent', 'Time', 'Month', 'Image upload', 'Signature']) {
+    assert.match(source, new RegExp(`label: '${field}'`));
+  }
+  assert.match(source, /aria-label="Add page"/);
+  assert.match(source, />Add first page</);
+  assert.match(source, /label="Container"/);
+  assert.doesNotMatch(source, /label="Page"/);
+  assert.doesNotMatch(source, /field-library-grid/);
+  assert.doesNotMatch(source, /onApplyColumns/);
+  assert.match(source, /label="Field columns"/);
+  assert.match(source, /label="Grid width"/);
+  assert.match(source, />Custom widths</);
   assert.match(source, /<Dialog open=\{Boolean\(settingsDraft\)\}/);
   assert.match(source, />Cancel</);
   assert.match(source, />Apply</);
@@ -41,6 +57,11 @@ test('provides the compact Gutenberg-style shared builder and modal settings con
   assert.match(source, /Repeat this Container/);
   assert.match(source, /Pages define navigation steps and cannot repeat/);
   assert.doesNotMatch(source, /xl:grid-cols-\[230px/);
+  assert.match(source, /function FieldPreviewControl/);
+  assert.match(source, /field\.field_type === 'radio'/);
+  assert.match(source, /field\.field_type === 'checkbox'/);
+  assert.match(source, /field\.field_type === 'toggle'/);
+  assert.match(source, /field\.field_type === 'file'/);
   assert.match(source, /Auto-fill mapped fields/);
   assert.match(source, /Add audience rule/);
   assert.match(source, /Add action/);
