@@ -14,6 +14,7 @@
     "check-types": "turbo check-types",
     "test": "node --test tools/*.test.mjs",
     "db:migrate": "corepack pnpm --filter @alumnicommons/api db:migrate",
+    "db:migrate:development": "corepack pnpm --filter @alumnicommons/api db:migrate:development",
     "db:status": "corepack pnpm --filter @alumnicommons/api db:status",
     "db:reset": "corepack pnpm --filter @alumnicommons/api db:reset",
     "generate:tokens": "corepack pnpm --filter @alumnicommons/design-tokens generate",

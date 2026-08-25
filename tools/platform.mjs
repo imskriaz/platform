@@ -297,10 +297,14 @@ function localDatabaseHost(host) {
   return ['localhost', '127.0.0.1', '::1'].includes(host.replace(/^\[|\]$/gu, '').toLowerCase());
 }
 
-function applyDatabaseMigrations(env) {
+export function databaseMigrationCommand(mode) {
+  return mode === 'dev' ? 'dev-up' : 'up';
+}
+
+function applyDatabaseMigrations(env, mode = 'start') {
   console.log('Applying PostgreSQL migrations...');
   try {
-    run(process.execPath, [path.join(repositoryRoot, 'api', 'scripts', 'migrate.mjs'), 'up'], {
+    run(process.execPath, [path.join(repositoryRoot, 'api', 'scripts', 'migrate.mjs'), databaseMigrationCommand(mode)], {
       env,
       timeoutMs: 120_000,
     });
@@ -1046,7 +1050,7 @@ async function startNodeDevelopment(state, env, profile, dockerAvailable, worker
   console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
   await startNodeDevelopmentInfrastructure(env, dockerAvailable);
   requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
-  applyDatabaseMigrations(env);
+  applyDatabaseMigrations(env, 'dev');
   const notificationWorker = startNotificationWorker(state, workerLaunch);
   await waitForNotificationWorker(state, notificationWorker);
   for (const name of ['api', 'proxy']) {

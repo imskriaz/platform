@@ -121,6 +121,24 @@ corepack pnpm --filter @alumnicommons/api db:reset
 Remove-Item Env:DEVELOPMENT_RESET_DATABASE
 ```
 
+Applied migration files are immutable. Add a new numbered migration for every
+later schema change. The runner validates the complete applied history before it
+writes anything, including renamed, edited, deleted, and out-of-order files.
+
+For a disposable local database, development startup can recover from migration
+history drift by rebuilding and reseeding the database. This remains off unless
+both settings are explicit in `.env`:
+
+```dotenv
+DEVELOPMENT_MIGRATION_RECOVERY=reset
+DEVELOPMENT_RESET_DATABASE=alumnicommons_platform
+```
+
+The confirmation database name must exactly match the connected database, and
+automatic recovery refuses to run unless `NODE_ENV=development` and PostgreSQL
+is reached through a loopback address. Production startup always fails closed
+on migration drift.
+
 ## Run AlumniCommons
 
 Production-mode local stack:

@@ -20,6 +20,7 @@
     "smoke:migrations": "node scripts/smoke-migrations.mjs",
     "smoke:runtime": "node scripts/smoke-runtime.mjs",
     "db:migrate": "node scripts/migrate.mjs up",
+    "db:migrate:development": "node scripts/migrate.mjs dev-up",
     "db:status": "node scripts/migrate.mjs status",
     "db:reset": "node scripts/migrate.mjs reset"
   },
