@@ -25,18 +25,15 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
   const query = useAdminPostFeaturedMedia(postId ?? '', { enabled: Boolean(postId) });
   const replace = useReplaceAdminPostFeaturedMedia();
   const remove = useDeleteAdminPostFeaturedMedia();
-  const [mode, setMode] = useState<FeaturedMedia['presentation_mode']>('single');
   const [items, setItems] = useState<DraftItem[]>([]);
   const [picker, setPicker] = useState<PickerTarget>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!query.data) {
-      setMode('single');
       setItems([]);
       return;
     }
-    setMode(query.data.presentation_mode);
     setItems(query.data.items.map((item) => ({
       asset_id: item.asset.id,
       poster_asset_id: item.poster?.id ?? null,
@@ -66,8 +63,7 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
   if (query.error) return <p className="p-3 text-sm text-red-800" role="alert">Featured media could not be loaded.</p>;
 
   const pending = replace.isPending || remove.isPending;
-  const minimumItems = mode === 'single' ? 1 : 2;
-  const canSave = items.length >= minimumItems && (mode !== 'single' || items.length === 1);
+  const presentationMode: FeaturedMedia['presentation_mode'] = items.length > 1 ? 'slideshow' : 'single';
 
   function choose(asset: AdminAsset) {
     if (!picker) return;
@@ -86,7 +82,7 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
           asset,
           poster: null,
         };
-        return mode === 'single' ? [next] : [...current, next].slice(0, 50);
+        return [...current, next].slice(0, 50);
       });
     }
     setPicker(undefined);
@@ -104,25 +100,6 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
 
   return (
     <div className="space-y-3 p-3">
-      <label className="grid gap-1 text-sm font-semibold" htmlFor="featured-media-mode">
-        Presentation
-        <select
-          id="featured-media-mode"
-          className="h-9 border border-[var(--border-strong)] bg-white px-2 font-normal"
-          value={mode}
-          disabled={pending}
-          onChange={(event) => {
-            const next = event.target.value as FeaturedMedia['presentation_mode'];
-            setMode(next);
-            if (next === 'single') setItems((current) => current.slice(0, 1));
-          }}
-        >
-          <option value="single">Single image or video</option>
-          <option value="gallery">Gallery</option>
-          <option value="slideshow">Slideshow</option>
-        </select>
-      </label>
-
       {items.length > 0 && (
         <ol className="space-y-2">
           {items.map((item, index) => (
@@ -147,8 +124,8 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
                       {item.poster ? 'Change poster' : 'Add poster'}
                     </Button>
                   )}
-                  {mode !== 'single' && <Button type="button" size="icon" variant="outline" aria-label="Move media up" disabled={pending || index === 0} onClick={() => move(index, -1)}><ChevronUp size={16} /></Button>}
-                  {mode !== 'single' && <Button type="button" size="icon" variant="outline" aria-label="Move media down" disabled={pending || index === items.length - 1} onClick={() => move(index, 1)}><ChevronDown size={16} /></Button>}
+                  {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label="Move media up" disabled={pending || index === 0} onClick={() => move(index, -1)}><ChevronUp size={16} /></Button>}
+                  {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label="Move media down" disabled={pending || index === items.length - 1} onClick={() => move(index, 1)}><ChevronDown size={16} /></Button>}
                   <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => setItems((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}>Remove</Button>
                 </div>
               </div>
@@ -158,11 +135,10 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button ref={triggerRef} type="button" size="sm" variant="outline" disabled={pending || (mode === 'single' && items.length === 1)} onClick={() => setPicker({ kind: 'asset', mediaKind: 'image' })}><ImageIcon size={16} /> Add image</Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending || (mode === 'single' && items.length === 1)} onClick={() => setPicker({ kind: 'asset', mediaKind: 'video' })}><Video size={16} /> Add video</Button>
+        <Button ref={triggerRef} type="button" size="sm" variant="outline" disabled={pending} onClick={() => setPicker({ kind: 'asset', mediaKind: 'image' })}><ImageIcon size={16} /> Add image</Button>
+        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => setPicker({ kind: 'asset', mediaKind: 'video' })}><Video size={16} /> Add video</Button>
       </div>
 
-      {mode !== 'single' && items.length < 2 && <p className="text-xs text-amber-800">Add at least two items for a {mode}.</p>}
       {(replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">Featured media could not be saved. Refresh and try again.</p>}
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-3">
@@ -170,12 +146,12 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
         <Button
           type="button"
           size="sm"
-          disabled={pending || !canSave}
+          disabled={pending || items.length === 0}
           onClick={() => replace.mutate({
             postId,
             input: {
               revision: query.data?.revision ?? null,
-              presentation_mode: mode,
+              presentation_mode: presentationMode,
               items: items.map((item) => ({
                 asset_id: item.asset_id,
                 poster_asset_id: item.poster_asset_id,

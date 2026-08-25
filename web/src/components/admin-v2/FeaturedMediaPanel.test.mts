@@ -8,9 +8,9 @@ test('offers the complete definition-gated featured media workflow', () => {
   assert.match(source, /useAdminPostFeaturedMedia/u);
   assert.match(source, /useReplaceAdminPostFeaturedMedia/u);
   assert.match(source, /useDeleteAdminPostFeaturedMedia/u);
-  assert.match(source, /Single image or video/u);
-  assert.match(source, /Gallery/u);
-  assert.match(source, /Slideshow/u);
+  assert.match(source, /items\.length > 1 \? 'slideshow' : 'single'/u);
+  assert.match(source, /presentation_mode: presentationMode/u);
+  assert.doesNotMatch(source, /featured-media-mode|Presentation|Gallery/u);
   assert.match(source, /Add poster/u);
   assert.match(source, /Save this content as a draft before adding featured media/u);
 });

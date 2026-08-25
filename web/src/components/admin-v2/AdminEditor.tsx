@@ -260,7 +260,7 @@ export function AdminEditor({
 
   return (
     <div className="min-w-0" aria-label={ariaLabel}>
-      {heading && <div className="mb-4 min-w-0">{heading}</div>}
+      {heading && <div className="min-w-0">{heading}</div>}
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
         {renderRegion('content')}
         {renderRegion('sidebar')}
