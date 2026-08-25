@@ -6,6 +6,10 @@ import { applyMigrations } from '../../../tools/postgres-migrations.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const migrationsDirectory = path.join(packageRoot, 'db', 'migrations');
+const migrationOptions = {
+  historyTable: 'marketplace_schema_migrations',
+  lockName: 'alumnicommons.marketplace.schema-migrations',
+};
 
 async function migrate() {
   const connectionString = process.env.MIGRATION_DATABASE_URL;
@@ -13,7 +17,7 @@ async function migrate() {
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 60_000 });
   await client.connect();
   try {
-    await applyMigrations(client, [migrationsDirectory]);
+    await applyMigrations(client, [migrationsDirectory], migrationOptions);
   } finally {
     await client.end();
   }
