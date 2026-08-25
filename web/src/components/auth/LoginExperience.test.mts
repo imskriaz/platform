@@ -95,6 +95,9 @@ test('uses the official international phone input with E.164 output and compact 
   assert.match(source, /strictMode/);
   assert.match(source, /htmlFor="sign-in-identity"/);
   assert.match(source, /htmlFor="sign-in-password"/);
+  assert.match(source, /<label className="sr-only" htmlFor="sign-in-identity">/);
+  assert.match(source, /<label className="sr-only" htmlFor="sign-in-password">/);
+  assert.match(source, /<Button className="mt-2 !h-11 w-full/);
   assert.match(source, /aria-invalid=\{invalid\}/);
   assert.doesNotMatch(source, /sign-in-identity-help/);
   assert.doesNotMatch(source, /Include your country code/);

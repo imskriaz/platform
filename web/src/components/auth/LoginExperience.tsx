@@ -218,7 +218,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
 
         {mode === 'password' && (
           <div className="mt-3">
-            <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]" htmlFor="sign-in-password">Password</label>
+            <label className="sr-only" htmlFor="sign-in-password">Password</label>
             <span className="relative block">
               <LockKeyhole
                 aria-hidden="true"
@@ -268,7 +268,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
           <MethodSwitch disabled={busy} onClick={() => selectMode('otp')}>Use a one-time code instead</MethodSwitch>
         )}
 
-        <Button className="mt-1 !h-11 w-full rounded-md bg-[var(--accent)] text-[15px] font-semibold shadow-none hover:bg-[var(--accent-hover)]" disabled={busy || !canSubmit} type="submit">
+        <Button className="mt-2 !h-11 w-full rounded-md bg-[var(--accent)] text-[15px] font-semibold shadow-none hover:bg-[var(--accent-hover)]" disabled={busy || !canSubmit} type="submit">
           {busy ? (
             <><LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />Please wait…</>
           ) : mode === 'otp' ? (identityType === 'phone' ? 'Text me a code' : 'Email me a code') : 'Sign in'}
@@ -420,7 +420,7 @@ function IdentityField({ disabled, errorMessageId, identityType, invalid, value,
   const label = email ? 'Email address' : 'Mobile number';
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]" htmlFor="sign-in-identity">{label}</label>
+      <label className="sr-only" htmlFor="sign-in-identity">{label}</label>
       {email ? (
         <span className="relative block">
           <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
