@@ -11,6 +11,7 @@ import {
   applyColumnLayout,
   createField,
   createGroup,
+  duplicateField,
   findField,
   findGroup,
   fieldWithType,
@@ -116,6 +117,22 @@ test('moves fields between 12-column layout containers and resizes on bounded gr
   let bounded = smaller;
   for (let index = 0; index < 10; index += 1) bounded = resizeField(bounded, added.fieldKey, -1);
   assert.equal(findField(bounded, added.fieldKey)?.general.width, 3);
+});
+
+test('duplicates a field beside its source with a unique stable key', () => {
+  const page = addPage(empty);
+  const added = addField(page.schema, page.groupKey, 'email', 'Work email');
+  const source = findField(added.schema, added.fieldKey)!;
+  const duplicated = duplicateField(added.schema, added.fieldKey);
+  const fields = findGroup(duplicated.schema, page.groupKey)?.fields ?? [];
+
+  assert.deepEqual(fields.map(({ key, sort_order }) => ({ key, sort_order })), [
+    { key: added.fieldKey, sort_order: 0 },
+    { key: duplicated.fieldKey, sort_order: 1 },
+  ]);
+  assert.equal(fields[1]?.general.label, 'Work email');
+  assert.notEqual(fields[1], source);
+  assert.notEqual(fields[1]?.general, source.general);
 });
 
 test('applies one, two, or three column layouts to the selected container fields', () => {

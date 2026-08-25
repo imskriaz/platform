@@ -155,6 +155,27 @@ export function updateField(
   };
 }
 
+export function duplicateField(
+  schema: FieldSchemaDefinition,
+  fieldKey: string,
+): { schema: FieldSchemaDefinition; fieldKey: string } {
+  const keys = new Set(flattenFields(schema.groups).map((field) => field.key));
+  const nextFieldKey = nextKey('field', keys);
+  return {
+    fieldKey: nextFieldKey,
+    schema: {
+      ...schema,
+      groups: mapGroups(schema.groups, (group) => {
+        const index = group.fields.findIndex((field) => field.key === fieldKey);
+        if (index < 0) return group;
+        const fields = [...group.fields];
+        fields.splice(index + 1, 0, { ...structuredClone(group.fields[index]!), key: nextFieldKey });
+        return { ...group, fields: reindex(fields) };
+      }),
+    },
+  };
+}
+
 export function removeSelection(
   schema: FieldSchemaDefinition,
   selection: FieldSelection,

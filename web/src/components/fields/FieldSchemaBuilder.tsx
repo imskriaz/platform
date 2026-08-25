@@ -44,6 +44,7 @@ import {
   ChevronDown,
   CircleDot,
   Clock3,
+  Copy,
   EyeOff,
   FileUp,
   Grid2X2,
@@ -60,6 +61,7 @@ import {
   Phone,
   Plus,
   Search,
+  Settings2,
   ShieldCheck,
   Star,
   TextCursorInput,
@@ -73,6 +75,7 @@ import {
   addFieldPreset,
   addContainer,
   addPage,
+  duplicateField,
   findField,
   findGroup,
   fieldWithType,
@@ -196,6 +199,7 @@ export function FieldSchemaBuilder({
   const [createdBaseline, setCreatedBaseline] = useState<FieldSchemaDefinition>();
   const [fieldTargetGroupKey, setFieldTargetGroupKey] = useState<string>();
   const [draggedFieldKey, setDraggedFieldKey] = useState<string>();
+  const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const pointerDrag = useRef<{ fieldKey: string; startX: number; startY: number; moved: boolean } | undefined>(undefined);
   const [activePageKey, setActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
   const selectedGroup = settingsDraft?.kind === 'group' ? settingsDraft.value : undefined;
@@ -241,6 +245,7 @@ export function FieldSchemaBuilder({
     setSettingsDraft({ kind: 'field', value: structuredClone(findField(result.schema, result.fieldKey)!) });
     setFieldTargetGroupKey(groupKey);
     setCreatedBaseline(definition);
+    setMobileLibraryOpen(false);
     if (createdPageKey) setActivePageKey(createdPageKey);
   };
 
@@ -270,6 +275,7 @@ export function FieldSchemaBuilder({
     setSettingsDraft({ kind: 'group', value: structuredClone(findGroup(result.schema, result.groupKey)!) });
     setFieldTargetGroupKey(undefined);
     setCreatedBaseline(definition);
+    setMobileLibraryOpen(false);
     if (createdPageKey) setActivePageKey(createdPageKey);
   };
 
@@ -304,6 +310,17 @@ export function FieldSchemaBuilder({
     setCreatedBaseline(undefined);
     setFieldTargetGroupKey(undefined);
     setSelection(undefined);
+  };
+
+  const duplicateFieldElement = (fieldKey: string) => {
+    const result = duplicateField(definition, fieldKey);
+    onChange(result.schema);
+    setSelection({ kind: 'field', key: result.fieldKey });
+  };
+
+  const removeFieldElement = (fieldKey: string) => {
+    onChange(removeSelection(definition, { kind: 'field', key: fieldKey }));
+    if (selection?.kind === 'field' && selection.key === fieldKey) setSelection(undefined);
   };
 
   const beginPointerDrag = (fieldKey: string, event: React.PointerEvent<HTMLElement>) => {
@@ -352,12 +369,25 @@ export function FieldSchemaBuilder({
             <p className="truncate text-xs text-[var(--text-secondary)]">Choose an element, then select it on the canvas to edit.</p>
           </div>
         </div>
-        <div className="mx-auto grid max-w-7xl gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_310px]">
+        <div className="mx-auto grid max-w-7xl items-start gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="min-w-0">
+            {mode === 'definition' && (
+              <Button type="button" size="sm" className="mb-2 w-full rounded-[2px] lg:hidden" onClick={() => setMobileLibraryOpen(true)}>
+                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add field or container
+              </Button>
+            )}
             {definition.groups.length > 0 && (
             <Tabs value={activePageKey ?? ''} onValueChange={(pageKey) => { setActivePageKey(pageKey); setSelection({ kind: 'group', key: pageKey }); }}>
+              <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[#dcdcde] px-1 pt-1" aria-label="Page tabs">
+                <span className="shrink-0 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Pages</span>
+                <TabsList aria-label={`${schemaLabel} pages`} className="min-w-0 flex-1 overflow-x-auto border-0 bg-transparent">
+                  {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-[#2271b1] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
+                  {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[#2271b1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
+                </TabsList>
+                {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-white hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
+              </div>
               {definition.groups.map((group) => (
-                <TabsContent key={group.key} value={group.key} className="min-h-64 bg-[#f6f7f7] p-2.5">
+                <TabsContent key={group.key} value={group.key} className="min-h-64 border border-t-0 border-[var(--border-strong)] bg-[#f6f7f7] p-2.5">
                   <PreviewGroup
                     group={group}
                     isPage
@@ -370,6 +400,8 @@ export function FieldSchemaBuilder({
                       setDraggedFieldKey(undefined);
                     }}
                     onEdit={edit}
+                    onDuplicateField={duplicateFieldElement}
+                    onRemoveField={removeFieldElement}
                     onResizeField={(fieldKey, direction) => onChange(resizeField(definition, fieldKey, direction))}
                     onPointerStart={beginPointerDrag}
                     onPointerMove={updatePointerDrag}
@@ -378,32 +410,37 @@ export function FieldSchemaBuilder({
                   />
                 </TabsContent>
               ))}
-              <div className="flex min-w-0 items-end border border-t-0 border-[var(--border-strong)] bg-[#e5e5e5] px-1 pt-1" aria-label="Page tabs">
-                <span className="shrink-0 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Pages</span>
-                <TabsList aria-label={`${schemaLabel} pages`} className="min-w-0 flex-1 border-0 bg-transparent">
-                  {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key} className="min-h-10 border-[var(--border-strong)] px-3 text-[12px] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
-                  {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[#2271b1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
-                </TabsList>
-              </div>
             </Tabs>
             )}
             {definition.groups.length === 0 && (
-            <div className="grid min-h-52 place-items-center border border-dashed border-[var(--border-strong)] bg-[#fcfcfc] p-5 text-center">
+            <div className="grid min-h-40 place-items-center border border-dashed border-[var(--border-strong)] bg-[#fcfcfc] p-4 text-center">
               <div>
                 <p className="text-sm font-medium">Start your first page.</p>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">Add a page here or choose a field and the first page will be created for you.</p>
-                {mode === 'definition' && <Button type="button" size="sm" variant="outline" className="mt-3 rounded-[2px]" onClick={createPageElement}>Add first page</Button>}
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">Choose a field to create the first page automatically, or start with an empty page.</p>
+                {mode === 'definition' && <Button type="button" size="sm" variant="outline" className="mt-2 rounded-[2px]" onClick={createPageElement}>Add empty page</Button>}
               </div>
             </div>
             )}
           </div>
-          {mode === 'definition' && <ElementPickerPanel onAddField={createBasicElement} onAddContainer={createContainerElement} />}
+          {mode === 'definition' && <div className="hidden lg:block"><ElementPickerPanel onAddField={createBasicElement} onAddContainer={createContainerElement} /></div>}
         </div>
       </section>
 
-      <Dialog open={Boolean(settingsDraft)} onOpenChange={(open) => { if (!open) closeSettings(); }}>
-        <DialogContent className="max-h-[min(90vh,760px)] max-w-4xl overflow-hidden p-0">
+      <Dialog open={mobileLibraryOpen} onOpenChange={setMobileLibraryOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-md overflow-hidden p-0">
           <DialogHeader className="border-b border-[var(--border)] px-4 py-3">
+            <DialogTitle>Add field or container</DialogTitle>
+            <DialogDescription>Choose one element for the current page.</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="min-h-0 overflow-y-auto p-0">
+            <ElementPickerPanel presentation="dialog" onAddField={createBasicElement} onAddContainer={createContainerElement} />
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(settingsDraft)} onOpenChange={(open) => { if (!open) closeSettings(); }}>
+        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-hidden p-0">
+          <DialogHeader className="border-b border-[var(--border)] px-4 py-2.5">
             <DialogTitle>{selectedField?.general.label || selectedGroup?.label || 'Element settings'}</DialogTitle>
             <DialogDescription>{mode === 'override' ? 'Edit the settings this Network may override.' : selectedField ? 'Configure this field.' : 'Configure this layout element.'}</DialogDescription>
           </DialogHeader>
@@ -411,7 +448,7 @@ export function FieldSchemaBuilder({
             {selectedField ? (
               <>
                 {mode === 'definition' && (
-                  <div className="border-b border-[var(--border)] bg-[#f6f7f7] px-4 py-3">
+                  <div className="border-b border-[var(--border)] bg-[#f6f7f7] px-4 py-2.5">
                     <Control label="Place in" htmlFor="field-placement">
                       <select id="field-placement" className={controlClass} value={fieldTargetGroupKey} onChange={(event) => setFieldTargetGroupKey(event.target.value)}>
                         {flattenGroups(definition.groups).map((group) => <option key={group.key} value={group.key}>{definition.groups.some((page) => page.key === group.key) ? `Page: ${group.label}` : `Container: ${group.label}`}</option>)}
@@ -435,12 +472,14 @@ export function FieldSchemaBuilder({
               />
             ) : null}
           </DialogBody>
-          <DialogFooter className="border-t border-[var(--border)] bg-[#f6f7f7] px-4 py-3">
-            {selection && mode === 'definition' && <div className="mr-auto flex items-center gap-1">
-              <IconButton label="Remove element" danger onClick={removeSelected}><Trash2 /></IconButton>
-            </div>}
-            <Button type="button" variant="outline" onClick={closeSettings}>Cancel</Button>
-            <Button type="button" onClick={applySettings}>Apply</Button>
+          <DialogFooter className="border-t border-[var(--border)] bg-[#f6f7f7] px-4 py-2.5">
+            <div className="flex w-full items-center gap-2">
+              {selection && mode === 'definition' && <IconButton label="Remove element" danger onClick={removeSelected}><Trash2 /></IconButton>}
+              <div className="ml-auto flex items-center gap-2">
+                <Button type="button" variant="outline" onClick={closeSettings}>Cancel</Button>
+                <Button type="button" onClick={applySettings}>Apply</Button>
+              </div>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -451,11 +490,14 @@ export function FieldSchemaBuilder({
 function ElementPickerPanel({
   onAddField,
   onAddContainer,
+  presentation = 'sidebar',
 }: {
   onAddField: (fieldType: FieldType, label: string, preset?: FieldPreset) => void;
   onAddContainer: () => void;
+  presentation?: 'sidebar' | 'dialog';
 }) {
   const [search, setSearch] = useState('');
+  const [expandedCategories, setExpandedCategories] = useState<ReadonlySet<string>>(() => new Set(['basic-information']));
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const categories = fieldPalette
     .map((category) => ({
@@ -464,11 +506,10 @@ function ElementPickerPanel({
     }))
     .filter((category) => category.fields.length > 0);
   return (
-    <aside className="h-fit max-h-[min(76vh,760px)] overflow-y-auto border border-[var(--border-strong)] bg-[#f6f7f7] lg:sticky lg:top-4" aria-label="Field library">
+    <aside className={presentation === 'sidebar' ? 'h-fit max-h-[calc(100vh-12rem)] overflow-y-auto border border-[var(--border-strong)] bg-[#f6f7f7] lg:sticky lg:top-4' : 'bg-[#f6f7f7]'} aria-label="Field library">
       <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#f6f7f7] p-3">
-        <h3 className="text-[13px] font-semibold">Add fields</h3>
-        <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">Select a field to add it to the current page.</p>
-        <label className="relative mt-3 block">
+        {presentation === 'sidebar' && <><h3 className="text-[13px] font-semibold">Add fields</h3><p className="mt-0.5 text-xs leading-5 text-[var(--text-secondary)]">Choose an element for the current page.</p></>}
+        <label className={`relative block ${presentation === 'sidebar' ? 'mt-2' : ''}`}>
           <span className="sr-only">Search fields</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
           <Input type="search" value={search} className="h-10 rounded-[2px] bg-white pl-8 text-[13px]" placeholder="Search fields" onChange={(event) => setSearch(event.target.value)} />
@@ -485,14 +526,33 @@ function ElementPickerPanel({
           </section>
         )}
 
-        {categories.map((category) => (
-          <section key={category.key} aria-labelledby={`field-library-${category.key}`}>
-            <h4 id={`field-library-${category.key}`} className="mb-2 text-xs font-semibold">{category.label}</h4>
-            <div className="grid grid-cols-3 gap-2">
-              {category.fields.map((field) => <PaletteButton key={field.key} label={field.label} icon={field.icon} onClick={() => onAddField(field.type, field.label, field.preset)} />)}
-            </div>
-          </section>
-        ))}
+        {categories.map((category) => {
+          const expanded = normalizedSearch !== '' || expandedCategories.has(category.key);
+          return (
+            <section key={category.key} className="border border-[var(--border)] bg-white" aria-labelledby={`field-library-${category.key}`}>
+              <h4 id={`field-library-${category.key}`}>
+                <button
+                  type="button"
+                  className="flex min-h-10 w-full items-center justify-between gap-2 px-3 text-left text-xs font-semibold hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1]"
+                  aria-expanded={expanded}
+                  aria-controls={`field-library-${category.key}-fields`}
+                  onClick={() => setExpandedCategories((current) => {
+                    const next = new Set(current);
+                    if (next.has(category.key)) next.delete(category.key);
+                    else next.add(category.key);
+                    return next;
+                  })}
+                >
+                  <span>{category.label}</span>
+                  <span className="flex items-center gap-1.5 font-normal text-[var(--text-secondary)]">{category.fields.length}<ChevronDown className={`h-4 w-4 transition-transform ${expanded ? 'rotate-0' : '-rotate-90'}`} aria-hidden="true" /></span>
+                </button>
+              </h4>
+              {expanded && <div id={`field-library-${category.key}-fields`} className="grid grid-cols-3 gap-2 border-t border-[var(--border)] bg-[#f6f7f7] p-2">
+                {category.fields.map((field) => <PaletteButton key={field.key} label={field.label} icon={field.icon} onClick={() => onAddField(field.type, field.label, field.preset)} />)}
+              </div>}
+            </section>
+          );
+        })}
 
         {categories.length === 0 && <p className="border border-dashed border-[var(--border-strong)] bg-white p-3 text-center text-xs text-[var(--text-secondary)]">No fields match “{search.trim()}”.</p>}
       </div>
@@ -504,7 +564,7 @@ function PaletteButton({ label, icon: Icon, onClick }: { label: string; icon: Lu
   return (
     <button
       type="button"
-      className="group grid min-h-16 min-w-0 place-items-center gap-1 border border-[var(--border)] bg-white px-1.5 py-1.5 text-center text-[11px] font-medium leading-4 text-[var(--text-primary)] transition-colors hover:border-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] disabled:cursor-not-allowed disabled:bg-[#f0f0f1] disabled:text-[#8c8f94] sm:min-h-[68px]"
+      className="group grid min-h-16 min-w-0 place-items-center gap-1 border border-[var(--border)] bg-white px-1.5 py-1.5 text-center text-[11px] font-medium leading-4 text-[var(--text-primary)] transition-colors hover:border-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-[66px]"
       title={label}
       onClick={onClick}
     >
@@ -521,7 +581,9 @@ function PreviewGroup({
   onDragEnd,
   onDragStart,
   onDropField,
+  onDuplicateField,
   onEdit,
+  onRemoveField,
   onResizeField,
   onPointerStart,
   onPointerMove,
@@ -536,22 +598,29 @@ function PreviewGroup({
   onDragEnd: () => void;
   onDragStart: (fieldKey: string) => void;
   onDropField: (fieldKey: string, groupKey: string, index: number) => void;
+  onDuplicateField: (fieldKey: string) => void;
   onEdit: (selection: FieldSelection) => void;
+  onRemoveField: (fieldKey: string) => void;
   onResizeField: (fieldKey: string, direction: -1 | 1) => void;
   onPointerStart: (fieldKey: string, event: React.PointerEvent<HTMLElement>) => void;
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerEnd: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerCancel: () => void;
 }) {
+  const groupSelected = selection?.kind === 'group' && selection.key === group.key;
   return (
-    <section className={`mb-3 border bg-white ${selection?.kind === 'group' && selection.key === group.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[var(--border)]'}`}>
-      <button type="button" className="block min-h-11 w-full border-b border-[var(--border)] bg-[#f6f7f7] px-3 py-2 text-left hover:bg-[#f0f6fc] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'group', key: group.key })}>
-        {isPage && <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wide text-[#2271b1]">Page {group.sort_order + 1}</span>}
-        <span className="block text-[13px] font-semibold">{group.label || (isPage ? 'Untitled page' : 'Untitled container')}{group.repeat && <span className="ml-2 text-[11px] font-medium text-[#2271b1]">Repeater</span>}</span>
-        {group.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{group.description}</span>}
-      </button>
+    <section className={isPage ? 'bg-white' : `mb-3 border border-dashed bg-white ${groupSelected ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[#8c8f94]'}`}>
+      {!isPage && (
+        <button type="button" className="flex min-h-8 w-full items-center gap-1.5 border-b border-dashed border-[var(--border)] bg-[#f6f7f7] px-2 text-left text-[11px] text-[var(--text-secondary)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'group', key: group.key })}>
+          <Grid2X2 className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="truncate font-semibold">{group.label || 'Untitled container'}</span>
+          {group.repeat && <span className="shrink-0 text-[#2271b1]">Repeater</span>}
+          <Settings2 className="ml-auto h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      )}
+      {isPage && group.description && <p className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]">{group.description}</p>}
       <div
-        className={`m-3 grid min-h-16 grid-cols-12 gap-3 border border-dashed p-2 ${draggedFieldKey ? 'border-[#2271b1] bg-[#f0f6fc]' : 'border-transparent'}`}
+        className={`${isPage ? 'grid min-h-56' : 'm-2 grid min-h-16'} grid-cols-12 gap-3 border border-dashed p-2 ${draggedFieldKey ? 'border-[#2271b1] bg-[#f0f6fc]' : 'border-transparent'}`}
         data-layout-grid={group.key}
         onDragOver={(event) => { if (draggedFieldKey) event.preventDefault(); }}
         onDrop={(event) => {
@@ -565,7 +634,7 @@ function PreviewGroup({
             draggable
             key={field.key}
             data-field-key={field.key}
-            className={`group relative col-span-12 min-w-0 border bg-white shadow-sm sm:col-span-[var(--field-span)] ${draggedFieldKey === field.key ? 'opacity-50' : ''} ${selection?.kind === 'field' && selection.key === field.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-[var(--border)] hover:border-[#8c8f94]'}`}
+            className={`group relative col-span-12 min-w-0 border bg-white sm:col-span-[var(--field-span)] ${draggedFieldKey === field.key ? 'opacity-50' : ''} ${selection?.kind === 'field' && selection.key === field.key ? 'border-[#2271b1] ring-1 ring-[#2271b1]' : 'border-transparent hover:border-[#8c8f94]'}`}
             style={{ '--field-span': field.general.width } as React.CSSProperties}
             onDragEnd={onDragEnd}
             onDragOver={(event) => { if (draggedFieldKey) event.preventDefault(); }}
@@ -585,22 +654,24 @@ function PreviewGroup({
               onDropField(draggedFieldKey, group.key, index);
             }}
           >
-            <div className="flex min-h-8 items-center justify-between border-b border-[var(--border)] bg-[#f6f7f7] px-1.5 text-[11px] text-[var(--text-secondary)]">
-              <span className="flex items-center gap-1"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /> {field.general.width}/12{field.repeat && ' · Repeater'}</span>
-              <span className="flex items-center">
-                <button type="button" className="grid h-7 w-7 place-items-center hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} narrower`} onClick={() => onResizeField(field.key, -1)}><Minus className="h-3.5 w-3.5" /></button>
-                <button type="button" className="grid h-7 w-7 place-items-center hover:bg-white focus:outline-none focus:ring-2 focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} wider`} onClick={() => onResizeField(field.key, 1)}><Plus className="h-3.5 w-3.5" /></button>
-              </span>
+            <div className="absolute right-1 top-1 z-20 flex items-center border border-[var(--border-strong)] bg-white text-[11px] text-[var(--text-secondary)] shadow-sm opacity-100 sm:-top-3 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+              <span className="grid h-7 w-7 cursor-grab place-items-center" title="Drag field"><GripVertical className="h-3.5 w-3.5" aria-hidden="true" /></span>
+              <span className="border-l border-[var(--border)] px-1.5">{field.general.width}/12{field.repeat && ' · R'}</span>
+              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} narrower`} title="Narrower" onClick={() => onResizeField(field.key, -1)}><Minus className="h-3.5 w-3.5" /></button>
+              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Make ${field.general.label} wider`} title="Wider" onClick={() => onResizeField(field.key, 1)}><Plus className="h-3.5 w-3.5" /></button>
+              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Duplicate ${field.general.label}`} title="Duplicate" onClick={() => onDuplicateField(field.key)}><Copy className="h-3.5 w-3.5" /></button>
+              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-[#f0f6fc] hover:text-[#2271b1] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" aria-label={`Settings for ${field.general.label}`} title="Settings" onClick={() => onEdit({ kind: 'field', key: field.key })}><Settings2 className="h-3.5 w-3.5" /></button>
+              <button type="button" className="grid h-7 w-7 place-items-center border-l border-[var(--border)] hover:bg-red-50 hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-red-600" aria-label={`Delete ${field.general.label}`} title="Delete" onClick={() => onRemoveField(field.key)}><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
-            <button type="button" className="block w-full p-3 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2271b1]" onClick={() => onEdit({ kind: 'field', key: field.key })}>
+            <div className="block w-full p-3 pt-11 text-left sm:pt-3">
               {field.general.label_visibility === 'visible' && <span className="mb-1 block text-[13px] font-semibold">{field.general.label}{field.input.required && <span className="ml-1 text-red-700">*</span>}</span>}
               <FieldPreviewControl field={field} />
               {field.general.description && <span className="mt-1 block text-xs text-[var(--text-secondary)]">{field.general.description}</span>}
-            </button>
+            </div>
           </div>
         ))}
       </div>
-      {group.groups.length > 0 && <div className="mx-3 mb-3 mt-4 border-l-2 border-[var(--border)] pl-3">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} draggedFieldKey={draggedFieldKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onEdit={onEdit} onResizeField={onResizeField} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
+      {group.groups.length > 0 && <div className="mx-2 mb-2 mt-3 border-l-2 border-[var(--border)] pl-2">{group.groups.map((child) => <PreviewGroup key={child.key} group={child} draggedFieldKey={draggedFieldKey} selection={selection} onDragEnd={onDragEnd} onDragStart={onDragStart} onDropField={onDropField} onDuplicateField={onDuplicateField} onEdit={onEdit} onRemoveField={onRemoveField} onResizeField={onResizeField} onPointerStart={onPointerStart} onPointerMove={onPointerMove} onPointerEnd={onPointerEnd} onPointerCancel={onPointerCancel} />)}</div>}
     </section>
   );
 }
@@ -622,9 +693,8 @@ function FieldPreviewControl({ field }: { field: FieldDefinition }) {
 function GroupInspector({ group, identityLocked, isPage, onChange }: { group: FieldGroupDefinition; identityLocked: boolean; isPage: boolean; onChange: (group: FieldGroupDefinition) => void }) {
   const columnLayout = directFieldColumnLayout(group);
   return (
-    <div className="space-y-4 p-4">
+    <div className="grid gap-3 p-4 sm:grid-cols-2">
         <Control label={isPage ? 'Page label' : 'Container label'} htmlFor="group-label" hint={identityLocked ? 'The inherited layout identity remains unchanged.' : undefined}><Input id="group-label" value={group.label} maxLength={160} onChange={(event) => onChange({ ...group, label: event.target.value, step: group.step ? { ...group.step, label: event.target.value } : group.step })} /></Control>
-        <Control label="Description" htmlFor="group-description"><textarea id="group-description" className={controlClass} rows={3} maxLength={1000} value={group.description} onChange={(event) => onChange({ ...group, description: event.target.value })} /></Control>
         <Control label="Field columns" htmlFor="group-columns" hint="Sets the grid width of fields directly inside this page or container.">
           <select id="group-columns" className={controlClass} value={columnLayout} onChange={(event) => onChange(groupWithColumnLayout(group, Number(event.target.value) as 1 | 2 | 3))}>
             {columnLayout === 'custom' && <option value="custom" disabled>Custom widths</option>}
@@ -633,8 +703,9 @@ function GroupInspector({ group, identityLocked, isPage, onChange }: { group: Fi
             <option value="3">3 columns</option>
           </select>
         </Control>
-        <p className="text-xs text-[var(--text-secondary)]">{isPage ? 'Pages define navigation steps and cannot repeat.' : 'Containers are optional HTML groups for related fields.'}</p>
-        {!isPage && <RepeatSettings label="Repeat this Container" repeat={group.repeat} onChange={(repeat) => onChange({ ...group, repeat })} />}
+        <div className="sm:col-span-2"><Control label="Description" htmlFor="group-description"><textarea id="group-description" className={controlClass} rows={2} maxLength={1000} value={group.description} onChange={(event) => onChange({ ...group, description: event.target.value })} /></Control></div>
+        <p className="text-xs text-[var(--text-secondary)] sm:col-span-2">{isPage ? 'Pages define navigation steps and cannot repeat.' : 'Containers group related fields and may repeat as one unit.'}</p>
+        {!isPage && <div className="sm:col-span-2"><RepeatSettings label="Repeat this container" repeat={group.repeat} onChange={(repeat) => onChange({ ...group, repeat })} /></div>}
     </div>
   );
 }
@@ -659,7 +730,7 @@ function FieldInspector({ field, allFields, identityLocked, onChange }: { field:
 
 function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefinition; identityLocked: boolean; onChange: (field: FieldDefinition) => void }) {
   const supportsPlaceholder = !['checkbox', 'toggle', 'file', 'hidden'].includes(field.field_type);
-  return <div className="space-y-4">
+  return <div className="grid gap-3 sm:grid-cols-2">
     <Control label="Field label" htmlFor="field-label"><Input id="field-label" value={field.general.label} maxLength={160} onChange={(event) => onChange({ ...field, general: { ...field.general, label: event.target.value } })} /></Control>
     <Control label="Field type" htmlFor="field-type" hint={identityLocked ? 'Defined by the base schema so stored values remain compatible.' : undefined}>
       <select id="field-type" className={controlClass} disabled={identityLocked} value={field.field_type} onChange={(event) => onChange(fieldWithType(field, event.target.value as FieldDefinition['field_type']))}>
@@ -667,9 +738,9 @@ function GeneralSettings({ field, identityLocked, onChange }: { field: FieldDefi
       </select>
     </Control>
     <Control label="Presentation" htmlFor="render-type"><select id="render-type" className={controlClass} value={field.general.render_type} onChange={(event) => onChange({ ...field, general: { ...field.general, render_type: event.target.value as FieldDefinition['general']['render_type'] } })}>{renderTypesForFieldType(field.field_type).map((renderType) => <option key={renderType} value={renderType}>{humanize(renderType)}</option>)}</select></Control>
-    <Control label="Description" htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={3} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control>
     {supportsPlaceholder && <Control label="Placeholder" htmlFor="field-placeholder"><Input id="field-placeholder" value={field.general.placeholder} maxLength={300} onChange={(event) => onChange({ ...field, general: { ...field.general, placeholder: event.target.value } })} /></Control>}
-    <RepeatSettings label="Repeat this field" repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} />
+    <div className="sm:col-span-2"><RepeatSettings label="Repeat this field" repeat={field.repeat} onChange={(repeat) => onChange({ ...field, repeat })} /></div>
+    <div className="sm:col-span-2"><Control label="Description" htmlFor="field-description"><textarea id="field-description" className={controlClass} rows={2} value={field.general.description} maxLength={1000} onChange={(event) => onChange({ ...field, general: { ...field.general, description: event.target.value } })} /></Control></div>
   </div>;
 }
 
@@ -966,8 +1037,8 @@ function QuerySourceEditor({ value, onChange, prefix }: { value: FieldSource; on
 
 function SettingsTabs() {
   return (
-    <TabsList aria-label="Field settings">
-      {tabs.map((item) => <TabsTrigger key={item.key} value={item.key}>{item.label}</TabsTrigger>)}
+    <TabsList aria-label="Field settings" className="max-w-full overflow-x-auto border-b border-[var(--border)] bg-[#f6f7f7] p-1">
+      {tabs.map((item) => <TabsTrigger key={item.key} value={item.key} className="min-h-9 shrink-0 px-2.5 text-[12px] sm:min-h-8">{item.label}</TabsTrigger>)}
     </TabsList>
   );
 }
@@ -981,7 +1052,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 }
 
 function IconButton({ label, danger = false, onClick, children }: { label: string; danger?: boolean; onClick: () => void; children: React.ReactElement<{ className?: string }> }) {
-  return <button type="button" aria-label={label} title={label} className={`grid h-9 w-9 place-items-center border border-[var(--border-strong)] bg-white ${danger ? 'ml-auto text-red-700' : 'text-[#2271b1]'}`} onClick={onClick}>{children}</button>;
+  return <button type="button" aria-label={label} title={label} className={`grid h-10 w-10 shrink-0 place-items-center border border-[var(--border-strong)] bg-white ${danger ? 'text-red-700' : 'text-[#2271b1]'}`} onClick={onClick}>{children}</button>;
 }
 
 const controlClass = 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong)] bg-white px-2 text-[13px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f0f0f1] disabled:text-[#646970]';

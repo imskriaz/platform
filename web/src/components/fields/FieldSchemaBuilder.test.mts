@@ -32,7 +32,10 @@ test('provides the compact shared builder and modal settings contract', () => {
     assert.match(source, new RegExp(`label: '${field}'`));
   }
   assert.match(source, /aria-label="Add page"/);
-  assert.match(source, />Add first page</);
+  assert.match(source, />Add empty page</);
+  assert.match(source, />Add field or container</);
+  assert.match(source, /presentation="dialog"/);
+  assert.match(source, /aria-expanded=\{expanded\}/);
   assert.match(source, /label="Container"/);
   assert.doesNotMatch(source, /label="Page"/);
   assert.doesNotMatch(source, /field-library-grid/);
@@ -53,11 +56,17 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /data-field-key=\{field\.key\}/);
   assert.match(source, /Make \$\{field\.general\.label\} narrower/);
   assert.match(source, /Make \$\{field\.general\.label\} wider/);
+  assert.match(source, /Duplicate \$\{field\.general\.label\}/);
+  assert.match(source, /Settings for \$\{field\.general\.label\}/);
+  assert.match(source, /Delete \$\{field\.general\.label\}/);
+  assert.match(source, /onDuplicateField=\{duplicateFieldElement\}/);
+  assert.match(source, /onRemoveField=\{removeFieldElement\}/);
   assert.match(source, /Repeat this field/);
-  assert.match(source, /Repeat this Container/);
+  assert.match(source, /Repeat this container/);
   assert.match(source, /Pages define navigation steps and cannot repeat/);
   assert.doesNotMatch(source, /xl:grid-cols-\[230px/);
   assert.match(source, /function FieldPreviewControl/);
+  assert.match(source, /aria-label="Page settings"/);
   assert.match(source, /field\.field_type === 'radio'/);
   assert.match(source, /field\.field_type === 'checkbox'/);
   assert.match(source, /field\.field_type === 'toggle'/);

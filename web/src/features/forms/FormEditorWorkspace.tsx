@@ -18,15 +18,17 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Tabs,
   TabsContent,
-  TabsList,
-  TabsTrigger,
 } from '@alumnicommons/ui';
+import { ChevronDown, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
-import { AdminPageHeader } from '@/components/admin-v2/AdminPageHeader';
 import { AdminScreenMeta } from '@/components/admin-v2/AdminScreenMeta';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
@@ -80,39 +82,25 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help="Build the form, review its public wording, then publish it when it is ready to accept responses." />
-      <div className="mb-1 flex min-w-0 items-center gap-2 text-[12px]">
-        <label htmlFor="form-switcher" className="font-semibold text-[var(--text-secondary)]">Form</label>
-        <select
-          id="form-switcher"
-          className="h-8 min-w-0 max-w-sm border border-[var(--border-strong)] bg-white px-2 text-[13px] font-semibold focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
-          value={formId}
-          onChange={(event) => switchForm(event.target.value)}
-        >
-          {formOptions.map((form) => <option key={form.id} value={form.id}>{form.name}</option>)}
-        </select>
-        <Link href="/admin/forms" className="shrink-0 text-[#2271b1] hover:underline">All forms</Link>
-      </div>
-      <AdminPageHeader
-        title="Edit form"
-        action={<Button size="sm" className="rounded-none" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save changes'}</Button>}
-      />
-
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-        <div className="flex items-center gap-2"><StatusBadge status={draft.status} /><span className="text-[var(--text-secondary)]">/forms/{draft.slug}</span></div>
-        {draft.status === 'published' && <Link href={`/forms/${draft.slug}`} className="min-h-9 py-2 text-[var(--teal-700)] hover:underline">View form</Link>}
-      </div>
-      <MutationNotice error={update.error} success={update.isSuccess} dirty={dirty} />
-      {publishing && !publishReady && <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Add at least one field before publishing this form.</p>}
-
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
-        <div className="mb-2 flex min-w-0 items-end border-b border-[var(--border-strong)] bg-[#f6f7f7]">
-        <TabsList aria-label="Form editor" className="min-w-0 flex-1 border-0 bg-transparent">
-          <TabsTrigger value="edit">Edit</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
-          <TabsTrigger value="confirmations">Confirmations</TabsTrigger>
-        </TabsList>
-        <Link href={`/admin/forms/${formId}/submissions`} className="inline-flex min-h-11 shrink-0 items-center border-l border-[var(--border)] px-4 text-sm font-medium text-[var(--text-secondary)] hover:bg-white hover:text-[#2271b1] sm:min-h-9">Entries</Link>
+        <h1 className="sr-only">Edit form</h1>
+        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-1 border border-[var(--border-strong)] bg-white p-1 shadow-sm sm:pr-16">
+          <FormSwitcher formId={formId} forms={formOptions} onSelect={switchForm} />
+          <span className="mx-0.5 hidden h-6 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
+          <button type="button" className={toolbarItemClass(section === 'edit')} aria-current={section === 'edit' ? 'page' : undefined} onClick={() => setSection('edit')}>Edit</button>
+          <SettingsMenu section={section} onSelect={setSection} />
+          <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>Entries</Link>
+          <Button size="sm" className="ml-auto min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form'}</Button>
         </div>
+
+        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2 px-0.5 text-[12px]">
+          <StatusBadge status={draft.status} />
+          <span className="truncate text-[var(--text-secondary)]">/forms/{draft.slug}</span>
+          {draft.status === 'published' && <Link href={`/forms/${draft.slug}`} className="ml-auto shrink-0 py-1 text-[var(--teal-700)] hover:underline">Open form</Link>}
+        </div>
+        <MutationNotice error={update.error} success={update.isSuccess} dirty={dirty} />
+        {publishing && !publishReady && <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Add at least one field before publishing this form.</p>}
+
         <TabsContent value="edit" className="max-w-full overflow-x-auto">
           <FieldSchemaBuilder
             definition={draft.schema as FieldSchemaDefinition}
@@ -128,6 +116,64 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
       <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} onOpenChange={setReviewOpen} onConfirm={save} />
     </main>
   );
+}
+
+function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Array<{ id: string; name: string }>; onSelect: (formId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const currentForm = forms.find((form) => form.id === formId) ?? forms[0];
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const visibleForms = forms.filter((form) => form.name.toLocaleLowerCase().includes(normalizedSearch));
+
+  return (
+    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(''); }}>
+      <PopoverTrigger asChild>
+        <button type="button" id="form-switcher" className="flex min-h-10 min-w-0 max-w-full basis-full items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:max-w-[min(26rem,40vw)] sm:basis-auto" aria-label={`Switch form. Current form: ${currentForm?.name ?? 'Untitled form'}`}>
+          <span className="truncate">{currentForm?.name ?? 'Untitled form'}</span>
+          <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={5} className="w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-[2px] p-0">
+        <div className="relative border-b border-[var(--border)] p-2">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
+          <Input type="search" value={search} className="h-10 rounded-[2px] pl-8 text-[13px]" placeholder="Search forms" aria-label="Search forms" onChange={(event) => setSearch(event.target.value)} />
+        </div>
+        <div className="max-h-64 overflow-y-auto p-1" role="listbox" aria-label="Forms">
+          {visibleForms.map((form) => (
+            <button key={form.id} type="button" role="option" aria-selected={form.id === formId} className={`flex min-h-10 w-full items-center rounded-[2px] px-3 text-left text-[13px] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] ${form.id === formId ? 'bg-[#f0f6fc] font-semibold text-[#2271b1]' : ''}`} onClick={() => { setOpen(false); onSelect(form.id); }}>
+              <span className="truncate">{form.name}</span>
+            </button>
+          ))}
+          {visibleForms.length === 0 && <p className="px-3 py-5 text-center text-[13px] text-[var(--text-secondary)]">No forms match “{search.trim()}”.</p>}
+        </div>
+        <div className="border-t border-[var(--border)] bg-[#f6f7f7] p-2"><Link href="/admin/forms" className="inline-flex min-h-9 items-center px-2 text-[13px] font-medium text-[#2271b1] hover:underline">Manage all forms</Link></div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function SettingsMenu({ section, onSelect }: { section: EditorSection; onSelect: (section: EditorSection) => void }) {
+  const [open, setOpen] = useState(false);
+  const active = section === 'settings' || section === 'confirmations';
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" className={`${toolbarItemClass(active)} gap-1`} aria-current={active ? 'page' : undefined}>Settings <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={5} className="w-56 rounded-[2px] p-1">
+        <button type="button" className={settingsMenuItemClass(section === 'settings')} onClick={() => { onSelect('settings'); setOpen(false); }}>Form settings</button>
+        <button type="button" className={settingsMenuItemClass(section === 'confirmations')} onClick={() => { onSelect('confirmations'); setOpen(false); }}>Confirmations</button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function toolbarItemClass(active: boolean): string {
+  return `inline-flex min-h-10 shrink-0 items-center justify-center rounded-[2px] px-2.5 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 ${active ? 'bg-[#f0f6fc] text-[#2271b1]' : 'text-[var(--text-secondary)] hover:bg-[#f6f7f7] hover:text-[#2271b1]'}`;
+}
+
+function settingsMenuItemClass(active: boolean): string {
+  return `flex min-h-10 w-full items-center rounded-[2px] px-3 text-left text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] ${active ? 'bg-[#f0f6fc] font-semibold text-[#2271b1]' : 'hover:bg-[#f6f7f7]'}`;
 }
 
 function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {

@@ -6,12 +6,16 @@ const source = await readFile(new URL('./FormEditorWorkspace.tsx', import.meta.u
 
 test('uses the compact Gravity-style form work surface with connected views', () => {
   assert.match(source, /id="form-switcher"/);
-  assert.match(source, />All forms</);
-  assert.match(source, /value="edit">Edit/);
-  assert.match(source, /value="settings">Settings/);
-  assert.match(source, /value="confirmations">Confirmations/);
+  assert.match(source, /placeholder="Search forms"/);
+  assert.match(source, />Manage all forms</);
+  assert.match(source, />Edit<\/button>/);
+  assert.match(source, />Settings <ChevronDown/);
+  assert.match(source, />Form settings<\/button>/);
+  assert.match(source, />Confirmations<\/button>/);
   assert.match(source, />Entries</);
+  assert.match(source, /'Save form'/);
   assert.match(source, /<FieldSchemaBuilder/);
   assert.match(source, /id="form-confirmation-message"/);
   assert.doesNotMatch(source, /value="build">Build/);
+  assert.doesNotMatch(source, />Preview</);
 });
