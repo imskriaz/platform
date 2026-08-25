@@ -21,12 +21,15 @@ test('orders namespaced regions and admin menus by their declared priority', () 
         { key: 'forms.forms', area: 'site', page_title: 'Forms', menu_title: 'Forms', capability: 'forms.definitions', menu_slug: 'forms', href: '/admin/forms', position: 90 },
       ],
       shortcodes: [{ tag: 'forms.registration', render: Component }],
+      navigation: [{ key: 'forms.forms', href: '/forms', label: 'Forms', slot: 'network', surfaces: ['member'], priority: 20 }],
     },
   ]);
 
   assert.deepEqual(registry.regions('content.after').map(({ key }) => key), ['forms.early', 'forms.late']);
   assert.deepEqual(registry.adminMenus('site').map(({ key }) => key), ['forms.forms']);
   assert.equal(registry.shortcode('forms.registration')?.tag, 'forms.registration');
+  assert.deepEqual(registry.navigation('member').map(({ key }) => key), ['forms.forms']);
+  assert.deepEqual(registry.navigation('public'), []);
 });
 
 test('rejects unowned contributions, duplicate registrations, and unsupported versions', () => {
@@ -49,6 +52,7 @@ test('builds a WordPress-shaped package registrar for menus, widgets, and shortc
     api.register_sidebar({ id: 'forms.sidebar', label: 'Forms sidebar' });
     api.wp_register_sidebar_widget({ key: 'forms.widget', sidebarId: 'forms.sidebar', render: Component });
     api.add_shortcode({ tag: 'forms.registration', render: Component });
+    api.add_navigation_item({ key: 'forms.forms', href: '/forms', label: 'Forms', slot: 'network', surfaces: ['member'] });
     assert.equal(api.remove_shortcode('forms.missing'), false);
     api.add_shortcode({ tag: 'forms.removed', render: Component });
     assert.equal(api.remove_shortcode('forms.removed'), true);
@@ -57,4 +61,5 @@ test('builds a WordPress-shaped package registrar for menus, widgets, and shortc
   assert.equal(registry.adminMenus('site')[0].key, 'forms.forms');
   assert.equal(registry.widgets('forms.sidebar')[0].key, 'forms.widget');
   assert.equal(registry.shortcode('forms.registration')?.tag, 'forms.registration');
+  assert.equal(registry.navigation('member')[0].key, 'forms.forms');
 });

@@ -169,6 +169,9 @@ importers:
       '@alumnicommons/ui':
         specifier: workspace:*
         version: link:../ui
+      lucide-react:
+        specifier: ^1.28.0
+        version: 1.28.0(react@19.2.8)
     devDependencies:
       '@types/node':
         specifier: 24.13.3

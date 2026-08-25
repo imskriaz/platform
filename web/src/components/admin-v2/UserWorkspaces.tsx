@@ -286,42 +286,7 @@ function UserTable({
   selectedIds: string[];
   onSelectedIdsChange: (ids: string[]) => void;
 }) {
-  const pageIds = rows.map((row) => row.id);
-  const selectedOnPage = pageIds.filter((id) => selectedIds.includes(id));
-  const allSelected = rows.length > 0 && selectedOnPage.length === rows.length;
-  const someSelected = selectedOnPage.length > 0 && !allSelected;
   const columns: Array<AdminListColumn<UserRow>> = [
-    {
-      key: 'selection',
-      header: (
-        <label className="grid min-h-11 place-items-center sm:min-h-9">
-          <span className="sr-only">Select all Users on this page</span>
-          <input
-            ref={(input) => { if (input) input.indeterminate = someSelected; }}
-            aria-label="Select all Users on this page"
-            checked={allSelected}
-            className="size-4 accent-[var(--teal-600)]"
-            type="checkbox"
-            onChange={(event) => onSelectedIdsChange(event.target.checked ? pageIds : [])}
-          />
-        </label>
-      ),
-      selection: true,
-      className: 'px-1 align-middle',
-      headerClassName: 'w-10 px-1',
-      render: (row) => (
-        <label className="grid min-h-11 place-items-center sm:min-h-10">
-          <span className="sr-only">Select {row.name}</span>
-          <input
-            aria-label={`Select ${row.name}`}
-            checked={selectedIds.includes(row.id)}
-            className="size-4 accent-[var(--teal-600)]"
-            type="checkbox"
-            onChange={(event) => onSelectedIdsChange(event.target.checked ? [...selectedIds, row.id] : selectedIds.filter((id) => id !== row.id))}
-          />
-        </label>
-      ),
-    },
     {
       key: 'name',
       header: 'Name',
@@ -380,6 +345,7 @@ function UserTable({
       items={rows}
       getRowKey={(row) => row.id}
       columns={columns}
+      selection={{ selectedKeys: selectedIds, onSelectionChange: (keys) => onSelectedIdsChange(keys.map(String)), getLabel: (row) => row.name }}
       className="min-w-[360px] md:min-w-[780px]"
     />
   );

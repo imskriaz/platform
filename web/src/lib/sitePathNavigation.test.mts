@@ -22,7 +22,7 @@ test('routes Site-local navigation through the Site path contract', async () => 
       violations.push(`${relativePath}: imports next/link directly`);
     }
 
-    if (/<a\b[^>]*\bhref=["']\/(?!\/)/s.test(source)) {
+    if (/<a\b[^>]*\bhref=["']\/(?!\/)/.test(source)) {
       violations.push(`${relativePath}: contains a raw root-relative anchor`);
     }
 

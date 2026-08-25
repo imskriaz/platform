@@ -17,7 +17,7 @@ test('creates a Network atomically with complete root Site configuration', async
   assert.match(source, /root_site: \{ \.\.\.current\.root_site, locale: default_locale \}/);
   assert.match(source, /root_site: \{ \.\.\.current\.root_site, timezone: default_timezone \}/);
   assert.match(source, /Both are created together/);
-  assert.match(source, /root Site.*cannot be deleted/is);
+  assert.match(source, /root Site[\s\S]*cannot be deleted/i);
 });
 
 test('creates and edits Networks with an optional parent Network', async () => {

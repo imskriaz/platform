@@ -14,9 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@alumnicommons/ui";
-import { type AdminListColumn, AdminListTable } from "./AdminList";
-
-type SortState = { column: string; direction: "asc" | "desc" } | null;
+import {
+  type AdminListColumn,
+  type AdminListSort,
+  AdminListTable,
+} from "./AdminList";
 
 export function DatabaseDataGrid({
   columns,
@@ -44,7 +46,7 @@ export function DatabaseDataGrid({
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
     {},
   );
-  const [sort, setSort] = useState<SortState>(null);
+  const [sort, setSort] = useState<AdminListSort>();
   const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -84,43 +86,23 @@ export function DatabaseDataGrid({
     if (!sort) return filtered;
     return [...filtered].sort(
       (left, right) =>
-        compareValues(left.row[sort.column], right.row[sort.column]) *
+        compareValues(left.row[sort.key], right.row[sort.key]) *
         (sort.direction === "asc" ? 1 : -1),
     );
   }, [columnFilters, columns, identifiedRows, search, sort]);
 
-  const selectedRows = identifiedRows
+  const selectedRows = processedRows
     .filter((item) => selectedKeys.includes(item.key))
     .map((item) => item.row);
-  const visibleKeys = processedRows.map((item) => item.key);
-  const allVisibleSelected =
-    visibleKeys.length > 0 &&
-    visibleKeys.every((key) => selectedKeys.includes(key));
   const activeFilterCount = Object.values(columnFilters).filter((value) =>
     value.trim(),
   ).length;
   const hasRowActions = Boolean(onEditRow || onDuplicateRow || onDeleteRows);
 
-  const toggleSort = (column: string) => {
-    setSort((current) =>
-      current?.column !== column
-        ? { column, direction: "asc" }
-        : current.direction === "asc"
-          ? { column, direction: "desc" }
-          : null,
-    );
-  };
   const clearFilters = () => {
     setSearch("");
     setColumnFilters({});
-    setSort(null);
-  };
-  const toggleVisibleSelection = () => {
-    setSelectedKeys((current) =>
-      allVisibleSelected
-        ? current.filter((key) => !visibleKeys.includes(key))
-        : Array.from(new Set([...current, ...visibleKeys])),
-    );
+    setSort(undefined);
   };
   const exportRows = (items: Record<string, unknown>[]) => {
     const csv = [
@@ -141,26 +123,9 @@ export function DatabaseDataGrid({
   };
   type DatabaseGridRow = (typeof identifiedRows)[number];
   const gridColumns: Array<AdminListColumn<DatabaseGridRow>> = [
-    {
-      key: "selection",
-      selection: true,
-      headerClassName: "sticky left-0 z-20 w-9 border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center",
-      className: (item) => cn("sticky left-0 z-[5] border-b border-r border-slate-100 bg-white px-2 py-2 text-center group-hover:bg-teal-50", selectedKeys.includes(item.key) && "bg-teal-50"),
-      header: <input type="checkbox" checked={allVisibleSelected} onChange={toggleVisibleSelection} aria-label="Select all visible rows" className="h-3.5 w-3.5 accent-teal-600" />,
-      render: (item) => (
-        <input
-          type="checkbox"
-          checked={selectedKeys.includes(item.key)}
-          onChange={() => setSelectedKeys((current) => selectedKeys.includes(item.key)
-            ? current.filter((key) => key !== item.key)
-            : [...current, item.key])}
-          aria-label={`Select row ${item.index + 1}`}
-          className="h-3.5 w-3.5 accent-teal-600"
-        />
-      ),
-    },
     ...(hasRowActions ? [{
       key: "actions",
+      kind: "actions" as const,
       header: "Actions",
       headerClassName: "border-b border-r border-slate-200 bg-slate-50 px-2 py-2 text-center",
       className: "border-b border-r border-slate-100 px-1",
@@ -175,25 +140,20 @@ export function DatabaseDataGrid({
     ...visibleColumns.map((column, index): AdminListColumn<DatabaseGridRow> => ({
       key: column,
       primary: index === 0,
+      sortable: true,
+      sortLabel: column,
       headerClassName: "min-w-32 border-b border-r border-slate-200 bg-slate-50 px-3 py-0",
       className: "max-w-80 border-b border-r border-slate-100 px-3 py-2 font-mono text-slate-600",
-      header: (
-        <>
-          <button type="button" onClick={() => toggleSort(column)} className="flex h-11 w-full items-center justify-between gap-2 font-mono hover:text-slate-900 sm:h-9">
-            <span>{column}</span>
-            <SortMark state={sort?.column === column ? sort.direction : undefined} />
-          </button>
-          {filtersOpen && (
-            <input
-              value={columnFilters[column] ?? ""}
-              onChange={(event) => setColumnFilters((current) => ({ ...current, [column]: event.target.value }))}
-              placeholder="Filter…"
-              aria-label={`Filter ${column}`}
-              className="mb-1.5 h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
-            />
-          )}
-        </>
-      ),
+      header: column,
+      headerAddon: filtersOpen ? (
+        <input
+          value={columnFilters[column] ?? ""}
+          onChange={(event) => setColumnFilters((current) => ({ ...current, [column]: event.target.value }))}
+          placeholder="Filter…"
+          aria-label={`Filter ${column}`}
+          className="mb-1.5 h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
+        />
+      ) : undefined,
       render: (item) => item.row[column] === null || item.row[column] === undefined
         ? <span className="italic text-slate-300">NULL</span>
         : <span className="block max-w-80 truncate" title={formatDatabaseValue(item.row[column])}>{formatDatabaseValue(item.row[column])}</span>,
@@ -305,13 +265,14 @@ export function DatabaseDataGrid({
                     <button
                       key={column}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        if (visible && sort?.key === column) setSort(undefined);
                         setHiddenColumns((current) =>
                           visible
                             ? [...current, column]
                             : current.filter((item) => item !== column),
-                        )
-                      }
+                        );
+                      }}
                       disabled={visible && visibleColumns.length === 1}
                       className="flex h-11 w-full items-center gap-2 rounded px-2 text-left font-mono text-[10px] text-slate-700 hover:bg-slate-50 disabled:opacity-40 sm:h-9"
                     >
@@ -356,7 +317,24 @@ export function DatabaseDataGrid({
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">
-          <AdminListTable variant="grid" listId="database-rows" caption="Database rows" items={processedRows} getRowKey={(item) => item.key} columns={gridColumns} rowClassName={(item) => cn("group hover:bg-teal-50/40", selectedKeys.includes(item.key) && "bg-teal-50/70")} className="w-full min-w-max border-separate border-spacing-0 text-left text-[11px]" empty={<div className="p-10 text-center text-xs text-slate-500">No loaded rows match these filters.</div>} />
+          <AdminListTable
+            variant="grid"
+            listId="database-rows"
+            caption="Database rows"
+            items={processedRows}
+            getRowKey={(item) => item.key}
+            columns={gridColumns}
+            sort={sort}
+            onSortChange={setSort}
+            selection={{
+              selectedKeys,
+              onSelectionChange: (keys) => setSelectedKeys(keys.map(String)),
+              getLabel: (item) => `row ${item.index + 1}`,
+            }}
+            rowClassName={(item) => cn("group hover:bg-teal-50/40", selectedKeys.includes(item.key) && "bg-teal-50/70")}
+            className="w-full min-w-max border-separate border-spacing-0 text-left text-[11px]"
+            empty={<div className="p-10 text-center text-xs text-slate-500">No loaded rows match these filters.</div>}
+          />
         </div>
       )}
     </div>
@@ -397,16 +375,6 @@ function csvValue(value: unknown) {
   return /[",\r\n]/.test(normalized)
     ? `"${normalized.replaceAll('"', '""')}"`
     : normalized;
-}
-
-function SortMark({ state }: { state?: "asc" | "desc" }) {
-  return (
-    <span
-      className={cn("text-[9px]", state ? "text-teal-700" : "text-slate-300")}
-    >
-      {state === "asc" ? "▲" : state === "desc" ? "▼" : "↕"}
-    </span>
-  );
 }
 
 const toolbarButtonClass =

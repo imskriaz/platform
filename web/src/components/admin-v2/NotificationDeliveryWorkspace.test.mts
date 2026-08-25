@@ -52,7 +52,7 @@ test('fetches connection state only while its dialog is open and polls only acti
   assert.match(source, /enabled: selectedConnection !== null/u);
   assert.match(source, /connection\.status !== 'connecting' && connection\.status !== 'awaiting_artifact'/u);
   assert.match(source, /Math\.min\(5_000, Math\.max\(1_000, connection\.poll_after_ms \?\? 2_000\)\)/u);
-  assert.doesNotMatch(source, /setTimeout\([^)]*connected|mock.*connect|fake.*success/isu);
+  assert.doesNotMatch(source, /setTimeout\([^)]*connected|mock.*connect|fake.*success/iu);
 });
 
 test('keeps QR and pairing material ephemeral while providing accessible recovery', async () => {

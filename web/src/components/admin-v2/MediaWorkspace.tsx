@@ -32,6 +32,7 @@ import {
   type AdminListColumn,
   AdminListEmpty,
   AdminListFilters,
+  AdminListImage,
   AdminListPagination,
   AdminListPrimaryAction,
   AdminListRowActions,
@@ -65,11 +66,7 @@ export function MediaWorkspace() {
   const list = useAdminAssets({ kind, status, search, limit: pageSize, offset });
   const updateState = useUpdateAdminAssetState();
   const deleteMutation = useDeleteAdminAsset();
-  const pageIds = list.data?.items.map((item) => item.id) ?? [];
   const selectedItems = list.data?.items.filter((item) => selected.includes(item.id)) ?? [];
-  const selectedOnPage = pageIds.filter((id) => selected.includes(id));
-  const allSelected = pageIds.length > 0 && selectedOnPage.length === pageIds.length;
-  const someSelected = selectedOnPage.length > 0 && !allSelected;
   const pending = updateState.isPending || deleteMutation.isPending;
 
   function changeView(nextKind: AdminAssetKindFilter, nextStatus: AssetStatus) {
@@ -81,37 +78,6 @@ export function MediaWorkspace() {
   }
 
   const columns: Array<AdminListColumn<AdminAsset>> = [
-    {
-      key: 'selection',
-      header: (
-        <label className="grid h-10 place-items-center">
-          <span className="sr-only">Select all items on this page</span>
-          <input
-            type="checkbox"
-            checked={allSelected}
-            ref={(node) => { if (node) node.indeterminate = someSelected; }}
-            onChange={(event) => setSelected((current) => event.target.checked
-              ? [...new Set([...current, ...pageIds])]
-              : current.filter((id) => !pageIds.includes(id)))}
-          />
-        </label>
-      ),
-      selection: true,
-      headerClassName: 'h-10 w-10 px-3',
-      className: 'px-3 py-2 align-top',
-      render: (asset) => (
-        <label className="grid min-h-10 place-items-center">
-          <span className="sr-only">Select {asset.file_name}</span>
-          <input
-            type="checkbox"
-            checked={selected.includes(asset.id)}
-            onChange={(event) => setSelected((current) => event.target.checked
-              ? [...current, asset.id]
-              : current.filter((id) => id !== asset.id))}
-          />
-        </label>
-      ),
-    },
     {
       key: 'file',
       header: 'File',
@@ -287,7 +253,7 @@ export function MediaWorkspace() {
         />
       )}
       {list.data && list.data.items.length > 0 && (
-        <AdminListTable listId="media" caption="Media Library items" items={list.data.items} getRowKey={(asset) => asset.id} columns={columns} className="min-w-[760px]" />
+        <AdminListTable listId="media" caption="Media Library items" items={list.data.items} getRowKey={(asset) => asset.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (asset) => asset.file_name }} className="min-w-[760px]" />
       )}
       {list.data && (
         <AdminListBottomControls actions={list.data.items.length > 0 ? bulkControls('media-bulk-action-bottom', bottomBulkSelectRef) : undefined}>
@@ -431,11 +397,14 @@ function DeleteDialog({ asset, returnFocusRef, pending, onClose, onDelete }: { a
 }
 
 function AssetPreview({ asset }: { asset: AdminAsset }) {
-  if (asset.kind === 'image' && asset.status === 'active') {
-    return <Image unoptimized src={asset.content_url} alt="" width={40} height={40} className="size-10 shrink-0 border border-[var(--border)] object-cover" />;
-  }
   const Icon = asset.kind === 'image' ? ImageIcon : File;
-  return <span className="grid size-10 shrink-0 place-items-center border border-[var(--border)] bg-slate-50"><Icon aria-hidden="true" className="size-5 text-slate-500" /></span>;
+  return (
+    <AdminListImage
+      src={asset.kind === 'image' && asset.status === 'active' ? asset.content_url : null}
+      alt=""
+      fallback={<Icon aria-hidden="true" className="size-5 text-slate-500" />}
+    />
+  );
 }
 
 function Notice({ message, onDismiss }: { message: string; onDismiss: () => void }) {

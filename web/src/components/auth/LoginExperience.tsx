@@ -523,7 +523,7 @@ export function LoginErrorState({ siteName, error, onRetry, onRestart }: {
 function LoginFrame({ siteName, children }: { siteName: string; children: ReactNode }) {
   const theme = useSiteTheme();
   return (
-    <theme.Root>
+    <theme.Root surface="public">
       <theme.Auth siteName={siteName}>{children}</theme.Auth>
     </theme.Root>
   );

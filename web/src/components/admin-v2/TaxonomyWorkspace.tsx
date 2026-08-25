@@ -52,8 +52,6 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   const update = useUpdateAdminTerm();
   const remove = useDeleteAdminTerm();
   const pending = create.isPending || update.isPending || remove.isPending;
-  const pageIDs = list.data?.items.map((term) => term.id) ?? [];
-  const allSelected = pageIDs.length > 0 && pageIDs.every((id) => selected.includes(id));
 
   function resetForm() {
     setEditing(null);
@@ -154,14 +152,6 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   const error = create.error ?? update.error ?? remove.error;
   const columns: Array<AdminListColumn<AdminTerm>> = [
     {
-      key: 'selection',
-      header: <input aria-label={`Select all ${label.toLowerCase()} on this page`} type="checkbox" checked={allSelected} onChange={(event) => setSelected(event.target.checked ? [...new Set([...selected, ...pageIDs])] : selected.filter((id) => !pageIDs.includes(id)))} />,
-      selection: true,
-      headerClassName: 'h-9 w-10 px-3',
-      className: 'w-10 px-3 py-2 align-top',
-      render: (term) => <input aria-label={`Select ${term.name}`} type="checkbox" checked={selected.includes(term.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, term.id])] : current.filter((id) => id !== term.id))} />,
-    },
-    {
       key: 'name',
       header: 'Name',
       primary: true,
@@ -219,7 +209,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
             {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
             {list.data && list.data.items.length > 0 && (
               <>
-                <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} className="min-w-[620px]" />
+                <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name }} className="min-w-[620px]" />
                 <AdminListBottomControls actions={bulkControls}>
                   <AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelected([]); }} embedded />
                 </AdminListBottomControls>

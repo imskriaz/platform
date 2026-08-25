@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const chromeURL = new URL("../components/SiteChrome.tsx", import.meta.url);
+const contentURL = new URL("./content/page.tsx", import.meta.url);
+const directoryURL = new URL("./directory/page.tsx", import.meta.url);
+const homeURL = new URL("./page.tsx", import.meta.url);
+const themeURL = new URL(
+  "../../../packages/theme-alumnicommons/src/theme.tsx",
+  import.meta.url,
+);
+const blockThemeURL = new URL(
+  "../../../packages/theme-alumnicommons/src/block-theme.tsx",
+  import.meta.url,
+);
+const extensionRegistryURL = new URL(
+  "../extensions/registry.ts",
+  import.meta.url,
+);
+
+test("uses one theme with explicit public and authenticated member surfaces", async () => {
+  const [chrome, theme] = await Promise.all([
+    readFile(chromeURL, "utf8"),
+    readFile(themeURL, "utf8"),
+  ]);
+
+  assert.match(
+    chrome,
+    /session\.data\?\.authenticated[\s\S]*["']member["'][\s\S]*["']public["']/u,
+  );
+  assert.match(theme, /data-site-surface=\{surface\}/u);
+  assert.match(theme, /props\.surface === ["']member["'][\s\S]*MemberHeader/u);
+  assert.match(theme, /props\.surface === ["']member["'][\s\S]*MemberHome/u);
+  assert.doesNotMatch(
+    `${chrome}\n${theme}`,
+    /site\.status|site\.siteName ===|site\.networkName ===/u,
+  );
+});
+
+test("keeps member navigation compact, nested, and contribution driven", async () => {
+  const [chrome, theme] = await Promise.all([
+    readFile(chromeURL, "utf8"),
+    readFile(themeURL, "utf8"),
+  ]);
+
+  const core = await readFile(
+    new URL("../core/site-navigation.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(core, /key: ["']core\.network["']/u);
+  assert.match(core, /key: ["']core\.network\.people["']/u);
+  assert.match(theme, /flattenNetworkItems/u);
+  assert.match(theme, /Search and filters follow the selected destination/u);
+  assert.match(chrome, /siteExtensionRegistry\.navigation\(surface\)/u);
+  assert.doesNotMatch(
+    `${theme}\n${core}`,
+    /href: ["']\/(jobs|events|chats)["']/u,
+  );
+});
+
+test("derives the Site switcher from accessible Site context", async () => {
+  const chrome = await readFile(chromeURL, "utf8");
+
+  assert.match(chrome, /useAccessibleNetworks/u);
+  assert.match(chrome, /network\.sites\.map/u);
+  assert.match(chrome, /candidate\.id === info\.data\?\.site_id/u);
+  assert.doesNotMatch(chrome, /network switcher/iu);
+});
+
+test("uses the shared Site chrome on content and directory pages", async () => {
+  const [content, directory] = await Promise.all([
+    readFile(contentURL, "utf8"),
+    readFile(directoryURL, "utf8"),
+  ]);
+
+  assert.match(content, /<SitePageChrome activePath="\/content">/u);
+  assert.doesNotMatch(content, /useCreatePost|Create post|Save draft/u);
+  assert.match(directory, /<SitePageChrome activePath="\/directory">/u);
+});
+
+test("delegates ordinary Site structure to the compiled theme package", async () => {
+  const [chrome, home, theme] = await Promise.all([
+    readFile(chromeURL, "utf8"),
+    readFile(homeURL, "utf8"),
+    readFile(themeURL, "utf8"),
+  ]);
+
+  assert.match(chrome, /<theme\.Header/u);
+  assert.match(chrome, /<theme\.Footer/u);
+  assert.match(
+    chrome,
+    /<SiteFormThemeProvider adapter=\{theme\.formAdapter\}/u,
+  );
+  assert.match(home, /<theme\.Home/u);
+  assert.match(theme, /data-site-theme=\{alumniCommonsThemeManifest\.key\}/u);
+  assert.match(theme, /formAdapter: publicFormAdapter/u);
+});
+
+test("keeps extension rendering safe during SSR and aligns block and theme keys", async () => {
+  const [chrome, manifest, blockTheme, extensions] = await Promise.all([
+    readFile(chromeURL, "utf8"),
+    readFile(
+      new URL(
+        "../../../packages/theme-alumnicommons/src/manifest.ts",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+    readFile(blockThemeURL, "utf8"),
+    readFile(extensionRegistryURL, "utf8"),
+  ]);
+
+  assert.doesNotMatch(chrome, /window\.location\.pathname/u);
+  assert.match(manifest, /DEFAULT_THEME_KEY = 'alumnicommons'/u);
+  assert.match(blockTheme, /createBlockTheme\('alumnicommons'/u);
+  assert.match(blockTheme, /isSafeThemeUrl/u);
+  assert.match(extensions, /forms\/\$\{encodeURIComponent\(slug\)\}/u);
+});

@@ -1,21 +1,23 @@
-'use client';
+"use client";
 
-import { useApiInfo, useAuthSession, useLogout, usePosts } from '@alumnicommons/api-client';
-import { ErrorState, RemoteDataContainer } from '@alumnicommons/ui';
-import { PublicSiteHeader } from '@/components/PublicSiteChrome';
-import { SiteLink as Link } from '@/components/SitePathProvider';
-import { useSiteTheme } from '@/themes/useSiteTheme';
+import { useLogout, usePosts } from "@alumnicommons/api-client";
+import { ErrorState, RemoteDataContainer } from "@alumnicommons/ui";
+import { Bell, Network, UsersRound } from "lucide-react";
+import { SiteHeader, useSitePresentation } from "@/components/SiteChrome";
+import { SiteLink as Link } from "@/components/SitePathProvider";
 
 export default function HomePage() {
-  const info = useApiInfo();
-  const session = useAuthSession();
   const logout = useLogout();
   const posts = usePosts({ limit: 6, offset: 0 });
-  const theme = useSiteTheme();
+  const { info, session, site, sites, surface, navigation, theme } =
+    useSitePresentation();
 
   if (info.isLoading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-50 px-6" aria-busy="true">
+      <main
+        className="grid min-h-screen place-items-center bg-slate-50 px-6"
+        aria-busy="true"
+      >
         <div className="w-full max-w-6xl space-y-5" role="status">
           <div className="h-8 w-52 animate-pulse rounded bg-slate-200" />
           <div className="h-52 animate-pulse rounded-2xl bg-slate-200" />
@@ -25,7 +27,7 @@ export default function HomePage() {
     );
   }
 
-  if (info.error || !info.data) {
+  if (info.error || !info.data || !site) {
     return (
       <div className="min-h-screen bg-slate-50 p-6">
         <ErrorState title="Site unavailable" onRetry={() => info.refetch()} />
@@ -33,10 +35,6 @@ export default function HomePage() {
     );
   }
 
-  const site = {
-    networkName: info.data.network_name,
-    siteName: info.data.site_name,
-  } as const;
   const user = session.data?.authenticated ? session.data.user : undefined;
   const summaries = (posts.data?.items ?? []).map((post) => ({
     id: post.id,
@@ -45,24 +43,30 @@ export default function HomePage() {
     type: post.post_type,
     status: post.status,
     slug: post.slug,
-    publishedLabel: post.published_at ? formatDate(post.published_at) : '',
+    publishedLabel: post.published_at ? formatDate(post.published_at) : "",
   }));
 
   return (
-    <theme.Root>
-      <PublicSiteHeader
+    <theme.Root surface={surface}>
+      <SiteHeader
         activePath="/"
-        networkName={site.networkName}
-        siteName={site.siteName}
+        navigation={navigation}
+        site={site}
+        sites={sites}
+        surface={surface}
         userDisplayName={user?.display_name}
         logoutPending={logout.isPending}
         onLogout={() => logout.mutate()}
       />
       <theme.Home
         Link={Link}
+        navigation={navigation}
         posts={summaries}
         site={site}
-        postsState={(
+        surface={surface}
+        viewerDisplayName={user?.display_name}
+        rightRail={surface === "member" ? <CoreImportantRail /> : undefined}
+        postsState={
           <RemoteDataContainer
             data={posts.data}
             emptyDescription="Content published on this Site will appear here."
@@ -74,19 +78,72 @@ export default function HomePage() {
           >
             {() => null}
           </RemoteDataContainer>
-        )}
+        }
       />
       {logout.error && (
-        <p className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 shadow-lg" role="alert">
+        <p
+          className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 shadow-lg"
+          role="alert"
+        >
           We could not sign you out. Please try again.
         </p>
       )}
-      <theme.Footer site={site} />
+      <theme.Footer site={site} surface={surface} />
     </theme.Root>
+  );
+}
+
+function CoreImportantRail() {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <h2 className="text-sm font-bold">Important</h2>
+      <div className="mt-2 divide-y divide-slate-100">
+        <ImportantRailLink
+          href="/notifications"
+          label="Notifications"
+          detail="Review recent activity"
+          icon={<Bell />}
+        />
+        <ImportantRailLink
+          href="/directory"
+          label="People"
+          detail="Explore the member directory"
+          icon={<UsersRound />}
+        />
+        <ImportantRailLink
+          href="/content"
+          label="Posts"
+          detail="Read Site updates"
+          icon={<Network />}
+        />
+      </div>
+    </section>
+  );
+}
+
+function ImportantRailLink({
+  href,
+  label,
+  detail,
+  icon,
+}: {
+  href: string;
+  label: string;
+  detail: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <Link href={href} className="flex gap-3 py-3 first:pt-1 last:pb-0">
+      <span className="mt-0.5 size-4 shrink-0 text-[#0a66c2]">{icon}</span>
+      <span>
+        <strong className="block text-sm">{label}</strong>
+        <span className="block text-xs leading-5 text-slate-500">{detail}</span>
+      </span>
+    </Link>
   );
 }
 
 function formatDate(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
 }

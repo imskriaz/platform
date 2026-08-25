@@ -47,7 +47,8 @@ test('provides complete role creation and destructive list operations', async ()
   assert.match(source, /useDeleteAdminRole\(\)/);
   assert.match(source, /useBulkDeleteAdminRoles\(\)/);
   assert.match(source, />\s*Add New\s*</);
-  assert.match(source, /aria-label="Select all deletable roles"/);
+  assert.match(source, /selection=\{\{/);
+  assert.match(source, /isDisabled: \(role\) => !role\.deletable/);
   assert.match(source, /role\.deletable/);
   assert.match(source, /Delete permanently/);
 });

@@ -162,9 +162,6 @@ export function PlatformNetworksWorkspace() {
 
   const pageNetworkIds = networks.data?.items.map((network) => network.id) ?? [];
   const selectedOnPage = pageNetworkIds.filter((id) => selectedNetworkIds.includes(id));
-  const allOnPageSelected =
-    pageNetworkIds.length > 0 && selectedOnPage.length === pageNetworkIds.length;
-  const someOnPageSelected = selectedOnPage.length > 0 && !allOnPageSelected;
   const selectedNetworks =
     networks.data?.items.filter((network) => selectedNetworkIds.includes(network.id)) ?? [];
 
@@ -222,41 +219,6 @@ export function PlatformNetworksWorkspace() {
   }
 
   const networkColumns: AdminListColumn<PlatformNetwork>[] = [
-    {
-      key: 'selection',
-      header: (
-        <label className="grid min-h-11 place-items-center sm:min-h-9">
-          <span className="sr-only">Select all Networks on this page</span>
-          <input
-            ref={(input) => {
-              if (input) input.indeterminate = someOnPageSelected;
-            }}
-            aria-label="Select all Networks on this page"
-            checked={allOnPageSelected}
-            className="size-4 accent-[var(--teal-600)]"
-            type="checkbox"
-            onChange={(event) => setSelectedNetworkIds(event.target.checked ? pageNetworkIds : [])}
-          />
-        </label>
-      ),
-      selection: true,
-      headerClassName: 'w-10 px-1',
-      className: 'px-1 align-middle',
-      render: (network) => (
-        <label className="grid min-h-11 place-items-center sm:min-h-10">
-          <span className="sr-only">Select {network.name}</span>
-          <input
-            aria-label={`Select ${network.name}`}
-            checked={selectedNetworkIds.includes(network.id)}
-            className="size-4 accent-[var(--teal-600)]"
-            type="checkbox"
-            onChange={(event) => setSelectedNetworkIds((current) => event.target.checked
-              ? [...current, network.id]
-              : current.filter((id) => id !== network.id))}
-          />
-        </label>
-      ),
-    },
     {
       key: 'network',
       header: 'Network Title',
@@ -676,6 +638,7 @@ export function PlatformNetworksWorkspace() {
           items={networks.data?.items ?? []}
           getRowKey={(network) => network.id}
           columns={networkColumns}
+          selection={{ selectedKeys: selectedNetworkIds, onSelectionChange: (keys) => setSelectedNetworkIds(keys.map(String)), getLabel: (network) => network.name }}
           className="min-w-[360px] md:min-w-[760px]"
         />
       )}

@@ -6,6 +6,14 @@ const sourceURL = new URL('./AdminList.tsx', import.meta.url);
 const stylesURL = new URL('../../app/globals.css', import.meta.url);
 const mediaWorkspaceURL = new URL('./MediaWorkspace.tsx', import.meta.url);
 const userWorkspacesURL = new URL('./UserWorkspaces.tsx', import.meta.url);
+const sharedSelectionWorkspaceURLs = [
+  new URL('./ContentWorkspace.tsx', import.meta.url),
+  mediaWorkspaceURL,
+  new URL('./PlatformWorkspaces.tsx', import.meta.url),
+  new URL('./RolesWorkspace.tsx', import.meta.url),
+  new URL('./TaxonomyWorkspace.tsx', import.meta.url),
+  userWorkspacesURL,
+];
 
 test('keeps one shared administration list primitive contract', async () => {
   const source = await readFile(sourceURL, 'utf8');
@@ -14,6 +22,9 @@ test('keeps one shared administration list primitive contract', async () => {
     'AdminListPrimaryAction',
     'AdminListPrimaryButton',
     'AdminListRowActions',
+    'AdminListImage',
+    'AdminListStatus',
+    'AdminListMeta',
     'AdminListSearch',
     'AdminListFilters',
     'AdminListToolbar',
@@ -61,9 +72,9 @@ test('owns the complete data-driven collection table contract', async () => {
   assert.match(source, /getRowKey: \(item: Item\) => React\.Key/);
   assert.match(source, /columns: readonly AdminListColumn<Item>\[\]/);
   assert.match(source, /rowClassName\?: string \| \(\(item: Item\) => string \| undefined\)/);
-  assert.match(source, /<thead[\s\S]*\{header\}[\s\S]*<\/thead>/);
+  assert.match(source, /<thead[\s\S]*\{renderHeader\(true\)\}[\s\S]*<\/thead>/);
   assert.match(source, /items\.map\(\(item\) =>/);
-  assert.match(source, /variant === 'collection' && \([\s\S]*<tfoot[\s\S]*\{header\}[\s\S]*<\/tfoot>/);
+  assert.match(source, /variant === 'collection' && \([\s\S]*<tfoot[\s\S]*\{renderHeader\(false\)\}[\s\S]*<\/tfoot>/);
   assert.match(source, /data-primary=\{column\.primary/);
   assert.match(source, /data-selection=\{column\.selection/);
   assert.match(source, /data-label=\{column\.primary \|\| column\.selection/);
@@ -80,6 +91,72 @@ test('provides one typed column extension seam before rendering', async () => {
   assert.match(source, /duplicate column keys/);
   assert.match(source, /exactly one primary column/);
   assert.match(source, /at most one selection column/);
+});
+
+test('provides controlled deterministic sorting without reordering a partial page locally', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /export type AdminListSort/);
+  assert.match(source, /sortable\?: boolean/);
+  assert.match(source, /sort\?: AdminListSort/);
+  assert.match(source, /onSortChange\?: \(sort: AdminListSort\) => void/);
+  assert.match(source, /aria-sort=/);
+  assert.match(source, /Sort by \$\{label\}/);
+  assert.match(source, /const resolvedSort = sort && resolvedColumns\.some/);
+  assert.doesNotMatch(source, /items\.sort\(/);
+  assert.doesNotMatch(source, /\[\.\.\.items\]\.sort\(/);
+});
+
+test('shares selection, media, status, alignment, and view-specific cell contracts', async () => {
+  const [source, styles] = await Promise.all([
+    readFile(sourceURL, 'utf8'),
+    readFile(stylesURL, 'utf8'),
+  ]);
+
+  assert.match(source, /export type AdminListSelection<Item>/);
+  assert.match(source, /createSelectionColumn\(items, getRowKey, selection\)/);
+  assert.match(source, /isDisabled\?: \(item: Item\) => boolean/);
+  assert.match(source, /inputRef\.current\.indeterminate = indeterminate/);
+  assert.doesNotMatch(source, /<span className="sr-only">\{label\}<\/span>/);
+  assert.match(source, /renderList\?: \(item: Item\) => React\.ReactNode/);
+  assert.match(source, /headerAddon\?: React\.ReactNode/);
+  assert.match(source, /includeAddons && column\.headerAddon/);
+  assert.match(source, /kind\?: 'text' \| 'image' \| 'number' \| 'status' \| 'actions'/);
+  assert.match(source, /export function AdminListImage/);
+  assert.match(source, /onError=\{\(\) => setFailedSource\(imageSource\)\}/);
+  assert.match(source, /function validImageSource/);
+  assert.match(source, /!src\.startsWith\('\/\/'\)/);
+  assert.match(source, /role=\{showsFallback && alt \? 'img' : undefined\}/);
+  assert.match(source, /export function AdminListStatus/);
+  assert.match(styles, /\.admin-list-sort-button/);
+  assert.match(styles, /\.admin-list-selection-control/);
+  assert.match(styles, /\.admin-list-image/);
+  assert.match(styles, /\.admin-list-status\[data-tone='danger'\]/);
+  assert.match(styles, /\.admin-list-primary-action \{[\s\S]*flex-direction: column;[\s\S]*align-items: flex-start;/);
+});
+
+test('keeps row selection rendering in the shared list primitive', async () => {
+  const sources = await Promise.all(sharedSelectionWorkspaceURLs.map((url) => readFile(url, 'utf8')));
+  for (const source of sources) {
+    assert.doesNotMatch(source, /key:\s*['"]selection['"]/);
+    assert.doesNotMatch(source, /selection:\s*true/);
+  }
+});
+
+test('handles shared loading rows without replacing empty-state semantics', async () => {
+  const [source, styles] = await Promise.all([
+    readFile(sourceURL, 'utf8'),
+    readFile(stylesURL, 'utf8'),
+  ]);
+
+  assert.match(source, /loading\?: boolean/);
+  assert.match(source, /loadingRowCount\?: number/);
+  assert.match(source, /aria-busy=\{loading \|\| undefined\}/);
+  assert.match(source, /Math\.min\(20, Math\.max\(1, Math\.trunc\(loadingRowCount\)\)\)/);
+  assert.match(source, /Array\.from\(\{ length: skeletonRowCount \}/);
+  assert.match(source, /items\.length === 0 && empty/);
+  assert.match(styles, /\.admin-list-skeleton/);
+  assert.match(styles, /@keyframes admin-list-skeleton/);
 });
 
 test('supports collection and spreadsheet-grid variants through the same table', async () => {

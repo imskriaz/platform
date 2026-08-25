@@ -142,6 +142,7 @@ These rules apply to every file and implementation in this repository.
 ## Completion gate
 
 - Format, lint, type-check, test, build, and smoke-test every affected surface in proportion to risk.
+- Before browser UI testing, verify that the required local web, API, database, and proxy services are online and that the target URL responds successfully. Treat service-readiness failures separately from UI failures, and do not judge the rendered experience until its dependencies are healthy.
 - For every browser inspection, navigation, interaction, screenshot, console or network diagnosis, and UI verification, first use the Codex `chrome:control-chrome` skill with the user's current Chrome profile. If Chrome is unavailable, use the `smart-office-browser` skill through the GAP controller on port 3002 and the exact station `Windows PC 190E`. Preserve the authenticated session, keep remote control enabled only while trusted agents need access, capture desktop and mobile evidence through the selected skill, and never substitute generic browser automation.
 - Capture browser evidence for affected desktop and mobile states before declaring UI work complete.
 - Confirm that every affected concept has one named authority and that no unresolved authority conflict remains.

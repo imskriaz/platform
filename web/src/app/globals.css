@@ -107,11 +107,123 @@ body {
   background: var(--accent-subtle);
 }
 
+.admin-list-sort-button {
+  display: flex;
+  width: calc(100% + 16px);
+  min-height: 36px;
+  margin: -6px -8px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.admin-list-sort-button:hover {
+  color: var(--teal-700);
+}
+
+.admin-list-sort-button:focus-visible {
+  outline: 2px solid var(--teal-600);
+  outline-offset: -2px;
+}
+
+.admin-list-selection-control {
+  display: grid;
+  min-height: 36px;
+  min-width: 36px;
+  cursor: pointer;
+  place-items: center;
+}
+
+.admin-list-selection-control:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.admin-list-image {
+  display: inline-grid;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #f6f7f7;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.admin-list-status {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  background: #f6f7f7;
+  padding: 1px 7px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.admin-list-status[data-tone='info'] {
+  border-color: #72aee6;
+  background: #f0f6fc;
+  color: #135e96;
+}
+
+.admin-list-status[data-tone='success'] {
+  border-color: #68de7c;
+  background: #edfaef;
+  color: #116329;
+}
+
+.admin-list-status[data-tone='warning'] {
+  border-color: #dba617;
+  background: #fcf9e8;
+  color: #6e4f00;
+}
+
+.admin-list-status[data-tone='danger'] {
+  border-color: #d63638;
+  background: #fcf0f1;
+  color: #8a2424;
+}
+
+.admin-list-meta {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.admin-list-skeleton {
+  display: block;
+  width: min(100%, 160px);
+  height: 12px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #f0f0f1 25%, #fafafa 50%, #f0f0f1 75%);
+  background-size: 200% 100%;
+  animation: admin-list-skeleton 1.2s ease-in-out infinite;
+}
+
+[data-column-kind='image'] .admin-list-skeleton {
+  width: 40px;
+  height: 40px;
+}
+
+@keyframes admin-list-skeleton {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
 .admin-list-primary-action {
   display: inline-flex;
   max-width: 100%;
   min-height: 20px;
-  align-items: center;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
   color: var(--teal-700);
   font-weight: 600;
   line-height: 20px;
@@ -196,6 +308,31 @@ body {
 .admin-list-table[data-view='table'] tbody > tr:hover > :is(td, th),
 .admin-list-table[data-view='table'] tbody > tr:focus-within > :is(td, th) {
   background: var(--accent-subtle);
+}
+
+.admin-list-table[data-view='table'] [data-column-kind='image'] .admin-list-image {
+  width: 32px;
+  height: 32px;
+}
+
+.admin-list-table[data-view='table'] .admin-list-sort-button {
+  width: calc(100% + 14px);
+  min-height: 32px;
+  margin: -4px -7px;
+  padding: 4px 7px;
+}
+
+.admin-list-table[data-variant='grid'] [data-selection] {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  width: 40px;
+  min-width: 40px;
+  background: #f6f7f7;
+}
+
+.admin-list-table[data-variant='grid'] thead [data-selection] {
+  z-index: 20;
 }
 
 @media (min-width: 640px) {
@@ -293,7 +430,9 @@ body {
 
 @media (max-width: 639px) {
   .admin-list-primary-action,
-  .admin-list-row-actions > :is(a, button) {
+  .admin-list-row-actions > :is(a, button),
+  .admin-list-selection-control,
+  .admin-list-sort-button {
     min-height: 44px;
   }
 
@@ -358,22 +497,24 @@ body {
     height: auto;
     padding: 0;
     text-align: left;
+    overflow-wrap: anywhere;
   }
 
   .admin-list-table[data-view='list'] tbody > tr > [data-primary] {
     grid-column: 1 / -1;
+    min-width: 0;
   }
 
   .admin-list-table[data-view='list'] tbody > tr > [data-selection] {
     position: absolute;
-    left: 12px;
-    top: 12px;
+    left: 6px;
+    top: 6px;
     z-index: 1;
   }
 
   .admin-list-table[data-view='list'] tbody > tr:has([data-selection]) > [data-primary] {
-    min-height: 24px;
-    padding-left: 32px;
+    min-height: 44px;
+    padding-left: 44px;
   }
 
   .admin-list-table[data-view='list'] tbody > tr > [data-label]::before {

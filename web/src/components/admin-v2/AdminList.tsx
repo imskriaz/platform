@@ -6,23 +6,43 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentPropsWithoutRef,
 } from 'react';
 import { Button, Input, cn } from '@alumnicommons/ui';
-import { List, Table2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ImageIcon, List, Table2 } from 'lucide-react';
+import Image from 'next/image';
 
 type AdminListView = 'table' | 'list';
+
+export type AdminListSort = {
+  key: string;
+  direction: 'asc' | 'desc';
+};
+
+export type AdminListSelection<Item> = {
+  selectedKeys: readonly React.Key[];
+  onSelectionChange: (selectedKeys: React.Key[]) => void;
+  getLabel: (item: Item) => string;
+  isDisabled?: (item: Item) => boolean;
+};
 
 export type AdminListColumn<Item> = {
   key: string;
   header: React.ReactNode;
+  headerAddon?: React.ReactNode;
   render: (item: Item) => React.ReactNode;
   className?: string | ((item: Item) => string | undefined);
   headerClassName?: string;
   mobileLabel?: string;
   primary?: boolean;
   selection?: boolean;
+  sortable?: boolean;
+  sortLabel?: string;
+  align?: 'start' | 'center' | 'end';
+  kind?: 'text' | 'image' | 'number' | 'status' | 'actions';
+  renderList?: (item: Item) => React.ReactNode;
 };
 
 export type AdminListTableProps<Item, Context = undefined> = {
@@ -33,11 +53,16 @@ export type AdminListTableProps<Item, Context = undefined> = {
   items: readonly Item[];
   getRowKey: (item: Item) => React.Key;
   columns: readonly AdminListColumn<Item>[];
+  sort?: AdminListSort;
+  onSortChange?: (sort: AdminListSort) => void;
+  selection?: AdminListSelection<Item>;
   filterColumns?: (
     columns: readonly AdminListColumn<Item>[],
     context: Context | undefined,
   ) => readonly AdminListColumn<Item>[];
   empty?: React.ReactNode;
+  loading?: boolean;
+  loadingRowCount?: number;
   className?: string;
   rowClassName?: string | ((item: Item) => string | undefined);
 };
@@ -109,25 +134,51 @@ export function AdminListTable<Item, Context = undefined>({
   items,
   getRowKey,
   columns,
+  sort,
+  onSortChange,
+  selection,
   filterColumns,
   empty,
+  loading = false,
+  loadingRowCount = 5,
   className,
   rowClassName,
 }: AdminListTableProps<Item, Context>) {
   const { enabled, view } = useAdminListView();
   const resolvedColumns = useMemo(
-    () => filterColumns ? filterColumns(columns, context) : columns,
-    [columns, context, filterColumns],
+    () => {
+      const featureColumns = filterColumns ? filterColumns(columns, context) : columns;
+      return selection
+        ? [createSelectionColumn(items, getRowKey, selection), ...featureColumns]
+        : featureColumns;
+    },
+    [columns, context, filterColumns, getRowKey, items, selection],
   );
   const activeView = variant === 'grid' ? 'table' : enabled ? view : 'table';
+  const skeletonRowCount = Math.min(20, Math.max(1, Math.trunc(loadingRowCount)));
+  const resolvedSort = sort && resolvedColumns.some(
+    (column) => column.key === sort.key && column.sortable,
+  ) ? sort : undefined;
 
   validateColumns(listId, resolvedColumns);
 
-  const header = (
+  const renderHeader = (includeAddons: boolean) => (
     <tr>
       {resolvedColumns.map((column) => (
-        <th key={column.key} className={column.headerClassName} scope="col">
-          {column.header}
+        <th
+          key={column.key}
+          aria-sort={resolvedSort?.key === column.key ? (resolvedSort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+          className={cn(column.headerClassName, alignmentClassName(column.align))}
+          data-column-kind={column.kind}
+          data-selection={column.selection ? '' : undefined}
+          scope="col"
+        >
+          <AdminListColumnHeader
+            column={column}
+            sort={resolvedSort}
+            onSortChange={onSortChange}
+          />
+          {includeAddons && column.headerAddon}
         </th>
       ))}
     </tr>
@@ -138,6 +189,7 @@ export function AdminListTable<Item, Context = undefined>({
       data-list-id={listId}
       data-view={activeView}
       data-variant={variant}
+      aria-busy={loading || undefined}
       className="admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-white"
     >
       <table
@@ -149,10 +201,20 @@ export function AdminListTable<Item, Context = undefined>({
       >
         <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
-          {header}
+          {renderHeader(true)}
         </thead>
         <tbody>
-          {items.length === 0 && empty ? (
+          {loading ? (
+            Array.from({ length: skeletonRowCount }, (_, index) => (
+              <tr key={`loading-${index}`} aria-hidden="true">
+                {resolvedColumns.map((column) => (
+                  <td key={column.key} data-column-kind={column.kind}>
+                    <span className="admin-list-skeleton" />
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : items.length === 0 && empty ? (
             <tr>
               <td colSpan={resolvedColumns.length}>{empty}</td>
             </tr>
@@ -165,12 +227,18 @@ export function AdminListTable<Item, Context = undefined>({
                 {resolvedColumns.map((column) => (
                   <td
                     key={column.key}
-                    className={resolveItemClassName(column.className, item)}
+                    className={cn(
+                      resolveItemClassName(column.className, item),
+                      alignmentClassName(column.align),
+                    )}
+                    data-column-kind={column.kind}
                     data-label={column.primary || column.selection ? undefined : column.mobileLabel ?? textHeader(column.header)}
                     data-primary={column.primary ? '' : undefined}
                     data-selection={column.selection ? '' : undefined}
                   >
-                    {column.render(item)}
+                    {activeView === 'list' && column.renderList
+                      ? column.renderList(item)
+                      : column.render(item)}
                   </td>
                 ))}
               </tr>
@@ -179,7 +247,7 @@ export function AdminListTable<Item, Context = undefined>({
         </tbody>
         {variant === 'collection' && (
           <tfoot className="border-t border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
-            {header}
+            {renderHeader(false)}
           </tfoot>
         )}
       </table>
@@ -198,7 +266,136 @@ function textHeader(header: React.ReactNode) {
   return typeof header === 'string' || typeof header === 'number' ? String(header) : undefined;
 }
 
-function validateColumns<Item>(listId: string, columns: readonly AdminListColumn<Item>[]) {
+function alignmentClassName(align: AdminListColumn<unknown>['align']) {
+  if (align === 'center') return 'text-center';
+  if (align === 'end') return 'text-right';
+  return undefined;
+}
+
+function AdminListColumnHeader<Item>({
+  column,
+  sort,
+  onSortChange,
+}: {
+  column: AdminListColumn<Item>;
+  sort?: AdminListSort;
+  onSortChange?: (sort: AdminListSort) => void;
+}) {
+  if (!column.sortable || !onSortChange) return column.header;
+
+  const active = sort?.key === column.key;
+  const direction = active ? sort.direction : undefined;
+  const label = column.sortLabel ?? textHeader(column.header) ?? column.key;
+  const nextDirection = direction === 'asc' ? 'desc' : 'asc';
+  const SortIcon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown;
+
+  return (
+    <button
+      type="button"
+      className={cn(
+        'admin-list-sort-button',
+        column.align === 'center' && 'justify-center',
+        column.align === 'end' && 'justify-end',
+      )}
+      aria-label={`Sort by ${label}, ${nextDirection === 'asc' ? 'ascending' : 'descending'}`}
+      onClick={() => onSortChange({ key: column.key, direction: nextDirection })}
+    >
+      <span>{column.header}</span>
+      <SortIcon aria-hidden="true" className={cn('size-3.5 shrink-0', !active && 'opacity-55')} />
+    </button>
+  );
+}
+
+function createSelectionColumn<Item>(
+  items: readonly Item[],
+  getRowKey: (item: Item) => React.Key,
+  selection: AdminListSelection<Item>,
+): AdminListColumn<Item> {
+  const selectableItems = items.filter((item) => !selection.isDisabled?.(item));
+  const pageKeys = selectableItems.map(getRowKey);
+  const selectedKeys = new Set(selection.selectedKeys);
+  const selectedOnPage = pageKeys.filter((key) => selectedKeys.has(key));
+  const allSelected = pageKeys.length > 0 && selectedOnPage.length === pageKeys.length;
+  const someSelected = selectedOnPage.length > 0 && !allSelected;
+
+  return {
+    key: '__selection',
+    header: (
+      <AdminListSelectionCheckbox
+        checked={allSelected}
+        disabled={pageKeys.length === 0}
+        indeterminate={someSelected}
+        label="Select all items on this page"
+        onChange={(checked) => {
+          const nextKeys = new Set(selection.selectedKeys);
+          for (const key of pageKeys) {
+            if (checked) nextKeys.add(key);
+            else nextKeys.delete(key);
+          }
+          selection.onSelectionChange([...nextKeys]);
+        }}
+      />
+    ),
+    selection: true,
+    headerClassName: 'w-10 px-1',
+    className: 'w-10 px-1 align-middle',
+    render: (item) => {
+      const key = getRowKey(item);
+      return (
+        <AdminListSelectionCheckbox
+          checked={selectedKeys.has(key)}
+          disabled={selection.isDisabled?.(item) ?? false}
+          label={`Select ${selection.getLabel(item)}`}
+          onChange={(checked) => {
+            const nextKeys = new Set(selection.selectedKeys);
+            if (checked) nextKeys.add(key);
+            else nextKeys.delete(key);
+            selection.onSelectionChange([...nextKeys]);
+          }}
+        />
+      );
+    },
+  };
+}
+
+function AdminListSelectionCheckbox({
+  checked,
+  disabled = false,
+  indeterminate = false,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  indeterminate?: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
+  return (
+    <label className="admin-list-selection-control">
+      <input
+        ref={inputRef}
+        aria-label={label}
+        checked={checked}
+        className="size-4 accent-[var(--teal-600)]"
+        disabled={disabled}
+        type="checkbox"
+        onChange={(event) => onChange(event.target.checked)}
+      />
+    </label>
+  );
+}
+
+function validateColumns<Item>(
+  listId: string,
+  columns: readonly AdminListColumn<Item>[],
+) {
   const keys = new Set(columns.map((column) => column.key));
   if (keys.size !== columns.length) {
     throw new Error(`Admin list “${listId}” has duplicate column keys.`);
@@ -249,6 +446,90 @@ export function AdminListRowActions({
       {...properties}
     />
   );
+}
+
+export function AdminListImage({
+  src,
+  alt,
+  fallback,
+  shape = 'square',
+  size = 'md',
+}: {
+  src?: string | null;
+  alt: string;
+  fallback?: React.ReactNode;
+  shape?: 'square' | 'rounded' | 'circle';
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const pixels = size === 'sm' ? 32 : size === 'lg' ? 48 : 40;
+  const imageSource = validImageSource(src);
+  const failed = Boolean(imageSource && failedSource === imageSource);
+  const showsFallback = !imageSource || failed;
+
+  return (
+    <span
+      aria-label={showsFallback && alt ? alt : undefined}
+      className={cn(
+        'admin-list-image',
+        size === 'sm' && 'size-8',
+        size === 'md' && 'size-10',
+        size === 'lg' && 'size-12',
+        shape === 'rounded' && 'rounded-md',
+        shape === 'circle' && 'rounded-full',
+      )}
+      role={showsFallback && alt ? 'img' : undefined}
+    >
+      {imageSource && !failed ? (
+        <Image
+          unoptimized
+          src={imageSource}
+          alt={alt}
+          width={pixels}
+          height={pixels}
+          className="size-full object-cover"
+          onError={() => setFailedSource(imageSource)}
+        />
+      ) : (
+        fallback ?? <ImageIcon aria-hidden="true" className="size-1/2 text-[var(--text-secondary)]" />
+      )}
+    </span>
+  );
+}
+
+function validImageSource(src?: string | null): string | null {
+  if (!src) return null;
+  if ((src.startsWith('/') && !src.startsWith('//')) || src.startsWith('blob:') || src.startsWith('data:image/')) return src;
+  try {
+    const url = new URL(src);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+export function AdminListStatus({
+  children,
+  tone = 'neutral',
+}: {
+  children: React.ReactNode;
+  tone?: 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+}) {
+  return (
+    <span className="admin-list-status" data-tone={tone}>
+      {children}
+    </span>
+  );
+}
+
+export function AdminListMeta({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return <span className={cn('admin-list-meta', className)}>{children}</span>;
 }
 
 export function AdminListSearch({

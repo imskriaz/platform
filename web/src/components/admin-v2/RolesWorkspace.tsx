@@ -92,23 +92,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
   const [createDefault, setCreateDefault] = useState(false);
   const [error, setError] = useState('');
   const items = roles.data?.items ?? [];
-  const deletableItems = items.filter((role) => role.deletable);
-  const allDeletableSelected = deletableItems.length > 0
-    && deletableItems.every((role) => selected.has(role.key));
   const deleting = deleteRole.isPending || bulkDelete.isPending;
-
-  function toggleRole(roleKey: RoleKey, checked: boolean) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (checked) next.add(roleKey);
-      else next.delete(roleKey);
-      return next;
-    });
-  }
-
-  function toggleAll(checked: boolean) {
-    setSelected(checked ? new Set(deletableItems.map((role) => role.key)) : new Set());
-  }
 
   async function create() {
     const roleName = name.trim();
@@ -180,12 +164,6 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
   );
   const columns: Array<AdminListColumn<(typeof items)[number]>> = [
     {
-      key: 'selection', selection: true,
-      headerClassName: 'h-9 w-10 px-3', className: 'px-3 py-2 align-top',
-      header: <input type="checkbox" className="size-4 rounded-none accent-[var(--teal-700)]" aria-label="Select all deletable roles" checked={allDeletableSelected} disabled={deletableItems.length === 0} onChange={(event) => toggleAll(event.target.checked)} />,
-      render: (role) => <input type="checkbox" className="size-4 rounded-none accent-[var(--teal-700)]" aria-label={`Select ${role.name}`} checked={selected.has(role.key)} disabled={!role.deletable} onChange={(event) => toggleRole(role.key, event.target.checked)} />,
-    },
-    {
       key: 'role', header: 'Role', primary: true, headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top',
       render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{role.name}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{role.description}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{role.editable ? 'Edit' : 'View'}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>Delete</button>}</AdminListRowActions></>,
     },
@@ -212,7 +190,7 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       {roles.data?.items.length === 0 && <AdminListEmpty title="No roles found" description="Add the first role for this administration level." />}
       {roles.data && roles.data.items.length > 0 && (
         <>
-        <AdminListTable listId={`${area}-roles`} caption={`Roles available at the ${scopeLabel(area)} level`} items={items} getRowKey={(role) => role.key} columns={columns} className="min-w-[700px]" />
+        <AdminListTable listId={`${area}-roles`} caption={`Roles available at the ${scopeLabel(area)} level`} items={items} getRowKey={(role) => role.key} columns={columns} selection={{ selectedKeys: [...selected], onSelectionChange: (keys) => setSelected(new Set(keys.map(String) as RoleKey[])), getLabel: (role) => role.name, isDisabled: (role) => !role.deletable }} className="min-w-[700px]" />
         <AdminListBottomControls actions={bulkControls}><span /></AdminListBottomControls>
         </>
       )}

@@ -1,9 +1,9 @@
-import * as React from 'react';
+import * as React from "react";
 import type {
   SiteExtensionRegistry,
   SiteThemeRegion,
   ThemeExtensionContext,
-} from './site-theme';
+} from "./site-theme";
 
 export function ThemeRegion({
   registry,
@@ -23,6 +23,24 @@ export function ThemeRegion({
   );
 }
 
+export function ThemeWidgetArea({
+  registry,
+  sidebarId,
+  context,
+}: {
+  registry: SiteExtensionRegistry;
+  sidebarId: string;
+  context: ThemeExtensionContext;
+}) {
+  return (
+    <>
+      {registry.widgets(sidebarId).map(({ key, render: Render }) => (
+        <Render key={key} context={context} />
+      ))}
+    </>
+  );
+}
+
 export function renderShortcodes(
   content: string,
   registry: SiteExtensionRegistry,
@@ -32,7 +50,8 @@ export function renderShortcodes(
   if (content.length > 20_000) return content;
   const parts: React.ReactNode[] = [];
   const allowed = allowedTags ? new Set(allowedTags) : undefined;
-  const pattern = /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})([^\]]*?)(?:\/)?\](?:([\s\S]*?)\[\/\1\])?/gu;
+  const pattern =
+    /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})([^\]]*?)(?:\/)?\](?:([\s\S]*?)\[\/\1\])?/gu;
   let cursor = 0;
   let matchCount = 0;
   let match: RegExpExecArray | null;
@@ -63,16 +82,21 @@ export function renderShortcodes(
 
 export const do_shortcode = renderShortcodes;
 
-export function shortcode_exists(tag: string, registry: SiteExtensionRegistry): boolean {
+export function shortcode_exists(
+  tag: string,
+  registry: SiteExtensionRegistry,
+): boolean {
   return registry.shortcode(tag) !== undefined;
 }
 
 export function has_shortcode(content: string, tag: string): boolean {
   if (content.length > 20_000) return false;
-  return new RegExp(`\\[${escapeRegExp(tag)}(?:\\s|\\])`, 'u').test(content);
+  return new RegExp(`\\[${escapeRegExp(tag)}(?:\\s|\\])`, "u").test(content);
 }
 
-export function get_shortcode_tags(registry: SiteExtensionRegistry): readonly string[] {
+export function get_shortcode_tags(
+  registry: SiteExtensionRegistry,
+): readonly string[] {
   return registry.shortcodeTags();
 }
 
@@ -80,29 +104,43 @@ export function shortcode_atts(
   defaults: Readonly<Record<string, string>>,
   supplied: Readonly<Record<string, string>>,
 ): Readonly<Record<string, string>> {
-  return Object.freeze(Object.fromEntries(
-    Object.keys(defaults).map((key) => [key, supplied[key] ?? defaults[key]]),
-  ));
+  return Object.freeze(
+    Object.fromEntries(
+      Object.keys(defaults).map((key) => [key, supplied[key] ?? defaults[key]]),
+    ),
+  );
 }
 
-export function strip_shortcodes(content: string, registry: SiteExtensionRegistry, tags?: readonly string[]): string {
+export function strip_shortcodes(
+  content: string,
+  registry: SiteExtensionRegistry,
+  tags?: readonly string[],
+): string {
   if (content.length > 20_000) return content;
   const allowed = tags ? new Set(tags) : undefined;
-  return content.replace(/\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})(?:\s[^\]]*)?\][\s\S]*?\[\/\1\]/gu, (full, tag: string) => (
-    registry.shortcode(tag) && (!allowed || allowed.has(tag)) ? '' : full
-  ));
+  return content.replace(
+    /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})(?:\s[^\]]*)?\][\s\S]*?\[\/\1\]/gu,
+    (full, tag: string) =>
+      registry.shortcode(tag) && (!allowed || allowed.has(tag)) ? "" : full,
+  );
 }
 
-function parseShortcodeAttributes(source: string): Readonly<Record<string, string>> {
+function parseShortcodeAttributes(
+  source: string,
+): Readonly<Record<string, string>> {
   const attributes: Record<string, string> = {};
-  const pattern = /([a-z][a-z0-9_-]{0,31})=(?:"([^"]{0,512})"|'([^']{0,512})'|([^\s]+))/giu;
+  const pattern =
+    /([a-z][a-z0-9_-]{0,31})=(?:"([^"]{0,512})"|'([^']{0,512})'|([^\s]+))/giu;
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(source)) !== null && Object.keys(attributes).length < 32) {
-    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
+  while (
+    (match = pattern.exec(source)) !== null &&
+    Object.keys(attributes).length < 32
+  ) {
+    attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
   }
   return Object.freeze(attributes);
 }
 
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }

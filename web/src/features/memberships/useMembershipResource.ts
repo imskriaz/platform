@@ -40,7 +40,7 @@ export function useMembershipResource<T>(
       active = false;
     };
     // Callers provide the complete request identity as dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller owns the complete request identity.
   }, [...dependencies, version]);
 
   const reload = useCallback(() => setVersion((current) => current + 1), []);

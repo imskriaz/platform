@@ -88,9 +88,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const list = useAdminPosts({ post_type: contentType, status: status || undefined, search: search || undefined, limit: pageSize, offset });
   const update = useUpdateAdminPost();
   const remove = useDeleteAdminPost();
-  const pageIDs = list.data?.items.map((item) => item.id) ?? [];
   const selectedItems = list.data?.items.filter((item) => selected.includes(item.id)) ?? [];
-  const allSelected = pageIDs.length > 0 && pageIDs.every((id) => selected.includes(id));
   const pending = update.isPending || remove.isPending;
 
   async function applyBulkAction() {
@@ -143,32 +141,6 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
     </div>
   );
   const columns: Array<AdminListColumn<Post>> = [
-    {
-      key: 'selection',
-      header: (
-        <input
-          aria-label={`Select all ${contentType}s on this page`}
-          type="checkbox"
-          checked={allSelected}
-          onChange={(event) => setSelected(event.target.checked
-            ? [...new Set([...selected, ...pageIDs])]
-            : selected.filter((id) => !pageIDs.includes(id)))}
-        />
-      ),
-      selection: true,
-      headerClassName: 'h-9 w-10 px-3',
-      className: 'w-10 px-3 py-2 align-top',
-      render: (item) => (
-        <input
-          aria-label={`Select ${item.title}`}
-          type="checkbox"
-          checked={selected.includes(item.id)}
-          onChange={(event) => setSelected((current) => event.target.checked
-            ? [...new Set([...current, item.id])]
-            : current.filter((id) => id !== item.id))}
-        />
-      ),
-    },
     {
       key: 'title',
       header: 'Title',
@@ -239,7 +211,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {list.data && list.data.items.length > 0 && (
         <>
-          <AdminListTable listId={`${contentType}s`} caption={label} items={list.data.items} getRowKey={(item) => item.id} columns={columns} className="min-w-[760px]" />
+          <AdminListTable listId={`${contentType}s`} caption={label} items={list.data.items} getRowKey={(item) => item.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (item) => item.title }} className="min-w-[760px]" />
           <AdminListBottomControls actions={actions}><AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(next) => { setOffset(next); setSelected([]); }} embedded /></AdminListBottomControls>
         </>
       )}

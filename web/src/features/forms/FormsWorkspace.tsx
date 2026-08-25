@@ -21,11 +21,13 @@ import { formatMediumDate } from '../../lib/dateFormat.ts';
 import {
   AdminListEmpty,
   AdminListFilters,
+  AdminListMeta,
   AdminListBottomControls,
   AdminListPagination,
   AdminListPrimaryAction,
   AdminListRowActions,
   AdminListSearch,
+  AdminListStatus,
   AdminListTable,
   AdminListToolbar,
   type AdminListColumn,
@@ -122,7 +124,7 @@ function FormsTable({ items }: { items: FormSummary[] }) {
             <AdminListPrimaryAction>
               <Link href={`/admin/forms/${form.id}`}>{form.name}</Link>
             </AdminListPrimaryAction>
-            <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">/forms/{form.slug}</p>
+            <AdminListMeta className="mt-0.5 truncate">/forms/{form.slug}</AdminListMeta>
             <AdminListRowActions>
               <Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)]">Edit</Link>
               <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)]">View responses</Link>
@@ -134,6 +136,7 @@ function FormsTable({ items }: { items: FormSummary[] }) {
     },
     {
       key: 'status',
+      kind: 'status',
       header: 'Status',
       headerClassName: 'w-[16%] px-3 py-2',
       className: 'px-3 py-3',
@@ -141,6 +144,8 @@ function FormsTable({ items }: { items: FormSummary[] }) {
     },
     {
       key: 'responses',
+      kind: 'number',
+      align: 'center',
       header: 'Responses',
       headerClassName: 'w-[18%] px-3 py-2',
       className: 'px-3 py-3 text-[var(--text-secondary)]',
@@ -148,6 +153,7 @@ function FormsTable({ items }: { items: FormSummary[] }) {
     },
     {
       key: 'updated',
+      kind: 'text',
       header: 'Updated',
       headerClassName: 'w-[20%] px-3 py-2',
       className: 'px-3 py-3 text-xs text-[var(--text-secondary)]',
@@ -216,8 +222,8 @@ function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; on
 }
 
 function StatusBadge({ status }: { status: FormStatus }) {
-  const className = status === 'published' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : status === 'archived' ? 'border-slate-300 bg-slate-100 text-slate-700' : 'border-amber-300 bg-amber-50 text-amber-900';
-  return <span className={`inline-flex rounded-full border px-2 py-1 text-xs font-semibold ${className}`}>{formStatusLabel(status)}</span>;
+  const tone = status === 'published' ? 'success' : status === 'archived' ? 'neutral' : 'warning';
+  return <AdminListStatus tone={tone}>{formStatusLabel(status)}</AdminListStatus>;
 }
 
 function emptyTitle(status: StatusFilter, search: string): string {

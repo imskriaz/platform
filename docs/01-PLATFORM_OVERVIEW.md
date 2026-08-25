@@ -20,7 +20,7 @@ AlumniCommons is a multi-network, multi-site platform. A request resolves its Si
 - One enabled English language package
 - Generic form definitions and immutable submission storage consumed by the registered Forms module
 
-Navigation does not have its own database tables. Menus and links are derived by code and rules from posts, post metadata, page blocks, terms, settings, and the active theme.
+Core owns the canonical menu and widget contracts. The active theme only presents the navigation and widget regions it receives; it never declares feature destinations or feature blocks. The persistent WordPress-like Menu and Widget managers are a core administration capability and must use their own typed, tenant-scoped authorities rather than theme code or opaque metadata. Until those managers are implemented, the compiled core navigation and package registration contracts provide the safe default and unavailable destinations remain absent.
 
 ## Product layering
 

@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { ApiError, useUsers } from '@alumnicommons/api-client';
-import { Button, RemoteDataContainer } from '@alumnicommons/ui';
-import { LoginRedirect } from '@/components/LoginRedirect';
-import { PublicPageChrome } from '@/components/PublicSiteChrome';
-import { useSiteTheme } from '@/themes/useSiteTheme';
+import { useState } from "react";
+import { ApiError, useUsers } from "@alumnicommons/api-client";
+import { Button, RemoteDataContainer } from "@alumnicommons/ui";
+import { LoginRedirect } from "@/components/LoginRedirect";
+import { SitePageChrome } from "@/components/SiteChrome";
+import { useSiteTheme } from "@/themes/useSiteTheme";
 
 export default function DirectoryPage() {
   const [offset, setOffset] = useState(0);
@@ -18,8 +18,8 @@ export default function DirectoryPage() {
   }
 
   return (
-    <PublicPageChrome activePath="/directory">
-    <theme.Page title="Users" description="Active users in this Network.">
+    <SitePageChrome activePath="/directory">
+      <theme.Page title="Users" description="Active users in this Network.">
         <RemoteDataContainer
           data={users.data}
           emptyDescription="Users will appear after they join this network."
@@ -43,29 +43,34 @@ export default function DirectoryPage() {
               </theme.Collection>
               <theme.Pagination
                 label={`${page.page.offset + 1}–${Math.min(page.page.offset + page.page.limit, page.page.total)} of ${page.page.total}`}
-                previous={<Button
-                  disabled={page.page.offset === 0 || users.isFetching}
-                  type="button"
-                  variant="outline"
-                  onClick={() => setOffset(Math.max(0, offset - limit))}
-                >
-                  Previous
-                </Button>}
-                next={<Button
-                  disabled={
-                    page.page.offset + page.page.limit >= page.page.total || users.isFetching
-                  }
-                  type="button"
-                  variant="outline"
-                  onClick={() => setOffset(offset + limit)}
-                >
-                  Next
-                </Button>}
+                previous={
+                  <Button
+                    disabled={page.page.offset === 0 || users.isFetching}
+                    type="button"
+                    variant="outline"
+                    onClick={() => setOffset(Math.max(0, offset - limit))}
+                  >
+                    Previous
+                  </Button>
+                }
+                next={
+                  <Button
+                    disabled={
+                      page.page.offset + page.page.limit >= page.page.total ||
+                      users.isFetching
+                    }
+                    type="button"
+                    variant="outline"
+                    onClick={() => setOffset(offset + limit)}
+                  >
+                    Next
+                  </Button>
+                }
               />
             </>
           )}
         </RemoteDataContainer>
-    </theme.Page>
-    </PublicPageChrome>
+      </theme.Page>
+    </SitePageChrome>
   );
 }

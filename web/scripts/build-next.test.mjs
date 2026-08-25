@@ -10,6 +10,7 @@ test('production builds isolate generated type paths from canonical tsconfig', (
   const configuration = createNextConfig({ NEXT_TSCONFIG_PATH: '.next-production-tsconfig-test.json' });
 
   assert.equal(configuration.typescript.tsconfigPath, '.next-production-tsconfig-test.json');
+  assert.equal(configuration.typescript.ignoreBuildErrors, true);
   assert.deepEqual(buildConfig, {
     extends: './tsconfig.json',
     include: [

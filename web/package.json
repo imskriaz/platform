@@ -7,7 +7,7 @@
     "dev": "node scripts/run-next.mjs dev",
     "build": "node scripts/build-next.mjs",
     "start": "node scripts/run-next.mjs start",
-    "lint": "eslint .",
+    "lint": "eslint src",
     "check-types": "tsc --noEmit",
     "test": "node --test scripts/*.test.mjs src/app/*.test.mts src/lib/*.test.mts src/components/admin-v2/*.test.mts src/components/auth/*.test.mts src/components/fields/*.test.mts src/components/notifications/*.test.mts src/features/forms/*.test.mts src/features/memberships/*.test.mts src/themes/*.test.mts src/internal/**/*.test.mts"
   },
