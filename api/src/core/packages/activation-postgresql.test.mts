@@ -31,6 +31,29 @@ test('runtime activation reads the nearest ancestor package through forced RLS',
     `, [parent.networkId, manifest.key]);
 
     await setAuthority(client, { networkId: child.networkId, siteId: child.siteId });
+    const lineage = await client.query<{ network_id: string; depth: number }>(`
+      SELECT network_id::TEXT, depth FROM network_ancestor_chain($1::BIGINT)
+    `, [child.networkId]);
+    assert.deepEqual(lineage.rows.map((row) => row.network_id), [parent.networkId, child.networkId]);
+    const visible = await client.query<{ network_id: string; package_key: string }>(`
+      SELECT network_id::TEXT, package_key FROM packages WHERE package_key=$1
+    `, [manifest.key]);
+    assert.deepEqual(visible.rows, [{ network_id: parent.networkId, package_key: manifest.key }]);
+    const candidates = await client.query<{ network_id: string; network_depth: number | null; package_type: string; status: string }>(`
+      WITH ancestors AS (
+        SELECT network_id, depth FROM network_ancestor_chain($1::BIGINT)
+      )
+      SELECT package.network_id::TEXT, ancestor.depth AS network_depth,
+             package.package_type, package.status
+      FROM packages AS package
+      LEFT JOIN ancestors AS ancestor ON ancestor.network_id=package.network_id
+      WHERE package.package_key=$2
+        AND ancestor.network_id IS NOT NULL
+        AND package.site_id IS NULL
+    `, [child.networkId, manifest.key]);
+    assert.deepEqual(candidates.rows, [{
+      network_id: parent.networkId, network_depth: 0, package_type: 'module', status: 'enabled',
+    }]);
     const repository = new PostgreSQLPackageActivationRepository([manifest]);
     assert.equal(await repository.enabled(
       { scopeType: 'network', networkId: child.networkId },

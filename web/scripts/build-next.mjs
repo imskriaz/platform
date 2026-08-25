@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { acquireWebBuildLock } from '../../tools/web-build-lock.mjs';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const webRoot = path.resolve(scriptDirectory, '..');
@@ -32,13 +33,18 @@ export function createBuildTypeScriptConfig(canonicalConfig, buildDirectory) {
 
 export function runNextBuild(environment = process.env, arguments_ = process.argv.slice(2)) {
   const distDir = normalizeBuildDirectory(environment.NEXT_DIST_DIR || '.next');
-  const canonicalConfig = JSON.parse(readFileSync(path.join(webRoot, 'tsconfig.json'), 'utf8'));
+  const buildLock = acquireWebBuildLock({
+    environment,
+    operation: 'production web build',
+    targetDirectory: distDir,
+  });
   const temporaryName = `.next-production-tsconfig-${process.pid}.json`;
   const temporaryPath = path.join(webRoot, temporaryName);
-  const buildConfig = createBuildTypeScriptConfig(canonicalConfig, distDir);
-  writeFileSync(temporaryPath, `${JSON.stringify(buildConfig, null, 2)}\n`, 'utf8');
 
   try {
+    const canonicalConfig = JSON.parse(readFileSync(path.join(webRoot, 'tsconfig.json'), 'utf8'));
+    const buildConfig = createBuildTypeScriptConfig(canonicalConfig, distDir);
+    writeFileSync(temporaryPath, `${JSON.stringify(buildConfig, null, 2)}\n`, 'utf8');
     const require = createRequire(import.meta.url);
     const nextBinary = require.resolve('next/dist/bin/next');
     const result = spawnSync(process.execPath, [nextBinary, 'build', ...arguments_], {
@@ -50,6 +56,7 @@ export function runNextBuild(environment = process.env, arguments_ = process.arg
     return result.status ?? 1;
   } finally {
     rmSync(temporaryPath, { force: true });
+    buildLock.release();
   }
 }
 

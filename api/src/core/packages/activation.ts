@@ -36,6 +36,7 @@ async function readEffectiveState(
   manifests: ReadonlyMap<string, PackageManifest>,
   lockRows: boolean,
 ): Promise<boolean> {
+  if (lockRows) await lockActivationHierarchy(client, scope);
   const packageKeys = dependencyClosure(manifest, manifests);
   const result = await client.query<{
     network_id: string | null; site_id: string | null; network_depth: number | null;
@@ -57,7 +58,6 @@ async function readEffectiveState(
         OR ($2::BIGINT IS NOT NULL AND package.network_id=$1::BIGINT AND package.site_id=$2::BIGINT)
       )
     ORDER BY package.package_key, ancestor.depth NULLS FIRST, package.site_id NULLS FIRST
-    ${lockRows ? 'FOR SHARE OF package' : ''}
   `, [scope.networkId ?? null, scope.siteId ?? null, packageKeys]);
   return resolveEffectivePackageLifecycle(
     scope,
@@ -65,6 +65,26 @@ async function readEffectiveState(
     manifest,
     manifests,
   ).state === 'enabled';
+}
+
+async function lockActivationHierarchy(client: PoolClient, scope: AdminScope): Promise<void> {
+  await sharedAdvisoryLock(client, 'packages:platform');
+  if (scope.scopeType === 'platform') return;
+  const ancestors = await client.query<{ network_id: string }>(`
+    SELECT network_id::TEXT
+    FROM network_ancestor_chain($1::BIGINT)
+    ORDER BY depth
+  `, [scope.networkId]);
+  for (const ancestor of ancestors.rows) {
+    await sharedAdvisoryLock(client, `packages:network:${ancestor.network_id}`);
+  }
+  if (scope.scopeType === 'site') {
+    await sharedAdvisoryLock(client, `packages:site:${scope.networkId}:${scope.siteId}`);
+  }
+}
+
+async function sharedAdvisoryLock(client: PoolClient, key: string): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock_shared(hashtextextended($1::TEXT, 0))', [key]);
 }
 
 function toLifecycleRow(row: {

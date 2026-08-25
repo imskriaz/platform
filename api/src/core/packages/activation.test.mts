@@ -14,7 +14,13 @@ test('a Site disable overrides a Network-enabled module', async () => {
     fakeClient(definition, 'enabled', 'disabled', queries),
   );
   assert.equal(enabled, false);
-  assert.deepEqual(queries[0].values, ['7', '9', ['forms']]);
+  assert.deepEqual(queries.map((query) => query.values), [
+    ['packages:platform'],
+    ['7'],
+    ['packages:network:7'],
+    ['packages:site:7:9'],
+    ['7', '9', ['forms']],
+  ]);
 });
 
 test('nearest-scope precedence is shared by every package type', async () => {
@@ -92,12 +98,10 @@ test('an enabled package fails closed when its dependency is disabled', async ()
     dependencies: [{ key: profile.key, version: profile.version }],
   };
   const repository = new PostgreSQLPackageActivationRepository([profile, memberships]);
-  const client = {
-    query: async () => ({ rows: [
-      lifecycleRow(profile, null, null, null, 'disabled'),
-      lifecycleRow(memberships, '7', null, 0, 'enabled'),
-    ] }),
-  } as unknown as PoolClient;
+  const client = lifecycleClient([
+    lifecycleRow(profile, null, null, null, 'disabled'),
+    lifecycleRow(memberships, '7', null, 0, 'enabled'),
+  ]);
 
   assert.equal(await repository.enabled(
     { scopeType: 'network', networkId: '7' },
@@ -115,16 +119,26 @@ function fakeClient(
   queries: { sql: string; values: readonly unknown[] }[] = [],
   platformStatus: string | null = null,
 ): PoolClient {
+  const rows = [
+    ...(platformStatus === null ? [] : [lifecycleRow(definition, null, null, null, platformStatus)]),
+    ...(networkStatus === null ? [] : [lifecycleRow(definition, '7', null, 0, networkStatus)]),
+    ...(siteStatus === null ? [] : [lifecycleRow(definition, '7', '9', 0, siteStatus)]),
+  ];
+  return lifecycleClient(rows, queries);
+}
+
+function lifecycleClient(
+  rows: readonly ReturnType<typeof lifecycleRow>[],
+  queries: { sql: string; values: readonly unknown[] }[] = [],
+): PoolClient {
   return {
     query: async (sql: string, values: readonly unknown[]) => {
       queries.push({ sql, values });
-      return {
-        rows: [
-          ...(platformStatus === null ? [] : [lifecycleRow(definition, null, null, null, platformStatus)]),
-          ...(networkStatus === null ? [] : [lifecycleRow(definition, '7', null, 0, networkStatus)]),
-          ...(siteStatus === null ? [] : [lifecycleRow(definition, '7', '9', 0, siteStatus)]),
-        ],
-      };
+      if (sql.includes('pg_advisory_xact_lock_shared')) return { rows: [] };
+      if (sql.includes('SELECT network_id::TEXT\n    FROM network_ancestor_chain')) {
+        return { rows: [{ network_id: '7' }] };
+      }
+      return { rows };
     },
   } as unknown as PoolClient;
 }

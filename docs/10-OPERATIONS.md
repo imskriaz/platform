@@ -21,6 +21,8 @@ The repository launcher is the local startup authority. Both development and pro
 
 Runtime binaries, logs, caches, and local secrets live outside the repository.
 
+Production web builds are serialized by one host-wide build lock below the AlumniCommons state directory. The lock records the owning process, operation, start time, and target directory so concurrent sessions fail with an actionable owner notice. The launcher builds into a staging directory while the current immutable production artifact continues serving requests, verifies that the source fingerprint did not change during compilation, and atomically promotes the completed artifact before the controlled runtime handoff. A failed, stale, or superseded build never replaces the serving artifact.
+
 ## Derived data
 
 PostgreSQL is the sole tenant and Site identity authority. The Node API uses bounded in-process request work and indexed PostgreSQL lookups; it does not require a cache or a cache service. User sessions, OTP challenges, roles, capabilities, and authorization decisions are never cached. The web client separately shares bounded React Query entries for `ApiInfo`, `AdminEnvironment`, and the lazily loaded accessible-Network list instead of creating page-local global authorities.
@@ -82,7 +84,7 @@ Before listening, the module host validates every manifest, package key and type
 
 Lifecycle commands are transactionally idempotent and revisioned. The service serializes the rare write for one package and scope with a PostgreSQL transaction advisory lock, rechecks authorization, compatibility, dependencies, dependents, scope support, and the expected revision inside the transaction, and then upserts `enabled`/`disabled` or deletes the exact row for `inherit`. Replaying an already-applied desired state returns its current representation; a conflicting stale edit returns a bounded conflict response. Effective state uses the nearest manifest-permitted Site, Network ancestor, or Platform row. Activation may include declared inactive prerequisites in the same confirmed transaction; deactivation never cascades, and active dependents cause rejection. Any validation or persistence failure rolls the whole command back.
 
-Request-time activation uses the indexed `packages` scope lookup. For modules, Network `enabled` wins and forces activation; otherwise an allowed Site state applies. Themes and languages may use nearest manifest-permitted Site, Network, then Platform state. The host does not create one process per tenant, poll the database, or retain an unbounded activation cache. List and detail responses are bounded. Lifecycle, concurrency, query-plan, failure-isolation, and constrained-memory checks cover these behaviors.
+Request-time activation uses the indexed `packages` scope lookup and the same inheritance rule for modules, themes, and languages. Effective state comes from the nearest explicit manifest-permitted Site, current Network, ancestor Network, or Platform row; an enabled higher scope is the default below it, and a permitted lower scope may explicitly enable or disable the package. The host does not create one process per tenant, poll the database, or retain an unbounded activation cache. List and detail responses are bounded. Lifecycle, concurrency, query-plan, failure-isolation, and constrained-memory checks cover these behaviors.
 
 ## Release gate
 

@@ -26,6 +26,7 @@ import { nextLaunchConfiguration } from '../web/scripts/run-next.mjs';
 import { notificationWorkerHealthy } from '../api/src/core/platform/notification-worker-health.ts';
 import { notificationWorkerConfiguration } from '../api/src/workers/notification-delivery.ts';
 import { resolveResourceProfile } from './resource-profile.mjs';
+import { activeWebBuildOwner, acquireWebBuildLock, webBuildLockEnvironment } from './web-build-lock.mjs';
 
 const scriptPath = fileURLToPath(import.meta.url);
 const repositoryRoot = path.resolve(path.dirname(scriptPath), '..');
@@ -794,12 +795,21 @@ async function ensureProductionWebBuild(env, fingerprint) {
 
   console.log('Building the production web application...');
   const stagingRoot = productionWebStagingDirectory();
+  const buildLock = acquireWebBuildLock({
+    environment: env,
+    operation: 'platform production web build',
+    targetDirectory: path.basename(nextRoot),
+  });
   let cacheRetained = false;
   try {
     rmSync(stagingRoot, { recursive: true, force: true });
     prepareProductionBuildCache(stagingRoot);
     await runPackageManagerWithTimeout(['--filter', 'web', 'build'], {
-      env: { ...env, NEXT_DIST_DIR: path.basename(stagingRoot) },
+      env: {
+        ...env,
+        ...webBuildLockEnvironment(buildLock.token),
+        NEXT_DIST_DIR: path.basename(stagingRoot),
+      },
       timeoutMs: 15 * 60_000,
     });
     if (!productionBuildIntegrity(stagingRoot)) {
@@ -820,6 +830,7 @@ async function ensureProductionWebBuild(env, fingerprint) {
       }
     }
     rmSync(stagingRoot, { recursive: true, force: true });
+    buildLock.release();
   }
   writeFileSync(webFingerprintPath, `${expected}\n`, 'utf8');
 }
@@ -1199,6 +1210,7 @@ export function applyNotificationWorkerHealthEnvironment(environment, workerEnvi
 
 async function status() {
   const env = runtimeEnvironment();
+  const buildOwner = activeWebBuildOwner({ environment: env });
   const profile = resolveResourceProfile(env.PLATFORM_RESOURCE_PROFILE);
   const state = loadState();
   const nodeDevelopment = state.processes.web?.identity?.startsWith('web:dev:') ?? false;
@@ -1241,6 +1253,10 @@ async function status() {
   for (const [name, ready] of checks) console.log(`${ready ? 'ready' : 'down '}  ${name}`);
   for (const [name, record] of Object.entries(state.processes)) {
     console.log(`${processMatchesRecord(record) ? 'owned' : 'stale'}  ${name} (pid ${record.pid})`);
+  }
+  if (buildOwner) {
+    const startedAt = buildOwner.startedAt ? ` since ${buildOwner.startedAt}` : '';
+    console.log(`busy   ${buildOwner.operation} (pid ${buildOwner.pid}${startedAt}, target ${buildOwner.targetDirectory})`);
   }
   if (checks.some(([, ready]) => !ready)) process.exitCode = 1;
 }
