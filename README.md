@@ -2,7 +2,7 @@
 
 AlumniCommons is a multi-network, multi-site platform. A verified canonical Site URL resolves one Site and its parent Network; PostgreSQL row-level security then isolates every scoped operation.
 
-The current foundation is intentionally compact. Its 43 application tables are owned only by executable migrations, one versioned API is shared by web and future mobile clients, and there is no compatibility layer for the retired prototype model.
+The current foundation is intentionally compact. Its 50 application tables are owned only by executable migrations, one versioned API is shared by web and future mobile clients, and there is no compatibility layer for the retired prototype model.
 
 ## Current architecture
 
@@ -33,7 +33,7 @@ The repository has one shared runtime and one set of contracts for browser and f
 | Database authority | `api/db/migrations/` | Executable PostgreSQL schema, constraints, indexes, forced RLS policies, and migration history |
 | Seed authority | `api/db/seeds/` | Deterministic development data only; never production configuration or secrets |
 | Operations | `tools/`, `infrastructure/` | Local launcher, health checks, migration helpers, PostgreSQL and deployment configuration |
-| Knowledge and contracts | `docs/`, `AGENTS.md` | Product boundaries, API/module/theme rules, UI acceptance rules, and completion gates |
+| Knowledge and contracts | `docs/`, `AGENTS.md`, `PROJECT_LOG.md` | Product boundaries, repository rules, UI acceptance, completion gates, and cross-session coordination |
 
 ### Core, modules, and Themes
 

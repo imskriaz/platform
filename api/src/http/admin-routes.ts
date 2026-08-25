@@ -940,7 +940,7 @@ function editorOptionsQuery(request: Request) {
   };
 }
 
-function adminTermQuery(request: Request) {
+export function adminTermQuery(request: Request) {
   const query = readKnownQuery(request, ['taxonomy', 'status', 'search', 'limit', 'offset']);
   const taxonomy = query.get('taxonomy');
   if (!taxonomy || !['category', 'tag'].includes(taxonomy)) throw new InvalidQueryError('taxonomy is invalid.');
@@ -950,7 +950,7 @@ function adminTermQuery(request: Request) {
     taxonomy: taxonomy as 'category' | 'tag',
     ...(status ? { status: status as 'active' | 'inactive' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
-    limit: integerQuery(query, 'limit', 50, 1, 50),
+    limit: integerQuery(query, 'limit', 50, 1, 100),
     offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   };
 }

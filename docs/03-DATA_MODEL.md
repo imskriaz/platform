@@ -6,7 +6,7 @@ status: implemented
 
 # Data Model
 
-The executable baseline migration is the only schema authority. The current compact core has **32 application tables**.
+The executable migrations are the only schema authority. The current platform has **50 application tables**.
 
 ## Tables
 
@@ -18,10 +18,14 @@ The executable baseline migration is the only schema authority. The current comp
 | Notification transport | `channels`, `channel_meta` |
 | Notifications | `notifications`, `notification_meta` |
 | Field schema | `field_groups`, `fields`, `field_meta` |
-| Content | `assets`, `post`, `post_meta`, `page_block` |
+| Content | `assets`, `post`, `post_distribution`, `post_meta`, `page_block`, `featured_media`, `featured_media_item` |
 | Taxonomy | `term`, `term_meta`, `term_relationship` |
 | Configuration | `setting`, `packages` |
 | Forms | `form`, `form_meta`, `form_data` |
+| Comments | `comment`, `comment_meta`, `comment_reaction`, `comment_subscription` |
+| Memberships | `member_types`, `network_plans`, `network_plan_entitlements`, `network_subscriptions`, `network_subscription_commands`, `user_membership_plans`, `user_membership_plan_entitlements`, `user_memberships`, `user_membership_commands` |
+| Package installation | `package_installations` |
+| Projections and field extensions | `network_closure`, `field_group_meta` |
 
 ## Authorities
 
@@ -32,7 +36,9 @@ The executable baseline migration is the only schema authority. The current comp
 - `notifications` owns delivery/read lifecycle; `notification_meta` is for non-queryable extension values only.
 - `field_groups`, `fields`, and `field_meta` are the only structured-input schema definition model. Platform Profile definitions use Platform-scoped groups and fields; sparse Network behavior overrides use Network-scoped `field_meta` rows and never clone field identity or value type.
 - Profile values belong only in global `user_data` field rows unique by user and Platform field, so the same value is reused across Networks. Network membership rows remain Network-scoped. Non-profile form answers belong only in `form_data`.
-- `post`, `post_meta`, `page_block`, terms, and code rules supply dynamic navigation. There are no navigation tables.
+- `post`, `post_distribution`, `post_meta`, `page_block`, terms, and code rules supply dynamic navigation. There are no navigation tables. Hierarchical post types store their parent and menu order on `post`.
+- `featured_media` owns a Post's presentation mode and revision while `featured_media_item` owns its bounded ordered image/video references, captions, focal points, and optional video poster. Both reference canonical `assets` rows and never copy asset metadata.
+- `comment` owns the Site/Post thread and moderation lifecycle; `comment_meta` stores non-queryable extensions, `comment_reaction` stores one typed reaction per actor and comment, and `comment_subscription` stores independently mutable notification preferences.
 - `assets` owns Site-scoped Media and File metadata. Each row records its required global `users` uploader, one opaque object key, validated MIME type, byte size, SHA-256 checksum, optional image alternative text, and active/Trash lifecycle; durable bytes exist only in the configured object store. Platform authority does not require a lower-scope membership row merely to preserve uploader provenance. Content features reference assets instead of copying bytes or mutable asset facts.
 - `packages` is the only database lifecycle authority for modules, themes, and languages; `packages.package_type` is constrained to `module`, `theme`, or `language`. Package lifecycle contains only `enabled` and `disabled` rows.
 - The compiled core registry owns capability groups, namespaced capability keys, each capability's ordered contextual action definitions, supported scopes, protected authority roles, and initial visible roles. Modules extend only that registry through package registration. PostgreSQL `roles` owns mutable visible role definitions, stable keys, labels, parent/default facts, and scoped definition overrides; `role_capabilities` stores sparse Platform, Network, or Site decisions only for registry-declared actions; `role_assignments` stores Network/Site User assignments. Effective policy resolves the stored role lineage and then Core → Platform → Network → Site for each declared capability action.

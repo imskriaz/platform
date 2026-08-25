@@ -142,6 +142,31 @@ Admin menu callbacks are retained as typed package registrations for the host ro
 | `GET /admin/posts/{post_id}/blocks` | Authorized Site block tree |
 | `PUT /admin/posts/{post_id}/blocks` | Revision-safe, bounded tree replacement using the shared `page_block` authority |
 
+### Comment APIs
+
+| API | Contract |
+|---|---|
+| `GET/POST /posts/{post_id}/comments` | Bounded public thread reads and retry-safe submissions when the post type supports comments |
+| `GET /posts/{post_id}/comments/updates` | Bounded incremental moderation and thread updates |
+| `PATCH /comments/{comment_id}` | Time-bounded owner editing with revision checks |
+| `PUT/DELETE /comments/{comment_id}/reaction` | One typed reaction per actor and comment |
+| `PUT/DELETE /comments/{comment_id}/subscription` | Independently mutable reply/thread notification preference |
+| `GET/PATCH/DELETE /admin/comments/{comment_id}` | Authorized detail, editing, and lifecycle management |
+| `PATCH /admin/comments/{comment_id}/moderation` | Explicit pending, approved, spam, or Trash moderation |
+| `PUT/DELETE /admin/comments/{comment_id}/meta` | Administrator-only non-queryable comment extensions |
+
+The implemented comment core adopts the relevant wpDiscuz interaction model—bounded threaded replies, moderation, reactions, subscriptions, attachments, and incremental updates—without introducing a second comment authority or allowing presentation features to bypass Site, Post, role, or asset validation. Core hooks cover public listing, pre-submit filtering, submission, editing, moderation, and deletion.
+
+### Featured media APIs
+
+| API | Contract |
+|---|---|
+| `GET /admin/posts/{post_id}/featured-media` | Reads the Post's canonical presentation and ordered media items |
+| `PUT /admin/posts/{post_id}/featured-media` | Revision-safe replacement for single, gallery, or slideshow presentation |
+| `DELETE /admin/posts/{post_id}/featured-media` | Revision-safe removal without deleting referenced assets |
+
+Featured media extends the familiar Post thumbnail concept instead of creating parallel image metadata. A supporting post type exposes the editor panel through its `thumbnail` support flag. The bounded ordered items reference same-Site active image or video assets, support captions and focal points, and allow an image poster for video. The Media Library remains the sole media metadata and byte authority.
+
 ### Theme block renderer contract
 
 Themes own block presentation through `@alumnicommons/ui/block-theme`:

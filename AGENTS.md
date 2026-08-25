@@ -2,6 +2,12 @@
 
 These rules apply to every file and implementation in this repository.
 
+## Cross-session coordination
+
+- `PROJECT_LOG.md` is the required coordination record for every Codex session in this repository. Read it before work, claim exact file or directory ownership before editing, record long-running builds and other exclusive operations, preserve unclaimed changes, and complete the handoff entry before committing.
+- The project log coordinates work only. It never overrides the authoritative migrations, OpenAPI contract, compiled registries, code, status-marked documentation, or these repository rules.
+- Do not start overlapping edits or duplicate build, migration, reset, or browser-control operations while another active log entry owns that surface. Verify process state before treating a possibly stale entry as abandoned.
+
 ## Human-manageable code
 
 - Write simple, clean, readable, maintainable code.

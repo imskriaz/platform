@@ -194,7 +194,7 @@ paths:
       parameters:
         - name: limit
           in: query
-          schema: {type: integer, minimum: 1, maximum: 50, default: 50}
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
         - {$ref: '#/components/parameters/Offset'}
       responses:
         '200':

@@ -29,4 +29,4 @@ This bundle describes the current compact core and clearly labels later product 
 
 The generic module-management foundation is implemented and verified. Site, Network, and Platform shells start from explicit core destinations and accept authorized package navigation through the shared WordPress-shaped menu registration API.
 
-Historical audits, phase reports, project logs, and the duplicated engineering rules were removed because they described a retired entity/membership/outbox implementation. Repository-wide implementation rules live only in [`AGENTS.md`](../AGENTS.md).
+Historical audits, phase reports, and retired implementation logs were removed because they described obsolete models. Current cross-session ownership and handoff are recorded only in [`PROJECT_LOG.md`](../PROJECT_LOG.md); repository-wide implementation rules live only in [`AGENTS.md`](../AGENTS.md).

@@ -49,7 +49,7 @@ The `whatsapp-baileys` module is an optional, low-throughput linked-device trans
 
 - A bootstrap credential owns schema and migrations; the API uses a non-superuser runtime role without `BYPASSRLS`.
 - The runtime role reads tenant data only inside resolved transaction-local context.
-- All 43 application tables are expected to have RLS enabled and forced.
+- All 50 application tables are expected to have RLS enabled and forced.
 - Schema changes use the consolidated migration baseline during development clean resets.
 - Critical routing, authentication, listing, and admin queries require recorded `EXPLAIN (ANALYZE, BUFFERS)` evidence.
 
