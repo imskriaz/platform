@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AdminRole, AdminRolePage, AdminRoleSummary, BulkAssignAdminRoleInput, BulkAssignAdminRoleResult, BulkDeleteAdminRolesInput, BulkDeleteAdminRolesResult, CreateAdminRoleInput, UpdateAdminRoleInput } from '@platform/api-client';
-import { RoleCapabilityRegistry, PROTECTED_ROLE_KEYS, type RoleCapability, type RoleScope, type StoredRoleOverride } from '../roles/index.ts';
+import { RoleCapabilityRegistry, PROTECTED_ROLE_KEYS, resolutionScopes, validRoleScope, type RoleCapability, type RoleScope, type StoredRoleOverride } from '../roles/index.ts';
 import type { AdminActor, AdminRequestContext, AdminRoleRepository, RoleMutationSnapshot, StoredRoleDefinitionRow } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 
@@ -270,9 +270,7 @@ function ensureManagementActor(actor: AdminActor, scope: RoleScope): void {
   if (scope.scopeType !== 'site' || !actor.siteAdmin) throw new AdminPolicyForbiddenError();
 }
 function validateScope(scope: RoleScope): void {
-  if (scope.scopeType === 'platform' && (scope.networkId || scope.siteId)) throw new AdminPolicyInputError('The selected scope is invalid.');
-  if (scope.scopeType === 'network' && (!positiveId(scope.networkId) || scope.siteId)) throw new AdminPolicyInputError('The selected scope is invalid.');
-  if (scope.scopeType === 'site' && (!positiveId(scope.networkId) || !positiveId(scope.siteId))) throw new AdminPolicyInputError('The selected scope is invalid.');
+  if (!validRoleScope(scope)) throw new AdminPolicyInputError('The selected scope is invalid.');
 }
 function validateRoleInput(key: string, name: string, description: string, base: string | null): void {
   if (!ROLE_KEY.test(key) || name.trim() !== name || !name || [...name].length > 120 || description.trim() !== description || [...description].length > 500 || (base !== null && base !== 'user' && base !== 'guest')) throw new AdminPolicyInputError();
@@ -280,5 +278,4 @@ function validateRoleInput(key: string, name: string, description: string, base:
 function positiveId(value: string | undefined): boolean { return Boolean(value && /^[1-9][0-9]*$/u.test(value)); }
 function sameScope(left: RoleScope, right: RoleScope): boolean { return left.scopeType === right.scopeType && (left.networkId ?? '') === (right.networkId ?? '') && (left.siteId ?? '') === (right.siteId ?? ''); }
 function sameScopeResolution(row: RoleScope, selected: RoleScope): boolean { return resolutionScopes(selected).some((scope) => sameScope(scope, row)); }
-function resolutionScopes(scope: RoleScope): RoleScope[] { const scopes: RoleScope[] = [{ scopeType: 'platform' }]; if (scope.scopeType !== 'platform') scopes.push({ scopeType: 'network', networkId: scope.networkId }); if (scope.scopeType === 'site') scopes.push(scope); return scopes; }
 function scopeRank(scope: RoleScope): number { return scope.scopeType === 'platform' ? 0 : scope.scopeType === 'network' ? 1 : 2; }
