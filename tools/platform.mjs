@@ -53,6 +53,7 @@ const runtimeLogRetainedGenerations = 2;
 const notificationWorkerMemoryMB = 128;
 export const notificationWorkerStartupTimeoutMs = 60_000;
 export const nodeDevelopmentStartupTimeoutMs = 180_000;
+export const developmentRouteWarmConcurrency = 4;
 
 function ensureStateDirectories() {
   mkdirSync(binDirectory, { recursive: true });
@@ -998,7 +999,8 @@ async function ensureWebRuntime(state, env, mode, identity) {
 async function warmDevelopmentRoutes(env) {
   const routes = discoverStaticPageRoutes();
   const started = Date.now();
-  for (const route of routes) {
+  let nextRoute = 0;
+  const warmRoute = async (route) => {
     let lastError;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
@@ -1030,7 +1032,16 @@ async function warmDevelopmentRoutes(env) {
       }
     }
     if (lastError) throw new Error(`could not prepare development route ${route}: ${lastError.message}`);
-  }
+  };
+  const warmWorker = async () => {
+    while (nextRoute < routes.length) {
+      const route = routes[nextRoute];
+      nextRoute += 1;
+      await warmRoute(route);
+    }
+  };
+  const workerCount = Math.min(developmentRouteWarmConcurrency, routes.length);
+  await Promise.all(Array.from({ length: workerCount }, () => warmWorker()));
   console.log(`Prepared ${routes.length} development routes in ${((Date.now() - started) / 1000).toFixed(1)}s.`);
 }
 

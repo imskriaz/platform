@@ -10,6 +10,7 @@ import {
   apiHealthReady,
   databaseEndpoint,
   databaseMigrationCommand,
+  developmentRouteWarmConcurrency,
   discoverStaticPageRoutes,
   nodeDevelopmentEnvironment,
   notificationWorkerLaunchConfiguration,
@@ -349,6 +350,12 @@ test('notification worker cold start may become ready after the former 20 second
 
 test('Node development allows constrained cold compilation without weakening production startup', () => {
   assert.equal(nodeDevelopmentStartupTimeoutMs, 180_000);
+});
+
+test('development route warming stays bounded for fast startup without flooding the monolith', () => {
+  assert.equal(developmentRouteWarmConcurrency, 4);
+  assert.ok(developmentRouteWarmConcurrency > 0);
+  assert.ok(developmentRouteWarmConcurrency <= 8);
 });
 
 test('runtime startup requires one canonical Platform URL and durable authorities', () => {
