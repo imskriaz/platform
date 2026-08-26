@@ -4,7 +4,7 @@
 
 import { ApiError, type AdminEnvironment } from '@alumnicommons/api-client';
 import {
-  useAdminPlugin,
+  useAdminPlugins,
   useAdminComments,
   useAdminPostTypes,
   useAccessibleNetworks,
@@ -130,10 +130,9 @@ export function AdminShell({
     { status: 'pending', limit: 1, offset: 0 },
     { enabled: area === 'site', retry: false },
   );
-  const formsPlugin = useAdminPlugin(
-    'forms',
-    { scope_type: 'site' },
-    { enabled: area === 'site', retry: false },
+  const enabledPlugins = useAdminPlugins(
+    { scope_type: area, state: 'enabled', limit: 100, offset: 0 },
+    { retry: false },
   );
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
@@ -144,16 +143,16 @@ export function AdminShell({
   );
   const commentsVisible = pendingComments.isFetched && !commentsForbidden;
   const navigation = useMemo(() => area === 'platform'
-    ? createPlatformAdminNavigation(profileEnabled)
+    ? createPlatformAdminNavigation(profileEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
     : area === 'network'
-      ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled)
+      ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled, enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [])
       : createSiteAdminNavigation(
           postTypes.data?.items ?? [],
-          formsPlugin.data?.effective_state === 'enabled' ? ['forms'] : [],
+          enabledPlugins.data?.items.map((plugin) => plugin.plugin_key) ?? [],
         ).filter((item) => commentsVisible || item.destination !== 'comments'), [
           area,
           commentsVisible,
-          formsPlugin.data?.effective_state,
+          enabledPlugins.data?.items,
           membershipsEnabled,
           postTypes.data?.items,
           profileEnabled,

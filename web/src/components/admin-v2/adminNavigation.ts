@@ -101,15 +101,21 @@ export function createSiteAdminNavigation(
 export function createNetworkAdminNavigation(
   profileEnabled = false,
   membershipsEnabled = false,
+  enabledExtensionKeys?: readonly string[],
 ): AdminNavigationItem[] {
-  return networkAdminCoreNavigation.filter((item) => (
+  const navigation = withExtensionMenus(networkAdminCoreNavigation, 'network', enabledExtensionKeys);
+  return navigation.filter((item) => (
     (profileEnabled || adminDestinationPlugin(item.destination) !== 'profile')
     && (membershipsEnabled || adminDestinationPlugin(item.destination) !== 'memberships')
   ));
 }
 
-export function createPlatformAdminNavigation(profileEnabled = false): AdminNavigationItem[] {
-  return platformAdminCoreNavigation.filter((item) => (
+export function createPlatformAdminNavigation(
+  profileEnabled = false,
+  enabledExtensionKeys?: readonly string[],
+): AdminNavigationItem[] {
+  const navigation = withExtensionMenus(platformAdminCoreNavigation, 'platform', enabledExtensionKeys);
+  return navigation.filter((item) => (
     profileEnabled || adminDestinationPlugin(item.destination) !== 'profile'
   ));
 }
@@ -299,6 +305,7 @@ function withExtensionMenus(
   const contributions = siteExtensionRegistry.adminMenus(area).filter((contribution) => (
     !enabled || enabled.has(contribution.key.split('.')[0] ?? '')
   ));
+  if (contributions.length === 0) return navigation;
   const extensions = contributions.flatMap((contribution): AdminNavigationItem[] => {
     if (contribution.parent_slug) return [];
     return [{
