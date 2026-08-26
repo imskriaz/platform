@@ -27,9 +27,13 @@
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/field": "workspace:*",
+    "@alumnicommons/extensions": "workspace:*",
+    "@alumnicommons/i18n": "workspace:*",
+    "@alumnicommons/language-bangla": "workspace:*",
+    "@alumnicommons/language-english": "workspace:*",
     "@alumnicommons/marketplace-client": "workspace:*",
     "@alumnicommons/notification-contracts": "workspace:*",
-    "@alumnicommons/theme-alumnicommons": "workspace:*",
+    "@alumnicommons/theme-community": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError, useAdminEnvironment, useAdminPackage } from '@alumnicommons/api-client';
+import { ApiError, useAdminEnvironment, useAdminPlugin } from '@alumnicommons/api-client';
 import { ErrorState } from '@alumnicommons/ui';
 import dynamic from 'next/dynamic';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
@@ -12,44 +12,48 @@ import {
 import { memberTypeAdminService } from '@/features/profile/services';
 import type { AdminWorkspaceAccess } from './adminWorkspaceTypes';
 import {
-  adminDestinationPackage,
+  adminDestinationPlugin,
   type AdminArea,
   type AdminDestination,
 } from './adminNavigation';
 import { AdminShell } from './AdminShell';
 
-const AdminPermissionWorkspace = dynamic(() => import('./AdminPermissionWorkspace').then((module) => module.AdminPermissionWorkspace), { loading: WorkspaceLoading });
-const AdminDashboard = dynamic(() => import('./AdminDashboard').then((module) => module.AdminDashboard), { loading: WorkspaceLoading });
-const ContentEditorWorkspace = dynamic(() => import('./ContentWorkspace').then((module) => module.ContentEditorWorkspace), { loading: WorkspaceLoading });
-const ContentListWorkspace = dynamic(() => import('./ContentWorkspace').then((module) => module.ContentListWorkspace), { loading: WorkspaceLoading });
-const CustomiserWorkspace = dynamic(() => import('./CustomiserWorkspace').then((module) => module.CustomiserWorkspace), { loading: WorkspaceLoading });
-const DatabaseWorkspace = dynamic(() => import('./DatabaseWorkspace').then((module) => module.DatabaseWorkspace), { loading: WorkspaceLoading });
-const FormEditorWorkspace = dynamic(() => import('@/features/forms/FormEditorWorkspace').then((module) => module.FormEditorWorkspace), { loading: WorkspaceLoading });
-const FormsWorkspace = dynamic(() => import('@/features/forms/FormsWorkspace').then((module) => module.FormsWorkspace), { loading: WorkspaceLoading });
-const FormSubmissionsWorkspace = dynamic(() => import('@/features/forms/FormSubmissionsWorkspace').then((module) => module.FormSubmissionsWorkspace), { loading: WorkspaceLoading });
-const MediaWorkspace = dynamic(() => import('./MediaWorkspace').then((module) => module.MediaWorkspace), { loading: WorkspaceLoading });
-const NetworkMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((module) => module.NetworkMemberTypesWorkspace), { loading: WorkspaceLoading });
-const NetworkUserMembershipPlansWorkspace = dynamic(() => import('@/features/memberships/UserMembershipPlansWorkspace').then((module) => module.NetworkUserMembershipPlansWorkspace), { loading: WorkspaceLoading });
-const NetworkUserMembershipsWorkspace = dynamic(() => import('@/features/memberships/UserMembershipsWorkspace').then((module) => module.NetworkUserMembershipsWorkspace), { loading: WorkspaceLoading });
-const NetworkSettingsWorkspace = dynamic(() => import('./NetworkSettingsWorkspace').then((module) => module.NetworkSettingsWorkspace), { loading: WorkspaceLoading });
-const NotificationDeliveryWorkspace = dynamic(() => import('./NotificationDeliveryWorkspace').then((module) => module.NotificationDeliveryWorkspace), { loading: WorkspaceLoading });
-const NetworkSitesWorkspace = dynamic(() => import('./NetworkSitesWorkspace').then((module) => module.NetworkSitesWorkspace), { loading: WorkspaceLoading });
-const NetworkUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.NetworkUsersWorkspace), { loading: WorkspaceLoading });
-const PackagesWorkspace = dynamic(() => import('./PackagesWorkspace').then((module) => module.PackagesWorkspace), { loading: WorkspaceLoading });
-const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((module) => module.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
-const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((module) => module.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
-const PlatformMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((module) => module.PlatformMemberTypesWorkspace), { loading: WorkspaceLoading });
-const PlatformNetworkSubscriptionsWorkspace = dynamic(() => import('@/features/memberships/NetworkSubscriptionsWorkspace').then((module) => module.PlatformNetworkSubscriptionsWorkspace), { loading: WorkspaceLoading });
-const PlatformSitesWorkspace = dynamic(() => import('./PlatformWorkspaces').then((module) => module.PlatformSitesWorkspace), { loading: WorkspaceLoading });
-const PlatformSettingsWorkspace = dynamic(() => import('./PlatformSettingsWorkspace').then((module) => module.PlatformSettingsWorkspace), { loading: WorkspaceLoading });
-const ProfileFieldsWorkspace = dynamic(() => import('@/features/profile/ProfileFieldsWorkspace').then((module) => module.ProfileFieldsWorkspace), { loading: WorkspaceLoading });
-const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((module) => module.PlatformUsersWorkspace), { loading: WorkspaceLoading });
-const RolesWorkspace = dynamic(() => import('./RolesWorkspace').then((module) => module.RolesWorkspace), { loading: WorkspaceLoading });
-const ScopedDashboard = dynamic(() => import('./ScopedDashboard').then((module) => module.ScopedDashboard), { loading: WorkspaceLoading });
-const SiteSettingsWorkspace = dynamic(() => import('./SiteSettingsWorkspace').then((module) => module.SiteSettingsWorkspace), { loading: WorkspaceLoading });
-const SiteUsersWorkspace = dynamic(() => import('./SiteUsersWorkspace').then((module) => module.SiteUsersWorkspace), { loading: WorkspaceLoading });
-const TaxonomyWorkspace = dynamic(() => import('./TaxonomyWorkspace').then((module) => module.TaxonomyWorkspace), { loading: WorkspaceLoading });
-const UserEditorWorkspace = dynamic(() => import('./UserEditorWorkspaces').then((module) => module.UserEditorWorkspace), { loading: WorkspaceLoading });
+const AdminPermissionWorkspace = dynamic(() => import('./AdminPermissionWorkspace').then((loaded) => loaded.AdminPermissionWorkspace), { loading: WorkspaceLoading });
+const AdminDashboard = dynamic(() => import('./AdminDashboard').then((loaded) => loaded.AdminDashboard), { loading: WorkspaceLoading });
+const ContentEditorWorkspace = dynamic(() => import('./ContentWorkspace').then((loaded) => loaded.ContentEditorWorkspace), { loading: WorkspaceLoading });
+const ContentListWorkspace = dynamic(() => import('./ContentWorkspace').then((loaded) => loaded.ContentListWorkspace), { loading: WorkspaceLoading });
+const CommentsWorkspace = dynamic(() => import('@/comments/CommentsWorkspace').then((loaded) => loaded.CommentsWorkspace), { loading: WorkspaceLoading });
+const CustomiserWorkspace = dynamic(() => import('./CustomiserWorkspace').then((loaded) => loaded.CustomiserWorkspace), { loading: WorkspaceLoading });
+const DatabaseWorkspace = dynamic(() => import('./DatabaseWorkspace').then((loaded) => loaded.DatabaseWorkspace), { loading: WorkspaceLoading });
+const FormEditorWorkspace = dynamic(() => import('@/features/forms/FormEditorWorkspace').then((loaded) => loaded.FormEditorWorkspace), { loading: WorkspaceLoading });
+const FormsWorkspace = dynamic(() => import('@/features/forms/FormsWorkspace').then((loaded) => loaded.FormsWorkspace), { loading: WorkspaceLoading });
+const FormSubmissionsWorkspace = dynamic(() => import('@/features/forms/FormSubmissionsWorkspace').then((loaded) => loaded.FormSubmissionsWorkspace), { loading: WorkspaceLoading });
+const MediaWorkspace = dynamic(() => import('./MediaWorkspace').then((loaded) => loaded.MediaWorkspace), { loading: WorkspaceLoading });
+const NetworkMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => loaded.NetworkMemberTypesWorkspace), { loading: WorkspaceLoading });
+const NetworkUserMembershipPlansWorkspace = dynamic(() => import('@/features/memberships/UserMembershipPlansWorkspace').then((loaded) => loaded.NetworkUserMembershipPlansWorkspace), { loading: WorkspaceLoading });
+const NetworkUserMembershipsWorkspace = dynamic(() => import('@/features/memberships/UserMembershipsWorkspace').then((loaded) => loaded.NetworkUserMembershipsWorkspace), { loading: WorkspaceLoading });
+const NetworkSettingsWorkspace = dynamic(() => import('./NetworkSettingsWorkspace').then((loaded) => loaded.NetworkSettingsWorkspace), { loading: WorkspaceLoading });
+const NotificationDeliveryWorkspace = dynamic(() => import('./NotificationDeliveryWorkspace').then((loaded) => loaded.NotificationDeliveryWorkspace), { loading: WorkspaceLoading });
+const NetworkSitesWorkspace = dynamic(() => import('./NetworkSitesWorkspace').then((loaded) => loaded.NetworkSitesWorkspace), { loading: WorkspaceLoading });
+const NetworkUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((loaded) => loaded.NetworkUsersWorkspace), { loading: WorkspaceLoading });
+const PluginsWorkspace = dynamic(() => import('./PluginsWorkspace').then((loaded) => loaded.PluginsWorkspace), { loading: WorkspaceLoading });
+const ThemesWorkspace = dynamic(() => import('./ThemesWorkspace').then((loaded) => loaded.ThemesWorkspace), { loading: WorkspaceLoading });
+const LanguagesWorkspace = dynamic(() => import('./LanguagesWorkspace').then((loaded) => loaded.LanguagesWorkspace), { loading: WorkspaceLoading });
+const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((loaded) => loaded.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
+const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((loaded) => loaded.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
+const PlatformMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => loaded.PlatformMemberTypesWorkspace), { loading: WorkspaceLoading });
+const PlatformNetworkSubscriptionsWorkspace = dynamic(() => import('@/features/memberships/NetworkSubscriptionsWorkspace').then((loaded) => loaded.PlatformNetworkSubscriptionsWorkspace), { loading: WorkspaceLoading });
+const PlatformSitesWorkspace = dynamic(() => import('./PlatformWorkspaces').then((loaded) => loaded.PlatformSitesWorkspace), { loading: WorkspaceLoading });
+const PlatformSettingsWorkspace = dynamic(() => import('./PlatformSettingsWorkspace').then((loaded) => loaded.PlatformSettingsWorkspace), { loading: WorkspaceLoading });
+const ProfileFieldsWorkspace = dynamic(() => import('@/features/profile/ProfileFieldsWorkspace').then((loaded) => loaded.ProfileFieldsWorkspace), { loading: WorkspaceLoading });
+const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((loaded) => loaded.PlatformUsersWorkspace), { loading: WorkspaceLoading });
+const RolesWorkspace = dynamic(() => import('./RolesWorkspace').then((loaded) => loaded.RolesWorkspace), { loading: WorkspaceLoading });
+const ScopedDashboard = dynamic(() => import('./ScopedDashboard').then((loaded) => loaded.ScopedDashboard), { loading: WorkspaceLoading });
+const SiteSettingsWorkspace = dynamic(() => import('./SiteSettingsWorkspace').then((loaded) => loaded.SiteSettingsWorkspace), { loading: WorkspaceLoading });
+const LanguageSettingsWorkspace = dynamic(() => import('./LanguageSettingsWorkspace').then((loaded) => loaded.LanguageSettingsWorkspace), { loading: WorkspaceLoading });
+const SiteUsersWorkspace = dynamic(() => import('./SiteUsersWorkspace').then((loaded) => loaded.SiteUsersWorkspace), { loading: WorkspaceLoading });
+const TaxonomyWorkspace = dynamic(() => import('./TaxonomyWorkspace').then((loaded) => loaded.TaxonomyWorkspace), { loading: WorkspaceLoading });
+const UserEditorWorkspace = dynamic(() => import('./UserEditorWorkspaces').then((loaded) => loaded.UserEditorWorkspace), { loading: WorkspaceLoading });
 
 function WorkspaceLoading() {
   return (
@@ -86,12 +90,12 @@ export function AdminEntry({
   settingsSection?: SettingsSection;
 }) {
   const environment = useAdminEnvironment();
-  const profilePackage = useAdminPackage(
+  const profilePlugin = useAdminPlugin(
     'profile',
     area === 'platform' ? { scope_type: 'platform' } : { scope_type: 'network' },
     { enabled: area === 'platform' || area === 'network', retry: false },
   );
-  const membershipsPackage = useAdminPackage(
+  const membershipsPlugin = useAdminPlugin(
     'memberships',
     { scope_type: 'network' },
     { enabled: area === 'network', retry: false },
@@ -140,33 +144,33 @@ export function AdminEntry({
         canManage: environment.data.platform_admin || environment.data.network_admin,
       };
 
-  const profileEnabled = profilePackage.data?.effective_state === 'enabled';
-  const membershipsEnabled = membershipsPackage.data?.effective_state === 'enabled';
+  const profileEnabled = profilePlugin.data?.effective_state === 'enabled';
+  const membershipsEnabled = membershipsPlugin.data?.effective_state === 'enabled';
 
-  const destinationPackage = adminDestinationPackage(destination);
-  const content = destinationPackage === 'profile' && (area === 'platform' || area === 'network')
-    ? packageWorkspace(
+  const destinationPlugin = adminDestinationPlugin(destination);
+  const content = destinationPlugin === 'profile' && (area === 'platform' || area === 'network')
+    ? pluginWorkspace(
         {
-          loading: profilePackage.isLoading,
-          error: profilePackage.data ? null : profilePackage.error,
+          loading: profilePlugin.isLoading,
+          error: profilePlugin.data ? null : profilePlugin.error,
           enabled: profileEnabled,
           unavailableTitle: 'Profiles unavailable',
-          inactiveDescription: 'Activate the Profile package for this scope to manage Types and Fields.',
-          onRetry: () => profilePackage.refetch(),
+          inactiveDescription: 'Activate the Profile Plugin for this scope to manage Types and Fields.',
+          onRetry: () => profilePlugin.refetch(),
           workspace: () => area === 'platform'
           ? platformContent(destination, roleKey, settingsSection, adminAccess)
           : networkContent(destination, roleKey, settingsSection, adminAccess),
         },
       )
-    : destinationPackage === 'memberships' && area === 'network'
-      ? packageWorkspace(
+    : destinationPlugin === 'memberships' && area === 'network'
+      ? pluginWorkspace(
           {
-            loading: membershipsPackage.isLoading,
-            error: membershipsPackage.data ? null : membershipsPackage.error,
+            loading: membershipsPlugin.isLoading,
+            error: membershipsPlugin.data ? null : membershipsPlugin.error,
             enabled: membershipsEnabled,
             unavailableTitle: 'Membership unavailable',
-            inactiveDescription: 'Activate the Membership package for this Network to manage Plans and Memberships.',
-            onRetry: () => membershipsPackage.refetch(),
+            inactiveDescription: 'Activate the Membership Plugin for this Network to manage Plans and Memberships.',
+            onRetry: () => membershipsPlugin.refetch(),
             workspace: () => networkContent(destination, roleKey, settingsSection, adminAccess),
           },
         )
@@ -192,7 +196,7 @@ export function AdminEntry({
   );
 }
 
-function packageWorkspace({
+function pluginWorkspace({
   loading,
   error,
   enabled,
@@ -213,7 +217,7 @@ function packageWorkspace({
   if (error) {
     return (
       <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
-        <ErrorState className="my-0" title={`${unavailableTitle} — package status could not be loaded`} onRetry={onRetry} />
+        <ErrorState className="my-0" title={`${unavailableTitle} — Plugin status could not be loaded`} onRetry={onRetry} />
       </main>
     );
   }
@@ -221,9 +225,10 @@ function packageWorkspace({
   return <AdminPermissionWorkspace title={unavailableTitle} description={inactiveDescription} />;
 }
 
-type SettingsSection = 'general' | 'permalinks' | 'notifications';
+type SettingsSection = 'general' | 'language' | 'permalinks' | 'notifications';
 
 function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: SettingsSection = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition', postType?: string) {
+  if (destination === 'comments') return <CommentsWorkspace />;
   if (destination === 'posts' || destination === 'pages') {
     if (destination === 'posts' && taxonomy) return <TaxonomyWorkspace taxonomy={taxonomy} />;
     const contentType = postType || (destination === 'pages' ? 'page' : 'post');
@@ -240,9 +245,9 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
       ? <FormSubmissionsWorkspace formId={formId} />
       : <FormEditorWorkspace formId={formId} />;
   }
-  if (destination === 'packages') {
-    return <PackagesWorkspace scopeType="site" />;
-  }
+  if (destination === 'plugins') return <PluginsWorkspace scopeType="site" />;
+  if (destination === 'themes') return <ThemesWorkspace scopeType="site" />;
+  if (destination === 'languages') return <LanguagesWorkspace scopeType="site" />;
   if (destination === 'roles') {
     return <RolesWorkspace area="site" roleKey={roleKey} />;
   }
@@ -253,7 +258,9 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
     return <SiteUsersWorkspace />;
   }
   if (destination === 'settings') {
-    return settingsSection === 'permalinks' ? <PermalinkSettingsWorkspace /> : <SiteSettingsWorkspace />;
+    if (settingsSection === 'permalinks') return <PermalinkSettingsWorkspace />;
+    if (settingsSection === 'language') return <LanguageSettingsWorkspace />;
+    return <SiteSettingsWorkspace />;
   }
   return <AdminPermissionWorkspace title="Site workspace unavailable" description="This destination does not belong to Site administration." />;
 }
@@ -262,9 +269,9 @@ function networkContent(destination: AdminDestination, roleKey: string | undefin
   if (destination === 'dashboard') {
     return <ScopedDashboard area="network" />;
   }
-  if (destination === 'packages') {
-    return <PackagesWorkspace scopeType="network" />;
-  }
+  if (destination === 'plugins') return <PluginsWorkspace scopeType="network" />;
+  if (destination === 'themes') return <ThemesWorkspace scopeType="network" />;
+  if (destination === 'languages') return <LanguagesWorkspace scopeType="network" />;
   if (destination === 'users') {
     return <NetworkUsersWorkspace />;
   }
@@ -300,7 +307,9 @@ function platformContent(destination: AdminDestination, roleKey: string | undefi
     sites: <PlatformSitesWorkspace />,
     users: <PlatformUsersWorkspace />,
     'member-types': <PlatformMemberTypesWorkspace access={adminAccess} service={memberTypeAdminService} />,
-    packages: <PackagesWorkspace scopeType="platform" />,
+    plugins: <PluginsWorkspace scopeType="platform" />,
+    themes: <ThemesWorkspace scopeType="platform" />,
+    languages: <LanguagesWorkspace scopeType="platform" />,
     roles: <RolesWorkspace area="platform" roleKey={roleKey} />,
     'profile-fields': <ProfileFieldsWorkspace area="platform" />,
     'network-subscriptions': <PlatformNetworkSubscriptionsWorkspace access={adminAccess} service={networkSubscriptionAdminService} />,

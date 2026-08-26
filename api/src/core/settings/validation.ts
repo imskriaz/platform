@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from '@alumnicommons/api-client';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
+const LANGUAGE_PATH_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const PHONE_PATTERN = /^\+[1-9][0-9]{1,14}$/u;
 const TIMEZONE_PATTERN = /^[A-Za-z0-9_+./-]{1,64}$/u;
@@ -42,17 +43,49 @@ export function normalizeSiteSettings(
   if (input.icon_asset_id !== null && !/^[1-9][0-9]*$/u.test(input.icon_asset_id)) {
     throw new InvalidSettingsError('The icon asset is invalid.');
   }
+  const primaryLocale = requireLocale(input.primary_locale, true);
   return {
     site_title: requireText(input.site_title, 160),
     tagline: requireText(input.tagline, 240, true),
     administration_email: requireEmail(input.administration_email),
     phone: requirePhone(input.phone),
     status: requireSiteVisibilityStatus(input.status),
-    primary_locale: requireLocale(input.primary_locale, true),
+    primary_locale: primaryLocale,
+    language_paths: normalizeLanguagePaths(input.language_paths, primaryLocale),
     timezone: requireTimezone(input.timezone),
     date_format: requireText(input.date_format, DATE_FORMAT_MAX),
     icon_asset_id: input.icon_asset_id,
   };
+}
+
+function normalizeLanguagePaths(
+  paths: UpdateSiteSettingsInput['language_paths'],
+  primaryLocale: string,
+): UpdateSiteSettingsInput['language_paths'] {
+  if (!Array.isArray(paths) || paths.length > 100) {
+    throw new InvalidSettingsError('The language paths are invalid.');
+  }
+  const locales = new Set<string>();
+  const segments = new Set<string>();
+  const normalized = paths.map((path) => {
+    const locale = requireLocale(path.locale, true);
+    const pathSegment = typeof path.path_segment === 'string'
+      ? path.path_segment.trim().replace(/^\/+|\/+$/gu, '').toLowerCase()
+      : '';
+    if (
+      locale === primaryLocale
+      || pathSegment.length > 40
+      || !LANGUAGE_PATH_PATTERN.test(pathSegment)
+      || locales.has(locale)
+      || segments.has(pathSegment)
+    ) {
+      throw new InvalidSettingsError('The language paths are invalid.');
+    }
+    locales.add(locale);
+    segments.add(pathSegment);
+    return { locale, path_segment: pathSegment };
+  });
+  return normalized.sort((left, right) => left.locale.localeCompare(right.locale));
 }
 
 export function normalizePermalinkSettings(input: UpdateSitePermalinkSettingsInput): UpdateSitePermalinkSettingsInput {

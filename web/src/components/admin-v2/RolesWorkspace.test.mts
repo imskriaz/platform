@@ -46,7 +46,7 @@ test('provides complete role creation and destructive list operations', async ()
   assert.match(source, /useCreateAdminRole\(\)/);
   assert.match(source, /useDeleteAdminRole\(\)/);
   assert.match(source, /useBulkDeleteAdminRoles\(\)/);
-  assert.match(source, />\s*Add New\s*</);
+  assert.match(source, /\{__\('Add New'\)\}/);
   assert.match(source, /selection=\{\{/);
   assert.match(source, /isDisabled: \(role\) => !role\.deletable/);
   assert.match(source, /role\.deletable/);

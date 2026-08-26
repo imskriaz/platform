@@ -16,7 +16,7 @@ const provider = {
   async disconnect() { throw new Error('not used'); },
 };
 
-test('registers bounded package-owned providers and exposes immutable descriptors', () => {
+test('registers bounded Plugin-owned providers and exposes immutable descriptors', () => {
   const registry = new ManagedChannelConnectionRegistry();
   registry.scope('community', ['platform', 'network'], {}, transaction).register(provider);
 

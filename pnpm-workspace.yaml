@@ -1,7 +1,11 @@
 packages:
   - 'api'
   - 'web'
-  - 'packages/*'
+  - 'core/*'
+  - 'plugins/*'
+  - 'themes/*'
+  - 'languages/*'
+  - 'marketplace/*'
 autoInstallPeers: false
 peerDependencyRules:
   ignoreMissing:

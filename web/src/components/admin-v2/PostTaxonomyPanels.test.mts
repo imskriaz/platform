@@ -16,4 +16,7 @@ test('provides real Categories and Tags assignment panels for Posts', async () =
   assert.match(source, /Separate tags with commas/);
   assert.match(source, /Choose from the most used tags/);
   assert.match(source, /useCreateAdminTerm/);
+  assert.match(source, /\{ taxonomy: 'category', locale,/u);
+  assert.match(source, /\{ taxonomy: 'tag', locale,/u);
+  assert.match(source, /enabled: Boolean\(locale\)/u);
 });

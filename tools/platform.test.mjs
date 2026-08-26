@@ -366,7 +366,7 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
     MARKETPLACE_URL: 'https://market.alumnicommons.com',
     MARKETPLACE_PORT: '3010',
     ASSET_STORAGE_ROOT: 'D:/data/assets',
-    PACKAGE_STORAGE_ROOT: 'D:/data/packages',
+    MARKETPLACE_STORAGE_ROOT: 'D:/data/marketplace',
   };
   assert.doesNotThrow(() => validateRuntimeEnvironment(environment));
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: '' }), /DATABASE_URL/u);
@@ -377,8 +377,8 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
   assert.deepEqual(databaseEndpoint('postgres://runtime@[::1]:5433/platform'), { host: '::1', port: 5433 });
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: 'mysql://runtime:secret@localhost/platform' }), /PostgreSQL/u);
   assert.throws(() => validateRuntimeEnvironment({ ...environment, ASSET_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, PACKAGE_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, PACKAGE_STORAGE_ROOT: environment.ASSET_STORAGE_ROOT }), /separate directories/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_STORAGE_ROOT: 'C:\\' }), /filesystem root/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_STORAGE_ROOT: environment.ASSET_STORAGE_ROOT }), /separate directories/u);
 });
 
 test('Node readiness requires the AlumniCommons API health contract', async () => {

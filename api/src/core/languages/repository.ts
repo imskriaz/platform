@@ -7,8 +7,7 @@ export type LanguageLifecycleRow = {
   networkId: string | null;
   siteId: string | null;
   networkDepth?: number;
-  packageKey: string;
-  packageType: string;
+  key: string;
   status: string;
 };
 
@@ -16,8 +15,7 @@ type DatabaseLifecycleRow = {
   network_id: string | null;
   site_id: string | null;
   network_depth: number | null;
-  package_key: string;
-  package_type: string;
+  language_key: string;
   status: string;
 };
 
@@ -25,30 +23,29 @@ export class ActiveLanguagesRepository {
   async listLifecycle(
     client: PoolClient,
     tenant: TenantContext,
-    packageKeys: readonly string[],
+    languageKeys: readonly string[],
   ): Promise<LanguageLifecycleRow[]> {
-    if (packageKeys.length === 0) return [];
+    if (languageKeys.length === 0) return [];
     const result = await client.query<DatabaseLifecycleRow>(`
       WITH ancestors AS (
         SELECT network_id, depth FROM network_ancestor_chain($2::BIGINT)
       )
-      SELECT package.network_id::TEXT AS network_id,
-             package.site_id::TEXT AS site_id,
+      SELECT language.network_id::TEXT AS network_id,
+             language.site_id::TEXT AS site_id,
              ancestor.depth AS network_depth,
-             package.package_key,
-             package.package_type,
-             package.status
-      FROM packages AS package
-      LEFT JOIN ancestors AS ancestor ON ancestor.network_id=package.network_id
-      WHERE package.package_key = ANY($1::TEXT[])
+             language.language_key,
+             language.status
+      FROM languages AS language
+      LEFT JOIN ancestors AS ancestor ON ancestor.network_id=language.network_id
+      WHERE language.language_key = ANY($1::TEXT[])
         AND (
-          (package.network_id IS NULL AND package.site_id IS NULL)
-          OR (ancestor.network_id IS NOT NULL AND package.site_id IS NULL)
-          OR (package.network_id = $2::BIGINT AND package.site_id = $3::BIGINT)
+          (language.network_id IS NULL AND language.site_id IS NULL)
+          OR (ancestor.network_id IS NOT NULL AND language.site_id IS NULL)
+          OR (language.network_id = $2::BIGINT AND language.site_id = $3::BIGINT)
         )
-      ORDER BY package.package_key, ancestor.depth NULLS FIRST, package.site_id NULLS FIRST
+      ORDER BY language.language_key, ancestor.depth NULLS FIRST, language.site_id NULLS FIRST
       LIMIT $4
-    `, [packageKeys, tenant.network_id, tenant.site_id, MAXIMUM_LIFECYCLE_ROWS + 1]);
+    `, [languageKeys, tenant.network_id, tenant.site_id, MAXIMUM_LIFECYCLE_ROWS + 1]);
     if (result.rows.length > MAXIMUM_LIFECYCLE_ROWS) {
       throw new Error(`Language lifecycle list exceeds ${MAXIMUM_LIFECYCLE_ROWS} entries.`);
     }
@@ -56,9 +53,25 @@ export class ActiveLanguagesRepository {
       networkId: row.network_id,
       siteId: row.site_id,
       ...(row.network_depth === null ? {} : { networkDepth: row.network_depth }),
-      packageKey: row.package_key,
-      packageType: row.package_type,
+      key: row.language_key,
       status: row.status,
     }));
+  }
+
+  async listPathSegments(
+    client: PoolClient,
+    tenant: TenantContext,
+  ): Promise<ReadonlyMap<string, string>> {
+    const result = await client.query<{ locale: string; path_segment: string }>(`
+      SELECT SUBSTRING(setting_key FROM 15) AS locale, value_text AS path_segment
+      FROM setting
+      WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+        AND LEFT(setting_key, 14) = 'language_path.'
+        AND value_kind = 'text'
+      ORDER BY setting_key
+      LIMIT 101
+    `, [tenant.network_id, tenant.site_id]);
+    if (result.rows.length > 100) throw new Error('Site language paths exceed the supported limit.');
+    return new Map(result.rows.map((row) => [row.locale, row.path_segment]));
   }
 }

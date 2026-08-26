@@ -1,0 +1,2179 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: AlumniCommons 1.0.0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "A short summary used in lists and search results."
+msgstr ""
+
+msgid "A subscription belongs to the organization running a Network. It is separate from memberships that a Network offers to its users."
+msgstr ""
+
+msgid "Access state"
+msgstr ""
+
+msgid "Account"
+msgstr ""
+
+msgid "Account phone number"
+msgstr ""
+
+msgid "Account status"
+msgstr ""
+
+msgid "Activate"
+msgstr ""
+
+msgid "Activate Languages here, then configure the primary language and public addresses in General settings."
+msgstr ""
+
+msgid "Activate, deactivate, update, and inspect Plugins from this screen."
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Active Theme"
+msgstr ""
+
+msgid "Active users"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "Add Category"
+msgstr ""
+
+msgid "Add Language"
+msgstr ""
+
+msgid "Add Media"
+msgstr ""
+
+msgid "Add Network"
+msgstr ""
+
+msgid "Add New"
+msgstr ""
+
+msgid "Add New Category"
+msgstr ""
+
+msgid "Add Plugin"
+msgstr ""
+
+msgid "Add Site"
+msgstr ""
+
+msgid "Add Theme"
+msgstr ""
+
+msgid "Add URL alias"
+msgstr ""
+
+msgid "Add a condition to limit who can take this membership."
+msgstr ""
+
+msgid "Add another condition"
+msgstr ""
+
+msgid "Add any alternate addresses for this Site, including the full address and path prefix."
+msgstr ""
+
+msgid "Add condition"
+msgstr ""
+
+msgid "Add from Marketplace"
+msgstr ""
+
+msgid "Add media"
+msgstr ""
+
+msgid "Add plugin"
+msgstr ""
+
+msgid "Add poster"
+msgstr ""
+
+msgid "Add role"
+msgstr ""
+
+msgid "Add the first role for this administration level."
+msgstr ""
+
+msgid "Add the first {item} or change the current filters."
+msgstr ""
+
+msgid "Add theme"
+msgstr ""
+
+msgid "Add title"
+msgstr ""
+
+msgid "Add {item}"
+msgstr ""
+
+msgid "Adding…"
+msgstr ""
+
+msgid "Address slug"
+msgstr ""
+
+msgid "Administration Email Address"
+msgstr ""
+
+msgid "Administration email"
+msgstr ""
+
+msgid "Administration unavailable"
+msgstr ""
+
+msgid "Administrator"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "All Categories"
+msgstr ""
+
+msgid "Allowed actions"
+msgstr ""
+
+msgid "Allowed range: 250–5000 ms."
+msgstr ""
+
+msgid "Alternative text"
+msgstr ""
+
+msgid "Anchor text"
+msgstr ""
+
+msgid "Apply"
+msgstr ""
+
+msgid "Archive"
+msgstr ""
+
+msgid "Archived"
+msgstr ""
+
+msgid "Assign role"
+msgstr ""
+
+msgid "At a glance"
+msgstr ""
+
+msgid "Attributes"
+msgstr ""
+
+msgid "Author"
+msgstr ""
+
+msgid "Availability comes from built-in code and exact releases installed from the central Marketplace."
+msgstr ""
+
+msgid "Available permalink tokens"
+msgstr ""
+
+msgid "Available to every Network member"
+msgstr ""
+
+msgid "Back"
+msgstr ""
+
+msgid "Bangla"
+msgstr ""
+
+msgid "Block type"
+msgstr ""
+
+msgid "Bold"
+msgstr ""
+
+msgid "Browse Themes from the Marketplace."
+msgstr ""
+
+msgid "Browse trusted Language releases from the Marketplace."
+msgstr ""
+
+msgid "Browse trusted Language releases from the directory."
+msgstr ""
+
+msgid "Browse trusted Plugin releases from the Marketplace."
+msgstr ""
+
+msgid "Build a form to embed in content."
+msgstr ""
+
+msgid "Build fields for a PDF layout."
+msgstr ""
+
+msgid "Bulk action"
+msgstr ""
+
+msgid "Bulk actions"
+msgstr ""
+
+msgid "Bulleted list"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cancel change"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Cannot delete root Site"
+msgstr ""
+
+msgid "Canonical Site URL"
+msgstr ""
+
+msgid "Capabilities"
+msgstr ""
+
+msgid "Caption (optional)"
+msgstr ""
+
+msgid "Caption for featured media item"
+msgstr ""
+
+msgid "Categories"
+msgstr ""
+
+msgid "Categories could not be loaded."
+msgstr ""
+
+msgid "Categories may be arranged in a hierarchy."
+msgstr ""
+
+msgid "Category"
+msgstr ""
+
+msgid "Category base"
+msgstr ""
+
+msgid "Category choices"
+msgstr ""
+
+msgid "Category example:"
+msgstr ""
+
+msgid "Change"
+msgstr ""
+
+msgid "Change Site Icon"
+msgstr ""
+
+msgid "Change poster"
+msgstr ""
+
+msgid "Change the current filters or add a Language at Platform scope."
+msgstr ""
+
+msgid "Check list"
+msgstr ""
+
+msgid "Check the highlighted values and choose an active image from this Site."
+msgstr ""
+
+msgid "Check the settings and try again."
+msgstr ""
+
+msgid "Choose"
+msgstr ""
+
+msgid "Choose Site Icon"
+msgstr ""
+
+msgid "Choose a Site Icon"
+msgstr ""
+
+msgid "Choose a city in the same timezone as this Site."
+msgstr ""
+
+msgid "Choose a parent to nest this item beneath it."
+msgstr ""
+
+msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
+msgstr ""
+
+msgid "Choose a valid permalink structure and archive bases."
+msgstr ""
+
+msgid "Choose featured media"
+msgstr ""
+
+msgid "Choose from the most used tags"
+msgstr ""
+
+msgid "Choose how to link"
+msgstr ""
+
+msgid "Choose the Site Icon from this Site’s Settings after creation. It becomes the Site favicon, and a Network’s icon is derived from its root Site Icon."
+msgstr ""
+
+msgid "Choose the presentation available to {scope}."
+msgstr ""
+
+msgid "Choose the primary language and public address directories for active languages."
+msgstr ""
+
+msgid "Choose the primary language and the public address directory for each additional language."
+msgstr ""
+
+msgid "Choose video poster"
+msgstr ""
+
+msgid "Clear search"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Close Customiser"
+msgstr ""
+
+msgid "Close navigation"
+msgstr ""
+
+msgid "Code block language"
+msgstr ""
+
+msgid "Collapse"
+msgstr ""
+
+msgid "Collapse menu"
+msgstr ""
+
+msgid "Collapse navigation"
+msgstr ""
+
+msgid "Columns"
+msgstr ""
+
+msgid "Comments"
+msgstr ""
+
+msgid "Common permalink structures"
+msgstr ""
+
+msgid "Compact view"
+msgstr ""
+
+msgid "Comparison"
+msgstr ""
+
+msgid "Configure"
+msgstr ""
+
+msgid "Configure a Site in this Network. Network ownership is set automatically."
+msgstr ""
+
+msgid "Configure this language’s public address and primary status."
+msgstr ""
+
+msgid "Content"
+msgstr ""
+
+msgid "Content language"
+msgstr ""
+
+msgid "Content type unavailable"
+msgstr ""
+
+msgid "Count"
+msgstr ""
+
+msgid "Create a role for this {scope} from an existing permission baseline."
+msgstr ""
+
+msgid "Create and manage pages."
+msgstr ""
+
+msgid "Create and manage posts."
+msgstr ""
+
+msgid "Create form"
+msgstr ""
+
+msgid "Create link"
+msgstr ""
+
+msgid "Create structured forms and collect immutable submissions."
+msgstr ""
+
+msgid "Creating…"
+msgstr ""
+
+msgid "Credential action"
+msgstr ""
+
+msgid "Credentials are write-only. Keeping the current value never sends it back to the browser."
+msgstr ""
+
+msgid "Current Site Icon"
+msgstr ""
+
+msgid "Current Site icon"
+msgstr ""
+
+msgid "Customise"
+msgstr ""
+
+msgid "Customiser"
+msgstr ""
+
+msgid "Customiser unavailable"
+msgstr ""
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "Dashboard unavailable"
+msgstr ""
+
+msgid "Database"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Date Format"
+msgstr ""
+
+msgid "Date format"
+msgstr ""
+
+msgid "Day and name"
+msgstr ""
+
+msgid "Deactivate"
+msgstr ""
+
+msgid "Default policy for temporary Site access."
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Delete Site…"
+msgstr ""
+
+msgid "Delete permanently"
+msgstr ""
+
+msgid "Delete this file permanently?"
+msgstr ""
+
+msgid "Delete {name}?"
+msgstr ""
+
+msgid "Delete {roles}?"
+msgstr ""
+
+msgid "Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted."
+msgstr ""
+
+msgid "Deleting…"
+msgstr ""
+
+msgid "Delivery status"
+msgstr ""
+
+msgid "Deployment-managed settings"
+msgstr ""
+
+msgid "Describe the image for people who cannot see it. Leave empty only for decorative images."
+msgstr ""
+
+msgid "Describe the image if it conveys meaning"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Desktop preview"
+msgstr ""
+
+msgid "Details unavailable"
+msgstr ""
+
+msgid "Directory"
+msgstr ""
+
+msgid "Discard changes"
+msgstr ""
+
+msgid "Discard unpublished Site identity changes?"
+msgstr ""
+
+msgid "Discard your unsaved Network settings?"
+msgstr ""
+
+msgid "Discard your unsaved Site settings?"
+msgstr ""
+
+msgid "Discard your unsaved language settings?"
+msgstr ""
+
+msgid "Discard your unsaved permalink settings?"
+msgstr ""
+
+msgid "Dismiss"
+msgstr ""
+
+msgid "Display name"
+msgstr ""
+
+msgid "Draft"
+msgstr ""
+
+msgid "Drafts"
+msgstr ""
+
+msgid "Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns."
+msgstr ""
+
+msgid "Drop a panel here"
+msgstr ""
+
+msgid "Drop files here or"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Edit Site"
+msgstr ""
+
+msgid "Edit file"
+msgstr ""
+
+msgid "Edit media details"
+msgstr ""
+
+msgid "Edit {item}"
+msgstr ""
+
+msgid "Eligibility fact"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+msgid "English"
+msgstr ""
+
+msgid "Enter the directory without slashes."
+msgstr ""
+
+msgid "Every Network must retain its root Site, so this Site cannot be deleted."
+msgstr ""
+
+msgid "Example:"
+msgstr ""
+
+msgid "Excerpt"
+msgstr ""
+
+msgid "Expand"
+msgstr ""
+
+msgid "Expand navigation"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Export selected"
+msgstr ""
+
+msgid "Extended view"
+msgstr ""
+
+msgid "False"
+msgstr ""
+
+msgid "Featured media"
+msgstr ""
+
+msgid "Featured media could not be loaded."
+msgstr ""
+
+msgid "Featured media could not be saved. Refresh and try again."
+msgstr ""
+
+msgid "Fields"
+msgstr ""
+
+msgid "File"
+msgstr ""
+
+msgid "File name"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Finish editing first"
+msgstr ""
+
+msgid "For a sharp Site Icon, use a square image at least 512 × 512 pixels."
+msgstr ""
+
+msgid "Form"
+msgstr ""
+
+msgid "Forms"
+msgstr ""
+
+msgid "Full administration authority for the current Site."
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "General Settings"
+msgstr ""
+
+msgid "General Settings control the current Site identity, administration contact, language, timezone, and date display."
+msgstr ""
+
+msgid "General Settings unavailable"
+msgstr ""
+
+msgid "General language settings"
+msgstr ""
+
+msgid "General settings"
+msgstr ""
+
+msgid "Guest"
+msgstr ""
+
+msgid "Guest permissions"
+msgstr ""
+
+msgid "Heading {level}"
+msgstr ""
+
+msgid "Help"
+msgstr ""
+
+msgid "Help topics"
+msgstr ""
+
+msgid "Howdy,"
+msgstr ""
+
+msgid "Images"
+msgstr ""
+
+msgid "Images and videos can be used as featured media. Other supported files download safely. Trash is reversible until an item is permanently deleted."
+msgstr ""
+
+msgid "Immediately"
+msgstr ""
+
+msgid "Implementation and dependency information for administrators."
+msgstr ""
+
+msgid "In a few words, explain what this Site is about."
+msgstr ""
+
+msgid "Inactive"
+msgstr ""
+
+msgid "Include the country code. Spaces and punctuation are accepted."
+msgstr ""
+
+msgid "Includes the full publication date."
+msgstr ""
+
+msgid "Includes the publication year and month."
+msgstr ""
+
+msgid "Inherited"
+msgstr ""
+
+msgid "Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping."
+msgstr ""
+
+msgid "Inherited from an ancestor Network"
+msgstr ""
+
+msgid "Inline code format"
+msgstr ""
+
+msgid "Insert Code Block"
+msgstr ""
+
+msgid "Insert Table"
+msgstr ""
+
+msgid "Insert into content"
+msgstr ""
+
+msgid "Insert thematic break"
+msgstr ""
+
+msgid "Install"
+msgstr ""
+
+msgid "Install Now"
+msgstr ""
+
+msgid "Install a Plugin from the Marketplace or change the current filters."
+msgstr ""
+
+msgid "Install a Theme from the Marketplace or change the current filters."
+msgstr ""
+
+msgid "Install release"
+msgstr ""
+
+msgid "Installing…"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Item moved to Trash."
+msgstr ""
+
+msgid "Item restored."
+msgstr ""
+
+msgid "Items moved to Trash appear here."
+msgstr ""
+
+msgid "Items per page"
+msgstr ""
+
+msgid "Joined"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Language Settings"
+msgstr ""
+
+msgid "Language Settings unavailable"
+msgstr ""
+
+msgid "Language addresses"
+msgstr ""
+
+msgid "Language directory"
+msgstr ""
+
+msgid "Language directory unavailable"
+msgstr ""
+
+msgid "Language level"
+msgstr ""
+
+msgid "Language settings sections"
+msgstr ""
+
+msgid "Language status"
+msgstr ""
+
+msgid "Languages"
+msgstr ""
+
+msgid "Languages and activation state for {scope}"
+msgstr ""
+
+msgid "Languages unavailable"
+msgstr ""
+
+msgid "Last modified"
+msgstr ""
+
+msgid "Link title"
+msgstr ""
+
+msgid "Link to another language"
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Load latest settings"
+msgstr ""
+
+msgid "Loading"
+msgstr ""
+
+msgid "Loading Customiser…"
+msgstr ""
+
+msgid "Loading General Settings…"
+msgstr ""
+
+msgid "Loading Language Settings…"
+msgstr ""
+
+msgid "Loading Languages…"
+msgstr ""
+
+msgid "Loading Media Library…"
+msgstr ""
+
+msgid "Loading Network Settings…"
+msgstr ""
+
+msgid "Loading Networks…"
+msgstr ""
+
+msgid "Loading Permalink Settings…"
+msgstr ""
+
+msgid "Loading Plugins…"
+msgstr ""
+
+msgid "Loading Sites…"
+msgstr ""
+
+msgid "Loading Themes…"
+msgstr ""
+
+msgid "Loading categories…"
+msgstr ""
+
+msgid "Loading dashboard…"
+msgstr ""
+
+msgid "Loading details…"
+msgstr ""
+
+msgid "Loading featured media…"
+msgstr ""
+
+msgid "Loading notifications"
+msgstr ""
+
+msgid "Loading roles…"
+msgstr ""
+
+msgid "Loading users…"
+msgstr ""
+
+msgid "Loading {label}…"
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "Locale"
+msgstr ""
+
+msgid "Log out"
+msgstr ""
+
+msgid "Manage"
+msgstr ""
+
+msgid "Manage Categories"
+msgstr ""
+
+msgid "Manage Languages available to {scope}."
+msgstr ""
+
+msgid "Manage Network member plans, eligibility, roles, and feature entitlements."
+msgstr ""
+
+msgid "Manage Pages"
+msgstr ""
+
+msgid "Manage Plugins"
+msgstr ""
+
+msgid "Manage Plugins available to {scope}."
+msgstr ""
+
+msgid "Manage Posts"
+msgstr ""
+
+msgid "Manage Sites"
+msgstr ""
+
+msgid "Manage Tags"
+msgstr ""
+
+msgid "Manage Users"
+msgstr ""
+
+msgid "Manage content in"
+msgstr ""
+
+msgid "Manage member profiles, reusable profile fields, and member types."
+msgstr ""
+
+msgid "Manage the Platform plan each organization uses to operate its Network."
+msgstr ""
+
+msgid "Manage the images, videos, and files available to this Site."
+msgstr ""
+
+msgid "Manage the role policy applied at the {scope} level."
+msgstr ""
+
+msgid "Manage {network}"
+msgstr ""
+
+msgid "Manage {type} available to {scope}."
+msgstr ""
+
+msgid "Managed by its owning Network"
+msgstr ""
+
+msgid "Mark all read"
+msgstr ""
+
+msgid "Mark read"
+msgstr ""
+
+msgid "Mark unread"
+msgstr ""
+
+msgid "Marketplace Plugin type"
+msgstr ""
+
+msgid "Marketplace unavailable"
+msgstr ""
+
+msgid "Match all rules"
+msgstr ""
+
+msgid "Match any rule"
+msgstr ""
+
+msgid "Matching"
+msgstr ""
+
+msgid "Media"
+msgstr ""
+
+msgid "Media Library"
+msgstr ""
+
+msgid "Media Library unavailable"
+msgstr ""
+
+msgid "Media and Files"
+msgstr ""
+
+msgid "Media type"
+msgstr ""
+
+msgid "Membership"
+msgstr ""
+
+msgid "Membership settings unavailable"
+msgstr ""
+
+msgid "Memberships"
+msgstr ""
+
+msgid "Mobile administration"
+msgstr ""
+
+msgid "Mobile preview"
+msgstr ""
+
+msgid "Month and name"
+msgstr ""
+
+msgid "Most Used"
+msgstr ""
+
+msgid "Move"
+msgstr ""
+
+msgid "Move media down"
+msgstr ""
+
+msgid "Move media up"
+msgstr ""
+
+msgid "Move to Trash"
+msgstr ""
+
+msgid "My Networks"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Name the form and choose how it will be built."
+msgstr ""
+
+msgid "Needs activation"
+msgstr ""
+
+msgid "Network"
+msgstr ""
+
+msgid "Network Admin"
+msgstr ""
+
+msgid "Network Name"
+msgstr ""
+
+msgid "Network Phone Number"
+msgstr ""
+
+msgid "Network Settings"
+msgstr ""
+
+msgid "Network Settings unavailable"
+msgstr ""
+
+msgid "Network administration"
+msgstr ""
+
+msgid "Network name"
+msgstr ""
+
+msgid "Network phone number"
+msgstr ""
+
+msgid "Network subscriptions"
+msgstr ""
+
+msgid "Network users"
+msgstr ""
+
+msgid "Networks"
+msgstr ""
+
+msgid "Networks unavailable."
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "New Site forms start with this language. Existing Sites keep their own Site setting."
+msgstr ""
+
+msgid "New Site forms start with this timezone. Existing Sites keep their own Site setting."
+msgstr ""
+
+msgid "New category name"
+msgstr ""
+
+msgid "New credential"
+msgstr ""
+
+msgid "New updates will appear here."
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Next media"
+msgstr ""
+
+msgid "No Languages found"
+msgstr ""
+
+msgid "No Languages installed"
+msgstr ""
+
+msgid "No Languages match your search"
+msgstr ""
+
+msgid "No Plugins installed"
+msgstr ""
+
+msgid "No Plugins match your search"
+msgstr ""
+
+msgid "No Site icon selected"
+msgstr ""
+
+msgid "No Themes installed"
+msgstr ""
+
+msgid "No Themes match your search"
+msgstr ""
+
+msgid "No active Networks."
+msgstr ""
+
+msgid "No active Sites."
+msgstr ""
+
+msgid "No active languages. Add a Language to get started."
+msgstr ""
+
+msgid "No alternate addresses."
+msgstr ""
+
+msgid "No categories yet."
+msgstr ""
+
+msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."
+msgstr ""
+
+msgid "No matching admin page."
+msgstr ""
+
+msgid "No media found"
+msgstr ""
+
+msgid "No other Sites are available."
+msgstr ""
+
+msgid "No renewal scheduled"
+msgstr ""
+
+msgid "No roles found"
+msgstr ""
+
+msgid "No subscriptions match this view"
+msgstr ""
+
+msgid "No subscriptions yet"
+msgstr ""
+
+msgid "No tags yet."
+msgstr ""
+
+msgid "No users found"
+msgstr ""
+
+msgid "No users match this search."
+msgstr ""
+
+msgid "No {items} found"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Not linked"
+msgstr ""
+
+msgid "Not selected"
+msgstr ""
+
+msgid "Notification delivery"
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Notifications could not load."
+msgstr ""
+
+msgid "Notifications, {count} unread"
+msgstr ""
+
+msgid "Numbered list"
+msgstr ""
+
+msgid "Numeric"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "Only items already in Trash can be permanently deleted."
+msgstr ""
+
+msgid "Only roles configurable at this administration level are listed. Higher authority is not disclosed here."
+msgstr ""
+
+msgid "Open Customiser"
+msgstr ""
+
+msgid "Open Site"
+msgstr ""
+
+msgid "Open navigation"
+msgstr ""
+
+msgid "Operations"
+msgstr ""
+
+msgid "Optional word used before category archive addresses."
+msgstr ""
+
+msgid "Optional word used before tag archive addresses."
+msgstr ""
+
+msgid "Optional. Use international format, beginning with + and the country code."
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "Organization subscriptions for Networks on this Platform"
+msgstr ""
+
+msgid "Overview"
+msgstr ""
+
+msgid "PDF"
+msgstr ""
+
+msgid "Page"
+msgstr ""
+
+msgid "Pages"
+msgstr ""
+
+msgid "Paragraph"
+msgstr ""
+
+msgid "Parent"
+msgstr ""
+
+msgid "Parent Category"
+msgstr ""
+
+msgid "Parent Network"
+msgstr ""
+
+msgid "Parent category"
+msgstr ""
+
+msgid "Paste the provider credential. It will not be shown again after saving."
+msgstr ""
+
+msgid "Payment due"
+msgstr ""
+
+msgid "People"
+msgstr ""
+
+msgid "People may lose access to Network features when this change takes effect."
+msgstr ""
+
+msgid "Permalink"
+msgstr ""
+
+msgid "Permalink Settings"
+msgstr ""
+
+msgid "Permalink Settings control how public Post, Page, Category, and Tag addresses are formed for the current Site."
+msgstr ""
+
+msgid "Permalink Settings unavailable"
+msgstr ""
+
+msgid "Permalink settings could not be saved. Try again."
+msgstr ""
+
+msgid "Permalink settings saved."
+msgstr ""
+
+msgid "Permalink structure"
+msgstr ""
+
+msgid "Permalinks"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Plain"
+msgstr ""
+
+msgid "Plan"
+msgstr ""
+
+msgid "Plans"
+msgstr ""
+
+msgid "Platform"
+msgstr ""
+
+msgid "Platform Admin"
+msgstr ""
+
+msgid "Platform administration"
+msgstr ""
+
+msgid "Platform users"
+msgstr ""
+
+msgid "Plugin"
+msgstr ""
+
+msgid "Plugin details"
+msgstr ""
+
+msgid "Plugin key"
+msgstr ""
+
+msgid "Plugin status"
+msgstr ""
+
+msgid "Plugin type"
+msgstr ""
+
+msgid "Plugins"
+msgstr ""
+
+msgid "Plugins and activation state for {scope}"
+msgstr ""
+
+msgid "Plugins unavailable"
+msgstr ""
+
+msgid "Post"
+msgstr ""
+
+msgid "Post name"
+msgstr ""
+
+msgid "Posts"
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Preview Changes"
+msgstr ""
+
+msgid "Preview is available after publishing"
+msgstr ""
+
+msgid "Preview size"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Previous media"
+msgstr ""
+
+msgid "Primary Language"
+msgstr ""
+
+msgid "Primary language"
+msgstr ""
+
+msgid "Primary language uses the Site root address."
+msgstr ""
+
+msgid "Private"
+msgstr ""
+
+msgid "Private Sites require an active member session before pages or public API resources are shown."
+msgstr ""
+
+msgid "Profile settings unavailable"
+msgstr ""
+
+msgid "Profiles"
+msgstr ""
+
+msgid "Protected"
+msgstr ""
+
+msgid "Provider endpoint"
+msgstr ""
+
+msgid "Public"
+msgstr ""
+
+msgid "Publication date"
+msgstr ""
+
+msgid "Publish"
+msgstr ""
+
+msgid "Published"
+msgstr ""
+
+msgid "Published on"
+msgstr ""
+
+msgid "Published posts"
+msgstr ""
+
+msgid "Published posts and pages"
+msgstr ""
+
+msgid "Publishing…"
+msgstr ""
+
+msgid "Quick actions"
+msgstr ""
+
+msgid "Quote"
+msgstr ""
+
+msgid "Reconnect, then try loading this workspace again."
+msgstr ""
+
+msgid "Redo {shortcut}"
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Remove Site Icon"
+msgstr ""
+
+msgid "Remove URL alias {number}"
+msgstr ""
+
+msgid "Remove featured media"
+msgstr ""
+
+msgid "Remove file"
+msgstr ""
+
+msgid "Remove link"
+msgstr ""
+
+msgid "Renews {date}"
+msgstr ""
+
+msgid "Request timeout (milliseconds)"
+msgstr ""
+
+msgid "Required dependencies will be activated as part of this change."
+msgstr ""
+
+msgid "Requires"
+msgstr ""
+
+msgid "Restore"
+msgstr ""
+
+msgid "Review the plan and access state before applying this Platform-level change."
+msgstr ""
+
+msgid "Rich text"
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "Roles"
+msgstr ""
+
+msgid "Roles available at the {scope} level"
+msgstr ""
+
+msgid "Roles unavailable"
+msgstr ""
+
+msgid "Root Site"
+msgstr ""
+
+msgid "Root Site protected."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Save Changes"
+msgstr ""
+
+msgid "Save Draft"
+msgstr ""
+
+msgid "Save Subscription"
+msgstr ""
+
+msgid "Save changes"
+msgstr ""
+
+msgid "Save featured media"
+msgstr ""
+
+msgid "Save this content as a draft before adding featured media."
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Schedule for"
+msgstr ""
+
+msgid "Screen Options"
+msgstr ""
+
+msgid "Screen options"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Search Languages"
+msgstr ""
+
+msgid "Search Media Library"
+msgstr ""
+
+msgid "Search Networks"
+msgstr ""
+
+msgid "Search Plugins"
+msgstr ""
+
+msgid "Search Themes"
+msgstr ""
+
+msgid "Search administration"
+msgstr ""
+
+msgid "Searching Marketplace…"
+msgstr ""
+
+msgid "Searching directory…"
+msgstr ""
+
+msgid "Select"
+msgstr ""
+
+msgid "Select a plan"
+msgstr ""
+
+msgid "Select a value"
+msgstr ""
+
+msgid "Select all items on this page"
+msgstr ""
+
+msgid "Select an option"
+msgstr ""
+
+msgid "Select block type"
+msgstr ""
+
+msgid "Select code block language"
+msgstr ""
+
+msgid "Select or paste an URL"
+msgstr ""
+
+msgid "Select or upload one"
+msgstr ""
+
+msgid "Selected"
+msgstr ""
+
+msgid "Selected tags"
+msgstr ""
+
+msgid "Selecting this replaces the current signed-in default when the role is created."
+msgstr ""
+
+msgid "Sender identity"
+msgstr ""
+
+msgid "Separate tags with commas."
+msgstr ""
+
+msgid "Set URL"
+msgstr ""
+
+msgid "Set this subscription to Active and save before changing its plan."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Settings could not be saved. Try again."
+msgstr ""
+
+msgid "Settings saved."
+msgstr ""
+
+msgid "Share to Sites in"
+msgstr ""
+
+msgid "Sign out"
+msgstr ""
+
+msgid "Sign out failed. Try again."
+msgstr ""
+
+msgid "Signing out…"
+msgstr ""
+
+msgid "Site"
+msgstr ""
+
+msgid "Site Icon"
+msgstr ""
+
+msgid "Site Identity"
+msgstr ""
+
+msgid "Site Phone Number"
+msgstr ""
+
+msgid "Site Title"
+msgstr ""
+
+msgid "Site administration"
+msgstr ""
+
+msgid "Site icon selected"
+msgstr ""
+
+msgid "Site name"
+msgstr ""
+
+msgid "Site phone number"
+msgstr ""
+
+msgid "Site preview"
+msgstr ""
+
+msgid "Site root"
+msgstr ""
+
+msgid "Site setup"
+msgstr ""
+
+msgid "Site “{name}” created."
+msgstr ""
+
+msgid "Site “{name}” deleted."
+msgstr ""
+
+msgid "Site “{name}” updated."
+msgstr ""
+
+msgid "Sites"
+msgstr ""
+
+msgid "Sites per page"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Skip to main content"
+msgstr ""
+
+msgid "Skip to toolbar"
+msgstr ""
+
+msgid "Slug"
+msgstr ""
+
+msgid "Some source formatting could not be shown visually. Correct it in Code view."
+msgstr ""
+
+msgid "Sort by"
+msgstr ""
+
+msgid "Source"
+msgstr ""
+
+msgid "Source mode"
+msgstr ""
+
+msgid "Standard signed-in access."
+msgstr ""
+
+msgid "Start with"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "Subscription"
+msgstr ""
+
+msgid "Subscription plans"
+msgstr ""
+
+msgid "Subscription plans unavailable"
+msgstr ""
+
+msgid "Subscription status"
+msgstr ""
+
+msgid "Subscription unavailable"
+msgstr ""
+
+msgid "Subscriptions appear after an organization obtains a Network."
+msgstr ""
+
+msgid "Suspended"
+msgstr ""
+
+msgid "Table"
+msgstr ""
+
+msgid "Tablet preview"
+msgstr ""
+
+msgid "Tag base"
+msgstr ""
+
+msgid "Tag example:"
+msgstr ""
+
+msgid "Tagline"
+msgstr ""
+
+msgid "Tags"
+msgstr ""
+
+msgid "Tags could not be loaded."
+msgstr ""
+
+msgid "Technical Plugin details are available from each row."
+msgstr ""
+
+msgid "Thank you for creating with {site}."
+msgstr ""
+
+msgid "That change could not be saved. Try again."
+msgstr ""
+
+msgid "The Network settings changed in another session. Load the latest settings before saving again."
+msgstr ""
+
+msgid "The Platform address is configured with the PLATFORM_URL environment variable and cannot be changed here. Contact the service operator when the Platform domain needs to move."
+msgstr ""
+
+msgid "The Site Icon becomes this Site's favicon. A Network's icon is derived from its root Site Icon. Choose a square image from this Site's Media Library."
+msgstr ""
+
+msgid "The Site identity could not be saved. Check the values and try again."
+msgstr ""
+
+msgid "The active Theme controls the public Site presentation. Preview its details before activation."
+msgstr ""
+
+msgid "The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library."
+msgstr ""
+
+msgid "The description is optional and may be shown by the active theme."
+msgstr ""
+
+msgid "The name is how it appears on your Site."
+msgstr ""
+
+msgid "The primary language uses addresses without a language prefix."
+msgstr ""
+
+msgid "The primary language uses the Site address without a language directory. Choose one unique directory for every other active language."
+msgstr ""
+
+msgid "The primary language uses the Site root."
+msgstr ""
+
+msgid "The slug is the URL-friendly version of the name."
+msgstr ""
+
+msgid "The subscription could not be updated."
+msgstr ""
+
+msgid "Theme status"
+msgstr ""
+
+msgid "Themes"
+msgstr ""
+
+msgid "Themes unavailable"
+msgstr ""
+
+msgid "These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported."
+msgstr ""
+
+msgid "These rules use the same Profile field condition contract as schema-driven forms."
+msgstr ""
+
+msgid "These settings changed after you opened them. Reload the page before saving again."
+msgstr ""
+
+msgid "This address is used for Site administration notices."
+msgstr ""
+
+msgid "This changes availability for {scope}."
+msgstr ""
+
+msgid "This permanently removes the Site and its configuration. This cannot be undone."
+msgstr ""
+
+msgid "This places the Network in the hierarchy. Leave blank for a top-level Network."
+msgstr ""
+
+msgid "This removes the selected content and cannot be undone."
+msgstr ""
+
+msgid "Time Zone"
+msgstr ""
+
+msgid "Timezone"
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "Trash"
+msgstr ""
+
+msgid "Trash is empty"
+msgstr ""
+
+msgid "Trash is empty."
+msgstr ""
+
+msgid "Trial"
+msgstr ""
+
+msgid "True"
+msgstr ""
+
+msgid "Try a different search."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Types"
+msgstr ""
+
+msgid "URL alias"
+msgstr ""
+
+msgid "URL alias {number}"
+msgstr ""
+
+msgid "URL aliases"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "Underline"
+msgstr ""
+
+msgid "Undo {shortcut}"
+msgstr ""
+
+msgid "Unread notification."
+msgstr ""
+
+msgid "Unsaved changes"
+msgstr ""
+
+msgid "Untitled"
+msgstr ""
+
+msgid "Update"
+msgstr ""
+
+msgid "Update Site"
+msgstr ""
+
+msgid "Update the display name and accessibility text."
+msgstr ""
+
+msgid "Update this Site’s details and URL aliases."
+msgstr ""
+
+msgid "Update {item}"
+msgstr ""
+
+msgid "Updates may be delayed."
+msgstr ""
+
+msgid "Updating…"
+msgstr ""
+
+msgid "Upload"
+msgstr ""
+
+msgid "Upload a new image or choose one from this Site's Media Library."
+msgstr ""
+
+msgid "Upload a poster image or choose one from the Media Library."
+msgstr ""
+
+msgid "Upload an image or choose one from the Site Media Library."
+msgstr ""
+
+msgid "Upload an image or video, or choose one from the Media Library."
+msgstr ""
+
+msgid "Upload an image, video, or file to make it available to this Site."
+msgstr ""
+
+msgid "Upload complete"
+msgstr ""
+
+msgid "Upload failed"
+msgstr ""
+
+msgid "Upload files"
+msgstr ""
+
+msgid "Upload media or file"
+msgstr ""
+
+msgid "Uploaded"
+msgstr ""
+
+msgid "Uploading…"
+msgstr ""
+
+msgid "Usage"
+msgstr ""
+
+msgid "Use WordPress-style tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
+msgstr ""
+
+msgid "Use an identity already approved by the provider."
+msgstr ""
+
+msgid "Use as Site Icon"
+msgstr ""
+
+msgid "Use as poster"
+msgstr ""
+
+msgid "Use as primary language"
+msgstr ""
+
+msgid "Use as the default role for signed-in users"
+msgstr ""
+
+msgid "Use inherited"
+msgstr ""
+
+msgid "Use inherited setting"
+msgstr ""
+
+msgid "Use the exact HTTPS send endpoint without credentials or query parameters."
+msgstr ""
+
+msgid "Use the full canonical address, including an optional port and path prefix."
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "User permissions"
+msgstr ""
+
+msgid "Users"
+msgstr ""
+
+msgid "Users in the current Network"
+msgstr ""
+
+msgid "Users will appear here when accounts are available."
+msgstr ""
+
+msgid "Uses a concise, readable content name."
+msgstr ""
+
+msgid "Uses a short numeric archive address."
+msgstr ""
+
+msgid "Uses the content ID."
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Version"
+msgstr ""
+
+msgid "Version, scope, and dependency information."
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "View all notifications"
+msgstr ""
+
+msgid "View details"
+msgstr ""
+
+msgid "View mode"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "We could not create this Site. Check the details and try again."
+msgstr ""
+
+msgid "We could not delete this Site. Confirm it is not the Network root Site and try again."
+msgstr ""
+
+msgid "We could not update this Site. Check the details and try again."
+msgstr ""
+
+msgid "Who can take this membership?"
+msgstr ""
+
+msgid "You appear to be offline"
+msgstr ""
+
+msgid "You are customising"
+msgstr ""
+
+msgid "Your Site administration access changed before these settings could be saved."
+msgstr ""
+
+msgid "Your access changed before these settings could be saved."
+msgstr ""
+
+msgid "Your account cannot manage Profile settings for this {scope}."
+msgstr ""
+
+msgid "Your account cannot manage membership settings for this {scope}."
+msgstr ""
+
+msgid "You’re all caught up."
+msgstr ""
+
+msgid "and its stored bytes will be removed. This cannot be undone."
+msgstr ""
+
+msgid "before activating this Plugin."
+msgstr ""
+
+msgid "before deactivating this Plugin."
+msgstr ""
+
+msgid "browse"
+msgstr ""
+
+msgid "browse files"
+msgstr ""
+
+msgid "comment"
+msgstr ""
+
+msgid "comments"
+msgstr ""
+
+msgid "content"
+msgstr ""
+
+msgid "editor"
+msgstr ""
+
+msgid "image"
+msgstr ""
+
+msgid "image or video"
+msgstr ""
+
+msgid "images"
+msgstr ""
+
+msgid "item"
+msgstr ""
+
+msgid "items"
+msgstr ""
+
+msgid "media"
+msgstr ""
+
+msgid "no"
+msgstr ""
+
+msgid "no parent"
+msgstr ""
+
+msgid "of"
+msgstr ""
+
+msgid "optional"
+msgstr ""
+
+msgid "pagination"
+msgstr ""
+
+msgid "panel"
+msgstr ""
+
+msgid "panel down"
+msgstr ""
+
+msgid "panel header."
+msgstr ""
+
+msgid "panel up"
+msgstr ""
+
+msgid "role"
+msgstr ""
+
+msgid "sidebar"
+msgstr ""
+
+msgid "source"
+msgstr ""
+
+msgid "this Network"
+msgstr ""
+
+msgid "title"
+msgstr ""
+
+msgid "unavailable"
+msgstr ""
+
+msgid "video"
+msgstr ""
+
+msgid "videos"
+msgstr ""
+
+msgid "will be removed and cannot be restored."
+msgstr ""
+
+msgid "{count} of {maximum} alternate addresses used."
+msgstr ""
+
+msgid "{count} roles"
+msgstr ""
+
+msgid "{count} selected"
+msgstr ""
+
+msgid "{label} view"
+msgstr ""
+
+msgid "{network} subscription updated."
+msgstr ""
+
+msgid "{scope} Roles"
+msgstr ""
+
+msgid "{site} preview"
+msgstr ""
+
+msgid "{type}, descriptions, dependencies, and activation state for {scope}"
+msgstr ""
+

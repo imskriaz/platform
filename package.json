@@ -17,8 +17,8 @@
     "db:migrate:development": "corepack pnpm --filter @alumnicommons/api db:migrate:development",
     "db:status": "corepack pnpm --filter @alumnicommons/api db:status",
     "db:reset": "corepack pnpm --filter @alumnicommons/api db:reset",
-    "generate:theme-tokens": "corepack pnpm --filter @alumnicommons/theme-alumnicommons generate:tokens",
-    "check:theme-tokens": "corepack pnpm --filter @alumnicommons/theme-alumnicommons check:tokens"
+    "generate:theme-tokens": "corepack pnpm --filter @alumnicommons/theme-community generate:tokens",
+    "check:theme-tokens": "corepack pnpm --filter @alumnicommons/theme-community check:tokens"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

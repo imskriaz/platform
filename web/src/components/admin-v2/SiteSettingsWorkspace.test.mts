@@ -21,3 +21,11 @@ test('tracks unified status when determining unsaved settings', async () => {
 
   assert.match(source, /status: settings\.status/);
 });
+
+test('uses the shared admin localization catalog for settings fields and copy', async () => {
+  const source = await readFile(workspaceURL, 'utf8');
+
+  assert.match(source, /useAdminTranslations/);
+  assert.match(source, /localizeAdminField/);
+  assert.match(source, /__\('General Settings unavailable'\)/);
+});

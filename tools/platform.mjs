@@ -307,7 +307,7 @@ function stopSpawnedProcessTree(pid) {
 }
 
 export function validateRuntimeEnvironment(env) {
-  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL', 'ASSET_STORAGE_ROOT', 'PACKAGE_STORAGE_ROOT']) {
+  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL', 'ASSET_STORAGE_ROOT', 'MARKETPLACE_STORAGE_ROOT']) {
     if (!env[name]) throw new Error(`${name} is required.`);
   }
   let platformURL;
@@ -339,9 +339,9 @@ export function validateRuntimeEnvironment(env) {
   }
   const assetRoot = path.resolve(env.ASSET_STORAGE_ROOT);
   if (assetRoot === path.parse(assetRoot).root) throw new Error('ASSET_STORAGE_ROOT must not be a filesystem root.');
-  const packageRoot = path.resolve(env.PACKAGE_STORAGE_ROOT);
-  if (packageRoot === path.parse(packageRoot).root) throw new Error('PACKAGE_STORAGE_ROOT must not be a filesystem root.');
-  if (assetRoot === packageRoot) throw new Error('ASSET_STORAGE_ROOT and PACKAGE_STORAGE_ROOT must be separate directories.');
+  const marketplaceRoot = path.resolve(env.MARKETPLACE_STORAGE_ROOT);
+  if (marketplaceRoot === path.parse(marketplaceRoot).root) throw new Error('MARKETPLACE_STORAGE_ROOT must not be a filesystem root.');
+  if (assetRoot === marketplaceRoot) throw new Error('ASSET_STORAGE_ROOT and MARKETPLACE_STORAGE_ROOT must be separate directories.');
 }
 
 export function databaseEndpoint(connectionString) {
@@ -598,19 +598,23 @@ function walkFiles(directory, matcher, files = []) {
 }
 
 function productionWebFiles(repositoryRootInput = repositoryRoot) {
-  const workspaceNames = [
-    'marketplace-client',
-    'field',
-    'notification-contracts',
-    'theme-alumnicommons',
-    'api-client',
-    'ui',
+  const workspacePaths = [
+    'marketplace/client',
+    'marketplace/server',
+    'core/field',
+    'core/notification-contracts',
+    'themes/community',
+    'core/api-client',
+    'core/ui',
+    'languages/bangla',
+    'languages/english',
+    'plugins/whatsapp-baileys',
   ];
   const sourceRoots = [
     path.join(repositoryRootInput, 'api', 'src'),
     path.join(repositoryRootInput, 'web', 'src'),
     path.join(repositoryRootInput, 'web', 'public'),
-    ...workspaceNames.map((name) => path.join(repositoryRootInput, 'packages', name, 'src')),
+    ...workspacePaths.map((workspacePath) => path.join(repositoryRootInput, workspacePath, 'src')),
   ].filter(existsSync);
   const files = sourceRoots.flatMap((root) => walkFiles(root, (file) => {
     const name = path.basename(file);
@@ -632,9 +636,9 @@ function productionWebFiles(repositoryRootInput = repositoryRoot) {
     'web/postcss.config.mjs',
     'web/tsconfig.json',
     'web/scripts/build-next.mjs',
-    ...workspaceNames.flatMap((name) => [
-      `packages/${name}/package.json`,
-      `packages/${name}/tsconfig.json`,
+    ...workspacePaths.flatMap((workspacePath) => [
+      `${workspacePath}/package.json`,
+      `${workspacePath}/tsconfig.json`,
     ]),
   ];
   for (const name of buildConfigurationFiles) {

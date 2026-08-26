@@ -1,5 +1,5 @@
 import type { ApiInfo } from '@alumnicommons/api-client';
-import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-alumnicommons/manifest';
+import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-community/manifest';
 import type { TenantContext } from './resolver.ts';
 
 export function tenantInformation(tenant: TenantContext): ApiInfo {

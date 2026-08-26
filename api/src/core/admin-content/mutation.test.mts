@@ -90,7 +90,7 @@ test('normalizes mutation payloads using the OpenAPI bounds and canonical id ord
   assert.deepEqual(normalizeAssignment({ taxonomy: 'tag', expected_term_ids: ['2'], term_ids: ['3', '1'] }), {
     taxonomy: 'tag', expected_term_ids: ['2'], term_ids: ['1', '3'],
   });
-  assert.equal(normalizeCreateTerm({ taxonomy: 'category', name: 'Name', slug: 'name', description: '', sort_order: 0 }).parent_term_id, null);
+  assert.equal(normalizeCreateTerm({ taxonomy: 'category', locale: 'en', name: 'Name', slug: 'name', description: '', sort_order: 0 }).parent_term_id, null);
   assert.throws(() => normalizeUpdatePost({
     revision: 'bad', locale: 'en', parent_post_id: null, menu_order: 0, translation_post_id: null, title: 'Title', slug: 'title', excerpt: '', body_markdown: '',
     expected_category_term_ids: [], expected_tag_term_ids: [], category_term_ids: [], tag_term_ids: [], distribution_site_ids: [],
@@ -108,7 +108,7 @@ test('permits parents only through hierarchical compiled post type definitions',
     replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
   };
   const repository = Object.assign(new PostReads(), mutation);
-  const languages = { list: async () => [{ package_key: 'english', name: 'English', locale: 'en', path_segment: 'en' }] };
+  const languages = { list: async () => [{ language_key: 'english', name: 'English', locale: 'en', flag_emoji: '🇬🇧', path_segment: 'en' }] };
   const input = { ...createPostInput(), parent_post_id: '10', menu_order: 4 };
   const flat = new DefaultAdminPostService(repository, new AllowAllRoles(), { types: () => [definition] }, languages);
   await assert.rejects(() => flat.create(tenant, actor, input), InvalidAdminContentInputError);
@@ -131,7 +131,7 @@ test('rejects values for editor features the post type did not register', async 
     Object.assign(new PostReads(), mutation),
     new AllowAllRoles(),
     { types: () => [{ ...definition, editor_features: [] }] },
-    { list: async () => [{ package_key: 'english', name: 'English', locale: 'en', path_segment: 'en' }] },
+    { list: async () => [{ language_key: 'english', name: 'English', locale: 'en', flag_emoji: '🇬🇧', path_segment: 'en' }] },
   );
   await assert.rejects(() => service.create(tenant, actor, createPostInput()), InvalidAdminContentInputError);
   await service.create(tenant, actor, { ...createPostInput(), title: '', body_markdown: '' });
@@ -153,7 +153,7 @@ test('authorizes and routes post creation through the mutation repository', asyn
   };
   const repository = Object.assign(new PostReads(), mutation);
   const service = new DefaultAdminPostService(repository, new AllowAllRoles(), { types: () => [definition] }, {
-    list: async () => [{ package_key: 'english', name: 'English', locale: 'en', path_segment: 'en' }],
+    list: async () => [{ language_key: 'english', name: 'English', locale: 'en', flag_emoji: '🇬🇧', path_segment: 'en' }],
   });
   const result = await service.create(tenant, actor, createPostInput());
   assert.equal(result.id, '11');
@@ -168,7 +168,7 @@ test('rejects post mutation without the compiled capability', async () => {
     replaceAssignment: async () => ({ taxonomy: 'category', term_ids: [] }),
   };
   const service = new DefaultAdminPostService(Object.assign(new PostReads(), mutation), new DenyRoles(), { types: () => [definition] }, {
-    list: async () => [{ package_key: 'english', name: 'English', locale: 'en', path_segment: 'en' }],
+    list: async () => [{ language_key: 'english', name: 'English', locale: 'en', flag_emoji: '🇬🇧', path_segment: 'en' }],
   });
   await assert.rejects(() => service.create(tenant, actor, createPostInput()), AdminContentForbiddenError);
 });
@@ -176,7 +176,7 @@ test('rejects post mutation without the compiled capability', async () => {
 test('authorizes term creation and uses the term mutation repository', async () => {
   let received: unknown;
   const term: AdminTerm = {
-    id: '5', network_id: '2', inherited: false, taxonomy: 'category', name: 'News', slug: 'news', description: '', sort_order: 0,
+    id: '5', network_id: '2', inherited: false, taxonomy: 'category', locale: 'en', name: 'News', slug: 'news', description: '', sort_order: 0,
     status: 'active', post_count: 0, created_at: '2026-08-01T00:00:00.000Z', updated_at: '2026-08-01T00:00:00.000Z', revision: 'b'.repeat(43),
   };
   const reads: AdminTermRepository = {
@@ -190,6 +190,6 @@ test('authorizes term creation and uses the term mutation repository', async () 
     delete: async () => undefined,
   };
   const service = new DefaultAdminTermService(Object.assign(reads, mutation), new AllowAllRoles());
-  assert.equal((await service.create(tenant, actor, { taxonomy: 'category', name: ' News ', slug: 'News', description: '', sort_order: 0 })).id, '5');
-  assert.deepEqual(received, { taxonomy: 'category', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0 });
+  assert.equal((await service.create(tenant, actor, { taxonomy: 'category', locale: 'en', name: ' News ', slug: 'News', description: '', sort_order: 0 })).id, '5');
+  assert.deepEqual(received, { taxonomy: 'category', locale: 'en', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0 });
 });

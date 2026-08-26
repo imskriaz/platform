@@ -132,7 +132,7 @@ ON CONFLICT (id) DO UPDATE SET
 WHERE (users.email, users.phone, users.password_hash, users.display_name, users.status, users.is_platform_admin, users.email_verified_at, users.phone_verified_at)
     IS DISTINCT FROM (EXCLUDED.email, EXCLUDED.phone, EXCLUDED.password_hash, EXCLUDED.display_name, EXCLUDED.status, EXCLUDED.is_platform_admin, EXCLUDED.email_verified_at, EXCLUDED.phone_verified_at);
 
--- The Platform Network is focused on package Developers and organization-side
+-- The Platform Network is focused on Plugin and Theme developers and organization-side
 -- Tenant Members. These are configurable Member Types, not authorization facts.
 INSERT INTO member_types (
     scope_type, network_id, member_type_key, definition_state, singular_name,
@@ -142,7 +142,7 @@ INSERT INTO member_types (
 ('platform', NULL, 'member', 'defined', 'Member', 'Members',
  'Default community membership type.', 'active', TRUE, FALSE, 'visible', TRUE, 0),
 ('network', 3, 'developer', 'defined', 'Developer', 'Developers',
- 'Builds and publishes Modules or Themes for the Marketplace.', 'active', FALSE, TRUE, 'visible', TRUE, 10),
+ 'Builds and publishes Plugins or Themes for the Marketplace.', 'active', FALSE, TRUE, 'visible', TRUE, 10),
 ('network', 3, 'tenant-member', 'defined', 'Tenant Member', 'Tenant Members',
  'Represents an organization participating in the Platform Network.', 'active', TRUE, TRUE, 'visible', TRUE, 20)
 ON CONFLICT (scope_type, network_id, member_type_key) DO UPDATE SET
@@ -304,19 +304,20 @@ ON CONFLICT (id) DO UPDATE SET
 WHERE (page_block.network_id, page_block.site_id, page_block.post_id, page_block.block_type, page_block.sort_order, page_block.content_json)
     IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.site_id, EXCLUDED.post_id, EXCLUDED.block_type, EXCLUDED.sort_order, EXCLUDED.content_json);
 
-INSERT INTO term (id, network_id, taxonomy, name, slug, sort_order) VALUES
-(1, 1, 'category', 'News', 'news', 1),
-(2, 1, 'category', 'Events', 'events', 2),
-(3, 2, 'category', 'News', 'news', 1)
+INSERT INTO term (id, network_id, taxonomy, locale, name, slug, sort_order) VALUES
+(1, 1, 'category', 'en', 'News', 'news', 1),
+(2, 1, 'category', 'en', 'Events', 'events', 2),
+(3, 2, 'category', 'en', 'News', 'news', 1)
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     taxonomy = EXCLUDED.taxonomy,
+    locale = EXCLUDED.locale,
     name = EXCLUDED.name,
     slug = EXCLUDED.slug,
     sort_order = EXCLUDED.sort_order,
     updated_at = NOW()
-WHERE (term.network_id, term.taxonomy, term.name, term.slug, term.sort_order)
-    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.taxonomy, EXCLUDED.name, EXCLUDED.slug, EXCLUDED.sort_order);
+WHERE (term.network_id, term.taxonomy, term.locale, term.name, term.slug, term.sort_order)
+    IS DISTINCT FROM (EXCLUDED.network_id, EXCLUDED.taxonomy, EXCLUDED.locale, EXCLUDED.name, EXCLUDED.slug, EXCLUDED.sort_order);
 
 INSERT INTO term_relationship (network_id, term_id, post_id, sort_order) VALUES
 (1, 1, 301, 1),
@@ -346,49 +347,55 @@ WHERE (setting.value_kind, setting.value_text, setting.value_integer, setting.va
        setting.value_boolean, setting.value_timestamp, setting.value_json)
     IS DISTINCT FROM (EXCLUDED.value_kind, NULL, NULL, NULL, EXCLUDED.value_boolean, NULL, NULL);
 
-INSERT INTO packages
-    (package_key, package_type, status)
+INSERT INTO languages
+    (language_key, status)
 VALUES
-('english', 'language', 'enabled'),
-('bangla', 'language', 'enabled'),
-('alumnicommons', 'theme', 'enabled'),
-('profile', 'module', 'enabled')
-ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
-    package_type = EXCLUDED.package_type,
+('english', 'enabled'),
+('bangla', 'enabled')
+ON CONFLICT (network_id, site_id, language_key) DO UPDATE SET
     status = EXCLUDED.status,
     updated_at = NOW()
-WHERE (packages.package_type, packages.status)
-    IS DISTINCT FROM (EXCLUDED.package_type, EXCLUDED.status);
+WHERE languages.status IS DISTINCT FROM EXCLUDED.status;
 
--- The Forms module is enabled at Network scope in the development fixture so
+INSERT INTO themes (theme_key, status)
+VALUES ('community', 'enabled')
+ON CONFLICT (network_id, site_id, theme_key) DO UPDATE SET
+    status = EXCLUDED.status,
+    updated_at = NOW()
+WHERE themes.status IS DISTINCT FROM EXCLUDED.status;
+
+INSERT INTO plugins (plugin_key, status)
+VALUES ('profile', 'enabled')
+ON CONFLICT (network_id, site_id, plugin_key) DO UPDATE SET
+    status = EXCLUDED.status,
+    updated_at = NOW()
+WHERE plugins.status IS DISTINCT FROM EXCLUDED.status;
+
+-- The Forms Plugin is enabled at Network scope in the development fixture so
 -- every seeded Site can exercise the complete authoring and submission flow.
-INSERT INTO packages
-    (network_id, site_id, package_key, package_type, status)
+INSERT INTO plugins
+    (network_id, site_id, plugin_key, status)
 VALUES
-(1, NULL, 'forms', 'module', 'enabled'),
-(2, NULL, 'forms', 'module', 'enabled'),
-(3, NULL, 'forms', 'module', 'enabled')
-ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
-    package_type = EXCLUDED.package_type,
+(1, NULL, 'forms', 'enabled'),
+(2, NULL, 'forms', 'enabled'),
+(3, NULL, 'forms', 'enabled')
+ON CONFLICT (network_id, site_id, plugin_key) DO UPDATE SET
     status = EXCLUDED.status,
     updated_at = NOW()
-WHERE (packages.package_type, packages.status)
-    IS DISTINCT FROM (EXCLUDED.package_type, EXCLUDED.status);
+WHERE plugins.status IS DISTINCT FROM EXCLUDED.status;
 
--- User Membership is a Network module. Seed it enabled so the fixture covers
+-- User Membership is a Network Plugin. Seed it enabled so the fixture covers
 -- plan eligibility, membership-controlled roles, and entitlement resolution.
-INSERT INTO packages
-    (network_id, site_id, package_key, package_type, status)
+INSERT INTO plugins
+    (network_id, site_id, plugin_key, status)
 VALUES
-(1, NULL, 'memberships', 'module', 'enabled'),
-(2, NULL, 'memberships', 'module', 'enabled'),
-(3, NULL, 'memberships', 'module', 'enabled')
-ON CONFLICT (network_id, site_id, package_key) DO UPDATE SET
-    package_type = EXCLUDED.package_type,
+(1, NULL, 'memberships', 'enabled'),
+(2, NULL, 'memberships', 'enabled'),
+(3, NULL, 'memberships', 'enabled')
+ON CONFLICT (network_id, site_id, plugin_key) DO UPDATE SET
     status = EXCLUDED.status,
     updated_at = NOW()
-WHERE (packages.package_type, packages.status)
-    IS DISTINCT FROM (EXCLUDED.package_type, EXCLUDED.status);
+WHERE plugins.status IS DISTINCT FROM EXCLUDED.status;
 
 DO $$
 DECLARE

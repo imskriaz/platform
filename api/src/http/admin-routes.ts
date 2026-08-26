@@ -1,6 +1,8 @@
 import type {
   AuthUser,
-  AdminPackageListQuery,
+  AdminPluginListQuery,
+  AdminThemeListQuery,
+  AdminLanguageListQuery,
   CreateNetworkInput,
   UpdateNetworkInput,
   CreateNetworkSiteInput,
@@ -49,7 +51,7 @@ import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
 import { configuredPlatformURL } from '../core/platform/readiness.ts';
 import { AssetContentUnavailableError, AssetNotFoundError, AssetRevisionConflictError, AssetStateConflictError, AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError, MAX_ASSET_BYTES, contentDisposition, publicAsset } from '../core/admin-assets-network/index.ts';
-import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError, scopeFromSelection } from '../core/admin-roles-packages/index.ts';
+import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from '../core/admin-control/index.ts';
 import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError } from '../core/admin-platform/database-report.ts';
 import { NetworkHierarchyConflictError, NetworkManagementForbiddenError, NetworkManagementInputError, NetworkManagementNotFoundError, NetworkManagementRevisionConflictError, NetworkReparentBlockedError } from '../core/admin-platform/network-management.ts';
 import { PlatformUserNotFoundError, PlatformUsersConflictError, PlatformUsersForbiddenError, PlatformUsersInputError } from '../core/admin-platform/users.ts';
@@ -63,9 +65,9 @@ import {
   ProfileFieldForbiddenError,
   ProfileFieldRevisionConflictError,
   ProfileInactiveError,
-} from '../modules/profile/index.ts';
+} from '../plugins/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@alumnicommons/field';
-import { FormNotFoundError, FormRevisionConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
+import { FormNotFoundError, FormRevisionConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../plugins/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
@@ -81,7 +83,7 @@ import {
   MembershipIneligibleError,
   MembershipNotFoundError,
   MembershipsInactiveError,
-} from '../modules/memberships/index.ts';
+} from '../plugins/memberships/index.ts';
 import {
   CommentConflictError,
   CommentForbiddenError,
@@ -122,7 +124,9 @@ type AdminOperation =
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
-  | 'listAdminPackages' | 'getAdminPackage' | 'updateAdminPackageState'
+  | 'listAdminPlugins' | 'getAdminPlugin' | 'updateAdminPluginState'
+  | 'listAdminThemes' | 'getAdminTheme' | 'updateAdminThemeState'
+  | 'listAdminLanguages' | 'getAdminLanguage' | 'updateAdminLanguageState'
   | 'getPlatformDatabaseReport' | 'getPlatformDatabaseTable'
   | 'listPlatformUsers' | 'listPlatformUserRoleOptions' | 'getPlatformUser' | 'updatePlatformUser' | 'updatePlatformUserMembership' | 'regeneratePlatformUserMemberSlug' | 'assignPlatformUserNetworkRole' | 'assignPlatformUserSiteRole'
   | 'listNetworkAdminUsers' | 'getNetworkAdminUser' | 'updateNetworkUserMembership' | 'regenerateNetworkUserMemberSlug' | 'assignNetworkUserSiteRole'
@@ -166,7 +170,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'timezone', 'date_format', 'icon_asset_id']),
+          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'language_paths', 'timezone', 'date_format', 'icon_asset_id']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
@@ -558,7 +562,7 @@ export async function routeAdminOperation(
         assertNoQuery(request);
         return jsonResponse(await runtime.adminTerms.get(tenant, actor, pathParameters.termId ?? ''));
       case 'createAdminTerm':
-        return jsonResponse(await runtime.adminTerms.create(tenant, actor, await readBody<CreateAdminTermInput>(request, ['taxonomy', 'parent_term_id', 'name', 'slug', 'description', 'sort_order'])), 201);
+        return jsonResponse(await runtime.adminTerms.create(tenant, actor, await readBody<CreateAdminTermInput>(request, ['taxonomy', 'locale', 'parent_term_id', 'name', 'slug', 'description', 'sort_order'])), 201);
       case 'updateAdminTerm':
         return jsonResponse(await runtime.adminTerms.update(tenant, actor, pathParameters.termId ?? '', await readBody<UpdateAdminTermInput>(request, ['parent_term_id', 'name', 'slug', 'description', 'sort_order', 'status', 'revision'])));
       case 'deleteAdminTerm':
@@ -713,22 +717,56 @@ export async function routeAdminOperation(
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
         return jsonResponse(await runtime.adminRoles.bulkAssign(context, scope, input));
       }
-      case 'listAdminPackages': {
-        const query = packageQuery(request);
+      case 'listAdminPlugins': {
+        const query = lifecycleQuery<AdminPluginListQuery>(request);
         const scope = scopeFromSelection(requireScopeType(query.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
-        return jsonResponse(await runtime.adminPackages.list(context, scope, query));
+        return jsonResponse(await runtime.adminPlugins.list(context, scope, query));
       }
-      case 'getAdminPackage': {
+      case 'getAdminPlugin': {
         const scope = selectedScope(request, tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
-        return jsonResponse(await runtime.adminPackages.get(context, scope, pathParameters.packageKey ?? ''));
+        return jsonResponse(await runtime.adminPlugins.get(context, scope, pathParameters.pluginKey ?? ''));
       }
-      case 'updateAdminPackageState': {
-        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminPackageStateInput>(request, ['scope', 'desired_state', 'revision']);
+      case 'updateAdminPluginState': {
+        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminPluginStateInput>(request, ['scope', 'desired_state', 'revision']);
         const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
-        return jsonResponse(await runtime.adminPackages.updateState(context, scope, pathParameters.packageKey ?? '', input));
+        return jsonResponse(await runtime.adminPlugins.updateState(context, scope, pathParameters.pluginKey ?? '', input));
+      }
+      case 'listAdminThemes': {
+        const query = lifecycleQuery<AdminThemeListQuery>(request);
+        const scope = scopeFromSelection(requireScopeType(query.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminThemes.list(context, scope, query));
+      }
+      case 'getAdminTheme': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminThemes.get(context, scope, pathParameters.themeKey ?? ''));
+      }
+      case 'updateAdminThemeState': {
+        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminThemeStateInput>(request, ['scope', 'desired_state', 'revision']);
+        const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminThemes.updateState(context, scope, pathParameters.themeKey ?? '', input));
+      }
+      case 'listAdminLanguages': {
+        const query = lifecycleQuery<AdminLanguageListQuery>(request);
+        const scope = scopeFromSelection(requireScopeType(query.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminLanguages.list(context, scope, query));
+      }
+      case 'getAdminLanguage': {
+        const scope = selectedScope(request, tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'view');
+        return jsonResponse(await runtime.adminLanguages.get(context, scope, pathParameters.languageKey ?? ''));
+      }
+      case 'updateAdminLanguageState': {
+        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminLanguageStateInput>(request, ['scope', 'desired_state', 'revision']);
+        const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
+        const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
+        return jsonResponse(await runtime.adminLanguages.updateState(context, scope, pathParameters.languageKey ?? '', input));
       }
       default:
         return apiError(404, 'resource_not_found', 'The requested resource was not found.');
@@ -944,13 +982,16 @@ function editorOptionsQuery(request: Request) {
 }
 
 export function adminTermQuery(request: Request) {
-  const query = readKnownQuery(request, ['taxonomy', 'status', 'search', 'limit', 'offset']);
+  const query = readKnownQuery(request, ['taxonomy', 'locale', 'status', 'search', 'limit', 'offset']);
   const taxonomy = query.get('taxonomy');
   if (!taxonomy || !['category', 'tag'].includes(taxonomy)) throw new InvalidQueryError('taxonomy is invalid.');
+  const locale = query.get('locale');
+  if (!locale || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(locale)) throw new InvalidQueryError('locale is invalid.');
   const status = query.get('status') ?? undefined;
   if (status !== undefined && !['active', 'inactive'].includes(status)) throw new InvalidQueryError('status is invalid.');
   return {
     taxonomy: taxonomy as 'category' | 'tag',
+    locale,
     ...(status ? { status: status as 'active' | 'inactive' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 100),
@@ -1056,28 +1097,31 @@ function selectedScope(request: Request, tenant: TenantContext) {
   return scopeFromSelection(value, tenant);
 }
 
+function scopeFromSelection(scopeType: 'platform' | 'network' | 'site', tenant: TenantContext) {
+  if (scopeType === 'platform') return { scopeType } as const;
+  if (scopeType === 'network') return { scopeType, networkId: tenant.network_id } as const;
+  return { scopeType, networkId: tenant.network_id, siteId: tenant.site_id } as const;
+}
+
 function requireScopeType(value: unknown): 'platform' | 'network' | 'site' {
   if (value !== 'platform' && value !== 'network' && value !== 'site') throw new InvalidRequestError('scope_type is required.');
   return value;
 }
 
-function packageQuery(request: Request): AdminPackageListQuery {
-  const query = readKnownQuery(request, ['scope_type', 'type', 'state', 'availability', 'search', 'limit', 'offset']);
-  const type = query.get('type') ?? undefined;
+function lifecycleQuery<T extends { scope_type: 'platform' | 'network' | 'site'; state?: 'enabled' | 'disabled'; availability?: 'available' | 'unavailable'; search?: string; limit?: number; offset?: number }>(request: Request): T {
+  const query = readKnownQuery(request, ['scope_type', 'state', 'availability', 'search', 'limit', 'offset']);
   const state = query.get('state') ?? undefined;
   const availability = query.get('availability') ?? undefined;
-  if (type !== undefined && !['module', 'theme', 'language'].includes(type)) throw new InvalidQueryError('type is invalid.');
   if (state !== undefined && !['enabled', 'disabled'].includes(state)) throw new InvalidQueryError('state is invalid.');
   if (availability !== undefined && !['available', 'unavailable'].includes(availability)) throw new InvalidQueryError('availability is invalid.');
   return {
     scope_type: query.get('scope_type') as 'platform' | 'network' | 'site',
-    ...(type ? { type: type as 'module' | 'theme' | 'language' } : {}),
     ...(state ? { state: state as 'enabled' | 'disabled' } : {}),
     ...(availability ? { availability: availability as 'available' | 'unavailable' } : {}),
     ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
     limit: integerQuery(query, 'limit', 50, 1, 100),
     offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
-  } as AdminPackageListQuery;
+  } as T;
 }
 
 function platformUserQuery(request: Request) {

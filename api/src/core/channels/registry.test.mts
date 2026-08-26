@@ -4,16 +4,16 @@ import { NotificationChannelDriverRegistry } from './registry.ts';
 import { coreNotificationDrivers } from './service.ts';
 
 const driver = {
-  key: 'package.transactional-mail', supportedTypes: ['mail'] as const,
+  key: 'plugin.transactional-mail', supportedTypes: ['mail'] as const,
   ready: () => true, send: async () => ({}),
 };
 
-test('composes owned compiled package drivers before freezing the final registry', () => {
+test('composes owned compiled Plugin drivers before freezing the final registry', () => {
   const registry = coreNotificationDrivers([{
-    owner: 'package', allowedScopes: ['network'], registrar: (drivers) => drivers.register(driver),
+    owner: 'plugin', allowedScopes: ['network'], registrar: (drivers) => drivers.register(driver),
   }]);
-  assert.equal(registry.resolve('package.transactional-mail', 'mail'), driver);
-  assert.throws(() => registry.register({ ...driver, key: 'package.sms' }), /frozen/u);
+  assert.equal(registry.resolve('plugin.transactional-mail', 'mail'), driver);
+  assert.throws(() => registry.register({ ...driver, key: 'plugin.sms' }), /frozen/u);
 });
 
 test('rejects duplicate, unnamespaced, and transportless drivers', () => {
@@ -22,7 +22,7 @@ test('rejects duplicate, unnamespaced, and transportless drivers', () => {
   assert.throws(() => registry.register(driver), /already registered/u);
   assert.throws(() => registry.register({ ...driver, key: 'mail' }), /namespaced/u);
   assert.throws(() => registry.register({
-    ...driver, key: 'package.empty', supportedTypes: [],
+    ...driver, key: 'plugin.empty', supportedTypes: [],
   }), /at least one transport/u);
   assert.throws(
     () => coreNotificationDrivers([{
@@ -36,7 +36,7 @@ test('rejects an unknown driver configuration authority', () => {
   const registry = new NotificationChannelDriverRegistry();
   assert.throws(() => registry.register({
     ...driver,
-    key: 'package.invalid-mode',
+    key: 'plugin.invalid-mode',
     configurationMode: 'automatic' as 'managed',
   }), /configuration mode/u);
 });

@@ -9,13 +9,13 @@
     "start": "node scripts/run-next.mjs start",
     "lint": "eslint src --cache --cache-location node_modules/.cache/eslint-web",
     "check-types": "tsc --noEmit -p tsconfig.check.json",
-    "test": "node --test scripts/*.test.mjs src/app/*.test.mts src/lib/*.test.mts src/components/admin-v2/*.test.mts src/components/auth/*.test.mts src/components/fields/*.test.mts src/components/notifications/*.test.mts src/features/forms/*.test.mts src/features/memberships/*.test.mts src/features/profile/*.test.mts src/themes/*.test.mts src/internal/**/*.test.mts"
+    "test": "node --test scripts/*.test.mjs src/app/*.test.mts src/lib/*.test.mts src/comments/*.test.mts src/components/admin-v2/*.test.mts src/components/auth/*.test.mts src/components/fields/*.test.mts src/components/notifications/*.test.mts src/features/forms/*.test.mts src/features/memberships/*.test.mts src/features/profile/*.test.mts src/themes/*.test.mts src/internal/**/*.test.mts"
   },
   "dependencies": {
     "@alumnicommons/api-client": "workspace:*",
     "@alumnicommons/api": "workspace:*",
     "@alumnicommons/field": "workspace:*",
-    "@alumnicommons/theme-alumnicommons": "workspace:*",
+    "@alumnicommons/theme-community": "workspace:*",
     "@alumnicommons/ui": "workspace:*",
     "@intl-tel-input/react": "28.1.0",
     "@mdxeditor/editor": "4.2.0",

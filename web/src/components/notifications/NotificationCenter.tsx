@@ -22,10 +22,12 @@ export function NotificationCenter({
   admin = false,
   onOpenChange,
   open: controlledOpen,
+  translate = identityTranslation,
 }: {
   admin?: boolean;
   onOpenChange?: (open: boolean) => void;
   open?: boolean;
+  translate?: (message: string, values?: Readonly<Record<string, string | number>>) => string;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
@@ -59,7 +61,9 @@ export function NotificationCenter({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={unreadCount > 0 ? `Notifications, ${unreadLabel} unread` : 'Notifications'}
+          aria-label={unreadCount > 0
+            ? translate('Notifications, {count} unread', { count: unreadLabel })
+            : translate('Notifications')}
           className={cn(
             'relative grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
             admin
@@ -84,12 +88,12 @@ export function NotificationCenter({
       <PopoverContent
         data-notification-popover
         role="dialog"
-        aria-label="Notifications"
+        aria-label={translate('Notifications')}
         className="w-[calc(100vw-1rem)] max-w-[23rem] overflow-hidden p-0"
         collisionPadding={8}
       >
         <div className="flex min-h-12 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5">
-          <h2 className="text-sm font-semibold text-slate-950">Notifications</h2>
+          <h2 className="text-sm font-semibold text-slate-950">{translate('Notifications')}</h2>
           {notifications.data?.unread_through_id && (
             <button
               type="button"
@@ -99,7 +103,7 @@ export function NotificationCenter({
                 through_id: notifications.data!.unread_through_id!,
               })}
             >
-              {markAllRead.isPending ? 'Updating…' : 'Mark all read'}
+              {translate(markAllRead.isPending ? 'Updating…' : 'Mark all read')}
             </button>
           )}
         </div>
@@ -111,6 +115,7 @@ export function NotificationCenter({
             items={notifications.data?.items ?? []}
             mutationError={updateState.error ?? markAllRead.error}
             pendingId={updateState.isPending ? updateState.variables?.notificationId : undefined}
+            translate={translate}
             onActivate={activate}
             onRetry={() => notifications.refetch()}
           />
@@ -121,10 +126,14 @@ export function NotificationCenter({
             className="flex min-h-9 items-center justify-center rounded-md text-xs font-semibold text-teal-700 hover:bg-white hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
             onClick={() => setOpen(false)}
           >
-            View all notifications
+            {translate('View all notifications')}
           </Link>
         </div>
       </PopoverContent>
     </Popover>
   );
+}
+
+function identityTranslation(message: string): string {
+  return message;
 }

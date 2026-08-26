@@ -7,18 +7,23 @@ export type SiteAdminDestination =
   | 'dashboard'
   | 'posts'
   | 'pages'
+  | 'comments'
   | 'forms'
   | 'media'
   | 'users'
   | 'customiser'
-  | 'packages'
+  | 'plugins'
+  | 'themes'
+  | 'languages'
   | 'roles'
   | 'settings';
 
 export type NetworkAdminDestination =
   | 'dashboard'
   | 'sites'
-  | 'packages'
+  | 'plugins'
+  | 'themes'
+  | 'languages'
   | 'users'
   | 'member-types'
   | 'profile-fields'
@@ -35,13 +40,15 @@ export type PlatformAdminDestination =
   | 'member-types'
   | 'profile-fields'
   | 'network-subscriptions'
-  | 'packages'
+  | 'plugins'
+  | 'themes'
+  | 'languages'
   | 'roles'
   | 'database'
   | 'settings';
 
 export type AdminDestination = SiteAdminDestination | NetworkAdminDestination | PlatformAdminDestination | (string & {});
-export type AdminFeaturePackage = 'profile' | 'memberships';
+export type AdminFeaturePlugin = 'profile' | 'memberships';
 
 export type AdminNavigationItem = {
   destination: AdminDestination;
@@ -52,13 +59,16 @@ export type AdminNavigationItem = {
     | 'dashboard'
     | 'posts'
     | 'pages'
+    | 'comments'
     | 'forms'
     | 'media'
     | 'users'
     | 'member-types'
     | 'memberships'
     | 'customiser'
-    | 'packages'
+    | 'plugins'
+    | 'themes'
+    | 'languages'
     | 'settings'
     | 'networks'
     | 'sites'
@@ -93,18 +103,18 @@ export function createNetworkAdminNavigation(
   membershipsEnabled = false,
 ): AdminNavigationItem[] {
   return networkAdminCoreNavigation.filter((item) => (
-    (profileEnabled || adminDestinationPackage(item.destination) !== 'profile')
-    && (membershipsEnabled || adminDestinationPackage(item.destination) !== 'memberships')
+    (profileEnabled || adminDestinationPlugin(item.destination) !== 'profile')
+    && (membershipsEnabled || adminDestinationPlugin(item.destination) !== 'memberships')
   ));
 }
 
 export function createPlatformAdminNavigation(profileEnabled = false): AdminNavigationItem[] {
   return platformAdminCoreNavigation.filter((item) => (
-    profileEnabled || adminDestinationPackage(item.destination) !== 'profile'
+    profileEnabled || adminDestinationPlugin(item.destination) !== 'profile'
   ));
 }
 
-export function adminDestinationPackage(destination: AdminDestination): AdminFeaturePackage | undefined {
+export function adminDestinationPlugin(destination: AdminDestination): AdminFeaturePlugin | undefined {
   if (destination === 'member-types' || destination === 'profile-fields') return 'profile';
   if (destination === 'membership-plans' || destination === 'memberships') return 'memberships';
   return undefined;
@@ -185,17 +195,22 @@ const siteAdminCoreNavigation: AdminNavigationItem[] = [
     section: 'Content',
   },
   { destination: 'media', label: 'Media', href: '/admin/media', icon: 'media', section: 'Content' },
+  { destination: 'comments', label: 'Comments', href: '/admin/comments', icon: 'comments', section: 'Content' },
   { destination: 'users', label: 'Users', href: '/admin/users', icon: 'users', section: 'People' },
   { destination: 'roles', label: 'Roles', href: '/admin/roles', icon: 'roles', section: 'People' },
-  { destination: 'customiser', label: 'Customiser', href: '/admin/customiser', icon: 'customiser', section: 'Site setup' },
-  { destination: 'packages', label: 'Packages', href: '/admin/packages', icon: 'packages', section: 'Site setup' },
+  { destination: 'plugins', label: 'Plugins', href: '/admin/plugins', icon: 'plugins', section: 'Extend' },
+  { destination: 'themes', label: 'Themes', href: '/admin/themes', icon: 'themes', section: 'Extend' },
+  { destination: 'languages', label: 'Languages', href: '/admin/languages', icon: 'languages', section: 'Extend' },
   {
     destination: 'settings',
     label: 'Settings',
     href: '/admin/settings',
     icon: 'settings',
     section: 'Site setup',
-    submenu: [{ label: 'Permalinks', href: '/admin/settings/permalinks' }],
+    submenu: [
+      { label: 'Language', href: '/admin/settings/language' },
+      { label: 'Permalinks', href: '/admin/settings/permalinks' },
+    ],
   },
 ];
 
@@ -204,7 +219,9 @@ export const siteAdminNavigation: AdminNavigationItem[] = createSiteAdminNavigat
 const networkAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'dashboard', label: 'Dashboard', href: '/admin/network', icon: 'dashboard' },
   { destination: 'sites', label: 'Sites', href: '/admin/network/sites', icon: 'sites', section: 'Network' },
-  { destination: 'packages', label: 'Packages', href: '/admin/network/packages', icon: 'packages', section: 'Network' },
+  { destination: 'plugins', label: 'Plugins', href: '/admin/network/plugins', icon: 'plugins', section: 'Extend' },
+  { destination: 'themes', label: 'Themes', href: '/admin/network/themes', icon: 'themes', section: 'Extend' },
+  { destination: 'languages', label: 'Languages', href: '/admin/network/languages', icon: 'languages', section: 'Extend' },
   {
     destination: 'users',
     label: 'Users',
@@ -240,7 +257,9 @@ const platformAdminCoreNavigation: AdminNavigationItem[] = [
     submenu: [{ label: 'Add Network', href: '/admin/platform/networks?action=add' }],
   },
   { destination: 'sites', label: 'Sites', href: '/admin/platform/sites', icon: 'sites', section: 'Platform' },
-  { destination: 'packages', label: 'Packages', href: '/admin/platform/packages', icon: 'packages', section: 'Platform' },
+  { destination: 'plugins', label: 'Plugins', href: '/admin/platform/plugins', icon: 'plugins', section: 'Extend' },
+  { destination: 'themes', label: 'Themes', href: '/admin/platform/themes', icon: 'themes', section: 'Extend' },
+  { destination: 'languages', label: 'Languages', href: '/admin/platform/languages', icon: 'languages', section: 'Extend' },
   {
     destination: 'users',
     label: 'Users',
@@ -251,7 +270,7 @@ const platformAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'roles', label: 'Roles', href: '/admin/platform/roles', icon: 'roles', section: 'People' },
   { destination: 'member-types', label: 'Types', href: '/admin/platform/member-types', icon: 'member-types', section: 'Profiles' },
   { destination: 'profile-fields', label: 'Fields', href: '/admin/platform/profile-fields', icon: 'users', section: 'Profiles' },
-  { destination: 'network-subscriptions', label: 'Network subscriptions', href: '/admin/platform/network-subscriptions', icon: 'memberships', section: 'Operations' },
+  { destination: 'network-subscriptions', label: 'Subscription', href: '/admin/platform/network-subscriptions', icon: 'memberships', section: 'Operations' },
   { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Operations' },
   {
     destination: 'settings',
@@ -294,12 +313,15 @@ function withExtensionMenus(
     dashboard: 0,
     posts: 10,
     pages: 20,
+    comments: 45,
     forms: 30,
     media: 40,
     users: 50,
     roles: 55,
     customiser: 60,
-    packages: 70,
+    plugins: 70,
+    themes: 71,
+    languages: 72,
     settings: 80,
   };
   const withSubmenus = [...navigation, ...extensions].map((item): AdminNavigationItem => {
@@ -379,12 +401,15 @@ function menuPosition(item: AdminNavigationItem, postTypes: readonly PostTypeDef
     dashboard: 0,
     posts: 10,
     pages: 20,
+    comments: 45,
     forms: 30,
     media: 40,
     users: 50,
     roles: 55,
     customiser: 60,
-    packages: 70,
+    plugins: 70,
+    themes: 71,
+    languages: 72,
     settings: 80,
   };
   return definition?.menu_position ?? (defaults[item.destination] ?? 100);

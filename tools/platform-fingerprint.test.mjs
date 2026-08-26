@@ -11,12 +11,12 @@ test('production fingerprint ignores Next build output but changes for source', 
   try {
     for (const directory of [
       'api',
-      'packages/marketplace-client',
-      'packages/field',
-      'packages/notification-contracts',
-      'packages/theme-alumnicommons',
-      'packages/api-client',
-      'packages/ui',
+      'marketplace/client',
+      'core/field',
+      'core/notification-contracts',
+      'themes/community',
+      'core/api-client',
+      'core/ui',
       'web/src',
       'web/scripts',
     ]) mkdirSync(path.join(root, directory), { recursive: true });

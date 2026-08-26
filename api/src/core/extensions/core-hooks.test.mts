@@ -48,7 +48,7 @@ test('rejects a callback outside the owning namespace', () => {
 test('rejects an undeclared Core hook even when its namespace is valid', () => {
   assert.throws(() => createCoreHooks([
     (registry) => registry.addFilter('core.unknown.event' as never, async () => undefined as never),
-  ]), /not declared by this package/u);
+  ]), /not declared by this Plugin/u);
 });
 
 test('exposes the same frozen Core scope through WordPress-shaped function names', async () => {

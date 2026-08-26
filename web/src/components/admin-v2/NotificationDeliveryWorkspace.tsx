@@ -292,7 +292,7 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
           startConnection.reset();
           disconnectConnection.reset();
         }}
-        packagesHref={siteHref(area === 'platform' ? '/admin/platform/packages' : '/admin/network/packages')}
+        pluginsHref={siteHref(area === 'platform' ? '/admin/platform/plugins' : '/admin/network/plugins')}
       />
     </main>
   );

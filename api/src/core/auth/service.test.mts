@@ -92,7 +92,7 @@ test('does not open an OTP transaction when notification preparation fails', asy
   }, undefined, () => ({
     available: async () => true,
     sendNotification: async () => { throw new Error('not used'); },
-    prepareQueuedNotification: async () => { throw new Error('package hook failed'); },
+    prepareQueuedNotification: async () => { throw new Error('Plugin hook failed'); },
     reservePreparedQueuedInTransaction: async () => { throw new Error('not used'); },
     processOutboxBatch: async () => ({ processed: 0, sent: 0, terminalFailures: 0, retryableFailures: 0 }),
   }), async (_context, operation) => {

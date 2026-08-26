@@ -5,9 +5,11 @@ import { Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from '@alumni
 import { useMemo, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { contentSlug } from './contentModel';
+import { useAdminTranslations } from './adminLocalization';
 
-export function PostCategoriesPanel({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
-  const terms = useAdminTerms({ taxonomy: 'category', limit: 100, offset: 0 });
+export function PostCategoriesPanel({ locale, value, onChange }: { locale: string; value: string[]; onChange: (value: string[]) => void }) {
+  const __ = useAdminTranslations();
+  const terms = useAdminTerms({ taxonomy: 'category', locale, limit: 100, offset: 0 }, { enabled: Boolean(locale) });
   const create = useCreateAdminTerm();
   const [tab, setTab] = useState<'all' | 'used'>('all');
   const [adding, setAdding] = useState(false);
@@ -25,6 +27,7 @@ export function PostCategoriesPanel({ value, onChange }: { value: string[]; onCh
     try {
       const created = await create.mutateAsync({
         taxonomy: 'category',
+        locale,
         parent_term_id: parentTermID || null,
         name: trimmedName,
         slug,
@@ -43,43 +46,44 @@ export function PostCategoriesPanel({ value, onChange }: { value: string[]; onCh
   return (
     <div className="p-3">
       <Tabs value={tab} onValueChange={(next) => setTab(next as 'all' | 'used')}>
-        <TabsList aria-label="Category choices" className="text-xs" >
-          <TabsTrigger value="all">All Categories</TabsTrigger>
-          <TabsTrigger value="used">Most Used</TabsTrigger>
+        <TabsList aria-label={__('Category choices')} className="text-xs" >
+          <TabsTrigger value="all">{__('All Categories')}</TabsTrigger>
+          <TabsTrigger value="used">{__('Most Used')}</TabsTrigger>
         </TabsList>
         <TabsContent value={tab} className="max-h-44 overflow-y-auto border border-t-0 border-[var(--border)] bg-white p-2">
-        {terms.isLoading && <p className="py-2 text-xs text-[var(--text-secondary)]">Loading categories…</p>}
+        {terms.isLoading && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('Loading categories…')}</p>}
         {visible.map(({ term, depth }) => (
           <label key={term.id} className="flex min-h-7 items-center gap-2 text-[13px]" style={{ paddingLeft: `${depth * 14}px` }}>
             <input type="checkbox" checked={value.includes(term.id)} onChange={(event) => onChange(event.target.checked ? [...new Set([...value, term.id])] : value.filter((id) => id !== term.id))} />
             <span>{term.name}</span>
           </label>
         ))}
-        {!terms.isLoading && visible.length === 0 && <p className="py-2 text-xs text-[var(--text-secondary)]">No categories yet.</p>}
+        {!terms.isLoading && visible.length === 0 && <p className="py-2 text-xs text-[var(--text-secondary)]">{__('No categories yet.')}</p>}
         </TabsContent>
       </Tabs>
-      <button type="button" className="mt-2 text-xs text-[var(--teal-700)] underline" onClick={() => setAdding((current) => !current)}>+ Add Category</button>
+      <button type="button" className="mt-2 text-xs text-[var(--teal-700)] underline" onClick={() => setAdding((current) => !current)}>+ {__('Add Category')}</button>
       {adding && (
         <div className="mt-2 space-y-2 border-l-2 border-[var(--teal-600)] pl-2">
-          <label className="sr-only" htmlFor="new-post-category">New category name</label>
+          <label className="sr-only" htmlFor="new-post-category">{__('New category name')}</label>
           <Input id="new-post-category" className="h-9 rounded-none text-xs" maxLength={160} value={name} onChange={(event) => setName(event.target.value)} />
-          <label className="sr-only" htmlFor="new-post-category-parent">Parent category</label>
+          <label className="sr-only" htmlFor="new-post-category-parent">{__('Parent category')}</label>
           <select id="new-post-category-parent" className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 text-xs" value={parentTermID} onChange={(event) => setParentTermID(event.target.value)}>
-            <option value="">Parent Category</option>
+            <option value="">{__('Parent Category')}</option>
             {ordered.map(({ term, depth }) => <option key={term.id} value={term.id}>{'— '.repeat(depth)}{term.name}</option>)}
           </select>
-          <Button type="button" size="sm" variant="outline" className="h-9 rounded-none" disabled={!name.trim() || create.isPending} onClick={addCategory}>Add New Category</Button>
+          <Button type="button" size="sm" variant="outline" className="h-9 rounded-none" disabled={!name.trim() || create.isPending} onClick={addCategory}>{__('Add New Category')}</Button>
         </div>
       )}
-      {terms.error && <p className="mt-2 text-xs text-red-700" role="alert">Categories could not be loaded.</p>}
-      {create.error && <p className="mt-2 text-xs text-red-700" role="alert">{termMutationError(create.error)}</p>}
-      <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/categories">Manage Categories</Link>
+      {terms.error && <p className="mt-2 text-xs text-red-700" role="alert">{__('Categories could not be loaded.')}</p>}
+      {create.error && <p className="mt-2 text-xs text-red-700" role="alert">{__(termMutationError(create.error))}</p>}
+      <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/categories">{__('Manage Categories')}</Link>
     </div>
   );
 }
 
-export function PostTagsPanel({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
-  const terms = useAdminTerms({ taxonomy: 'tag', limit: 100, offset: 0 });
+export function PostTagsPanel({ locale, value, onChange }: { locale: string; value: string[]; onChange: (value: string[]) => void }) {
+  const __ = useAdminTranslations();
+  const terms = useAdminTerms({ taxonomy: 'tag', locale, limit: 100, offset: 0 }, { enabled: Boolean(locale) });
   const create = useCreateAdminTerm();
   const [input, setInput] = useState('');
   const [showPopular, setShowPopular] = useState(false);
@@ -100,7 +104,7 @@ export function PostTagsPanel({ value, onChange }: { value: string[]; onChange: 
         }
         const slug = contentSlug(name);
         if (!slug) continue;
-        const created = await create.mutateAsync({ taxonomy: 'tag', parent_term_id: null, name, slug, description: '', sort_order: 0 });
+        const created = await create.mutateAsync({ taxonomy: 'tag', locale, parent_term_id: null, name, slug, description: '', sort_order: 0 });
         nextIDs.push(created.id);
       }
       onChange([...new Set(nextIDs)]);
@@ -114,26 +118,26 @@ export function PostTagsPanel({ value, onChange }: { value: string[]; onChange: 
   return (
     <div className="p-3">
       <div className="flex items-center gap-2">
-        <label className="sr-only" htmlFor="post-tags">Tags</label>
+        <label className="sr-only" htmlFor="post-tags">{__('Tags')}</label>
         <Input id="post-tags" className="h-10 min-w-0 flex-1 rounded-none" value={input} maxLength={500} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addTags(); } }} />
-        <Button type="button" size="sm" variant="outline" className="h-10 rounded-none" disabled={!input.trim() || create.isPending} onClick={addTags}>Add</Button>
+        <Button type="button" size="sm" variant="outline" className="h-10 rounded-none" disabled={!input.trim() || create.isPending} onClick={addTags}>{__('Add')}</Button>
       </div>
-      <p className="mt-2 text-xs text-[var(--text-secondary)]">Separate tags with commas.</p>
+      <p className="mt-2 text-xs text-[var(--text-secondary)]">{__('Separate tags with commas.')}</p>
       {selected.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1" aria-label="Selected tags">
-          {selected.map((term) => <button key={term.id} type="button" className="border border-[var(--border)] bg-slate-50 px-2 py-1 text-xs hover:border-red-400" aria-label={`Remove ${term.name}`} onClick={() => onChange(value.filter((id) => id !== term.id))}>{term.name} ×</button>)}
+        <div className="mt-3 flex flex-wrap gap-1" aria-label={__('Selected tags')}>
+          {selected.map((term) => <button key={term.id} type="button" className="border border-[var(--border)] bg-slate-50 px-2 py-1 text-xs hover:border-red-400" aria-label={`${__('Remove')} ${term.name}`} onClick={() => onChange(value.filter((id) => id !== term.id))}>{term.name} ×</button>)}
         </div>
       )}
-      <button type="button" className="mt-3 text-xs text-[var(--teal-700)] underline" onClick={() => setShowPopular((current) => !current)}>Choose from the most used tags</button>
+      <button type="button" className="mt-3 text-xs text-[var(--teal-700)] underline" onClick={() => setShowPopular((current) => !current)}>{__('Choose from the most used tags')}</button>
       {showPopular && (
         <div className="mt-2 flex flex-wrap gap-1">
           {popular.map((term) => <button key={term.id} type="button" className="px-1 py-0.5 text-xs text-[var(--teal-700)] underline disabled:text-[var(--text-secondary)]" disabled={value.includes(term.id)} onClick={() => onChange([...new Set([...value, term.id])])}>{term.name}</button>)}
-          {popular.length === 0 && <span className="text-xs text-[var(--text-secondary)]">No tags yet.</span>}
+          {popular.length === 0 && <span className="text-xs text-[var(--text-secondary)]">{__('No tags yet.')}</span>}
         </div>
       )}
-      {terms.error && <p className="mt-2 text-xs text-red-700" role="alert">Tags could not be loaded.</p>}
-      {create.error && <p className="mt-2 text-xs text-red-700" role="alert">{termMutationError(create.error)}</p>}
-      <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/tags">Manage Tags</Link>
+      {terms.error && <p className="mt-2 text-xs text-red-700" role="alert">{__('Tags could not be loaded.')}</p>}
+      {create.error && <p className="mt-2 text-xs text-red-700" role="alert">{__(termMutationError(create.error))}</p>}
+      <Link className="mt-3 block text-xs text-[var(--teal-700)] underline" href="/admin/posts/tags">{__('Manage Tags')}</Link>
     </div>
   );
 }

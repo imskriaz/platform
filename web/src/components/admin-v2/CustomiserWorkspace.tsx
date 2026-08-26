@@ -24,12 +24,14 @@ import { text } from '@/lib/text';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 
 /**
  * A focused, WordPress-style live customisation surface. Only identity values
  * backed by the canonical Site settings contract are editable here.
  */
 export function CustomiserWorkspace() {
+  const __ = useAdminTranslations();
   const environment = useAdminEnvironment();
   const settings = useSiteSettings();
   const updateSettings = useUpdateSiteSettings();
@@ -53,16 +55,16 @@ export function CustomiserWorkspace() {
   );
   const dirty = Boolean(draft && savedInput && JSON.stringify(draft) !== JSON.stringify(savedInput));
 
-  useUnsavedChanges(dirty && !updateSettings.isPending, 'Discard unpublished Site identity changes?');
+  useUnsavedChanges(dirty && !updateSettings.isPending, __('Discard unpublished Site identity changes?'));
 
   if (settings.isLoading || environment.isLoading) {
-    return <CustomiserState><LoadingState message="Loading Customiser…" /></CustomiserState>;
+    return <CustomiserState><LoadingState message={__('Loading Customiser…')} /></CustomiserState>;
   }
   if (settings.error || environment.error || !settings.data || !environment.data || !draft) {
     return (
       <CustomiserState>
         <ErrorState
-          title="Customiser unavailable"
+          title={__('Customiser unavailable')}
           onRetry={() => Promise.all([settings.refetch(), environment.refetch()])}
         />
       </CustomiserState>
@@ -97,12 +99,12 @@ export function CustomiserWorkspace() {
           <Link
             href="/admin"
             className="grid h-[45px] w-12 shrink-0 place-items-center border-r border-[var(--border)] text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]"
-            aria-label="Close Customiser"
+            aria-label={__('Close Customiser')}
           >
             <X size={18} aria-hidden="true" />
           </Link>
           <div className="min-w-0 flex-1 px-3">
-            <span className="block text-[11px] leading-4 text-[var(--text-secondary)]">You are customising</span>
+            <span className="block text-[11px] leading-4 text-[var(--text-secondary)]">{__('You are customising')}</span>
             <h1 className="block truncate text-sm font-semibold text-[var(--text-primary)]">{siteName}</h1>
           </div>
           <Button
@@ -111,17 +113,17 @@ export function CustomiserWorkspace() {
             className="mr-3 rounded-none"
             disabled={!dirty || updateSettings.isPending}
           >
-            {updateSettings.isPending ? 'Publishing…' : dirty ? 'Publish' : 'Published'}
+            {__(updateSettings.isPending ? 'Publishing…' : dirty ? 'Publish' : 'Published')}
           </Button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           <Accordion className="border border-[var(--border-strong)]">
             <AccordionItem open>
-              <AccordionTrigger>Site Identity</AccordionTrigger>
+              <AccordionTrigger>{__('Site Identity')}</AccordionTrigger>
               <AccordionContent className="space-y-4">
               <AdminFormControl
-                field={siteSettingsFields.site_title}
+                field={localizeAdminField(siteSettingsFields.site_title, __)}
                 value={draft.site_title}
                 onChange={(siteTitle) => {
                   setDraft({ ...draft, site_title: text(siteTitle) });
@@ -130,7 +132,7 @@ export function CustomiserWorkspace() {
               />
 
               <AdminFormControl
-                field={siteSettingsFields.tagline}
+                field={localizeAdminField(siteSettingsFields.tagline, __)}
                 value={draft.tagline}
                 onChange={(tagline) => {
                   setDraft({ ...draft, tagline: text(tagline) });
@@ -139,7 +141,7 @@ export function CustomiserWorkspace() {
               />
 
               <section aria-labelledby="customiser-site-icon">
-                <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">Site Icon</h2>
+                <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">{__('Site Icon')}</h2>
                 <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-slate-50 p-3">
                   {draftIconURL ? (
                     // The backend validates that the icon is a current-Site image asset.
@@ -151,14 +153,14 @@ export function CustomiserWorkspace() {
                     </span>
                   )}
                   <div className="min-w-0 text-xs leading-5 text-[var(--text-secondary)]">
-                    <p>{draftIconURL ? 'Site icon selected' : 'No Site icon selected'}</p>
+                    <p>{__(draftIconURL ? 'Site icon selected' : 'No Site icon selected')}</p>
                     <button
                       ref={iconButtonRef}
                       type="button"
                       className="min-h-9 text-[var(--teal-700)] hover:underline"
                       onClick={() => setIconPickerOpen(true)}
                     >
-                      {draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon'}
+                      {__(draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon')}
                     </button>
                   </div>
                 </div>
@@ -166,9 +168,9 @@ export function CustomiserWorkspace() {
 
               {updateSettings.error && (
                 <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">
-                  {permissionDenied
+                  {__(permissionDenied
                     ? 'Your Site administration access changed before these settings could be saved.'
-                    : 'The Site identity could not be saved. Check the values and try again.'}
+                    : 'The Site identity could not be saved. Check the values and try again.')}
                 </p>
               )}
 
@@ -183,7 +185,7 @@ export function CustomiserWorkspace() {
                   }}
                 >
                   <RotateCcw size={15} aria-hidden="true" />
-                  Discard changes
+                  {__('Discard changes')}
                 </button>
               )}
               </AccordionContent>
@@ -193,25 +195,25 @@ export function CustomiserWorkspace() {
 
         <footer
           className="flex h-[45px] items-center justify-center gap-1 border-t border-[var(--border-strong)] bg-white px-3"
-          aria-label="Preview size"
+          aria-label={__('Preview size')}
         >
           <PreviewModeButton
             active={previewMode === 'desktop'}
-            label="Desktop preview"
+            label={__('Desktop preview')}
             onClick={() => setPreviewMode('desktop')}
           >
             <Monitor size={17} aria-hidden="true" />
           </PreviewModeButton>
           <PreviewModeButton
             active={previewMode === 'tablet'}
-            label="Tablet preview"
+            label={__('Tablet preview')}
             onClick={() => setPreviewMode('tablet')}
           >
             <Tablet size={17} aria-hidden="true" />
           </PreviewModeButton>
           <PreviewModeButton
             active={previewMode === 'mobile'}
-            label="Mobile preview"
+            label={__('Mobile preview')}
             onClick={() => setPreviewMode('mobile')}
           >
             <Smartphone size={17} aria-hidden="true" />
@@ -223,9 +225,9 @@ export function CustomiserWorkspace() {
         open={iconPickerOpen}
         selectedID={draft.icon_asset_id}
         triggerRef={iconButtonRef}
-        title="Choose a Site Icon"
-        description="Upload a new image or choose one from this Site's Media Library."
-        selectLabel="Use as Site Icon"
+        title={__('Choose a Site Icon')}
+        description={__("Upload a new image or choose one from this Site's Media Library.")}
+        selectLabel={__('Use as Site Icon')}
         crop={{ aspectRatio: 1, outputWidth: 512, outputHeight: 512 }}
         onClose={() => setIconPickerOpen(false)}
         onSelect={(asset) => {
@@ -238,7 +240,7 @@ export function CustomiserWorkspace() {
 
       <section
         className="relative hidden min-h-screen justify-center overflow-hidden bg-slate-200 lg:flex"
-        aria-label="Site preview"
+        aria-label={__('Site preview')}
       >
         <div
           className={cn(
@@ -249,7 +251,7 @@ export function CustomiserWorkspace() {
         >
           <iframe
             key={savedPreviewKey}
-            title={`${settings.data.site_title} preview`}
+            title={__('{site} preview', { site: settings.data.site_title })}
             src={environment.data.site_url}
             className="size-full border-0 bg-white"
           />
@@ -260,7 +262,7 @@ export function CustomiserWorkspace() {
           rel="noreferrer"
           className="absolute right-4 top-4 inline-flex min-h-9 items-center gap-1.5 border border-[var(--border-strong)] bg-white px-3 text-xs font-medium text-[var(--text-primary)] shadow-sm hover:text-[var(--teal-700)]"
         >
-          Open Site <ExternalLink size={14} aria-hidden="true" />
+          {__('Open Site')} <ExternalLink size={14} aria-hidden="true" />
         </a>
       </section>
     </main>
@@ -303,6 +305,7 @@ function toUpdateInput(settings: SiteSettings): UpdateSiteSettingsInput {
     phone: settings.phone,
     status: settings.status,
     primary_locale: settings.primary_locale,
+    language_paths: settings.language_paths,
     timezone: settings.timezone,
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,

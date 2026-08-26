@@ -18,19 +18,20 @@ import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { AssetPickerDialog } from './AssetPickerDialog';
-import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { timeZoneOptions } from './SiteRegionalSelects';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 
 type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
 
 export function SiteSettingsWorkspace() {
+  const __ = useAdminTranslations();
   const settings = useSiteSettings({ retry: false });
   const update = useUpdateSiteSettings();
   const [draft, setDraft] = useState<DraftSettings>();
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const iconButtonRef = useRef<HTMLButtonElement>(null);
-  const languages = usePrimaryLanguageOptions(draft?.primary_locale ?? 'en');
 
   useEffect(() => {
     if (settings.data && !draft) {
@@ -42,16 +43,16 @@ export function SiteSettingsWorkspace() {
     draft && settings.data && comparable(draft) !== comparable(settings.data),
   );
 
-  useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved Site settings?');
+  useUnsavedChanges(dirty && !update.isPending, __('Discard your unsaved Site settings?'));
 
   if (settings.isLoading || !draft) {
     return (
       <SettingsMain>
         {settings.error ? (
-          <ErrorState title="General Settings unavailable" onRetry={() => settings.refetch()} />
+          <ErrorState title={__('General Settings unavailable')} onRetry={() => settings.refetch()} />
         ) : (
           <p className="py-6 text-sm text-[var(--text-secondary)]" aria-live="polite">
-            Loading General Settings…
+            {__('Loading General Settings…')}
           </p>
         )}
       </SettingsMain>
@@ -62,12 +63,12 @@ export function SiteSettingsWorkspace() {
     <SettingsMain>
       {update.isSuccess && !dirty && (
         <p className="mb-4 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900" role="status">
-          Settings saved.
+          {__('Settings saved.')}
         </p>
       )}
       {update.error && (
         <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900" role="alert">
-          {siteSettingsError(update.error)}
+          {__(siteSettingsError(update.error))}
         </p>
       )}
       <form
@@ -83,6 +84,7 @@ export function SiteSettingsWorkspace() {
             phone: draft.phone.trim(),
             status: draft.status,
             primary_locale: draft.primary_locale,
+            language_paths: draft.language_paths.filter((path) => path.locale !== draft.primary_locale),
             timezone: draft.timezone,
             date_format: draft.date_format.trim(),
             icon_asset_id: draft.icon_asset_id,
@@ -92,82 +94,75 @@ export function SiteSettingsWorkspace() {
         }}
       >
         <AdminFormControl
-          field={siteSettingsFields.site_title}
+          field={localizeAdminField(siteSettingsFields.site_title, __)}
           value={draft.site_title}
           onChange={(siteTitle) => changeDraft(setDraft, draft, { site_title: text(siteTitle) }, update.reset)}
         />
         <AdminFormControl
-          field={siteSettingsFields.tagline}
+          field={localizeAdminField(siteSettingsFields.tagline, __)}
           value={draft.tagline}
           onChange={(tagline) => changeDraft(setDraft, draft, { tagline: text(tagline) }, update.reset)}
         />
 
         <div className="col-span-12 grid gap-1.5">
-          <span className="text-[13px] font-medium text-[var(--text-primary)]">Site Icon</span>
+          <span className="text-[13px] font-medium text-[var(--text-primary)]">{__('Site Icon')}</span>
           <div className="flex items-center gap-3">
             <span className="grid size-16 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-white sm:size-20">
               {draft.icon_url ? (
-                <Image unoptimized src={draft.icon_url} alt="Current Site icon" width={80} height={80} className="size-full object-cover" />
+                <Image unoptimized src={draft.icon_url} alt={__('Current Site icon')} width={80} height={80} className="size-full object-cover" />
               ) : (
                 <ImageIcon aria-hidden="true" className="size-7 text-slate-400" />
               )}
             </span>
             <div className="flex flex-wrap gap-2">
               <Button ref={iconButtonRef} type="button" variant="outline" size="sm" className="h-10 rounded-[2px]" onClick={() => setIconPickerOpen(true)}>
-                {draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon'}
+                {__(draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon')}
               </Button>
               {draft.icon_asset_id && (
                 <Button type="button" variant="outline" size="sm" className="h-10 rounded-[2px] text-red-700" onClick={() => changeDraft(setDraft, draft, { icon_asset_id: null, icon_url: null }, update.reset)}>
-                  Remove Site Icon
+                  {__('Remove Site Icon')}
                 </Button>
               )}
             </div>
           </div>
-          <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--text-secondary)]">The Site Icon becomes this Site&apos;s favicon. A Network&apos;s icon is derived from its root Site Icon. Choose a square image from this Site&apos;s Media Library.</p>
+          <p className="mt-1 max-w-3xl text-xs leading-5 text-[var(--text-secondary)]">{__("The Site Icon becomes this Site's favicon. A Network's icon is derived from its root Site Icon. Choose a square image from this Site's Media Library.")}</p>
         </div>
 
         <AdminFormControl
-          field={siteSettingsFields.administration_email}
+          field={localizeAdminField(siteSettingsFields.administration_email, __)}
           value={draft.administration_email}
           onChange={(administrationEmail) => changeDraft(setDraft, draft, { administration_email: text(administrationEmail) }, update.reset)}
         />
         <AdminFormControl
-          field={siteSettingsFields.phone}
+          field={localizeAdminField(siteSettingsFields.phone, __)}
           value={draft.phone}
           onChange={(phone) => changeDraft(setDraft, draft, { phone: text(phone) }, update.reset)}
         />
         <AdminFormControl
-          field={siteSettingsFields.status}
-          options={[{ label: 'Public', value: 'public' }, { label: 'Private', value: 'private' }]}
+          field={localizeAdminField(siteSettingsFields.status, __)}
+          options={[{ label: __('Public'), value: 'public' }, { label: __('Private'), value: 'private' }]}
           value={draft.status}
           onChange={(status) => changeDraft(setDraft, draft, { status: text(status) as DraftSettings['status'] }, update.reset)}
         />
         <AdminFormControl
-          disabled={languages.loading}
-          field={siteSettingsFields.primary_locale}
-          options={languages.options}
-          value={draft.primary_locale}
-          onChange={(primaryLocale) => changeDraft(setDraft, draft, { primary_locale: text(primaryLocale) }, update.reset)}
-        />
-        <AdminFormControl
-          field={siteSettingsFields.timezone}
+          field={localizeAdminField(siteSettingsFields.timezone, __)}
           options={timeZoneOptions(draft.timezone)}
           value={draft.timezone}
           onChange={(timezone) => changeDraft(setDraft, draft, { timezone: text(timezone) }, update.reset)}
         />
         <AdminFormControl
-          field={siteSettingsFields.date_format}
+          field={localizeAdminField(siteSettingsFields.date_format, __)}
           value={draft.date_format}
           onChange={(dateFormat) => changeDraft(setDraft, draft, { date_format: text(dateFormat) }, update.reset)}
         />
 
         <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
           <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || update.isPending}>
-            {update.isPending ? 'Saving…' : 'Save Changes'}
+            {__(update.isPending ? 'Saving…' : 'Save Changes')}
           </Button>
           {dirty && !update.isPending && (
             <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(settings.data); update.reset(); }}>
-              Discard changes
+              {__('Discard changes')}
             </button>
           )}
         </div>
@@ -177,9 +172,9 @@ export function SiteSettingsWorkspace() {
         open={iconPickerOpen}
         selectedID={draft.icon_asset_id}
         triggerRef={iconButtonRef}
-        title="Choose a Site Icon"
-        description="Upload a new image or choose one from this Site's Media Library."
-        selectLabel="Use as Site Icon"
+        title={__('Choose a Site Icon')}
+        description={__("Upload a new image or choose one from this Site's Media Library.")}
+        selectLabel={__('Use as Site Icon')}
         crop={{ aspectRatio: 1, outputWidth: 512, outputHeight: 512 }}
         onClose={() => setIconPickerOpen(false)}
         onSelect={(asset) => {
@@ -209,6 +204,7 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     phone: settings.phone,
     status: settings.status,
     primary_locale: settings.primary_locale,
+    language_paths: settings.language_paths,
     timezone: settings.timezone,
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,

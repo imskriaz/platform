@@ -306,8 +306,8 @@ function actionableNotificationExists(networkIdExpression: string): string {
             AND active_site.network_id = notification.network_id
             AND active_site.status IN ('public', 'private')
         )
-        OR (notification.driver_owner <> 'core' AND effective_network_package_status(
-          notification.network_id, notification.driver_owner, 'module'
+        OR (notification.driver_owner <> 'core' AND effective_network_plugin_status(
+          notification.network_id, notification.driver_owner
         ) IS DISTINCT FROM 'enabled')
         OR NOT EXISTS (
           SELECT 1 FROM channels AS active_channel
@@ -346,8 +346,8 @@ async function resolveChannel(client: PoolClient, networkId: string, type: Notif
       SELECT * FROM effective_channels
       WHERE status = 'enabled' AND (
         SPLIT_PART(driver_key, '.', 1) = 'core'
-        OR effective_network_package_status(
-          $1::BIGINT, SPLIT_PART(effective_channels.driver_key, '.', 1), 'module'
+        OR effective_network_plugin_status(
+          $1::BIGINT, SPLIT_PART(effective_channels.driver_key, '.', 1)
         ) = 'enabled'
       )
       ORDER BY priority, id LIMIT 1
@@ -422,8 +422,8 @@ function claimQuery(): string {
         )
         AND (
           notification.driver_owner = 'core'
-          OR effective_network_package_status(
-            notification.network_id, notification.driver_owner, 'module'
+          OR effective_network_plugin_status(
+            notification.network_id, notification.driver_owner
           ) = 'enabled'
         )
         AND (notification.expires_at IS NULL OR notification.expires_at > NOW())
@@ -483,8 +483,8 @@ async function terminalizeExpired(client: PoolClient, networkId: string, limit: 
               AND active_site.network_id = notifications.network_id
               AND active_site.status IN ('public', 'private')
           )
-          OR (driver_owner <> 'core' AND effective_network_package_status(
-            notifications.network_id, notifications.driver_owner, 'module'
+          OR (driver_owner <> 'core' AND effective_network_plugin_status(
+            notifications.network_id, notifications.driver_owner
           ) IS DISTINCT FROM 'enabled')
           OR NOT EXISTS (
             SELECT 1 FROM selected_channels AS current_channel
@@ -530,8 +530,8 @@ function effectiveChannelSelection(): string {
       FROM effective_channels AS effective
       WHERE effective.status = 'enabled'
         AND (SPLIT_PART(effective.driver_key, '.', 1) = 'core'
-          OR effective_network_package_status(
-            $1::BIGINT, SPLIT_PART(effective.driver_key, '.', 1), 'module'
+          OR effective_network_plugin_status(
+            $1::BIGINT, SPLIT_PART(effective.driver_key, '.', 1)
           ) = 'enabled')
       ORDER BY effective.channel_type, effective.priority, effective.id
     )`;

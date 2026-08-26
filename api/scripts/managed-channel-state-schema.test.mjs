@@ -49,7 +49,7 @@ test('delivery state writes resolve only the effective ancestor channel', () => 
   assert.match(migration, /channel_meta_managed_delivery_delete/u);
   assert.match(
     migration,
-    /effective_network_package_status\([\s\S]*SPLIT_PART\(channel\.driver_key, '\.', 1\)[\s\S]*'module'[\s\S]*= 'enabled'/u,
+    /effective_network_plugin_status\([\s\S]*SPLIT_PART\(channel\.driver_key, '\.', 1\)[\s\S]*= 'enabled'/u,
   );
 });
 

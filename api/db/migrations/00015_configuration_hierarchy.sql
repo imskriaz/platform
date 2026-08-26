@@ -1,8 +1,20 @@
 -- +migrate Up
--- Runtime configuration may read immutable package and channel definitions from
+-- Runtime configuration may read immutable Plugin and channel definitions from
 -- the current Network's ancestor chain. Existing write policies remain exact-scope.
 
-CREATE POLICY packages_ancestor_read ON packages FOR SELECT
+CREATE POLICY plugins_ancestor_read ON plugins FOR SELECT
+    USING (
+        network_id IS NOT NULL
+        AND app_network_ancestor_matches(network_id)
+    );
+
+CREATE POLICY themes_ancestor_read ON themes FOR SELECT
+    USING (
+        network_id IS NOT NULL
+        AND app_network_ancestor_matches(network_id)
+    );
+
+CREATE POLICY languages_ancestor_read ON languages FOR SELECT
     USING (
         network_id IS NOT NULL
         AND app_network_ancestor_matches(network_id)
@@ -37,12 +49,11 @@ CREATE POLICY channel_meta_network_ancestor_read ON channel_meta FOR SELECT
         )
     );
 
--- One authority for package-backed configuration. The nearest Network row
+-- One authority for Plugin-backed configuration. The nearest Network row
 -- wins; the Platform row is used only when the Network lineage has no row.
-CREATE FUNCTION effective_network_package_status(
+CREATE FUNCTION effective_network_plugin_status(
     target_network_id BIGINT,
-    target_package_key VARCHAR(100),
-    target_package_type VARCHAR(30)
+    target_plugin_key VARCHAR(100)
 )
 RETURNS VARCHAR(30)
 LANGUAGE SQL
@@ -54,15 +65,14 @@ AS $$
         SELECT network_id, depth
         FROM network_ancestor_chain(target_network_id)
     )
-    SELECT package.status
-    FROM packages AS package
-    LEFT JOIN ancestors AS ancestor ON ancestor.network_id = package.network_id
-    WHERE package.package_key = target_package_key
-      AND package.package_type = target_package_type
-      AND package.site_id IS NULL
+    SELECT plugin.status
+    FROM plugins AS plugin
+    LEFT JOIN ancestors AS ancestor ON ancestor.network_id = plugin.network_id
+    WHERE plugin.plugin_key = target_plugin_key
+      AND plugin.site_id IS NULL
       AND (
         ancestor.network_id IS NOT NULL
-        OR (package.network_id IS NULL AND (
+        OR (plugin.network_id IS NULL AND (
           (target_network_id IS NULL AND (app_is_platform_admin() OR app_is_notification_delivery()))
           OR EXISTS (SELECT 1 FROM ancestors)
         ))
@@ -71,8 +81,8 @@ AS $$
     LIMIT 1
 $$;
 
-REVOKE ALL ON FUNCTION effective_network_package_status(BIGINT, VARCHAR, VARCHAR) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION effective_network_package_status(BIGINT, VARCHAR, VARCHAR) TO app_runtime;
+REVOKE ALL ON FUNCTION effective_network_plugin_status(BIGINT, VARCHAR) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION effective_network_plugin_status(BIGINT, VARCHAR) TO app_runtime;
 
 -- Site presentation resolves before a tenant transaction exists, so this
 -- SECURITY DEFINER function walks the bounded Network lineage directly. For
@@ -93,59 +103,56 @@ AS $$
                ancestor.distance_from_candidate AS distance_from_target
         FROM network_ancestor_chain_raw(target_network_id) AS ancestor
     ), candidates AS (
-        SELECT package.id,
-               package.package_key,
-               package.status,
+        SELECT theme.id,
+               theme.theme_key,
+               theme.status,
                2 AS scope_priority,
                0 AS network_distance
-        FROM packages AS package
-        WHERE package.package_type = 'theme'
-          AND package.network_id = target_network_id
-          AND package.site_id = target_site_id
+        FROM themes AS theme
+        WHERE theme.network_id = target_network_id
+          AND theme.site_id = target_site_id
 
         UNION ALL
 
-        SELECT package.id,
-               package.package_key,
-               package.status,
+        SELECT theme.id,
+               theme.theme_key,
+               theme.status,
                1 AS scope_priority,
                lineage.distance_from_target AS network_distance
         FROM lineage
-        JOIN packages AS package
-          ON package.network_id = lineage.network_id
-         AND package.site_id IS NULL
-         AND package.package_type = 'theme'
+        JOIN themes AS theme
+          ON theme.network_id = lineage.network_id
+         AND theme.site_id IS NULL
 
         UNION ALL
 
-        SELECT package.id,
-               package.package_key,
-               package.status,
+        SELECT theme.id,
+               theme.theme_key,
+               theme.status,
                0 AS scope_priority,
                0 AS network_distance
-        FROM packages AS package
-        WHERE package.package_type = 'theme'
-          AND package.network_id IS NULL
-          AND package.site_id IS NULL
+        FROM themes AS theme
+        WHERE theme.network_id IS NULL
+          AND theme.site_id IS NULL
     ), effective AS (
-        SELECT DISTINCT ON (candidate.package_key)
+        SELECT DISTINCT ON (candidate.theme_key)
                candidate.id,
-               candidate.package_key,
+               candidate.theme_key,
                candidate.status,
                candidate.scope_priority,
                candidate.network_distance
         FROM candidates AS candidate
-        ORDER BY candidate.package_key,
+        ORDER BY candidate.theme_key,
                  candidate.scope_priority DESC,
                  candidate.network_distance,
                  candidate.id
     )
-    SELECT effective.package_key
+    SELECT effective.theme_key
     FROM effective
     WHERE effective.status = 'enabled'
     ORDER BY effective.scope_priority DESC,
              effective.network_distance,
-             effective.package_key
+             effective.theme_key
     LIMIT 1
 $$;
 

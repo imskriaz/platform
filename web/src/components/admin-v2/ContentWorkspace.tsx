@@ -5,12 +5,14 @@ import {
   type Post,
   type PostEditorOptions,
   useAdminEnvironment,
+  useActiveLanguages,
   useAdminPost,
   useAdminPostEditorOptions,
   useAdminPosts,
   useAdminPostTypes,
   useCreatePost,
   useDeleteAdminPost,
+  useSiteSettings,
   useUpdateAdminPost,
 } from '@alumnicommons/api-client';
 import {
@@ -24,7 +26,7 @@ import {
   ErrorState,
   Input,
 } from '@alumnicommons/ui';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Languages } from 'lucide-react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
@@ -66,6 +68,8 @@ import {
   type AdminContentType as ContentType,
 } from './contentModel';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { useAdminLanguageSelection } from './adminLanguageContext';
+import { useAdminTranslations } from './adminLocalization';
 
 const emptyDraft = {
   locale: '',
@@ -85,18 +89,25 @@ const emptyDraft = {
 };
 
 export function ContentListWorkspace({ contentType }: { contentType: ContentType }) {
+  const __ = useAdminTranslations();
   const router = useRouter();
-  const searchParameters = useSearchParams();
   const siteHref = useSiteHref();
+  const environment = useAdminEnvironment();
+  const activeLanguages = useActiveLanguages({ retry: false });
+  const siteSettings = useSiteSettings({ retry: false });
   const postTypes = useAdminPostTypes();
   const definition = findPostTypeDefinition(postTypes.data?.items, contentType);
   const features = contentListFeatures(definition);
   const { plural: label, singular } = contentTypeLabels(definition, contentType);
   const listPath = contentCollectionPath(contentType);
-  const requestedLanguage = searchParameters.get('language') ?? '';
+  const { language: selectedLanguage } = useAdminLanguageSelection({
+    languages: activeLanguages.data ?? [],
+    primaryLocale: siteSettings.data?.primary_locale ?? null,
+    siteID: environment.data?.site_id ?? null,
+  });
+  const requestedLanguage = selectedLanguage?.locale ?? '';
   const listParameters = new URLSearchParams();
   if (contentType !== 'post' && contentType !== 'page') listParameters.set('post_type', contentType);
-  if (requestedLanguage) listParameters.set('language', requestedLanguage);
   const serializedListParameters = listParameters.toString();
   const listQuery = serializedListParameters ? `?${serializedListParameters}` : '';
   const [offset, setOffset] = useState(0);
@@ -110,7 +121,10 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const [preferencesFor, setPreferencesFor] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const list = useAdminPosts({ post_type: contentType, locale: requestedLanguage || undefined, status: status || undefined, search: search || undefined, limit: pageSize, offset });
+  const list = useAdminPosts(
+    { post_type: contentType, locale: requestedLanguage || undefined, status: status || undefined, search: search || undefined, limit: pageSize, offset },
+    { enabled: Boolean(requestedLanguage) },
+  );
   const update = useUpdateAdminPost();
   const remove = useDeleteAdminPost();
   const selectedItems = list.data?.items.filter((item) => selected.includes(item.id)) ?? [];
@@ -182,7 +196,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
 
   const actions = (
     <div className="flex min-w-0 items-center gap-2">
-      <label className="sr-only" htmlFor={`${contentType}-bulk-action`}>Bulk actions</label>
+      <label className="sr-only" htmlFor={`${contentType}-bulk-action`}>{__('Bulk actions')}</label>
       <select
         id={`${contentType}-bulk-action`}
         className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
@@ -190,16 +204,16 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
         disabled={pending}
         onChange={(event) => setBulkAction(event.target.value)}
       >
-        <option value="">Bulk actions</option>
+        <option value="">{__('Bulk actions')}</option>
         {status === 'archived' ? (
           <>
-            <option value="restore">Restore</option>
-            <option value="delete">Delete permanently</option>
+            <option value="restore">{__('Restore')}</option>
+            <option value="delete">{__('Delete permanently')}</option>
           </>
-        ) : <option value="archive">Move to Trash</option>}
+        ) : <option value="archive">{__('Move to Trash')}</option>}
       </select>
       <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={!bulkAction || selectedItems.length === 0 || pending} onClick={applyBulkAction}>
-        Apply
+        {__('Apply')}
       </Button>
     </div>
   );
@@ -218,15 +232,15 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
                   style={depth > 0 ? { paddingInlineStart: `${Math.min(depth - 1, 7) * 16}px` } : undefined}
                 >
                   {depth > 0 && <span aria-hidden="true">— </span>}
-                  {item.title || `(no ${singular.toLowerCase()} title)`}
+                  {item.title || `(${__('no')} ${__(singular).toLocaleLowerCase()} ${__('title')})`}
                 </span>
               </Link>
             </AdminListPrimaryAction>
-            {item.status !== 'published' && <span className="text-xs font-normal text-[var(--text-secondary)]">— {contentStatusLabel(item.status)}</span>}
-            {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">Inherited</span>}
+            {item.status !== 'published' && <span className="text-xs font-normal text-[var(--text-secondary)]">— {__(contentStatusLabel(item.status))}</span>}
+            {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">{__('Inherited')}</span>}
           </div>
           <AdminListRowActions>
-            <Link href={`${listPath}/${item.id}${listQuery}`}>Edit</Link>
+            <Link href={`${listPath}/${item.id}${listQuery}`}>{__('Edit')}</Link>
             {item.status !== 'archived' && (
               <button
                 className="text-red-700"
@@ -236,7 +250,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
                   input: postUpdate(item, 'archived'),
                 })}
               >
-                Trash
+                {__('Trash')}
               </button>
             )}
           </AdminListRowActions>
@@ -268,7 +282,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       kind: 'number' as const,
       align: 'center' as const,
       headerClassName: 'w-20',
-      render: ({ item }) => <span aria-label={`${item.comment_count} ${item.comment_count === 1 ? 'comment' : 'comments'}`}>{item.comment_count}</span>,
+      render: ({ item }) => <span aria-label={`${item.comment_count} ${__(item.comment_count === 1 ? 'comment' : 'comments')}`}>{item.comment_count}</span>,
     } satisfies AdminListColumn<ContentHierarchyRow<Post>>] : []),
     {
       key: 'date',
@@ -276,7 +290,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       headerClassName: 'w-44',
       render: ({ item }) => (
         <>
-          <span className="block">{item.status === 'published' ? 'Published' : 'Last modified'}</span>
+          <span className="block">{__(item.status === 'published' ? 'Published' : 'Last modified')}</span>
           <span className="block text-xs text-[var(--text-secondary)]">{formatMediumDateTime(item.published_at ?? item.updated_at)}</span>
         </>
       ),
@@ -288,13 +302,13 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   return (
     <AdminWorkspace
       title={label}
-      description={definition?.description || `Create and manage ${label.toLowerCase()}.`}
-      help={`Use filters and search to find ${label.toLowerCase()}. Trash is reversible until an item is permanently deleted.`}
-      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)]"><Link href={`${listPath}/new${listQuery}`}>Add New</Link></Button>}
+      description={definition?.description || __(`Create and manage ${label.toLowerCase()}.`)}
+      help={__(`Use filters and search to find ${label.toLowerCase()}. Trash is reversible until an item is permanently deleted.`)}
+      action={<Button asChild size="sm" variant="outline" className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)]"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button>}
       screenOptions={
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
           <fieldset>
-            <legend className="mb-1 text-xs font-semibold text-slate-700">Columns</legend>
+            <legend className="mb-1 text-xs font-semibold text-slate-700">{__('Columns')}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {screenColumns.map((column) => (
                 <label key={column.key} className="flex min-h-9 items-center gap-2 text-sm">
@@ -304,13 +318,13 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
                     disabled={column.primary}
                     onChange={(event) => setColumnVisible(column.key, event.target.checked)}
                   />
-                  {column.header}
+                  {typeof column.header === 'string' ? __(column.header) : column.header}
                 </label>
               ))}
             </div>
           </fieldset>
           <label className="grid gap-1 text-xs font-semibold text-slate-700">
-            Items per page
+            {__('Items per page')}
             <select className="h-11 border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); setSelected([]); }}>
               <option value={25}>25</option><option value={50}>50</option><option value={100}>100</option><option value={200}>200</option>
             </select>
@@ -322,7 +336,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
         <AdminListFilters label={`${label} status`}>
           {([['', 'All'], ['published', 'Published'], ['draft', 'Drafts'], ['archived', 'Trash']] as const).map(([value, text]) => (
             <button key={text} type="button" className={status === value ? 'font-semibold text-[var(--text-primary)]' : value === 'archived' ? 'text-red-700 hover:underline' : 'text-[var(--teal-700)] hover:underline'} onClick={() => { setStatus(value); setOffset(0); setSelected([]); }}>
-              {text}
+              {__(text)}
             </button>
           ))}
         </AdminListFilters>
@@ -330,11 +344,11 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       listControls={<AdminListToolbar actions={actions} label={label} total={list.data?.page.total} />}
     >
       {notice && <p className="mb-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
-      {(update.error || remove.error) && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{contentError(update.error ?? remove.error)}</p>}
-      {(list.isLoading || postTypes.isLoading) && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">Loading {label}…</p>}
-      {(list.error || postTypes.error) && <ErrorState title={`${label} unavailable`} onRetry={() => { void list.refetch(); void postTypes.refetch(); }} />}
-      {postTypes.data && !definition && <ErrorState title="Content type unavailable" onRetry={() => postTypes.refetch()} />}
-      {definition && list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={status === 'archived' ? 'Trash is empty.' : `Add the first ${singular.toLowerCase()} or change the current filters.`} action={!search && !status ? { label: 'Add New', onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
+      {(update.error || remove.error) && <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(update.error ?? remove.error))}</p>}
+      {(list.isLoading || postTypes.isLoading) && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
+      {(list.error || postTypes.error) && <ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => { void list.refetch(); void postTypes.refetch(); }} />}
+      {postTypes.data && !definition && <ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} />}
+      {definition && list.data?.items.length === 0 && <AdminListEmpty title={__('No {items} found', { items: __(label).toLocaleLowerCase() })} description={status === 'archived' ? __('Trash is empty.') : __('Add the first {item} or change the current filters.', { item: __(singular).toLocaleLowerCase() })} action={!search && !status ? { label: __('Add New'), onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {definition && list.data && list.data.items.length > 0 && (
         <>
           <AdminListTable listId={`${contentType}-content`} caption={label} items={rows} getRowKey={({ item }) => item.id} columns={visibleColumns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: ({ item }) => item.title }} className="min-w-[760px]" />
@@ -344,13 +358,13 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       <Dialog open={confirmBulkDelete} onOpenChange={(open) => !pending && setConfirmBulkDelete(open)}>
         <DialogContent closeDisabled={pending}>
           <DialogHeader>
-            <DialogTitle>Delete {selectedItems.length === 1 ? `this ${singular.toLowerCase()}` : `${selectedItems.length} ${label.toLowerCase()}`} permanently?</DialogTitle>
-            <DialogDescription>This removes the selected content and cannot be undone.</DialogDescription>
+            <DialogTitle>{__('Delete permanently')}?</DialogTitle>
+            <DialogDescription>{__('This removes the selected content and cannot be undone.')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmBulkDelete(false)}>Cancel</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmBulkDelete(false)}>{__('Cancel')}</Button>
             <Button type="button" variant="destructive" disabled={pending} onClick={applyBulkAction}>
-              {pending ? 'Deleting…' : 'Delete permanently'}
+              {__(pending ? 'Deleting…' : 'Delete permanently')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -360,8 +374,8 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
 }
 
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {
+  const __ = useAdminTranslations();
   const router = useRouter();
-  const searchParameters = useSearchParams();
   const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
   const postTypes = useAdminPostTypes();
@@ -387,9 +401,13 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     limit: 50,
   });
   const pending = create.isPending || update.isPending || remove.isPending;
-  const requestedLanguage = searchParameters.get('language');
+  const { language: selectedLanguage } = useAdminLanguageSelection({
+    languages: editorOptions.data?.languages ?? [],
+    primaryLocale: editorOptions.data?.primary_locale ?? null,
+    siteID: environment.data?.site_id ?? null,
+  });
 
-  useUnsavedChanges(dirty && !pending, `Discard your unsaved ${label.toLowerCase()} changes?`);
+  useUnsavedChanges(dirty && !pending, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
 
   useEffect(() => {
     if (!item) return;
@@ -416,12 +434,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
 
   useEffect(() => {
     if (!item && !draft.locale && editorOptions.data?.primary_locale) {
-      const initialLanguage = editorOptions.data.languages.some((language) => language.locale === requestedLanguage)
-        ? requestedLanguage!
-        : editorOptions.data.primary_locale;
+      const initialLanguage = selectedLanguage?.locale ?? editorOptions.data.primary_locale;
       setDraft((current) => ({ ...current, locale: initialLanguage }));
     }
-  }, [draft.locale, editorOptions.data, item, requestedLanguage]);
+  }, [draft.locale, editorOptions.data, item, selectedLanguage]);
 
   function change<Key extends keyof typeof draft>(key: Key, value: (typeof draft)[Key]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -448,9 +464,9 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     }
   }
 
-  if ((postId && detail.isLoading) || postTypes.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">Loading {label}…</main>;
-  if ((postId && detail.error) || postTypes.error) return <main className="p-5"><ErrorState title={`${label} unavailable`} onRetry={() => { void detail.refetch(); void postTypes.refetch(); }} /></main>;
-  if (postTypes.data && !definition) return <main className="p-5"><ErrorState title="Content type unavailable" onRetry={() => postTypes.refetch()} /></main>;
+  if ((postId && detail.isLoading) || postTypes.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</main>;
+  if ((postId && detail.error) || postTypes.error) return <main className="p-5"><ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => { void detail.refetch(); void postTypes.refetch(); }} /></main>;
+  if (postTypes.data && !definition) return <main className="p-5"><ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} /></main>;
 
   const error = create.error ?? update.error ?? remove.error;
   const listPath = contentCollectionPath(resolvedContentType);
@@ -459,15 +475,15 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     : `?post_type=${encodeURIComponent(resolvedContentType)}`;
   const panels = [
     ...(editorFeatures.editor ? [{
-      id: 'content', title: `${label} content`, immovable: true,
+      id: 'content', title: `${__(label)} ${__('content')}`, immovable: true,
       content: <div className="p-3"><RichContentEditor value={draft.body_markdown} onChange={(value) => change('body_markdown', value)} /></div>,
     }] : []),
     ...(editorFeatures.excerpt ? [{
-      id: 'excerpt', title: 'Excerpt', description: 'A short summary used in lists and search results.',
-      content: <div className="p-3"><textarea id="post-excerpt" name="excerpt" aria-label="Excerpt" className="min-h-24 w-full resize-y border border-[var(--border-strong)] p-2 text-sm outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={1000} value={draft.excerpt} onChange={(event) => change('excerpt', event.target.value)} /></div>,
+      id: 'excerpt', title: __('Excerpt'), description: __('A short summary used in lists and search results.'),
+      content: <div className="p-3"><textarea id="post-excerpt" name="excerpt" aria-label={__('Excerpt')} className="min-h-24 w-full resize-y border border-[var(--border-strong)] p-2 text-sm outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={1000} value={draft.excerpt} onChange={(event) => change('excerpt', event.target.value)} /></div>,
     }] : []),
     {
-      id: 'publish', title: 'Publish', region: 'sidebar' as const,
+      id: 'publish', title: __('Publish'), region: 'sidebar' as const,
       content: (
         <ContentPublishPanel
           status={draft.status}
@@ -486,16 +502,25 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
             if (!item) return;
             setDeleteOpen(true);
           }}
-          details={<PublishLanguageAndSites draft={draft} options={editorOptions.data} onChange={change} />}
+          details={<PublishLanguage draft={draft} options={editorOptions.data} onChange={change} />}
         />
       ),
     },
+    ...(editorOptions.data?.distribution_sites.length ? [{
+      id: 'sites', title: __('Sites'), region: 'sidebar' as const,
+      content: (
+        <DistributionSitesPanel
+          draft={draft}
+          options={editorOptions.data}
+          onChange={change}
+        />
+      ),
+    }] : []),
     ...(editorFeatures.hierarchical && editorFeatures.pageAttributes ? [
       {
-        id: 'attributes', title: `${label} Attributes`, region: 'sidebar' as const,
+        id: 'attributes', title: `${__(label)} ${__('Attributes')}`, region: 'sidebar' as const,
         content: (
           <ContentParentPanel
-            label={label}
             parentPostId={draft.parent_post_id}
             menuOrder={draft.menu_order}
             candidates={editorOptions.data?.parent_candidates ?? []}
@@ -506,40 +531,40 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
       },
     ] : []),
     ...(editorFeatures.featuredMedia ? [{
-      id: 'featured-media', title: 'Featured media', region: 'sidebar' as const,
+      id: 'featured-media', title: __('Featured media'), region: 'sidebar' as const,
       content: <FeaturedMediaPanel postId={item?.id} />,
     }] : []),
     ...(editorFeatures.categories ? [
       {
-        id: 'categories', title: 'Categories', region: 'sidebar' as const,
-        content: <PostCategoriesPanel value={draft.category_term_ids} onChange={(value) => change('category_term_ids', value)} />,
+        id: 'categories', title: __('Categories'), region: 'sidebar' as const,
+        content: <PostCategoriesPanel locale={draft.locale} value={draft.category_term_ids} onChange={(value) => change('category_term_ids', value)} />,
       },
     ] : []),
     ...(editorFeatures.tags ? [
       {
-        id: 'tags', title: 'Tags', region: 'sidebar' as const,
-        content: <PostTagsPanel value={draft.tag_term_ids} onChange={(value) => change('tag_term_ids', value)} />,
+        id: 'tags', title: __('Tags'), region: 'sidebar' as const,
+        content: <PostTagsPanel locale={draft.locale} value={draft.tag_term_ids} onChange={(value) => change('tag_term_ids', value)} />,
       },
     ] : []),
   ];
 
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
-      <AdminScreenMeta help={`Enter the ${label.toLowerCase()} title and content, then save a draft or publish it.`} />
+      <AdminScreenMeta help={__(`Enter the ${label.toLowerCase()} title and content, then save a draft or publish it.`)} />
       <AdminEditor
-        ariaLabel={`${label} editor`}
+        ariaLabel={`${__(label)} ${__('editor')}`}
         heading={(
           <>
             <AdminPageHeader
-              title={`${item ? 'Edit' : 'Add New'} ${label}`}
-              action={item ? <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>Add New</Link></Button> : undefined}
+              title={`${__(item ? 'Edit' : 'Add New')} ${__(label)}`}
+              action={item ? <Button asChild size="sm" variant="outline" className="rounded-none"><Link href={`${listPath}/new${listQuery}`}>{__('Add New')}</Link></Button> : undefined}
             />
             {editorFeatures.title ? <>
-              <label className="sr-only" htmlFor="content-title">Title</label>
+              <label className="sr-only" htmlFor="content-title">{__('Title')}</label>
               <Input
                 id="content-title"
                 className="h-11 rounded-none border-[var(--border-strong)] bg-white px-3 text-xl"
-                placeholder="Add title"
+                placeholder={__('Add title')}
                 maxLength={300}
                 value={draft.title}
                 onChange={(event) => change('title', event.target.value)}
@@ -548,7 +573,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
                 }}
               />
             </> : <label className="grid gap-1 text-sm font-semibold" htmlFor="content-slug">
-              Address slug
+              {__('Address slug')}
               <Input id="content-slug" required maxLength={180} value={draft.slug} onChange={(event) => change('slug', contentSlug(event.target.value))} />
             </label>}
             {draft.slug && environment.data?.site_url && (
@@ -576,9 +601,9 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
                 }}
               />
             )}
-            {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.</p>}
+            {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
             {notice && <p className="mt-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
-            {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{contentError(error)}</p>}
+            {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(error))}</p>}
           </>
         )}
         panels={panels}
@@ -586,11 +611,11 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
       <Dialog open={deleteOpen} onOpenChange={(open) => !pending && setDeleteOpen(open)}>
         <DialogContent closeDisabled={pending}>
           <DialogHeader>
-            <DialogTitle>Delete this {label.toLowerCase()} permanently?</DialogTitle>
-            <DialogDescription>“{draft.title || `Untitled ${label}`}” will be removed and cannot be restored.</DialogDescription>
+            <DialogTitle>{__('Delete permanently')}?</DialogTitle>
+            <DialogDescription>“{draft.title || `${__('Untitled')} ${__(label)}`}” {__('will be removed and cannot be restored.')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={() => setDeleteOpen(false)}>{__('Cancel')}</Button>
             <Button
               type="button"
               variant="destructive"
@@ -600,7 +625,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
                 { onSuccess: () => router.replace(siteHref(`${listPath}${listQuery}`)) },
               )}
             >
-              {pending ? 'Deleting…' : 'Delete permanently'}
+              {__(pending ? 'Deleting…' : 'Delete permanently')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -609,7 +634,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   );
 }
 
-function PublishLanguageAndSites({
+function PublishLanguage({
   draft,
   options,
   onChange,
@@ -618,19 +643,20 @@ function PublishLanguageAndSites({
   options?: PostEditorOptions;
   onChange: <Key extends keyof typeof emptyDraft>(key: Key, value: (typeof emptyDraft)[Key]) => void;
 }) {
+  const __ = useAdminTranslations();
   const [editing, setEditing] = useState(false);
   const languageName = (
     options?.languages.find((language) => language.locale === draft.locale)?.name
     ?? draft.locale
-  ) || 'Not selected';
+  ) || __('Not selected');
 
   return (
     <div className="border-t border-[var(--border)] text-[13px]">
       <div className="grid min-h-11 grid-cols-[16px_auto_minmax(0,1fr)] items-center gap-x-1.5 px-3">
         <Languages className="size-4 stroke-[1.8]" aria-hidden="true" />
-        <span>Language:</span>
+        <span>{__('Language')}:</span>
         <span className="min-w-0">
-          <span className="font-semibold">{languageName}</span>{' '}
+          <span className="font-semibold">{__(languageName)}</span>{' '}
           <button
             type="button"
             className="text-[var(--teal-700)] underline"
@@ -638,15 +664,15 @@ function PublishLanguageAndSites({
             aria-controls="publish-language-settings"
             onClick={() => setEditing((current) => !current)}
           >
-            {editing ? 'OK' : 'Edit'}
+            {__(editing ? 'OK' : 'Edit')}
           </button>
         </span>
       </div>
 
       {editing && (
-        <div id="publish-language-settings" className="max-h-64 space-y-3 overflow-y-auto border-t border-[var(--border)] bg-slate-50 px-3 py-3">
+        <div id="publish-language-settings" className="space-y-3 border-t border-[var(--border)] bg-slate-50 px-3 py-3">
           <label className="grid gap-1 font-semibold" htmlFor="post-language">
-            Language
+            {__('Language')}
             <select
               id="post-language"
               className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
@@ -655,78 +681,94 @@ function PublishLanguageAndSites({
                 onChange('locale', event.target.value);
                 onChange('translation_post_id', null);
                 onChange('parent_post_id', null);
+                onChange('category_term_ids', []);
+                onChange('tag_term_ids', []);
               }}
             >
               {!options?.languages.some((language) => language.locale === draft.locale) && draft.locale && <option value={draft.locale}>{draft.locale}</option>}
-              {options?.languages.map((language) => <option key={language.package_key} value={language.locale}>{language.name}</option>)}
+              {options?.languages.map((language) => <option key={language.language_key} value={language.locale}>{__(language.name)}</option>)}
             </select>
           </label>
 
           <label className="grid gap-1 font-semibold" htmlFor="post-translation">
-            Link to another language
+            {__('Link to another language')}
             <select
               id="post-translation"
               className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
               value={draft.translation_post_id ?? ''}
               onChange={(event) => onChange('translation_post_id', event.target.value || null)}
             >
-              <option value="">Not linked</option>
+              <option value="">{__('Not linked')}</option>
               {options?.translation_candidates.map((candidate) => (
                 <option key={candidate.post_id} value={candidate.post_id}>{candidate.title} ({candidate.locale})</option>
               ))}
             </select>
           </label>
 
-          <fieldset>
-            <legend className="font-semibold">Share to Sites in {options?.network_name ?? 'this Network'}</legend>
-            <div className="mt-1 max-h-32 space-y-1 overflow-y-auto border border-[var(--border)] bg-white p-2">
-              {options?.distribution_sites.length ? options.distribution_sites.map((site) => (
-                <label key={site.id} className="flex min-h-7 items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={draft.distribution_site_ids.includes(site.id)}
-                    onChange={(event) => onChange('distribution_site_ids', event.target.checked
-                      ? [...draft.distribution_site_ids, site.id]
-                      : draft.distribution_site_ids.filter((id) => id !== site.id))}
-                  />
-                  <span>{site.name}</span>
-                </label>
-              )) : <p className="text-[var(--text-secondary)]">No other Sites are available.</p>}
-            </div>
-          </fieldset>
         </div>
       )}
     </div>
   );
 }
 
+function DistributionSitesPanel({
+  draft,
+  options,
+  onChange,
+}: {
+  draft: typeof emptyDraft;
+  options: PostEditorOptions;
+  onChange: <Key extends keyof typeof emptyDraft>(key: Key, value: (typeof emptyDraft)[Key]) => void;
+}) {
+  const __ = useAdminTranslations();
+
+  return (
+    <fieldset className="p-3 text-[13px]">
+      <legend className="sr-only">{__('Share to Sites in')} {options.network_name}</legend>
+      <div className="max-h-40 space-y-1 overflow-y-auto border border-[var(--border)] bg-white p-2">
+        {options.distribution_sites.map((site) => (
+          <label key={site.id} className="flex min-h-8 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={draft.distribution_site_ids.includes(site.id)}
+              onChange={(event) => onChange('distribution_site_ids', event.target.checked
+                ? [...draft.distribution_site_ids, site.id]
+                : draft.distribution_site_ids.filter((id) => id !== site.id))}
+            />
+            <span>{site.name}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function ContentParentPanel({
-  label,
   parentPostId,
   menuOrder,
   candidates,
   onChange,
   onMenuOrderChange,
 }: {
-  label: string;
   parentPostId: string | null;
   menuOrder: number;
   candidates: PostEditorOptions['parent_candidates'];
   onChange: (parentPostId: string | null) => void;
   onMenuOrderChange: (menuOrder: number) => void;
 }) {
+  const __ = useAdminTranslations();
   const rows = arrangeContentHierarchy(candidates, true);
   return (
     <div className="p-3 text-[13px]">
       <label className="grid gap-1 font-semibold" htmlFor="content-parent">
-        Parent
+        {__('Parent')}
         <select
           id="content-parent"
           className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal"
           value={parentPostId ?? ''}
           onChange={(event) => onChange(event.target.value || null)}
         >
-          <option value="">(no parent)</option>
+          <option value="">({__('no parent')})</option>
           {rows.map(({ item, depth }) => (
             <option key={item.id} value={item.id}>
               {`${'— '.repeat(Math.min(depth, 8))}${item.title}`}
@@ -735,10 +777,10 @@ function ContentParentPanel({
         </select>
       </label>
       <p className="mt-2 text-xs leading-4 text-[var(--text-secondary)]">
-        Choose a parent to nest this {label.toLowerCase()} beneath it.
+        {__('Choose a parent to nest this item beneath it.')}
       </p>
       <label className="mt-3 grid gap-1 font-semibold" htmlFor="content-menu-order">
-        Order
+        {__('Order')}
         <Input
           id="content-menu-order"
           className="h-9 rounded-none px-2 font-normal"
@@ -775,17 +817,18 @@ function ContentPermalinkEditor({
   onInputChange: (value: string) => void;
   onSave: () => void;
 }) {
+  const __ = useAdminTranslations();
   const baseURL = `${siteURL.replace(/\/$/, '')}/${pathPrefix}`;
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-1 px-2 text-xs text-[var(--text-secondary)]">
-      <span>Permalink:</span>
+    <div className="flex min-h-8 flex-wrap items-center gap-1 px-2 text-xs text-[var(--text-secondary)]">
+      <span>{__('Permalink')}:</span>
       <span className="break-all">{baseURL}</span>
       {editing ? (
         <>
-          <label className="sr-only" htmlFor="content-slug">Slug</label>
+          <label className="sr-only" htmlFor="content-slug">{__('Slug')}</label>
           <Input
             id="content-slug"
-            className="h-8 min-w-48 flex-1 rounded-none px-2 font-mono text-xs sm:max-w-sm"
+            className="h-7 min-w-48 flex-1 rounded-none px-2 font-mono text-xs sm:max-w-sm"
             required
             maxLength={180}
             pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -801,13 +844,13 @@ function ContentPermalinkEditor({
               }
             }}
           />
-          <Button type="button" size="sm" variant="outline" className="h-8 rounded-none px-2" onClick={onSave}>Save</Button>
-          <button type="button" className="px-1 text-[var(--teal-700)] hover:underline" onClick={onCancel}>Cancel</button>
+          <Button type="button" size="sm" variant="outline" className="h-7 rounded-none px-2" onClick={onSave}>{__('Save')}</Button>
+          <button type="button" className="px-1 text-[var(--teal-700)] hover:underline" onClick={onCancel}>{__('Cancel')}</button>
         </>
       ) : (
         <>
           <span className="break-all text-[var(--teal-700)]">{slug}/</span>
-          <Button type="button" size="sm" variant="outline" className="h-8 rounded-none px-2" onClick={onEdit}>Edit</Button>
+          <Button type="button" size="sm" variant="outline" className="h-7 rounded-none px-2" onClick={onEdit}>{__('Edit')}</Button>
         </>
       )}
     </div>

@@ -351,11 +351,23 @@ export class DefaultAdminPostService implements AdminPostService {
 export class DefaultAdminTermService {
   private readonly repository: AdminTermRepository;
   private readonly roles: RoleAuthorization;
+  private readonly languages?: ActiveLanguageProvider;
   private readonly hooks?: CoreHooks;
-  constructor(repository: AdminTermRepository, roles: RoleAuthorization, hooks?: CoreHooks) { this.repository = repository; this.roles = roles; this.hooks = hooks; }
+  constructor(
+    repository: AdminTermRepository,
+    roles: RoleAuthorization,
+    languages?: ActiveLanguageProvider,
+    hooks?: CoreHooks,
+  ) {
+    this.repository = repository;
+    this.roles = roles;
+    this.languages = languages;
+    this.hooks = hooks;
+  }
 
   async list(tenant: TenantContext, actor: RoleActor, input: AdminTermListInput): Promise<AdminTermPage> {
     if (!['category', 'tag'].includes(input.taxonomy)) throw new InvalidAdminContentInputError();
+    await this.requireActiveLocale(tenant, input.locale);
     const allowed = await this.roles.allowed(
       actor,
       SITE_SCOPE(tenant),
@@ -378,6 +390,7 @@ export class DefaultAdminTermService {
 
   async create(tenant: TenantContext, actor: RoleActor, input: CreateAdminTermInput): Promise<AdminTerm> {
     const normalized = normalizeCreateTerm(input);
+    await this.requireActiveLocale(tenant, normalized.locale);
     await this.requireManage(tenant, actor);
     const result = await this.termMutationRepository().create(tenant, normalized);
     await this.hooks?.doAction('core.taxonomy.created', tenant, actor, result);
@@ -419,6 +432,13 @@ export class DefaultAdminTermService {
   private async requireManage(tenant: TenantContext, actor: RoleActor): Promise<void> {
     if (!await this.roles.allowed(actor, SITE_SCOPE(tenant), 'core.taxonomy', 'manage')) {
       throw new AdminContentForbiddenError();
+    }
+  }
+
+  private async requireActiveLocale(tenant: TenantContext, locale: string): Promise<void> {
+    if (!/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(locale)) throw new InvalidAdminContentInputError();
+    if (this.languages && !(await this.languages.list(tenant)).some((language) => language.locale === locale)) {
+      throw new InvalidAdminContentInputError();
     }
   }
 

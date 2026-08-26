@@ -1,0 +1,11 @@
+{
+  "name": "@alumnicommons/extensions",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/manifest.ts",
+  "types": "./src/manifest.ts",
+  "exports": { ".": "./src/manifest.ts" },
+  "scripts": { "check-types": "tsc --noEmit", "test": "node --test src/*.test.mts" },
+  "devDependencies": { "@types/node": "24.13.3", "typescript": "catalog:" }
+}

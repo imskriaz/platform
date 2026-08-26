@@ -62,3 +62,42 @@ test('network settings update reports a typed conflict when its revision is stal
     NetworkSettingsRevisionConflictError,
   );
 });
+
+test('site settings read returns only explicitly configured language directories for the Site', async () => {
+  const queries: Array<{ sql: string; values?: unknown[] }> = [];
+  const repository = new SettingsRepository(async (_context, operation) => operation({
+    query: async (sql: string, values?: unknown[]) => {
+      queries.push({ sql, values });
+      if (sql.includes('SUBSTRING(setting_key FROM 15)')) {
+        return { rows: [{ locale: 'bn', path_segment: 'bd' }], rowCount: 1 };
+      }
+      if (sql.includes('FROM sites AS site')) {
+        return {
+          rows: [{
+            site_title: 'Site',
+            tagline: '',
+            administration_email: '',
+            phone: '',
+            status: 'public',
+            primary_locale: 'en',
+            timezone: 'UTC',
+            date_format: 'F j, Y',
+            icon_asset_id: null,
+            icon_url: null,
+          }],
+          rowCount: 1,
+        };
+      }
+      throw new Error(`unexpected query: ${sql}`);
+    },
+  } as never));
+
+  const result = await repository.getSite({
+    network_id: '3', site_id: '4', network_admin: false, site_admin: true,
+  });
+
+  assert.deepEqual(result.language_paths, [{ locale: 'bn', path_segment: 'bd' }]);
+  assert.deepEqual(queries[1]?.values, ['3', '4']);
+  assert.match(queries[1]?.sql ?? '', /LEFT\(setting_key, 14\) = 'language_path\.'/u);
+  assert.match(queries[1]?.sql ?? '', /LIMIT 101/u);
+});

@@ -121,7 +121,7 @@ test('reports a stored credential with a retired key as configured but unavailab
   assert.equal(result[0]?.available, false);
 });
 
-test('reports a package-owned driver unavailable after its module is disabled', async () => {
+test('reports a Plugin-owned driver unavailable after its Plugin is disabled', async () => {
   const environment = secureEnvironment('current', Buffer.alloc(32, 7));
   const service = serviceWithResponses([{ rows: [{
     ...configurationRow('3', '2', 'enabled'), driver_key: 'test.mail', driver_active: false,
@@ -224,7 +224,7 @@ test('rejects replacing an enabled managed channel until its remote session is d
   assert.equal(mutations, 0);
 });
 
-test('configuration queries exclude runtime state and use nearest package lifecycle state', async () => {
+test('configuration queries exclude runtime state and use nearest Plugin lifecycle state', async () => {
   const queries: string[] = [];
   const inspectingService = new ChannelConfigurationService(
     async (_context, operation) => operation({
@@ -242,7 +242,7 @@ test('configuration queries exclude runtime state and use nearest package lifecy
   );
   await inspectingService.list(scope);
   assert.match(queries[0] ?? '', /meta\.meta_key NOT LIKE 'state\.%'/u);
-  assert.match(queries[0] ?? '', /effective_network_package_status\(/u);
+  assert.match(queries[0] ?? '', /effective_network_plugin_status\(/u);
   assert.match(queries[0] ?? '', /SPLIT_PART\(scoped\.driver_key, '\.', 1\)/u);
 });
 

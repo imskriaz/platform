@@ -44,6 +44,7 @@ import {
 import { AdminWorkspace } from './AdminWorkspace';
 import { adminPath, type AdminArea } from './adminNavigation';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { useAdminTranslations } from './adminLocalization';
 
 type RoleWorkspaceArea = Extract<AdminArea, 'site' | 'network' | 'platform'>;
 type ActionKey = string;
@@ -77,6 +78,7 @@ export function RolesWorkspace({
 }
 
 function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
+  const __ = useAdminTranslations();
   const scope = useMemo<AdminRoleScopeQuery>(() => ({ scope_type: area }), [area]);
   const roles = useAdminRoles(scope);
   const createRole = useCreateAdminRole();
@@ -139,13 +141,13 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
 
   const bulkControls = (
     <div className="flex items-center gap-1.5">
-      <label className="sr-only" htmlFor="role-bulk-action">Bulk actions</label>
+      <label className="sr-only" htmlFor="role-bulk-action">{__('Bulk actions')}</label>
       <select
         id="role-bulk-action"
         className="h-11 min-w-36 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-8"
         defaultValue="delete"
       >
-        <option value="delete">Delete</option>
+        <option value="delete">{__('Delete')}</option>
       </select>
       <Button
         type="button"
@@ -158,44 +160,44 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
           setDeleteKeys([...selected]);
         }}
       >
-        Apply
+        {__('Apply')}
       </Button>
     </div>
   );
   const columns: Array<AdminListColumn<(typeof items)[number]>> = [
     {
-      key: 'role', header: 'Role', primary: true, headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top',
-      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{role.name}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{role.description}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{role.editable ? 'Edit' : 'View'}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>Delete</button>}</AdminListRowActions></>,
+      key: 'role', header: __('Role'), primary: true, headerClassName: 'h-9 px-3', className: 'px-3 py-2 align-top',
+      render: (role) => <><AdminListPrimaryAction><SiteLink href={`${basePath}/${role.key}`}>{__(role.name)}</SiteLink></AdminListPrimaryAction><p className="mt-0.5 text-xs leading-4 text-[var(--text-secondary)]">{__(role.description)}</p><AdminListRowActions><SiteLink href={`${basePath}/${role.key}`}>{__(role.editable ? 'Edit' : 'View')}</SiteLink>{role.deletable && <button type="button" className="text-red-700" onClick={() => { setError(''); setDeleteKeys([role.key]); }}>{__('Delete')}</button>}</AdminListRowActions></>,
     },
-    { key: 'capabilities', header: 'Capabilities', className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.capability_count },
-    { key: 'allowed', header: 'Allowed actions', className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.allowed_action_count },
-    { key: 'source', header: 'Source', className: 'px-3 py-2 align-top', render: (role) => <span className="inline-flex items-center gap-1.5">{role.reserved && <LockKeyhole aria-hidden="true" className="size-3.5" />}{roleSourceLabel(role.source)}</span> },
+    { key: 'capabilities', header: __('Capabilities'), className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.capability_count },
+    { key: 'allowed', header: __('Allowed actions'), className: 'px-3 py-2 align-top tabular-nums', render: (role) => role.allowed_action_count },
+    { key: 'source', header: __('Source'), className: 'px-3 py-2 align-top', render: (role) => <span className="inline-flex items-center gap-1.5">{role.reserved && <LockKeyhole aria-hidden="true" className="size-3.5" />}{__(roleSourceLabel(role.source))}</span> },
   ];
 
   return (
     <AdminWorkspace
-      title={`${scopeLabel(area)} Roles`}
-      description={`Manage the role policy applied at the ${scopeLabel(area)} level.`}
-      help={roleHelp(area)}
+      title={__('{scope} Roles', { scope: __(scopeLabel(area)) })}
+      description={__('Manage the role policy applied at the {scope} level.', { scope: __(scopeLabel(area)) })}
+      help={__(roleHelp(area))}
       action={(
         <Button type="button" variant="outline" size="sm" className="rounded-none" onClick={() => { setError(''); setCreateOpen(true); }}>
-          Add New
+          {__('Add New')}
         </Button>
       )}
       listControls={<AdminListToolbar actions={bulkControls} label="Roles" total={roles.data?.items.length} />}
     >
-      {roles.isLoading && <LoadingState message="Loading roles…" />}
-      {roles.error && <ErrorState title="Roles unavailable" onRetry={() => roles.refetch()} />}
-      {error && <div className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{error}</div>}
-      {roles.data?.items.length === 0 && <AdminListEmpty title="No roles found" description="Add the first role for this administration level." />}
+      {roles.isLoading && <LoadingState message={__('Loading roles…')} />}
+      {roles.error && <ErrorState title={__('Roles unavailable')} onRetry={() => roles.refetch()} />}
+      {error && <div className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(error)}</div>}
+      {roles.data?.items.length === 0 && <AdminListEmpty title={__('No roles found')} description={__('Add the first role for this administration level.')} />}
       {roles.data && roles.data.items.length > 0 && (
         <>
-        <AdminListTable listId={`${area}-roles`} caption={`Roles available at the ${scopeLabel(area)} level`} items={items} getRowKey={(role) => role.key} columns={columns} selection={{ selectedKeys: [...selected], onSelectionChange: (keys) => setSelected(new Set(keys.map(String) as RoleKey[])), getLabel: (role) => role.name, isDisabled: (role) => !role.deletable }} className="min-w-[700px]" />
+        <AdminListTable listId={`${area}-roles`} caption={__('Roles available at the {scope} level', { scope: __(scopeLabel(area)) })} items={items} getRowKey={(role) => role.key} columns={columns} selection={{ selectedKeys: [...selected], onSelectionChange: (keys) => setSelected(new Set(keys.map(String) as RoleKey[])), getLabel: (role) => __(role.name), isDisabled: (role) => !role.deletable }} className="min-w-[700px]" />
         <AdminListBottomControls actions={bulkControls}><span /></AdminListBottomControls>
         </>
       )}
       <p className="mt-2 text-xs leading-4 text-[var(--text-secondary)]">
-        Only roles configurable at this administration level are listed. Higher authority is not disclosed here.
+        {__('Only roles configurable at this administration level are listed. Higher authority is not disclosed here.')}
       </p>
 
       <CreateRoleDialog
@@ -217,16 +219,16 @@ function RoleListWorkspace({ area }: { area: RoleWorkspaceArea }) {
       <Dialog open={deleteKeys.length > 0} onOpenChange={(open) => !open && !deleting && setDeleteKeys([])}>
         <DialogContent closeDisabled={deleting}>
           <DialogHeader>
-            <DialogTitle>Delete {deleteKeys.length === 1 ? 'role' : `${deleteKeys.length} roles`}?</DialogTitle>
+            <DialogTitle>{__('Delete {roles}?', { roles: deleteKeys.length === 1 ? __('role') : __('{count} roles', { count: deleteKeys.length }) })}</DialogTitle>
             <DialogDescription>
-              Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted.
+              {__('Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted.')}
             </DialogDescription>
           </DialogHeader>
-          {error && <DialogBody><p className="text-sm text-red-700" role="alert">{error}</p></DialogBody>}
+          {error && <DialogBody><p className="text-sm text-red-700" role="alert">{__(error)}</p></DialogBody>}
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteKeys([])}>Cancel</Button>
+            <Button type="button" variant="outline" disabled={deleting} onClick={() => setDeleteKeys([])}>{__('Cancel')}</Button>
             <Button type="button" variant="destructive" disabled={deleting} onClick={confirmDelete}>
-              {deleting ? 'Deleting…' : 'Delete permanently'}
+              {__(deleting ? 'Deleting…' : 'Delete permanently')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -266,19 +268,20 @@ function CreateRoleDialog({
   onDefaultChange: (value: boolean) => void;
   onSubmit: () => void;
 }) {
+  const __ = useAdminTranslations();
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent closeDisabled={pending}>
         <DialogHeader>
-          <DialogTitle>Add role</DialogTitle>
+          <DialogTitle>{__('Add role')}</DialogTitle>
           <DialogDescription>
-            Create a role for this {scopeLabel(area)} from an existing permission baseline.
+            {__('Create a role for this {scope} from an existing permission baseline.', { scope: __(scopeLabel(area)) })}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <form id="create-role-form" className="space-y-4" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
             <div>
-              <label className="mb-1 block text-sm font-medium" htmlFor="new-role-name">Name</label>
+              <label className="mb-1 block text-sm font-medium" htmlFor="new-role-name">{__('Name')}</label>
               <Input
                 id="new-role-name"
                 className="h-11 rounded-none"
@@ -290,7 +293,7 @@ function CreateRoleDialog({
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium" htmlFor="new-role-description">Description</label>
+              <label className="mb-1 block text-sm font-medium" htmlFor="new-role-description">{__('Description')}</label>
               <textarea
                 id="new-role-description"
                 className="min-h-20 w-full rounded-none border border-[var(--border-strong)] bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
@@ -300,15 +303,15 @@ function CreateRoleDialog({
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium" htmlFor="new-role-base">Start with</label>
+              <label className="mb-1 block text-sm font-medium" htmlFor="new-role-base">{__('Start with')}</label>
               <select
                 id="new-role-base"
                 className="h-11 w-full rounded-none border border-[var(--border-strong)] bg-white px-3 text-sm"
                 value={baseRoleKey}
                 onChange={(event) => onBaseRoleChange(event.target.value as RoleKey)}
               >
-                <option value="user">User permissions</option>
-                <option value="guest">Guest permissions</option>
+                <option value="user">{__('User permissions')}</option>
+                <option value="guest">{__('Guest permissions')}</option>
               </select>
             </div>
             <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -318,17 +321,17 @@ function CreateRoleDialog({
                 aria-describedby="new-role-default-help"
                 onChange={(event) => onDefaultChange(event.target.checked)}
               />
-              Use as the default role for signed-in users
+              {__('Use as the default role for signed-in users')}
             </label>
             <p id="new-role-default-help" className="-mt-3 text-xs leading-4 text-[var(--text-secondary)]">
-              Selecting this replaces the current signed-in default when the role is created.
+              {__('Selecting this replaces the current signed-in default when the role is created.')}
             </p>
-            {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
+            {error && <p className="text-sm text-red-700" role="alert">{__(error)}</p>}
           </form>
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" form="create-role-form" disabled={pending}>{pending ? 'Adding…' : 'Add role'}</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Cancel')}</Button>
+          <Button type="submit" form="create-role-form" disabled={pending}>{__(pending ? 'Adding…' : 'Add role')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

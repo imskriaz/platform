@@ -9,6 +9,7 @@ import {
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
+import { useAdminTranslations } from './adminLocalization';
 
 export function ScopedDashboard({ area }: { area: 'site' | 'network' }) {
   return area === 'network'
@@ -38,11 +39,12 @@ function DashboardFrame({ area, metrics }: {
   area: 'site' | 'network';
   metrics: Array<{ label: string; value?: number; error: boolean }>;
 }) {
+  const __ = useAdminTranslations();
   const links = area === 'network'
     ? [
         { href: '/admin/network/sites', label: 'Manage Sites' },
         { href: '/admin/network/users', label: 'Manage Users' },
-        { href: '/admin/network/packages', label: 'Manage Packages' },
+        { href: '/admin/network/plugins', label: 'Manage Plugins' },
         { href: '/admin/network/settings', label: 'Network Settings' },
       ]
     : [
@@ -57,19 +59,19 @@ function DashboardFrame({ area, metrics }: {
       <AdminScreenMeta help={`Use this dashboard to enter the most common ${area === 'network' ? 'Network' : 'Site'} administration tasks.`} />
       <AdminPageHeader title="Dashboard" />
       <section className="max-w-4xl border border-[var(--border-strong)] bg-white" aria-labelledby="at-a-glance-heading">
-        <h2 id="at-a-glance-heading" className="border-b border-[var(--border)] px-3 py-2 text-sm font-semibold">At a glance</h2>
+        <h2 id="at-a-glance-heading" className="border-b border-[var(--border)] px-3 py-2 text-sm font-semibold">{__('At a glance')}</h2>
         <div className="grid sm:grid-cols-2">
           {metrics.map((metric) => (
             <div key={metric.label} className="border-b border-[var(--border)] px-4 py-3 sm:border-r">
-              <p className="text-xl font-semibold">{metric.error ? 'Unavailable' : metric.value ?? '…'}</p>
-              <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{metric.label}</p>
+              <p className="text-xl font-semibold">{metric.error ? __('Unavailable') : metric.value ?? '…'}</p>
+              <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">{__(metric.label)}</p>
             </div>
           ))}
         </div>
         <div className="px-4 py-3">
-          <h2 className="mb-2 text-sm font-semibold">Quick actions</h2>
+          <h2 className="mb-2 text-sm font-semibold">{__('Quick actions')}</h2>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-[13px]">
-            {links.map((link) => <Link key={link.href} className="min-h-9 content-center text-[var(--wp-blue)] hover:underline" href={link.href}>{link.label}</Link>)}
+            {links.map((link) => <Link key={link.href} className="min-h-9 content-center text-[var(--wp-blue)] hover:underline" href={link.href}>{__(link.label)}</Link>)}
           </div>
         </div>
       </section>

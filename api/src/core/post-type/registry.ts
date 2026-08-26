@@ -25,11 +25,11 @@ export function createPostTypeRegistry(owner = 'core', state: RegistryState = { 
 
 export function compilePostTypes(
   coreRegistrar: PostTypeRegistrar,
-  packageRegistrars: readonly Readonly<{ owner: string; registrar: PostTypeRegistrar }>[],
+  pluginRegistrars: readonly Readonly<{ owner: string; registrar: PostTypeRegistrar }>[],
 ): readonly PostTypeDefinition[] {
   const state: RegistryState = { definitions: [], keys: new Set<string>() };
   coreRegistrar(createPostTypeRegistry('core', state));
-  for (const { owner, registrar } of packageRegistrars) registrar(createPostTypeRegistry(owner, state));
+  for (const { owner, registrar } of pluginRegistrars) registrar(createPostTypeRegistry(owner, state));
   return Object.freeze(state.definitions.map(cloneDefinition));
 }
 

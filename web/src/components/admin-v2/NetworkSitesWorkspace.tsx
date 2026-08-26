@@ -36,6 +36,7 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
+import { useAdminTranslations } from './adminLocalization';
 import { adminSiteTarget, siteIconTarget } from './adminToolbarModel';
 import {
   initialSiteConfiguration,
@@ -56,6 +57,7 @@ export function siteAddress(siteURL: string): { domain: string; path: string } {
 }
 
 export function NetworkSitesWorkspace() {
+  const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [searchInput, setSearchInput] = useState('');
@@ -140,11 +142,11 @@ export function NetworkSitesWorkspace() {
                   {site.name}
                 </button>
               </AdminListPrimaryAction>
-              {site.primary && <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">— Root Site · protected</span>}
+              {site.primary && <span className="ml-1 text-xs font-normal text-[var(--text-secondary)]">— {__('Root Site')} · {__('Protected')}</span>}
               <AdminListRowActions>
-                <button type="button" onClick={(event) => openEdit(site, event.currentTarget)}>Edit</button>
-                <a aria-disabled={!dashboardTarget} className="aria-disabled:pointer-events-none aria-disabled:opacity-50" href={dashboardTarget}>View</a>
-                {site.primary && <span className="text-[var(--text-secondary)]">Cannot delete root Site</span>}
+                <button type="button" onClick={(event) => openEdit(site, event.currentTarget)}>{__('Edit')}</button>
+                <a aria-disabled={!dashboardTarget} className="aria-disabled:pointer-events-none aria-disabled:opacity-50" href={dashboardTarget}>{__('View')}</a>
+                {site.primary && <span className="text-[var(--text-secondary)]">{__('Cannot delete root Site')}</span>}
               </AdminListRowActions>
             </div>
           </div>
@@ -158,7 +160,7 @@ export function NetworkSitesWorkspace() {
       className: 'break-all px-3 py-2 align-top font-mono text-xs',
       render: (site) => <a className="text-[var(--teal-700)] hover:underline" href={site.url}>{site.url}</a>,
     },
-    { key: 'status', header: 'Status', headerClassName: 'hidden w-[15%] px-3 py-2 md:table-cell', className: 'hidden px-3 py-2 align-top capitalize md:table-cell', render: (site) => site.status },
+    { key: 'status', header: 'Status', headerClassName: 'hidden w-[15%] px-3 py-2 md:table-cell', className: 'hidden px-3 py-2 align-top md:table-cell', render: (site) => __(site.status === 'public' ? 'Public' : 'Private') },
   ];
 
   return (
@@ -168,7 +170,7 @@ export function NetworkSitesWorkspace() {
       help="Each Site has one canonical address. The permanent root Site identifies the Network and must remain public or private."
       screenOptions={
         <label className="flex items-center gap-3 text-sm">
-          Sites per page
+          {__('Sites per page')}
           <select
             className="min-h-9 border border-[var(--border-strong)] bg-white px-2"
             value={pageSize}
@@ -211,7 +213,7 @@ export function NetworkSitesWorkspace() {
             setCreateOpen(true);
           }}
         >
-          Add New
+          {__('Add New')}
         </Button>
       }
     >
@@ -233,7 +235,7 @@ export function NetworkSitesWorkspace() {
               event.preventDefault();
               createSite.mutate(createInput, {
                 onSuccess: () => {
-                  setNotice(`Site “${createInput.name.trim()}” created.`);
+                  setNotice(__('Site “{name}” created.', { name: createInput.name.trim() }));
                   setCreateOpen(false);
                   setCreateInput(initialCreateInput);
                 },
@@ -241,9 +243,9 @@ export function NetworkSitesWorkspace() {
             }}
           >
             <DialogHeader>
-              <DialogTitle>Add Site</DialogTitle>
+              <DialogTitle>{__('Add Site')}</DialogTitle>
               <DialogDescription>
-                Configure a Site in this Network. Network ownership is set automatically.
+                {__('Configure a Site in this Network. Network ownership is set automatically.')}
               </DialogDescription>
             </DialogHeader>
             <DialogBody className="grid grid-cols-12 gap-3.5">
@@ -260,16 +262,16 @@ export function NetworkSitesWorkspace() {
               />
               {createSite.error && (
                 <p className="col-span-12 border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                  We could not create this Site. Check the details and try again.
+                  {__('We could not create this Site. Check the details and try again.')}
                 </p>
               )}
             </DialogBody>
             <DialogFooter>
               <Button className="h-11 sm:h-10" disabled={createSite.isPending} type="button" variant="outline" onClick={closeCreate}>
-                Cancel
+                {__('Cancel')}
               </Button>
               <Button className="h-11 sm:h-10" disabled={createSite.isPending} type="submit">
-                {createSite.isPending ? 'Creating…' : 'Add Site'}
+                {__(createSite.isPending ? 'Creating…' : 'Add Site')}
               </Button>
             </DialogFooter>
           </form>
@@ -295,7 +297,7 @@ export function NetworkSitesWorkspace() {
                   { siteId: editingSite.id, input: editInput },
                   {
                     onSuccess: () => {
-                      setNotice(`Site “${editInput.name.trim()}” updated.`);
+                      setNotice(__('Site “{name}” updated.', { name: editInput.name.trim() }));
                       setEditingSite(undefined);
                       setEditInput(undefined);
                     },
@@ -304,14 +306,15 @@ export function NetworkSitesWorkspace() {
               }}
             >
               <DialogHeader>
-                <DialogTitle>Edit Site</DialogTitle>
-                <DialogDescription>Update this Site’s details and URL aliases.</DialogDescription>
+                <DialogTitle>{__('Edit Site')}</DialogTitle>
+                <DialogDescription>{__('Update this Site’s details and URL aliases.')}</DialogDescription>
               </DialogHeader>
               <DialogBody className="grid grid-cols-12 gap-3.5">
                 <SiteConfigurationFields
                   autoFocus
                   disabled={updateSite.isPending}
                   iconURL={editingSite.icon_url}
+                  iconEditable={editingSite.id === environment.data?.site_id}
                   rootSite={editingSite.primary}
                   showCanonicalURL={false}
                   status={editInput.status}
@@ -325,8 +328,8 @@ export function NetworkSitesWorkspace() {
                 <div className="col-span-12 border-t border-[var(--border)] pt-4">
                   {editingSite.primary ? (
                     <p className="text-sm leading-5 text-[var(--text-secondary)]">
-                      <strong className="text-[var(--text-primary)]">Root Site protected.</strong>{' '}
-                      Every Network must retain its root Site, so this Site cannot be deleted.
+                      <strong className="text-[var(--text-primary)]">{__('Root Site protected.')}</strong>{' '}
+                      {__('Every Network must retain its root Site, so this Site cannot be deleted.')}
                     </p>
                   ) : (
                     <Button
@@ -339,22 +342,22 @@ export function NetworkSitesWorkspace() {
                         setDeletingSite(editingSite);
                       }}
                     >
-                      Delete Site…
+                      {__('Delete Site…')}
                     </Button>
                   )}
                 </div>
                 {updateSite.error && (
                   <p className="col-span-12 border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                    We could not update this Site. Check the details and try again.
+                    {__('We could not update this Site. Check the details and try again.')}
                   </p>
                 )}
               </DialogBody>
               <DialogFooter>
                 <Button className="h-11 sm:h-10" disabled={updateSite.isPending} type="button" variant="outline" onClick={closeEdit}>
-                  Cancel
+                  {__('Cancel')}
                 </Button>
                 <Button className="h-11 sm:h-10" disabled={updateSite.isPending} type="submit">
-                  {updateSite.isPending ? 'Saving…' : 'Update Site'}
+                  {__(updateSite.isPending ? 'Saving…' : 'Update Site')}
                 </Button>
               </DialogFooter>
             </form>
@@ -366,21 +369,21 @@ export function NetworkSitesWorkspace() {
         {deletingSite && (
           <DialogContent closeDisabled={deleteSite.isPending}>
             <DialogHeader>
-              <DialogTitle>Delete {deletingSite.name}?</DialogTitle>
+              <DialogTitle>{__('Delete {name}?', { name: deletingSite.name })}</DialogTitle>
               <DialogDescription>
-                This permanently removes the Site and its configuration. This cannot be undone.
+                {__('This permanently removes the Site and its configuration. This cannot be undone.')}
               </DialogDescription>
             </DialogHeader>
             {deleteSite.error && (
               <DialogBody>
                 <p className="border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
-                  We could not delete this Site. Confirm it is not the Network root Site and try again.
+                  {__('We could not delete this Site. Confirm it is not the Network root Site and try again.')}
                 </p>
               </DialogBody>
             )}
             <DialogFooter>
               <Button disabled={deleteSite.isPending} type="button" variant="outline" onClick={closeDelete}>
-                Cancel
+                {__('Cancel')}
               </Button>
               <Button
                 disabled={deleteSite.isPending}
@@ -388,12 +391,12 @@ export function NetworkSitesWorkspace() {
                 variant="destructive"
                 onClick={() => deleteSite.mutate(deletingSite.id, {
                   onSuccess: () => {
-                    setNotice(`Site “${deletingSite.name}” deleted.`);
+                    setNotice(__('Site “{name}” deleted.', { name: deletingSite.name }));
                     setDeletingSite(undefined);
                   },
                 })}
               >
-                {deleteSite.isPending ? 'Deleting…' : 'Delete permanently'}
+                {__(deleteSite.isPending ? 'Deleting…' : 'Delete permanently')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -402,7 +405,7 @@ export function NetworkSitesWorkspace() {
 
       {sites.isLoading ? (
         <p className="border border-[var(--border-strong)] bg-white p-5 text-sm text-[var(--text-secondary)]" role="status">
-          Loading Sites…
+          {__('Loading Sites…')}
         </p>
       ) : sites.data?.items.length === 0 ? (
         <AdminListEmpty
@@ -443,11 +446,12 @@ function SiteIcon({ iconURL, name }: { iconURL?: string; name: string }) {
 }
 
 function Notice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  const __ = useAdminTranslations();
   return (
     <div className="mb-3 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 border-l-emerald-600 bg-white px-3 py-2 text-sm" role="status">
       <p>{message}</p>
       <button type="button" className="min-h-9 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]" onClick={onDismiss}>
-        Dismiss
+        {__('Dismiss')}
       </button>
     </div>
   );

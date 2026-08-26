@@ -41,10 +41,12 @@ import {
   AdminListToolbar,
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
+import { useAdminTranslations } from './adminLocalization';
 
 const allowedFileTypes = '.jpg,.jpeg,.png,.gif,.webp,.mp4,.webm,.pdf,.txt,.md,.csv,.zip,.docx,.xlsx,.pptx';
 
 export function MediaWorkspace() {
+  const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const [kind, setKind] = useState<AdminAssetKindFilter>('all');
@@ -94,14 +96,14 @@ export function MediaWorkspace() {
             <AdminListRowActions>
               {status === 'active' ? (
                 <>
-                  <button type="button" onClick={(event) => { editTriggerRef.current = event.currentTarget; setEditAsset(asset); }}>Edit</button>
-                  <a href={asset.content_url} target="_blank" rel="noreferrer">View</a>
-                  <button type="button" className="text-red-700" onClick={() => updateState.mutate({ status: 'deleted', items: [{ id: asset.id, revision: asset.revision }] }, { onSuccess: () => { setNotice('Item moved to Trash.'); requestAnimationFrame(() => trashFilterRef.current?.focus()); } })}>Trash</button>
+                  <button type="button" onClick={(event) => { editTriggerRef.current = event.currentTarget; setEditAsset(asset); }}>{__('Edit')}</button>
+                  <a href={asset.content_url} target="_blank" rel="noreferrer">{__('View')}</a>
+                  <button type="button" className="text-red-700" onClick={() => updateState.mutate({ status: 'deleted', items: [{ id: asset.id, revision: asset.revision }] }, { onSuccess: () => { setNotice(__('Item moved to Trash.')); requestAnimationFrame(() => trashFilterRef.current?.focus()); } })}>{__('Trash')}</button>
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={() => updateState.mutate({ status: 'active', items: [{ id: asset.id, revision: asset.revision }] }, { onSuccess: () => { setNotice('Item restored.'); requestAnimationFrame(() => allFilterRef.current?.focus()); } })}>Restore</button>
-                  <button type="button" className="text-red-700" onClick={() => setDeleteAsset(asset)}>Delete permanently</button>
+                  <button type="button" onClick={() => updateState.mutate({ status: 'active', items: [{ id: asset.id, revision: asset.revision }] }, { onSuccess: () => { setNotice(__('Item restored.')); requestAnimationFrame(() => allFilterRef.current?.focus()); } })}>{__('Restore')}</button>
+                  <button type="button" className="text-red-700" onClick={() => setDeleteAsset(asset)}>{__('Delete permanently')}</button>
                 </>
               )}
             </AdminListRowActions>
@@ -133,7 +135,7 @@ export function MediaWorkspace() {
   function bulkControls(id: string, selectRef?: React.RefObject<HTMLSelectElement | null>) {
     return (
       <div className="flex min-w-0 items-center gap-2">
-        <label className="sr-only" htmlFor={id}>Bulk actions</label>
+        <label className="sr-only" htmlFor={id}>{__('Bulk actions')}</label>
         <select
           ref={selectRef}
           id={id}
@@ -142,8 +144,8 @@ export function MediaWorkspace() {
           disabled={pending}
           onChange={(event) => setBulkAction(event.target.value)}
         >
-          <option value="">Bulk actions</option>
-          <option value={status === 'active' ? 'trash' : 'restore'}>{status === 'active' ? 'Move to Trash' : 'Restore'}</option>
+          <option value="">{__('Bulk actions')}</option>
+          <option value={status === 'active' ? 'trash' : 'restore'}>{__(status === 'active' ? 'Move to Trash' : 'Restore')}</option>
         </select>
         <Button
           type="button"
@@ -153,7 +155,7 @@ export function MediaWorkspace() {
           disabled={!bulkAction || selectedItems.length === 0 || pending}
           onClick={() => applyBulkAction(selectRef?.current ?? null)}
         >
-          Apply
+          {__('Apply')}
         </Button>
       </div>
     );
@@ -166,7 +168,7 @@ export function MediaWorkspace() {
       help="Images and videos can be used as featured media. Other supported files download safely. Trash is reversible until an item is permanently deleted."
       screenOptions={
         <label className="grid gap-1 text-xs font-semibold text-slate-700">
-          Items per page
+          {__('Items per page')}
           <select
             className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9"
             value={pageSize}
@@ -204,7 +206,7 @@ export function MediaWorkspace() {
               className={kind === value && status === 'active' ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--teal-700)] hover:underline'}
               onClick={() => changeView(value, 'active')}
             >
-              {value === 'all' ? 'All' : value === 'image' ? 'Images' : value === 'video' ? 'Videos' : 'Files'}
+              {__(value === 'all' ? 'All' : value === 'image' ? 'Images' : value === 'video' ? 'Videos' : 'Files')}
             </button>
           ))}
           <button
@@ -213,7 +215,7 @@ export function MediaWorkspace() {
             className={status === 'deleted' ? 'font-semibold text-[var(--text-primary)]' : 'text-red-700 hover:underline'}
             onClick={() => changeView('all', 'deleted')}
           >
-            Trash
+            {__('Trash')}
           </button>
         </AdminListFilters>
       }
@@ -233,18 +235,18 @@ export function MediaWorkspace() {
           className="rounded-none border-[var(--teal-600)] text-[var(--teal-700)]"
           onClick={() => setUploadOpen(true)}
         >
-          <Upload aria-hidden="true" className="mr-1.5 size-4" />Add New
+          <Upload aria-hidden="true" className="mr-1.5 size-4" />{__('Add New')}
         </Button>
       }
     >
       {notice && <Notice message={notice} onDismiss={() => setNotice('')} />}
       {(updateState.error || deleteMutation.error) && (
         <p className="mb-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">
-          {assetErrorMessage(updateState.error ?? deleteMutation.error)}
+          {__(assetErrorMessage(updateState.error ?? deleteMutation.error))}
         </p>
       )}
-      {list.isLoading && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">Loading Media Library…</p>}
-      {list.error && <ErrorState title="Media Library unavailable" onRetry={() => list.refetch()} />}
+      {list.isLoading && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">{__('Loading Media Library…')}</p>}
+      {list.error && <ErrorState title={__('Media Library unavailable')} onRetry={() => list.refetch()} />}
       {list.data?.items.length === 0 && (
         <AdminListEmpty
           title={status === 'deleted' ? 'Trash is empty' : 'No media found'}
@@ -291,6 +293,7 @@ export function MediaWorkspace() {
 }
 
 function UploadDialog({ open, triggerRef, onClose, onUploaded }: { open: boolean; triggerRef: React.RefObject<HTMLButtonElement | null>; onClose: () => void; onUploaded: (asset: AdminAsset) => void }) {
+  const __ = useAdminTranslations();
   const upload = useUploadAdminAsset();
   const [file, setFile] = useState<File>();
   const [altText, setAltText] = useState('');
@@ -319,17 +322,17 @@ function UploadDialog({ open, triggerRef, onClose, onUploaded }: { open: boolean
           });
         }}>
           <DialogHeader>
-            <DialogTitle>Upload media or file</DialogTitle>
-            <DialogDescription>Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB.</DialogDescription>
+            <DialogTitle>{__('Upload media or file')}</DialogTitle>
+            <DialogDescription>{__('Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB.')}</DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-4">
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-              File
+              {__('File')}
               <Input type="file" accept={allowedFileTypes} required disabled={upload.isPending} onChange={(event) => { setFile(event.target.files?.[0]); setAltText(''); upload.reset(); }} />
             </label>
             {isImage && (
               <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                Alternative text
+                {__('Alternative text')}
                 <textarea
                   className="min-h-24 w-full rounded-none border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                   maxLength={500}
@@ -337,14 +340,14 @@ function UploadDialog({ open, triggerRef, onClose, onUploaded }: { open: boolean
                   disabled={upload.isPending}
                   onChange={(event) => setAltText(event.target.value)}
                 />
-                <span className="text-xs font-normal text-[var(--text-secondary)]">Describe the image for people who cannot see it. Leave empty only for decorative images.</span>
+                <span className="text-xs font-normal text-[var(--text-secondary)]">{__('Describe the image for people who cannot see it. Leave empty only for decorative images.')}</span>
               </label>
             )}
-            {upload.error && <p className="border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{assetErrorMessage(upload.error)}</p>}
+            {upload.error && <p className="border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(assetErrorMessage(upload.error))}</p>}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={upload.isPending} onClick={close}>Cancel</Button>
-            <Button type="submit" disabled={!file || upload.isPending}>{upload.isPending ? 'Uploading…' : 'Upload'}</Button>
+            <Button type="button" variant="outline" disabled={upload.isPending} onClick={close}>{__('Cancel')}</Button>
+            <Button type="submit" disabled={!file || upload.isPending}>{__(upload.isPending ? 'Uploading…' : 'Upload')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -353,6 +356,7 @@ function UploadDialog({ open, triggerRef, onClose, onUploaded }: { open: boolean
 }
 
 function EditDialog({ asset, triggerRef, onClose, onUpdated }: { asset?: AdminAsset; triggerRef: React.RefObject<HTMLButtonElement | null>; onClose: () => void; onUpdated: (asset: AdminAsset) => void }) {
+  const __ = useAdminTranslations();
   const update = useUpdateAdminAsset();
   const [fileName, setFileName] = useState('');
   const [altText, setAltText] = useState('');
@@ -370,14 +374,14 @@ function EditDialog({ asset, triggerRef, onClose, onUpdated }: { asset?: AdminAs
     <Dialog open={Boolean(asset)} onOpenChange={(next) => !next && close()}>
       <DialogContent closeDisabled={update.isPending} onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.focus(); }}>
         <form onSubmit={(event) => { event.preventDefault(); if (asset) update.mutate({ assetId: asset.id, input: { file_name: fileName, alt_text: altText, revision: asset.revision } }, { onSuccess: onUpdated }); }}>
-          <DialogHeader><DialogTitle>Edit media details</DialogTitle><DialogDescription>Update the display name and accessibility text.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{__('Edit media details')}</DialogTitle><DialogDescription>{__('Update the display name and accessibility text.')}</DialogDescription></DialogHeader>
           <DialogBody className="grid gap-4">
             {asset?.kind === 'image' && <Image unoptimized src={asset.content_url} alt={asset.alt_text || ''} width={640} height={320} className="max-h-48 w-full object-contain" />}
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">File name<Input required maxLength={255} value={fileName} disabled={update.isPending} onChange={(event) => setFileName(event.target.value)} /></label>
-            {asset?.kind === 'image' && <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Alternative text<textarea className="min-h-24 rounded-none border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600" maxLength={500} value={altText} disabled={update.isPending} onChange={(event) => setAltText(event.target.value)} /></label>}
-            {update.error && <p className="border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{assetErrorMessage(update.error)}</p>}
+            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">{__('File name')}<Input required maxLength={255} value={fileName} disabled={update.isPending} onChange={(event) => setFileName(event.target.value)} /></label>
+            {asset?.kind === 'image' && <label className="grid gap-1.5 text-sm font-semibold text-slate-700">{__('Alternative text')}<textarea className="min-h-24 rounded-none border border-slate-300 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600" maxLength={500} value={altText} disabled={update.isPending} onChange={(event) => setAltText(event.target.value)} /></label>}
+            {update.error && <p className="border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(assetErrorMessage(update.error))}</p>}
           </DialogBody>
-          <DialogFooter><Button type="button" variant="outline" disabled={update.isPending} onClick={close}>Cancel</Button><Button type="submit" disabled={update.isPending || !fileName.trim()}>{update.isPending ? 'Saving…' : 'Save changes'}</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" disabled={update.isPending} onClick={close}>{__('Cancel')}</Button><Button type="submit" disabled={update.isPending || !fileName.trim()}>{__(update.isPending ? 'Saving…' : 'Save changes')}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -385,12 +389,13 @@ function EditDialog({ asset, triggerRef, onClose, onUpdated }: { asset?: AdminAs
 }
 
 function DeleteDialog({ asset, returnFocusRef, pending, onClose, onDelete }: { asset?: AdminAsset; returnFocusRef: React.RefObject<HTMLButtonElement | null>; pending: boolean; onClose: () => void; onDelete: () => void }) {
+  const __ = useAdminTranslations();
   return (
     <Dialog open={Boolean(asset)} onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent closeDisabled={pending} onCloseAutoFocus={(event) => { event.preventDefault(); returnFocusRef.current?.focus(); }}>
-        <DialogHeader><DialogTitle>Delete this file permanently?</DialogTitle><DialogDescription>“{asset?.file_name}” and its stored bytes will be removed. This cannot be undone.</DialogDescription></DialogHeader>
-        <DialogBody><p className="text-sm text-red-700">Only items already in Trash can be permanently deleted.</p></DialogBody>
-        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button><Button type="button" variant="destructive" disabled={pending} onClick={onDelete}>{pending ? 'Deleting…' : 'Delete permanently'}</Button></DialogFooter>
+        <DialogHeader><DialogTitle>{__('Delete this file permanently?')}</DialogTitle><DialogDescription>“{asset?.file_name}” {__('and its stored bytes will be removed. This cannot be undone.')}</DialogDescription></DialogHeader>
+        <DialogBody><p className="text-sm text-red-700">{__('Only items already in Trash can be permanently deleted.')}</p></DialogBody>
+        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={onClose}>{__('Cancel')}</Button><Button type="button" variant="destructive" disabled={pending} onClick={onDelete}>{__(pending ? 'Deleting…' : 'Delete permanently')}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -408,7 +413,8 @@ function AssetPreview({ asset }: { asset: AdminAsset }) {
 }
 
 function Notice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return <div className="mb-2 flex items-center justify-between border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status"><span>{message}</span><button type="button" className="min-h-9 px-2 font-semibold" onClick={onDismiss}>Dismiss</button></div>;
+  const __ = useAdminTranslations();
+  return <div className="mb-2 flex items-center justify-between border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm text-emerald-900" role="status"><span>{message}</span><button type="button" className="min-h-9 px-2 font-semibold" onClick={onDismiss}>{__('Dismiss')}</button></div>;
 }
 
 function assetTypeLabel(mimeType: string): string {

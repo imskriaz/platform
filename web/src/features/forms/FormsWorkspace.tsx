@@ -30,7 +30,6 @@ import {
   AdminListStatus,
   AdminListTable,
   AdminListToolbar,
-  AdminListViewProvider,
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
@@ -95,9 +94,7 @@ export function FormsWorkspace() {
         />
       ) : (
         <>
-          <AdminListViewProvider>
-            <FormsTable items={query.data?.items ?? []} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} />
-          </AdminListViewProvider>
+          <FormsTable items={query.data?.items ?? []} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} />
           {query.data && (
             <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds), query.isLoading)}>
               <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelectedIds([]); setBulkAction(''); }} />

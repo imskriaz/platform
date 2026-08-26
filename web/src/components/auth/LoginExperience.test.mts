@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const experienceURL = new URL('./LoginExperience.tsx', import.meta.url);
 const codeInputURL = new URL('./OtpCodeInput.tsx', import.meta.url);
-const themeURL = new URL('../../../../packages/theme-alumnicommons/src/theme.tsx', import.meta.url);
+const themeURL = new URL('../../../../themes/community/src/theme.tsx', import.meta.url);
 
 test('offers only sign-in methods reported as available and falls back safely', async () => {
   const source = await readFile(experienceURL, 'utf8');

@@ -46,7 +46,7 @@ test('member slugs retain one global user identity across hierarchy directives',
 
 test('notification integrity accepts only the enabled effective channel and effective member', () => {
   assert.match(migration, /notification_channel_is_effective_for_network\(/u);
-  assert.match(migration, /effective_network_package_status\(/u);
+  assert.match(migration, /effective_network_plugin_status\(/u);
   assert.match(migration, /effective_network_membership\(NEW\.network_id, NEW\.recipient_user_id\)/u);
 });
 

@@ -27,3 +27,11 @@ test('keeps Network editing on the current membership without a redundant member
   assert.match(editor, /user\.sites/);
   assert.match(editor, /Regenerate member ID/);
 });
+
+test('keeps Site access compact and uses the user-level save action', () => {
+  assert.match(editor, /label_visibility: 'hidden'/);
+  assert.match(editor, /From Network/);
+  assert.match(editor, />Edit User<\/Button>/);
+  assert.doesNotMatch(editor, /header: 'Address'/);
+  assert.doesNotMatch(editor, />Update Membership<\/Button>/);
+});

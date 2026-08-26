@@ -14,12 +14,12 @@ test('keeps the requested WordPress toolbar order without a separate My Sites it
   const source = await readFile(sourceURL, 'utf8');
   const toolbar = source.slice(source.indexOf('<header ref={toolbarRef}'), source.indexOf('</header>'));
   const identity = toolbar.indexOf('href={siteHref(surfaceHref)}');
-  const networks = toolbar.indexOf('aria-label="My Networks"');
+  const networks = toolbar.indexOf("aria-label={__('My Networks')}");
   const create = toolbar.indexOf('href="/admin/posts/new"');
-  const search = toolbar.indexOf('aria-label="Search administration"');
-  const languages = toolbar.indexOf('aria-label="Content language"');
+  const search = toolbar.indexOf("aria-label={__('Search administration')}");
+  const languages = toolbar.indexOf("aria-label={__('Content language')}");
   const notifications = toolbar.indexOf('<NotificationCenter');
-  const account = toolbar.indexOf('aria-label="Account"');
+  const account = toolbar.indexOf("aria-label={__('Account')}");
 
   assert.ok(identity >= 0);
   assert.ok(identity < networks);
@@ -31,13 +31,25 @@ test('keeps the requested WordPress toolbar order without a separate My Sites it
   assert.doesNotMatch(toolbar, />My Sites</);
 });
 
-test('shows the content language switcher only when multiple language packages are active', async () => {
+test('shows the content language switcher only when multiple Languages are active', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /useActiveLanguages\(\{ retry: false \}\)/u);
+  assert.match(source, /useSiteSettings\(\{ retry: false \}\)/u);
   assert.match(source, /toolbarLanguages\.length > 1/u);
-  assert.match(source, /role="menu" aria-label="Content language"/u);
-  assert.match(source, /adminLanguageHref\('\/admin\/posts', '', language\.locale\)/u);
+  assert.match(source, /role="menu" aria-label=\{__\('Content language'\)\}/u);
+  assert.match(source, /useAdminLanguageSelection/u);
+  assert.match(source, /primaryLocale: siteSettings\.data\?\.primary_locale \?\? null/u);
+  assert.match(source, /selectLanguage\(language\.locale\)/u);
+  assert.match(source, /<LanguageFlag emoji=\{activeLanguage\?\.flag_emoji\} \/>/u);
+  assert.match(source, /<LanguageFlag emoji=\{language\.flag_emoji\} \/>/u);
+  assert.match(source, /function languageFlagSource\(emoji: string\)/u);
+  assert.match(source, /character\.codePointAt\(0\)!\.toString\(16\)/u);
+  assert.match(source, /onError=\{\(event\) => event\.currentTarget\.classList\.add\('hidden'\)\}/u);
+  assert.match(source, /type="button"[\s\S]*role="menuitem"[\s\S]*selectLanguage\(language\.locale\)/u);
+  assert.doesNotMatch(source, /href="\/admin\/posts"/u);
+  const languageSwitcher = source.slice(source.indexOf("toolbarLanguages.length > 1"), source.indexOf('<NotificationCenter'));
+  assert.doesNotMatch(languageSwitcher, /\bhref\s*=/u);
 });
 
 test('opens toolbar menus for mouse and keyboard users with touch click fallback', async () => {
@@ -53,7 +65,7 @@ test('opens toolbar menus for mouse and keyboard users with touch click fallback
   assert.match(source, /event\.key !== 'Escape'/);
   assert.match(source, /aria-haspopup="menu"/);
   assert.match(source, /aria-haspopup="dialog"/);
-  assert.match(source, /role="dialog" aria-label="Search administration"/);
+  assert.match(source, /role="dialog" aria-label=\{__\('Search administration'\)\}/);
 });
 
 test('keeps the Network cascade scoped to Sites and authorized administration links', async () => {
@@ -62,10 +74,10 @@ test('keeps the Network cascade scoped to Sites and authorized administration li
   assert.match(source, /const sites = network\.sites/);
   assert.match(source, /adminSiteTarget\(site\.url, environment\.site_url, '\/admin'\)/);
   assert.match(source, /adminSiteTarget\(networkAdminSite, environment\.site_url, '\/admin\/network'\)/);
-  assert.match(source, />\s*Network Admin\s*</);
+  assert.match(source, /\{__\('Network Admin'\)\}/);
   assert.match(source, /environment\.platform_admin[\s\S]*isPlatformNetwork\(sites, environment\.platform_url\)/);
   assert.match(source, /environment\.platform_url,[\s\S]*environment\.site_url,[\s\S]*'\/admin\/platform'/);
-  assert.match(source, />\s*Platform Admin\s*</);
+  assert.match(source, /\{__\('Platform Admin'\)\}/);
 });
 
 test('shows Platform Admin only in the Network that owns the canonical Platform Site', () => {

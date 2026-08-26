@@ -8,6 +8,7 @@ import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { sessionCredential } from '../core/auth/credentials.ts';
 import type { FieldGroupsService } from '../core/field/service.ts';
 import type { ActiveLanguagesService } from '../core/languages/service.ts';
+import { LanguageCatalogNotFoundError, type LanguageCatalogService } from '../core/languages/catalog-service.ts';
 import type { AccessibleNetworksService } from '../core/networks/service.ts';
 import {
   InvalidNotificationInputError,
@@ -48,7 +49,7 @@ import {
   FormsInactiveError,
   InvalidFormInputError,
   type FormsService,
-} from '../modules/forms/index.ts';
+} from '../plugins/forms/index.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import {
@@ -84,6 +85,7 @@ export type PublicRouteServices = {
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
   languages: Pick<ActiveLanguagesService, 'list'>;
+  languageCatalogs: Pick<LanguageCatalogService, 'get'>;
   notifications: NotificationServiceContract;
   forms: Pick<FormsService, 'getPublished' | 'submit'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
@@ -210,6 +212,9 @@ export async function routePublicOperation(
       case 'listActiveLanguages':
         assertNoQuery(request);
         return jsonResponse(await services.languages.list(tenant));
+      case 'getLanguageCatalog':
+        assertNoQuery(request);
+        return jsonResponse(await services.languageCatalogs.get(tenant, pathParameters.locale ?? ''));
       case 'listNotifications': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
         return jsonResponse(await services.notifications.list(
@@ -299,6 +304,7 @@ export async function routePublicOperation(
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
     if (error instanceof BlockNotFoundError) return apiError(404, 'post_not_found', 'This content is not available.');
+    if (error instanceof LanguageCatalogNotFoundError) return apiError(404, 'language_catalog_not_found', 'This Language is not available.');
     if (error instanceof NotificationNotFoundError) {
       return apiError(404, 'notification_not_found', 'This notification is no longer available.');
     }
@@ -418,7 +424,8 @@ function unavailable(operationId: string): Response {
     case 'setCommentSubscription':
       return apiError(503, 'comments_unavailable', 'Comments are temporarily unavailable.');
     case 'listActiveLanguages':
-      return apiError(503, 'packages_unavailable', 'Language choices are temporarily unavailable.');
+    case 'getLanguageCatalog':
+      return apiError(503, 'languages_unavailable', 'Language choices are temporarily unavailable.');
     case 'listNotifications':
     case 'updateNotificationState':
     case 'markAllNotificationsRead':

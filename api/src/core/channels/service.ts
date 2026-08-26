@@ -278,14 +278,14 @@ async function runDriverAttempt<T>(
 }
 
 export type RegisterNotificationDrivers = (registry: NotificationDriverRegistrationScope) => void;
-export type PackageNotificationDriverRegistration = {
+export type PluginNotificationDriverRegistration = {
   owner: string;
   allowedScopes: readonly ('platform' | 'network' | 'site')[];
   registrar: RegisterNotificationDrivers;
 };
 
 export function coreNotificationDrivers(
-  registrations: readonly PackageNotificationDriverRegistration[] = [],
+  registrations: readonly PluginNotificationDriverRegistration[] = [],
   environment: NodeJS.ProcessEnv = process.env,
   runTransaction: NotificationTransactionRunner = (context, operation) => withTransaction(
     context,

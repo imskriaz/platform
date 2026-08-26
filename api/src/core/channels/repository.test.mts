@@ -30,7 +30,7 @@ test('resolves an exact Network override before its inherited Platform channel',
   assert.match(calls[0]?.sql ?? '', /DISTINCT ON \(channel\.channel_key\)/u);
   assert.match(calls[0]?.sql ?? '', /ancestor\.network_id IS NOT NULL OR channel\.network_id IS NULL/u);
   assert.match(calls[0]?.sql ?? '', /ancestor\.depth DESC NULLS LAST/u);
-  assert.match(calls[0]?.sql ?? '', /effective_network_package_status\(/u);
+  assert.match(calls[0]?.sql ?? '', /effective_network_plugin_status\(/u);
   assert.match(calls[0]?.sql ?? '', /SPLIT_PART\(effective_channels\.driver_key, '\.', 1\)/u);
   assert.match(calls[0]?.sql ?? '', /meta\.meta_key NOT LIKE 'state\.%'/u);
   assert.equal(calls.length, 1);
@@ -226,7 +226,7 @@ test('discovers due Networks after a cursor and wraps so a noisy Network cannot 
   assert.match(discoverySQL, /network\.id <= \$2::BIGINT/u);
   assert.match(discoverySQL, /notification\.network_id = network\.id/u);
   assert.match(discoverySQL, /notification\.expires_at IS NOT NULL/u);
-  assert.match(discoverySQL, /effective_network_package_status\(/u);
+  assert.match(discoverySQL, /effective_network_plugin_status\(/u);
   assert.match(discoverySQL, /active_channel\.status = 'enabled'/u);
   assert.match(discoverySQL, /ORDER BY traversal_pass, network_id/u);
   assert.equal((discoverySQL.match(/LIMIT \$1/gu) ?? []).length, 3);

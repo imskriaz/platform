@@ -21,7 +21,7 @@ export type HooksOptions = {
   callbackTimeoutMs?: number;
 };
 
-export type HookOwner = 'core' | `module:${string}`;
+export type HookOwner = 'core' | `plugin:${string}`;
 
 export type HookScopeOptions = {
   owner: HookOwner;
@@ -115,8 +115,8 @@ export class Hooks<
   }
 
   scope(options: HookScopeOptions): HookScope<Actions, Filters> {
-    if (options.owner !== 'core' && !/^module:[a-z][a-z0-9-]{0,63}$/u.test(options.owner)) {
-      throw new TypeError('Hook owner must be core or a valid module owner');
+    if (options.owner !== 'core' && !/^plugin:[a-z][a-z0-9-]{0,63}$/u.test(options.owner)) {
+      throw new TypeError('Hook owner must be core or a valid Plugin owner');
     }
     if (!/^([a-z][a-z0-9-]{0,63}\.)+$/u.test(options.prefix)) {
       throw new TypeError('Hook prefix must contain lowercase namespace segments');
@@ -628,7 +628,7 @@ export class HookScope<
       throw new TypeError(`Hook ${name} is outside the ${this.prefix} namespace`);
     }
     if (this.names && !this.names.has(name)) {
-      throw new TypeError(`Hook ${name} is not declared by this package`);
+      throw new TypeError(`Hook ${name} is not declared by this Plugin`);
     }
   }
 

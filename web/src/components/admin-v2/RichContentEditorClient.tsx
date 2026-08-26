@@ -35,8 +35,10 @@ import {
 import { ImageIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AssetPickerDialog } from './AssetPickerDialog';
+import { useAdminTranslations } from './adminLocalization';
 
 export function RichContentEditorClient({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const __ = useAdminTranslations();
   const editorRef = useRef<MDXEditorMethods>(null);
   const mediaButtonRef = useRef<HTMLButtonElement>(null);
   const [mediaOpen, setMediaOpen] = useState(false);
@@ -57,7 +59,7 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
           onClick={() => setMediaOpen(true)}
         >
           <ImageIcon size={16} aria-hidden="true" />
-          Add Media
+          {__('Add Media')}
         </button>
       </div>
       <MDXEditor
@@ -69,7 +71,11 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
           setParseError('');
           if (!initialMarkdownNormalize) onChange(markdown);
         }}
-        onError={() => setParseError('Some source formatting could not be shown visually. Correct it in Code view.')}
+        onError={() => setParseError(__('Some source formatting could not be shown visually. Correct it in Code view.'))}
+        translation={(_key, defaultValue, interpolations = {}) => __(
+          defaultValue.replace(/\{\{([a-z][a-z0-9_]*)\}\}/giu, '{$1}'),
+          interpolations as Readonly<Record<string, string | number>>,
+        )}
         plugins={[
           headingsPlugin(),
           listsPlugin(),
@@ -137,9 +143,9 @@ export function RichContentEditorClient({ value, onChange }: { value: string; on
       <AssetPickerDialog
         open={mediaOpen}
         triggerRef={mediaButtonRef}
-        title="Add Media"
-        description="Upload an image or choose one from the Site Media Library."
-        selectLabel="Insert into content"
+        title={__('Add Media')}
+        description={__('Upload an image or choose one from the Site Media Library.')}
+        selectLabel={__('Insert into content')}
         onClose={() => setMediaOpen(false)}
         onSelect={(asset) => {
           const alt = asset.alt_text.replaceAll('[', '\\[').replaceAll(']', '\\]');

@@ -39,6 +39,7 @@ import {
   assetPickerQuery,
   normalizeAssetPickerSearch,
 } from './AssetPickerModel';
+import { useAdminTranslations } from './adminLocalization';
 
 type PickerMeta = Record<string, never>;
 type PickerBody = Record<string, unknown>;
@@ -81,6 +82,7 @@ export function AssetPickerDialog({
   onClose,
   onSelect,
 }: AssetPickerDialogProps) {
+  const __ = useAdminTranslations();
   const [tab, setTab] = useState<AssetPickerTab>('upload');
   const [selected, setSelected] = useState<AdminAsset>();
   const [uploaded, setUploaded] = useState<AdminAsset>();
@@ -119,10 +121,10 @@ export function AssetPickerDialog({
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <TabsList
-            aria-label={`Choose ${kind === 'media' ? 'media' : kind} source`}
+            aria-label={`${__('Choose')} ${__(kind === 'media' ? 'media' : kind)} ${__('source')}`}
             className="shrink-0 border-y border-slate-200 border-b-slate-200 bg-slate-50 px-5"
           >
-            {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{item.label}</TabsTrigger>)}
+            {ASSET_PICKER_TABS.map((item) => <TabsTrigger key={item.id} disabled={pending} value={item.id}>{__(item.label)}</TabsTrigger>)}
           </TabsList>
 
           <TabsContent className="min-h-0 flex-1 overflow-hidden" value={tab}>
@@ -153,10 +155,10 @@ export function AssetPickerDialog({
 
         <DialogFooter className="items-center gap-3 sm:justify-between">
           <p className="min-w-0 truncate text-xs text-slate-600" aria-live="polite">
-            {chosen ? `Selected: ${chosen.file_name}` : `Select or upload one ${kind === 'media' ? 'image or video' : kind}.`}
+            {chosen ? `${__('Selected')}: ${chosen.file_name}` : `${__('Select or upload one')} ${__(kind === 'media' ? 'image or video' : kind)}.`}
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button type="button" variant="outline" disabled={pending} onClick={close}>Cancel</Button>
+            <Button type="button" variant="outline" disabled={pending} onClick={close}>{__('Cancel')}</Button>
             <Button
               type="button"
               disabled={!chosen || pending}
@@ -184,6 +186,7 @@ function AssetUpload({
   onPendingChange: (pending: boolean) => void;
   onUploaded: (asset: AdminAsset | undefined) => void;
 }) {
+  const __ = useAdminTranslations();
   const instanceID = useId().replaceAll(':', '-');
   const upload = useUploadAdminAsset();
   const [file, setFile] = useState<UppyFile<PickerMeta, PickerBody>>();
@@ -202,6 +205,7 @@ function AssetUpload({
       id: `asset-picker-${instanceID}`,
       autoProceed: false,
       allowMultipleUploadBatches: false,
+      locale: uppyLocale(__),
       restrictions: {
         maxNumberOfFiles: 1,
         maxFileSize: video || media ? 32 * 1024 * 1024 : DEFAULT_ASSET_PICKER_RESTRICTIONS.maxFileSize,
@@ -239,7 +243,7 @@ function AssetUpload({
       } : undefined,
     });
     return next;
-  }, [cropAspectRatio, cropOutputHeight, cropOutputWidth, hasCrop, instanceID, kind]);
+  }, [cropAspectRatio, cropOutputHeight, cropOutputWidth, hasCrop, instanceID, kind, __]);
 
   useEffect(() => {
     const refreshFile = () => {
@@ -311,7 +315,7 @@ function AssetUpload({
           />
           {!file && kind === 'image' && (
             <p className="mt-3 text-center text-xs leading-5 text-slate-500">
-              For a sharp Site Icon, use a square image at least 512 × 512 pixels.
+              {__('For a sharp Site Icon, use a square image at least 512 × 512 pixels.')}
             </p>
           )}
         </div>
@@ -319,12 +323,12 @@ function AssetUpload({
       {file && (
         <div className="grid gap-3 border-t border-slate-200 bg-white p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-6">
           {imageFile && <label className="grid gap-1 text-sm font-medium text-slate-700">
-            Alternative text <span className="font-normal text-slate-500">(optional)</span>
+            {__('Alternative text')} <span className="font-normal text-slate-500">({__('optional')})</span>
             <Input
               value={altText}
               maxLength={500}
               disabled={disabled || Boolean(uploadedID)}
-              placeholder="Describe the image if it conveys meaning"
+              placeholder={__('Describe the image if it conveys meaning')}
               onChange={(event) => setAltText(event.target.value)}
             />
           </label>}
@@ -333,11 +337,11 @@ function AssetUpload({
             disabled={editing || upload.isPending || Boolean(uploadedID)}
             onClick={uploadImage}
           >
-            {uploadedID ? 'Uploaded' : upload.isPending ? 'Uploading…' : editing ? 'Finish editing first' : `Upload ${kind === 'media' ? 'media' : kind}`}
+            {uploadedID ? __('Uploaded') : upload.isPending ? __('Uploading…') : editing ? __('Finish editing first') : `${__('Upload')} ${__(kind === 'media' ? 'media' : kind)}`}
           </Button>
           {upload.error && (
             <p className="border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900 sm:col-span-2" role="alert">
-              {assetPickerErrorMessage(upload.error, 'upload', kind)}
+              {__(assetPickerErrorMessage(upload.error, 'upload', kind))}
             </p>
           )}
         </div>
@@ -359,6 +363,7 @@ function AssetImageLibrary({
   selectedID?: string | null;
   onSelect: (asset: AdminAsset) => void;
 }) {
+  const __ = useAdminTranslations();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
@@ -377,7 +382,7 @@ function AssetImageLibrary({
         }}
       >
         {mediaKind && onMediaKindChange && (
-          <label className="sr-only" htmlFor="asset-picker-media-kind">Media type</label>
+          <label className="sr-only" htmlFor="asset-picker-media-kind">{__('Media type')}</label>
         )}
         {mediaKind && onMediaKindChange && (
           <select
@@ -386,37 +391,37 @@ function AssetImageLibrary({
             value={mediaKind}
             onChange={(event) => onMediaKindChange(event.target.value as 'image' | 'video')}
           >
-            <option value="image">Images</option>
-            <option value="video">Videos</option>
+            <option value="image">{__('Images')}</option>
+            <option value="video">{__('Videos')}</option>
           </select>
         )}
         <label className="relative min-w-0 flex-1">
-          <span className="sr-only">Search Media Library</span>
+          <span className="sr-only">{__('Search Media Library')}</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input
             type="search"
             className="pl-9"
             value={searchInput}
             maxLength={DEFAULT_ASSET_PICKER_RESTRICTIONS.maxSearchLength}
-            placeholder={`Search ${kind === 'image' ? 'images' : 'videos'}`}
+            placeholder={`${__('Search')} ${__(kind === 'image' ? 'images' : 'videos')}`}
             onChange={(event) => setSearchInput(event.target.value)}
           />
         </label>
-        <Button type="submit" variant="outline">Search</Button>
+        <Button type="submit" variant="outline">{__('Search')}</Button>
       </form>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-        {query.isLoading && <LibraryMessage message="Loading Media Library…" />}
+        {query.isLoading && <LibraryMessage message={__('Loading Media Library…')} />}
         {query.error && (
           <div className="grid min-h-48 place-items-center text-center">
             <div>
-              <p className="text-sm text-red-800" role="alert">{assetPickerErrorMessage(query.error, 'library', kind)}</p>
-              <Button type="button" variant="outline" className="mt-3" onClick={() => query.refetch()}>Try again</Button>
+              <p className="text-sm text-red-800" role="alert">{__(assetPickerErrorMessage(query.error, 'library', kind))}</p>
+              <Button type="button" variant="outline" className="mt-3" onClick={() => query.refetch()}>{__('Try again')}</Button>
             </div>
           </div>
         )}
         {query.data?.items.length === 0 && (
-          <LibraryMessage message={search ? `No ${kind}s match this search.` : `No ${kind}s have been uploaded yet. Use Upload files to add one.`} />
+          <LibraryMessage message={__(search ? `No ${kind}s match this search.` : `No ${kind}s have been uploaded yet. Use Upload files to add one.`)} />
         )}
         {query.data && query.data.items.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7">
@@ -446,10 +451,10 @@ function AssetImageLibrary({
 
       {query.data && query.data.page.total > 0 && (
         <div className="flex min-h-12 items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 text-xs text-slate-600">
-          <span>{page.first}–{page.last} of {query.data.page.total}</span>
+          <span>{page.first}–{page.last} {__('of')} {query.data.page.total}</span>
           <div className="flex gap-1">
-            <Button type="button" size="icon" variant="outline" aria-label="Previous images" disabled={page.previousOffset === null} onClick={() => page.previousOffset !== null && setOffset(page.previousOffset)}><ChevronLeft size={17} /></Button>
-            <Button type="button" size="icon" variant="outline" aria-label="Next images" disabled={page.nextOffset === null} onClick={() => page.nextOffset !== null && setOffset(page.nextOffset)}><ChevronRight size={17} /></Button>
+            <Button type="button" size="icon" variant="outline" aria-label={__('Previous media')} disabled={page.previousOffset === null} onClick={() => page.previousOffset !== null && setOffset(page.previousOffset)}><ChevronLeft size={17} /></Button>
+            <Button type="button" size="icon" variant="outline" aria-label={__('Next media')} disabled={page.nextOffset === null} onClick={() => page.nextOffset !== null && setOffset(page.nextOffset)}><ChevronRight size={17} /></Button>
           </div>
         </div>
       )}
@@ -466,4 +471,22 @@ function LibraryMessage({ message }: { message: string }) {
       </div>
     </div>
   );
+}
+
+function uppyLocale(translate: (message: string) => string) {
+  return {
+    strings: {
+      addMore: translate('Add more'),
+      browse: translate('browse'),
+      browseFiles: translate('browse files'),
+      cancel: translate('Cancel'),
+      dropPasteFiles: `${translate('Drop files here or')} %{browseFiles}`,
+      editFile: translate('Edit file'),
+      removeFile: translate('Remove file'),
+      upload: translate('Upload'),
+      uploadComplete: translate('Upload complete'),
+      uploadFailed: translate('Upload failed'),
+    },
+    pluralize: (count: number) => count === 1 ? 0 : 1,
+  };
 }

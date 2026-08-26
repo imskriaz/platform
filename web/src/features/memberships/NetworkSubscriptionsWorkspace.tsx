@@ -40,6 +40,7 @@ import type {
   NetworkSubscriptionStatus,
 } from './types';
 import { useAdminResource } from '@/components/admin-v2/useAdminResource';
+import { useAdminLocale, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 
 type SubscriptionFilter = 'all' | NetworkSubscriptionStatus;
 
@@ -50,6 +51,8 @@ export function PlatformNetworkSubscriptionsWorkspace({
   access: AdminWorkspaceAccess;
   service: NetworkSubscriptionAdminService;
 }) {
+  const __ = useAdminTranslations();
+  const locale = useAdminLocale();
   const [offset, setOffset] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -94,10 +97,10 @@ export function PlatformNetworkSubscriptionsWorkspace({
         current: editing,
       });
       setEditing(null);
-      setNotice(`${saved.networkName} subscription updated.`);
+      setNotice(__('{network} subscription updated.', { network: saved.networkName }));
       list.reload();
     } catch (error) {
-      setMutationError(error instanceof Error ? error : new Error('The subscription could not be updated.'));
+      setMutationError(error instanceof Error ? error : new Error(__('The subscription could not be updated.')));
     } finally {
       setSaving(false);
     }
@@ -110,7 +113,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
   const columns: AdminListColumn<NetworkSubscription>[] = [
     {
       key: 'network',
-      header: 'Network',
+      header: __('Network'),
       primary: true,
       headerClassName: 'w-[36%] px-4 py-2',
       className: 'px-4 py-2',
@@ -119,10 +122,10 @@ export function PlatformNetworkSubscriptionsWorkspace({
           {access.canManage
             ? <AdminListPrimaryButton onClick={() => edit(item)}>{item.networkName}</AdminListPrimaryButton>
             : <strong>{item.networkName}</strong>}
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{renewalLabel(item)}</p>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{renewalLabel(item, __, locale)}</p>
           {access.canManage && (
             <AdminListRowActions>
-              <button type="button" className="text-[var(--teal-700)]" onClick={() => edit(item)}>Manage</button>
+              <button type="button" className="text-[var(--teal-700)]" onClick={() => edit(item)}>{__('Manage')}</button>
             </AdminListRowActions>
           )}
         </>
@@ -130,27 +133,27 @@ export function PlatformNetworkSubscriptionsWorkspace({
     },
     {
       key: 'plan',
-      header: 'Plan',
+      header: __('Plan'),
       headerClassName: 'w-[20%] px-3 py-2',
       className: 'px-3 py-2',
       render: (item) => item.planName,
     },
     {
       key: 'status',
-      header: 'Status',
+      header: __('Status'),
       headerClassName: 'w-[16%] px-3 py-2',
       className: 'px-3 py-2',
-      render: (item) => <SubscriptionStatus status={item.status} />,
+      render: (item) => <SubscriptionStatus status={item.status} translate={__} />,
     },
     {
       key: 'usage',
-      header: 'Usage',
+      header: __('Usage'),
       headerClassName: 'w-[28%] px-3 py-2',
       className: 'px-3 py-2 text-xs text-[var(--text-secondary)]',
       render: (item) => (
         <>
-          <span className="block">{item.siteUsage} {item.siteUsage === 1 ? 'Site' : 'Sites'}</span>
-          <span className="mt-0.5 block">{item.userUsage} {item.userUsage === 1 ? 'User' : 'Users'}</span>
+          <span className="block">{item.siteUsage} {__(item.siteUsage === 1 ? 'Site' : 'Sites')}</span>
+          <span className="mt-0.5 block">{item.userUsage} {__(item.userUsage === 1 ? 'User' : 'Users')}</span>
         </>
       ),
     },
@@ -158,17 +161,17 @@ export function PlatformNetworkSubscriptionsWorkspace({
 
   return (
     <AdminWorkspace
-      title="Network Subscriptions"
+      title="Subscription"
       description="Manage the Platform plan each organization uses to operate its Network."
-      help="A Network Subscription belongs to the organization running a Network. It is separate from memberships that a Network offers to its users."
+      help={__('A subscription belongs to the organization running a Network. It is separate from memberships that a Network offers to its users.')}
       searchControls={access.canView ? (
-        <AdminListSearch label="Network Subscriptions" value={searchInput} onChange={setSearchInput} onSearch={() => {
+        <AdminListSearch label={__('Subscription')} value={searchInput} onChange={setSearchInput} onSearch={() => {
           setSearch(searchInput.trim());
           setOffset(0);
         }} />
       ) : undefined}
       filterControls={access.canView ? (
-        <AdminListFilters label="Network Subscription status">
+        <AdminListFilters label={__('Subscription status')}>
           {(['all', 'trialing', 'active', 'past_due', 'suspended', 'cancelled', 'expired'] as const).map((next) => (
             <button
               key={next}
@@ -180,12 +183,12 @@ export function PlatformNetworkSubscriptionsWorkspace({
                 setOffset(0);
               }}
             >
-              {next === 'all' ? 'All' : statusLabel(next)}
+              {__(next === 'all' ? 'All' : statusLabel(next))}
             </button>
           ))}
         </AdminListFilters>
       ) : undefined}
-      listControls={access.canView ? <AdminListToolbar label="Network Subscriptions" total={list.data?.total} /> : undefined}
+      listControls={access.canView ? <AdminListToolbar label={__('Subscription')} total={list.data?.total} /> : undefined}
     >
       {!access.canView ? (
         <MembershipPermissionState scope="Platform" />
@@ -193,19 +196,19 @@ export function PlatformNetworkSubscriptionsWorkspace({
         <>
           <MembershipMutationNotice error={mutationError} success={notice} />
           {list.loading ? (
-            <MembershipLoadingState label="Network Subscriptions" />
+            <MembershipLoadingState label={__('Subscription')} />
           ) : list.error ? (
-            <MembershipErrorState error={list.error} title="Network Subscriptions unavailable" onRetry={list.reload} />
+            <MembershipErrorState error={list.error} title={__('Subscription unavailable')} onRetry={list.reload} />
           ) : list.data?.items.length === 0 ? (
             <AdminListEmpty
-              title={search || filter !== 'all' ? 'No Network Subscriptions match this view' : 'No Network Subscriptions yet'}
-              description="Subscriptions appear after an organization obtains a Network."
+              title={__(search || filter !== 'all' ? 'No subscriptions match this view' : 'No subscriptions yet')}
+              description={__('Subscriptions appear after an organization obtains a Network.')}
             />
           ) : list.data ? (
             <>
               <AdminListTable
                 listId="platform-network-subscriptions"
-                caption="Organization subscriptions for Networks on this Platform"
+                caption={__('Organization subscriptions for Networks on this Platform')}
                 items={list.data.items}
                 getRowKey={(item) => item.networkId}
                 columns={columns}
@@ -213,7 +216,7 @@ export function PlatformNetworkSubscriptionsWorkspace({
                 rowClassName="align-top"
               />
               <AdminListBottomControls>
-                <AdminListPagination embedded label="Network Subscriptions" limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
+                <AdminListPagination embedded label={__('Subscription')} limit={MEMBERSHIP_PAGE_SIZE} offset={offset} total={list.data.total} onOffsetChange={setOffset} />
               </AdminListBottomControls>
             </>
           ) : null}
@@ -223,19 +226,19 @@ export function PlatformNetworkSubscriptionsWorkspace({
       <Dialog open={editing !== null} onOpenChange={(open) => !open && !saving && setEditing(null)}>
         <DialogContent closeDisabled={saving}>
           <DialogHeader>
-            <DialogTitle>Manage {editing?.networkName}</DialogTitle>
-            <DialogDescription>Review the plan and access state before applying this Platform-level change.</DialogDescription>
+            <DialogTitle>{__('Manage {network}', { network: editing?.networkName ?? '' })}</DialogTitle>
+            <DialogDescription>{__('Review the plan and access state before applying this Platform-level change.')}</DialogDescription>
           </DialogHeader>
           <DialogBody>
             <MembershipMutationNotice error={editing ? mutationError : null} success="" />
             {plans.loading ? (
-              <MembershipLoadingState label="Subscription plans" />
+              <MembershipLoadingState label={__('Subscription plans')} />
             ) : plans.error ? (
-              <MembershipErrorState error={plans.error} title="Subscription plans unavailable" onRetry={plans.reload} />
+              <MembershipErrorState error={plans.error} title={__('Subscription plans unavailable')} onRetry={plans.reload} />
             ) : (
               <div className="space-y-4">
                 <label className="grid gap-1 text-[13px] font-semibold" htmlFor="network-subscription-plan">
-                  Plan
+                  {__('Plan')}
                   <select
                     id="network-subscription-plan"
                     className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
@@ -246,16 +249,16 @@ export function PlatformNetworkSubscriptionsWorkspace({
                       setCommandKey(crypto.randomUUID());
                     }}
                   >
-                    <option value="">Select a plan</option>
+                    <option value="">{__('Select a plan')}</option>
                     {plans.data?.map((plan) => <option key={plan.key} value={plan.key}>{plan.name}</option>)}
                   </select>
                   <span className="text-xs font-normal text-[var(--text-secondary)]">{plans.data?.find((plan) => plan.key === planKey)?.summary}</span>
                   {editing && editing.status !== 'active' && (
-                    <span className="text-xs font-normal text-[var(--text-secondary)]">Set this subscription to Active and save before changing its plan.</span>
+                    <span className="text-xs font-normal text-[var(--text-secondary)]">{__('Set this subscription to Active and save before changing its plan.')}</span>
                   )}
                 </label>
                 <label className="grid gap-1 text-[13px] font-semibold" htmlFor="network-subscription-status">
-                  Access state
+                  {__('Access state')}
                   <select
                     id="network-subscription-status"
                     className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
@@ -266,23 +269,23 @@ export function PlatformNetworkSubscriptionsWorkspace({
                       setCommandKey(crypto.randomUUID());
                     }}
                   >
-                    {editing?.status === 'trialing' && <option value="trialing">Trial</option>}
-                    <option value="active">Active</option>
-                    <option value="past_due">Payment due</option>
-                    <option value="suspended">Suspended</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="expired">Expired</option>
+                    {editing?.status === 'trialing' && <option value="trialing">{__('Trial')}</option>}
+                    <option value="active">{__('Active')}</option>
+                    <option value="past_due">{__('Payment due')}</option>
+                    <option value="suspended">{__('Suspended')}</option>
+                    <option value="cancelled">{__('Cancelled')}</option>
+                    <option value="expired">{__('Expired')}</option>
                   </select>
                   {(status === 'suspended' || status === 'cancelled') && (
-                    <span className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs font-normal text-amber-950">People may lose access to Network features when this change takes effect.</span>
+                    <span className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs font-normal text-amber-950">{__('People may lose access to Network features when this change takes effect.')}</span>
                   )}
                 </label>
               </div>
             )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>Cancel</Button>
-            <Button disabled={saving || plans.loading || Boolean(plans.error) || !planKey || !changed || !commandKey} onClick={save}>{saving ? 'Saving…' : 'Save Subscription'}</Button>
+            <Button variant="outline" disabled={saving} onClick={() => setEditing(null)}>{__('Cancel')}</Button>
+            <Button disabled={saving || plans.loading || Boolean(plans.error) || !planKey || !changed || !commandKey} onClick={save}>{__(saving ? 'Saving…' : 'Save Subscription')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -290,12 +293,12 @@ export function PlatformNetworkSubscriptionsWorkspace({
   );
 }
 
-function SubscriptionStatus({ status }: { status: NetworkSubscriptionStatus }) {
+function SubscriptionStatus({ status, translate }: { status: NetworkSubscriptionStatus; translate: ReturnType<typeof useAdminTranslations> }) {
   const tone = status === 'active' ? 'positive' : ['trialing', 'past_due', 'suspended'].includes(status) ? 'warning' : 'neutral';
-  return <StatusPill label={statusLabel(status)} tone={tone} />;
+  return <StatusPill label={translate(statusLabel(status))} tone={tone} />;
 }
 
-function renewalLabel(item: NetworkSubscription): string {
-  if (!item.renewalAt) return 'No renewal scheduled';
-  return `Renews ${formatMediumDate(item.renewalAt)}`;
+function renewalLabel(item: NetworkSubscription, translate: ReturnType<typeof useAdminTranslations>, locale: string): string {
+  if (!item.renewalAt) return translate('No renewal scheduled');
+  return translate('Renews {date}', { date: formatMediumDate(item.renewalAt, '', locale) });
 }

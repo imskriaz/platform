@@ -50,19 +50,31 @@ importers:
     dependencies:
       '@alumnicommons/api-client':
         specifier: workspace:*
-        version: link:../packages/api-client
+        version: link:../core/api-client
+      '@alumnicommons/extensions':
+        specifier: workspace:*
+        version: link:../core/extensions
       '@alumnicommons/field':
         specifier: workspace:*
-        version: link:../packages/field
+        version: link:../core/field
+      '@alumnicommons/i18n':
+        specifier: workspace:*
+        version: link:../core/i18n
+      '@alumnicommons/language-bangla':
+        specifier: workspace:*
+        version: link:../languages/bangla
+      '@alumnicommons/language-english':
+        specifier: workspace:*
+        version: link:../languages/english
       '@alumnicommons/marketplace-client':
         specifier: workspace:*
-        version: link:../packages/marketplace-client
+        version: link:../marketplace/client
       '@alumnicommons/notification-contracts':
         specifier: workspace:*
-        version: link:../packages/notification-contracts
-      '@alumnicommons/theme-alumnicommons':
+        version: link:../core/notification-contracts
+      '@alumnicommons/theme-community':
         specifier: workspace:*
-        version: link:../packages/theme-alumnicommons
+        version: link:../themes/community
       pg:
         specifier: ^8.23.0
         version: 8.23.0
@@ -80,7 +92,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/api-client:
+  core/api-client:
     dependencies:
       '@tanstack/react-query':
         specifier: ^5.62.0
@@ -108,7 +120,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/field:
+  core/extensions:
     devDependencies:
       '@types/node':
         specifier: 24.13.3
@@ -117,70 +129,31 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/marketplace:
-    dependencies:
-      '@alumnicommons/marketplace-client':
-        specifier: workspace:*
-        version: link:../marketplace-client
-      pg:
-        specifier: ^8.23.0
-        version: 8.23.0
+  core/field:
     devDependencies:
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
-      '@types/pg':
-        specifier: ^8.23.1
-        version: 8.23.1
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/marketplace-client:
-    dependencies:
-      yauzl:
-        specifier: 3.4.0
-        version: 3.4.0
+  core/i18n:
     devDependencies:
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
-      '@types/yauzl':
-        specifier: 2.10.3
-        version: 2.10.3
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/notification-contracts:
+  core/notification-contracts:
     devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/theme-alumnicommons:
-    dependencies:
-      '@alumnicommons/ui':
-        specifier: workspace:*
-        version: link:../ui
-      lucide-react:
-        specifier: ^1.28.0
-        version: 1.28.0(react@19.2.8)
-    devDependencies:
-      '@types/node':
-        specifier: 24.13.3
-        version: 24.13.3
-      '@types/react':
-        specifier: 19.2.18
-        version: 19.2.18
-      react:
-        specifier: 19.2.8
-        version: 19.2.8
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-
-  packages/ui:
+  core/ui:
     dependencies:
       '@alumnicommons/api-client':
         specifier: workspace:*
@@ -229,11 +202,61 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/whatsapp-baileys:
+  languages/bangla:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  languages/english:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  marketplace/client:
+    dependencies:
+      '@alumnicommons/extensions':
+        specifier: workspace:*
+        version: link:../../core/extensions
+      yauzl:
+        specifier: 3.4.0
+        version: 3.4.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.13.3
+        version: 24.13.3
+      '@types/yauzl':
+        specifier: 2.10.3
+        version: 2.10.3
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  marketplace/server:
+    dependencies:
+      '@alumnicommons/marketplace-client':
+        specifier: workspace:*
+        version: link:../client
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.13.3
+        version: 24.13.3
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  plugins/whatsapp-baileys:
     dependencies:
       '@alumnicommons/notification-contracts':
         specifier: workspace:*
-        version: link:../notification-contracts
+        version: link:../../core/notification-contracts
       '@whiskeysockets/baileys':
         specifier: 'catalog:'
         version: 7.0.0-rc14(sharp@0.35.3(@types/node@24.13.3))(supports-color@10.2.2)
@@ -257,6 +280,28 @@ importers:
         specifier: 3.3.1
         version: 3.3.1
 
+  themes/community:
+    dependencies:
+      '@alumnicommons/ui':
+        specifier: workspace:*
+        version: link:../../core/ui
+      lucide-react:
+        specifier: ^1.28.0
+        version: 1.28.0(react@19.2.8)
+    devDependencies:
+      '@types/node':
+        specifier: 24.13.3
+        version: 24.13.3
+      '@types/react':
+        specifier: 19.2.18
+        version: 19.2.18
+      react:
+        specifier: 19.2.8
+        version: 19.2.8
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
   web:
     dependencies:
       '@alumnicommons/api':
@@ -264,16 +309,16 @@ importers:
         version: link:../api
       '@alumnicommons/api-client':
         specifier: workspace:*
-        version: link:../packages/api-client
+        version: link:../core/api-client
       '@alumnicommons/field':
         specifier: workspace:*
-        version: link:../packages/field
-      '@alumnicommons/theme-alumnicommons':
+        version: link:../core/field
+      '@alumnicommons/theme-community':
         specifier: workspace:*
-        version: link:../packages/theme-alumnicommons
+        version: link:../themes/community
       '@alumnicommons/ui':
         specifier: workspace:*
-        version: link:../packages/ui
+        version: link:../core/ui
       '@intl-tel-input/react':
         specifier: 28.1.0
         version: 28.1.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

@@ -3,18 +3,27 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const sourceURL = new URL('./TaxonomyWorkspace.tsx', import.meta.url);
+const adminWorkspaceURL = new URL('./AdminWorkspace.tsx', import.meta.url);
 
 test('provides complete shared Categories and Tags management', async () => {
-  const source = await readFile(sourceURL, 'utf8');
+  const [source, adminWorkspace] = await Promise.all([
+    readFile(sourceURL, 'utf8'),
+    readFile(adminWorkspaceURL, 'utf8'),
+  ]);
 
   assert.match(source, /useAdminTerms/);
+  assert.match(source, /useAdminLocale/);
+  assert.match(source, /\{ taxonomy, locale, search:/u);
+  assert.match(source, /taxonomy,\s*locale,\s*parent_term_id:/u);
   assert.match(source, /useCreateAdminTerm/);
   assert.match(source, /useUpdateAdminTerm/);
   assert.match(source, /useDeleteAdminTerm/);
   assert.match(source, /Parent Category/);
   assert.match(source, /taxonomy === 'category'/);
   assert.match(source, /<AdminListTable/);
-  assert.match(source, /<AdminListViewProvider>/);
+  assert.doesNotMatch(source, /<AdminListViewProvider>/);
+  assert.match(adminWorkspace, /<AdminListViewProvider enabled=\{Boolean\(listControls \|\| screenOptions\)\}>/);
+  assert.match(adminWorkspace, /<AdminListViewOptions \/>/);
   assert.match(source, /Count/);
   assert.match(source, /Delete/);
 });

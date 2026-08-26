@@ -1,7 +1,3 @@
----
-status: target
----
-
 # Remaining work
 
 - Verify schema/RLS/constraints/query plans, OpenAPI parity, clean install/restore, provider delivery, scaling, and pending authenticated browser flows.

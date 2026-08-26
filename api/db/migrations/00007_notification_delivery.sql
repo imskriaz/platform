@@ -315,7 +315,7 @@ CREATE POLICY channel_meta_delivery_read ON channel_meta FOR SELECT
               AND (channels.network_id IS NULL OR app_network_matches(channels.network_id))
         )
     );
-CREATE POLICY packages_notification_delivery_read ON packages FOR SELECT
+CREATE POLICY plugins_notification_delivery_read ON plugins FOR SELECT
     USING (
         app_is_notification_delivery()
         AND site_id IS NULL

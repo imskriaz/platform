@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import pg from 'pg';
-import { PostgreSQLUserMembershipRepository } from '../src/modules/memberships/repository.ts';
-import { PostgreSQLProfileEligibilityReader } from '../src/modules/profile/eligibility.ts';
+import { PostgreSQLUserMembershipRepository } from '../src/plugins/memberships/repository.ts';
+import { PostgreSQLProfileEligibilityReader } from '../src/plugins/profile/eligibility.ts';
 
 const connectionString = process.env.MIGRATION_DATABASE_URL;
 

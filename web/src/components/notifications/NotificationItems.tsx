@@ -14,6 +14,7 @@ export function NotificationItems({
   items,
   mutationError,
   pendingId,
+  translate = identityTranslation,
   onActivate,
   onRetry,
   onStateChange,
@@ -26,13 +27,14 @@ export function NotificationItems({
   items: readonly Notification[];
   mutationError?: unknown;
   pendingId?: string;
+  translate?: (message: string) => string;
   onActivate: (notification: Notification) => void | Promise<void>;
   onRetry: () => void;
   onStateChange?: (notification: Notification, status: Notification['status']) => void;
 }) {
   if (isLoading) {
     return (
-      <div className="divide-y divide-slate-100" aria-label="Loading notifications" aria-busy="true">
+      <div className="divide-y divide-slate-100" aria-label={translate('Loading notifications')} aria-busy="true">
         {[0, 1, 2].map((item) => (
           <div key={item} className="space-y-2 px-4 py-3.5">
             <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200" />
@@ -46,13 +48,13 @@ export function NotificationItems({
   if (error && items.length === 0) {
     return (
       <div className="px-5 py-8 text-center">
-        <p className="text-sm font-semibold text-slate-900">Notifications could not load.</p>
+        <p className="text-sm font-semibold text-slate-900">{translate('Notifications could not load.')}</p>
         <button
           type="button"
           className="mt-2 min-h-9 text-sm font-semibold text-teal-700 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
           onClick={onRetry}
         >
-          Try again
+          {translate('Try again')}
         </button>
       </div>
     );
@@ -62,8 +64,8 @@ export function NotificationItems({
     return (
       <div className="px-5 py-10 text-center">
         <Check aria-hidden="true" className="mx-auto text-teal-700" size={22} />
-        <p className="mt-2 text-sm font-semibold text-slate-900">{emptyTitle}</p>
-        <p className="mt-1 text-xs text-slate-500">{emptyDescription}</p>
+        <p className="mt-2 text-sm font-semibold text-slate-900">{translate(emptyTitle)}</p>
+        <p className="mt-1 text-xs text-slate-500">{translate(emptyDescription)}</p>
       </div>
     );
   }
@@ -72,12 +74,12 @@ export function NotificationItems({
     <div>
       {Boolean(error) && (
         <p className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900" role="status">
-          Updates may be delayed.
+          {translate('Updates may be delayed.')}
         </p>
       )}
       {Boolean(mutationError) && (
         <p className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-800" role="alert">
-          That change could not be saved. Try again.
+          {translate('That change could not be saved. Try again.')}
         </p>
       )}
       <ol className="divide-y divide-slate-100">
@@ -120,7 +122,7 @@ export function NotificationItems({
                   >
                     {formatNotificationTime(notification.created_at)}
                   </time>
-                  {unread && <span className="sr-only">Unread notification.</span>}
+                  {unread && <span className="sr-only">{translate('Unread notification.')}</span>}
                 </span>
               </button>
 
@@ -128,7 +130,7 @@ export function NotificationItems({
                 <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
                   {notification.status === 'read' ? (
                     <StateButton
-                      label="Mark unread"
+                      label={translate('Mark unread')}
                       disabled={pending}
                       onClick={() => onStateChange(notification, 'unread')}
                     >
@@ -136,7 +138,7 @@ export function NotificationItems({
                     </StateButton>
                   ) : notification.status === 'unread' ? (
                     <StateButton
-                      label="Mark read"
+                      label={translate('Mark read')}
                       disabled={pending}
                       onClick={() => onStateChange(notification, 'read')}
                     >
@@ -145,7 +147,7 @@ export function NotificationItems({
                   ) : null}
                   {notification.status !== 'archived' && (
                     <StateButton
-                      label="Archive"
+                      label={translate('Archive')}
                       disabled={pending}
                       onClick={() => onStateChange(notification, 'archived')}
                     >
@@ -160,6 +162,10 @@ export function NotificationItems({
       </ol>
     </div>
   );
+}
+
+function identityTranslation(message: string): string {
+  return message;
 }
 
 function StateButton({

@@ -11,10 +11,11 @@ import {
   type ComponentPropsWithoutRef,
 } from 'react';
 import { Button, Input, cn } from '@alumnicommons/ui';
-import { ArrowDown, ArrowUp, ArrowUpDown, ImageIcon, List, Table2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import { useAdminTranslations } from './adminLocalization';
 
-type AdminListView = 'table' | 'list';
+export type AdminListView = 'compact' | 'extended';
 
 export type AdminListSort = {
   key: string;
@@ -75,11 +76,11 @@ type AdminListViewContextValue = {
 
 const AdminListViewContext = createContext<AdminListViewContextValue>({
   enabled: false,
-  view: 'table',
+  view: 'compact',
   setView: () => undefined,
 });
 
-const listViewPreferenceKey = 'alumnicommons.admin.list-view';
+const listViewPreferenceKey = 'alumnicommons.admin.list-view-mode';
 
 export function useAdminListView() {
   return useContext(AdminListViewContext);
@@ -92,7 +93,7 @@ export function AdminListViewProvider({
   children: React.ReactNode;
   enabled?: boolean;
 }) {
-  const [view, setViewState] = useState<AdminListView>('list');
+  const [view, setViewState] = useState<AdminListView>('compact');
 
   useEffect(() => {
     if (!enabled) return;
@@ -102,14 +103,14 @@ export function AdminListViewProvider({
     } catch {
       // Storage may be unavailable in privacy-restricted browser contexts.
     }
-    if (stored === 'table' || stored === 'list') {
+    if (stored === 'compact' || stored === 'extended') {
       setViewState(stored);
     }
   }, [enabled]);
 
   const value = useMemo<AdminListViewContextValue>(() => ({
     enabled,
-    view: enabled ? view : 'table',
+    view: enabled ? view : 'compact',
     setView: (nextView) => {
       setViewState(nextView);
       try {
@@ -144,17 +145,18 @@ export function AdminListTable<Item, Context = undefined>({
   className,
   rowClassName,
 }: AdminListTableProps<Item, Context>) {
+  const __ = useAdminTranslations();
   const { enabled, view } = useAdminListView();
   const resolvedColumns = useMemo(
     () => {
       const featureColumns = filterColumns ? filterColumns(columns, context) : columns;
       return selection
-        ? [createSelectionColumn(items, getRowKey, selection), ...featureColumns]
+        ? [createSelectionColumn(items, getRowKey, selection, __), ...featureColumns]
         : featureColumns;
     },
-    [columns, context, filterColumns, getRowKey, items, selection],
+    [columns, context, filterColumns, getRowKey, items, selection, __],
   );
-  const activeView = variant === 'grid' ? 'table' : enabled ? view : 'table';
+  const activeView = variant === 'grid' ? 'grid' : enabled ? view : 'compact';
   const skeletonRowCount = resolveLoadingRowCount(loadingRowCount);
   const resolvedSort = sort && resolvedColumns.some(
     (column) => column.key === sort.key && column.sortable,
@@ -177,6 +179,7 @@ export function AdminListTable<Item, Context = undefined>({
             column={column}
             sort={resolvedSort}
             onSortChange={onSortChange}
+            translate={__}
           />
           {includeAddons && column.headerAddon}
         </th>
@@ -199,7 +202,7 @@ export function AdminListTable<Item, Context = undefined>({
           className,
         )}
       >
-        <caption className="sr-only">{caption}</caption>
+        <caption className="sr-only">{typeof caption === 'string' ? __(caption) : caption}</caption>
         <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
           {renderHeader(true)}
         </thead>
@@ -216,7 +219,7 @@ export function AdminListTable<Item, Context = undefined>({
             ))
           ) : items.length === 0 && empty ? (
             <tr>
-              <td colSpan={resolvedColumns.length}>{empty}</td>
+              <td colSpan={resolvedColumns.length}>{typeof empty === 'string' ? __(empty) : empty}</td>
             </tr>
           ) : (
             items.map((item) => (
@@ -232,11 +235,11 @@ export function AdminListTable<Item, Context = undefined>({
                       alignmentClassName(column.align),
                     )}
                     data-column-kind={column.kind}
-                    data-label={column.primary || column.selection ? undefined : column.mobileLabel ?? textHeader(column.header)}
+                    data-label={column.primary || column.selection ? undefined : __(column.mobileLabel ?? textHeader(column.header) ?? '')}
                     data-primary={column.primary ? '' : undefined}
                     data-selection={column.selection ? '' : undefined}
                   >
-                    {activeView === 'list' && column.renderList
+                    {activeView === 'extended' && column.renderList
                       ? column.renderList(item)
                       : column.render(item)}
                   </td>
@@ -281,12 +284,15 @@ function AdminListColumnHeader<Item>({
   column,
   sort,
   onSortChange,
+  translate,
 }: {
   column: AdminListColumn<Item>;
   sort?: AdminListSort;
   onSortChange?: (sort: AdminListSort) => void;
+  translate: (message: string) => string;
 }) {
-  if (!column.sortable || !onSortChange) return column.header;
+  const header = typeof column.header === 'string' ? translate(column.header) : column.header;
+  if (!column.sortable || !onSortChange) return header;
 
   const active = sort?.key === column.key;
   const direction = active ? sort.direction : undefined;
@@ -302,10 +308,10 @@ function AdminListColumnHeader<Item>({
         column.align === 'center' && 'justify-center',
         column.align === 'end' && 'justify-end',
       )}
-      aria-label={`Sort by ${label}, ${nextDirection === 'asc' ? 'ascending' : 'descending'}`}
+      aria-label={`${translate('Sort by')} ${translate(label)}, ${translate(nextDirection === 'asc' ? 'ascending' : 'descending')}`}
       onClick={() => onSortChange({ key: column.key, direction: nextDirection })}
     >
-      <span>{column.header}</span>
+      <span>{header}</span>
       <SortIcon aria-hidden="true" className={cn('size-3.5 shrink-0', !active && 'opacity-55')} />
     </button>
   );
@@ -315,6 +321,7 @@ function createSelectionColumn<Item>(
   items: readonly Item[],
   getRowKey: (item: Item) => React.Key,
   selection: AdminListSelection<Item>,
+  translate: (message: string) => string,
 ): AdminListColumn<Item> {
   const selectableItems = items.filter((item) => !selection.isDisabled?.(item));
   const pageKeys = selectableItems.map(getRowKey);
@@ -330,7 +337,7 @@ function createSelectionColumn<Item>(
         checked={allSelected}
         disabled={pageKeys.length === 0}
         indeterminate={someSelected}
-        label="Select all items on this page"
+        label={translate('Select all items on this page')}
         onChange={(checked) => {
           const nextKeys = new Set(selection.selectedKeys);
           for (const key of pageKeys) {
@@ -350,7 +357,7 @@ function createSelectionColumn<Item>(
         <AdminListSelectionCheckbox
           checked={selectedKeys.has(key)}
           disabled={selection.isDisabled?.(item) ?? false}
-          label={`Select ${selection.getLabel(item)}`}
+          label={`${translate('Select')} ${selection.getLabel(item)}`}
           onChange={(checked) => {
             const nextKeys = new Set(selection.selectedKeys);
             if (checked) nextKeys.add(key);
@@ -425,6 +432,18 @@ export function AdminListPrimaryAction({
   return cloneElement(children, {
     className: cn('admin-list-primary-action', children.props.className, className),
   });
+}
+
+export function AdminListPrimaryLine({
+  className,
+  ...properties
+}: ComponentPropsWithoutRef<'div'>) {
+  return (
+    <div
+      className={cn('admin-list-primary-line', className)}
+      {...properties}
+    />
+  );
 }
 
 export function AdminListPrimaryButton({
@@ -550,7 +569,9 @@ export function AdminListSearch({
   onChange: (value: string) => void;
   onSearch: () => void;
 }) {
+  const __ = useAdminTranslations();
   const inputId = id ?? searchInputId(label);
+  const translatedLabel = __(label);
   return (
     <form
       className="admin-list-search flex flex-wrap items-center gap-2 lg:justify-end"
@@ -561,18 +582,18 @@ export function AdminListSearch({
       }}
     >
       <label className="w-full text-[13px] text-[var(--text-secondary)] sm:sr-only" htmlFor={inputId}>
-        Search {label}
+        {__('Search')} {translatedLabel}
       </label>
       <Input
         id={inputId}
         className="h-11 min-w-0 flex-1 rounded-none sm:h-8 sm:w-44 sm:flex-none"
         maxLength={100}
-        placeholder={`Search ${label}`}
+        placeholder={`${__('Search')} ${translatedLabel}`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
       <Button className="h-11 rounded-none px-3 sm:h-8" type="submit" variant="outline">
-        Search {label}
+        {__('Search')} {translatedLabel}
       </Button>
     </form>
   );
@@ -590,10 +611,11 @@ export function AdminListFilters({
   children: React.ReactNode;
   label: string;
 }) {
+  const __ = useAdminTranslations();
   return (
     <nav
       className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
-      aria-label={label}
+      aria-label={__(label)}
     >
       {children}
     </nav>
@@ -611,73 +633,54 @@ export function AdminListToolbar({
   label: string;
   total?: number;
 }) {
-  const { enabled } = useAdminListView();
+  const __ = useAdminTranslations();
   return (
     <div className="admin-list-toolbar mb-1.5 flex min-h-11 flex-wrap items-start justify-between gap-2 sm:min-h-8 sm:items-center">
       {actions ?? <span />}
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {extensions}
         <p
           className="text-right text-xs text-[var(--text-secondary)]"
           aria-live="polite"
         >
           {total === undefined
-            ? `Loading ${label.toLowerCase()}…`
-            : `${total} ${total === 1 ? 'item' : 'items'}`}
+            ? `${__('Loading')} ${__(label).toLocaleLowerCase()}…`
+            : `${total} ${__(total === 1 ? 'item' : 'items')}`}
         </p>
-        {enabled && <AdminListViewSwitcher />}
+        {extensions}
       </div>
     </div>
   );
 }
 
-export function AdminListViewSwitcher() {
+export function AdminListViewOptions() {
+  const __ = useAdminTranslations();
   const { enabled, setView, view } = useAdminListView();
   if (!enabled) return null;
 
   return (
-    <div
-      className="inline-flex overflow-hidden border border-[var(--border-strong)] bg-white"
-      aria-label="View"
-      role="group"
-    >
-      <ViewButton active={view === 'list'} label="List" onClick={() => setView('list')}>
-        <List aria-hidden="true" size={14} strokeWidth={1.8} />
-      </ViewButton>
-      <ViewButton active={view === 'table'} label="Table" onClick={() => setView('table')}>
-        <Table2 aria-hidden="true" size={14} strokeWidth={1.8} />
-      </ViewButton>
-    </div>
-  );
-}
-
-function ViewButton({
-  active,
-  children,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={`${label} view`}
-      aria-pressed={active}
-      title={`${label} view`}
-      className={cn(
-        '-ml-px inline-flex min-h-11 min-w-11 items-center justify-center border-l border-[var(--border-strong)] first:ml-0 first:border-l-0 sm:min-h-8 sm:min-w-8',
-        active
-          ? 'bg-[var(--accent-subtle)] font-semibold text-[var(--teal-700)]'
-          : 'text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--teal-700)]',
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
+    <fieldset className="admin-screen-options-group">
+      <legend>{__('View mode')}</legend>
+      <label>
+        <input
+          type="radio"
+          name="admin-list-view-mode"
+          value="compact"
+          checked={view === 'compact'}
+          onChange={() => setView('compact')}
+        />
+        {__('Compact view')}
+      </label>
+      <label>
+        <input
+          type="radio"
+          name="admin-list-view-mode"
+          value="extended"
+          checked={view === 'extended'}
+          onChange={() => setView('extended')}
+        />
+        {__('Extended view')}
+      </label>
+    </fieldset>
   );
 }
 
@@ -696,6 +699,7 @@ export function AdminListPagination({
   onOffsetChange: (offset: number) => void;
   embedded?: boolean;
 }) {
+  const __ = useAdminTranslations();
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.max(1, Math.trunc(limit)) : 1;
   const safeTotal = Number.isFinite(total) ? Math.max(0, Math.trunc(total)) : 0;
   const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0;
@@ -707,10 +711,10 @@ export function AdminListPagination({
         'admin-list-pagination flex items-center justify-end gap-2 text-xs text-[var(--text-secondary)]',
         !embedded && 'mt-1.5',
       )}
-      aria-label={`${label} pagination`}
+      aria-label={`${__(label)} ${__('pagination')}`}
     >
       <span>
-        {first}–{last} of {safeTotal}
+        {first}–{last} {__('of')} {safeTotal}
       </span>
       <button
         type="button"
@@ -718,7 +722,7 @@ export function AdminListPagination({
         disabled={safeOffset === 0}
         onClick={() => onOffsetChange(Math.max(0, safeOffset - safeLimit))}
       >
-        Previous
+        {__('Previous')}
       </button>
       <button
         type="button"
@@ -726,7 +730,7 @@ export function AdminListPagination({
         disabled={safeOffset + safeLimit >= safeTotal}
         onClick={() => onOffsetChange(safeOffset + safeLimit)}
       >
-        Next
+        {__('Next')}
       </button>
     </nav>
   );
@@ -756,10 +760,11 @@ export function AdminListEmpty({
   description: string;
   action?: { label: string; onClick: () => void };
 }) {
+  const __ = useAdminTranslations();
   return (
     <div className="border border-dashed border-slate-300 bg-white px-4 py-5 text-center">
-      <h2 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h2>
-      <p className="mt-1 text-sm text-[var(--text-secondary)]">{description}</p>
+      <h2 className="text-sm font-semibold text-[var(--text-primary)]">{__(title)}</h2>
+      <p className="mt-1 text-sm text-[var(--text-secondary)]">{__(description)}</p>
       {action && (
         <Button
           className="mt-3 h-11 rounded-none sm:h-9"
@@ -767,7 +772,7 @@ export function AdminListEmpty({
           variant="outline"
           onClick={action.onClick}
         >
-          {action.label}
+          {__(action.label)}
         </Button>
       )}
     </div>

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-alumnicommons/manifest';
+import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-community/manifest';
 import { databasePool } from '../../database/pool.ts';
 import {
   hasNonURLASCII,

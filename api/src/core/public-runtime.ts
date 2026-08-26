@@ -1,7 +1,13 @@
 import { FieldGroupsService, FieldRuntime } from './field/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
+import { AdminLanguageService } from './languages/admin-service.ts';
+import { compiledLanguageRegistry } from './languages/registry.ts';
+import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
-import { loadCompiledPackageCatalog } from './package-marketplace/installed-loader.ts';
+import { compiledPluginRegistry } from './plugins/registry.ts';
+import { AdminPluginService } from './plugins/admin-service.ts';
+import { compiledThemeRegistry } from './themes/registry.ts';
+import { AdminThemeService } from './themes/admin-service.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
 import { createCoreHooks } from './extensions/core-hooks.ts';
@@ -20,8 +26,8 @@ import { PlatformDatabaseReportService } from './admin-platform/database-report.
 import { PlatformUserDirectoryService } from './admin-platform/users.ts';
 import { NetworkManagementService } from './admin-platform/network-management.ts';
 import { AdminAssetMutationService, AdminNetworkSiteReadService } from './admin-assets-network/index.ts';
-import { AdminPackageService, AdminRoleService, PostgreSQLAdminPackageRepository, PostgreSQLAdminRoleRepository } from './admin-roles-packages/index.ts';
-import { createFormsRegistration } from '../modules/forms/runtime.ts';
+import { AdminRoleService, PostgreSQLAdminRoleRepository } from './admin-control/index.ts';
+import { createFormsRegistration } from '../plugins/forms/runtime.ts';
 import { DefaultBlockService, PostgresBlockRepository } from './blocks/index.ts';
 import { ChannelConfigurationService } from './channels/configuration.ts';
 import {
@@ -32,9 +38,9 @@ import {
   NotificationDeliveryService,
 } from './channels/index.ts';
 import { AuthenticationService } from './auth/service.ts';
-import { createProfileRegistration } from '../modules/profile/runtime.ts';
-import { createMembershipsRegistration } from '../modules/memberships/runtime.ts';
-import { createMarketplaceClientService } from './package-marketplace/runtime.ts';
+import { createProfileRegistration } from '../plugins/profile/runtime.ts';
+import { createMembershipsRegistration } from '../plugins/memberships/runtime.ts';
+import { createLanguageMarketplaceClientService, createPluginMarketplaceClientService, createThemeMarketplaceClientService } from './extension-installation/runtime.ts';
 import { CommentsService, PostgreSQLCommentRepository } from './comments/index.ts';
 import { DefaultFeaturedMediaService, PostgresFeaturedMediaRepository } from './featured-media/index.ts';
 
@@ -51,21 +57,25 @@ export function publicRuntime(): Promise<PublicRuntime> {
 }
 
 async function createPublicRuntime() {
-  const catalog = await loadCompiledPackageCatalog();
-  const hooks = createCoreHooks(catalog.coreHookRegistrations());
+  const plugins = compiledPluginRegistry();
+  const themes = compiledThemeRegistry();
+  const languageRegistry = compiledLanguageRegistry();
+  const hooks = createCoreHooks(plugins.coreHookRegistrations());
   const field = new FieldRuntime(hooks);
-  const languages = new ActiveLanguagesService(catalog.languages(), undefined, undefined, hooks);
-  const roleRegistry = new RoleCapabilityRegistry(catalog.roleContributions());
+  const languages = new ActiveLanguagesService(languageRegistry.manifests(), undefined, undefined, hooks);
+  const roleRegistry = new RoleCapabilityRegistry(plugins.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
-  const manifests = catalog.manifests();
-  const forms = createFormsRegistration(authorization, hooks, manifests);
-  const profile = createProfileRegistration(authorization, field, manifests);
-  const memberships = createMembershipsRegistration(authorization, manifests, profile.eligibility);
-  const marketplace = createMarketplaceClientService();
-  const blocks = new DefaultBlockService(new PostgresBlockRepository(), catalog.blocks(), catalog, authorization, hooks);
+  const pluginManifests = plugins.manifests();
+  const forms = createFormsRegistration(authorization, hooks, pluginManifests);
+  const profile = createProfileRegistration(authorization, field, pluginManifests);
+  const memberships = createMembershipsRegistration(authorization, pluginManifests, profile.eligibility);
+  const pluginMarketplace = createPluginMarketplaceClientService();
+  const themeMarketplace = createThemeMarketplaceClientService();
+  const languageMarketplace = createLanguageMarketplaceClientService();
+  const blocks = new DefaultBlockService(new PostgresBlockRepository(), plugins.blocks(), plugins, authorization, hooks);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
-  const channelDrivers = coreNotificationDrivers(catalog.notificationDriverRegistrations(), process.env);
-  const channelConnections = managedChannelConnections(catalog.managedConnectionRegistrations(), process.env);
+  const channelDrivers = coreNotificationDrivers(plugins.notificationDriverRegistrations(), process.env);
+  const channelConnections = managedChannelConnections(plugins.managedConnectionRegistrations(), process.env);
   const notificationDelivery = new NotificationDeliveryService(
     new NotificationDeliveryRepository(),
     channelDrivers,
@@ -88,11 +98,12 @@ async function createPublicRuntime() {
     profileFields: profile.profileFields,
     profileActivation: profile.activation,
     languages,
-    posts: new PublicPostService(new PublishedPostRepository(), catalog, languages, hooks),
+    languageCatalogs: new LanguageCatalogService(languages, languageRegistry),
+    posts: new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks),
     comments: new CommentsService(
       new PostgreSQLCommentRepository(),
       authorization,
-      catalog,
+      plugins,
       notificationDelivery,
       {
         filterPublicList: (value, tenant, postId, input) => hooks.applyFilters('core.comments.public.list', value, tenant, postId, input),
@@ -119,20 +130,22 @@ async function createPublicRuntime() {
     networkSubscriptions: memberships.networkSubscriptions,
     userMembershipPlans: memberships.userMembershipPlans,
     userMemberships: memberships.userMemberships,
-    marketplace,
+    pluginMarketplace,
+    themeMarketplace,
+    languageMarketplace,
     authorization,
     settings: new SettingsService(new SettingsRepository(), hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),
       authorization,
-      catalog,
+      plugins,
       languages,
       hooks,
     ),
-    adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization, hooks),
+    adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization, languages, hooks),
     featuredMedia: new DefaultFeaturedMediaService(
       new PostgresFeaturedMediaRepository(),
-      catalog,
+      plugins,
       authorization,
       {
         filterGet: (value, tenant, actor, postId) => hooks.applyFilters('core.featured_media.get', value, tenant, actor, postId),
@@ -149,6 +162,8 @@ async function createPublicRuntime() {
     assets: new AdminAssetMutationService(),
     networkSites: new AdminNetworkSiteReadService(),
     adminRoles,
-    adminPackages: new AdminPackageService(catalog, new PostgreSQLAdminPackageRepository(), hooks),
+    adminPlugins: new AdminPluginService(plugins, undefined, hooks),
+    adminThemes: new AdminThemeService(themes.manifests(), undefined, hooks),
+    adminLanguages: new AdminLanguageService(languageRegistry.manifests(), undefined, hooks),
   });
 }

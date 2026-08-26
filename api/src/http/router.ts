@@ -128,8 +128,12 @@ function isManagedChannelConnectionOperation(operationId: string): boolean {
 
 export function isMarketplaceOperation(operationId: string): boolean {
   return [
-    'searchPackageMarketplace',
-    'installPackageMarketplaceRelease',
+    'searchPluginMarketplace',
+    'installPluginMarketplaceRelease',
+    'searchThemeMarketplace',
+    'installThemeMarketplaceRelease',
+    'searchLanguageMarketplace',
+    'installLanguageMarketplaceRelease',
   ].includes(operationId);
 }
 
@@ -200,6 +204,7 @@ function isPublicOperation(operationId: string): operationId is
   | 'listBlockTypes'
   | 'getPublicPostBlocks'
   | 'listActiveLanguages'
+  | 'getLanguageCatalog'
   | 'listNotifications'
   | 'getPublishedForm'
   | 'submitForm'
@@ -219,6 +224,7 @@ function isPublicOperation(operationId: string): operationId is
     'listBlockTypes',
     'getPublicPostBlocks',
     'listActiveLanguages',
+    'getLanguageCatalog',
     'listNotifications',
     'getPublishedForm',
     'submitForm',

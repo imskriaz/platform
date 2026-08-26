@@ -17,10 +17,18 @@ import type {
   SiteSettings,
   NetworkSettings,
   UserPage,
-  AdminPackage,
-  AdminPackagePage,
-  AdminPackageListQuery,
-  UpdateAdminPackageStateInput,
+  AdminPlugin,
+  AdminPluginPage,
+  AdminPluginListQuery,
+  UpdateAdminPluginStateInput,
+  AdminTheme,
+  AdminThemePage,
+  AdminThemeListQuery,
+  UpdateAdminThemeStateInput,
+  AdminLanguage,
+  AdminLanguagePage,
+  AdminLanguageListQuery,
+  UpdateAdminLanguageStateInput,
   BlockTree,
   BlockTypePage,
   ReplaceBlocks,
@@ -57,7 +65,7 @@ import type {
 } from '../comments/types.ts';
 import type { FeaturedMedia, NormalizedFeaturedMediaInput } from '../featured-media/types.ts';
 import type { RoleActor } from '../roles/types.ts';
-import type { AdminRequestContext, AdminScope } from '../admin-roles-packages/types.ts';
+import type { AdminRequestContext, AdminScope } from '../admin-control/types.ts';
 import type {
   SettingsTenant,
   UpdateNetworkSettingsInput,
@@ -183,18 +191,24 @@ export type CoreFilterDefinitions = {
     value: NormalizedFeaturedMediaInput;
     args: readonly [tenant: TenantContext, actor: RoleActor, postId: string];
   };
-  'core.packages.list': {
-    value: AdminPackagePage;
-    args: readonly [context: AdminRequestContext, scope: AdminScope, query: AdminPackageListQuery];
+  'core.plugins.list': {
+    value: AdminPluginPage;
+    args: readonly [context: AdminRequestContext, scope: AdminScope, query: AdminPluginListQuery];
   };
-  'core.packages.get': {
-    value: AdminPackage;
+  'core.plugins.get': {
+    value: AdminPlugin;
     args: readonly [context: AdminRequestContext, scope: AdminScope, key: string];
   };
-  'core.packages.state.before_update': {
-    value: UpdateAdminPackageStateInput;
-    args: readonly [context: AdminRequestContext, scope: AdminScope, key: string, current: AdminPackage];
+  'core.plugins.state.before_update': {
+    value: UpdateAdminPluginStateInput;
+    args: readonly [context: AdminRequestContext, scope: AdminScope, key: string];
   };
+  'core.themes.list': { value: AdminThemePage; args: readonly [context: AdminRequestContext, scope: AdminScope, query: AdminThemeListQuery] };
+  'core.themes.get': { value: AdminTheme; args: readonly [context: AdminRequestContext, scope: AdminScope, key: string] };
+  'core.themes.state.before_update': { value: UpdateAdminThemeStateInput; args: readonly [context: AdminRequestContext, scope: AdminScope, key: string] };
+  'core.languages.admin_list': { value: AdminLanguagePage; args: readonly [context: AdminRequestContext, scope: AdminScope, query: AdminLanguageListQuery] };
+  'core.languages.admin_get': { value: AdminLanguage; args: readonly [context: AdminRequestContext, scope: AdminScope, key: string] };
+  'core.languages.state.before_update': { value: UpdateAdminLanguageStateInput; args: readonly [context: AdminRequestContext, scope: AdminScope, key: string] };
   'core.settings.network.get': {
     value: NetworkSettings;
     args: readonly [tenant: SettingsTenant];
@@ -237,7 +251,9 @@ export type CoreActionDefinitions = {
   'core.settings.network.updated': readonly [tenant: SettingsTenant, input: UpdateNetworkSettingsInput, result: NetworkSettings];
   'core.settings.site.updated': readonly [tenant: SettingsTenant, input: UpdateSiteSettingsInput, result: SiteSettings];
   'core.settings.permalinks.updated': readonly [tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput, result: SitePermalinkSettings];
-  'core.packages.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminPackage];
+  'core.plugins.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminPlugin];
+  'core.themes.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminTheme];
+  'core.languages.state.updated': readonly [context: AdminRequestContext, scope: AdminScope, key: string, result: AdminLanguage];
   'core.block.validated': readonly [tenant: TenantContext, actor: RoleActor, postId: string, input: ReplaceBlocks];
   'core.block.saved': readonly [tenant: TenantContext, actor: RoleActor, postId: string, result: BlockTree];
 };
@@ -287,9 +303,15 @@ export function createCoreHooks(
       'core.comments.before_submit',
       'core.featured_media.get',
       'core.featured_media.before_save',
-      'core.packages.list',
-      'core.packages.get',
-      'core.packages.state.before_update',
+      'core.plugins.list',
+      'core.plugins.get',
+      'core.plugins.state.before_update',
+      'core.themes.list',
+      'core.themes.get',
+      'core.themes.state.before_update',
+      'core.languages.admin_list',
+      'core.languages.admin_get',
+      'core.languages.state.before_update',
       'core.settings.network.get',
       'core.settings.site.get',
       'core.settings.permalinks.get',
@@ -312,7 +334,9 @@ export function createCoreHooks(
       'core.settings.network.updated',
       'core.settings.site.updated',
       'core.settings.permalinks.updated',
-      'core.packages.state.updated',
+      'core.plugins.state.updated',
+      'core.themes.state.updated',
+      'core.languages.state.updated',
       'core.block.validated',
       'core.block.saved',
     ],

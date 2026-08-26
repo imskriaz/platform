@@ -476,10 +476,9 @@ BEGIN
                  )
              AND (
                  SPLIT_PART(channel.driver_key, '.', 1) = 'core'
-                 OR effective_network_package_status(
+                 OR effective_network_plugin_status(
                      NEW.network_id,
-                     SPLIT_PART(channel.driver_key, '.', 1)::VARCHAR,
-                     'module'
+                     SPLIT_PART(channel.driver_key, '.', 1)::VARCHAR
                  ) = 'enabled'
              )
        ) THEN

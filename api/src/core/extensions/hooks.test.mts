@@ -140,12 +140,12 @@ test('supports WordPress-shaped names and accepted argument limits', async () =>
 test('scoped remove-all operations cannot remove another owner\'s callbacks', () => {
   const hooks = new Hooks<TestActions, TestFilters>();
   const core = hooks.scope({ owner: 'core', prefix: 'core.' });
-  const moduleHooks = hooks.scope({ owner: 'module:forms', prefix: 'forms.' });
+  const pluginHooks = hooks.scope({ owner: 'plugin:forms', prefix: 'forms.' });
   const coreCallback = () => undefined;
-  const moduleCallback = () => undefined;
+  const pluginCallback = () => undefined;
   core.addAction('core.saved' as never, coreCallback as never);
-  moduleHooks.addAction('forms.saved' as never, moduleCallback as never);
-  moduleHooks.remove_all_actions();
+  pluginHooks.addAction('forms.saved' as never, pluginCallback as never);
+  pluginHooks.remove_all_actions();
   assert.equal(hooks.callbackCount, 1);
   assert.equal(hooks.hasAction('core.saved' as never), 10);
 });

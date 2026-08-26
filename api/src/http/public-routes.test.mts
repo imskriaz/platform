@@ -35,6 +35,7 @@ function services(authenticated = true): PublicRouteServices {
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
+    languageCatalogs: { get: async (_tenant, locale) => ({ locale, messages: {} }) },
     notifications: {
       list: async () => ({
         items: [],

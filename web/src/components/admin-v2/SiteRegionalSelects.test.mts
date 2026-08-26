@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const selectsURL = new URL('./SiteRegionalSelects.tsx', import.meta.url);
 
-test('uses active language packages and the complete runtime timezone catalog', async () => {
+test('uses active Languages and the complete runtime timezone catalog', async () => {
   const source = await readFile(selectsURL, 'utf8');
 
   assert.match(source, /useActiveLanguages\(\{ retry: false \}\)/);

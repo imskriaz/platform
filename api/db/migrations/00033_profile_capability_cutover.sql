@@ -14,7 +14,7 @@ BEGIN
         WHERE legacy.capability_key IN ('core.profile', 'core.member-types')
           AND current.effect IS DISTINCT FROM legacy.effect
     ) THEN
-        RAISE EXCEPTION 'Profile capability cutover found conflicting legacy and module policy';
+        RAISE EXCEPTION 'Profile capability cutover found conflicting legacy and Plugin policy';
     END IF;
 END $$;
 
@@ -39,5 +39,5 @@ WHERE capability_key IN ('core.profile', 'core.member-types');
 -- +migrate Down
 DO $$
 BEGIN
-    RAISE EXCEPTION '00033_profile_capability_cutover is an irreversible module boundary';
+    RAISE EXCEPTION '00033_profile_capability_cutover is an irreversible Plugin boundary';
 END $$;

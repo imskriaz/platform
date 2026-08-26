@@ -13,5 +13,5 @@ test('moves persisted Profile policy without aliases or nondeterministic uniquen
   assert.match(migration, /current\.effect IS DISTINCT FROM legacy\.effect/u);
   assert.match(migration, /RAISE EXCEPTION 'Profile capability cutover found conflicting/u);
   assert.match(migration, /DELETE FROM role_capabilities AS current[\s\S]*current\.effect = legacy\.effect/u);
-  assert.match(migration, /irreversible module boundary/u);
+  assert.match(migration, /irreversible Plugin boundary/u);
 });

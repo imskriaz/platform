@@ -62,15 +62,17 @@ test('admin post list keeps the snapshot total when the selected page is empty',
 
 test('admin term repository maps counted rows under Network RLS', async () => {
   let call = 0;
-  const queries: string[] = [];
-  const client = { query: async (text: string) => {
-    queries.push(text);
+  const queries: Array<{ text: string; values?: readonly unknown[] }> = [];
+  const client = { query: async (text: string, values?: readonly unknown[]) => {
+    queries.push({ text, values });
     return { rows: call++ === 0 ? [{ total: '0' }] : [] };
   } } as unknown as PoolClient;
   const repository = new PostgresAdminTermRepository(async (context, operation) => { assert.deepEqual(context, { networkId: '2', siteId: '21' }); return operation(client); });
-  const result = await repository.list(tenant, { taxonomy: 'category', limit: 50, offset: 0 });
+  const result = await repository.list(tenant, { taxonomy: 'category', locale: 'en', limit: 50, offset: 0 });
   assert.deepEqual(result, { items: [], page: { limit: 50, offset: 0, total: 0 } });
-  assert.ok(queries.every((query) => query.includes('effective_network_terms($1::BIGINT)')));
+  assert.ok(queries.every(({ text }) => text.includes('effective_network_terms($1::BIGINT)')));
+  assert.ok(queries.every(({ text }) => text.includes('term.locale=$3')));
+  assert.deepEqual(queries[0]?.values?.slice(0, 3), ['2', 'category', 'en']);
 });
 
 test('post editor translation candidates include effective ancestor posts', async () => {
@@ -157,7 +159,7 @@ test('hierarchical post lists paginate a deterministic parent-first tree', async
 
 test('admin term creation returns the counted generated term contract', async () => {
   const row = {
-    id: '5', network_id: '2', parent_term_id: null, taxonomy: 'category', name: 'News', slug: 'news',
+    id: '5', network_id: '2', parent_term_id: null, taxonomy: 'category', locale: 'en', name: 'News', slug: 'news',
     description: '', sort_order: 0, status: 'active', post_count: '0',
     created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z'),
   };
@@ -168,7 +170,7 @@ test('admin term creation returns the counted generated term contract', async ()
     return operation(client);
   });
   const result = await repository.create(tenant, {
-    taxonomy: 'category', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0,
+    taxonomy: 'category', locale: 'en', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0,
   });
   assert.equal(result.taxonomy, 'category');
   assert.equal(result.post_count, 0);
@@ -209,7 +211,7 @@ test('inherited post override materializes child terms and keeps the effective t
       if (text.includes('INSERT INTO post (')) return { rows: [{ id: '200' }] };
       if (text.includes('FROM page_block AS block')) return { rows: [] };
       if (text.includes('WITH RECURSIVE requested AS')) return { rows: [{
-        id: '500', network_id: '1', parent_term_id: null, origin_term_id: '500', taxonomy: 'category',
+        id: '500', network_id: '1', parent_term_id: null, origin_term_id: '500', taxonomy: 'category', locale: 'en',
         name: 'News', slug: 'news', description: null, sort_order: 0, status: 'active', requested: true,
       }] };
       if (text.includes('pg_advisory_xact_lock(1129270869')) return { rows: [] };

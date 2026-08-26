@@ -30,10 +30,10 @@ export function createBlockRegistry(owner: string, state: BlockTypeDefinition[] 
   });
 }
 
-export function compileBlocks(registerCore: BlockRegistrar, packages: readonly { owner: string; registrar: BlockRegistrar }[] = []): BlockCatalog {
+export function compileBlocks(registerCore: BlockRegistrar, plugins: readonly { owner: string; registrar: BlockRegistrar }[] = []): BlockCatalog {
   const state: BlockTypeDefinition[] = [];
   registerCore(createBlockRegistry('core', state));
-  for (const registration of packages) registration.registrar(createBlockRegistry(registration.owner, state));
+  for (const registration of plugins) registration.registrar(createBlockRegistry(registration.owner, state));
   return Object.freeze({
     types: () => Object.freeze(state.map((block) => cloneBlock(block))),
     get: (key: string) => {

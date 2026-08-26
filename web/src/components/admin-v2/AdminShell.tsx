@@ -2,13 +2,16 @@
 
 /* eslint-disable @next/next/no-img-element -- Canonical Site icons can be served by any configured tenant host. */
 
-import type { AdminEnvironment } from '@alumnicommons/api-client';
+import { ApiError, type AdminEnvironment } from '@alumnicommons/api-client';
 import {
-  useAdminPackage,
+  useAdminPlugin,
+  useAdminComments,
   useAdminPostTypes,
   useAccessibleNetworks,
   useActiveLanguages,
+  useLanguageCatalog,
   useLogout,
+  useSiteSettings,
 } from '@alumnicommons/api-client';
 import {
   Building2,
@@ -17,14 +20,15 @@ import {
   Database,
   FileText,
   Files,
-  Globe2,
   Images,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Menu,
+  MessageSquareText,
   Network,
-  Package,
+  Languages,
+  Plug,
   Palette,
   Plus,
   Search,
@@ -58,12 +62,14 @@ import {
 } from './adminToolbarModel';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { siteExtensionRegistry } from '@/extensions/registry';
-import { adminLanguageHref, selectedAdminLanguage } from './adminLanguageContext';
+import { useAdminLanguageSelection } from './adminLanguageContext';
+import { AdminLocalizationProvider, adminTranslator } from './adminLocalization';
 
 const navigationIcons = {
   dashboard: LayoutDashboard,
   posts: FileText,
   pages: Files,
+  comments: MessageSquareText,
   forms: ListChecks,
   media: Images,
   customiser: Palette,
@@ -73,10 +79,14 @@ const navigationIcons = {
   settings: SettingsIcon,
   networks: Network,
   sites: Building2,
-  packages: Package,
+  plugins: Plug,
+  themes: Palette,
+  languages: Languages,
   roles: ShieldCheck,
   database: Database,
 };
+
+const TWEMOJI_FLAG_BASE_URL = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg';
 
 type ToolbarMenu = 'networks' | 'search' | 'languages' | 'notifications' | 'account';
 
@@ -114,8 +124,13 @@ export function AdminShell({
   const searchParameters = useSearchParams();
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const activeLanguages = useActiveLanguages({ retry: false });
+  const siteSettings = useSiteSettings({ retry: false });
   const postTypes = useAdminPostTypes({ enabled: area === 'site' });
-  const formsPackage = useAdminPackage(
+  const pendingComments = useAdminComments(
+    { status: 'pending', limit: 1, offset: 0 },
+    { enabled: area === 'site', retry: false },
+  );
+  const formsPlugin = useAdminPlugin(
     'forms',
     { scope_type: 'site' },
     { enabled: area === 'site', retry: false },
@@ -123,14 +138,26 @@ export function AdminShell({
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
   });
+  const commentsForbidden = (
+    pendingComments.error instanceof ApiError
+    && [401, 403].includes(pendingComments.error.status)
+  );
+  const commentsVisible = pendingComments.isFetched && !commentsForbidden;
   const navigation = useMemo(() => area === 'platform'
     ? createPlatformAdminNavigation(profileEnabled)
     : area === 'network'
       ? createNetworkAdminNavigation(profileEnabled, membershipsEnabled)
       : createSiteAdminNavigation(
           postTypes.data?.items ?? [],
-          formsPackage.data?.effective_state === 'enabled' ? ['forms'] : [],
-        ), [area, formsPackage.data?.effective_state, membershipsEnabled, postTypes.data?.items, profileEnabled]);
+          formsPlugin.data?.effective_state === 'enabled' ? ['forms'] : [],
+        ).filter((item) => commentsVisible || item.destination !== 'comments'), [
+          area,
+          commentsVisible,
+          formsPlugin.data?.effective_state,
+          membershipsEnabled,
+          postTypes.data?.items,
+          profileEnabled,
+        ]);
   const navigationGroups = useMemo(() => groupAdminNavigation(navigation), [navigation]);
   const surfaceName = area === 'network'
     ? environment.network_name
@@ -147,11 +174,17 @@ export function AdminShell({
     ?? 'Administration';
   const toolbarNetworks = accessibleNetworks.data?.items;
   const toolbarLanguages = activeLanguages.data ?? [];
-  const activeLanguage = selectedAdminLanguage(
-    toolbarLanguages,
-    searchParameters.get('language'),
-  );
+  const { language: activeLanguage, selectLanguage } = useAdminLanguageSelection({
+    languages: toolbarLanguages,
+    primaryLocale: siteSettings.data?.primary_locale ?? null,
+    siteID: environment.site_id,
+  });
+  const adminLocale = activeLanguage?.locale ?? siteSettings.data?.primary_locale ?? 'en';
+  const languageCatalog = useLanguageCatalog(adminLocale, { enabled: adminLocale !== 'en' });
+  const catalogMessages = languageCatalog.data?.messages;
+  const __ = useMemo(() => adminTranslator(adminLocale, catalogMessages), [adminLocale, catalogMessages]);
   const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
+  const pendingCommentCount = pendingComments.data?.page.total ?? 0;
   const searchDestinations = useMemo(() => {
     const unique = new Map<string, { href: string; label: string }>();
     for (const item of navigation) {
@@ -161,8 +194,11 @@ export function AdminShell({
       }
     }
     const query = searchQuery.trim().toLocaleLowerCase();
-    return [...unique.values()].filter((item) => item.label.toLocaleLowerCase().includes(query));
-  }, [navigation, searchQuery]);
+    return [...unique.values()].filter((item) => (
+      item.label.toLocaleLowerCase().includes(query)
+      || __(item.label).toLocaleLowerCase().includes(query)
+    ));
+  }, [navigation, searchQuery, __]);
 
   const cancelToolbarClose = () => {
     if (toolbarCloseTimerRef.current) {
@@ -219,8 +255,8 @@ export function AdminShell({
   });
 
   useEffect(() => {
-    document.title = `${destinationLabel} ‹ ${surfaceName}`;
-  }, [destinationLabel, surfaceName]);
+    document.title = `${__(destinationLabel)} ‹ ${surfaceName}`;
+  }, [destinationLabel, surfaceName, __]);
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -304,7 +340,7 @@ export function AdminShell({
 
   const sidebar = (mobile = false) => (
     <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
-      <nav className="flex-1 overflow-y-auto py-2" aria-label={`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`}>
+      <nav className="flex-1 overflow-y-auto py-2" aria-label={__(`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`)}>
         {navigationGroups.map((group, groupIndex) => {
           const groupActive = group.items.some((item) => navigationItemIsActive(item, destination, postType));
           const groupOpen = !group.label || collapsed || expandedSections[group.label] !== false || groupActive;
@@ -317,7 +353,7 @@ export function AdminShell({
                   aria-expanded={groupOpen}
                   onClick={() => setExpandedSections((current) => ({ ...current, [group.label!]: !groupOpen }))}
                 >
-                  <span>{group.label}</span>
+                  <span>{__(group.label)}</span>
                   <ChevronRight className={`transition-transform ${groupOpen ? 'rotate-90' : ''}`} size={14} aria-hidden="true" />
                 </button>
               )}
@@ -331,7 +367,10 @@ export function AdminShell({
                       href={href}
                       prefetch={false}
                       aria-current={active ? 'page' : undefined}
-                      title={!mobile && collapsed ? label : undefined}
+                      aria-label={navigationItem.destination === 'comments' && pendingCommentCount > 0
+                        ? `${__('Comments')} (${pendingCommentCount})`
+                        : undefined}
+                      title={!mobile && collapsed ? __(label) : undefined}
                       onClick={() => setMobileOpen(false)}
                       className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
                         mobile ? 'min-h-11' : 'min-h-9'
@@ -359,14 +398,24 @@ export function AdminShell({
                           !mobile && collapsed ? 'sr-only' : mobile ? '' : 'hidden lg:inline'
                         }
                       >
-                        {label}
+                        {__(label)}
                       </span>
+                      {navigationItem.destination === 'comments' && pendingCommentCount > 0 && (!collapsed || mobile) && (
+                        <span
+                          className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[#d63638] px-1.5 text-[10px] font-semibold leading-5 text-white"
+                          aria-hidden="true"
+                        >
+                          {pendingCommentCount > 99 ? '99+' : pendingCommentCount}
+                        </span>
+                      )}
                     </Link>
                     {active && submenu && (!collapsed || mobile) && (
                       <div className={mobile ? '' : 'hidden lg:block'}>
                         {submenu.map((child) => {
                           const childPath = siteHref(child.href.split('?')[0] ?? child.href);
-                          const childCurrent = pathname === childPath || pathname === `${childPath}/`;
+                          const childType = new URLSearchParams(child.href.split('?')[1] ?? '').get('type');
+                          const childCurrent = (pathname === childPath || pathname === `${childPath}/`)
+                            && (!childType || searchParameters.get('type') === childType);
                           return (
                             <Link
                               key={child.href}
@@ -376,7 +425,7 @@ export function AdminShell({
                               onClick={() => setMobileOpen(false)}
                               className={`flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
                             >
-                              {child.label}
+                              {__(child.label)}
                             </Link>
                           );
                         })}
@@ -396,18 +445,19 @@ export function AdminShell({
             collapsed ? 'justify-center px-0' : 'px-3'
           }`}
           onClick={() => setCollapsed((current) => !current)}
-          aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+          aria-label={__(collapsed ? 'Expand navigation' : 'Collapse navigation')}
           aria-expanded={!collapsed}
         >
           {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-          {!collapsed && <span>Collapse menu</span>}
+          {!collapsed && <span>{__('Collapse menu')}</span>}
         </button>
       )}
     </div>
   );
 
   return (
-    <div className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
+    <AdminLocalizationProvider locale={adminLocale} messages={catalogMessages}>
+    <div lang={adminLocale} className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
       <ThemeRegion
         context={{
           area,
@@ -423,13 +473,13 @@ export function AdminShell({
         href="#admin-main"
         className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
       >
-        Skip to main content
+        {__('Skip to main content')}
       </a>
       <a
         href="#admin-toolbar"
         className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
       >
-        Skip to toolbar
+        {__('Skip to toolbar')}
       </a>
       <header ref={toolbarRef} id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
         <a
@@ -446,7 +496,7 @@ export function AdminShell({
         <button
           ref={mobileMenuButtonRef}
           type="button"
-          aria-label="Open navigation"
+          aria-label={__('Open navigation')}
           aria-controls="mobile-admin-navigation"
           aria-expanded={mobileOpen}
           className="grid h-11 w-11 shrink-0 place-items-center hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 md:hidden"
@@ -457,32 +507,32 @@ export function AdminShell({
         <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('networks')}>
           <button
             type="button"
-            aria-label="My Networks"
+            aria-label={__('My Networks')}
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'networks'}
             className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
             onClick={() => toggleToolbarMenu('networks')}
           >
             <Network size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">My Networks</span>
+            <span className="hidden sm:inline">{__('My Networks')}</span>
           </button>
           {toolbarMenu === 'networks' && (
-          <div role="menu" aria-label="My Networks" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
+          <div role="menu" aria-label={__('My Networks')} className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
             {accessibleNetworks.isLoading ? (
-              <p className="px-3 py-2 text-xs text-[#c3c4c7]" role="status">Loading Networks…</p>
+              <p className="px-3 py-2 text-xs text-[#c3c4c7]" role="status">{__('Loading Networks…')}</p>
             ) : accessibleNetworks.error ? (
               <div className="px-3 py-2">
-                <p className="text-xs text-red-300">Networks unavailable.</p>
+                <p className="text-xs text-red-300">{__('Networks unavailable.')}</p>
                 <button
                   type="button"
                   className="mt-1 text-xs text-[var(--teal-200)] hover:underline"
                   onClick={() => accessibleNetworks.refetch()}
                 >
-                  Try again
+                  {__('Try again')}
                 </button>
               </div>
             ) : accessibleNetworks.data?.items.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-[#c3c4c7]">No active Networks.</p>
+              <p className="px-3 py-2 text-xs text-[#c3c4c7]">{__('No active Networks.')}</p>
             ) : (
               <div className="py-1">
                 {toolbarNetworks?.map((network) => {
@@ -536,7 +586,7 @@ export function AdminShell({
                               <span className="truncate">{site.name}</span>
                             </a>
                           )) : (
-                            <p className="px-3 py-2 text-xs text-[#a7aaad]">No active Sites.</p>
+                            <p className="px-3 py-2 text-xs text-[#a7aaad]">{__('No active Sites.')}</p>
                           )}
                           {network.can_administer && networkAdminSite && (
                             <a
@@ -546,7 +596,7 @@ export function AdminShell({
                               onClick={closeToolbarMenu}
                             >
                               <SettingsIcon size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
-                              Network Admin
+                              {__('Network Admin')}
                             </a>
                           )}
                           {environment.platform_admin
@@ -563,7 +613,7 @@ export function AdminShell({
                               onClick={closeToolbarMenu}
                             >
                               <ShieldCheck size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
-                              Platform Admin
+                              {__('Platform Admin')}
                             </a>
                           )}
                         </div>
@@ -581,24 +631,24 @@ export function AdminShell({
           className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:h-8 sm:px-3"
         >
           <Plus size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">New</span>
+          <span className="hidden sm:inline">{__('New')}</span>
         </Link>
         <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('search')}>
           <button
             type="button"
-            aria-label="Search administration"
+            aria-label={__('Search administration')}
             aria-haspopup="dialog"
             aria-expanded={toolbarMenu === 'search'}
             className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
             onClick={() => toggleToolbarMenu('search')}
           >
             <Search size={16} aria-hidden="true" />
-            <span className="hidden md:inline">Search</span>
+            <span className="hidden md:inline">{__('Search')}</span>
             <kbd className="hidden font-sans text-[11px] text-[#a7aaad] lg:inline">Ctrl+K</kbd>
           </button>
           {toolbarMenu === 'search' && (
-            <div role="dialog" aria-label="Search administration" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] p-2 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
-              <label className="sr-only" htmlFor="admin-toolbar-search">Search administration</label>
+            <div role="dialog" aria-label={__('Search administration')} className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] p-2 shadow-xl sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
+              <label className="sr-only" htmlFor="admin-toolbar-search">{__('Search administration')}</label>
               <div className="relative">
                 <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#646970]" aria-hidden="true" />
                 <input
@@ -607,7 +657,7 @@ export function AdminShell({
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search administration"
+                  placeholder={__('Search administration')}
                   className="h-8 w-full border border-[#8c8f94] bg-white pl-8 pr-2 text-xs text-[#1d2327] outline-none focus:border-[var(--teal-600)] focus:ring-1 focus:ring-[var(--teal-600)]"
                 />
               </div>
@@ -619,44 +669,69 @@ export function AdminShell({
                     className="flex h-8 items-center px-2 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
                     onClick={closeToolbarMenu}
                   >
-                    {item.label}
+                    {__(item.label)}
                   </Link>
                 )) : (
-                  <p className="px-2 py-2 text-xs text-[#a7aaad]">No matching admin page.</p>
+                  <p className="px-2 py-2 text-xs text-[#a7aaad]">{__('No matching admin page.')}</p>
                 )}
               </div>
             </div>
           )}
         </div>
 
+        {area === 'site' && commentsVisible && (
+          <Link
+            href="/admin/comments"
+            aria-label={pendingCommentCount > 0
+              ? `${__('Comments')} (${pendingCommentCount})`
+              : __('Comments')}
+            className="relative grid h-11 min-w-11 place-items-center px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:min-w-8"
+          >
+            <MessageSquareText size={16} aria-hidden="true" />
+            {pendingCommentCount > 0 && (
+              <span aria-hidden="true" className="absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[#d63638] px-1 text-[9px] font-semibold leading-4 text-white sm:-right-1 sm:-top-1">
+                {pendingCommentCount > 99 ? '99+' : pendingCommentCount}
+              </span>
+            )}
+          </Link>
+        )}
+
         {toolbarLanguages.length > 1 && (
           <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('languages')}>
             <button
               type="button"
-              aria-label="Content language"
+              aria-label={__('Content language')}
               aria-haspopup="menu"
               aria-expanded={toolbarMenu === 'languages'}
               className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
               onClick={() => toggleToolbarMenu('languages')}
             >
-              <Globe2 size={16} aria-hidden="true" />
-              <span className="hidden lg:inline">{activeLanguage?.name ?? 'Languages'}</span>
+              <LanguageFlag emoji={activeLanguage?.flag_emoji} />
+              <span className="hidden lg:inline">{__(activeLanguage?.name ?? 'Languages')}</span>
+              <span className="hidden text-[10px] uppercase tracking-wide text-[#a7aaad] sm:inline">{activeLanguage?.locale}</span>
             </button>
             {toolbarMenu === 'languages' && (
-              <div role="menu" aria-label="Content language" className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-48">
-                <p className="border-b border-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#a7aaad]">Manage content in</p>
+              <div role="menu" aria-label={__('Content language')} className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-48">
+                <p className="border-b border-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[#a7aaad]">{__('Manage content in')}</p>
                 {toolbarLanguages.map((language) => (
-                  <Link
-                    key={language.package_key}
+                  <button
+                    key={language.language_key}
+                    type="button"
                     role="menuitem"
-                    href={adminLanguageHref('/admin/posts', '', language.locale)}
                     aria-current={activeLanguage?.locale === language.locale ? 'true' : undefined}
-                    className="flex h-8 items-center justify-between gap-3 px-3 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
-                    onClick={closeToolbarMenu}
+                    className="flex h-8 w-full items-center justify-between gap-3 px-3 text-left text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      selectLanguage(language.locale);
+                      closeToolbarMenu();
+                    }}
                   >
-                    <span>{language.name}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <LanguageFlag emoji={language.flag_emoji} />
+                      <span className="truncate">{__(language.name)}</span>
+                    </span>
                     <span className="text-[10px] uppercase text-[#a7aaad]">{language.locale}</span>
-                  </Link>
+                  </button>
                 ))}
               </div>
             )}
@@ -666,6 +741,7 @@ export function AdminShell({
         <div className="ml-auto h-11 sm:h-8">
           <NotificationCenter
             admin
+            translate={__}
             open={toolbarMenu === 'notifications'}
             onOpenChange={(nextOpen) => {
               if (nextOpen) openToolbarMenu('notifications');
@@ -677,19 +753,19 @@ export function AdminShell({
         <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('account')}>
           <button
             type="button"
-            aria-label="Account"
+            aria-label={__('Account')}
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'account'}
             className="flex h-11 items-center gap-2 px-2.5 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8"
             onClick={() => toggleToolbarMenu('account')}
           >
             <span className="hidden max-w-44 truncate sm:inline">
-              Howdy, <strong>{environment.user.display_name}</strong>
+              {__('Howdy,')} <strong>{environment.user.display_name}</strong>
             </span>
             <UserAvatar name={environment.user.display_name} />
           </button>
           {toolbarMenu === 'account' && (
-          <div role="menu" aria-label="Account" className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
+          <div role="menu" aria-label={__('Account')} className="absolute right-0 top-11 z-50 w-72 border border-[#3c434a] bg-[#2c3338] p-3 text-[#f0f0f1] shadow-xl sm:top-8">
             <div className="flex gap-3">
               <UserAvatar name={environment.user.display_name} large />
               <div className="min-w-0">
@@ -706,11 +782,11 @@ export function AdminShell({
                 onClick={() => logout.mutate()}
               >
                 <LogOut size={15} />
-                {logout.isPending ? 'Signing out…' : 'Sign out'}
+                {__(logout.isPending ? 'Signing out…' : 'Sign out')}
               </button>
               {logout.error && (
                 <p className="px-2 pb-1 text-xs text-red-300" role="alert">
-                  Sign out failed. Try again.
+                  {__('Sign out failed. Try again.')}
                 </p>
               )}
             </div>
@@ -753,7 +829,7 @@ export function AdminShell({
         {mobileOpen && (
           <div className="fixed inset-x-0 bottom-0 top-11 z-50 md:hidden">
             <button
-              aria-label="Close navigation"
+              aria-label={__('Close navigation')}
               className="absolute inset-0 bg-slate-950/60"
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -761,14 +837,14 @@ export function AdminShell({
             <aside
               ref={mobileNavigationRef}
               id="mobile-admin-navigation"
-              aria-label="Mobile administration"
+              aria-label={__('Mobile administration')}
               aria-modal="true"
               role="dialog"
               className="relative h-full w-64 shadow-2xl"
             >
               <button
                 type="button"
-                aria-label="Close navigation"
+                aria-label={__('Close navigation')}
                 className="absolute right-1 top-1 z-10 grid h-11 w-11 place-items-center rounded-sm text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white"
                 onClick={() => setMobileOpen(false)}
               >
@@ -807,7 +883,7 @@ export function AdminShell({
             role="contentinfo"
             className="mt-auto px-5 py-3 text-xs text-[var(--text-secondary)]"
           >
-            <p>Thank you for creating with {environment.site_name}.</p>
+            <p>{__('Thank you for creating with {site}.', { site: environment.site_name })}</p>
             <ThemeRegion
               context={{
                 area,
@@ -823,7 +899,28 @@ export function AdminShell({
         </div>
       </div>
     </div>
+    </AdminLocalizationProvider>
   );
+}
+
+function LanguageFlag({ emoji }: { emoji?: string }) {
+  if (!emoji) return null;
+  return (
+    <span className="relative inline-grid h-3.5 w-[18px] shrink-0 place-items-center overflow-hidden border border-white/20 bg-white/10" aria-hidden="true">
+      <span className="text-[13px] leading-none">{emoji}</span>
+      <img
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        src={languageFlagSource(emoji)}
+        onError={(event) => event.currentTarget.classList.add('hidden')}
+      />
+    </span>
+  );
+}
+
+function languageFlagSource(emoji: string): string {
+  const codePoints = [...emoji].map((character) => character.codePointAt(0)!.toString(16)).join('-');
+  return `${TWEMOJI_FLAG_BASE_URL}/${codePoints}.svg`;
 }
 
 function UserAvatar({ name, large = false }: { name: string; large?: boolean }) {

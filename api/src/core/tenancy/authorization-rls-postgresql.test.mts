@@ -67,28 +67,28 @@ test('Network Admin can update only the resolved Network and cannot insert or de
   });
 });
 
-test('notification delivery resolves an enabled Platform-scoped package without Platform authority', {
+test('notification delivery resolves an enabled Platform-scoped Plugin without Platform authority', {
   skip: connectionString ? false : postgresUnavailable,
   timeout: 30_000,
 }, async () => {
   await withRuntimeTransaction(async (client) => {
     await setAuthority(client, { platformAdmin: true });
-    const packageKey = `notification-rls-${Date.now()}-${process.pid}`;
+    const pluginKey = `notification-rls-${Date.now()}-${process.pid}`;
     await client.query(`
-      INSERT INTO packages (network_id, site_id, package_key, package_type, status)
-      VALUES (NULL, NULL, $1, 'module', 'enabled')
-    `, [packageKey]);
+      INSERT INTO plugins (network_id, site_id, plugin_key, status)
+      VALUES (NULL, NULL, $1, 'enabled')
+    `, [pluginKey]);
 
     await setAuthority(client, { notificationDelivery: true });
     const deliveryResult = await client.query<{ status: string | null }>(`
-      SELECT effective_network_package_status(NULL, $1, 'module') AS status
-    `, [packageKey]);
+      SELECT effective_network_plugin_status(NULL, $1) AS status
+    `, [pluginKey]);
     assert.equal(deliveryResult.rows[0]?.status, 'enabled');
 
     await setAuthority(client, {});
     const ordinaryResult = await client.query<{ status: string | null }>(`
-      SELECT effective_network_package_status(NULL, $1, 'module') AS status
-    `, [packageKey]);
+      SELECT effective_network_plugin_status(NULL, $1) AS status
+    `, [pluginKey]);
     assert.equal(ordinaryResult.rows[0]?.status, null);
   });
 });

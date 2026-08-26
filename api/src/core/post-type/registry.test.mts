@@ -24,7 +24,7 @@ test('register_post_type follows WordPress-style arguments and derives menu cont
   assert.equal(event?.rest_base, 'post');
 });
 
-test('register_post_type rejects duplicate keys across Core and package scopes', () => {
+test('register_post_type rejects duplicate keys across Core and Plugin scopes', () => {
   assert.throws(() => compilePostTypes(
     ({ register_post_type }) => register_post_type('post', { public: true }),
     [{ owner: 'events', registrar: ({ register_post_type }) => register_post_type('post', { public: true }) }],

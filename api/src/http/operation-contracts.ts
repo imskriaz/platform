@@ -122,6 +122,12 @@ export const listActiveLanguagesOperation = Object.freeze({
   path: '/languages',
 } satisfies OperationContract);
 
+export const getLanguageCatalogOperation = Object.freeze({
+  operationId: 'getLanguageCatalog',
+  method: 'GET',
+  path: '/languages/{locale}/catalog',
+} satisfies OperationContract);
+
 export const listNotificationsOperation = Object.freeze({
   operationId: 'listNotifications',
   method: 'GET',
@@ -192,8 +198,12 @@ export const listNetworkUserMembershipsOperation = Object.freeze({ operationId: 
 export const getNetworkUserMembershipOperation = Object.freeze({ operationId: 'getNetworkUserMembership', method: 'GET', path: '/admin/network/user-memberships/{membershipId}' } satisfies OperationContract);
 export const updateNetworkUserMembershipPlanAssignmentOperation = Object.freeze({ operationId: 'updateNetworkUserMembershipPlanAssignment', method: 'PUT', path: '/admin/network/users/{userId}/user-membership' } satisfies OperationContract);
 export const endNetworkUserMembershipOperation = Object.freeze({ operationId: 'endNetworkUserMembership', method: 'PUT', path: '/admin/network/users/{userId}/user-membership/end' } satisfies OperationContract);
-export const searchPackageMarketplaceOperation = Object.freeze({ operationId: 'searchPackageMarketplace', method: 'GET', path: '/admin/platform/packages/marketplace' } satisfies OperationContract);
-export const installPackageMarketplaceReleaseOperation = Object.freeze({ operationId: 'installPackageMarketplaceRelease', method: 'PUT', path: '/admin/platform/packages/marketplace/{slug}/install' } satisfies OperationContract);
+export const searchPluginMarketplaceOperation = Object.freeze({ operationId: 'searchPluginMarketplace', method: 'GET', path: '/admin/platform/plugins/marketplace' } satisfies OperationContract);
+export const installPluginMarketplaceReleaseOperation = Object.freeze({ operationId: 'installPluginMarketplaceRelease', method: 'PUT', path: '/admin/platform/plugins/marketplace/{slug}/install' } satisfies OperationContract);
+export const searchThemeMarketplaceOperation = Object.freeze({ operationId: 'searchThemeMarketplace', method: 'GET', path: '/admin/platform/themes/marketplace' } satisfies OperationContract);
+export const installThemeMarketplaceReleaseOperation = Object.freeze({ operationId: 'installThemeMarketplaceRelease', method: 'PUT', path: '/admin/platform/themes/marketplace/{slug}/install' } satisfies OperationContract);
+export const searchLanguageMarketplaceOperation = Object.freeze({ operationId: 'searchLanguageMarketplace', method: 'GET', path: '/admin/platform/languages/marketplace' } satisfies OperationContract);
+export const installLanguageMarketplaceReleaseOperation = Object.freeze({ operationId: 'installLanguageMarketplaceRelease', method: 'PUT', path: '/admin/platform/languages/marketplace/{slug}/install' } satisfies OperationContract);
 export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
 export const listAdminCommentsOperation = Object.freeze({ operationId: 'listAdminComments', method: 'GET', path: '/admin/comments' } satisfies OperationContract);
 export const getAdminCommentOperation = Object.freeze({ operationId: 'getAdminComment', method: 'GET', path: '/admin/comments/{commentId}' } satisfies OperationContract);
@@ -237,9 +247,15 @@ export const updateAdminRoleOperation = Object.freeze({ operationId: 'updateAdmi
 export const deleteAdminRoleOperation = Object.freeze({ operationId: 'deleteAdminRole', method: 'DELETE', path: '/admin/roles/{roleKey}' } satisfies OperationContract);
 export const bulkDeleteAdminRolesOperation = Object.freeze({ operationId: 'bulkDeleteAdminRoles', method: 'POST', path: '/admin/roles/bulk-delete' } satisfies OperationContract);
 export const bulkAssignAdminRoleOperation = Object.freeze({ operationId: 'bulkAssignAdminRole', method: 'PUT', path: '/admin/roles/assignments' } satisfies OperationContract);
-export const listAdminPackagesOperation = Object.freeze({ operationId: 'listAdminPackages', method: 'GET', path: '/admin/packages' } satisfies OperationContract);
-export const getAdminPackageOperation = Object.freeze({ operationId: 'getAdminPackage', method: 'GET', path: '/admin/packages/{packageKey}' } satisfies OperationContract);
-export const updateAdminPackageStateOperation = Object.freeze({ operationId: 'updateAdminPackageState', method: 'PUT', path: '/admin/packages/{packageKey}/state' } satisfies OperationContract);
+export const listAdminPluginsOperation = Object.freeze({ operationId: 'listAdminPlugins', method: 'GET', path: '/admin/plugins' } satisfies OperationContract);
+export const getAdminPluginOperation = Object.freeze({ operationId: 'getAdminPlugin', method: 'GET', path: '/admin/plugins/{pluginKey}' } satisfies OperationContract);
+export const updateAdminPluginStateOperation = Object.freeze({ operationId: 'updateAdminPluginState', method: 'PUT', path: '/admin/plugins/{pluginKey}/state' } satisfies OperationContract);
+export const listAdminThemesOperation = Object.freeze({ operationId: 'listAdminThemes', method: 'GET', path: '/admin/themes' } satisfies OperationContract);
+export const getAdminThemeOperation = Object.freeze({ operationId: 'getAdminTheme', method: 'GET', path: '/admin/themes/{themeKey}' } satisfies OperationContract);
+export const updateAdminThemeStateOperation = Object.freeze({ operationId: 'updateAdminThemeState', method: 'PUT', path: '/admin/themes/{themeKey}/state' } satisfies OperationContract);
+export const listAdminLanguagesOperation = Object.freeze({ operationId: 'listAdminLanguages', method: 'GET', path: '/admin/languages' } satisfies OperationContract);
+export const getAdminLanguageOperation = Object.freeze({ operationId: 'getAdminLanguage', method: 'GET', path: '/admin/languages/{languageKey}' } satisfies OperationContract);
+export const updateAdminLanguageStateOperation = Object.freeze({ operationId: 'updateAdminLanguageState', method: 'PUT', path: '/admin/languages/{languageKey}/state' } satisfies OperationContract);
 export const getPlatformDatabaseReportOperation = Object.freeze({ operationId: 'getPlatformDatabaseReport', method: 'GET', path: '/admin/platform/database' } satisfies OperationContract);
 export const getPlatformDatabaseTableOperation = Object.freeze({ operationId: 'getPlatformDatabaseTable', method: 'GET', path: '/admin/platform/database/tables/{table}' } satisfies OperationContract);
 export const listPlatformUsersOperation = Object.freeze({ operationId: 'listPlatformUsers', method: 'GET', path: '/admin/platform/users' } satisfies OperationContract);
@@ -291,6 +307,7 @@ export const implementedOperationContracts = Object.freeze([
   listBlockTypesOperation,
   getPublicPostBlocksOperation,
   listActiveLanguagesOperation,
+  getLanguageCatalogOperation,
   listNotificationsOperation,
   markAllNotificationsReadOperation,
   updateNotificationStateOperation,
@@ -345,8 +362,12 @@ export const implementedOperationContracts = Object.freeze([
   getNetworkUserMembershipOperation,
   updateNetworkUserMembershipPlanAssignmentOperation,
   endNetworkUserMembershipOperation,
-  searchPackageMarketplaceOperation,
-  installPackageMarketplaceReleaseOperation,
+  searchPluginMarketplaceOperation,
+  installPluginMarketplaceReleaseOperation,
+  searchThemeMarketplaceOperation,
+  installThemeMarketplaceReleaseOperation,
+  searchLanguageMarketplaceOperation,
+  installLanguageMarketplaceReleaseOperation,
   listAdminPostsOperation,
   listAdminCommentsOperation,
   getAdminCommentOperation,
@@ -390,9 +411,15 @@ export const implementedOperationContracts = Object.freeze([
   deleteAdminRoleOperation,
   bulkDeleteAdminRolesOperation,
   bulkAssignAdminRoleOperation,
-  listAdminPackagesOperation,
-  getAdminPackageOperation,
-  updateAdminPackageStateOperation,
+  listAdminPluginsOperation,
+  getAdminPluginOperation,
+  updateAdminPluginStateOperation,
+  listAdminThemesOperation,
+  getAdminThemeOperation,
+  updateAdminThemeStateOperation,
+  listAdminLanguagesOperation,
+  getAdminLanguageOperation,
+  updateAdminLanguageStateOperation,
   getPlatformDatabaseReportOperation,
   getPlatformDatabaseTableOperation,
   listPlatformUsersOperation,

@@ -31,7 +31,7 @@ test('resolves a local alias while preserving the canonical Site URL', async () 
   assert.equal(tenant.origin, 'http://my.ateb.localhost:3000');
   assert.equal(tenant.site_id, '21');
   assert.equal(tenant.status, 'private');
-  assert.equal(tenant.theme_key, 'alumnicommons');
+  assert.equal(tenant.theme_key, 'community');
   assert.deepEqual(parameters, ['http://my.ateb.localhost:3000', '/admin']);
   assert.match(statement, /\$2::TEXT LIKE path_prefix \|\| '\/%'/u);
   assert.match(statement, /LIMIT 1/u);

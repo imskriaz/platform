@@ -6,7 +6,7 @@ import {
   NotificationDeliveryRepository,
   NotificationDeliveryService,
 } from '../core/channels/index.ts';
-import { loadCompiledPackageCatalog } from '../core/package-marketplace/installed-loader.ts';
+import { compiledPluginRegistry } from '../core/plugins/registry.ts';
 import { databasePool } from '../database/pool.ts';
 import {
   removeOwnedNotificationWorkerHeartbeat,
@@ -36,7 +36,7 @@ export async function runNotificationDeliveryWorkerProcess(
   let pool: ReturnType<typeof databasePool> | undefined;
 
   try {
-    const catalog = await loadCompiledPackageCatalog();
+    const catalog = compiledPluginRegistry();
     const drivers = coreNotificationDrivers(
       catalog.notificationDriverRegistrations(),
       environment,

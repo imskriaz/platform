@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const fieldsURL = new URL('./SiteConfigurationFields.tsx', import.meta.url);
 const aliasesURL = new URL('./SiteURLAliasesEditor.tsx', import.meta.url);
+const iconControlURL = new URL('./SiteIconControl.tsx', import.meta.url);
 
 test('derives the Site form from the generated configuration type', async () => {
   const source = await readFile(fieldsURL, 'utf8');
@@ -16,13 +17,15 @@ test('derives the Site form from the generated configuration type', async () => 
     assert.match(source, new RegExp(field));
   }
   assert.match(source, /<SiteURLAliasesEditor/);
-  assert.match(source, /Site Icon/);
-  assert.match(source, /favicon/);
-  assert.match(source, /root Site Icon/);
+  assert.match(source, /SiteIconControl/);
+  const iconSource = await readFile(iconControlURL, 'utf8');
+  assert.match(iconSource, /Use as Site Icon/);
+  assert.match(iconSource, /Current Site Icon/);
 });
 
 test('orders the compact identity fields and leaves presentation to themes', async () => {
   const source = await readFile(fieldsURL, 'utf8');
+  const icon = source.indexOf('<SiteIconControl');
   const siteName = source.indexOf('siteConfigurationFields.name');
   const tagline = source.indexOf('siteConfigurationFields.tagline');
   const email = source.indexOf('siteConfigurationFields.administration_email');
@@ -33,6 +36,7 @@ test('orders the compact identity fields and leaves presentation to themes', asy
   const status = source.indexOf('siteConfigurationFields.status');
   const dateFormat = source.indexOf('siteConfigurationFields.date_format');
 
+  assert.ok(icon < siteName);
   assert.ok(siteName < tagline);
   assert.ok(tagline < email);
   assert.ok(email < phone);
@@ -46,6 +50,16 @@ test('orders the compact identity fields and leaves presentation to themes', asy
   assert.doesNotMatch(source, /label="Site experience"/);
   assert.doesNotMatch(source, /surface:/);
   assert.doesNotMatch(source, /access_mode|Site access/i);
+});
+
+test('places the editable Site Icon beside the identity fields', async () => {
+  const source = await readFile(fieldsURL, 'utf8');
+
+  assert.match(source, /iconEditable = false/);
+  assert.match(source, /iconURL !== undefined/);
+  assert.match(source, /onChange=\{iconEditable \?/);
+  assert.match(source, /sm:col-span-2/);
+  assert.match(source, /sm:col-span-10/);
 });
 
 test('uses one unified half-width Site status control', async () => {

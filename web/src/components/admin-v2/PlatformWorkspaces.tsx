@@ -571,7 +571,7 @@ export function PlatformNetworksWorkspace() {
                       {editingNetwork.parent_network_name ?? 'Top-level'} → {editParentName || 'Top-level'}
                     </p>
                     <p className="mt-1 text-xs leading-5">
-                      Inherited roles, Profile fields, Member Types, packages, settings, and content will resolve from the new parent. The change is blocked when existing records depend on the current ancestry.
+                      Inherited roles, Profile fields, Member Types, Plugins, Themes, Languages, settings, and content will resolve from the new parent. The change is blocked when existing records depend on the current ancestry.
                     </p>
                   </div>
                 )}
@@ -961,6 +961,7 @@ export function PlatformSitesWorkspace() {
                   autoFocus
                   disabled={updateSite.isPending}
                   iconURL={editingSite.icon_url}
+                  iconEditable={editingSite.id === environment.data?.site_id}
                   rootSite={editingSite.primary}
                   showCanonicalURL={false}
                   status={editInput.status}

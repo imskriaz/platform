@@ -79,12 +79,14 @@ export function normalizeCreateTerm(input: CreateAdminTermInput): TermMutationIn
   const value = {
     ...input,
     taxonomy: input.taxonomy.trim().toLowerCase() as CreateAdminTermInput['taxonomy'],
+    locale: input.locale.trim(),
     parent_term_id: normalizeOptionalId(input.parent_term_id),
     name: input.name.trim(),
     slug: input.slug.trim().toLowerCase(),
     description: input.description.trim(),
   } satisfies TermMutationInput;
   validateTaxonomy(value.taxonomy);
+  if (!localePattern.test(value.locale)) invalid();
   validateTermText(value.name, value.slug, value.description, value.parent_term_id, value.taxonomy);
   if (!Number.isSafeInteger(value.sort_order) || value.sort_order < 0 || value.sort_order > 1_000_000) invalid();
   return value;

@@ -1,0 +1,59 @@
+'use client';
+
+import { type AdminLanguage, useAdminEnvironment, useAdminLanguages, useInstallLanguageMarketplaceRelease, useLanguageMarketplace, useUpdateAdminLanguageState } from '@alumnicommons/api-client';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@alumnicommons/ui';
+import { Download } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AdminListEmpty, type AdminListColumn, AdminListFilters, AdminListPrimaryAction, AdminListRowActions, AdminListSearch, AdminListTable, AdminListToolbar } from './AdminList';
+import { AdminWorkspace } from './AdminWorkspace';
+import { lifecycleRequiresConfirmation, LifecycleActions, LifecycleConfirmation, useLifecycleSelection } from './ExtensionLifecycleControls';
+import { LanguageGeneralDialog } from './LanguageSettingsWorkspace';
+import { useAdminTranslations } from './adminLocalization';
+
+type Scope = 'site' | 'network' | 'platform';
+
+export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
+  const __ = useAdminTranslations();
+  const environment = useAdminEnvironment();
+  const [filter, setFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [generalOpen, setGeneralOpen] = useState(false);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
+  const [pending, setPending] = useLifecycleSelection<AdminLanguage>();
+  const [notice, setNotice] = useState('');
+  const languages = useAdminLanguages({ scope_type: scopeType, state: filter === 'all' ? undefined : filter, search: search || undefined, limit: 50, offset: 0 });
+  const update = useUpdateAdminLanguageState({ onSuccess: async (language) => { await languages.refetch(); setPending(null); setNotice(`${language.name} updated.`); } });
+  const scopeLabel = scopeType === 'platform' ? environment.data?.site_name || 'Platform' : scopeType === 'network' ? environment.data?.network_name || 'Current Network' : environment.data?.site_name || 'Current Site';
+  const columns: Array<AdminListColumn<AdminLanguage>> = [
+    { key: 'language', header: 'Language', primary: true, render: (language) => <><AdminListPrimaryAction><span>{language.flag_emoji} {language.name}</span></AdminListPrimaryAction><AdminListRowActions><LifecycleActions resource={language} scopeType={scopeType} onChange={(desiredState) => requestChange(language, desiredState)} /></AdminListRowActions></> },
+    { key: 'locale', header: 'Locale', render: (language) => <code>{language.locale}</code> },
+    { key: 'state', header: 'Status', render: (language) => __(language.effective_state === 'enabled' ? 'Active' : 'Inactive') },
+  ];
+  const apply = async () => {
+    if (!pending) return;
+    await update.mutateAsync({ languageKey: pending.resource.language_key, input: { scope: { scope_type: scopeType }, desired_state: pending.desiredState, revision: pending.resource.revision } });
+  };
+  function requestChange(resource: AdminLanguage, desiredState: 'inherit' | 'enabled' | 'disabled') {
+    if (lifecycleRequiresConfirmation(resource, desiredState)) setPending({ resource, desiredState });
+    else void update.mutateAsync({ languageKey: resource.language_key, input: { scope: { scope_type: scopeType }, desired_state: desiredState, revision: resource.revision } });
+  }
+
+  return <AdminWorkspace title={`${__(scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site')} ${__('Languages')}`} description={__('Manage Languages available to {scope}.', { scope: scopeLabel })} help={__('Activate Languages here, then configure the primary language and public addresses in General settings.')} action={scopeType === 'platform' ? <Button size="sm" onClick={() => setMarketplaceOpen(true)}><Download size={15} /> {__('Add Language')}</Button> : scopeType === 'site' ? <Button size="sm" variant="outline" onClick={() => setGeneralOpen(true)}>{__('General settings')}</Button> : undefined} searchControls={<AdminListSearch label="Languages" value={input} onChange={setInput} onSearch={() => setSearch(input.trim())} />} filterControls={<AdminListFilters label={__('Language status')}>{(['all', 'enabled', 'disabled'] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? 'font-semibold' : 'text-[var(--teal-700)] hover:underline'} onClick={() => setFilter(value)}>{__(value === 'all' ? 'All' : value === 'enabled' ? 'Active' : 'Inactive')}</button>)}</AdminListFilters>} listControls={<AdminListToolbar label="Languages" total={languages.data?.page.total} />}>
+    {notice && <p className="mb-2 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
+    {languages.isLoading ? <LoadingState message={__('Loading Languages…')} /> : languages.error ? <ErrorState title={__('Languages unavailable')} onRetry={() => languages.refetch()} /> : languages.data?.items.length === 0 ? <AdminListEmpty title={search ? __('No Languages match your search') : __('No Languages installed')} description={__('Change the current filters or add a Language at Platform scope.')} /> : <AdminListTable listId={`${scopeType}-languages`} caption={__('Languages and activation state for {scope}', { scope: scopeLabel })} items={languages.data?.items ?? []} getRowKey={(language) => language.language_key} columns={columns} className="min-w-[620px]" />}
+    <LifecycleConfirmation resource={pending?.resource ?? null} desiredState={pending?.desiredState ?? null} scopeLabel={scopeLabel} pending={update.isPending} onCancel={() => setPending(null)} onConfirm={() => void apply()} />
+    {generalOpen && <LanguageGeneralDialog open onClose={() => setGeneralOpen(false)} />}
+    <LanguageMarketplaceDialog open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} onInstalled={(name) => { setMarketplaceOpen(false); setNotice(`${name} installed.`); void languages.refetch(); }} />
+  </AdminWorkspace>;
+}
+
+function LanguageMarketplaceDialog({ open, onClose, onInstalled }: { open: boolean; onClose: () => void; onInstalled: (name: string) => void }) {
+  const __ = useAdminTranslations();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const marketplace = useLanguageMarketplace({ search: search || undefined, limit: 20, offset: 0 }, { enabled: open });
+  const install = useInstallLanguageMarketplaceRelease();
+  return <Dialog open={open} onOpenChange={(next) => !next && onClose()}><DialogContent onOpenAutoFocus={(event) => { event.preventDefault(); inputRef.current?.focus(); }}><DialogHeader><DialogTitle>{__('Add Language')}</DialogTitle><DialogDescription>{__('Browse trusted Language releases from the Marketplace.')}</DialogDescription></DialogHeader><DialogBody><form className="mb-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); setSearch(input.trim()); }}><input ref={inputRef} className="h-9 flex-1 border border-[var(--border-strong)] px-2" aria-label={__('Search Languages')} value={input} onChange={(event) => setInput(event.target.value)} /><Button size="sm">{__('Search')}</Button></form>{marketplace.isLoading ? <LoadingState message={__('Searching Marketplace…')} /> : marketplace.error ? <ErrorState title={__('Marketplace unavailable')} onRetry={() => marketplace.refetch()} /> : marketplace.data?.items.length === 0 ? <AdminListEmpty title={__('No Languages found')} description={__('Try a different search.')} /> : <div className="grid gap-2">{marketplace.data?.items.map((language) => <div key={language.language_key} className="flex items-center justify-between gap-4 border border-[var(--border)] p-3"><div><strong>{language.flag_emoji} {language.name}</strong><p className="text-sm text-[var(--text-secondary)]">{language.summary}</p></div><Button size="sm" disabled={!language.latest_release_id || install.isPending} onClick={() => language.latest_release_id && install.mutate({ slug: language.slug, releaseId: language.latest_release_id }, { onSuccess: () => onInstalled(language.name) })}>{__('Install')}</Button></div>)}</div>}</DialogBody><DialogFooter><Button variant="outline" onClick={onClose}>{__('Close')}</Button></DialogFooter></DialogContent></Dialog>;
+}

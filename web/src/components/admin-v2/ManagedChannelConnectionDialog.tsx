@@ -52,7 +52,7 @@ export function ManagedChannelConnectionDialog({
   onStart,
   onDisconnect,
   onClose,
-  packagesHref,
+  pluginsHref,
 }: {
   area: NotificationArea;
   open: boolean;
@@ -70,7 +70,7 @@ export function ManagedChannelConnectionDialog({
   onStart: (input: StartManagedChannelConnectionInput, onSuccess: (result: ManagedChannelConnectionArtifact) => void) => void;
   onDisconnect: (revision: string) => void;
   onClose: () => void;
-  packagesHref: string;
+  pluginsHref: string;
 }) {
   const initialKind = provider?.artifact_kinds[0] ?? 'qr';
   const providerKey = provider?.provider_key ?? '';
@@ -229,7 +229,7 @@ export function ManagedChannelConnectionDialog({
                   {localError && <Notice tone="error">{localError}</Notice>}
 
                   {!connection.available ? (
-                    <ProviderUnavailable provider={provider} packagesHref={packagesHref} />
+                    <ProviderUnavailable provider={provider} pluginsHref={pluginsHref} />
                   ) : effectiveState === 'connected' ? (
                     <div className="space-y-4">
                       <ConnectedProvider provider={provider} channel={channel} inherited={inheritedConnected} />
@@ -364,12 +364,12 @@ function PairingChoice({ method, phone, provider, disabled, onMethodChange, onPh
   );
 }
 
-function ProviderUnavailable({ provider, packagesHref }: { provider: ManagedChannelConnectionProvider; packagesHref: string }) {
+function ProviderUnavailable({ provider, pluginsHref }: { provider: ManagedChannelConnectionProvider; pluginsHref: string }) {
   return (
     <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-3 text-sm leading-6 text-amber-950">
-      <p>{provider.name} is not ready. Confirm the package is active, then ask the service operator to finish secure connection storage setup.</p>
+      <p>{provider.name} is not ready. Confirm the Plugin is active, then ask the service operator to finish secure connection storage setup.</p>
       <Button asChild className="mt-3 min-h-11">
-        <a href={packagesHref}>Open Packages</a>
+        <a href={pluginsHref}>Open Plugins</a>
       </Button>
     </div>
   );
@@ -449,7 +449,7 @@ function managedConnectionMutationError(error: ApiError, action: 'start' | 'disc
     return 'Wait a moment before generating another connection code.';
   }
   if (error.code === 'managed_connection_unavailable') {
-    return 'This provider is not ready. Confirm its package is active, then ask the service operator to finish secure connection storage setup.';
+    return 'This provider is not ready. Confirm its Plugin is active, then ask the service operator to finish secure connection storage setup.';
   }
   if (error.code === 'managed_connection_revision_conflict') {
     return 'Connection settings changed elsewhere. Close this window, review the latest state, and try again.';

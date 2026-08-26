@@ -1,8 +1,9 @@
 'use client';
 
-import { AdminListViewProvider } from './AdminList';
+import { AdminListViewOptions, AdminListViewProvider } from './AdminList';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
+import { useAdminTranslations } from './adminLocalization';
 
 export function AdminWorkspace({
   title,
@@ -25,10 +26,20 @@ export function AdminWorkspace({
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const __ = useAdminTranslations();
+  const helpContent = help ?? description;
   return (
-    <AdminListViewProvider enabled={Boolean(listControls)}>
+    <AdminListViewProvider enabled={Boolean(listControls || screenOptions)}>
       <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
-        <AdminScreenMeta help={help ?? description} options={screenOptions} />
+        <AdminScreenMeta
+          help={typeof helpContent === 'string' ? __(helpContent) : helpContent}
+          options={listControls || screenOptions ? (
+            <div className="admin-screen-options-content">
+              {screenOptions}
+              <AdminListViewOptions />
+            </div>
+          ) : undefined}
+        />
         <AdminPageHeader
           title={title}
           action={action}

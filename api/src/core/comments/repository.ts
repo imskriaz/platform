@@ -231,7 +231,8 @@ export class PostgreSQLCommentRepository implements CommentRepositoryContract {
       const search = `%${escapeLike(input.search ?? '')}%`;
       const values = [tenant.network_id, tenant.site_id, input.postId ?? '', input.status ?? '', input.search ?? '', search, actor.userId, supportedPostTypes];
       const where = `comment.network_id = $1::BIGINT AND comment.site_id = $2::BIGINT
-        AND ($3 = '' OR comment.post_id = $3::BIGINT) AND ($4 = '' OR comment.status = $4)
+        AND ($3 = '' OR comment.post_id = $3::BIGINT)
+        AND (($4 = '' AND comment.status IN ('pending', 'approved')) OR comment.status = $4)
         AND post.post_type = ANY($8::VARCHAR[])
         AND ($5 = '' OR comment.body_markdown ILIKE $6 ESCAPE E'\\\\' OR account.display_name ILIKE $6 ESCAPE E'\\\\')`;
       const count = await client.query<{ total: string }>(`

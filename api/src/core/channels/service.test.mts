@@ -265,7 +265,7 @@ test('claims the next delivery wave only after the current wave settles', async 
   assert.equal(claimCalls, 2);
 });
 
-test('a non-settling package driver cannot block the outbox worker', async () => {
+test('a non-settling Plugin driver cannot block the outbox worker', async () => {
   const scheduled: string[] = [];
   let aborted = false;
   const repository = stubRepository({
@@ -331,7 +331,7 @@ test('fails availability closed without the durable payload key ring', async () 
   assert.equal(await service.available(tenant, 'mail'), false);
 });
 
-test('dispatches a bounded package-defined custom transport through its compiled driver', async () => {
+test('dispatches a bounded Plugin-defined custom transport through its compiled driver', async () => {
   const customChannel = {
     id: '12', networkId: '3', effectiveNetworkId: '3', channelKey: 'acme.chat', type: 'acme.chat' as const,
     driverKey: 'acme.chat-api', metadata: {},

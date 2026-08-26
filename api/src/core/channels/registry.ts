@@ -31,7 +31,7 @@ export class NotificationChannelDriverRegistry {
       || allowedScopes.length > 3
       || new Set(allowedScopes).size !== allowedScopes.length
       || allowedScopes.some((scope) => scope !== 'platform' && scope !== 'network' && scope !== 'site')) {
-      throw new Error('Notification driver owners must be stable package keys.');
+      throw new Error('Notification driver owners must be stable Plugin keys.');
     }
     return Object.freeze({
       environment,

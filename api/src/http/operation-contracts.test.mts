@@ -26,3 +26,26 @@ test('does not expose an arbitrary Platform database query operation', () => {
     'getPlatformDatabaseTable',
   );
 });
+
+test('keeps Plugin, Theme, and Language administration as independent route families', () => {
+  assert.equal(
+    matchImplementedOperation('GET', ['admin', 'plugins'])?.contract.operationId,
+    'listAdminPlugins',
+  );
+  assert.equal(
+    matchImplementedOperation('PUT', ['admin', 'themes', 'community', 'state'])?.contract.operationId,
+    'updateAdminThemeState',
+  );
+  assert.equal(
+    matchImplementedOperation('GET', ['admin', 'languages', 'bangla'])?.contract.operationId,
+    'getAdminLanguage',
+  );
+  assert.equal(
+    matchImplementedOperation('GET', ['admin', 'platform', 'plugins', 'marketplace'])?.contract.operationId,
+    'searchPluginMarketplace',
+  );
+  assert.equal(
+    matchImplementedOperation('PUT', ['admin', 'platform', 'languages', 'marketplace', 'bangla', 'install'])?.contract.operationId,
+    'installLanguageMarketplaceRelease',
+  );
+});

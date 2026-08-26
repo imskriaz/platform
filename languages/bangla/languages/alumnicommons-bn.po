@@ -1,0 +1,2180 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: AlumniCommons 1.0.0\n"
+"Language: bn\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A short summary used in lists and search results."
+msgstr "তালিকা ও অনুসন্ধান ফলাফলে ব্যবহৃত সংক্ষিপ্ত সারাংশ।"
+
+msgid "A subscription belongs to the organization running a Network. It is separate from memberships that a Network offers to its users."
+msgstr "একটি সাবস্ক্রিপশন নেটওয়ার্ক পরিচালনাকারী প্রতিষ্ঠানের। এটি নেটওয়ার্ক তার ব্যবহারকারীদের যে সদস্যপদ দেয় তা থেকে আলাদা।"
+
+msgid "Access state"
+msgstr "প্রবেশাধিকার অবস্থা"
+
+msgid "Account"
+msgstr "অ্যাকাউন্ট"
+
+msgid "Account phone number"
+msgstr "অ্যাকাউন্টের ফোন নম্বর"
+
+msgid "Account status"
+msgstr "অ্যাকাউন্টের অবস্থা"
+
+msgid "Activate"
+msgstr "সক্রিয় করুন"
+
+msgid "Activate Languages here, then configure the primary language and public addresses in General settings."
+msgstr "এখানে ভাষা সক্রিয় করুন, তারপর সাধারণ সেটিংসে প্রধান ভাষা ও প্রকাশ্য ঠিকানা কনফিগার করুন।"
+
+msgid "Activate, deactivate, update, and inspect Plugins from this screen."
+msgstr "এই স্ক্রিন থেকে প্লাগইন সক্রিয়, নিষ্ক্রিয়, হালনাগাদ ও পরিদর্শন করুন।"
+
+msgid "Active"
+msgstr "সক্রিয়"
+
+msgid "Active Theme"
+msgstr "সক্রিয় থিম"
+
+msgid "Active users"
+msgstr "সক্রিয় ব্যবহারকারী"
+
+msgid "Add"
+msgstr "যোগ করুন"
+
+msgid "Add Category"
+msgstr "বিভাগ যোগ করুন"
+
+msgid "Add Language"
+msgstr "ভাষা যোগ করুন"
+
+msgid "Add Media"
+msgstr "মিডিয়া যোগ করুন"
+
+msgid "Add Network"
+msgstr "নেটওয়ার্ক যোগ করুন"
+
+msgid "Add New"
+msgstr "নতুন যোগ করুন"
+
+msgid "Add New Category"
+msgstr "নতুন বিভাগ যোগ করুন"
+
+msgid "Add Plugin"
+msgstr "প্লাগইন যোগ করুন"
+
+msgid "Add Site"
+msgstr "সাইট যোগ করুন"
+
+msgid "Add Theme"
+msgstr "থিম যোগ করুন"
+
+msgid "Add URL alias"
+msgstr "বিকল্প URL যোগ করুন"
+
+msgid "Add a condition to limit who can take this membership."
+msgstr "কে এই সদস্যপদ নিতে পারবেন তা সীমিত করতে একটি শর্ত যোগ করুন।"
+
+msgid "Add another condition"
+msgstr "আরেকটি শর্ত যোগ করুন"
+
+msgid "Add any alternate addresses for this Site, including the full address and path prefix."
+msgstr "সম্পূর্ণ ঠিকানা ও পথের উপসর্গসহ এই সাইটের বিকল্প ঠিকানাগুলো যোগ করুন।"
+
+msgid "Add condition"
+msgstr "শর্ত যোগ করুন"
+
+msgid "Add from Marketplace"
+msgstr "মার্কেটপ্লেস থেকে যোগ করুন"
+
+msgid "Add media"
+msgstr "মিডিয়া যোগ করুন"
+
+msgid "Add plugin"
+msgstr "প্লাগইন যোগ করুন"
+
+msgid "Add poster"
+msgstr "পোস্টার যোগ করুন"
+
+msgid "Add role"
+msgstr "ভূমিকা যোগ করুন"
+
+msgid "Add the first role for this administration level."
+msgstr "এই প্রশাসনিক স্তরের প্রথম ভূমিকা যোগ করুন।"
+
+msgid "Add the first {item} or change the current filters."
+msgstr "প্রথম {item} যোগ করুন অথবা বর্তমান ফিল্টার পরিবর্তন করুন।"
+
+msgid "Add theme"
+msgstr "থিম যোগ করুন"
+
+msgid "Add title"
+msgstr "শিরোনাম যোগ করুন"
+
+msgid "Add {item}"
+msgstr "{item} যোগ করুন"
+
+msgid "Adding…"
+msgstr "যোগ করা হচ্ছে…"
+
+msgid "Address slug"
+msgstr "ঠিকানার স্লাগ"
+
+msgid "Administration Email Address"
+msgstr "প্রশাসনিক ইমেইল ঠিকানা"
+
+msgid "Administration email"
+msgstr "প্রশাসনিক ইমেইল"
+
+msgid "Administration unavailable"
+msgstr "প্রশাসন ব্যবস্থা পাওয়া যাচ্ছে না"
+
+msgid "Administrator"
+msgstr "প্রশাসক"
+
+msgid "All"
+msgstr "সব"
+
+msgid "All Categories"
+msgstr "সব বিভাগ"
+
+msgid "Allowed actions"
+msgstr "অনুমোদিত কাজ"
+
+msgid "Allowed range: 250–5000 ms."
+msgstr "অনুমোদিত সীমা: ২৫০–৫০০০ মিলিসেকেন্ড।"
+
+msgid "Alternative text"
+msgstr "বিকল্প লেখা"
+
+msgid "Anchor text"
+msgstr "লিংকের লেখা"
+
+msgid "Apply"
+msgstr "প্রয়োগ করুন"
+
+msgid "Archive"
+msgstr "আর্কাইভ করুন"
+
+msgid "Archived"
+msgstr "আর্কাইভ করা"
+
+msgid "Assign role"
+msgstr "ভূমিকা নির্ধারণ করুন"
+
+msgid "At a glance"
+msgstr "এক নজরে"
+
+msgid "Attributes"
+msgstr "বৈশিষ্ট্যসমূহ"
+
+msgid "Author"
+msgstr "লেখক"
+
+msgid "Availability comes from built-in code and exact releases installed from the central Marketplace."
+msgstr "উপলভ্যতা অন্তর্নির্মিত কোড এবং কেন্দ্রীয় মার্কেটপ্লেস থেকে ইনস্টল করা নির্দিষ্ট রিলিজের ওপর নির্ভর করে।"
+
+msgid "Available permalink tokens"
+msgstr "উপলভ্য স্থায়ী লিংক টোকেন"
+
+msgid "Available to every Network member"
+msgstr "নেটওয়ার্কের সকল সদস্যের জন্য উপলভ্য"
+
+msgid "Back"
+msgstr "ফিরে যান"
+
+msgid "Bangla"
+msgstr "বাংলা"
+
+msgid "Block type"
+msgstr "ব্লকের ধরন"
+
+msgid "Bold"
+msgstr "গাঢ়"
+
+msgid "Browse Themes from the Marketplace."
+msgstr "মার্কেটপ্লেস থেকে থিম দেখুন।"
+
+msgid "Browse trusted Language releases from the directory."
+msgstr "ডিরেক্টরি থেকে বিশ্বস্ত ভাষা রিলিজ দেখুন।"
+
+msgid "Browse trusted Language releases from the Marketplace."
+msgstr "মার্কেটপ্লেস থেকে বিশ্বস্ত ভাষা রিলিজ দেখুন।"
+
+msgid "Browse trusted Plugin releases from the Marketplace."
+msgstr "মার্কেটপ্লেস থেকে বিশ্বস্ত প্লাগইন রিলিজ দেখুন।"
+
+msgid "Build a form to embed in content."
+msgstr "বিষয়বস্তুতে যুক্ত করার জন্য একটি ফর্ম তৈরি করুন।"
+
+msgid "Build fields for a PDF layout."
+msgstr "PDF বিন্যাসের জন্য ক্ষেত্র তৈরি করুন।"
+
+msgid "Bulk action"
+msgstr "একাধিক কাজ"
+
+msgid "Bulk actions"
+msgstr "একাধিক কাজ"
+
+msgid "Bulleted list"
+msgstr "বুলেট তালিকা"
+
+msgid "Cancel"
+msgstr "বাতিল"
+
+msgid "Cancel change"
+msgstr "পরিবর্তন বাতিল করুন"
+
+msgid "Cancelled"
+msgstr "বাতিল করা হয়েছে"
+
+msgid "Cannot delete root Site"
+msgstr "মূল সাইট মুছতে পারবেন না"
+
+msgid "Canonical Site URL"
+msgstr "সাইটের মূল URL"
+
+msgid "Capabilities"
+msgstr "সক্ষমতাসমূহ"
+
+msgid "Caption (optional)"
+msgstr "ক্যাপশন (ঐচ্ছিক)"
+
+msgid "Caption for featured media item"
+msgstr "ফিচার্ড মিডিয়া আইটেমের ক্যাপশন"
+
+msgid "Categories"
+msgstr "বিভাগসমূহ"
+
+msgid "Categories could not be loaded."
+msgstr "বিভাগগুলো লোড করা যায়নি।"
+
+msgid "Categories may be arranged in a hierarchy."
+msgstr "বিভাগগুলো স্তরভিত্তিকভাবে সাজানো যায়।"
+
+msgid "Category"
+msgstr "বিভাগ"
+
+msgid "Category base"
+msgstr "বিভাগের ভিত্তি"
+
+msgid "Category choices"
+msgstr "বিভাগ নির্বাচন"
+
+msgid "Category example:"
+msgstr "বিভাগের উদাহরণ:"
+
+msgid "Change"
+msgstr "পরিবর্তন করুন"
+
+msgid "Change Site Icon"
+msgstr "সাইট আইকন পরিবর্তন করুন"
+
+msgid "Change poster"
+msgstr "পোস্টার পরিবর্তন করুন"
+
+msgid "Change the current filters or add a Language at Platform scope."
+msgstr "বর্তমান ফিল্টার পরিবর্তন করুন অথবা প্ল্যাটফর্ম স্তরে একটি ভাষা যোগ করুন।"
+
+msgid "Check list"
+msgstr "চেক তালিকা"
+
+msgid "Check the highlighted values and choose an active image from this Site."
+msgstr "চিহ্নিত মানগুলো যাচাই করুন এবং এই সাইট থেকে একটি সক্রিয় ছবি বেছে নিন।"
+
+msgid "Check the settings and try again."
+msgstr "সেটিংস যাচাই করে আবার চেষ্টা করুন।"
+
+msgid "Choose"
+msgstr "বেছে নিন"
+
+msgid "Choose Site Icon"
+msgstr "সাইট আইকন বেছে নিন"
+
+msgid "Choose a Site Icon"
+msgstr "একটি সাইট আইকন বেছে নিন"
+
+msgid "Choose a city in the same timezone as this Site."
+msgstr "এই সাইটের সময় অঞ্চলের একটি শহর বেছে নিন।"
+
+msgid "Choose a parent to nest this item beneath it."
+msgstr "এই আইটেমটিকে অধীনে রাখতে একটি মূল আইটেম বেছে নিন।"
+
+msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
+msgstr "সর্বোচ্চ ১০ এমবি সমর্থিত ফাইল অথবা সর্বোচ্চ ৩২ এমবি MP4/WebM ভিডিও বেছে নিন।"
+
+msgid "Choose a valid permalink structure and archive bases."
+msgstr "একটি বৈধ স্থায়ী লিংক কাঠামো ও আর্কাইভ ভিত্তি বেছে নিন।"
+
+msgid "Choose featured media"
+msgstr "ফিচার্ড মিডিয়া বেছে নিন"
+
+msgid "Choose from the most used tags"
+msgstr "সবচেয়ে বেশি ব্যবহৃত ট্যাগ থেকে বেছে নিন"
+
+msgid "Choose how to link"
+msgstr "কীভাবে সংযুক্ত করবেন বেছে নিন"
+
+msgid "Choose the Site Icon from this Site’s Settings after creation. It becomes the Site favicon, and a Network’s icon is derived from its root Site Icon."
+msgstr "সাইট তৈরির পর তার সেটিংস থেকে সাইট আইকন বেছে নিন। এটি সাইটের ফ্যাভিকন হবে এবং নেটওয়ার্কের আইকন তার মূল সাইটের আইকন থেকে নেওয়া হবে।"
+
+msgid "Choose the presentation available to {scope}."
+msgstr "{scope}-এর জন্য উপলভ্য উপস্থাপনা বেছে নিন।"
+
+msgid "Choose the primary language and public address directories for active languages."
+msgstr "প্রধান ভাষা এবং সক্রিয় ভাষাগুলোর প্রকাশ্য ঠিকানার ডিরেক্টরি বেছে নিন।"
+
+msgid "Choose the primary language and the public address directory for each additional language."
+msgstr "প্রধান ভাষা এবং অতিরিক্ত প্রতিটি ভাষার প্রকাশ্য ঠিকানার ডিরেক্টরি বেছে নিন।"
+
+msgid "Choose video poster"
+msgstr "ভিডিও পোস্টার বেছে নিন"
+
+msgid "Clear search"
+msgstr "অনুসন্ধান মুছুন"
+
+msgid "Close"
+msgstr "বন্ধ করুন"
+
+msgid "Close Customiser"
+msgstr "কাস্টমাইজার বন্ধ করুন"
+
+msgid "Close navigation"
+msgstr "নেভিগেশন বন্ধ করুন"
+
+msgid "Code block language"
+msgstr "কোড ব্লকের ভাষা"
+
+msgid "Collapse"
+msgstr "সংকুচিত করুন"
+
+msgid "Collapse menu"
+msgstr "মেনু সংকুচিত করুন"
+
+msgid "Collapse navigation"
+msgstr "নেভিগেশন সংকুচিত করুন"
+
+msgid "Columns"
+msgstr "কলামসমূহ"
+
+msgid "Comments"
+msgstr "মন্তব্যসমূহ"
+
+msgid "Common permalink structures"
+msgstr "সাধারণ স্থায়ী লিংক কাঠামো"
+
+msgid "Compact view"
+msgstr "সংক্ষিপ্ত ভিউ"
+
+msgid "Comparison"
+msgstr "তুলনা"
+
+msgid "Configure"
+msgstr "কনফিগার করুন"
+
+msgid "Configure a Site in this Network. Network ownership is set automatically."
+msgstr "এই নেটওয়ার্কে একটি সাইট কনফিগার করুন। নেটওয়ার্কের মালিকানা স্বয়ংক্রিয়ভাবে নির্ধারিত হবে।"
+
+msgid "Configure this language’s public address and primary status."
+msgstr "এই ভাষার প্রকাশ্য ঠিকানা ও প্রধান ভাষার অবস্থা কনফিগার করুন।"
+
+msgid "Content"
+msgstr "বিষয়বস্তু"
+
+msgid "Content language"
+msgstr "বিষয়বস্তুর ভাষা"
+
+msgid "Content type unavailable"
+msgstr "বিষয়বস্তুর ধরন পাওয়া যাচ্ছে না"
+
+msgid "Count"
+msgstr "সংখ্যা"
+
+msgid "Create a role for this {scope} from an existing permission baseline."
+msgstr "বিদ্যমান অনুমতির ভিত্তি থেকে এই {scope}-এর জন্য একটি ভূমিকা তৈরি করুন।"
+
+msgid "Create and manage pages."
+msgstr "পৃষ্ঠা তৈরি ও পরিচালনা করুন।"
+
+msgid "Create and manage posts."
+msgstr "পোস্ট তৈরি ও পরিচালনা করুন।"
+
+msgid "Create form"
+msgstr "ফর্ম তৈরি করুন"
+
+msgid "Create link"
+msgstr "লিংক তৈরি করুন"
+
+msgid "Create structured forms and collect immutable submissions."
+msgstr "কাঠামোবদ্ধ ফর্ম তৈরি করুন এবং অপরিবর্তনীয় জমা সংগ্রহ করুন।"
+
+msgid "Creating…"
+msgstr "তৈরি হচ্ছে…"
+
+msgid "Credential action"
+msgstr "শংসাপত্রের কাজ"
+
+msgid "Credentials are write-only. Keeping the current value never sends it back to the browser."
+msgstr "শংসাপত্র শুধু লেখা যায়। বর্তমান মান রাখলে সেটি কখনও ব্রাউজারে ফেরত পাঠানো হয় না।"
+
+msgid "Current Site Icon"
+msgstr "বর্তমান সাইট আইকন"
+
+msgid "Current Site icon"
+msgstr "বর্তমান সাইট আইকন"
+
+msgid "Customise"
+msgstr "কাস্টমাইজ করুন"
+
+msgid "Customiser"
+msgstr "কাস্টমাইজার"
+
+msgid "Customiser unavailable"
+msgstr "কাস্টমাইজার পাওয়া যাচ্ছে না"
+
+msgid "Dashboard"
+msgstr "ড্যাশবোর্ড"
+
+msgid "Dashboard unavailable"
+msgstr "ড্যাশবোর্ড পাওয়া যাচ্ছে না"
+
+msgid "Database"
+msgstr "ডেটাবেস"
+
+msgid "Date"
+msgstr "তারিখ"
+
+msgid "Date Format"
+msgstr "তারিখের ধরন"
+
+msgid "Date format"
+msgstr "তারিখের ধরন"
+
+msgid "Day and name"
+msgstr "দিন ও নাম"
+
+msgid "Deactivate"
+msgstr "নিষ্ক্রিয় করুন"
+
+msgid "Default policy for temporary Site access."
+msgstr "সাময়িক সাইট প্রবেশের ডিফল্ট নীতি।"
+
+msgid "Delete"
+msgstr "মুছুন"
+
+msgid "Delete Site…"
+msgstr "সাইট মুছুন…"
+
+msgid "Delete permanently"
+msgstr "স্থায়ীভাবে মুছুন"
+
+msgid "Delete this file permanently?"
+msgstr "এই ফাইলটি স্থায়ীভাবে মুছবেন?"
+
+msgid "Delete {name}?"
+msgstr "{name} মুছবেন?"
+
+msgid "Delete {roles}?"
+msgstr "{roles} মুছবেন?"
+
+msgid "Deleted roles cannot be restored. Roles currently assigned or used as a default cannot be deleted."
+msgstr "মুছে ফেলা ভূমিকা পুনরুদ্ধার করা যায় না। বর্তমানে নির্ধারিত বা ডিফল্ট হিসেবে ব্যবহৃত ভূমিকা মুছতে পারবেন না।"
+
+msgid "Deleting…"
+msgstr "মুছে ফেলা হচ্ছে…"
+
+msgid "Delivery status"
+msgstr "প্রেরণের অবস্থা"
+
+msgid "Deployment-managed settings"
+msgstr "ডিপ্লয়মেন্ট-নিয়ন্ত্রিত সেটিংস"
+
+msgid "Describe the image for people who cannot see it. Leave empty only for decorative images."
+msgstr "যারা ছবিটি দেখতে পারেন না তাদের জন্য বর্ণনা লিখুন। শুধু অলংকারমূলক ছবি হলে খালি রাখুন।"
+
+msgid "Describe the image if it conveys meaning"
+msgstr "ছবিটি অর্থ বহন করলে তার বর্ণনা লিখুন"
+
+msgid "Description"
+msgstr "বিবরণ"
+
+msgid "Desktop preview"
+msgstr "ডেস্কটপ প্রিভিউ"
+
+msgid "Details unavailable"
+msgstr "বিস্তারিত তথ্য পাওয়া যাচ্ছে না"
+
+msgid "Directory"
+msgstr "ডিরেক্টরি"
+
+msgid "Discard changes"
+msgstr "পরিবর্তন বাতিল করুন"
+
+msgid "Discard unpublished Site identity changes?"
+msgstr "প্রকাশ না করা সাইট পরিচয়ের পরিবর্তন বাতিল করবেন?"
+
+msgid "Discard your unsaved Network settings?"
+msgstr "সংরক্ষণ না করা নেটওয়ার্ক সেটিংস বাতিল করবেন?"
+
+msgid "Discard your unsaved Site settings?"
+msgstr "সংরক্ষণ না করা সাইট সেটিংস বাতিল করবেন?"
+
+msgid "Discard your unsaved language settings?"
+msgstr "সংরক্ষণ না করা ভাষা সেটিংস বাতিল করবেন?"
+
+msgid "Discard your unsaved permalink settings?"
+msgstr "সংরক্ষণ না করা স্থায়ী লিংক সেটিংস বাতিল করবেন?"
+
+msgid "Dismiss"
+msgstr "বন্ধ করুন"
+
+msgid "Display name"
+msgstr "প্রদর্শিত নাম"
+
+msgid "Draft"
+msgstr "খসড়া"
+
+msgid "Drafts"
+msgstr "খসড়াসমূহ"
+
+msgid "Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns."
+msgstr "ক্রম বদলাতে টেনে নিন। ক্রম বা কলাম বদলাতে Alt ও তীর চিহ্নের কী ব্যবহার করুন।"
+
+msgid "Drop a panel here"
+msgstr "এখানে একটি প্যানেল রাখুন"
+
+msgid "Drop files here or"
+msgstr "ফাইল এখানে ছেড়ে দিন অথবা"
+
+msgid "Edit"
+msgstr "সম্পাদনা"
+
+msgid "Edit Site"
+msgstr "সাইট সম্পাদনা করুন"
+
+msgid "Edit file"
+msgstr "ফাইল সম্পাদনা করুন"
+
+msgid "Edit media details"
+msgstr "মিডিয়ার বিস্তারিত সম্পাদনা করুন"
+
+msgid "Edit {item}"
+msgstr "{item} সম্পাদনা করুন"
+
+msgid "Eligibility fact"
+msgstr "যোগ্যতার তথ্য"
+
+msgid "Email"
+msgstr "ইমেইল"
+
+msgid "English"
+msgstr "ইংরেজি"
+
+msgid "Enter the directory without slashes."
+msgstr "স্ল্যাশ ছাড়া ডিরেক্টরি লিখুন।"
+
+msgid "Every Network must retain its root Site, so this Site cannot be deleted."
+msgstr "প্রতিটি নেটওয়ার্কে তার মূল সাইট রাখতে হয়, তাই এই সাইটটি মুছতে পারবেন না।"
+
+msgid "Example:"
+msgstr "উদাহরণ:"
+
+msgid "Excerpt"
+msgstr "সারসংক্ষেপ"
+
+msgid "Expand"
+msgstr "প্রসারিত করুন"
+
+msgid "Expand navigation"
+msgstr "নেভিগেশন প্রসারিত করুন"
+
+msgid "Expired"
+msgstr "মেয়াদ শেষ"
+
+msgid "Export selected"
+msgstr "নির্বাচিতগুলো এক্সপোর্ট করুন"
+
+msgid "Extended view"
+msgstr "বিস্তারিত ভিউ"
+
+msgid "False"
+msgstr "না"
+
+msgid "Featured media"
+msgstr "ফিচার্ড মিডিয়া"
+
+msgid "Featured media could not be loaded."
+msgstr "ফিচার্ড মিডিয়া লোড করা যায়নি।"
+
+msgid "Featured media could not be saved. Refresh and try again."
+msgstr "ফিচার্ড মিডিয়া সংরক্ষণ করা যায়নি। রিফ্রেশ করে আবার চেষ্টা করুন।"
+
+msgid "Fields"
+msgstr "ফিল্ডসমূহ"
+
+msgid "File"
+msgstr "ফাইল"
+
+msgid "File name"
+msgstr "ফাইলের নাম"
+
+msgid "Files"
+msgstr "ফাইলসমূহ"
+
+msgid "Finish editing first"
+msgstr "আগে সম্পাদনা শেষ করুন"
+
+msgid "For a sharp Site Icon, use a square image at least 512 × 512 pixels."
+msgstr "স্পষ্ট সাইট আইকনের জন্য কমপক্ষে ৫১২ × ৫১২ পিক্সেলের বর্গাকার ছবি ব্যবহার করুন।"
+
+msgid "Form"
+msgstr "ফর্ম"
+
+msgid "Forms"
+msgstr "ফর্মসমূহ"
+
+msgid "Full administration authority for the current Site."
+msgstr "বর্তমান সাইটের পূর্ণ প্রশাসনিক কর্তৃত্ব।"
+
+msgid "General"
+msgstr "সাধারণ"
+
+msgid "General Settings"
+msgstr "সাধারণ সেটিংস"
+
+msgid "General Settings control the current Site identity, administration contact, language, timezone, and date display."
+msgstr "সাধারণ সেটিংস বর্তমান সাইটের পরিচয়, প্রশাসনিক যোগাযোগ, ভাষা, সময় অঞ্চল ও তারিখ প্রদর্শন নিয়ন্ত্রণ করে।"
+
+msgid "General Settings unavailable"
+msgstr "সাধারণ সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "General language settings"
+msgstr "সাধারণ ভাষা সেটিংস"
+
+msgid "General settings"
+msgstr "সাধারণ সেটিংস"
+
+msgid "Guest"
+msgstr "অতিথি"
+
+msgid "Guest permissions"
+msgstr "অতিথির অনুমতি"
+
+msgid "Heading {level}"
+msgstr "শিরোনাম {level}"
+
+msgid "Help"
+msgstr "সহায়তা"
+
+msgid "Help topics"
+msgstr "সহায়তার বিষয়সমূহ"
+
+msgid "Howdy,"
+msgstr "শুভেচ্ছা,"
+
+msgid "Images"
+msgstr "ছবিসমূহ"
+
+msgid "Images and videos can be used as featured media. Other supported files download safely. Trash is reversible until an item is permanently deleted."
+msgstr "ছবি ও ভিডিও ফিচার্ড মিডিয়া হিসেবে ব্যবহার করা যায়। অন্য সমর্থিত ফাইল নিরাপদে ডাউনলোড হয়। কোনো আইটেম স্থায়ীভাবে মোছার আগে পর্যন্ত ট্র্যাশ থেকে ফিরিয়ে আনা যায়।"
+
+msgid "Immediately"
+msgstr "তাৎক্ষণিকভাবে"
+
+msgid "Implementation and dependency information for administrators."
+msgstr "প্রশাসকদের জন্য বাস্তবায়ন ও নির্ভরতা সম্পর্কিত তথ্য।"
+
+msgid "In a few words, explain what this Site is about."
+msgstr "কয়েকটি কথায় এই সাইটটি সম্পর্কে লিখুন।"
+
+msgid "Inactive"
+msgstr "নিষ্ক্রিয়"
+
+msgid "Include the country code. Spaces and punctuation are accepted."
+msgstr "দেশের কোড অন্তর্ভুক্ত করুন। ফাঁকা স্থান ও বিরামচিহ্ন গ্রহণযোগ্য।"
+
+msgid "Includes the full publication date."
+msgstr "সম্পূর্ণ প্রকাশের তারিখ অন্তর্ভুক্ত করে।"
+
+msgid "Includes the publication year and month."
+msgstr "প্রকাশের বছর ও মাস অন্তর্ভুক্ত করে।"
+
+msgid "Inherited"
+msgstr "উত্তরাধিকারসূত্রে প্রাপ্ত"
+
+msgid "Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping."
+msgstr "মূল নেটওয়ার্ক থেকে উত্তরাধিকারসূত্রে প্রাপ্ত। সংরক্ষণ করলে এই নেটওয়ার্কের জন্য একটি নিজস্ব সংস্করণ তৈরি হবে এবং মূল পরিচয় সংযোগ অক্ষুণ্ণ থাকবে।"
+
+msgid "Inherited from an ancestor Network"
+msgstr "ঊর্ধ্বতন নেটওয়ার্ক থেকে উত্তরাধিকারসূত্রে প্রাপ্ত"
+
+msgid "Inline code format"
+msgstr "ইনলাইন কোড বিন্যাস"
+
+msgid "Insert Code Block"
+msgstr "কোড ব্লক যোগ করুন"
+
+msgid "Insert Table"
+msgstr "টেবিল যোগ করুন"
+
+msgid "Insert into content"
+msgstr "বিষয়বস্তুতে যোগ করুন"
+
+msgid "Insert thematic break"
+msgstr "বিভাজক রেখা যোগ করুন"
+
+msgid "Install"
+msgstr "ইনস্টল করুন"
+
+msgid "Install Now"
+msgstr "এখনই ইনস্টল করুন"
+
+msgid "Install a Plugin from the Marketplace or change the current filters."
+msgstr "মার্কেটপ্লেস থেকে একটি প্লাগইন ইনস্টল করুন অথবা বর্তমান ফিল্টার পরিবর্তন করুন।"
+
+msgid "Install a Theme from the Marketplace or change the current filters."
+msgstr "মার্কেটপ্লেস থেকে একটি থিম ইনস্টল করুন অথবা বর্তমান ফিল্টার পরিবর্তন করুন।"
+
+msgid "Install release"
+msgstr "রিলিজ ইনস্টল করুন"
+
+msgid "Installing…"
+msgstr "ইনস্টল হচ্ছে…"
+
+msgid "Italic"
+msgstr "তির্যক"
+
+msgid "Item moved to Trash."
+msgstr "আইটেমটি ট্র্যাশে সরানো হয়েছে।"
+
+msgid "Item restored."
+msgstr "আইটেমটি পুনরুদ্ধার করা হয়েছে।"
+
+msgid "Items moved to Trash appear here."
+msgstr "ট্র্যাশে সরানো আইটেম এখানে দেখা যাবে।"
+
+msgid "Items per page"
+msgstr "প্রতি পৃষ্ঠায় আইটেম"
+
+msgid "Joined"
+msgstr "যোগদানের তারিখ"
+
+msgid "Language"
+msgstr "ভাষা"
+
+msgid "Language Settings"
+msgstr "ভাষা সেটিংস"
+
+msgid "Language Settings unavailable"
+msgstr "ভাষা সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "Language addresses"
+msgstr "ভাষার ঠিকানা"
+
+msgid "Language directory"
+msgstr "ভাষার ডিরেক্টরি"
+
+msgid "Language directory unavailable"
+msgstr "ভাষা ডিরেক্টরি পাওয়া যাচ্ছে না"
+
+msgid "Language level"
+msgstr "ভাষার স্তর"
+
+msgid "Language settings sections"
+msgstr "ভাষা সেটিংসের বিভাগ"
+
+msgid "Language status"
+msgstr "ভাষার অবস্থা"
+
+msgid "Languages"
+msgstr "ভাষাসমূহ"
+
+msgid "Languages and activation state for {scope}"
+msgstr "{scope}-এর ভাষা ও সক্রিয়তার অবস্থা"
+
+msgid "Languages unavailable"
+msgstr "ভাষা পাওয়া যাচ্ছে না"
+
+msgid "Last modified"
+msgstr "সর্বশেষ পরিবর্তন"
+
+msgid "Link title"
+msgstr "লিংকের শিরোনাম"
+
+msgid "Link to another language"
+msgstr "অন্য ভাষার সঙ্গে সংযুক্ত করুন"
+
+msgid "List"
+msgstr "তালিকা"
+
+msgid "Load latest settings"
+msgstr "সর্বশেষ সেটিংস লোড করুন"
+
+msgid "Loading"
+msgstr "লোড হচ্ছে"
+
+msgid "Loading Customiser…"
+msgstr "কাস্টমাইজার লোড হচ্ছে…"
+
+msgid "Loading General Settings…"
+msgstr "সাধারণ সেটিংস লোড হচ্ছে…"
+
+msgid "Loading Language Settings…"
+msgstr "ভাষা সেটিংস লোড হচ্ছে…"
+
+msgid "Loading Languages…"
+msgstr "ভাষা লোড হচ্ছে…"
+
+msgid "Loading Media Library…"
+msgstr "মিডিয়া লাইব্রেরি লোড হচ্ছে…"
+
+msgid "Loading Network Settings…"
+msgstr "নেটওয়ার্ক সেটিংস লোড হচ্ছে…"
+
+msgid "Loading Networks…"
+msgstr "নেটওয়ার্কসমূহ লোড হচ্ছে…"
+
+msgid "Loading Permalink Settings…"
+msgstr "স্থায়ী লিংক সেটিংস লোড হচ্ছে…"
+
+msgid "Loading Plugins…"
+msgstr "প্লাগইন লোড হচ্ছে…"
+
+msgid "Loading Sites…"
+msgstr "সাইটসমূহ লোড হচ্ছে…"
+
+msgid "Loading Themes…"
+msgstr "থিম লোড হচ্ছে…"
+
+msgid "Loading categories…"
+msgstr "বিভাগগুলো লোড হচ্ছে…"
+
+msgid "Loading dashboard…"
+msgstr "ড্যাশবোর্ড লোড হচ্ছে…"
+
+msgid "Loading details…"
+msgstr "বিস্তারিত তথ্য লোড হচ্ছে…"
+
+msgid "Loading featured media…"
+msgstr "ফিচার্ড মিডিয়া লোড হচ্ছে…"
+
+msgid "Loading notifications"
+msgstr "বিজ্ঞপ্তি লোড হচ্ছে"
+
+msgid "Loading roles…"
+msgstr "ভূমিকাসমূহ লোড হচ্ছে…"
+
+msgid "Loading users…"
+msgstr "ব্যবহারকারীরা লোড হচ্ছে…"
+
+msgid "Loading {label}…"
+msgstr "{label} লোড হচ্ছে…"
+
+msgid "Loading…"
+msgstr "লোড হচ্ছে…"
+
+msgid "Locale"
+msgstr "লোকেল"
+
+msgid "Log out"
+msgstr "লগ আউট"
+
+msgid "Manage"
+msgstr "পরিচালনা করুন"
+
+msgid "Manage Categories"
+msgstr "বিভাগ পরিচালনা করুন"
+
+msgid "Manage Languages available to {scope}."
+msgstr "{scope}-এ উপলভ্য ভাষা পরিচালনা করুন।"
+
+msgid "Manage Network member plans, eligibility, roles, and feature entitlements."
+msgstr "নেটওয়ার্ক সদস্য পরিকল্পনা, যোগ্যতা, ভূমিকা ও সুবিধা পরিচালনা করুন।"
+
+msgid "Manage Pages"
+msgstr "পৃষ্ঠা পরিচালনা করুন"
+
+msgid "Manage Plugins"
+msgstr "প্লাগইন পরিচালনা করুন"
+
+msgid "Manage Plugins available to {scope}."
+msgstr "{scope}-এ উপলভ্য প্যাকেজ পরিচালনা করুন।"
+
+msgid "Manage Posts"
+msgstr "পোস্ট পরিচালনা করুন"
+
+msgid "Manage Sites"
+msgstr "সাইট পরিচালনা করুন"
+
+msgid "Manage Tags"
+msgstr "ট্যাগ পরিচালনা করুন"
+
+msgid "Manage Users"
+msgstr "ব্যবহারকারী পরিচালনা করুন"
+
+msgid "Manage content in"
+msgstr "ভাষায় কনটেন্ট"
+
+msgid "Manage member profiles, reusable profile fields, and member types."
+msgstr "সদস্য প্রোফাইল, পুনর্ব্যবহারযোগ্য প্রোফাইল ফিল্ড ও সদস্যের ধরন পরিচালনা করুন।"
+
+msgid "Manage the Platform plan each organization uses to operate its Network."
+msgstr "প্রতিটি প্রতিষ্ঠান তার নেটওয়ার্ক পরিচালনার জন্য যে প্ল্যাটফর্ম পরিকল্পনা ব্যবহার করে তা পরিচালনা করুন।"
+
+msgid "Manage the images, videos, and files available to this Site."
+msgstr "এই সাইটে উপলভ্য ছবি, ভিডিও ও ফাইল পরিচালনা করুন।"
+
+msgid "Manage the role policy applied at the {scope} level."
+msgstr "{scope} স্তরে প্রয়োগ করা ভূমিকা নীতি পরিচালনা করুন।"
+
+msgid "Manage {network}"
+msgstr "{network} পরিচালনা করুন"
+
+msgid "Manage {type} available to {scope}."
+msgstr "{scope}-এ উপলব্ধ {type} পরিচালনা করুন।"
+
+msgid "Managed by its owning Network"
+msgstr "মালিক নেটওয়ার্ক দ্বারা পরিচালিত"
+
+msgid "Mark all read"
+msgstr "সব পড়া হয়েছে হিসেবে চিহ্নিত করুন"
+
+msgid "Mark read"
+msgstr "পড়া হয়েছে হিসেবে চিহ্নিত করুন"
+
+msgid "Mark unread"
+msgstr "অপঠিত হিসেবে চিহ্নিত করুন"
+
+msgid "Marketplace Plugin type"
+msgstr "মার্কেটপ্লেস প্যাকেজের ধরন"
+
+msgid "Marketplace unavailable"
+msgstr "মার্কেটপ্লেস পাওয়া যাচ্ছে না"
+
+msgid "Match all rules"
+msgstr "সব নিয়ম মিলতে হবে"
+
+msgid "Match any rule"
+msgstr "যেকোনো একটি নিয়ম মিলতে হবে"
+
+msgid "Matching"
+msgstr "মিলের ধরন"
+
+msgid "Media"
+msgstr "মিডিয়া"
+
+msgid "Media Library"
+msgstr "মিডিয়া লাইব্রেরি"
+
+msgid "Media Library unavailable"
+msgstr "মিডিয়া লাইব্রেরি পাওয়া যাচ্ছে না"
+
+msgid "Media and Files"
+msgstr "মিডিয়া ও ফাইল"
+
+msgid "Media type"
+msgstr "মিডিয়ার ধরন"
+
+msgid "Membership"
+msgstr "সদস্যপদ"
+
+msgid "Membership settings unavailable"
+msgstr "সদস্যপদ সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "Memberships"
+msgstr "সদস্যপদসমূহ"
+
+msgid "Mobile administration"
+msgstr "মোবাইল প্রশাসন"
+
+msgid "Mobile preview"
+msgstr "মোবাইল প্রিভিউ"
+
+msgid "Month and name"
+msgstr "মাস ও নাম"
+
+msgid "Most Used"
+msgstr "সবচেয়ে বেশি ব্যবহৃত"
+
+msgid "Move"
+msgstr "সরান"
+
+msgid "Move media down"
+msgstr "মিডিয়া নিচে সরান"
+
+msgid "Move media up"
+msgstr "মিডিয়া উপরে সরান"
+
+msgid "Move to Trash"
+msgstr "ট্র্যাশে সরান"
+
+msgid "My Networks"
+msgstr "আমার নেটওয়ার্কসমূহ"
+
+msgid "Name"
+msgstr "নাম"
+
+msgid "Name the form and choose how it will be built."
+msgstr "ফর্মের নাম দিন এবং কীভাবে তৈরি হবে তা বেছে নিন।"
+
+msgid "Needs activation"
+msgstr "সক্রিয় করা প্রয়োজন"
+
+msgid "Network"
+msgstr "নেটওয়ার্ক"
+
+msgid "Network Admin"
+msgstr "নেটওয়ার্ক প্রশাসন"
+
+msgid "Network Name"
+msgstr "নেটওয়ার্কের নাম"
+
+msgid "Network Phone Number"
+msgstr "নেটওয়ার্কের ফোন নম্বর"
+
+msgid "Network Settings"
+msgstr "নেটওয়ার্ক সেটিংস"
+
+msgid "Network Settings unavailable"
+msgstr "নেটওয়ার্ক সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "Network administration"
+msgstr "নেটওয়ার্ক প্রশাসন"
+
+msgid "Network name"
+msgstr "নেটওয়ার্কের নাম"
+
+msgid "Network phone number"
+msgstr "নেটওয়ার্কের ফোন নম্বর"
+
+msgid "Network subscriptions"
+msgstr "নেটওয়ার্ক সাবস্ক্রিপশন"
+
+msgid "Network users"
+msgstr "নেটওয়ার্ক ব্যবহারকারী"
+
+msgid "Networks"
+msgstr "নেটওয়ার্কসমূহ"
+
+msgid "Networks unavailable."
+msgstr "নেটওয়ার্কসমূহ পাওয়া যাচ্ছে না।"
+
+msgid "New"
+msgstr "নতুন"
+
+msgid "New Site forms start with this language. Existing Sites keep their own Site setting."
+msgstr "নতুন সাইটের ফর্ম এই ভাষায় শুরু হবে। বিদ্যমান সাইটগুলো তাদের নিজস্ব সাইট সেটিং রাখবে।"
+
+msgid "New Site forms start with this timezone. Existing Sites keep their own Site setting."
+msgstr "নতুন সাইটের ফর্ম এই সময় অঞ্চলে শুরু হবে। বিদ্যমান সাইটগুলো তাদের নিজস্ব সাইট সেটিং রাখবে।"
+
+msgid "New category name"
+msgstr "নতুন বিভাগের নাম"
+
+msgid "New credential"
+msgstr "নতুন শংসাপত্র"
+
+msgid "New updates will appear here."
+msgstr "নতুন হালনাগাদ এখানে দেখা যাবে।"
+
+msgid "Next"
+msgstr "পরবর্তী"
+
+msgid "Next media"
+msgstr "পরবর্তী মিডিয়া"
+
+msgid "No Languages installed"
+msgstr "কোনো ভাষা ইনস্টল করা নেই"
+
+msgid "No Languages found"
+msgstr "কোনো ভাষা পাওয়া যায়নি"
+
+msgid "No Languages match your search"
+msgstr "আপনার অনুসন্ধানের সঙ্গে কোনো ভাষা মেলেনি"
+
+msgid "Try a different search."
+msgstr "অন্যভাবে অনুসন্ধান করে দেখুন।"
+
+msgid "No Plugins installed"
+msgstr "কোনো প্লাগইন ইনস্টল করা নেই"
+
+msgid "No Plugins match your search"
+msgstr "আপনার অনুসন্ধানের সঙ্গে কোনো প্লাগইন মেলেনি"
+
+msgid "No Site icon selected"
+msgstr "কোনো সাইট আইকন নির্বাচিত নেই"
+
+msgid "No Themes installed"
+msgstr "কোনো থিম ইনস্টল করা নেই"
+
+msgid "No Themes match your search"
+msgstr "আপনার অনুসন্ধানের সঙ্গে কোনো থিম মেলেনি"
+
+msgid "No active Networks."
+msgstr "কোনো সক্রিয় নেটওয়ার্ক নেই।"
+
+msgid "No active Sites."
+msgstr "কোনো সক্রিয় সাইট নেই।"
+
+msgid "No active languages. Add a Language to get started."
+msgstr "কোনো সক্রিয় ভাষা নেই। শুরু করতে একটি ভাষা যোগ করুন।"
+
+msgid "No alternate addresses."
+msgstr "কোনো বিকল্প ঠিকানা নেই।"
+
+msgid "No categories yet."
+msgstr "এখনও কোনো বিভাগ নেই।"
+
+msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."
+msgstr "যোগ্যতা নির্ধারণের কোনো তথ্য নেই। শর্ত যোগ করার আগে সমর্থিত প্রোফাইল ক্ষেত্র বা সদস্যের ধরন প্রকাশ করুন।"
+
+msgid "No matching admin page."
+msgstr "মিল আছে এমন কোনো প্রশাসনিক পৃষ্ঠা নেই।"
+
+msgid "No media found"
+msgstr "কোনো মিডিয়া পাওয়া যায়নি"
+
+msgid "No other Sites are available."
+msgstr "অন্য কোনো সাইট উপলভ্য নেই।"
+
+msgid "No renewal scheduled"
+msgstr "কোনো নবায়ন নির্ধারিত নেই"
+
+msgid "No roles found"
+msgstr "কোনো ভূমিকা পাওয়া যায়নি"
+
+msgid "No subscriptions match this view"
+msgstr "এই ভিউয়ের সঙ্গে কোনো সাবস্ক্রিপশন মেলেনি"
+
+msgid "No subscriptions yet"
+msgstr "এখনও কোনো সাবস্ক্রিপশন নেই"
+
+msgid "No tags yet."
+msgstr "এখনও কোনো ট্যাগ নেই।"
+
+msgid "No users found"
+msgstr "কোনো ব্যবহারকারী পাওয়া যায়নি"
+
+msgid "No users match this search."
+msgstr "এই অনুসন্ধানের সঙ্গে কোনো ব্যবহারকারী মেলেনি।"
+
+msgid "No {items} found"
+msgstr "কোনো {items} পাওয়া যায়নি"
+
+msgid "None"
+msgstr "কোনোটিই নয়"
+
+msgid "Not linked"
+msgstr "সংযুক্ত নয়"
+
+msgid "Not selected"
+msgstr "নির্বাচিত নয়"
+
+msgid "Notification delivery"
+msgstr "বিজ্ঞপ্তি প্রেরণ"
+
+msgid "Notifications"
+msgstr "বিজ্ঞপ্তি"
+
+msgid "Notifications could not load."
+msgstr "বিজ্ঞপ্তি লোড করা যায়নি।"
+
+msgid "Notifications, {count} unread"
+msgstr "বিজ্ঞপ্তি, {count}টি অপঠিত"
+
+msgid "Numbered list"
+msgstr "সংখ্যাযুক্ত তালিকা"
+
+msgid "Numeric"
+msgstr "সংখ্যাভিত্তিক"
+
+msgid "OK"
+msgstr "ঠিক আছে"
+
+msgid "Only items already in Trash can be permanently deleted."
+msgstr "শুধু ট্র্যাশে থাকা আইটেম স্থায়ীভাবে মুছে ফেলা যায়।"
+
+msgid "Only roles configurable at this administration level are listed. Higher authority is not disclosed here."
+msgstr "শুধু এই প্রশাসনিক স্তরে কনফিগারযোগ্য ভূমিকাগুলো দেখানো হয়েছে। উচ্চতর কর্তৃত্ব এখানে প্রকাশ করা হয় না।"
+
+msgid "Open Customiser"
+msgstr "কাস্টমাইজার খুলুন"
+
+msgid "Open Site"
+msgstr "সাইট খুলুন"
+
+msgid "Open navigation"
+msgstr "নেভিগেশন খুলুন"
+
+msgid "Operations"
+msgstr "পরিচালনা"
+
+msgid "Optional word used before category archive addresses."
+msgstr "বিভাগ আর্কাইভের ঠিকানার আগে ব্যবহৃত ঐচ্ছিক শব্দ।"
+
+msgid "Optional word used before tag archive addresses."
+msgstr "ট্যাগ আর্কাইভের ঠিকানার আগে ব্যবহৃত ঐচ্ছিক শব্দ।"
+
+msgid "Optional. Use international format, beginning with + and the country code."
+msgstr "ঐচ্ছিক। + এবং দেশের কোড দিয়ে শুরু হওয়া আন্তর্জাতিক বিন্যাস ব্যবহার করুন।"
+
+msgid "Order"
+msgstr "ক্রম"
+
+msgid "Organization subscriptions for Networks on this Platform"
+msgstr "এই প্ল্যাটফর্মের নেটওয়ার্কগুলোর প্রাতিষ্ঠানিক সাবস্ক্রিপশন"
+
+msgid "Overview"
+msgstr "সংক্ষিপ্ত বিবরণ"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "Page"
+msgstr "পৃষ্ঠা"
+
+msgid "Pages"
+msgstr "পৃষ্ঠাসমূহ"
+
+msgid "Paragraph"
+msgstr "অনুচ্ছেদ"
+
+msgid "Parent"
+msgstr "মূল আইটেম"
+
+msgid "Parent Category"
+msgstr "মূল বিভাগ"
+
+msgid "Parent Network"
+msgstr "মূল নেটওয়ার্ক"
+
+msgid "Parent category"
+msgstr "মূল বিভাগ"
+
+msgid "Paste the provider credential. It will not be shown again after saving."
+msgstr "সেবাদাতার শংসাপত্র পেস্ট করুন। সংরক্ষণের পর এটি আর দেখানো হবে না।"
+
+msgid "Payment due"
+msgstr "পেমেন্ট বাকি"
+
+msgid "People"
+msgstr "ব্যবহারকারী"
+
+msgid "People may lose access to Network features when this change takes effect."
+msgstr "এই পরিবর্তন কার্যকর হলে ব্যবহারকারীরা নেটওয়ার্কের সুবিধায় প্রবেশাধিকার হারাতে পারেন।"
+
+msgid "Permalink"
+msgstr "স্থায়ী লিংক"
+
+msgid "Permalink Settings"
+msgstr "স্থায়ী লিংক সেটিংস"
+
+msgid "Permalink Settings control how public Post, Page, Category, and Tag addresses are formed for the current Site."
+msgstr "স্থায়ী লিংক সেটিংস বর্তমান সাইটের পোস্ট, পৃষ্ঠা, বিভাগ ও ট্যাগের প্রকাশ্য ঠিকানা কীভাবে তৈরি হবে তা নিয়ন্ত্রণ করে।"
+
+msgid "Permalink Settings unavailable"
+msgstr "স্থায়ী লিংক সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "Permalink settings could not be saved. Try again."
+msgstr "স্থায়ী লিংক সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Permalink settings saved."
+msgstr "স্থায়ী লিংক সেটিংস সংরক্ষিত হয়েছে।"
+
+msgid "Permalink structure"
+msgstr "স্থায়ী লিংক কাঠামো"
+
+msgid "Permalinks"
+msgstr "স্থায়ী লিংকসমূহ"
+
+msgid "Phone"
+msgstr "ফোন"
+
+msgid "Plain"
+msgstr "সাধারণ"
+
+msgid "Plan"
+msgstr "পরিকল্পনা"
+
+msgid "Plans"
+msgstr "পরিকল্পনাসমূহ"
+
+msgid "Platform"
+msgstr "প্ল্যাটফর্ম"
+
+msgid "Platform Admin"
+msgstr "প্ল্যাটফর্ম প্রশাসন"
+
+msgid "Platform administration"
+msgstr "প্ল্যাটফর্ম প্রশাসন"
+
+msgid "Platform users"
+msgstr "প্ল্যাটফর্ম ব্যবহারকারীরা"
+
+msgid "Plugin"
+msgstr "প্যাকেজ"
+
+msgid "Plugin details"
+msgstr "প্যাকেজের বিস্তারিত"
+
+msgid "Plugin key"
+msgstr "প্যাকেজ কী"
+
+msgid "Plugin status"
+msgstr "প্লাগইনের অবস্থা"
+
+msgid "Plugin type"
+msgstr "প্যাকেজের ধরন"
+
+msgid "Plugins"
+msgstr "প্লাগইনসমূহ"
+
+msgid "Plugins and activation state for {scope}"
+msgstr "{scope}-এর প্লাগইন ও সক্রিয়তার অবস্থা"
+
+msgid "Plugins unavailable"
+msgstr "প্যাকেজসমূহ পাওয়া যাচ্ছে না"
+
+msgid "Post"
+msgstr "পোস্ট"
+
+msgid "Post name"
+msgstr "পোস্টের নাম"
+
+msgid "Posts"
+msgstr "পোস্টসমূহ"
+
+msgid "Preview"
+msgstr "প্রিভিউ"
+
+msgid "Preview Changes"
+msgstr "পরিবর্তন প্রিভিউ করুন"
+
+msgid "Preview is available after publishing"
+msgstr "প্রকাশের পরে প্রিভিউ পাওয়া যাবে"
+
+msgid "Preview size"
+msgstr "প্রিভিউর আকার"
+
+msgid "Previous"
+msgstr "আগের"
+
+msgid "Previous media"
+msgstr "আগের মিডিয়া"
+
+msgid "Primary Language"
+msgstr "প্রধান ভাষা"
+
+msgid "Primary language"
+msgstr "প্রধান ভাষা"
+
+msgid "Primary language uses the Site root address."
+msgstr "প্রধান ভাষা সাইটের মূল ঠিকানা ব্যবহার করে।"
+
+msgid "Private"
+msgstr "ব্যক্তিগত"
+
+msgid "Private Sites require an active member session before pages or public API resources are shown."
+msgstr "ব্যক্তিগত সাইটের পৃষ্ঠা বা প্রকাশ্য তথ্য দেখার আগে সক্রিয় সদস্য সেশন প্রয়োজন।"
+
+msgid "Profile settings unavailable"
+msgstr "প্রোফাইল সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "Profiles"
+msgstr "প্রোফাইলসমূহ"
+
+msgid "Protected"
+msgstr "সুরক্ষিত"
+
+msgid "Provider endpoint"
+msgstr "সেবাদাতার এন্ডপয়েন্ট"
+
+msgid "Public"
+msgstr "সর্বজনীন"
+
+msgid "Publication date"
+msgstr "প্রকাশের তারিখ"
+
+msgid "Publish"
+msgstr "প্রকাশ করুন"
+
+msgid "Published"
+msgstr "প্রকাশিত"
+
+msgid "Published on"
+msgstr "প্রকাশের সময়"
+
+msgid "Published posts"
+msgstr "প্রকাশিত পোস্ট"
+
+msgid "Published posts and pages"
+msgstr "প্রকাশিত পোস্ট ও পৃষ্ঠা"
+
+msgid "Publishing…"
+msgstr "প্রকাশ করা হচ্ছে…"
+
+msgid "Quick actions"
+msgstr "দ্রুত কাজ"
+
+msgid "Quote"
+msgstr "উদ্ধৃতি"
+
+msgid "Reconnect, then try loading this workspace again."
+msgstr "আবার সংযোগ স্থাপন করে এই কর্মক্ষেত্রটি পুনরায় লোড করুন।"
+
+msgid "Redo {shortcut}"
+msgstr "আবার করুন {shortcut}"
+
+msgid "Remove"
+msgstr "সরান"
+
+msgid "Remove Site Icon"
+msgstr "সাইট আইকন সরান"
+
+msgid "Remove URL alias {number}"
+msgstr "{number} নম্বর বিকল্প URL সরান"
+
+msgid "Remove featured media"
+msgstr "ফিচার্ড মিডিয়া সরান"
+
+msgid "Remove file"
+msgstr "ফাইল সরান"
+
+msgid "Remove link"
+msgstr "লিংক সরান"
+
+msgid "Renews {date}"
+msgstr "{date} তারিখে নবায়ন হবে"
+
+msgid "Request timeout (milliseconds)"
+msgstr "অনুরোধের সময়সীমা (মিলিসেকেন্ড)"
+
+msgid "Required dependencies will be activated as part of this change."
+msgstr "এই পরিবর্তনের অংশ হিসেবে প্রয়োজনীয় নির্ভরতাগুলো সক্রিয় হবে।"
+
+msgid "Requires"
+msgstr "প্রয়োজন"
+
+msgid "Restore"
+msgstr "পুনরুদ্ধার করুন"
+
+msgid "Review the plan and access state before applying this Platform-level change."
+msgstr "প্ল্যাটফর্ম-স্তরের পরিবর্তনটি প্রয়োগের আগে পরিকল্পনা ও প্রবেশাধিকার অবস্থা পর্যালোচনা করুন।"
+
+msgid "Rich text"
+msgstr "সমৃদ্ধ লেখা"
+
+msgid "Role"
+msgstr "ভূমিকা"
+
+msgid "Roles"
+msgstr "ভূমিকাসমূহ"
+
+msgid "Roles available at the {scope} level"
+msgstr "{scope} স্তরে উপলভ্য ভূমিকা"
+
+msgid "Roles unavailable"
+msgstr "ভূমিকাসমূহ পাওয়া যাচ্ছে না"
+
+msgid "Root Site"
+msgstr "মূল সাইট"
+
+msgid "Root Site protected."
+msgstr "মূল সাইট সুরক্ষিত।"
+
+msgid "Save"
+msgstr "সংরক্ষণ করুন"
+
+msgid "Save Changes"
+msgstr "পরিবর্তন সংরক্ষণ করুন"
+
+msgid "Save Draft"
+msgstr "খসড়া সংরক্ষণ করুন"
+
+msgid "Save Subscription"
+msgstr "সাবস্ক্রিপশন সংরক্ষণ করুন"
+
+msgid "Save changes"
+msgstr "পরিবর্তন সংরক্ষণ করুন"
+
+msgid "Save featured media"
+msgstr "ফিচার্ড মিডিয়া সংরক্ষণ করুন"
+
+msgid "Save this content as a draft before adding featured media."
+msgstr "ফিচার্ড মিডিয়া যোগ করার আগে বিষয়বস্তুটি খসড়া হিসেবে সংরক্ষণ করুন।"
+
+msgid "Saving…"
+msgstr "সংরক্ষণ হচ্ছে…"
+
+msgid "Schedule for"
+msgstr "নির্ধারিত সময়"
+
+msgid "Screen Options"
+msgstr "স্ক্রিন অপশন"
+
+msgid "Screen options"
+msgstr "স্ক্রিন অপশন"
+
+msgid "Search"
+msgstr "অনুসন্ধান"
+
+msgid "Search Languages"
+msgstr "ভাষা অনুসন্ধান করুন"
+
+msgid "Search Media Library"
+msgstr "মিডিয়া লাইব্রেরিতে অনুসন্ধান করুন"
+
+msgid "Search Networks"
+msgstr "নেটওয়ার্ক অনুসন্ধান করুন"
+
+msgid "Search Plugins"
+msgstr "প্যাকেজ অনুসন্ধান করুন"
+
+msgid "Search Themes"
+msgstr "থিম অনুসন্ধান করুন"
+
+msgid "Search administration"
+msgstr "প্রশাসনে অনুসন্ধান করুন"
+
+msgid "Searching Marketplace…"
+msgstr "মার্কেটপ্লেসে অনুসন্ধান চলছে…"
+
+msgid "Searching directory…"
+msgstr "ডিরেক্টরি অনুসন্ধান হচ্ছে…"
+
+msgid "Select"
+msgstr "নির্বাচন করুন"
+
+msgid "Select a plan"
+msgstr "একটি পরিকল্পনা বেছে নিন"
+
+msgid "Select a value"
+msgstr "একটি মান বেছে নিন"
+
+msgid "Select all items on this page"
+msgstr "এই পৃষ্ঠার সব আইটেম নির্বাচন করুন"
+
+msgid "Select an option"
+msgstr "একটি অপশন বেছে নিন"
+
+msgid "Select block type"
+msgstr "ব্লকের ধরন বেছে নিন"
+
+msgid "Select code block language"
+msgstr "কোড ব্লকের ভাষা বেছে নিন"
+
+msgid "Select or paste an URL"
+msgstr "একটি URL বেছে নিন বা পেস্ট করুন"
+
+msgid "Select or upload one"
+msgstr "একটি নির্বাচন বা আপলোড করুন"
+
+msgid "Selected"
+msgstr "নির্বাচিত"
+
+msgid "Selected tags"
+msgstr "নির্বাচিত ট্যাগ"
+
+msgid "Selecting this replaces the current signed-in default when the role is created."
+msgstr "ভূমিকা তৈরি হলে এটি বর্তমান সাইন ইন ডিফল্টকে প্রতিস্থাপন করবে।"
+
+msgid "Sender identity"
+msgstr "প্রেরকের পরিচয়"
+
+msgid "Separate tags with commas."
+msgstr "কমা দিয়ে ট্যাগ আলাদা করুন।"
+
+msgid "Set URL"
+msgstr "URL সেট করুন"
+
+msgid "Set this subscription to Active and save before changing its plan."
+msgstr "পরিকল্পনা পরিবর্তনের আগে এই সাবস্ক্রিপশনকে সক্রিয় করে সংরক্ষণ করুন।"
+
+msgid "Settings"
+msgstr "সেটিংস"
+
+msgid "Settings could not be saved. Try again."
+msgstr "সেটিংস সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Settings saved."
+msgstr "সেটিংস সংরক্ষিত হয়েছে।"
+
+msgid "Share to Sites in"
+msgstr "এই নেটওয়ার্কের সাইটগুলোতে শেয়ার করুন:"
+
+msgid "Sign out"
+msgstr "সাইন আউট"
+
+msgid "Sign out failed. Try again."
+msgstr "সাইন আউট করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Signing out…"
+msgstr "সাইন আউট হচ্ছে…"
+
+msgid "Site"
+msgstr "সাইট"
+
+msgid "Site Icon"
+msgstr "সাইট আইকন"
+
+msgid "Site Identity"
+msgstr "সাইটের পরিচয়"
+
+msgid "Site Phone Number"
+msgstr "সাইটের ফোন নম্বর"
+
+msgid "Site Title"
+msgstr "সাইটের শিরোনাম"
+
+msgid "Site administration"
+msgstr "সাইট প্রশাসন"
+
+msgid "Site icon selected"
+msgstr "সাইট আইকন নির্বাচিত"
+
+msgid "Site name"
+msgstr "সাইটের নাম"
+
+msgid "Site phone number"
+msgstr "সাইটের ফোন নম্বর"
+
+msgid "Site preview"
+msgstr "সাইট প্রিভিউ"
+
+msgid "Site root"
+msgstr "সাইটের মূল ঠিকানা"
+
+msgid "Site setup"
+msgstr "সাইট সেটআপ"
+
+msgid "Site “{name}” created."
+msgstr "“{name}” সাইট তৈরি হয়েছে।"
+
+msgid "Site “{name}” deleted."
+msgstr "“{name}” সাইট মুছে ফেলা হয়েছে।"
+
+msgid "Site “{name}” updated."
+msgstr "“{name}” সাইট হালনাগাদ হয়েছে।"
+
+msgid "Sites"
+msgstr "সাইটসমূহ"
+
+msgid "Sites per page"
+msgstr "প্রতি পৃষ্ঠায় সাইট"
+
+msgid "Size"
+msgstr "আকার"
+
+msgid "Skip to main content"
+msgstr "মূল বিষয়বস্তুতে যান"
+
+msgid "Skip to toolbar"
+msgstr "টুলবারে যান"
+
+msgid "Slug"
+msgstr "স্লাগ"
+
+msgid "Some source formatting could not be shown visually. Correct it in Code view."
+msgstr "কিছু সোর্স বিন্যাস দৃশ্যমানভাবে দেখানো যায়নি। কোড ভিউতে সংশোধন করুন।"
+
+msgid "Sort by"
+msgstr "ক্রম অনুযায়ী সাজান"
+
+msgid "Source"
+msgstr "উৎস"
+
+msgid "Source mode"
+msgstr "সোর্স মোড"
+
+msgid "Standard signed-in access."
+msgstr "সাইন ইন করা ব্যবহারকারীর সাধারণ প্রবেশাধিকার।"
+
+msgid "Start with"
+msgstr "শুরু করুন"
+
+msgid "Status"
+msgstr "অবস্থা"
+
+msgid "Subscription"
+msgstr "সাবস্ক্রিপশন"
+
+msgid "Subscription plans"
+msgstr "সাবস্ক্রিপশন পরিকল্পনা"
+
+msgid "Subscription plans unavailable"
+msgstr "সাবস্ক্রিপশন পরিকল্পনা পাওয়া যাচ্ছে না"
+
+msgid "Subscription status"
+msgstr "সাবস্ক্রিপশনের অবস্থা"
+
+msgid "Subscription unavailable"
+msgstr "সাবস্ক্রিপশন পাওয়া যাচ্ছে না"
+
+msgid "Subscriptions appear after an organization obtains a Network."
+msgstr "কোনো প্রতিষ্ঠান নেটওয়ার্ক পাওয়ার পর সাবস্ক্রিপশন এখানে দেখা যাবে।"
+
+msgid "Suspended"
+msgstr "স্থগিত"
+
+msgid "Table"
+msgstr "টেবিল"
+
+msgid "Tablet preview"
+msgstr "ট্যাবলেট প্রিভিউ"
+
+msgid "Tag base"
+msgstr "ট্যাগের ভিত্তি"
+
+msgid "Tag example:"
+msgstr "ট্যাগের উদাহরণ:"
+
+msgid "Tagline"
+msgstr "ট্যাগলাইন"
+
+msgid "Tags"
+msgstr "ট্যাগসমূহ"
+
+msgid "Tags could not be loaded."
+msgstr "ট্যাগগুলো লোড করা যায়নি।"
+
+msgid "Technical Plugin details are available from each row."
+msgstr "প্রতিটি সারি থেকে প্যাকেজের কারিগরি বিস্তারিত দেখা যায়।"
+
+msgid "Thank you for creating with {site}."
+msgstr "{site}-এর সঙ্গে তৈরি করার জন্য ধন্যবাদ।"
+
+msgid "That change could not be saved. Try again."
+msgstr "পরিবর্তনটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "The Network settings changed in another session. Load the latest settings before saving again."
+msgstr "অন্য একটি সেশনে নেটওয়ার্ক সেটিংস পরিবর্তিত হয়েছে। আবার সংরক্ষণের আগে সর্বশেষ সেটিংস লোড করুন।"
+
+msgid "The Platform address is configured with the PLATFORM_URL environment variable and cannot be changed here. Contact the service operator when the Platform domain needs to move."
+msgstr "প্ল্যাটফর্মের ঠিকানা PLATFORM_URL পরিবেশ ভেরিয়েবল দিয়ে কনফিগার করা এবং এখানে পরিবর্তন করা যায় না। প্ল্যাটফর্মের ডোমেইন বদলাতে হলে সেবা পরিচালকের সঙ্গে যোগাযোগ করুন।"
+
+msgid "The Site Icon becomes this Site's favicon. A Network's icon is derived from its root Site Icon. Choose a square image from this Site's Media Library."
+msgstr "সাইট আইকনটি এই সাইটের ফ্যাভিকন হবে। নেটওয়ার্কের আইকন তার মূল সাইটের আইকন থেকে নেওয়া হয়। এই সাইটের মিডিয়া লাইব্রেরি থেকে একটি বর্গাকার ছবি বেছে নিন।"
+
+msgid "The Site identity could not be saved. Check the values and try again."
+msgstr "সাইটের পরিচয় সংরক্ষণ করা যায়নি। মানগুলো যাচাই করে আবার চেষ্টা করুন।"
+
+msgid "The active Theme controls the public Site presentation. Preview its details before activation."
+msgstr "সক্রিয় থিম প্রকাশ্য সাইটের উপস্থাপনা নিয়ন্ত্রণ করে। সক্রিয় করার আগে এর বিবরণ দেখুন।"
+
+msgid "The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library."
+msgstr "বর্তমান সাইট আইকনটি এই সাইটের ফ্যাভিকন হিসেবেও ব্যবহৃত হয়। নেটওয়ার্কের আইকন তার মূল সাইটের আইকন থেকে নেওয়া হয়। সাইট সেটিংস ও মিডিয়া লাইব্রেরি থেকে এটি পরিবর্তন করুন।"
+
+msgid "The description is optional and may be shown by the active theme."
+msgstr "বিবরণ ঐচ্ছিক এবং সক্রিয় থিমে দেখানো হতে পারে।"
+
+msgid "The name is how it appears on your Site."
+msgstr "আপনার সাইটে নামটি এভাবেই দেখা যাবে।"
+
+msgid "The primary language uses addresses without a language prefix."
+msgstr "প্রধান ভাষার ঠিকানায় ভাষার উপসর্গ থাকে না।"
+
+msgid "The primary language uses the Site address without a language directory. Choose one unique directory for every other active language."
+msgstr "প্রধান ভাষা কোনো ভাষা ডিরেক্টরি ছাড়াই সাইটের ঠিকানা ব্যবহার করে। অন্য প্রতিটি সক্রিয় ভাষার জন্য একটি স্বতন্ত্র ডিরেক্টরি বেছে নিন।"
+
+msgid "The primary language uses the Site root."
+msgstr "প্রধান ভাষা সাইটের মূল ঠিকানা ব্যবহার করে।"
+
+msgid "The slug is the URL-friendly version of the name."
+msgstr "স্লাগ হলো নামটির URL-বান্ধব রূপ।"
+
+msgid "The subscription could not be updated."
+msgstr "সাবস্ক্রিপশন হালনাগাদ করা যায়নি।"
+
+msgid "Theme status"
+msgstr "থিমের অবস্থা"
+
+msgid "Themes"
+msgstr "থিমসমূহ"
+
+msgid "Themes unavailable"
+msgstr "থিম পাওয়া যাচ্ছে না"
+
+msgid "These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported."
+msgstr "এই ডিফল্টগুলো বর্তমান নেটওয়ার্কে প্রযোজ্য। সমর্থিত ক্ষেত্রে প্রতিটি সাইট নিজস্ব সেটিংস দিতে পারে।"
+
+msgid "These rules use the same Profile field condition contract as schema-driven forms."
+msgstr "এই নিয়মগুলো স্কিমা-নির্ভর ফর্মের মতো একই প্রোফাইল ক্ষেত্রের শর্ত ব্যবহার করে।"
+
+msgid "These settings changed after you opened them. Reload the page before saving again."
+msgstr "আপনি খোলার পর এই সেটিংস পরিবর্তিত হয়েছে। আবার সংরক্ষণের আগে পৃষ্ঠাটি রিলোড করুন।"
+
+msgid "This address is used for Site administration notices."
+msgstr "সাইট প্রশাসনের নোটিশের জন্য এই ঠিকানা ব্যবহার করা হয়।"
+
+msgid "This changes availability for {scope}."
+msgstr "এটি {scope}-এর জন্য উপলভ্যতা পরিবর্তন করবে।"
+
+msgid "This permanently removes the Site and its configuration. This cannot be undone."
+msgstr "এতে সাইট ও তার কনফিগারেশন স্থায়ীভাবে মুছে যাবে। এটি ফেরানো যাবে না।"
+
+msgid "This places the Network in the hierarchy. Leave blank for a top-level Network."
+msgstr "এটি নেটওয়ার্ককে স্তরবিন্যাসে স্থাপন করে। শীর্ষ-স্তরের নেটওয়ার্কের জন্য খালি রাখুন।"
+
+msgid "This removes the selected content and cannot be undone."
+msgstr "এতে নির্বাচিত বিষয়বস্তু মুছে যাবে এবং এটি ফেরানো যাবে না।"
+
+msgid "Time Zone"
+msgstr "সময় অঞ্চল"
+
+msgid "Timezone"
+msgstr "সময় অঞ্চল"
+
+msgid "Title"
+msgstr "শিরোনাম"
+
+msgid "Trash"
+msgstr "ট্র্যাশ"
+
+msgid "Trash is empty"
+msgstr "ট্র্যাশ খালি"
+
+msgid "Trash is empty."
+msgstr "ট্র্যাশ খালি।"
+
+msgid "Trial"
+msgstr "পরীক্ষামূলক"
+
+msgid "True"
+msgstr "হ্যাঁ"
+
+msgid "Try again"
+msgstr "আবার চেষ্টা করুন"
+
+msgid "Type"
+msgstr "ধরন"
+
+msgid "Types"
+msgstr "ধরনসমূহ"
+
+msgid "URL alias"
+msgstr "বিকল্প URL"
+
+msgid "URL alias {number}"
+msgstr "{number} নম্বর বিকল্প URL"
+
+msgid "URL aliases"
+msgstr "বিকল্প URL"
+
+msgid "Unavailable"
+msgstr "পাওয়া যাচ্ছে না"
+
+msgid "Underline"
+msgstr "নিচে দাগ"
+
+msgid "Undo {shortcut}"
+msgstr "বাতিল করুন {shortcut}"
+
+msgid "Unread notification."
+msgstr "অপঠিত বিজ্ঞপ্তি।"
+
+msgid "Unsaved changes"
+msgstr "সংরক্ষণ না করা পরিবর্তন"
+
+msgid "Untitled"
+msgstr "শিরোনামহীন"
+
+msgid "Update"
+msgstr "হালনাগাদ করুন"
+
+msgid "Update Site"
+msgstr "সাইট হালনাগাদ করুন"
+
+msgid "Update the display name and accessibility text."
+msgstr "প্রদর্শিত নাম ও প্রবেশগম্যতার লেখা হালনাগাদ করুন।"
+
+msgid "Update this Site’s details and URL aliases."
+msgstr "এই সাইটের বিবরণ ও বিকল্প URL হালনাগাদ করুন।"
+
+msgid "Update {item}"
+msgstr "{item} হালনাগাদ করুন"
+
+msgid "Updates may be delayed."
+msgstr "হালনাগাদ আসতে দেরি হতে পারে।"
+
+msgid "Updating…"
+msgstr "হালনাগাদ হচ্ছে…"
+
+msgid "Upload"
+msgstr "আপলোড করুন"
+
+msgid "Upload a new image or choose one from this Site's Media Library."
+msgstr "নতুন ছবি আপলোড করুন অথবা এই সাইটের মিডিয়া লাইব্রেরি থেকে একটি বেছে নিন।"
+
+msgid "Upload a poster image or choose one from the Media Library."
+msgstr "একটি পোস্টার ছবি আপলোড করুন অথবা মিডিয়া লাইব্রেরি থেকে বেছে নিন।"
+
+msgid "Upload an image or choose one from the Site Media Library."
+msgstr "একটি ছবি আপলোড করুন অথবা সাইটের মিডিয়া লাইব্রেরি থেকে বেছে নিন।"
+
+msgid "Upload an image or video, or choose one from the Media Library."
+msgstr "একটি ছবি বা ভিডিও আপলোড করুন অথবা মিডিয়া লাইব্রেরি থেকে বেছে নিন।"
+
+msgid "Upload an image, video, or file to make it available to this Site."
+msgstr "এই সাইটে ব্যবহারের জন্য একটি ছবি, ভিডিও বা ফাইল আপলোড করুন।"
+
+msgid "Upload complete"
+msgstr "আপলোড সম্পন্ন"
+
+msgid "Upload failed"
+msgstr "আপলোড ব্যর্থ হয়েছে"
+
+msgid "Upload files"
+msgstr "ফাইল আপলোড করুন"
+
+msgid "Upload media or file"
+msgstr "মিডিয়া বা ফাইল আপলোড করুন"
+
+msgid "Uploaded"
+msgstr "আপলোড হয়েছে"
+
+msgid "Uploading…"
+msgstr "আপলোড হচ্ছে…"
+
+msgid "Usage"
+msgstr "ব্যবহার"
+
+msgid "Use WordPress-style tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
+msgstr "%year%, %post_id% ও %postname%-এর মতো WordPress-ধাঁচের টোকেন ব্যবহার করুন। সাধারণ আইডি লিংকের জন্য খালি রাখুন।"
+
+msgid "Use an identity already approved by the provider."
+msgstr "সেবাদাতা অনুমোদিত একটি পরিচয় ব্যবহার করুন।"
+
+msgid "Use as Site Icon"
+msgstr "সাইট আইকন হিসেবে ব্যবহার করুন"
+
+msgid "Use as poster"
+msgstr "পোস্টার হিসেবে ব্যবহার করুন"
+
+msgid "Use as primary language"
+msgstr "প্রধান ভাষা হিসেবে ব্যবহার করুন"
+
+msgid "Use as the default role for signed-in users"
+msgstr "সাইন ইন করা ব্যবহারকারীদের ডিফল্ট ভূমিকা হিসেবে ব্যবহার করুন"
+
+msgid "Use inherited"
+msgstr "উত্তরাধিকারসূত্রে প্রাপ্ত সেটিং ব্যবহার করুন"
+
+msgid "Use inherited setting"
+msgstr "উত্তরাধিকারসূত্রে প্রাপ্ত সেটিং ব্যবহার করুন"
+
+msgid "Use the exact HTTPS send endpoint without credentials or query parameters."
+msgstr "শংসাপত্র বা কুয়েরি প্যারামিটার ছাড়া নির্ভুল HTTPS প্রেরণ এন্ডপয়েন্ট ব্যবহার করুন।"
+
+msgid "Use the full canonical address, including an optional port and path prefix."
+msgstr "ঐচ্ছিক পোর্ট ও পথের উপসর্গসহ সম্পূর্ণ মূল ঠিকানা ব্যবহার করুন।"
+
+msgid "User"
+msgstr "ব্যবহারকারী"
+
+msgid "User permissions"
+msgstr "ব্যবহারকারীর অনুমতি"
+
+msgid "Users"
+msgstr "ব্যবহারকারীরা"
+
+msgid "Users in the current Network"
+msgstr "বর্তমান নেটওয়ার্কের ব্যবহারকারীরা"
+
+msgid "Users will appear here when accounts are available."
+msgstr "অ্যাকাউন্ট তৈরি হলে ব্যবহারকারীরা এখানে দেখা যাবে।"
+
+msgid "Uses a concise, readable content name."
+msgstr "সংক্ষিপ্ত ও পাঠযোগ্য বিষয়বস্তুর নাম ব্যবহার করে।"
+
+msgid "Uses a short numeric archive address."
+msgstr "সংক্ষিপ্ত সংখ্যাভিত্তিক আর্কাইভ ঠিকানা ব্যবহার করে।"
+
+msgid "Uses the content ID."
+msgstr "বিষয়বস্তুর আইডি ব্যবহার করে।"
+
+msgid "Value"
+msgstr "মান"
+
+msgid "Version"
+msgstr "সংস্করণ"
+
+msgid "Version, scope, and dependency information."
+msgstr "সংস্করণ, স্তর ও নির্ভরতার তথ্য।"
+
+msgid "Videos"
+msgstr "ভিডিওসমূহ"
+
+msgid "View"
+msgstr "দেখুন"
+
+msgid "View all notifications"
+msgstr "সব বিজ্ঞপ্তি দেখুন"
+
+msgid "View details"
+msgstr "বিস্তারিত দেখুন"
+
+msgid "View mode"
+msgstr "ভিউ মোড"
+
+msgid "Visibility"
+msgstr "দৃশ্যমানতা"
+
+msgid "We could not create this Site. Check the details and try again."
+msgstr "সাইটটি তৈরি করা যায়নি। বিবরণ যাচাই করে আবার চেষ্টা করুন।"
+
+msgid "We could not delete this Site. Confirm it is not the Network root Site and try again."
+msgstr "সাইটটি মুছতে পারিনি। এটি নেটওয়ার্কের মূল সাইট নয় নিশ্চিত করে আবার চেষ্টা করুন।"
+
+msgid "We could not update this Site. Check the details and try again."
+msgstr "সাইটটি হালনাগাদ করা যায়নি। বিবরণ যাচাই করে আবার চেষ্টা করুন।"
+
+msgid "Who can take this membership?"
+msgstr "কে এই সদস্যপদ নিতে পারবেন?"
+
+msgid "You appear to be offline"
+msgstr "আপনি সম্ভবত অফলাইনে আছেন"
+
+msgid "You are customising"
+msgstr "আপনি কাস্টমাইজ করছেন"
+
+msgid "Your Site administration access changed before these settings could be saved."
+msgstr "সেটিংস সংরক্ষণের আগে আপনার সাইট প্রশাসনের প্রবেশাধিকার পরিবর্তিত হয়েছে।"
+
+msgid "Your access changed before these settings could be saved."
+msgstr "সেটিংস সংরক্ষণের আগে আপনার প্রবেশাধিকার পরিবর্তিত হয়েছে।"
+
+msgid "Your account cannot manage Profile settings for this {scope}."
+msgstr "আপনার অ্যাকাউন্ট এই {scope}-এর প্রোফাইল সেটিংস পরিচালনা করতে পারে না।"
+
+msgid "Your account cannot manage membership settings for this {scope}."
+msgstr "আপনার অ্যাকাউন্ট এই {scope}-এর সদস্যপদ সেটিংস পরিচালনা করতে পারে না।"
+
+msgid "You’re all caught up."
+msgstr "সব বিজ্ঞপ্তি দেখা হয়েছে।"
+
+msgid "and its stored bytes will be removed. This cannot be undone."
+msgstr "এবং সংরক্ষিত ফাইলটি মুছে যাবে। এটি ফেরানো যাবে না।"
+
+msgid "before activating this Plugin."
+msgstr "এই প্যাকেজ সক্রিয় করার আগে।"
+
+msgid "before deactivating this Plugin."
+msgstr "এই প্যাকেজ নিষ্ক্রিয় করার আগে।"
+
+msgid "browse"
+msgstr "ব্রাউজ করুন"
+
+msgid "browse files"
+msgstr "ফাইল বেছে নিন"
+
+msgid "comment"
+msgstr "মন্তব্য"
+
+msgid "comments"
+msgstr "মন্তব্য"
+
+msgid "content"
+msgstr "বিষয়বস্তু"
+
+msgid "editor"
+msgstr "সম্পাদক"
+
+msgid "image"
+msgstr "ছবি"
+
+msgid "image or video"
+msgstr "ছবি বা ভিডিও"
+
+msgid "images"
+msgstr "ছবি"
+
+msgid "item"
+msgstr "আইটেম"
+
+msgid "items"
+msgstr "আইটেম"
+
+msgid "media"
+msgstr "মিডিয়া"
+
+msgid "no"
+msgstr "কোনো"
+
+msgid "no parent"
+msgstr "মূল আইটেম নেই"
+
+msgid "of"
+msgstr "এর মধ্যে"
+
+msgid "optional"
+msgstr "ঐচ্ছিক"
+
+msgid "pagination"
+msgstr "পৃষ্ঠা পরিবর্তন"
+
+msgid "panel"
+msgstr "প্যানেল"
+
+msgid "panel down"
+msgstr "প্যানেল নিচে"
+
+msgid "panel header."
+msgstr "প্যানেল শিরোনাম।"
+
+msgid "panel up"
+msgstr "প্যানেল উপরে"
+
+msgid "role"
+msgstr "ভূমিকা"
+
+msgid "sidebar"
+msgstr "সাইডবার"
+
+msgid "source"
+msgstr "উৎস"
+
+msgid "this Network"
+msgstr "এই নেটওয়ার্ক"
+
+msgid "title"
+msgstr "শিরোনাম"
+
+msgid "unavailable"
+msgstr "পাওয়া যাচ্ছে না"
+
+msgid "video"
+msgstr "ভিডিও"
+
+msgid "videos"
+msgstr "ভিডিও"
+
+msgid "will be removed and cannot be restored."
+msgstr "মুছে যাবে এবং পুনরুদ্ধার করা যাবে না।"
+
+msgid "{count} of {maximum} alternate addresses used."
+msgstr "{maximum}টির মধ্যে {count}টি বিকল্প ঠিকানা ব্যবহৃত হয়েছে।"
+
+msgid "{count} roles"
+msgstr "{count}টি ভূমিকা"
+
+msgid "{count} selected"
+msgstr "{count}টি নির্বাচিত"
+
+msgid "{label} view"
+msgstr "{label} ভিউ"
+
+msgid "{network} subscription updated."
+msgstr "{network}-এর সাবস্ক্রিপশন হালনাগাদ হয়েছে।"
+
+msgid "{scope} Roles"
+msgstr "{scope} ভূমিকা"
+
+msgid "{site} preview"
+msgstr "{site} প্রিভিউ"
+
+msgid "{type}, descriptions, dependencies, and activation state for {scope}"
+msgstr "{scope}-এর {type}, বিবরণ, নির্ভরতা ও সক্রিয়তার অবস্থা"

@@ -13,7 +13,7 @@ test('builds a structured permalink with locale and data-driven tokens', () => {
       post,
       postType(),
       '/%year%/%monthnum%/%category%/%author%/%postname%/',
-      [{ package_key: 'language.bengali', name: 'Bengali', locale: 'bn', path_segment: 'bn' }],
+      [{ language_key: 'language-bengali', name: 'Bengali', locale: 'bn', flag_emoji: '🇧🇩', path_segment: 'bn' }],
     ),
     '/bn/2026/08/news/site-editor/sample-post/',
   );

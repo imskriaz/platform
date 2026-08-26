@@ -18,8 +18,10 @@ import {
   networkSettingsChanged,
   networkSettingsInput,
 } from './networkSettingsModel';
+import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 
 export function NetworkSettingsWorkspace() {
+  const __ = useAdminTranslations();
   const settings = useNetworkSettings({ retry: false });
   const update = useUpdateNetworkSettings();
   const [draft, setDraft] = useState<NetworkSettings>();
@@ -32,16 +34,16 @@ export function NetworkSettingsWorkspace() {
   const dirty = Boolean(draft && settings.data && networkSettingsChanged(draft, settings.data));
   const revisionConflict = isNetworkSettingsRevisionConflict(update.error);
 
-  useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved Network settings?');
+  useUnsavedChanges(dirty && !update.isPending, __('Discard your unsaved Network settings?'));
 
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
-      <AdminScreenMeta help="These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported." />
-      <AdminPageHeader title="Network Settings" />
+      <AdminScreenMeta help={__('These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported.')} />
+      <AdminPageHeader title={__('Network Settings')} />
       {settings.error ? (
-        <ErrorState title="Network Settings unavailable" onRetry={() => settings.refetch()} />
+        <ErrorState title={__('Network Settings unavailable')} onRetry={() => settings.refetch()} />
       ) : !draft ? (
-        <p className="py-6 text-[13px] text-[var(--text-secondary)]" aria-live="polite">Loading Network Settings…</p>
+        <p className="py-6 text-[13px] text-[var(--text-secondary)]" aria-live="polite">{__('Loading Network Settings…')}</p>
       ) : (
         <form
           className="grid max-w-[900px] grid-cols-12 gap-3 text-[13px] text-[var(--text-primary)]"
@@ -52,11 +54,11 @@ export function NetworkSettingsWorkspace() {
             update.mutate(networkSettingsInput(draft), { onSuccess: setDraft });
           }}
         >
-          {update.isSuccess && !dirty && <div className="col-span-12"><Notice tone="success">Settings saved.</Notice></div>}
+          {update.isSuccess && !dirty && <div className="col-span-12"><Notice tone="success">{__('Settings saved.')}</Notice></div>}
           {revisionConflict ? (
             <div className="col-span-12">
               <Notice tone="error">
-                <span>The Network settings changed in another session. Load the latest settings before saving again.</span>
+                <span>{__('The Network settings changed in another session. Load the latest settings before saving again.')}</span>
                 <Button
                   type="button"
                   size="sm"
@@ -71,15 +73,15 @@ export function NetworkSettingsWorkspace() {
                     }
                   }}
                 >
-                  {settings.isFetching ? 'Loading…' : 'Load latest settings'}
+                  {__(settings.isFetching ? 'Loading…' : 'Load latest settings')}
                 </Button>
               </Notice>
             </div>
           ) : update.error ? (
-            <div className="col-span-12"><Notice tone="error">Check the settings and try again.</Notice></div>
+            <div className="col-span-12"><Notice tone="error">{__('Check the settings and try again.')}</Notice></div>
           ) : null}
           <AdminFormControl
-            field={networkSettingsFields.network_name}
+            field={localizeAdminField(networkSettingsFields.network_name, __)}
             value={draft.network_name}
             onChange={(networkName) => {
               update.reset();
@@ -87,7 +89,7 @@ export function NetworkSettingsWorkspace() {
             }}
           />
           <AdminFormControl
-            field={networkSettingsFields.phone}
+            field={localizeAdminField(networkSettingsFields.phone, __)}
             value={draft.phone}
             onChange={(phone) => {
               update.reset();
@@ -96,8 +98,8 @@ export function NetworkSettingsWorkspace() {
           />
           <AdminFormControl
             disabled={languages.loading}
-            field={networkSettingsFields.locale}
-            options={languages.options}
+            field={localizeAdminField(networkSettingsFields.locale, __)}
+            options={languages.options.map((option) => ({ ...option, label: __(option.label) }))}
             value={draft.locale}
             onChange={(locale) => {
               update.reset();
@@ -105,7 +107,7 @@ export function NetworkSettingsWorkspace() {
             }}
           />
           <AdminFormControl
-            field={networkSettingsFields.timezone}
+            field={localizeAdminField(networkSettingsFields.timezone, __)}
             options={timeZoneOptions(draft.timezone)}
             value={draft.timezone}
             onChange={(timezone) => {
@@ -114,7 +116,7 @@ export function NetworkSettingsWorkspace() {
             }}
           />
           <div className="col-span-12 mt-2 border-t border-[var(--border)] pt-4">
-            <Button type="submit" size="sm" className="rounded-[2px]" disabled={!dirty || update.isPending}>{update.isPending ? 'Saving…' : 'Save Changes'}</Button>
+            <Button type="submit" size="sm" className="rounded-[2px]" disabled={!dirty || update.isPending}>{__(update.isPending ? 'Saving…' : 'Save Changes')}</Button>
           </div>
         </form>
       )}

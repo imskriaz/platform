@@ -8,28 +8,30 @@ test('uses the WordPress permalink flow directly beneath the content title', asy
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /function ContentPermalinkEditor/);
-  assert.match(source, /Permalink:/);
+  assert.match(source, /__\('Permalink'\)/);
   assert.match(source, /content-slug/);
   assert.match(source, /onEdit/);
   assert.match(source, /onSave/);
   assert.match(source, /onCancel/);
   assert.match(source, /event\.key === 'Escape'/);
+  assert.match(source, /className="h-7 min-w-48 flex-1/u);
+  assert.match(source, /className="h-7 rounded-none px-2" onClick=\{onEdit\}/u);
   assert.match(source, /<RichContentEditor value=\{draft\.body_markdown\}/);
-  assert.match(source, /<PostCategoriesPanel value=\{draft\.category_term_ids\}/);
-  assert.match(source, /<PostTagsPanel value=\{draft\.tag_term_ids\}/);
+  assert.match(source, /<PostCategoriesPanel locale=\{draft\.locale\} value=\{draft\.category_term_ids\}/);
+  assert.match(source, /<PostTagsPanel locale=\{draft\.locale\} value=\{draft\.tag_term_ids\}/);
   assert.match(source, /expected_category_term_ids/);
   assert.match(source, /expected_tag_term_ids/);
   assert.doesNotMatch(source, /id: 'address'/);
   assert.doesNotMatch(source, />← \{label\}s</);
-  assert.match(source, /href=\{`\$\{listPath\}\/new\$\{listQuery\}`\}>Add New/);
+  assert.match(source, /href=\{`\$\{listPath\}\/new\$\{listQuery\}`\}>\{__\('Add New'\)\}/);
 });
 
 test('protects unsaved work and confirms only permanent content deletion', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /useUnsavedChanges\(dirty && !pending/);
-  assert.match(source, /Delete this \{label\.toLowerCase\(\)\} permanently\?/);
-  assert.match(source, /This removes the selected content and cannot be undone\./);
+  assert.match(source, /__\('Delete permanently'\)/);
+  assert.match(source, /__\('This removes the selected content and cannot be undone\.'\)/);
   assert.match(source, /onTrash=\{\(\) => save\('archived'\)\}/);
 });
 
@@ -51,8 +53,11 @@ test('drives post list columns and parent editing from the registered post type'
   assert.match(source, /menu_order: draft\.menu_order/);
   assert.match(source, /id="content-menu-order"/);
   assert.match(source, /aria-controls="publish-language-settings"/u);
-  assert.match(source, /\{editing \? 'OK' : 'Edit'\}/u);
-  assert.match(source, /max-h-64 space-y-3 overflow-y-auto/u);
+  assert.match(source, /__\(editing \? 'OK' : 'Edit'\)/u);
+  assert.match(source, /function PublishLanguage\(/u);
+  assert.match(source, /id: 'sites', title: __\('Sites'\)/u);
+  assert.match(source, /function DistributionSitesPanel\(/u);
+  assert.doesNotMatch(source, /function PublishLanguageAndSites\(/u);
   assert.match(source, /item\.author_display_name/);
   assert.match(source, /item\.category_terms/);
   assert.match(source, /item\.tag_terms/);
@@ -61,7 +66,12 @@ test('drives post list columns and parent editing from the registered post type'
   assert.match(source, /parseContentListPreferences\(stored\)/);
   assert.match(source, /serializeContentListPreferences\(pageSize, hiddenColumns\)/);
   assert.match(source, /locale: requestedLanguage \|\| undefined/u);
-  assert.match(source, /searchParameters\.get\('language'\)/u);
-  assert.match(source, /editorOptions\.data\.languages\.some/u);
+  assert.match(source, /\{ enabled: Boolean\(requestedLanguage\) \}/u);
+  assert.match(source, /useAdminLanguageSelection/u);
+  assert.match(source, /primaryLocale: siteSettings\.data\?\.primary_locale \?\? null/u);
+  assert.match(source, /selectedLanguage\?\.locale \?\? editorOptions\.data\.primary_locale/u);
+  assert.match(source, /onChange\('category_term_ids', \[\]\)/u);
+  assert.match(source, /onChange\('tag_term_ids', \[\]\)/u);
+  assert.doesNotMatch(source, /listParameters\.set\('language'/u);
   assert.doesNotMatch(source, /key: 'address'/);
 });

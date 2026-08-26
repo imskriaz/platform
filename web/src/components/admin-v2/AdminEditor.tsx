@@ -3,6 +3,7 @@
 import { cn } from '@alumnicommons/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useAdminTranslations } from './adminLocalization';
 
 export type AdminEditorRegion = 'content' | 'sidebar';
 
@@ -34,6 +35,7 @@ export function AdminEditor({
   heading?: React.ReactNode;
   onLayoutChange?: (placement: PanelPlacement[]) => void;
 }) {
+  const __ = useAdminTranslations();
   const panelByID = useMemo(() => new Map(panels.map((panel) => [panel.id, panel])), [panels]);
   const [order, setOrder] = useState(() => panels.map((panel) => panel.id));
   const [regions, setRegions] = useState<Record<string, AdminEditorRegion>>(() =>
@@ -118,7 +120,7 @@ export function AdminEditor({
     return (
       <section
         className="min-w-0 space-y-3"
-        aria-label={region === 'content' ? `${ariaLabel} content` : `${ariaLabel} sidebar`}
+        aria-label={region === 'content' ? `${ariaLabel} ${__('content')}` : `${ariaLabel} ${__('sidebar')}`}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -165,7 +167,7 @@ export function AdminEditor({
               <button
                 type="button"
                 draggable={!panel.immovable}
-                aria-label={`${panel.title} panel header.${panel.immovable ? '' : ' Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns.'}`}
+                aria-label={`${panel.title} ${__('panel header.')}${panel.immovable ? '' : ` ${__('Drag to reorder. Use Alt plus arrow keys to reorder or move it between columns.')}`}`}
                 aria-expanded={!collapsed[panel.id]}
                 className={cn(
                   'flex min-h-10 min-w-0 flex-1 items-center px-3 text-left text-[13px] font-semibold hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]',
@@ -201,13 +203,13 @@ export function AdminEditor({
                   }
                 }}
               >
-                <span className="truncate">{panel.title}</span>
+                <span className="truncate">{__(panel.title)}</span>
               </button>
               {!panel.immovable && (
                 <div className="flex shrink-0">
                   <button
                     type="button"
-                    aria-label={`Move ${panel.title} panel up`}
+                    aria-label={`${__('Move')} ${__(panel.title)} ${__('panel up')}`}
                     disabled={panelIndex === 0}
                     className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                     onClick={() => moveBy(panel.id, -1)}
@@ -216,7 +218,7 @@ export function AdminEditor({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Move ${panel.title} panel down`}
+                    aria-label={`${__('Move')} ${__(panel.title)} ${__('panel down')}`}
                     disabled={panelIndex === regionPanels.length - 1}
                     className="grid min-h-10 w-8 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                     onClick={() => moveBy(panel.id, 1)}
@@ -227,7 +229,7 @@ export function AdminEditor({
               )}
               <button
                 type="button"
-                aria-label={`${collapsed[panel.id] ? 'Expand' : 'Collapse'} ${panel.title} panel`}
+                aria-label={`${__(collapsed[panel.id] ? 'Expand' : 'Collapse')} ${panel.title} ${__('panel')}`}
                 aria-expanded={!collapsed[panel.id]}
                 className="grid min-h-10 w-8 shrink-0 place-items-center text-[var(--text-secondary)] hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)]"
                 onClick={() => setCollapsed((current) => ({ ...current, [panel.id]: !current[panel.id] }))}
@@ -241,7 +243,7 @@ export function AdminEditor({
               <div>
                 {panel.description && (
                   <p className="border-b border-[var(--border)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                    {panel.description}
+                    {__(panel.description)}
                   </p>
                 )}
                 {panel.content}
@@ -251,7 +253,7 @@ export function AdminEditor({
         ))}
         {regionPanels.length === 0 && (
           <div className="grid min-h-20 place-items-center border border-dashed border-[var(--border-strong)] text-xs text-[var(--text-secondary)]">
-            Drop a panel here
+            {__('Drop a panel here')}
           </div>
         )}
       </section>

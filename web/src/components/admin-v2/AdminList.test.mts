@@ -28,7 +28,7 @@ test('keeps one shared administration list primitive contract', async () => {
     'AdminListSearch',
     'AdminListFilters',
     'AdminListToolbar',
-    'AdminListViewSwitcher',
+    'AdminListViewOptions',
     'AdminListViewProvider',
     'AdminListPagination',
     'AdminListBottomControls',
@@ -50,10 +50,14 @@ test('keeps primary record actions and row actions in one shared layout contract
 
   assert.match(source, /cloneElement\(children/);
   assert.match(source, /export function AdminListPrimaryButton/);
+  assert.match(source, /export function AdminListPrimaryLine/);
   assert.match(source, /admin-list-primary-action/);
   assert.match(source, /admin-list-row-actions/);
   assert.match(source, /ComponentPropsWithoutRef<'div'>/);
   assert.match(styles, /\.admin-list-primary-action\s*\{/);
+  assert.match(styles, /\.admin-list-primary-line\s*\{[\s\S]*display: flex;[\s\S]*align-items: baseline/);
+  assert.match(styles, /\.admin-list-primary-line \.admin-list-primary-action\s*\{[\s\S]*text-overflow: ellipsis;[\s\S]*white-space: nowrap/);
+  assert.match(styles, /\.admin-list-primary-line \.admin-list-meta\s*\{[\s\S]*display: inline/);
   assert.match(styles, /\.admin-list-row-actions\s*\{[\s\S]*min-height: 20px/);
   assert.match(styles, /tbody > tr:hover \.admin-list-row-actions/);
   assert.match(styles, /tbody > tr:focus-within \.admin-list-row-actions/);
@@ -101,7 +105,7 @@ test('provides controlled deterministic sorting without reordering a partial pag
   assert.match(source, /sort\?: AdminListSort/);
   assert.match(source, /onSortChange\?: \(sort: AdminListSort\) => void/);
   assert.match(source, /aria-sort=/);
-  assert.match(source, /Sort by \$\{label\}/);
+  assert.match(source, /translate\('Sort by'\).*translate\(label\)/);
   assert.match(source, /const resolvedSort = sort && resolvedColumns\.some/);
   assert.doesNotMatch(source, /items\.sort\(/);
   assert.doesNotMatch(source, /\[\.\.\.items\]\.sort\(/);
@@ -114,7 +118,7 @@ test('shares selection, media, status, alignment, and view-specific cell contrac
   ]);
 
   assert.match(source, /export type AdminListSelection<Item>/);
-  assert.match(source, /createSelectionColumn\(items, getRowKey, selection\)/);
+  assert.match(source, /createSelectionColumn\(items, getRowKey, selection, __\)/);
   assert.match(source, /isDisabled\?: \(item: Item\) => boolean/);
   assert.match(source, /inputRef\.current\.indeterminate = indeterminate/);
   assert.doesNotMatch(source, /<span className="sr-only">\{label\}<\/span>/);
@@ -167,38 +171,39 @@ test('supports collection and spreadsheet-grid variants through the same table',
   assert.match(source, /variant\?: 'collection' \| 'grid'/);
   assert.match(source, /empty\?: React\.ReactNode/);
   assert.match(source, /data-variant=\{variant\}/);
-  assert.match(source, /variant === 'grid' \? 'table'/);
+  assert.match(source, /variant === 'grid' \? 'grid'/);
   assert.match(source, /items\.length === 0 && empty/);
-  assert.match(source, /<td colSpan=\{resolvedColumns\.length\}>\{empty\}<\/td>/);
+  assert.match(source, /<td colSpan=\{resolvedColumns\.length\}>\{typeof empty === 'string' \? __\(empty\) : empty\}<\/td>/);
   assert.match(source, /variant === 'collection' && \([\s\S]*<tfoot/);
 });
 
-test('adds one extensible Table and List view contract for every admin list', async () => {
+test('provides WordPress-style Compact and Extended modes through Screen Options', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /export function useAdminListView\b/);
-  assert.match(source, /label="Table"/);
-  assert.match(source, /label="List"/);
-  assert.match(source, /aria-label={`\$\{label\} view`}/);
-  assert.match(source, /aria-pressed=\{active\}/);
-  assert.match(source, /title={`\$\{label\} view`}/);
-  assert.doesNotMatch(source, /<span>\{label\}<\/span>/);
+  assert.match(source, /export function AdminListViewOptions\b/);
+  assert.match(source, /<legend>\{__\('View mode'\)\}<\/legend>/);
+  assert.match(source, /type="radio"[\s\S]*value="compact"[\s\S]*__\('Compact view'\)/);
+  assert.match(source, /type="radio"[\s\S]*value="extended"[\s\S]*__\('Extended view'\)/);
+  assert.doesNotMatch(source, /AdminListViewSwitcher/);
+  assert.doesNotMatch(source, /Table2|<List/);
   assert.match(source, /extensions\?: React\.ReactNode/);
-  assert.match(source, /useState<AdminListView>\('list'\)/);
-  assert.match(source, /view: enabled \? view : 'table'/);
+  assert.match(source, /useState<AdminListView>\('compact'\)/);
+  assert.match(source, /view: enabled \? view : 'compact'/);
   assert.doesNotMatch(source, /window\.matchMedia/);
   assert.match(source, /data-view=\{activeView\}/);
 });
 
-test('renders List as the WordPress-style list and Table as a spreadsheet grid', async () => {
+test('renders WordPress list modes compactly and reserves spreadsheet styling for grids', async () => {
   const styles = await readFile(stylesURL, 'utf8');
 
-  assert.match(styles, /admin-list-table\[data-view='list'\][\s\S]*height: 44px/);
-  assert.match(styles, /admin-list-table\[data-view='table'\] :is\(th, td\)[\s\S]*border: 1px solid var\(--border-strong\)/);
-  assert.match(styles, /admin-list-table\[data-view='table'\] :is\(th, td\)\.hidden[\s\S]*display: table-cell !important/);
-  assert.match(styles, /admin-list-table\[data-view='table'\] tbody[\s\S]*height: 36px/);
-  assert.match(styles, /@media \(max-width: 767px\)[\s\S]*admin-list-table\[data-view='list'\][\s\S]*display: grid/);
-  assert.match(styles, /admin-list-table\[data-view='table'\] table[\s\S]*min-width: 760px !important/);
+  assert.match(styles, /data-view='compact'[\s\S]*data-view='extended'[\s\S]*height: 44px/);
+  assert.match(styles, /admin-list-table\[data-view='grid'\] :is\(th, td\)[\s\S]*border: 1px solid var\(--border-strong\)/);
+  assert.match(styles, /admin-list-table\[data-view='grid'\] :is\(th, td\)\.hidden[\s\S]*display: table-cell !important/);
+  assert.match(styles, /admin-list-table\[data-view='grid'\] tbody[\s\S]*height: 36px/);
+  assert.match(styles, /@media \(max-width: 767px\)[\s\S]*data-view='compact'[\s\S]*display: grid/);
+  assert.match(styles, /admin-list-table\[data-view='grid'\] table[\s\S]*min-width: 760px !important/);
+  assert.match(styles, /data-view='compact'[\s\S]*\.admin-list-row-actions[\s\S]*opacity: 0/);
 });
 
 test('declares responsive labels and primary fields in the canonical column contract', async () => {
@@ -219,7 +224,7 @@ test('keeps semantic table structure and reusable bottom controls', async () => 
   assert.match(source, /<tfoot\b/);
   assert.match(source, /variant === 'grid' \? 'table-auto' : 'table-fixed'/);
   assert.match(source, /border-strong/);
-  assert.match(styles, /data-view='list'[\s\S]*tbody > tr:nth-child\(even\)/);
+  assert.match(styles, /data-view='compact'[\s\S]*tbody > tr:nth-child\(even\)/);
   assert.match(source, /AdminListBottomControls[\s\S]*items-start justify-between/);
 });
 
@@ -268,13 +273,13 @@ test('keeps shared list controls accessible and compact on desktop', async () =>
   assert.match(source, /role="search"/);
   assert.match(source, /sm:sr-only/);
   assert.match(source, /aria-live="polite"/);
-  assert.match(source, /aria-label={`\$\{label\} pagination`}/);
+  assert.match(source, /aria-label=\{`\$\{__\(label\)\} \$\{__\('pagination'\)\}`\}/);
   assert.match(source, /safeLimit = Number\.isFinite\(limit\)/);
   assert.match(source, /safeTotal = Number\.isFinite\(total\)/);
   assert.match(source, /admin-list-bottom-controls/);
   assert.match(source, /function searchInputId\(label: string\)/);
   assert.match(source, /slug \|\| 'items'/);
-  assert.match(styles, /data-view='list'[\s\S]*data-column-kind='actions'[\s\S]*grid-column: 1 \/ -1/);
+  assert.match(styles, /data-view='compact'[\s\S]*data-column-kind='actions'[\s\S]*grid-column: 1 \/ -1/);
   assert.match(styles, /admin-list-pagination[\s\S]*flex-wrap: wrap/);
   assert.match(source, /sm:h-8/);
   assert.match(source, /sm:min-h-8/);

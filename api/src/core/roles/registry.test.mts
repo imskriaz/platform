@@ -6,7 +6,7 @@ import { RoleCapabilityRegistry } from './registry.ts';
 test('registers the complete compiled core capability contract', () => {
   const registry = new RoleCapabilityRegistry();
 
-  assert.equal(registry.capabilities().length, 13);
+  assert.equal(registry.capabilities().length, 15);
   assert.deepEqual(registry.groups().map((group) => group.key), [
     'core.content',
     'core.people',
@@ -40,7 +40,7 @@ test('registers the complete compiled core capability contract', () => {
   assert.deepEqual(registry.visibleRoles().map((role) => role.key), ['admin', 'user', 'guest']);
 });
 
-test('accepts bounded namespaced module contributions', () => {
+test('accepts bounded namespaced Plugin contributions', () => {
   const registry = new RoleCapabilityRegistry([{
     owner: 'forms',
     groups: [{ key: 'forms.forms', name: 'Forms', description: 'Form workflows.', order: 400 }],
@@ -92,7 +92,7 @@ test('rejects namespace, duplicate, reserved-default, and contribution-bound vio
 
   assert.throws(
     () => new RoleCapabilityRegistry(Array.from({ length: 1_001 }, (_, index) => ({
-      owner: `module-${index}`,
+      owner: `plugin-${index}`,
     }))),
     /exceeds 1000 contributions/u,
   );

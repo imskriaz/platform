@@ -13,6 +13,7 @@ import { ChevronDown, ChevronUp, Images, Video } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { AssetPickerDialog } from './AssetPickerDialog';
+import { useAdminTranslations } from './adminLocalization';
 
 type DraftItem = FeaturedMediaItemInput & {
   asset: Pick<AdminAsset, 'id' | 'kind' | 'file_name' | 'content_url' | 'alt_text'>;
@@ -22,6 +23,7 @@ type DraftItem = FeaturedMediaItemInput & {
 type PickerTarget = { kind: 'asset' } | { kind: 'poster'; index: number };
 
 export function FeaturedMediaPanel({ postId }: { postId?: string }) {
+  const __ = useAdminTranslations();
   const query = useAdminPostFeaturedMedia(postId ?? '', { enabled: Boolean(postId) });
   const replace = useReplaceAdminPostFeaturedMedia();
   const remove = useDeleteAdminPostFeaturedMedia();
@@ -57,10 +59,10 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
   }, [query.data]);
 
   if (!postId) {
-    return <p className="p-3 text-sm text-[var(--text-secondary)]">Save this content as a draft before adding featured media.</p>;
+    return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Save this content as a draft before adding featured media.')}</p>;
   }
-  if (query.isLoading) return <p className="p-3 text-sm text-[var(--text-secondary)]">Loading featured media…</p>;
-  if (query.error) return <p className="p-3 text-sm text-red-800" role="alert">Featured media could not be loaded.</p>;
+  if (query.isLoading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading featured media…')}</p>;
+  if (query.error) return <p className="p-3 text-sm text-red-800" role="alert">{__('Featured media could not be loaded.')}</p>;
 
   const pending = replace.isPending || remove.isPending;
   const presentationMode: FeaturedMedia['presentation_mode'] = items.length > 1 ? 'slideshow' : 'single';
@@ -114,8 +116,8 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
               </div>
               <div className="min-w-0 space-y-2">
                 <Input
-                  aria-label={`Caption for featured media item ${index + 1}`}
-                  placeholder="Caption (optional)"
+                  aria-label={`${__('Caption for featured media item')} ${index + 1}`}
+                  placeholder={__('Caption (optional)')}
                   maxLength={1000}
                   value={item.caption}
                   disabled={pending}
@@ -124,12 +126,12 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
                 <div className="flex flex-wrap gap-1">
                   {item.asset.kind === 'video' && (
                     <Button ref={triggerRef} type="button" size="sm" variant="outline" disabled={pending} onClick={() => setPicker({ kind: 'poster', index })}>
-                      {item.poster ? 'Change poster' : 'Add poster'}
+                      {__(item.poster ? 'Change poster' : 'Add poster')}
                     </Button>
                   )}
-                  {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label="Move media up" disabled={pending || index === 0} onClick={() => move(index, -1)}><ChevronUp size={16} /></Button>}
-                  {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label="Move media down" disabled={pending || index === items.length - 1} onClick={() => move(index, 1)}><ChevronDown size={16} /></Button>}
-                  <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => setItems((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}>Remove</Button>
+                  {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label={__('Move media up')} disabled={pending || index === 0} onClick={() => move(index, -1)}><ChevronUp size={16} /></Button>}
+                  {items.length > 1 && <Button type="button" size="icon" variant="outline" aria-label={__('Move media down')} disabled={pending || index === items.length - 1} onClick={() => move(index, 1)}><ChevronDown size={16} /></Button>}
+                  <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => setItems((current) => current.filter((_, candidateIndex) => candidateIndex !== index))}>{__('Remove')}</Button>
                 </div>
               </div>
             </li>
@@ -146,13 +148,13 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
         onClick={() => setPicker({ kind: 'asset' })}
       >
         <Images size={17} aria-hidden="true" />
-        {items.length > 0 ? 'Add media' : 'Choose featured media'}
+        {__(items.length > 0 ? 'Add media' : 'Choose featured media')}
       </Button>
 
-      {(replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">Featured media could not be saved. Refresh and try again.</p>}
+      {(replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">{__('Featured media could not be saved. Refresh and try again.')}</p>}
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-3">
-        {query.data && <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => remove.mutate({ postId, revision: query.data!.revision })}>Remove featured media</Button>}
+        {query.data && <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => remove.mutate({ postId, revision: query.data!.revision })}>{__('Remove featured media')}</Button>}
         <Button
           type="button"
           size="sm"
@@ -171,7 +173,7 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
             },
           })}
         >
-          {replace.isPending ? 'Saving…' : 'Save featured media'}
+          {__(replace.isPending ? 'Saving…' : 'Save featured media')}
         </Button>
       </div>
 
@@ -180,9 +182,9 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
         triggerRef={triggerRef}
         kind={picker?.kind === 'asset' ? 'media' : 'image'}
         selectedID={picker?.kind === 'poster' ? items[picker.index]?.poster_asset_id : undefined}
-        title={picker?.kind === 'poster' ? 'Choose video poster' : 'Featured media'}
-        description={picker?.kind === 'poster' ? 'Upload a poster image or choose one from the Media Library.' : 'Upload an image or video, or choose one from the Media Library.'}
-        selectLabel={picker?.kind === 'poster' ? 'Use as poster' : 'Add media'}
+        title={__(picker?.kind === 'poster' ? 'Choose video poster' : 'Featured media')}
+        description={__(picker?.kind === 'poster' ? 'Upload a poster image or choose one from the Media Library.' : 'Upload an image or video, or choose one from the Media Library.')}
+        selectLabel={__(picker?.kind === 'poster' ? 'Use as poster' : 'Add media')}
         onClose={() => setPicker(undefined)}
         onSelect={choose}
       />

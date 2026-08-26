@@ -207,13 +207,29 @@ paths:
       operationId: listActiveLanguages
       responses:
         '200':
-          description: Active language packages for the resolved Site.
+          description: Active Languages for the resolved Site.
           content:
             application/json:
               schema:
                 type: array
                 maxItems: 1000
                 items: {$ref: '#/components/schemas/ActiveLanguage'}
+        '503': {$ref: '#/components/responses/Error'}
+  /languages/{locale}/catalog:
+    parameters:
+      - name: locale
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+    get:
+      operationId: getLanguageCatalog
+      responses:
+        '200':
+          description: Parsed Gettext messages for an active Language on the resolved Site.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LanguageMessageCatalog'}
+        '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /blocks/types:
     get:
@@ -1020,6 +1036,10 @@ paths:
           in: query
           required: true
           schema: {$ref: '#/components/schemas/Taxonomy'}
+        - name: locale
+          in: query
+          required: true
+          schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         - name: status
           in: query
           schema: {type: string, enum: [active, inactive]}
@@ -1425,7 +1445,7 @@ paths:
       description: Returns visible roles at the selected administration scope. Reserved Platform and Network authority is never exposed.
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - {$ref: '#/components/parameters/PackageScopeType'}
+        - {$ref: '#/components/parameters/AdminScopeType'}
       responses:
         '200':
           description: Visible effective roles.
@@ -1619,7 +1639,7 @@ paths:
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
         - {$ref: '#/components/parameters/RoleKey'}
-        - {$ref: '#/components/parameters/PackageScopeType'}
+        - {$ref: '#/components/parameters/AdminScopeType'}
       responses:
         '200':
           description: Effective grouped capability policy for one visible role.
@@ -1658,7 +1678,7 @@ paths:
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
         - {$ref: '#/components/parameters/RoleKey'}
-        - {$ref: '#/components/parameters/PackageScopeType'}
+        - {$ref: '#/components/parameters/AdminScopeType'}
       responses:
         '204': {description: Role deleted.}
         '400': {$ref: '#/components/responses/Error'}
@@ -1667,74 +1687,152 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
-  /admin/packages:
+  /admin/plugins:
     get:
-      operationId: listAdminPackages
-      description: Returns a deterministic, bounded package catalog for the selected administration scope, ordered by type and key. Network and Site identity are derived from the resolved request domain.
+      operationId: listAdminPlugins
+      description: Returns a deterministic, bounded Plugin list for the selected administration scope. Network and Site identity are derived from the resolved request domain.
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - {$ref: '#/components/parameters/PackageScopeType'}
-        - name: type
-          in: query
-          schema: {$ref: '#/components/schemas/PackageType'}
-        - name: state
-          in: query
-          schema: {$ref: '#/components/schemas/PackageEffectiveState'}
-        - name: availability
-          in: query
-          schema: {type: string, enum: [available, unavailable]}
+        - {$ref: '#/components/parameters/AdminScopeType'}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/LifecycleEffectiveState'}}
+        - {name: availability, in: query, schema: {type: string, enum: [available, unavailable]}}
         - {$ref: '#/components/parameters/Search'}
-        - name: limit
-          in: query
-          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
         - {$ref: '#/components/parameters/Offset'}
       responses:
-        '200':
-          description: Packages available to the selected administration scope.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/AdminPackagePage'}
+        '200': {description: Plugins available to the selected administration scope., content: {application/json: {schema: {$ref: '#/components/schemas/AdminPluginPage'}}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
-  /admin/packages/{packageKey}:
+  /admin/plugins/{pluginKey}:
     get:
-      operationId: getAdminPackage
+      operationId: getAdminPlugin
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - {$ref: '#/components/parameters/PackageKey'}
-        - {$ref: '#/components/parameters/PackageScopeType'}
+        - {$ref: '#/components/parameters/PluginKey'}
+        - {$ref: '#/components/parameters/AdminScopeType'}
       responses:
-        '200':
-          description: Manifest metadata and lifecycle state for the package at the selected scope.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/AdminPackage'}
+        '200': {description: Plugin manifest metadata and lifecycle state at the selected scope., content: {application/json: {schema: {$ref: '#/components/schemas/AdminPlugin'}}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
-  /admin/packages/{packageKey}/state:
+  /admin/plugins/{pluginKey}/state:
     put:
-      operationId: updateAdminPackageState
-      description: Idempotently replaces exact lifecycle state when the supplied opaque revision still matches.
+      operationId: updateAdminPluginState
+      description: Idempotently replaces exact Plugin lifecycle state when the supplied opaque revision still matches.
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - {$ref: '#/components/parameters/PackageKey'}
+        - {$ref: '#/components/parameters/PluginKey'}
       requestBody:
         required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/UpdateAdminPackageState'}
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAdminPluginState'}}}
       responses:
-        '200':
-          description: Updated manifest metadata and lifecycle state.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/AdminPackage'}
+        '200': {description: Updated Plugin metadata and lifecycle state., content: {application/json: {schema: {$ref: '#/components/schemas/AdminPlugin'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/themes:
+    get:
+      operationId: listAdminThemes
+      description: Returns a deterministic, bounded Theme list for the selected administration scope.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/AdminScopeType'}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/LifecycleEffectiveState'}}
+        - {name: availability, in: query, schema: {type: string, enum: [available, unavailable]}}
+        - {$ref: '#/components/parameters/Search'}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Themes available to the selected administration scope., content: {application/json: {schema: {$ref: '#/components/schemas/AdminThemePage'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/themes/{themeKey}:
+    get:
+      operationId: getAdminTheme
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/ThemeKey'}
+        - {$ref: '#/components/parameters/AdminScopeType'}
+      responses:
+        '200': {description: Theme manifest metadata and lifecycle state at the selected scope., content: {application/json: {schema: {$ref: '#/components/schemas/AdminTheme'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/themes/{themeKey}/state:
+    put:
+      operationId: updateAdminThemeState
+      description: Idempotently replaces exact Theme lifecycle state when the supplied opaque revision still matches.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/ThemeKey'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAdminThemeState'}}}
+      responses:
+        '200': {description: Updated Theme metadata and lifecycle state., content: {application/json: {schema: {$ref: '#/components/schemas/AdminTheme'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/languages:
+    get:
+      operationId: listAdminLanguages
+      description: Returns a deterministic, bounded Language list for the selected administration scope.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/AdminScopeType'}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/LifecycleEffectiveState'}}
+        - {$ref: '#/components/parameters/Search'}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Languages available to the selected administration scope., content: {application/json: {schema: {$ref: '#/components/schemas/AdminLanguagePage'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/languages/{languageKey}:
+    get:
+      operationId: getAdminLanguage
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/LanguageKey'}
+        - {$ref: '#/components/parameters/AdminScopeType'}
+      responses:
+        '200': {description: Language manifest metadata and lifecycle state at the selected scope., content: {application/json: {schema: {$ref: '#/components/schemas/AdminLanguage'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/languages/{languageKey}/state:
+    put:
+      operationId: updateAdminLanguageState
+      description: Idempotently replaces exact Language lifecycle state when the supplied opaque revision still matches.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/LanguageKey'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAdminLanguageState'}}}
+      responses:
+        '200': {description: Updated Language metadata and lifecycle state., content: {application/json: {schema: {$ref: '#/components/schemas/AdminLanguage'}}}}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
@@ -2388,20 +2486,19 @@ paths:
         '204': {description: Platform Member Type deleted.}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
-  /admin/platform/packages/marketplace:
+  /admin/platform/plugins/marketplace:
     get:
-      operationId: searchPackageMarketplace
+      operationId: searchPluginMarketplace
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - {name: type, in: query, schema: {type: string, enum: [module, theme]}}
         - {$ref: '#/components/parameters/Search'}
         - {$ref: '#/components/parameters/Limit'}
         - {$ref: '#/components/parameters/Offset'}
       responses:
-        '200': {description: Approved central Marketplace packages., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplacePage'}}}}
-  /admin/platform/packages/marketplace/{slug}/install:
+        '200': {description: Approved Marketplace Plugins., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplacePluginPage'}}}}
+  /admin/platform/plugins/marketplace/{slug}/install:
     put:
-      operationId: installPackageMarketplaceRelease
+      operationId: installPluginMarketplaceRelease
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
         - {name: slug, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}}
@@ -2416,7 +2513,63 @@ paths:
               properties:
                 release_id: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
-        '200': {description: Exact approved release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplaceInstallation'}}}}
+        '200': {description: Exact approved Plugin release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/PluginMarketplaceInstallation'}}}}
+  /admin/platform/themes/marketplace:
+    get:
+      operationId: searchThemeMarketplace
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Approved Marketplace Themes., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplaceThemePage'}}}}
+  /admin/platform/themes/marketplace/{slug}/install:
+    put:
+      operationId: installThemeMarketplaceRelease
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [release_id]
+              properties:
+                release_id: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200': {description: Exact approved Theme release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/ThemeMarketplaceInstallation'}}}}
+  /admin/platform/languages/marketplace:
+    get:
+      operationId: searchLanguageMarketplace
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Search'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+      responses:
+        '200': {description: Approved Languages available for installation., content: {application/json: {schema: {$ref: '#/components/schemas/MarketplaceLanguagePage'}}}}
+  /admin/platform/languages/marketplace/{slug}/install:
+    put:
+      operationId: installLanguageMarketplaceRelease
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: slug, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [release_id]
+              properties:
+                release_id: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200': {description: Exact approved Language release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/LanguageInstallation'}}}}
   /admin/network/member-types:
     get:
       operationId: listNetworkMemberTypes
@@ -2652,11 +2805,21 @@ components:
       name: search
       in: query
       schema: {type: string, maxLength: 100}
-    PackageKey:
-      name: packageKey
+    PluginKey:
+      name: pluginKey
       in: path
       required: true
-      schema: {$ref: '#/components/schemas/PackageKey'}
+      schema: {$ref: '#/components/schemas/PluginKey'}
+    ThemeKey:
+      name: themeKey
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/ThemeKey'}
+    LanguageKey:
+      name: languageKey
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/LanguageKey'}
     RoleKey:
       name: roleKey
       in: path
@@ -2672,12 +2835,12 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
-    PackageScopeType:
+    AdminScopeType:
       name: scope_type
       in: query
       required: true
       description: Administration level within the resolved request domain; tenant identifiers are never accepted from the client.
-      schema: {$ref: '#/components/schemas/PackageScopeType'}
+      schema: {$ref: '#/components/schemas/AdminScopeType'}
   responses:
     Error:
       description: Structured API error.
@@ -2700,15 +2863,14 @@ components:
           properties:
             code: {type: string}
             message: {type: string}
-    MarketplacePackage:
+    MarketplacePlugin:
       type: object
       additionalProperties: false
-      required: [id, package_key, slug, package_type, owner_user_id, owner_name, name, summary, description, status, updated_at]
+      required: [id, plugin_key, slug, owner_user_id, owner_name, name, summary, description, status, updated_at]
       properties:
         id: {type: string}
-        package_key: {type: string}
+        plugin_key: {$ref: '#/components/schemas/PluginKey'}
         slug: {type: string}
-        package_type: {type: string, enum: [module, theme]}
         owner_user_id: {type: string}
         owner_name: {type: string}
         name: {type: string}
@@ -2720,12 +2882,12 @@ components:
         review_release_id: {type: string}
         review_release_version: {type: string}
         updated_at: {type: string, format: date-time}
-    MarketplacePage:
+    MarketplacePluginPage:
       type: object
       additionalProperties: false
       required: [items, page]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/MarketplacePackage'}}
+        items: {type: array, items: {$ref: '#/components/schemas/MarketplacePlugin'}}
         page:
           type: object
           additionalProperties: false
@@ -2734,12 +2896,98 @@ components:
             limit: {type: integer}
             offset: {type: integer}
             total: {type: integer, minimum: 0}
-    MarketplaceInstallation:
+    PluginMarketplaceInstallation:
       type: object
       additionalProperties: false
-      required: [package_key, version, status, restart_required]
+      required: [plugin_key, version, status, restart_required]
       properties:
-        package_key: {type: string}
+        plugin_key: {$ref: '#/components/schemas/PluginKey'}
+        version: {type: string}
+        status: {type: string, enum: [staged, installed]}
+        restart_required: {type: boolean}
+    MarketplaceTheme:
+      type: object
+      additionalProperties: false
+      required: [id, theme_key, slug, owner_user_id, owner_name, name, summary, description, status, updated_at]
+      properties:
+        id: {type: string}
+        theme_key: {$ref: '#/components/schemas/ThemeKey'}
+        slug: {type: string}
+        owner_user_id: {type: string}
+        owner_name: {type: string}
+        name: {type: string}
+        summary: {type: string}
+        description: {type: string}
+        status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
+        latest_version: {type: string}
+        latest_release_id: {type: string}
+        review_release_id: {type: string}
+        review_release_version: {type: string}
+        updated_at: {type: string, format: date-time}
+    MarketplaceThemePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MarketplaceTheme'}}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, offset, total]
+          properties:
+            limit: {type: integer}
+            offset: {type: integer}
+            total: {type: integer, minimum: 0}
+    ThemeMarketplaceInstallation:
+      type: object
+      additionalProperties: false
+      required: [theme_key, version, status, restart_required]
+      properties:
+        theme_key: {$ref: '#/components/schemas/ThemeKey'}
+        version: {type: string}
+        status: {type: string, enum: [staged, installed]}
+        restart_required: {type: boolean}
+    MarketplaceLanguage:
+      type: object
+      additionalProperties: false
+      required: [id, language_key, slug, owner_user_id, owner_name, name, summary, description, locale, flag_emoji, status, updated_at]
+      properties:
+        id: {type: string}
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
+        slug: {type: string}
+        owner_user_id: {type: string}
+        owner_name: {type: string}
+        name: {type: string}
+        summary: {type: string}
+        description: {type: string}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        flag_emoji: {type: string, minLength: 2, maxLength: 8}
+        status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
+        latest_version: {type: string}
+        latest_release_id: {type: string}
+        review_release_id: {type: string}
+        review_release_version: {type: string}
+        updated_at: {type: string, format: date-time}
+    MarketplaceLanguagePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MarketplaceLanguage'}}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, offset, total]
+          properties:
+            limit: {type: integer}
+            offset: {type: integer}
+            total: {type: integer, minimum: 0}
+    LanguageInstallation:
+      type: object
+      additionalProperties: false
+      required: [language_key, version, status, restart_required]
+      properties:
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
         version: {type: string}
         status: {type: string, enum: [staged, installed]}
         restart_required: {type: boolean}
@@ -3878,13 +4126,14 @@ components:
     AdminTerm:
       type: object
       additionalProperties: false
-      required: [id, network_id, inherited, taxonomy, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
+      required: [id, network_id, inherited, taxonomy, locale, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$'}
         network_id: {type: string, pattern: '^[1-9][0-9]*$'}
         inherited: {type: boolean}
         parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         name: {type: string, minLength: 1, maxLength: 160}
         slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
         description: {type: string, maxLength: 4000}
@@ -3906,9 +4155,10 @@ components:
     CreateAdminTerm:
       type: object
       additionalProperties: false
-      required: [taxonomy, name, slug]
+      required: [taxonomy, locale, name, slug]
       properties:
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         name: {type: string, minLength: 1, maxLength: 160}
         slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}
@@ -4395,12 +4645,23 @@ components:
     PostLanguageOption:
       type: object
       additionalProperties: false
-      required: [package_key, name, locale, path_segment]
+      required: [language_key, name, locale, flag_emoji, path_segment]
       properties:
-        package_key: {$ref: '#/components/schemas/PackageKey'}
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
-        path_segment: {type: string, pattern: '^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$'}
+        flag_emoji: {type: string, minLength: 2, maxLength: 8}
+        path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
+    LanguageMessageCatalog:
+      type: object
+      additionalProperties: false
+      required: [locale, messages]
+      properties:
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        messages:
+          type: object
+          maxProperties: 100000
+          additionalProperties: {type: string, maxLength: 1048576}
     PostDistributionSiteOption:
       type: object
       additionalProperties: false
@@ -4451,18 +4712,25 @@ components:
         id: {type: string, pattern: '^[1-9][0-9]*$'}
         title: {type: string, maxLength: 300}
         parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
-    PackageKey:
+    PluginKey:
       type: string
       minLength: 1
       maxLength: 160
       pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
-    PackageType:
+    ThemeKey:
       type: string
-      enum: [module, theme, language]
-    PackageScopeType:
+      minLength: 1
+      maxLength: 160
+      pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
+    LanguageKey:
+      type: string
+      minLength: 1
+      maxLength: 160
+      pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
+    AdminScopeType:
       type: string
       enum: [platform, network, site]
-    PackageScope:
+    AdminScope:
       oneOf:
         - type: object
           additionalProperties: false
@@ -4482,57 +4750,81 @@ components:
             scope_type: {type: string, const: site}
             network_id: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
             site_id: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
-    PackageScopeSelection:
+    AdminScopeSelection:
       type: object
       additionalProperties: false
       required: [scope_type]
       properties:
-        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
-    PackageDesiredState:
+        scope_type: {$ref: '#/components/schemas/AdminScopeType'}
+    LifecycleDesiredState:
       type: string
       enum: [inherit, enabled, disabled]
-    PackageEffectiveState:
+    LifecycleEffectiveState:
       type: string
       enum: [enabled, disabled]
-    PackageDependency:
+    PluginDependency:
       type: object
       additionalProperties: false
-      required: [key, version]
+      required: [plugin_key, version]
       properties:
-        key: {$ref: '#/components/schemas/PackageKey'}
+        plugin_key: {$ref: '#/components/schemas/PluginKey'}
         version:
           type: string
           minLength: 1
           maxLength: 64
-          description: Version constraint declared by the dependent code manifest.
-    PackageLanguage:
+          description: Version constraint declared by the dependent Plugin manifest.
+    ThemeDependency:
       type: object
       additionalProperties: false
-      required: [locale, path_segment]
+      required: [theme_key, version]
       properties:
-        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
-        path_segment: {type: string, pattern: '^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$'}
+        theme_key: {$ref: '#/components/schemas/ThemeKey'}
+        version: {type: string, minLength: 1, maxLength: 64, description: Version constraint declared by the dependent Theme manifest.}
+    LanguageDependency:
+      type: object
+      additionalProperties: false
+      required: [language_key, version]
+      properties:
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
+        version: {type: string, minLength: 1, maxLength: 64, description: Version constraint declared by the dependent Language manifest.}
     ActiveLanguage:
       type: object
       additionalProperties: false
-      required: [package_key, name, locale, path_segment]
+      required: [language_key, name, locale, flag_emoji, path_segment]
       properties:
-        package_key: {$ref: '#/components/schemas/PackageKey'}
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
-        path_segment: {type: string, pattern: '^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$'}
-    PackageBlocker:
+        flag_emoji: {type: string, minLength: 2, maxLength: 8}
+        path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
+    PluginBlocker:
       type: object
       additionalProperties: false
       required: [code, message]
       properties:
         code: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$'}
         message: {type: string, minLength: 1, maxLength: 500}
-        package_key: {$ref: '#/components/schemas/PackageKey'}
-    AdminPackage:
+        plugin_key: {$ref: '#/components/schemas/PluginKey'}
+    ThemeBlocker:
       type: object
       additionalProperties: false
-      required: [key, type, name, summary, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
+      required: [code, message]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$'}
+        message: {type: string, minLength: 1, maxLength: 500}
+        theme_key: {$ref: '#/components/schemas/ThemeKey'}
+    LanguageBlocker:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$'}
+        message: {type: string, minLength: 1, maxLength: 500}
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
+    AdminPlugin:
+      type: object
+      additionalProperties: false
+      required: [plugin_key, name, summary, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
       allOf:
         - if:
             required: [available]
@@ -4553,36 +4845,34 @@ components:
               allowed_scopes: {type: array, maxItems: 0}
               blockers: {type: array, minItems: 1, maxItems: 100}
       properties:
-        key: {$ref: '#/components/schemas/PackageKey'}
-        type: {$ref: '#/components/schemas/PackageType'}
+        plugin_key: {$ref: '#/components/schemas/PluginKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         summary: {type: string, minLength: 1, maxLength: 500}
-        version: {type: string, maxLength: 64, description: Empty only when compiled package code is unavailable.}
-        host_api: {type: integer, minimum: 0, maximum: 65535, description: Zero only when compiled package code is unavailable.}
+        version: {type: string, maxLength: 64, description: Empty only when compiled Plugin code is unavailable.}
+        host_api: {type: integer, minimum: 0, maximum: 65535, description: Zero only when compiled Plugin code is unavailable.}
         allowed_scopes:
           type: array
           maxItems: 3
           uniqueItems: true
-          items: {$ref: '#/components/schemas/PackageScopeType'}
+          items: {$ref: '#/components/schemas/AdminScopeType'}
         dependencies:
           type: array
           maxItems: 100
-          items: {$ref: '#/components/schemas/PackageDependency'}
-        language: {$ref: '#/components/schemas/PackageLanguage'}
+          items: {$ref: '#/components/schemas/PluginDependency'}
         available: {type: boolean}
-        selected_scope: {$ref: '#/components/schemas/PackageScope'}
-        exact_state: {$ref: '#/components/schemas/PackageDesiredState'}
-        effective_state: {$ref: '#/components/schemas/PackageEffectiveState'}
+        selected_scope: {$ref: '#/components/schemas/AdminScope'}
+        exact_state: {$ref: '#/components/schemas/LifecycleDesiredState'}
+        effective_state: {$ref: '#/components/schemas/LifecycleEffectiveState'}
         effective_source_scope:
           oneOf:
-            - {$ref: '#/components/schemas/PackageScope'}
+            - {$ref: '#/components/schemas/AdminScope'}
             - {type: 'null'}
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
         blockers:
           type: array
           maxItems: 100
-          items: {$ref: '#/components/schemas/PackageBlocker'}
-    AdminPackagePage:
+          items: {$ref: '#/components/schemas/PluginBlocker'}
+    AdminPluginPage:
       type: object
       additionalProperties: false
       required: [items, page]
@@ -4590,15 +4880,86 @@ components:
         items:
           type: array
           maxItems: 100
-          items: {$ref: '#/components/schemas/AdminPackage'}
+          items: {$ref: '#/components/schemas/AdminPlugin'}
         page: {$ref: '#/components/schemas/PageInfo'}
-    UpdateAdminPackageState:
+    UpdateAdminPluginState:
       type: object
       additionalProperties: false
       required: [scope, desired_state, revision]
       properties:
-        scope: {$ref: '#/components/schemas/PackageScopeSelection'}
-        desired_state: {$ref: '#/components/schemas/PackageDesiredState'}
+        scope: {$ref: '#/components/schemas/AdminScopeSelection'}
+        desired_state: {$ref: '#/components/schemas/LifecycleDesiredState'}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AdminTheme:
+      type: object
+      additionalProperties: false
+      required: [theme_key, name, summary, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
+      properties:
+        theme_key: {$ref: '#/components/schemas/ThemeKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        summary: {type: string, minLength: 1, maxLength: 500}
+        version: {type: string, maxLength: 64}
+        host_api: {type: integer, minimum: 0, maximum: 65535}
+        allowed_scopes: {type: array, maxItems: 3, uniqueItems: true, items: {$ref: '#/components/schemas/AdminScopeType'}}
+        dependencies: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ThemeDependency'}}
+        available: {type: boolean}
+        selected_scope: {$ref: '#/components/schemas/AdminScope'}
+        exact_state: {$ref: '#/components/schemas/LifecycleDesiredState'}
+        effective_state: {$ref: '#/components/schemas/LifecycleEffectiveState'}
+        effective_source_scope: {oneOf: [{$ref: '#/components/schemas/AdminScope'}, {type: 'null'}]}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+        blockers: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/ThemeBlocker'}}
+    AdminThemePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AdminTheme'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    UpdateAdminThemeState:
+      type: object
+      additionalProperties: false
+      required: [scope, desired_state, revision]
+      properties:
+        scope: {$ref: '#/components/schemas/AdminScopeSelection'}
+        desired_state: {$ref: '#/components/schemas/LifecycleDesiredState'}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+    AdminLanguage:
+      type: object
+      additionalProperties: false
+      required: [language_key, name, summary, version, host_api, locale, flag_emoji, path_segment, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
+      properties:
+        language_key: {$ref: '#/components/schemas/LanguageKey'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        summary: {type: string, minLength: 1, maxLength: 500}
+        version: {type: string, maxLength: 64}
+        host_api: {type: integer, minimum: 0, maximum: 65535}
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        flag_emoji: {type: string, minLength: 2, maxLength: 8}
+        path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
+        allowed_scopes: {type: array, maxItems: 3, uniqueItems: true, items: {$ref: '#/components/schemas/AdminScopeType'}}
+        dependencies: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LanguageDependency'}}
+        available: {type: boolean}
+        selected_scope: {$ref: '#/components/schemas/AdminScope'}
+        exact_state: {$ref: '#/components/schemas/LifecycleDesiredState'}
+        effective_state: {$ref: '#/components/schemas/LifecycleEffectiveState'}
+        effective_source_scope: {oneOf: [{$ref: '#/components/schemas/AdminScope'}, {type: 'null'}]}
+        revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
+        blockers: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LanguageBlocker'}}
+    AdminLanguagePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AdminLanguage'}}
+        page: {$ref: '#/components/schemas/PageInfo'}
+    UpdateAdminLanguageState:
+      type: object
+      additionalProperties: false
+      required: [scope, desired_state, revision]
+      properties:
+        scope: {$ref: '#/components/schemas/AdminScopeSelection'}
+        desired_state: {$ref: '#/components/schemas/LifecycleDesiredState'}
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
     RoleKey:
       type: string
@@ -4765,7 +5126,7 @@ components:
         allowed_action_count: {type: integer, minimum: 0, maximum: 2000}
         source: {type: string, enum: [reserved, inherited, platform, network, site]}
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
-        selected_scope: {$ref: '#/components/schemas/PackageScopeType'}
+        selected_scope: {$ref: '#/components/schemas/AdminScopeType'}
         groups:
           type: array
           maxItems: 100
@@ -4789,7 +5150,7 @@ components:
       additionalProperties: false
       required: [scope_type, revision, name, description, base_role_key, is_default, capabilities]
       properties:
-        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
+        scope_type: {$ref: '#/components/schemas/AdminScopeType'}
         revision: {type: string, minLength: 43, maxLength: 43, pattern: '^[A-Za-z0-9_-]{43}$'}
         name: {type: string, minLength: 1, maxLength: 120}
         description: {type: string, maxLength: 500}
@@ -4804,7 +5165,7 @@ components:
       additionalProperties: false
       required: [scope_type, key, name, description, base_role_key, is_default]
       properties:
-        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
+        scope_type: {$ref: '#/components/schemas/AdminScopeType'}
         key: {$ref: '#/components/schemas/RoleKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         description: {type: string, maxLength: 500}
@@ -4815,7 +5176,7 @@ components:
       additionalProperties: false
       required: [scope_type, role_keys]
       properties:
-        scope_type: {$ref: '#/components/schemas/PackageScopeType'}
+        scope_type: {$ref: '#/components/schemas/AdminScopeType'}
         role_keys: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {$ref: '#/components/schemas/RoleKey'}}
     BulkDeleteAdminRolesResult:
       type: object
@@ -4997,9 +5358,16 @@ components:
           properties:
             kind: {type: string, enum: [qr, pairing_code]}
             value: {type: string, minLength: 1, maxLength: 8192, description: Short-lived artifact returned only by the start response.}
+    SiteLanguagePath:
+      type: object
+      additionalProperties: false
+      required: [locale, path_segment]
+      properties:
+        locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
+        path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, phone, status, primary_locale, timezone, date_format, icon_asset_id, icon_url]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
@@ -5007,6 +5375,7 @@ components:
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         status: {type: string, enum: [public, private]}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
+        language_paths: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteLanguagePath'}}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}
@@ -5014,7 +5383,7 @@ components:
     UpdateSiteSettings:
       type: object
       additionalProperties: false
-      required: [site_title, tagline, administration_email, phone, status, primary_locale, timezone, date_format, icon_asset_id]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
@@ -5022,6 +5391,7 @@ components:
         phone: {type: string, maxLength: 16, pattern: '^(?:\+[1-9][0-9]{1,14})?$'}
         status: {type: string, enum: [public, private]}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
+        language_paths: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteLanguagePath'}}
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}

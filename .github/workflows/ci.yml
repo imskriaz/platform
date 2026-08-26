@@ -31,7 +31,7 @@ jobs:
       MARKETPLACE_PORT: 3010
       AUTH_OTP_PEPPER: ci-only-auth-token-pepper-with-at-least-32-characters
       ASSET_STORAGE_ROOT: /tmp/alumnicommons-assets
-      PACKAGE_STORAGE_ROOT: /tmp/alumnicommons-packages
+      MARKETPLACE_STORAGE_ROOT: /tmp/alumnicommons-marketplace
       DEVELOPMENT_RESET_DATABASE: alumnicommons_platform
       DB_BIND_ADDRESS: 127.0.0.1
       DB_PORT: 5432
@@ -70,12 +70,12 @@ jobs:
       - name: Design-token drift check
         run: |
           pnpm --filter @alumnicommons/design-tokens generate
-          git diff --exit-code -- packages/design-tokens/tokens.css packages/design-tokens/tokens.ts
+          git diff --exit-code -- themes/community/tokens.css themes/community/tokens.ts
 
       - name: OpenAPI TypeScript drift check
         run: |
           pnpm --filter @alumnicommons/api-client generate:openapi
-          git diff --exit-code -- packages/api-client/src/generated
+          git diff --exit-code -- core/api-client/src/generated
 
       - name: Lint, type-check, build
         run: |

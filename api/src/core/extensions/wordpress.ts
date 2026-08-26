@@ -7,7 +7,7 @@ import type {
 
 /**
  * The public WordPress-shaped API for a typed hook scope.
- * The scope is supplied once during package registration; calls stay typed and
+ * The scope is supplied once during Plugin registration; calls stay typed and
  * dispatch through the same frozen Core registry as the camelCase API.
  */
 export type WordPressHookApi<

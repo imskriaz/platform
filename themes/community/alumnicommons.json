@@ -1,0 +1,12 @@
+{
+  "key": "community",
+  "name": "Community",
+  "summary": "The default community-focused AlumniCommons presentation.",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": ["platform", "network", "site"],
+  "dependencies": [],
+  "styleEntry": "style.css",
+  "themeConfigEntry": "theme.json",
+  "templatesDirectory": "templates"
+}

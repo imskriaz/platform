@@ -53,7 +53,7 @@ test('Profile capability cutover deterministically merges matching rows and reje
         ($1::BIGINT, 'core.member-types', 'cutover_conflict', TRUE),
         ($1::BIGINT, 'profile.types', 'cutover_conflict', FALSE)
     `, [roleId]);
-    await assert.rejects(client.query(cutover), /conflicting legacy and module policy/u);
+    await assert.rejects(client.query(cutover), /conflicting legacy and Plugin policy/u);
     await client.query('ROLLBACK TO SAVEPOINT conflicting_cutover');
   } finally {
     await client.query('ROLLBACK').catch(() => undefined);

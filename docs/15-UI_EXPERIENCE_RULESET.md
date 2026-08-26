@@ -1,7 +1,3 @@
----
-status: active
----
-
 # UI rules
 
 - Use semantic tokens and shared primitives, layered primitive → composed UI → feature view.
@@ -10,3 +6,4 @@ status: active
 - Use modals for compact work and pages for complex work. Confirm material/irreversible actions; keep reversible success quiet and recoverable.
 - Reuse admin shell/list primitives. Cover loading, active, empty, permission, conflict, error, success, and applicable degraded states.
 - Accept only after desktop/mobile browser evidence confirms hierarchy, density, accessibility, shortest flow, and clean console/network behavior.
+- Member area linkedin parity, admin area wordpress parity

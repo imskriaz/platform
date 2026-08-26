@@ -29,8 +29,8 @@ test('supports pointer and keyboard panel placement with collapsible panels', as
   assert.match(source, /ArrowUp/);
   assert.match(source, /ArrowRight/);
   assert.match(source, /aria-expanded=\{!collapsed\[panel\.id\]\}/);
-  assert.match(source, /Move \$\{panel\.title\} panel up/);
-  assert.match(source, /Move \$\{panel\.title\} panel down/);
+  assert.match(source, /__\('Move'\).*__\(panel\.title\).*__\('panel up'\)/);
+  assert.match(source, /__\('Move'\).*__\(panel\.title\).*__\('panel down'\)/);
   assert.match(source, /Collapse.*panel/);
   assert.doesNotMatch(source, /GripVertical|ChevronLeft|ChevronRight/);
 });

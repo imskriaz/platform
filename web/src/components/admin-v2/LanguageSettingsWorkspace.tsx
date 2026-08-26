@@ -1,0 +1,257 @@
+'use client';
+
+import {
+  ApiError,
+  type ActiveLanguage,
+  type SiteSettings,
+  useActiveLanguages,
+  useSiteSettings,
+  useUpdateSiteSettings,
+} from '@alumnicommons/api-client';
+import { AdminFormControl, Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Input } from '@alumnicommons/ui';
+import { useEffect, useState } from 'react';
+import { createFieldDefinition } from '@alumnicommons/field';
+import { AdminPageHeader } from './AdminPageHeader';
+import { AdminScreenMeta } from './AdminScreenMeta';
+import { localizeAdminField, useAdminTranslations } from './adminLocalization';
+import { usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { siteSettingsFields } from './settingsFieldDefinitions';
+import { useUnsavedChanges } from './useUnsavedChanges';
+
+type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
+
+export function LanguageGeneralDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const __ = useAdminTranslations();
+  const settings = useSiteSettings({ retry: false });
+  const activeLanguages = useActiveLanguages({ retry: false });
+  const update = useUpdateSiteSettings();
+  const [draft, setDraft] = useState<DraftSettings>();
+  const languages = usePrimaryLanguageOptions(draft?.primary_locale ?? 'en');
+
+  useEffect(() => {
+    if (settings.data) setDraft(settings.data);
+  }, [settings.data]);
+
+  const save = (next: DraftSettings) => {
+    update.mutate(toUpdateInput(next), { onSuccess: onClose });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && !update.isPending && onClose()}>
+      <DialogContent className="sm:max-w-2xl" closeDisabled={update.isPending}>
+        <DialogHeader>
+          <DialogTitle>{__('General language settings')}</DialogTitle>
+          <DialogDescription>{__('Choose the primary language and public address directories for active languages.')}</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {settings.isLoading || activeLanguages.isLoading || !draft ? (
+            settings.error || activeLanguages.error
+              ? <ErrorState title={__('Language Settings unavailable')} onRetry={() => { settings.refetch(); activeLanguages.refetch(); }} />
+              : <p className="py-6 text-sm text-[var(--text-secondary)]">{__('Loading Language Settings…')}</p>
+          ) : (
+            <GeneralLanguageSettings
+              draft={draft}
+              languages={languages}
+              activeLanguages={activeLanguages.data ?? []}
+              pending={update.isPending}
+              dirty={Boolean(settings.data && languageComparable(draft) !== languageComparable(settings.data))}
+              onChange={setDraft}
+              onDiscard={() => { if (settings.data) setDraft(settings.data); update.reset(); }}
+              onSave={() => { if (draft) save(draft); }}
+            />
+          )}
+        </DialogBody>
+        {update.error && <p className="px-5 pb-2 text-sm text-red-700" role="alert">{__(languageSettingsError(update.error))}</p>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function LanguageSettingsWorkspace() {
+  const __ = useAdminTranslations();
+  const settings = useSiteSettings({ retry: false });
+  const activeLanguages = useActiveLanguages({ retry: false });
+  const update = useUpdateSiteSettings();
+  const [draft, setDraft] = useState<DraftSettings>();
+  const [tab, setTab] = useState<'general' | 'languages'>('general');
+  const [selected, setSelected] = useState<ActiveLanguage>();
+  const languages = usePrimaryLanguageOptions(draft?.primary_locale ?? 'en');
+
+  useEffect(() => {
+    if (settings.data && !draft) setDraft(settings.data);
+  }, [draft, settings.data]);
+
+  const dirty = Boolean(draft && settings.data && languageComparable(draft) !== languageComparable(settings.data));
+  useUnsavedChanges(dirty && !update.isPending, __('Discard your unsaved language settings?'));
+
+  if (settings.isLoading || activeLanguages.isLoading || !draft) {
+    return <LanguageShell><ErrorOrLoading error={settings.error ?? activeLanguages.error} onRetry={() => { settings.refetch(); activeLanguages.refetch(); }} /></LanguageShell>;
+  }
+
+  if (activeLanguages.error) {
+    return <LanguageShell><ErrorOrLoading error={activeLanguages.error} onRetry={() => activeLanguages.refetch()} /></LanguageShell>;
+  }
+
+  const save = (next: DraftSettings = draft) => {
+    update.mutate(toUpdateInput(next), { onSuccess: (saved) => setDraft(saved) });
+  };
+
+  return (
+    <LanguageShell>
+      {update.isSuccess && !dirty && <Notice tone="success">{__('Settings saved.')}</Notice>}
+      {update.error && <Notice tone="error">{__(languageSettingsError(update.error))}</Notice>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-strong)]">
+        <div role="tablist" aria-label={__('Language settings sections')} className="flex gap-1">
+          <Tab active={tab === 'general'} onClick={() => setTab('general')}>{__('General')}</Tab>
+          <Tab active={tab === 'languages'} onClick={() => setTab('languages')}>{__('Languages')}</Tab>
+        </div>
+      </div>
+
+      {tab === 'general' ? (
+        <GeneralLanguageSettings
+          draft={draft}
+          languages={languages}
+          activeLanguages={activeLanguages.data ?? []}
+          pending={update.isPending}
+          dirty={dirty}
+          onChange={setDraft}
+          onDiscard={() => {
+            setDraft(settings.data);
+            update.reset();
+          }}
+          onSave={() => save()}
+        />
+      ) : (
+        <LanguageList languages={activeLanguages.data ?? []} primaryLocale={draft.primary_locale} onSelect={setSelected} />
+      )}
+
+      <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(undefined)}>
+        {selected && <LanguageConfigDialog language={selected} languages={activeLanguages.data ?? []} draft={draft} primaryLocale={draft.primary_locale} pending={update.isPending} onClose={() => setSelected(undefined)} onSave={(next) => { save(next); setSelected(undefined); }} />}
+      </Dialog>
+    </LanguageShell>
+  );
+}
+
+function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, dirty, onChange, onDiscard, onSave }: {
+  draft: DraftSettings;
+  languages: ReturnType<typeof usePrimaryLanguageOptions>;
+  activeLanguages: readonly ActiveLanguage[];
+  pending: boolean;
+  dirty: boolean;
+  onChange: (next: DraftSettings) => void;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  const __ = useAdminTranslations();
+  return (
+    <form className="grid max-w-[900px] grid-cols-12 gap-3 text-[13px]" onSubmit={(event) => { event.preventDefault(); if (dirty) onSave(); }}>
+      <div className="col-span-12 border border-[var(--border)] bg-white p-4">
+        <h2 className="text-sm font-semibold">{__('Language level')}</h2>
+        <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('Choose the primary language and the public address directory for each additional language.')}</p>
+        <AdminFormControl
+          disabled={languages.loading}
+          field={localizeAdminField(siteSettingsFields.primary_locale, __)}
+          options={languages.options.map((option) => ({ ...option, label: __(option.label) }))}
+          value={draft.primary_locale}
+          onChange={(value) => {
+            const primaryLocale = String(value);
+            onChange({
+              ...draft,
+              primary_locale: primaryLocale,
+              language_paths: normalizeLanguagePaths(
+                draft.language_paths,
+                activeLanguages,
+                primaryLocale,
+              ),
+            });
+          }}
+        />
+        <fieldset className="mt-4 border-t border-[var(--border)] pt-4">
+          <legend className="text-sm font-semibold">{__('Language addresses')}</legend>
+          <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('The primary language uses the Site address without a language directory. Choose one unique directory for every other active language.')}</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {activeLanguages.map((language) => {
+              const primary = language.locale === draft.primary_locale;
+              const path = draft.language_paths.find((item) => item.locale === language.locale)?.path_segment ?? language.path_segment;
+              return <AdminFormControl key={language.language_key} disabled={primary} field={languagePathField(language, primary, __)} value={primary ? __('Site root') : path} onChange={(value) => onChange({ ...draft, language_paths: replaceLanguagePath(draft.language_paths, language.locale, String(value)) })} />;
+            })}
+          </div>
+        </fieldset>
+      </div>
+      <div className="col-span-12 flex items-center gap-3 border-t border-[var(--border)] pt-3">
+        <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || pending}>{__(pending ? 'Saving…' : 'Save Changes')}</Button>
+        {dirty && !pending && <button type="button" className="min-h-9 px-2 text-[var(--teal-700)] hover:underline" onClick={onDiscard}>{__('Discard changes')}</button>}
+      </div>
+    </form>
+  );
+}
+
+function LanguageList({ languages, primaryLocale, onSelect }: { languages: readonly ActiveLanguage[]; primaryLocale: string; onSelect: (language: ActiveLanguage) => void }) {
+  const __ = useAdminTranslations();
+  if (languages.length === 0) return <p className="border border-dashed border-[var(--border-strong)] bg-white p-8 text-center text-sm text-[var(--text-secondary)]">{__('No active languages. Add a Language to get started.')}</p>;
+  return <div className="grid max-w-4xl gap-2">{languages.map((language) => (
+    <button key={language.language_key} type="button" className="flex items-center justify-between gap-4 border border-[var(--border-strong)] bg-white px-4 py-3 text-left hover:border-[var(--teal-600)]" onClick={() => onSelect(language)}>
+      <span className="flex min-w-0 items-center gap-3"><span className="text-xl" aria-hidden="true">{language.flag_emoji}</span><span className="min-w-0"><strong className="block truncate text-sm">{__(language.name)}</strong><span className="block text-xs text-[var(--text-secondary)]">{language.locale}</span></span></span>
+      <span className="shrink-0 text-xs text-[var(--text-secondary)]">{language.locale === primaryLocale ? __('Primary language') : __('Configure')}</span>
+    </button>
+  ))}</div>;
+}
+
+function LanguageConfigDialog({ language, languages, draft, primaryLocale, pending, onClose, onSave }: { language: ActiveLanguage; languages: readonly ActiveLanguage[]; draft: DraftSettings; primaryLocale: string; pending: boolean; onClose: () => void; onSave: (next: DraftSettings) => void }) {
+  const __ = useAdminTranslations();
+  const primary = language.locale === primaryLocale;
+  const existing = draft.language_paths.find((item) => item.locale === language.locale)?.path_segment ?? language.path_segment;
+  const [path, setPath] = useState(existing);
+  const [makePrimary, setMakePrimary] = useState(primary);
+  return <DialogContent className="sm:max-w-lg" closeDisabled={pending}>
+    <DialogHeader><DialogTitle><span className="mr-2" aria-hidden="true">{language.flag_emoji}</span>{__(language.name)} <span className="text-sm font-normal text-[var(--text-secondary)]">({language.locale})</span></DialogTitle><DialogDescription>{__('Configure this language’s public address and primary status.')}</DialogDescription></DialogHeader>
+    <DialogBody className="space-y-4">
+      <label className="flex min-h-10 items-center gap-2 text-[13px] font-medium">
+        <input type="checkbox" checked={makePrimary} disabled={primary} onChange={(event) => setMakePrimary(event.target.checked)} />
+        {__('Use as primary language')}
+      </label>
+      <label className="grid gap-1 text-[13px] font-semibold">
+        {__('Language directory')}
+        <Input disabled={makePrimary} value={makePrimary ? '' : path} placeholder={makePrimary ? __('Site root') : __('Enter the directory without slashes.')} onChange={(event) => setPath(event.target.value)} />
+      </label>
+      {makePrimary && <p className="text-xs text-[var(--text-secondary)]">{__('Primary language uses the Site root address.')}</p>}
+    </DialogBody>
+    <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={onClose}>{__('Cancel')}</Button><Button type="button" disabled={pending} onClick={() => {
+      const primaryLocale = makePrimary ? language.locale : draft.primary_locale;
+      const languagePaths = makePrimary
+        ? normalizeLanguagePaths(draft.language_paths, languages, primaryLocale, draft.primary_locale)
+        : replaceLanguagePath(draft.language_paths, language.locale, path);
+      onSave({ ...draft, primary_locale: primaryLocale, language_paths: languagePaths });
+    }}>{__(pending ? 'Saving…' : 'Save Changes')}</Button></DialogFooter>
+  </DialogContent>;
+}
+
+function LanguageShell({ children }: { children: React.ReactNode }) {
+  return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5"><AdminScreenMeta help="Choose the primary language and the public address directory for each additional language." /><AdminPageHeader title="Language Settings" />{children}</main>;
+}
+
+function Tab({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) { return <button type="button" role="tab" aria-selected={active} className={`border-b-2 px-3 py-2 text-[13px] ${active ? 'border-[var(--teal-600)] font-semibold text-[var(--teal-700)]' : 'border-transparent text-[var(--text-secondary)]'}`} onClick={onClick}>{children}</button>; }
+function Notice({ children, tone }: { children: React.ReactNode; tone: 'success' | 'error' }) { return <p className={`mb-3 border-l-4 px-3 py-2 text-[13px] ${tone === 'success' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-red-600 bg-red-50 text-red-900'}`} role={tone === 'error' ? 'alert' : 'status'}>{children}</p>; }
+function ErrorOrLoading({ error, onRetry }: { error: Error | null; onRetry: () => void }) { const __ = useAdminTranslations(); return error ? <ErrorState title={__('Language Settings unavailable')} onRetry={onRetry} /> : <p className="py-6 text-sm text-[var(--text-secondary)]">{__('Loading Language Settings…')}</p>; }
+
+function languagePathField(language: ActiveLanguage, primary: boolean, translate: (message: string) => string) { return createFieldDefinition({ key: `language_path_${language.locale}`, label: translate(language.name), field_type: 'text', general: { width: 6, description: primary ? translate('The primary language uses the Site root.') : translate('Enter the directory without slashes.'), placeholder: '' }, input: { required: !primary } }); }
+function replaceLanguagePath(paths: SiteSettings['language_paths'], locale: string, pathSegment: string): SiteSettings['language_paths'] { return [...paths.filter((path) => path.locale !== locale), { locale, path_segment: pathSegment.replace(/^\/+|\/+$/gu, '').toLowerCase() }].sort((left, right) => left.locale.localeCompare(right.locale)); }
+function normalizeLanguagePaths(paths: SiteSettings['language_paths'], languages: readonly ActiveLanguage[], primaryLocale: string, formerPrimaryLocale?: string): SiteSettings['language_paths'] {
+  const languageByLocale = new Map(languages.map((language) => [language.locale, language]));
+  const locales = new Set(paths.map((path) => path.locale));
+  languages.forEach((language) => locales.add(language.locale));
+  if (formerPrimaryLocale) locales.add(formerPrimaryLocale);
+  return [...locales]
+    .filter((locale) => locale !== primaryLocale)
+    .map((locale) => ({
+      locale,
+      path_segment: paths.find((path) => path.locale === locale)?.path_segment
+        ?? languageByLocale.get(locale)?.path_segment
+        ?? locale.split(/[-_]/u)[0]?.toLowerCase()
+        ?? locale.toLowerCase(),
+    }))
+    .sort((left, right) => left.locale.localeCompare(right.locale));
+}
+function languageComparable(settings: DraftSettings | SiteSettings): string { return JSON.stringify({ primary_locale: settings.primary_locale, language_paths: settings.language_paths }); }
+function toUpdateInput(settings: DraftSettings) { return { site_title: settings.site_title.trim(), tagline: settings.tagline.trim(), administration_email: settings.administration_email.trim(), phone: settings.phone.trim(), status: settings.status, primary_locale: settings.primary_locale, language_paths: settings.language_paths.filter((path) => path.locale !== settings.primary_locale), timezone: settings.timezone, date_format: settings.date_format.trim(), icon_asset_id: settings.icon_asset_id }; }
+function languageSettingsError(error: unknown): string { return error instanceof ApiError && error.status === 403 ? 'Your access changed before these settings could be saved.' : error instanceof ApiError && error.status === 400 ? 'Check the highlighted values and choose an active language.' : 'Settings could not be saved. Try again.'; }

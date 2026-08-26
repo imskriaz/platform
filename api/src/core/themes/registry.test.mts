@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { ThemeManifest } from '@alumnicommons/theme-community/manifest';
+import { CompiledThemeRegistry } from './registry.ts';
+
+const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): ThemeManifest => ({
+  key,
+  name: key,
+  summary: `${key} Theme.`,
+  version: '1.0.0',
+  hostApi: 1,
+  allowedScopes: ['platform', 'network', 'site'],
+  dependencies,
+  theme: { isDefault: key === 'default', slotApiVersion: 1 },
+});
+
+test('compiled Theme registry rejects malformed and unavailable dependencies', () => {
+  assert.throws(() => new CompiledThemeRegistry([{ ...theme('default'), version: 'latest' }]), /invalid/u);
+  assert.throws(() => new CompiledThemeRegistry([
+    theme('default'),
+    theme('dependent', [{ key: 'missing', version: '1.0.0' }]),
+  ]), /requires unavailable dependency/u);
+});
+
+test('compiled Theme registry rejects dependency cycles', () => {
+  assert.throws(() => new CompiledThemeRegistry([
+    theme('default', [{ key: 'second', version: '1.0.0' }]),
+    theme('second', [{ key: 'default', version: '1.0.0' }]),
+  ]), /dependency cycle/u);
+});

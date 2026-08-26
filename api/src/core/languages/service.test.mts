@@ -11,9 +11,9 @@ import {
 } from './service.ts';
 
 const manifests: LanguageManifest[] = [
-  { key: 'language-two', name: 'Language Two', locale: 'bb', pathSegment: 'bb',
+  { key: 'language-two', name: 'Language Two', summary: 'Language Two.', version: '1.0.0', hostApi: 1, dependencies: [], locale: 'bb', flagEmoji: '🇧🇩', pathSegment: 'bb',
     allowedScopes: ['platform', 'network', 'site'] },
-  { key: 'language-one', name: 'Language One', locale: 'aa', pathSegment: 'aa',
+  { key: 'language-one', name: 'Language One', summary: 'Language One.', version: '1.0.0', hostApi: 1, dependencies: [], locale: 'aa', flagEmoji: '🇬🇧', pathSegment: 'aa',
     allowedScopes: ['platform', 'network', 'site'] },
 ];
 
@@ -26,42 +26,36 @@ const tenant: TenantContext = {
 test('resolves language lifecycle from Site through Network to Platform', () => {
   const catalog = validateLanguageCatalog(manifests);
   assert.deepEqual(activeLanguages(catalog, [
-    { networkId: null, siteId: null, packageKey: 'language-one',
-      packageType: 'language', status: 'enabled' },
-    { networkId: '2', siteId: null, packageKey: 'language-two',
-      packageType: 'language', status: 'enabled' },
-    { networkId: '2', siteId: '20', packageKey: 'language-two',
-      packageType: 'language', status: 'disabled' },
+    { networkId: null, siteId: null, key: 'language-one', status: 'enabled' },
+    { networkId: '2', siteId: null, key: 'language-two', status: 'enabled' },
+    { networkId: '2', siteId: '20', key: 'language-two', status: 'disabled' },
   ], tenant), [{
-    package_key: 'language-one', name: 'Language One', locale: 'aa', path_segment: 'aa',
+    language_key: 'language-one', name: 'Language One', locale: 'aa', flag_emoji: '🇬🇧', path_segment: 'aa',
   }]);
 });
 
 test('uses the nearest ancestor Network language override', () => {
   const catalog = validateLanguageCatalog([manifests[0]!]);
   assert.deepEqual(activeLanguages(catalog, [
-    { networkId: null, siteId: null, packageKey: 'language-two',
-      packageType: 'language', status: 'disabled' },
-    { networkId: '1', siteId: null, networkDepth: 0, packageKey: 'language-two',
-      packageType: 'language', status: 'enabled' },
-    { networkId: '2', siteId: null, networkDepth: 1, packageKey: 'language-two',
-      packageType: 'language', status: 'disabled' },
+    { networkId: null, siteId: null, key: 'language-two', status: 'disabled' },
+    { networkId: '1', siteId: null, networkDepth: 0, key: 'language-two', status: 'enabled' },
+    { networkId: '2', siteId: null, networkDepth: 1, key: 'language-two', status: 'disabled' },
   ], tenant), []);
 });
 
-test('fails closed on a mismatched lifecycle package type', () => {
+test('uses the Site language path without changing the language locale', () => {
   const catalog = validateLanguageCatalog([manifests[0]!]);
   assert.deepEqual(activeLanguages(catalog, [{
-    networkId: '2', siteId: '20', packageKey: 'language-two',
-    packageType: 'theme', status: 'enabled',
-  }], tenant), []);
+    networkId: '2', siteId: '20', key: 'language-two', status: 'enabled',
+  }], tenant, new Map([['bb', 'bd']])), [{
+    language_key: 'language-two', name: 'Language Two', locale: 'bb', flag_emoji: '🇧🇩', path_segment: 'bd',
+  }]);
 });
 
 test('rejects duplicate lifecycle authority rows', () => {
   const catalog = validateLanguageCatalog([manifests[0]!]);
   const row = {
-    networkId: '2', siteId: '20', packageKey: 'language-two',
-    packageType: 'language', status: 'enabled',
+    networkId: '2', siteId: '20', key: 'language-two', status: 'enabled',
   };
   assert.throws(() => activeLanguages(catalog, [row, row], tenant));
 });
@@ -77,25 +71,35 @@ test('validates, deduplicates, and deterministically orders compiled language ma
   assert.throws(() => validateLanguageCatalog([{
     ...manifests[0]!, allowedScopes: ['site', 'site'],
   }]));
+  assert.throws(() => validateLanguageCatalog([{
+    ...manifests[0]!, version: 'latest',
+  }]), /invalid/u);
+  assert.throws(() => validateLanguageCatalog([{
+    ...manifests[0]!, dependencies: [{ key: 'missing-language', version: '1.0.0' }],
+  }]), /requires unavailable dependency/u);
+  assert.throws(() => validateLanguageCatalog([
+    { ...manifests[0]!, dependencies: [{ key: manifests[1]!.key, version: manifests[1]!.version }] },
+    { ...manifests[1]!, dependencies: [{ key: manifests[0]!.key, version: manifests[0]!.version }] },
+  ]), /dependency cycle/u);
 });
 
 test('loads lifecycle rows in resolved tenant RLS context', async () => {
   let context: Parameters<TransactionRunner>[0] | undefined;
-  let packageKeys: readonly string[] = [];
+  let languageKeys: readonly string[] = [];
   const service = new ActiveLanguagesService(manifests, {
     listLifecycle: async (_client, _tenant, keys) => {
-      packageKeys = keys;
-      return [{ networkId: null, siteId: null, packageKey: 'language-one',
-        packageType: 'language', status: 'enabled' }];
+      languageKeys = keys;
+      return [{ networkId: null, siteId: null, key: 'language-one', status: 'enabled' }];
     },
+    listPathSegments: async () => new Map([['aa', 'custom-aa']]),
   }, async (value, operation) => {
     context = value;
     return operation({} as PoolClient);
   });
 
   assert.deepEqual(await service.list(tenant), [{
-    package_key: 'language-one', name: 'Language One', locale: 'aa', path_segment: 'aa',
+    language_key: 'language-one', name: 'Language One', locale: 'aa', flag_emoji: '🇬🇧', path_segment: 'custom-aa',
   }]);
-  assert.deepEqual(packageKeys, ['language-one', 'language-two']);
+  assert.deepEqual(languageKeys, ['language-one', 'language-two']);
   assert.deepEqual(context, { networkId: '2', siteId: '20' });
 });

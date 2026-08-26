@@ -53,5 +53,5 @@ test('validates editor input and taxonomy authorization', async () => {
     const service = new DefaultAdminPostService(new Posts(), new Roles(), { types: () => [definition] }, { list: async () => [] });
     await assert.rejects(service.editorOptions(tenant, { userId: '12', networkId: '7' }, { post_type: 'post', limit: 51 }), InvalidAdminContentInputError);
     const terms = new DefaultAdminTermService(new Terms(), new Roles(false));
-    await assert.rejects(terms.list(tenant, { userId: '12', networkId: '7' }, { taxonomy: 'category', limit: 50, offset: 0 }), AdminContentForbiddenError);
+    await assert.rejects(terms.list(tenant, { userId: '12', networkId: '7' }, { taxonomy: 'category', locale: 'en', limit: 50, offset: 0 }), AdminContentForbiddenError);
 });

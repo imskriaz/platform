@@ -1,18 +1,18 @@
 import {
-  alumniCommonsThemePackage,
+  communityTheme,
   DEFAULT_THEME_KEY,
-} from '@alumnicommons/theme-alumnicommons';
+} from '@alumnicommons/theme-community';
 import {
   createSiteThemeRegistry,
-  type SiteThemePackage,
+  type RegisteredSiteTheme,
   type SiteThemeDefinition,
 } from '@alumnicommons/ui/site-theme';
 
-const compiledThemePackages = Object.freeze([
-  alumniCommonsThemePackage,
-] satisfies readonly SiteThemePackage[]);
+const compiledThemesList = Object.freeze([
+  communityTheme,
+] satisfies readonly RegisteredSiteTheme[]);
 
-const compiledThemes = createSiteThemeRegistry(compiledThemePackages);
+const compiledThemes = createSiteThemeRegistry(compiledThemesList);
 if (!compiledThemes.keys().includes(DEFAULT_THEME_KEY)) {
   throw new Error('The compiled frontend theme registry has no default theme.');
 }

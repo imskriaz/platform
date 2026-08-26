@@ -6,6 +6,7 @@ import {
   type FieldValue,
 } from '@alumnicommons/field';
 import { Button, Input } from '@alumnicommons/ui';
+import { useAdminTranslations } from '../../components/admin-v2/adminLocalization';
 import type { EligibilityField, MembershipEligibility } from './types';
 
 export function MembershipEligibilityEditor({
@@ -19,6 +20,7 @@ export function MembershipEligibilityEditor({
   disabled?: boolean;
   onChange: (value: MembershipEligibility) => void;
 }) {
+  const __ = useAdminTranslations();
   function addRule() {
     const field = fields[0];
     if (!field) return;
@@ -32,14 +34,14 @@ export function MembershipEligibilityEditor({
     <div className="p-3 sm:p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">Who can take this membership?</h3>
+          <h3 className="text-[13px] font-semibold text-[var(--text-primary)]">{__('Who can take this membership?')}</h3>
           <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
-            These rules use the same Profile field condition contract as schema-driven forms.
+            {__('These rules use the same Profile field condition contract as schema-driven forms.')}
           </p>
         </div>
         {value.rules.length > 1 && (
           <label className="grid gap-1 text-xs font-semibold" htmlFor="membership-condition-match">
-            Matching
+            {__('Matching')}
             <select
               id="membership-condition-match"
               className="h-11 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9"
@@ -47,8 +49,8 @@ export function MembershipEligibilityEditor({
               value={value.match}
               onChange={(event) => onChange({ ...value, match: event.target.value as MembershipEligibility['match'] })}
             >
-              <option value="all">Match all rules</option>
-              <option value="any">Match any rule</option>
+              <option value="all">{__('Match all rules')}</option>
+              <option value="any">{__('Match any rule')}</option>
             </select>
           </label>
         )}
@@ -56,13 +58,13 @@ export function MembershipEligibilityEditor({
 
       {fields.length === 0 ? (
         <p className="mt-4 border border-dashed border-[var(--border-strong)] bg-white p-3 text-sm text-[var(--text-secondary)]">
-          No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions.
+          {__('No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions.')}
         </p>
       ) : value.rules.length === 0 ? (
         <div className="mt-4 border border-dashed border-[var(--border-strong)] bg-white p-4 text-center">
-          <p className="text-sm font-semibold">Available to every Network member</p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">Add a condition to limit who can take this membership.</p>
-          <Button className="mt-3 h-11 rounded-none sm:h-9" size="sm" variant="outline" disabled={disabled} onClick={addRule}>Add condition</Button>
+          <p className="text-sm font-semibold">{__('Available to every Network member')}</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Add a condition to limit who can take this membership.')}</p>
+          <Button className="mt-3 h-11 rounded-none sm:h-9" size="sm" variant="outline" disabled={disabled} onClick={addRule}>{__('Add condition')}</Button>
         </div>
       ) : (
         <div className="mt-4 space-y-3">
@@ -82,7 +84,7 @@ export function MembershipEligibilityEditor({
               })}
             />
           ))}
-          <Button className="h-11 rounded-none sm:h-9" size="sm" variant="outline" disabled={disabled} onClick={addRule}>Add another condition</Button>
+          <Button className="h-11 rounded-none sm:h-9" size="sm" variant="outline" disabled={disabled} onClick={addRule}>{__('Add another condition')}</Button>
         </div>
       )}
     </div>
@@ -96,6 +98,7 @@ function EligibilityRule({ rule, fields, disabled, onChange, onRemove }: {
   onChange: (rule: ConditionRule) => void;
   onRemove: () => void;
 }) {
+  const __ = useAdminTranslations();
   const field = fields.find((candidate) => candidate.key === rule.field_key) ?? fields[0];
   if (!field) return null;
   const operators: readonly ConditionOperator[] = field.operators.length ? field.operators : ['equals'];
@@ -104,27 +107,27 @@ function EligibilityRule({ rule, fields, disabled, onChange, onRemove }: {
   return (
     <div className="grid gap-2 border border-[var(--border)] bg-slate-50 p-3 md:grid-cols-[minmax(10rem,1.2fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_auto] md:items-end">
       <label className="grid gap-1 text-xs font-semibold">
-        Eligibility fact
+        {__('Eligibility fact')}
         <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={field.key} onChange={(event) => {
           const nextField = fields.find((candidate) => candidate.key === event.target.value);
           if (nextField) onChange(newRule(nextField));
         }}>
-          {fields.map((field) => <option key={field.key} value={field.key}>{eligibilitySourceLabel(field.source)} · {field.label}</option>)}
+          {fields.map((field) => <option key={field.key} value={field.key}>{__(eligibilitySourceLabel(field.source))} · {field.label}</option>)}
         </select>
       </label>
       <label className="grid gap-1 text-xs font-semibold">
-        Comparison
+        {__('Comparison')}
         <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={operator} onChange={(event) => onChange(ruleWithOperator(field, event.target.value as ConditionOperator))}>
-          {operators.map((candidate) => <option key={candidate} value={candidate}>{operatorLabel(candidate)}</option>)}
+          {operators.map((candidate) => <option key={candidate} value={candidate}>{__(operatorLabel(candidate))}</option>)}
         </select>
       </label>
       {expectsValue ? (
         <label className="grid gap-1 text-xs font-semibold">
-          Value
+          {__('Value')}
           <EligibilityValueInput field={field} operator={operator} value={rule.value} disabled={disabled} onChange={(nextValue) => onChange({ field_key: field.key, operator, value: nextValue })} />
         </label>
       ) : <span className="hidden md:block" />}
-      <Button className="h-11 rounded-none text-red-700 md:px-2 sm:h-9" size="sm" variant="ghost" disabled={disabled} onClick={onRemove}>Remove</Button>
+      <Button className="h-11 rounded-none text-red-700 md:px-2 sm:h-9" size="sm" variant="ghost" disabled={disabled} onClick={onRemove}>{__('Remove')}</Button>
     </div>
   );
 }
@@ -136,6 +139,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   disabled: boolean;
   onChange: (value: FieldValue) => void;
 }) {
+  const __ = useAdminTranslations();
   if (field.choices.length && (operator === 'in' || operator === 'not_in')) {
     const selected = Array.isArray(value) ? value.map(String) : [];
     return (
@@ -153,7 +157,7 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   if (field.choices.length) {
     return (
       <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={conditionValue(value)} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Select a value</option>
+        <option value="">{__('Select a value')}</option>
         {field.choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select>
     );
@@ -161,8 +165,8 @@ function EligibilityValueInput({ field, operator, value, disabled, onChange }: {
   if (field.valueKind === 'boolean') {
     return (
       <select className="h-11 min-w-0 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal sm:h-9" disabled={disabled} value={String(value ?? false)} onChange={(event) => onChange(event.target.value === 'true')}>
-        <option value="true">True</option>
-        <option value="false">False</option>
+        <option value="true">{__('True')}</option>
+        <option value="false">{__('False')}</option>
       </select>
     );
   }

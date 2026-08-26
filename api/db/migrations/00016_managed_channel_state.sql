@@ -147,7 +147,7 @@ AS $$
     SELECT candidate_channel_id = (SELECT effective.id FROM effective)
 $$;
 
--- Managed package state derives its target exclusively from the transaction
+-- Managed Plugin state derives its target exclusively from the transaction
 -- context and remains inaccessible outside notification delivery.
 CREATE FUNCTION app_notification_channel_is_effective(candidate_channel_id BIGINT)
 RETURNS BOOLEAN
@@ -185,15 +185,14 @@ AS $$
        )
        AND (
            SPLIT_PART(channel.driver_key, '.', 1) = 'core'
-           OR effective_network_package_status(
+           OR effective_network_plugin_status(
                CASE
                    WHEN NULLIF(current_setting('app.network_id', TRUE), '')
                        ~ '^[1-9][0-9]*$'
                    THEN NULLIF(current_setting('app.network_id', TRUE), '')::BIGINT
                    ELSE NULL
                END,
-               SPLIT_PART(channel.driver_key, '.', 1),
-               'module'
+               SPLIT_PART(channel.driver_key, '.', 1)
            ) = 'enabled'
        )
     FROM channels AS channel

@@ -35,7 +35,7 @@ test('renders mail, SMS, and WhatsApp with nearest-scope status and write-only c
   assert.match(source, /5000/u);
 });
 
-test('discovers managed connection providers from channel data without a package import or driver branch', async () => {
+test('discovers managed connection providers from channel data without a Plugin import or driver branch', async () => {
   const source = await sources();
   assert.match(source, /channel\.connection_providers\.map/u);
   assert.match(source, /provider\.driver_key === channel\.driver_key/u);
@@ -80,7 +80,7 @@ test('never disconnects an inherited connection and gives safe failure guidance'
   assert.match(source, /managed_connection_rate_limited/u);
   assert.match(source, /managed_connection_revision_conflict/u);
   assert.match(source, /finish secure connection storage setup/u);
-  assert.doesNotMatch(source, /Activate this provider in Packages before linking an account/u);
+  assert.doesNotMatch(source, /Activate this provider in Plugins before linking an account/u);
   assert.match(source, /remote_disconnect_confirmed/u);
 });
 

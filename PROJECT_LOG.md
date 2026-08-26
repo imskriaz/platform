@@ -6,15 +6,10 @@ Coordination only. Claim exact ownership, preserve unrelated work, record exclus
 
 | Session | Ownership / status |
 |---|---|
-| `form-builder-gutenberg` | `FieldSchemaBuilder*`; toolbar portion blocked |
-| `comment-ui` | `web/src/comments/**`, admin comment routes, comment-only API/client/admin hunks; browser/shared-cutover blocked |
-| `three-extension-authorities` | Plugin/Theme/Language-related API, DB, OpenAPI, Core, registries, marketplace, admin, tests; audit active |
-| `site-icon-modal-ui` | `SiteIconControl*`, `SiteConfigurationFields*`, Site-dialog integrations; shared/browser blocked |
-| `user-editor-membership-ui` | `UserEditorWorkspaces*`; waits for localization ownership |
-| `admin-language-memory` | Admin localization plus language/settings/admin-content surfaces; waits for shared runtime |
+| `three-extension-authorities` | Complete implementation and verification; preparing the coordinated commit and push. |
 
 ## Recent
 
 | Session | Result |
 |---|---|
-| `remove-design-skill` | Removed the redundant repository UI skill and its rule reference; the compact UI document remains authoritative. Delivered by this handoff's commit. |
+| `three-extension-authorities` | Replaced Package/Module product authorities with separate Plugin, Theme, and Language registries, folders, routes, manifests, lifecycle/install contracts, Marketplace tables, WordPress-style Theme/Gettext assets, Core extension APIs, and admin surfaces. Added strict family archive validation and persisted Marketplace Language locale/flag metadata. Verification: workspace typecheck 14/14, build 15/15, API tests 480 passed/6 expected skips, web 256/256, Marketplace 13/13, Marketplace client 4/4, Plugin 36/36, Language and Theme checks passed, root tools 39/39, OpenAPI parity 162/162; migration smoke test remains unavailable without `MIGRATION_DATABASE_URL`, browser acceptance unavailable because the authenticated site was blocked by Chrome and SmartOffice returned HTTP 502. |

@@ -316,8 +316,8 @@ async function listConfigurations(
                  WHERE meta.meta_key = 'credential_ciphertext' AND meta.value_kind = 'text'
                ) AS credential_ciphertext,
                CASE WHEN SPLIT_PART(scoped.driver_key, '.', 1) = 'core' THEN TRUE ELSE
-                 effective_network_package_status(
-                   $1::BIGINT, SPLIT_PART(scoped.driver_key, '.', 1), 'module'
+                 effective_network_plugin_status(
+                   $1::BIGINT, SPLIT_PART(scoped.driver_key, '.', 1)
                  ) = 'enabled'
                END AS driver_active
         FROM scoped
@@ -346,8 +346,8 @@ async function listOne(client: PoolClient, channelId: string): Promise<Configura
              WHERE meta.meta_key = 'credential_ciphertext' AND meta.value_kind = 'text'
            ) AS credential_ciphertext,
            CASE WHEN SPLIT_PART(channel.driver_key, '.', 1) = 'core' THEN TRUE ELSE
-             effective_network_package_status(
-               channel.network_id, SPLIT_PART(channel.driver_key, '.', 1), 'module'
+             effective_network_plugin_status(
+               channel.network_id, SPLIT_PART(channel.driver_key, '.', 1)
              ) = 'enabled'
            END AS driver_active
     FROM channels AS channel

@@ -15,7 +15,7 @@ import type {
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
-import type { AdminRequestContext, AdminRoleService } from '../admin-roles-packages/index.ts';
+import type { AdminRequestContext, AdminRoleService } from '../admin-control/index.ts';
 import type { RoleActor, RoleScope } from '../roles/types.ts';
 import { randomBytes } from 'node:crypto';
 import { parseDatabaseCount } from '../pagination.ts';

@@ -108,6 +108,17 @@ export class SettingsRepository implements SettingsStore {
               value_timestamp = NULL, value_json = NULL
           `, [tenant.network_id, tenant.site_id, key, value]);
         }
+        await client.query(`
+          DELETE FROM setting
+          WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+            AND LEFT(setting_key, 14) = 'language_path.'
+        `, [tenant.network_id, tenant.site_id]);
+        for (const languagePath of input.language_paths) {
+          await client.query(`
+            INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text)
+            VALUES ($1::BIGINT, $2::BIGINT, $3, 'text', $4)
+          `, [tenant.network_id, tenant.site_id, `language_path.${languagePath.locale}`, languagePath.path_segment]);
+        }
         return readSiteSettings(client, tenant);
       },
     );
@@ -171,10 +182,20 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
   `, [tenant.site_id, tenant.network_id]);
   const row = result.rows[0];
   if (!row) throw new Error('Site settings were not found.');
-  return row;
+  const languagePaths = await client.query<SiteSettings['language_paths'][number]>(`
+    SELECT SUBSTRING(setting_key FROM 15) AS locale, value_text AS path_segment
+    FROM setting
+    WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+      AND LEFT(setting_key, 14) = 'language_path.'
+      AND value_kind = 'text'
+    ORDER BY setting_key
+    LIMIT 101
+  `, [tenant.network_id, tenant.site_id]);
+  if (languagePaths.rows.length > 100) throw new Error('Site language paths exceed the supported limit.');
+  return { ...row, language_paths: languagePaths.rows };
 }
 
-type SiteSettingsRow = SiteSettings;
+type SiteSettingsRow = Omit<SiteSettings, 'language_paths'>;
 
 async function readPermalinks(client: PoolClient, tenant: SettingsTenant): Promise<SitePermalinkSettings> {
   const result = await client.query<{ structure: string; category_base: string; tag_base: string }>(`

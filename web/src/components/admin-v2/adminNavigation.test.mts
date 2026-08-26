@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   adminPath,
-  adminDestinationPackage,
+  adminDestinationPlugin,
   createNetworkAdminNavigation,
   createPlatformAdminNavigation,
   createSiteAdminNavigation,
@@ -27,17 +27,24 @@ const expectedSiteNavigation = [
   ['Pages', '/admin/pages', []],
   ['Forms', '/admin/forms', []],
   ['Media', '/admin/media', []],
+  ['Comments', '/admin/comments', []],
   ['Users', '/admin/users', []],
   ['Roles', '/admin/roles', []],
-  ['Customiser', '/admin/customiser', []],
-  ['Packages', '/admin/packages', []],
-  ['Settings', '/admin/settings', [['Permalinks', '/admin/settings/permalinks']]],
+  ['Plugins', '/admin/plugins', []],
+  ['Themes', '/admin/themes', []],
+  ['Languages', '/admin/languages', []],
+  ['Settings', '/admin/settings', [
+    ['Language', '/admin/settings/language'],
+    ['Permalinks', '/admin/settings/permalinks'],
+  ]],
 ] as const;
 
 const expectedNetworkNavigation = [
   ['Dashboard', '/admin/network', []],
   ['Sites', '/admin/network/sites', []],
-  ['Packages', '/admin/network/packages', []],
+  ['Plugins', '/admin/network/plugins', []],
+  ['Themes', '/admin/network/themes', []],
+  ['Languages', '/admin/network/languages', []],
   ['Users', '/admin/network/users', []],
   ['Roles', '/admin/network/roles', []],
   ['Types', '/admin/network/member-types', []],
@@ -53,12 +60,14 @@ const expectedPlatformNavigation = [
   ['Dashboard', '/admin/platform', []],
   ['Networks', '/admin/platform/networks', [['Add Network', '/admin/platform/networks?action=add']]],
   ['Sites', '/admin/platform/sites', []],
-  ['Packages', '/admin/platform/packages', []],
+  ['Plugins', '/admin/platform/plugins', []],
+  ['Themes', '/admin/platform/themes', []],
+  ['Languages', '/admin/platform/languages', []],
   ['Users', '/admin/platform/users', []],
   ['Roles', '/admin/platform/roles', []],
   ['Types', '/admin/platform/member-types', []],
   ['Fields', '/admin/platform/profile-fields', []],
-  ['Network subscriptions', '/admin/platform/network-subscriptions', []],
+    ['Subscription', '/admin/platform/network-subscriptions', []],
   ['Database', '/admin/platform/database', []],
   ['Settings', '/admin/platform/settings', [
     ['Notification delivery', '/admin/platform/settings/notifications'],
@@ -80,9 +89,11 @@ function assertUniqueNavigation(items: NavigationItem[]) {
 
 test('keeps Site administration in the Site namespace', () => {
   assert.deepEqual(navigationContract(siteAdminNavigation), expectedSiteNavigation);
-  assert.equal(adminPath('site', 'packages'), '/admin/packages');
+  assert.equal(adminPath('site', 'plugins'), '/admin/plugins');
+  assert.equal(adminPath('site', 'themes'), '/admin/themes');
+  assert.equal(adminPath('site', 'languages'), '/admin/languages');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'forms'), 'Forms');
-  assert.equal(navigationDestinationLabel(siteAdminNavigation, 'customiser'), 'Customiser');
+  assert.equal(navigationDestinationLabel(siteAdminNavigation, 'customiser'), undefined);
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'roles'), 'Roles');
   assert.equal(navigationDestinationLabel(siteAdminNavigation, 'settings'), 'Settings');
 
@@ -97,14 +108,15 @@ test('groups every administration scope below the primary navigation limit', () 
   }
 });
 
-test('separates Profiles and package-owned Membership work from People', () => {
+test('separates Profiles and plugin-owned Membership work from People', () => {
   const networkGroups = groupAdminNavigation(networkAdminNavigation);
   assert.deepEqual(networkGroups.map((group) => [
     group.label,
     group.items.map((item) => item.label),
   ]), [
     [undefined, ['Dashboard']],
-    ['Network', ['Sites', 'Packages']],
+    ['Network', ['Sites']],
+    ['Extend', ['Plugins', 'Themes', 'Languages']],
     ['People', ['Users', 'Roles']],
     ['Profiles', ['Types', 'Fields']],
     ['Membership', ['Plans', 'Memberships']],
@@ -116,7 +128,7 @@ test('separates Profiles and package-owned Membership work from People', () => {
   assert.deepEqual(platformProfiles?.items.map((item) => item.label), ['Types', 'Fields']);
 });
 
-test('shows Memberships only while the Network module is active', () => {
+test('shows Memberships only while the Network plugin is active', () => {
   const destinations = (enabled: boolean) => createNetworkAdminNavigation(true, enabled).flatMap((item) => [
     item.destination,
   ]);
@@ -130,7 +142,7 @@ test('shows Memberships only while the Network module is active', () => {
   );
 });
 
-test('shows Profiles only while the Profile module is active at each supported scope', () => {
+test('shows Profiles only while the Profile plugin is active at each supported scope', () => {
   const networkDestinations = (enabled: boolean) => createNetworkAdminNavigation(enabled, true)
     .map((item) => item.destination);
   const platformDestinations = (enabled: boolean) => createPlatformAdminNavigation(enabled)
@@ -154,17 +166,19 @@ test('shows Profiles only while the Profile module is active at each supported s
   );
 });
 
-test('declares one package owner for package-bound administration destinations', () => {
-  assert.equal(adminDestinationPackage('member-types'), 'profile');
-  assert.equal(adminDestinationPackage('profile-fields'), 'profile');
-  assert.equal(adminDestinationPackage('membership-plans'), 'memberships');
-  assert.equal(adminDestinationPackage('memberships'), 'memberships');
-  assert.equal(adminDestinationPackage('users'), undefined);
+test('declares one plugin owner for plugin-bound administration destinations', () => {
+  assert.equal(adminDestinationPlugin('member-types'), 'profile');
+  assert.equal(adminDestinationPlugin('profile-fields'), 'profile');
+  assert.equal(adminDestinationPlugin('membership-plans'), 'memberships');
+  assert.equal(adminDestinationPlugin('memberships'), 'memberships');
+  assert.equal(adminDestinationPlugin('users'), undefined);
 });
 
 test('keeps Network administration in the Network namespace', () => {
   assert.deepEqual(navigationContract(networkAdminNavigation), expectedNetworkNavigation);
-  assert.equal(adminPath('network', 'packages'), '/admin/network/packages');
+  assert.equal(adminPath('network', 'plugins'), '/admin/network/plugins');
+  assert.equal(adminPath('network', 'themes'), '/admin/network/themes');
+  assert.equal(adminPath('network', 'languages'), '/admin/network/languages');
 });
 
 test('keeps Platform administration on the configured Platform namespace', () => {
@@ -195,7 +209,7 @@ test('exposes current-Network Users in Site administration without leaking Platf
   ]));
 
   assert.equal(destinations.has('users'), true);
-  assert.equal(destinations.has('customiser'), true);
+  assert.equal(destinations.has('customiser'), false);
 
   for (const forbidden of ['networks', 'sites', 'database']) {
     assert.equal(destinations.has(forbidden), false, `${forbidden} leaked into Site navigation`);
@@ -276,7 +290,7 @@ test('projects WordPress post-type menu controls into the Site shell', () => {
   assert.equal(navigationDestinationLabel(navigation, 'posts', 'event'), 'Events');
 });
 
-test('shows extension menus only for effectively enabled packages', () => {
+test('shows extension menus only for effectively enabled plugins', () => {
   assert.equal(createSiteAdminNavigation([], []).some((item) => item.destination === 'forms'), false);
   assert.equal(createSiteAdminNavigation([], ['forms']).some((item) => item.destination === 'forms'), true);
 });

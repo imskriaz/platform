@@ -34,6 +34,7 @@ import {
   selectedRole,
   type AssignableRole,
 } from './userRoleBulkModel';
+import { useAdminLocale, useAdminTranslations } from './adminLocalization';
 
 const pageSize = 50;
 
@@ -51,6 +52,7 @@ type UserRow = {
 type Notice = { message: string; tone: 'success' | 'error' };
 
 export function PlatformUsersWorkspace() {
+  const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -108,7 +110,7 @@ export function PlatformUsersWorkspace() {
     >
       {notice && <AdminNotice notice={notice} onDismiss={() => setNotice(null)} />}
       {users.isLoading ? (
-        <LoadingState message="Loading users…" />
+        <LoadingState message={__('Loading users…')} />
       ) : users.error ? (
         <ErrorState title="Users unavailable" onRetry={() => users.refetch()} />
       ) : items.length === 0 ? (
@@ -146,6 +148,7 @@ export function PlatformUsersWorkspace() {
 }
 
 export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network' | 'site' } = {}) {
+  const __ = useAdminTranslations();
   const [offset, setOffset] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -236,7 +239,7 @@ export function NetworkUsersWorkspace({ scope = 'network' }: { scope?: 'network'
     >
       {notice && <AdminNotice notice={notice} onDismiss={() => setNotice(null)} />}
       {users.isLoading ? (
-        <LoadingState message="Loading users…" />
+        <LoadingState message={__('Loading users…')} />
       ) : users.error ? (
         <ErrorState title="Users unavailable" onRetry={() => users.refetch()} />
       ) : items.length === 0 ? (
@@ -286,6 +289,8 @@ function UserTable({
   selectedIds: string[];
   onSelectedIdsChange: (ids: string[]) => void;
 }) {
+  const __ = useAdminTranslations();
+  const locale = useAdminLocale();
   const columns: Array<AdminListColumn<UserRow>> = [
     {
       key: 'name',
@@ -304,44 +309,44 @@ function UserTable({
             </Link>
           </AdminListPrimaryAction>
           <AdminListRowActions>
-            <Link href={`${editBase}/${encodeURIComponent(row.id)}`}>Edit</Link>
+            <Link href={`${editBase}/${encodeURIComponent(row.id)}`}>{__('Edit')}</Link>
           </AdminListRowActions>
         </>
       ),
     },
     {
       key: 'email',
-      header: 'Email',
+      header: __('Email'),
       className: 'hidden truncate px-2 py-1.5 align-middle md:table-cell',
       headerClassName: 'hidden w-[27%] px-2 py-1.5 md:table-cell',
       render: (row) => <a className="text-[var(--teal-700)] hover:underline" href={`mailto:${row.email}`}>{row.email}</a>,
     },
     {
       key: 'role',
-      header: 'Role',
+      header: __('Role'),
       className: 'px-2 py-1.5 align-middle capitalize',
       headerClassName: 'w-[24%] px-2 py-1.5 md:w-[17%]',
-      render: (row) => row.role,
+      render: (row) => __(row.role),
     },
     {
       key: 'countOrStatus',
-      header: kind === 'platform' ? 'Networks' : 'Status',
+      header: __(kind === 'platform' ? 'Networks' : 'Status'),
       className: 'hidden px-2 py-1.5 text-center align-middle sm:table-cell',
       headerClassName: 'hidden w-[12%] px-2 py-1.5 text-center sm:table-cell',
       render: (row) => kind === 'platform' ? row.count : <StatusBadge value={row.status} />,
     },
     {
       key: 'statusOrJoined',
-      header: kind === 'platform' ? 'Status' : 'Joined',
+      header: __(kind === 'platform' ? 'Status' : 'Joined'),
       className: 'hidden px-2 py-1.5 align-middle lg:table-cell',
       headerClassName: 'hidden w-[16%] px-2 py-1.5 lg:table-cell',
-      render: (row) => kind === 'platform' ? <StatusBadge value={row.status} /> : formatMediumDate(row.date),
+      render: (row) => kind === 'platform' ? <StatusBadge value={row.status} /> : formatMediumDate(row.date, __('Unavailable'), locale),
     },
   ];
   return (
     <AdminListTable
       listId={`${kind}-users`}
-      caption={kind === 'platform' ? 'Platform users' : 'Users in the current Network'}
+      caption={__(kind === 'platform' ? 'Platform users' : 'Users in the current Network')}
       items={rows}
       getRowKey={(row) => row.id}
       columns={columns}
@@ -368,21 +373,22 @@ function UserBulkActions({
   onActionChange: (value: string) => void;
   onApply: () => void;
 }) {
+  const __ = useAdminTranslations();
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <label className="sr-only" htmlFor={id}>Bulk action</label>
+      <label className="sr-only" htmlFor={id}>{__('Bulk action')}</label>
       <select
         id={id}
         className="h-11 min-w-0 border border-[var(--border-strong)] bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-44"
         value={action}
         onChange={(event) => onActionChange(event.target.value)}
       >
-        <option value="">Bulk actions</option>
-        <option value="export">Export selected</option>
+        <option value="">{__('Bulk actions')}</option>
+        <option value="export">{__('Export selected')}</option>
         {roles.length > 0 && (
-          <optgroup label="Assign role">
+          <optgroup label={__('Assign role')}>
             {roles.map((role) => (
-              <option key={role.key} value={`role:${role.key}`}>{role.name}</option>
+              <option key={role.key} value={`role:${role.key}`}>{__(role.name)}</option>
             ))}
           </optgroup>
         )}
@@ -394,11 +400,11 @@ function UserBulkActions({
         variant="outline"
         onClick={onApply}
       >
-        Apply
+        {__('Apply')}
       </Button>
       {selectedCount > 0 && (
         <span className="hidden whitespace-nowrap text-xs text-[var(--text-secondary)] lg:inline">
-          {selectedCount} selected
+          {__('{count} selected', { count: selectedCount })}
         </span>
       )}
     </div>
@@ -406,6 +412,7 @@ function UserBulkActions({
 }
 
 function StatusBadge({ value }: { value: string }) {
+  const __ = useAdminTranslations();
   const active = value === 'active';
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${
@@ -415,7 +422,7 @@ function StatusBadge({ value }: { value: string }) {
           ? 'border-red-300 bg-red-50 text-red-800'
           : 'border-slate-300 bg-slate-50 text-slate-700'
     }`}>
-      {capitalize(value)}
+      {__(capitalize(value))}
     </span>
   );
 }
@@ -425,24 +432,26 @@ function LoadingState({ message }: { message: string }) {
 }
 
 function EmptyUsers({ search, onClear }: { search: string; onClear: () => void }) {
+  const __ = useAdminTranslations();
   return (
     <AdminListEmpty
-      title="No users found"
-      description={search ? 'No users match this search.' : 'Users will appear here when accounts are available.'}
-      action={search ? { label: 'Clear search', onClick: onClear } : undefined}
+      title={__('No users found')}
+      description={__(search ? 'No users match this search.' : 'Users will appear here when accounts are available.')}
+      action={search ? { label: __('Clear search'), onClick: onClear } : undefined}
     />
   );
 }
 
 function AdminNotice({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
+  const __ = useAdminTranslations();
   const error = notice.tone === 'error';
   return (
     <div
       className={`mb-2 flex items-center justify-between gap-3 border border-[var(--border-strong)] border-l-4 bg-white px-3 py-2 text-sm shadow-sm ${error ? 'border-l-red-600 text-red-900' : 'border-l-emerald-600'}`}
       role={error ? 'alert' : 'status'}
     >
-      <p>{notice.message}</p>
-      <button type="button" className="min-h-11 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:min-h-9" onClick={onDismiss}>Dismiss</button>
+      <p>{__(notice.message)}</p>
+      <button type="button" className="min-h-11 px-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:min-h-9" onClick={onDismiss}>{__('Dismiss')}</button>
     </div>
   );
 }

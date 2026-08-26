@@ -157,7 +157,9 @@ export function coreRoleCapabilityContribution(): RoleCapabilityContribution {
       capability('core.sites', 'core.system', 'Sites', 'Manage Sites in the current Network.', ['network'], actions('view', 'create', 'edit', 'delete')),
       capability('core.networks', 'core.system', 'Networks', 'Manage Networks across the Platform.', ['platform'], actions('view', 'create', 'edit', 'delete')),
       capability('core.network-subscriptions', 'core.system', 'Network subscriptions', 'Manage organization plans and Network subscription lifecycle.', ['platform', 'network'], actions('view', 'manage')),
-      capability('core.packages', 'core.system', 'Packages', 'Manage modules, themes, and languages for the current scope.', everyScope, actions('view', 'manage')),
+      capability('core.plugins', 'core.system', 'Plugins', 'Manage Plugins for the current scope.', everyScope, actions('view', 'manage')),
+      capability('core.themes', 'core.system', 'Themes', 'Manage Themes for the current scope.', everyScope, actions('view', 'manage')),
+      capability('core.languages', 'core.system', 'Languages', 'Manage Languages for the current scope.', everyScope, actions('view', 'manage')),
       capability('core.database', 'core.system', 'Database', 'Inspect Platform database diagnostics.', ['platform'], actions('view')),
     ],
   };

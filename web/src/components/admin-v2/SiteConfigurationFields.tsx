@@ -2,12 +2,12 @@
 
 import { type SiteConfigurationInput } from '@alumnicommons/api-client';
 import { AdminFormControl } from '@alumnicommons/ui';
-import { ImageIcon } from 'lucide-react';
-import Image from 'next/image';
 import { text } from '@/lib/text';
 import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { SiteIconControl } from './SiteIconControl';
 import { SiteURLAliasesEditor } from './SiteURLAliasesEditor';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
+import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 
 export const initialSiteConfiguration: SiteConfigurationInput = {
   name: '',
@@ -38,6 +38,8 @@ export function SiteConfigurationFields({
   disabled = false,
   showCanonicalURL = true,
   iconURL,
+  iconEditable = false,
+  iconSettingsURL,
   rootSite = false,
   status,
   value,
@@ -48,50 +50,68 @@ export function SiteConfigurationFields({
   disabled?: boolean;
   showCanonicalURL?: boolean;
   iconURL?: string | null;
+  iconEditable?: boolean;
+  iconSettingsURL?: string;
   rootSite?: boolean;
   status?: string;
   value: SiteConfigurationInput;
   onChange: (value: SiteConfigurationInput) => void;
   onStatusChange?: (status: string) => void;
 }) {
+  const __ = useAdminTranslations();
   const languages = usePrimaryLanguageOptions(value.locale);
 
   return (
     <>
+      <div className="col-span-12 grid grid-cols-12 gap-3">
+        {iconURL !== undefined && (
+          <div className="col-span-12 sm:col-span-2">
+            <SiteIconControl
+              disabled={disabled}
+              iconAssetID={value.icon_asset_id}
+              iconURL={iconURL}
+              settingsURL={iconSettingsURL}
+              onChange={iconEditable ? (icon_asset_id) => onChange({ ...value, icon_asset_id }) : undefined}
+            />
+          </div>
+        )}
+        <div className={`${iconURL !== undefined ? 'col-span-12 sm:col-span-10' : 'col-span-12'} grid grid-cols-12 gap-3`}>
+          <AdminFormControl
+            disabled={disabled}
+            field={localizeAdminField(siteConfigurationFields.name, __)}
+            value={value.name}
+            onChange={(name) => onChange({ ...value, name: text(name) })}
+          />
+          <AdminFormControl
+            disabled={disabled}
+            field={localizeAdminField(siteConfigurationFields.tagline, __)}
+            value={value.tagline}
+            onChange={(tagline) => onChange({ ...value, tagline: text(tagline) })}
+          />
+        </div>
+      </div>
       <AdminFormControl
         disabled={disabled}
-        field={siteConfigurationFields.name}
-        value={value.name}
-        onChange={(name) => onChange({ ...value, name: text(name) })}
-      />
-      <AdminFormControl
-        disabled={disabled}
-        field={siteConfigurationFields.tagline}
-        value={value.tagline}
-        onChange={(tagline) => onChange({ ...value, tagline: text(tagline) })}
-      />
-      <AdminFormControl
-        disabled={disabled}
-        field={siteConfigurationFields.administration_email}
+        field={localizeAdminField(siteConfigurationFields.administration_email, __)}
         value={value.administration_email}
         onChange={(administration_email) => onChange({ ...value, administration_email: text(administration_email) })}
       />
       <AdminFormControl
         disabled={disabled}
-        field={siteConfigurationFields.phone}
+        field={localizeAdminField(siteConfigurationFields.phone, __)}
         value={value.phone}
         onChange={(phone) => onChange({ ...value, phone: text(phone) })}
       />
       <AdminFormControl
         disabled={disabled || languages.loading}
-        field={siteConfigurationFields.locale}
-        options={languages.options}
+        field={localizeAdminField(siteConfigurationFields.locale, __)}
+        options={languages.options.map((option) => ({ ...option, label: __(option.label) }))}
         value={value.locale}
         onChange={(locale) => onChange({ ...value, locale: text(locale) })}
       />
       <AdminFormControl
         disabled={disabled}
-        field={siteConfigurationFields.timezone}
+        field={localizeAdminField(siteConfigurationFields.timezone, __)}
         options={timeZoneOptions(value.timezone)}
         value={value.timezone}
         onChange={(timezone) => onChange({ ...value, timezone: text(timezone) })}
@@ -99,7 +119,7 @@ export function SiteConfigurationFields({
       {showCanonicalURL && (
         <AdminFormControl
           disabled={disabled}
-          field={siteConfigurationFields.url}
+          field={localizeAdminField(siteConfigurationFields.url, __)}
           value={value.url}
           onChange={(url) => onChange({ ...value, url: text(url) })}
         />
@@ -112,35 +132,18 @@ export function SiteConfigurationFields({
       {status !== undefined && onStatusChange && (
         <AdminFormControl
           disabled={disabled}
-          field={rootSite ? rootStatusField() : siteConfigurationFields.status}
-          options={rootSite ? publicStatusOptions : siteStatusOptions}
+          field={localizeAdminField(rootSite ? rootStatusField() : siteConfigurationFields.status, __)}
+          options={(rootSite ? publicStatusOptions : siteStatusOptions).map((option) => ({ ...option, label: __(option.label) }))}
           value={status}
           onChange={(nextStatus) => onStatusChange(text(nextStatus))}
         />
       )}
       <AdminFormControl
         disabled={disabled}
-        field={siteConfigurationFields.date_format}
+        field={localizeAdminField(siteConfigurationFields.date_format, __)}
         value={value.date_format}
         onChange={(date_format) => onChange({ ...value, date_format: text(date_format) })}
       />
-      <div className="col-span-12 grid gap-1.5 text-sm text-slate-700">
-        <span className="font-semibold">Site Icon</span>
-        <div className="flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
-          <span className="grid size-12 shrink-0 place-items-center overflow-hidden border border-[var(--border-strong)] bg-white">
-            {iconURL ? (
-              <Image unoptimized alt="Current Site Icon" className="size-full object-cover" height={48} src={iconURL} width={48} />
-            ) : (
-              <ImageIcon aria-hidden="true" className="text-slate-400" size={20} />
-            )}
-          </span>
-          <p className="text-xs font-normal leading-5 text-[var(--text-secondary)]">
-            {iconURL
-              ? 'The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library.'
-              : 'Choose the Site Icon from this Site’s Settings after creation. It becomes the Site favicon, and a Network’s icon is derived from its root Site Icon.'}
-          </p>
-        </div>
-      </div>
     </>
   );
 }

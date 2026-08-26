@@ -47,7 +47,7 @@ type PostRow = {
 };
 type PostListRow = PostRow & { total: string; item_present: boolean };
 type TermRow = {
-  id: string; network_id: string; parent_term_id: string | null; taxonomy: string; name: string; slug: string;
+  id: string; network_id: string; parent_term_id: string | null; taxonomy: string; locale: string; name: string; slug: string;
   description: string; sort_order: number; status: string; post_count: string; created_at: Date; updated_at: Date;
 };
 
@@ -101,6 +101,7 @@ const TERM_COLUMNS = `
   term.network_id::TEXT AS network_id,
   term.parent_term_id::TEXT AS parent_term_id,
   term.taxonomy,
+  term.locale,
   term.name,
   term.slug,
   COALESCE(term.description, '') AS description,
@@ -342,8 +343,8 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       }
       const postId = inserted.rows[0]?.id;
       if (!postId) throw new Error('Post insert did not return an id.');
-      await replacePostTaxonomy(client, tenant, postId, 'category', [], input.category_term_ids);
-      await replacePostTaxonomy(client, tenant, postId, 'tag', [], input.tag_term_ids);
+      await replacePostTaxonomy(client, tenant, postId, input.locale, 'category', [], input.category_term_ids);
+      await replacePostTaxonomy(client, tenant, postId, input.locale, 'tag', [], input.tag_term_ids);
       await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
       return readPost(client, tenant, postId);
     });
@@ -413,8 +414,8 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
-      await replacePostTaxonomy(client, tenant, current.id, 'category', input.expected_category_term_ids, input.category_term_ids);
-      await replacePostTaxonomy(client, tenant, current.id, 'tag', input.expected_tag_term_ids, input.tag_term_ids);
+      await replacePostTaxonomy(client, tenant, current.id, input.locale, 'category', input.expected_category_term_ids, input.category_term_ids);
+      await replacePostTaxonomy(client, tenant, current.id, input.locale, 'tag', input.expected_tag_term_ids, input.tag_term_ids);
       await replaceDistribution(client, tenant, current.id, input.distribution_site_ids);
       return readPost(client, tenant, current.id);
     });
@@ -471,7 +472,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       if (!owner) throw new AdminContentNotFoundError();
       const current = await assignedTermIDs(client, tenant.network_id, postId, input.taxonomy);
       if (!sameIDs(current, input.expected_term_ids)) throw new AdminContentConflictError();
-      await replacePostTaxonomy(client, tenant, postId, input.taxonomy, input.expected_term_ids, input.term_ids);
+      await replacePostTaxonomy(client, tenant, postId, owner.locale, input.taxonomy, input.expected_term_ids, input.term_ids);
       return { taxonomy: input.taxonomy, term_ids: input.term_ids };
     });
   }
@@ -485,9 +486,9 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
   async list(tenant: TenantContext, input: AdminTermListInput): Promise<AdminTermPage> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
       const search = `%${escapeLike(input.search ?? '')}%`;
-      const args = [tenant.network_id, input.taxonomy, input.status ?? '', input.search ?? '', search];
-      const where = `term.taxonomy=$2 AND ($3='' OR term.status=$3)
-        AND ($4='' OR term.name ILIKE $5 ESCAPE E'\\\\' OR term.slug ILIKE $5 ESCAPE E'\\\\')`;
+      const args = [tenant.network_id, input.taxonomy, input.locale, input.status ?? '', input.search ?? '', search];
+      const where = `term.taxonomy=$2 AND term.locale=$3 AND ($4='' OR term.status=$4)
+        AND ($5='' OR term.name ILIKE $6 ESCAPE E'\\\\' OR term.slug ILIKE $6 ESCAPE E'\\\\')`;
       const count = await client.query<{ total: string }>(`
         SELECT COUNT(*)::TEXT AS total
         FROM effective_network_terms($1::BIGINT) AS effective
@@ -499,7 +500,7 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
         FROM effective_network_terms($1::BIGINT) AS effective
         JOIN term ON term.id=effective.term_id
         WHERE ${where}
-        ORDER BY term.sort_order,term.name,term.id LIMIT $6 OFFSET $7
+        ORDER BY term.sort_order,term.name,term.id LIMIT $7 OFFSET $8
       `, [...args, input.limit, input.offset]);
       return { items: rows.rows.map((row) => termFromRow(row, tenant)), page: { limit: input.limit, offset: input.offset, total: parseDatabaseCount(count.rows[0]?.total) } };
     });
@@ -522,15 +523,15 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
       const parentTermId = input.parent_term_id === null
         ? null
-        : (await materializeTermIDs(client, tenant.network_id, input.taxonomy, [input.parent_term_id], []))[0] ?? null;
-      await validateParent(client, tenant.network_id, input.taxonomy, '', parentTermId);
+        : (await materializeTermIDs(client, tenant.network_id, input.taxonomy, input.locale, [input.parent_term_id], []))[0] ?? null;
+      await validateParent(client, tenant.network_id, input.taxonomy, input.locale, '', parentTermId);
       let result;
       try {
         result = await client.query<{ id: string }>(`
-          INSERT INTO term (network_id, parent_term_id, taxonomy, name, slug, description, sort_order)
-          VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, NULLIF($6, ''), $7)
+          INSERT INTO term (network_id, parent_term_id, taxonomy, locale, name, slug, description, sort_order)
+          VALUES ($1::BIGINT, $2::BIGINT, $3, $4, $5, $6, NULLIF($7, ''), $8)
           RETURNING id::TEXT AS id
-        `, [tenant.network_id, parentTermId, input.taxonomy, input.name, input.slug, input.description, input.sort_order]);
+        `, [tenant.network_id, parentTermId, input.taxonomy, input.locale, input.name, input.slug, input.description, input.sort_order]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
@@ -559,8 +560,8 @@ export class PostgresAdminTermRepository implements AdminTermRepository, AdminTe
       if (current.revision !== input.revision) throw new AdminContentConflictError();
       const parentTermId = input.parent_term_id === null
         ? null
-        : (await materializeTermIDs(client, tenant.network_id, current.taxonomy, [input.parent_term_id], []))[0] ?? null;
-      await validateParent(client, tenant.network_id, current.taxonomy, termId, parentTermId);
+        : (await materializeTermIDs(client, tenant.network_id, current.taxonomy, current.locale, [input.parent_term_id], []))[0] ?? null;
+      await validateParent(client, tenant.network_id, current.taxonomy, current.locale, termId, parentTermId);
       try {
         await client.query(`
           UPDATE term
@@ -658,7 +659,7 @@ async function withEffectiveTranslations<T extends Post>(
 function termFromRow(row: TermRow, tenant: TenantContext): AdminTerm {
   return {
     id: row.id, network_id: row.network_id, inherited: row.network_id !== tenant.network_id,
-    parent_term_id: row.parent_term_id, taxonomy: row.taxonomy as AdminTerm['taxonomy'],
+    parent_term_id: row.parent_term_id, taxonomy: row.taxonomy as AdminTerm['taxonomy'], locale: row.locale,
     name: row.name, slug: row.slug, description: row.description, sort_order: row.sort_order, status: row.status as AdminTerm['status'],
     post_count: parseDatabaseCount(row.post_count), created_at: row.created_at.toISOString(), updated_at: row.updated_at.toISOString(), revision: revision(row),
   };
@@ -765,8 +766,8 @@ async function createPostOverride(
   if (!postId) throw new Error('Post override insert did not return an id.');
 
   await cloneBlocks(client, source, tenant, postId);
-  await replacePostTaxonomy(client, tenant, postId, 'category', [], input.category_term_ids);
-  await replacePostTaxonomy(client, tenant, postId, 'tag', [], input.tag_term_ids);
+  await replacePostTaxonomy(client, tenant, postId, input.locale, 'category', [], input.category_term_ids);
+  await replacePostTaxonomy(client, tenant, postId, input.locale, 'tag', [], input.tag_term_ids);
   await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
   return readPost(client, tenant, postId);
 }
@@ -870,11 +871,12 @@ async function replacePostTaxonomy(
   client: PoolClient,
   tenant: TenantContext,
   postId: string,
+  locale: string,
   taxonomy: string,
   expectedTermIDs: readonly string[],
   termIDs: readonly string[],
 ): Promise<void> {
-  const localTermIDs = await materializeTermIDs(client, tenant.network_id, taxonomy, termIDs, expectedTermIDs);
+  const localTermIDs = await materializeTermIDs(client, tenant.network_id, taxonomy, locale, termIDs, expectedTermIDs);
   await client.query(`
     DELETE FROM term_relationship
     USING term
@@ -899,6 +901,7 @@ type MaterializedTermRow = {
   parent_term_id: string | null;
   origin_term_id: string;
   taxonomy: string;
+  locale: string;
   name: string;
   slug: string;
   description: string | null;
@@ -911,6 +914,7 @@ async function materializeTermIDs(
   client: PoolClient,
   networkId: string,
   taxonomy: string,
+  locale: string,
   termIDs: readonly string[],
   expectedTermIDs: readonly string[],
 ): Promise<string[]> {
@@ -921,18 +925,19 @@ async function materializeTermIDs(
   const source = await client.query<MaterializedTermRow>(`
     WITH RECURSIVE requested AS (
       SELECT term.id, term.network_id, term.parent_term_id, term.origin_term_id,
-             term.taxonomy, term.name, term.slug, term.description,
+             term.taxonomy, term.locale, term.name, term.slug, term.description,
              term.sort_order, term.status, TRUE AS requested
       FROM effective_network_terms($1::BIGINT) AS effective
       JOIN term ON term.id = effective.term_id
       WHERE term.id = ANY($3::BIGINT[])
         AND term.taxonomy = $2
+        AND term.locale = $5
         AND (term.status = 'active' OR term.id = ANY($4::BIGINT[]))
     ), lineage AS (
       SELECT requested.* FROM requested
       UNION
       SELECT parent.id, parent.network_id, parent.parent_term_id, parent.origin_term_id,
-             parent.taxonomy, parent.name, parent.slug, parent.description,
+             parent.taxonomy, parent.locale, parent.name, parent.slug, parent.description,
              parent.sort_order, parent.status, FALSE AS requested
       FROM lineage AS child
       JOIN term AS parent
@@ -942,11 +947,11 @@ async function materializeTermIDs(
     SELECT DISTINCT ON (lineage.id)
            lineage.id::TEXT, lineage.network_id::TEXT,
            lineage.parent_term_id::TEXT, lineage.origin_term_id::TEXT,
-           lineage.taxonomy, lineage.name, lineage.slug, lineage.description,
+           lineage.taxonomy, lineage.locale, lineage.name, lineage.slug, lineage.description,
            lineage.sort_order, lineage.status, lineage.requested
     FROM lineage
     ORDER BY lineage.id, lineage.requested DESC
-  `, [networkId, taxonomy, uniqueTermIDs, expectedTermIDs]);
+  `, [networkId, taxonomy, uniqueTermIDs, expectedTermIDs, locale]);
   const requestedRows = source.rows.filter(({ requested }) => requested);
   if (requestedRows.length !== uniqueTermIDs.length) throw new InvalidAdminContentInputError();
 
@@ -984,15 +989,15 @@ async function materializeTermIDs(
       try {
         inserted = await client.query<{ id: string }>(`
           INSERT INTO term (
-            network_id, parent_term_id, origin_term_id, taxonomy,
+            network_id, parent_term_id, origin_term_id, taxonomy, locale,
             name, slug, description, sort_order, status
           ) VALUES (
-            $1::BIGINT, $2::BIGINT, $3::BIGINT, $4,
-            $5, $6, $7, $8, $9
+            $1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5,
+            $6, $7, $8, $9, $10
           )
           RETURNING id::TEXT
         `, [
-          networkId, parentId, row.origin_term_id, row.taxonomy,
+          networkId, parentId, row.origin_term_id, row.taxonomy, row.locale,
           row.name, row.slug, row.description, row.sort_order, row.status,
         ]);
       } catch (error) {
@@ -1061,15 +1066,15 @@ async function lockPost(
   client: PoolClient,
   tenant: TenantContext,
   postId: string,
-): Promise<{ authorUserId: string; postType: string } | undefined> {
-  const result = await client.query<{ author_user_id: string | null; post_type: string }>(`
-    SELECT author_user_id::TEXT AS author_user_id, post_type
+): Promise<{ authorUserId: string; postType: string; locale: string } | undefined> {
+  const result = await client.query<{ author_user_id: string | null; post_type: string; locale: string }>(`
+    SELECT author_user_id::TEXT AS author_user_id, post_type, locale
     FROM post
     WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
     FOR UPDATE
   `, [tenant.network_id, tenant.site_id, postId]);
   const row = result.rows[0];
-  return row ? { authorUserId: row.author_user_id ?? '', postType: row.post_type } : undefined;
+  return row ? { authorUserId: row.author_user_id ?? '', postType: row.post_type, locale: row.locale } : undefined;
 }
 
 async function assignedTermIDs(
@@ -1183,15 +1188,18 @@ async function validateParent(
   client: PoolClient,
   networkId: string,
   taxonomy: string,
+  locale: string,
   termId: string,
   parentTermId: string | null,
 ): Promise<void> {
   if (parentTermId === null) return;
   if (termId !== '' && parentTermId === termId) throw new InvalidAdminContentInputError();
-  const parent = await client.query<{ taxonomy: string }>(`
-    SELECT taxonomy FROM term WHERE network_id = $1::BIGINT AND id = $2::BIGINT
+  const parent = await client.query<{ taxonomy: string; locale: string }>(`
+    SELECT taxonomy, locale FROM term WHERE network_id = $1::BIGINT AND id = $2::BIGINT
   `, [networkId, parentTermId]);
-  if (!parent.rows[0] || parent.rows[0].taxonomy !== taxonomy) throw new InvalidAdminContentInputError();
+  if (!parent.rows[0] || parent.rows[0].taxonomy !== taxonomy || parent.rows[0].locale !== locale) {
+    throw new InvalidAdminContentInputError();
+  }
   if (termId === '') return;
   const cycle = await client.query<{ exists: boolean }>(`
     WITH RECURSIVE descendants AS (

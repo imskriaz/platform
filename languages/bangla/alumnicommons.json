@@ -1,0 +1,14 @@
+{
+  "key": "bangla",
+  "name": "Bangla",
+  "summary": "Bangla translations.",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": ["platform", "network", "site"],
+  "dependencies": [],
+  "locale": "bn",
+  "textDomain": "alumnicommons",
+  "templateEntry": "languages/alumnicommons.pot",
+  "sourceEntry": "languages/alumnicommons-bn.po",
+  "translationEntry": "languages/alumnicommons-bn.mo"
+}

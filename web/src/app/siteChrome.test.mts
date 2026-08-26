@@ -7,11 +7,11 @@ const contentURL = new URL("./content/page.tsx", import.meta.url);
 const directoryURL = new URL("./directory/page.tsx", import.meta.url);
 const homeURL = new URL("./page.tsx", import.meta.url);
 const themeURL = new URL(
-  "../../../packages/theme-alumnicommons/src/theme.tsx",
+  "../../../themes/community/src/theme.tsx",
   import.meta.url,
 );
 const blockThemeURL = new URL(
-  "../../../packages/theme-alumnicommons/src/block-theme.tsx",
+  "../../../themes/community/src/block-theme.tsx",
   import.meta.url,
 );
 const extensionRegistryURL = new URL(
@@ -82,7 +82,7 @@ test("uses the shared Site chrome on content and directory pages", async () => {
   assert.match(directory, /<SitePageChrome>/u);
 });
 
-test("delegates ordinary Site structure to the compiled theme package", async () => {
+test("delegates ordinary Site structure to the compiled Theme", async () => {
   const [chrome, home, theme] = await Promise.all([
     readFile(chromeURL, "utf8"),
     readFile(homeURL, "utf8"),
@@ -96,7 +96,7 @@ test("delegates ordinary Site structure to the compiled theme package", async ()
     /<SiteFormThemeProvider adapter=\{theme\.formAdapter\}/u,
   );
   assert.match(home, /<theme\.Home/u);
-  assert.match(theme, /data-site-theme=\{alumniCommonsThemeManifest\.key\}/u);
+  assert.match(theme, /data-site-theme=\{communityThemeManifest\.key\}/u);
   assert.match(theme, /formAdapter: publicFormAdapter/u);
 });
 
@@ -105,7 +105,7 @@ test("keeps extension rendering safe during SSR and aligns block and theme keys"
     readFile(chromeURL, "utf8"),
     readFile(
       new URL(
-        "../../../packages/theme-alumnicommons/src/manifest.ts",
+        "../../../themes/community/src/manifest.ts",
         import.meta.url,
       ),
       "utf8",
@@ -115,8 +115,8 @@ test("keeps extension rendering safe during SSR and aligns block and theme keys"
   ]);
 
   assert.doesNotMatch(chrome, /window\.location\.pathname/u);
-  assert.match(manifest, /DEFAULT_THEME_KEY = 'alumnicommons'/u);
-  assert.match(blockTheme, /createBlockTheme\('alumnicommons'/u);
+  assert.match(manifest, /DEFAULT_THEME_KEY = 'community'/u);
+  assert.match(blockTheme, /createBlockTheme\('community'/u);
   assert.match(blockTheme, /isSafeThemeUrl/u);
-  assert.match(extensions, /forms\/\$\{encodeURIComponent\(slug\)\}/u);
+  assert.match(extensions, /forms\/\$\{encodeURIComponent\(formId\)\}/u);
 });

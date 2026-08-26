@@ -2,6 +2,8 @@
 
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { cn } from '@alumnicommons/ui';
+import { useAdminTranslations } from './adminLocalization';
 
 export function AdminScreenMeta({
   help,
@@ -10,8 +12,11 @@ export function AdminScreenMeta({
   help: React.ReactNode;
   options?: React.ReactNode;
 }) {
+  const __ = useAdminTranslations();
   const [panel, setPanel] = useState<'help' | 'options' | null>(null);
   const panelId = useId();
+  const localizedHelp = typeof help === 'string' ? __(help) : help;
+  const localizedOptions = typeof options === 'string' ? __(options) : options;
 
   useEffect(() => {
     if (!panel) return;
@@ -23,12 +28,18 @@ export function AdminScreenMeta({
   }, [panel]);
   return (
     <div
-      className={panel
-        ? 'relative -mx-4 -mt-4 mb-3 pb-11 sm:-mx-5 sm:-mt-5 sm:pb-7'
-        : 'relative -mt-4 mb-1 sm:mt-0 sm:h-0'}
+      className={cn(
+        'relative z-30',
+        panel
+          ? '-mx-4 -mt-4 mb-11 sm:-mx-5 sm:-mt-5 sm:mb-10'
+          : 'h-7 sm:h-0',
+      )}
     >
       <div
-        className={`right-0 z-20 flex justify-end ${panel ? 'absolute bottom-0' : 'relative sm:absolute sm:top-0 sm:-top-5'}`}
+        className={cn(
+          'absolute right-0 z-20 flex justify-end',
+          panel ? '-bottom-8' : '-top-4 sm:-top-5',
+        )}
       >
         {options && (
           <ScreenMetaButton
@@ -36,7 +47,7 @@ export function AdminScreenMeta({
             expanded={panel === 'options'}
             onClick={() => setPanel((current) => (current === 'options' ? null : 'options'))}
           >
-            Screen Options
+            {__('Screen Options')}
           </ScreenMetaButton>
         )}
         <ScreenMetaButton
@@ -44,16 +55,23 @@ export function AdminScreenMeta({
           expanded={panel === 'help'}
           onClick={() => setPanel((current) => (current === 'help' ? null : 'help'))}
         >
-          Help
+          {__('Help')}
         </ScreenMetaButton>
       </div>
       {panel && (
         <section
-          className="relative z-10 border-b border-[var(--border-strong)] bg-white px-4 py-4 text-sm leading-5 text-[var(--text-secondary)] shadow-sm sm:px-5"
+          className="border-b border-[var(--border-strong)] bg-white px-4 py-4 text-[13px] leading-5 text-[var(--text-secondary)] sm:px-5"
           id={panelId}
-          aria-label={panel === 'help' ? 'Help' : 'Screen options'}
+          aria-label={__(panel === 'help' ? 'Help' : 'Screen options')}
         >
-          <div className="max-w-4xl">{panel === 'help' ? help : options}</div>
+          {panel === 'help' ? (
+            <div className="admin-help-panel">
+              <div className="admin-help-tabs" role="tablist" aria-label={__('Help topics')}>
+                <button type="button" role="tab" aria-selected="true">{__('Overview')}</button>
+              </div>
+              <div className="admin-help-topic" role="tabpanel">{localizedHelp}</div>
+            </div>
+          ) : localizedOptions}
         </section>
       )}
     </div>
@@ -76,7 +94,7 @@ function ScreenMetaButton({
       type="button"
       aria-controls={controls}
       aria-expanded={expanded}
-      className="-ml-px flex min-h-11 items-center gap-1 border border-t-0 border-[var(--border-strong)] bg-white px-3 text-[13px] text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--teal-700)] focus-visible:relative focus-visible:z-10 sm:h-7 sm:min-h-7 sm:px-2.5 sm:text-xs"
+      className="-ml-px flex min-h-11 items-center gap-1 border border-t-0 border-[var(--border-strong)] bg-white px-3 text-[13px] text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--teal-700)] focus-visible:relative focus-visible:z-10 sm:h-8 sm:min-h-8 sm:px-3 sm:text-xs"
       onClick={onClick}
     >
       {children}

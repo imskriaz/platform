@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const workspaceURL = new URL('./NetworkSitesWorkspace.tsx', import.meta.url);
-const clientURL = new URL('../../../../packages/api-client/src/index.ts', import.meta.url);
+const clientURL = new URL('../../../../core/api-client/src/index.ts', import.meta.url);
 
 test('uses the shared compact administration list for current-Network Sites', async () => {
   const source = await readFile(workspaceURL, 'utf8');
@@ -19,7 +19,7 @@ test('uses the shared compact administration list for current-Network Sites', as
   assert.match(source, /<AdminListPagination/);
   assert.match(source, /Site Title/);
   assert.match(source, /site\.icon_url/);
-  assert.match(source, /— Root Site · protected/);
+  assert.match(source, /Root Site/);
 });
 
 test('uses secure cross-Site handoff targets and canonical Site icon resolution', async () => {
@@ -52,7 +52,7 @@ test('provides real full add, edit, delete, error, empty, and loading states', a
   assert.doesNotMatch(source, /value="active">Active/);
   assert.match(source, /header: 'Address'/);
   assert.doesNotMatch(source, />Domain<|>Path</);
-  assert.match(source, />\s*View\s*</);
+  assert.match(source, /__\('View'\)/);
   assert.doesNotMatch(source, /Make Primary/);
   assert.doesNotMatch(source, /useSetNetworkSitePrimary/);
   assert.match(source, /Add New/);

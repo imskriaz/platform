@@ -268,7 +268,7 @@ function NetworkUserEditorReady({ user, area, roles }: { user: NetworkAdminUser;
                   setNotice(successNotice('Network membership updated.'));
                 } catch (error) { setNotice(errorNotice(error)); }
               }}
-            >Update Membership</Button>
+            >Edit User</Button>
           </> : <Fact label="Scope" value="Current Site only" />}
         </div>
       ),
@@ -338,18 +338,54 @@ function SiteAccessTable({
   if (sites.length === 0) {
     return <p className="py-3 text-sm text-[var(--text-secondary)]">No Sites are available in this Network.</p>;
   }
+  const roleField = {
+    ...userEditorFields.role,
+    general: { ...userEditorFields.role.general, label_visibility: 'hidden' as const },
+  };
   const columns: Array<AdminListColumn<UserSiteAccess>> = [
-    { key: 'site', header: 'Site', primary: true, className: 'px-3 py-2 font-medium', render: (site) => site.site_name },
-    { key: 'address', header: 'Address', className: 'px-3 py-2', render: (site) => <a href={site.site_url} className="text-[var(--teal-700)] hover:underline">{site.site_url}</a> },
     {
-      key: 'role', header: 'Role', className: 'px-3 py-2',
-      render: (site) => <><AdminFormControl field={userEditorFields.role} options={roleOptions(roles, site.role ?? networkRole)} value={site.role ?? networkRole} disabled={!editable || busy} onChange={(value) => void onRole(site.site_id, text(value))} />{site.role === null && <span className="text-xs text-[var(--text-secondary)]">Inherited from Network</span>}</>,
+      key: 'site',
+      header: 'Site',
+      primary: true,
+      headerClassName: 'w-1/2 px-2 py-1.5',
+      className: 'px-2 py-1.5',
+      render: (site) => (
+        <div className="min-w-0">
+          <span className="block font-semibold text-[var(--text-primary)]">{site.site_name}</span>
+          <a
+            href={site.site_url}
+            className="mt-0.5 block break-all text-xs leading-4 text-[var(--teal-700)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--teal-600)]"
+          >
+            {site.site_url}
+          </a>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      headerClassName: 'w-1/2 px-2 py-1.5',
+      className: 'px-2 py-1.5',
+      render: (site) => (
+        <div className="grid min-w-0 gap-1 sm:grid-cols-[minmax(10rem,22rem)_auto] sm:items-center sm:gap-2">
+          <AdminFormControl
+            field={roleField}
+            options={roleOptions(roles, site.role ?? networkRole)}
+            value={site.role ?? networkRole}
+            disabled={!editable || busy}
+            onChange={(value) => void onRole(site.site_id, text(value))}
+          />
+          {site.role === null && (
+            <span className="w-fit whitespace-nowrap border border-[var(--border)] bg-[#f6f7f7] px-1.5 py-0.5 text-[11px] font-medium leading-4 text-[var(--text-secondary)]">
+              From Network
+            </span>
+          )}
+        </div>
+      ),
     },
   ];
   return (
-    <div className="mt-3">
-      <AdminListTable variant="grid" listId="user-site-role-assignments" caption="Site role assignments" items={sites} getRowKey={(site) => site.site_id} columns={columns} className="min-w-[520px]" />
-    </div>
+    <AdminListTable variant="grid" listId="user-site-role-assignments" caption="Site role assignments" items={sites} getRowKey={(site) => site.site_id} columns={columns} className="table-fixed" />
   );
 }
 
