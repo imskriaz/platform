@@ -2,7 +2,7 @@ import type { PostTypeDefinition } from '@alumnicommons/api-client';
 import type { ManagedChannelConnectionRegistrationScope } from '@alumnicommons/notification-contracts';
 import { compileBlocks, registerCoreBlocks, type BlockCatalog, type BlockRegistrar } from '../blocks/index.ts';
 import type { PluginNotificationDriverRegistration, RegisterNotificationDrivers } from '../channels/service.ts';
-import type { RegisterCoreHooks } from '../extensions/core-hooks.ts';
+import type { CoreHookRegistration, RegisterCoreHooks } from '../extensions/core-hooks.ts';
 import { compilePostTypes, type PostTypeRegistrar } from '../post-type/index.ts';
 import type { PostTypeCatalog } from '../posts/types.ts';
 import type { RoleCapabilityContribution } from '../roles/types.ts';
@@ -57,8 +57,11 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
   roleContributions(): readonly RoleCapabilityContribution[] {
     return Object.freeze(this.#registrations.flatMap(({ roleContribution }) => roleContribution ? [roleContribution] : []));
   }
-  coreHookRegistrations(): readonly RegisterCoreHooks[] {
-    return Object.freeze(this.#registrations.flatMap(({ registerCoreHooks }) => registerCoreHooks ? [registerCoreHooks] : []));
+  coreHookRegistrations(): readonly CoreHookRegistration[] {
+    return Object.freeze(this.#registrations.flatMap(({ manifest, registerCoreHooks }) => registerCoreHooks ? [{
+      owner: manifest.key,
+      register: registerCoreHooks,
+    }] : []));
   }
   notificationDriverRegistrations(): readonly PluginNotificationDriverRegistration[] {
     return Object.freeze(this.#registrations.flatMap((registration) => registration.registerNotificationDrivers ? [{

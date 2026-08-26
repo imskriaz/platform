@@ -14,6 +14,7 @@ export {
   createCoreHooks,
   type CoreActionDefinitions,
   type CoreFilterDefinitions,
+  type CoreHookRegistration,
   type CoreHooks,
   type RegisterCoreHooks,
 } from './core-hooks.ts';

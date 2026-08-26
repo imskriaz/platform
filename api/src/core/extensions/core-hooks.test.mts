@@ -63,3 +63,25 @@ test('exposes the same frozen Core scope through WordPress-shaped function names
   );
   assert.deepEqual(page.items, []);
 });
+
+test('keeps compiled Plugin hook registrations isolated by owner', async () => {
+  let calls = 0;
+  const callback = () => { calls += 1; };
+  const hooks = createCoreHooks([
+    { owner: 'first-plugin', register: (scope) => {
+      scope.addAction('core.posts.created', callback);
+    } },
+    { owner: 'second-plugin', register: (scope) => {
+      scope.remove_all_actions('core.posts.created');
+    } },
+  ]);
+
+  await hooks.doAction('core.posts.created', tenant, {} as never, {} as never);
+  assert.equal(calls, 1);
+});
+
+test('rejects invalid compiled Plugin hook owners', () => {
+  assert.throws(() => createCoreHooks([
+    { owner: 'not valid', register: () => {} },
+  ]), /owner must be a valid Plugin key/u);
+});
