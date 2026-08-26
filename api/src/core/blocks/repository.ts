@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Block, BlockTree, ReplaceBlocks } from '@alumnicommons/api-client';
+import type { Block, BlockTree, ReplaceBlocks } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import type { AdminTransactionRunner } from '../admin-content/types.ts';

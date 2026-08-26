@@ -3,7 +3,7 @@ import type {
   AdminRolePage,
   CreateAdminRoleInput,
   UpdateAdminRoleInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

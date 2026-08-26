@@ -8,8 +8,8 @@ import {
   usePlatformProfileFields,
   useUpdateNetworkProfileFields,
   useUpdatePlatformProfileFields,
-} from '@alumnicommons/api-client';
-import type { FieldSchemaDefinition } from '@alumnicommons/field';
+} from '@platform/api-client';
+import type { FieldSchemaDefinition } from '@platform/field';
 import {
   Button,
   Dialog,
@@ -24,7 +24,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
 import { flattenFields, flattenGroups } from '@/components/fields/fieldBuilderModel';

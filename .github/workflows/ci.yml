@@ -13,26 +13,26 @@ jobs:
       postgres:
         image: postgis/postgis:18-3.6
         env:
-          POSTGRES_USER: alumnicommons_bootstrap
+          POSTGRES_USER: platform_bootstrap
           POSTGRES_PASSWORD: ci-bootstrap-password
-          POSTGRES_DB: alumnicommons_platform
+          POSTGRES_DB: platform_platform
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U alumnicommons_bootstrap -d alumnicommons_platform"
+          --health-cmd "pg_isready -U platform_bootstrap -d platform_platform"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      MIGRATION_DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
-      DATABASE_URL: postgres://alumnicommons_bootstrap:ci-bootstrap-password@localhost:5432/alumnicommons_platform?sslmode=disable
-      PLATFORM_URL: https://new.alumnicommons.com
-      MARKETPLACE_URL: https://market.alumnicommons.com
+      MIGRATION_DATABASE_URL: postgres://platform_bootstrap:ci-bootstrap-password@localhost:5432/platform_platform?sslmode=disable
+      DATABASE_URL: postgres://platform_bootstrap:ci-bootstrap-password@localhost:5432/platform_platform?sslmode=disable
+      PLATFORM_URL: https://new.platform.com
+      MARKETPLACE_URL: https://market.platform.com
       MARKETPLACE_HOST: 127.0.0.1
       MARKETPLACE_PORT: 3010
       AUTH_OTP_PEPPER: ci-only-auth-token-pepper-with-at-least-32-characters
-      ASSET_STORAGE_ROOT: /tmp/alumnicommons-assets
-      MARKETPLACE_STORAGE_ROOT: /tmp/alumnicommons-marketplace
-      DEVELOPMENT_RESET_DATABASE: alumnicommons_platform
+      ASSET_STORAGE_ROOT: /tmp/platform-assets
+      MARKETPLACE_STORAGE_ROOT: /tmp/platform-marketplace
+      DEVELOPMENT_RESET_DATABASE: platform_platform
       DB_BIND_ADDRESS: 127.0.0.1
       DB_PORT: 5432
     steps:
@@ -52,29 +52,29 @@ jobs:
 
       - name: Migration and seed smoke
         run: |
-          pnpm --filter @alumnicommons/api db:reset
-          pnpm --filter @alumnicommons/marketplace db:migrate
-          pnpm --filter @alumnicommons/api smoke:migrations
+          pnpm --filter @platform/api db:reset
+          pnpm --filter @platform/marketplace db:migrate
+          pnpm --filter @platform/api smoke:migrations
 
       - name: Complete OpenAPI parity
-        run: pnpm --filter @alumnicommons/api check:parity
+        run: pnpm --filter @platform/api check:parity
 
       - name: Critical query plans
-        run: pnpm --filter @alumnicommons/api check:query-plans
+        run: pnpm --filter @platform/api check:query-plans
 
       - name: Tests
         run: |
-          pnpm --filter @alumnicommons/api test
+          pnpm --filter @platform/api test
           npm test
 
       - name: Design-token drift check
         run: |
-          pnpm --filter @alumnicommons/design-tokens generate
+          pnpm --filter @platform/design-tokens generate
           git diff --exit-code -- themes/community/tokens.css themes/community/tokens.ts
 
       - name: OpenAPI TypeScript drift check
         run: |
-          pnpm --filter @alumnicommons/api-client generate:openapi
+          pnpm --filter @platform/api-client generate:openapi
           git diff --exit-code -- core/api-client/src/generated
 
       - name: Lint, type-check, build
@@ -87,14 +87,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node tools/platform.mjs start > /tmp/alumnicommons-platform.log 2>&1 &
+          node tools/platform.mjs start > /tmp/platform-platform.log 2>&1 &
           launcher_pid=$!
           cleanup() {
             node tools/platform.mjs stop || true
             kill "$launcher_pid" 2>/dev/null || true
           }
           trap cleanup EXIT
-          pnpm --filter @alumnicommons/api smoke:runtime
+          pnpm --filter @platform/api smoke:runtime
 
   codeql:
     name: CodeQL

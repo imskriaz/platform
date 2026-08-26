@@ -1,7 +1,7 @@
 import type {
   ManagedChannelConnectionRegistrationScope,
   NotificationDriverRegistrationScope,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { WhatsAppBaileysConnectionProvider } from './connection-provider.ts';
 import { registerWhatsAppBaileysNotificationDrivers } from './register.ts';
 import { whatsappBaileysRuntime } from './runtime.ts';

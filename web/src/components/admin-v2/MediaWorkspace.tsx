@@ -10,7 +10,7 @@ import {
   useUpdateAdminAsset,
   useUpdateAdminAssetState,
   useUploadAdminAsset,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -22,7 +22,7 @@ import {
   DialogTitle,
   ErrorState,
   Input,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { File, Image as ImageIcon, Upload, Video } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';

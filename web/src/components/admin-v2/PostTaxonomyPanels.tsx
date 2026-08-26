@@ -1,7 +1,7 @@
 'use client';
 
-import { ApiError, type AdminTerm, useAdminTerms, useCreateAdminTerm } from '@alumnicommons/api-client';
-import { Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from '@alumnicommons/ui';
+import { ApiError, type AdminTerm, useAdminTerms, useCreateAdminTerm } from '@platform/api-client';
+import { Button, Input, Tabs, TabsContent, TabsList, TabsTrigger } from '@platform/ui';
 import { useMemo, useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { contentSlug } from './contentModel';

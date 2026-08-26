@@ -17,7 +17,7 @@ import {
   type FieldSubmissionAnswer,
   type FieldValueMap,
   type FieldAudienceContext,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import type { CoreFieldContext, CoreHooks } from '../extensions/core-hooks.ts';
 
 /** Universal Core field runtime used by every schema-driven screen. */

@@ -85,7 +85,7 @@ test('Next development uses Turbopack with the constrained development ceiling',
 });
 
 test('development startup discards disposable Turbopack cache state', () => {
-  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-web-'));
+  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-web-'));
   const cacheRoot = path.join(webRoot, '.next-node-dev', 'dev', 'cache');
   const turbopackCache = path.join(cacheRoot, 'turbopack');
   try {
@@ -144,7 +144,7 @@ test('production builds use a source-addressed directory outside the mutable Nex
 });
 
 test('production build integrity rejects manifests that reference missing chunks', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'platform-build-'));
   try {
     mkdirSync(path.join(directory, 'server'), { recursive: true });
     writeFileSync(path.join(directory, 'BUILD_ID'), 'test-build');
@@ -166,7 +166,7 @@ test('production build integrity rejects manifests that reference missing chunks
 });
 
 test('production build integrity rejects an empty or malformed build', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'platform-build-'));
   try {
     mkdirSync(path.join(directory, 'server'), { recursive: true });
     writeFileSync(path.join(directory, 'BUILD_ID'), 'partial');
@@ -179,7 +179,7 @@ test('production build integrity rejects an empty or malformed build', () => {
 });
 
 test('production build cleanup retains the active and newest fallback builds', () => {
-  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-builds-'));
+  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-builds-'));
   const names = [
     '.next-production-aaaaaaaaaaaaaaaa',
     '.next-production-bbbbbbbbbbbbbbbb',
@@ -201,7 +201,7 @@ test('production build cleanup retains the active and newest fallback builds', (
 });
 
 test('production builds reuse and retain one compiler cache across immutable output directories', () => {
-  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-cache-'));
+  const webRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-build-cache-'));
   const previousBuild = path.join(webRoot, '.next-production-aaaaaaaaaaaaaaaa');
   const firstStaging = path.join(webRoot, '.next-production-first-building');
   const secondStaging = path.join(webRoot, '.next-production-second-building');
@@ -362,17 +362,17 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
   const environment = {
     DATABASE_URL: 'postgres://runtime@localhost/platform',
     MIGRATION_DATABASE_URL: 'postgres://migrator@localhost/platform',
-    PLATFORM_URL: 'http://alumnicommons.localhost:3000',
-    MARKETPLACE_URL: 'https://market.alumnicommons.com',
+    PLATFORM_URL: 'http://platform.localhost:3000',
+    MARKETPLACE_URL: 'https://market.platform.com',
     MARKETPLACE_PORT: '3010',
     ASSET_STORAGE_ROOT: 'D:/data/assets',
     MARKETPLACE_STORAGE_ROOT: 'D:/data/marketplace',
   };
   assert.doesNotThrow(() => validateRuntimeEnvironment(environment));
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: '' }), /DATABASE_URL/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'alumnicommons.localhost:3000' }), /PLATFORM_URL/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'http://alumnicommons.localhost:3000/admin' }), /PLATFORM_URL/u);
-  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_URL: 'https://market.alumnicommons.com:3010' }), /without a public port/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'platform.localhost:3000' }), /PLATFORM_URL/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, PLATFORM_URL: 'http://platform.localhost:3000/admin' }), /PLATFORM_URL/u);
+  assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_URL: 'https://market.platform.com:3010' }), /without a public port/u);
   assert.deepEqual(databaseEndpoint(environment.DATABASE_URL), { host: 'localhost', port: 5432 });
   assert.deepEqual(databaseEndpoint('postgres://runtime@[::1]:5433/platform'), { host: '::1', port: 5433 });
   assert.throws(() => validateRuntimeEnvironment({ ...environment, DATABASE_URL: 'mysql://runtime:secret@localhost/platform' }), /PostgreSQL/u);
@@ -381,7 +381,7 @@ test('runtime startup requires one canonical Platform URL and durable authoritie
   assert.throws(() => validateRuntimeEnvironment({ ...environment, MARKETPLACE_STORAGE_ROOT: environment.ASSET_STORAGE_ROOT }), /separate directories/u);
 });
 
-test('Node readiness requires the AlumniCommons API health contract', async () => {
+test('Node readiness requires the Platform API health contract', async () => {
   let response = { status: 200, body: { status: 'ok', service: 'platform-api' } };
   const server = createServer((_request, result) => {
     result.writeHead(response.status, { 'Content-Type': 'application/json' });
@@ -409,7 +409,7 @@ test('Node readiness requires the AlumniCommons API health contract', async () =
 });
 
 test('runtime log rotation retains two bounded generations', () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-log-'));
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'platform-log-'));
   const logPath = path.join(directory, 'api.log');
   try {
     writeFileSync(logPath, 'current-data');

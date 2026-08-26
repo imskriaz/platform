@@ -10,7 +10,7 @@ import { buildPluginReleaseArtifact } from './build-plugin-marketplace.mjs';
 const pluginRoot = path.resolve(import.meta.dirname, '../../../plugins/whatsapp-baileys');
 
 test('builds the exact deterministic independently installable Marketplace ZIP', async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'alumnicommons-baileys-release-'));
+  const directory = await mkdtemp(path.join(tmpdir(), 'platform-baileys-release-'));
   try {
     const firstPath = path.join(directory, 'first.zip');
     const secondPath = path.join(directory, 'second.zip');

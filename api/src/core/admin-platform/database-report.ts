@@ -1,4 +1,4 @@
-import type { DatabaseTableData, PlatformDatabaseReport } from '@alumnicommons/api-client';
+import type { DatabaseTableData, PlatformDatabaseReport } from '@platform/api-client';
 import { withReadOnlyTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';

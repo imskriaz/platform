@@ -11,12 +11,12 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-const inheritedTokenName = 'ALUMNICOMMONS_WEB_BUILD_LOCK_TOKEN';
+const inheritedTokenName = 'PLATFORM_WEB_BUILD_LOCK_TOKEN';
 
 export function webBuildLockPath(environment = process.env) {
-  const stateRoot = environment.ALUMNICOMMONS_STATE_ROOT || (process.platform === 'win32'
-    ? path.join(environment.LOCALAPPDATA || os.homedir(), 'AlumniCommons')
-    : path.join(environment.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'alumnicommons'));
+  const stateRoot = environment.PLATFORM_STATE_ROOT || (process.platform === 'win32'
+    ? path.join(environment.LOCALAPPDATA || os.homedir(), 'Platform')
+    : path.join(environment.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'platform'));
   return path.join(stateRoot, 'web-build.lock');
 }
 

@@ -1,4 +1,4 @@
-import type { AdminEnvironment, AuthUser } from '@alumnicommons/api-client';
+import type { AdminEnvironment, AuthUser } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 export type AdminEnvironmentInput = {

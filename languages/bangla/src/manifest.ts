@@ -9,12 +9,12 @@ export const banglaLanguageManifest = Object.freeze({
   flagEmoji: '🇧🇩',
   pathSegment: 'bd',
   catalog: {
-    textDomain: 'alumnicommons',
-    templateEntry: 'alumnicommons.pot',
-    sourceEntry: 'alumnicommons-bn.po',
-    translationEntry: 'alumnicommons-bn.mo',
+    textDomain: 'platform',
+    templateEntry: 'platform.pot',
+    sourceEntry: 'platform-bn.po',
+    translationEntry: 'platform-bn.mo',
   },
   allowedScopes: ['platform', 'network', 'site'],
 } as const);
 
-export const banglaLanguageCatalogURL = new URL('../alumnicommons-bn.mo', import.meta.url);
+export const banglaLanguageCatalogURL = new URL('../platform-bn.mo', import.meta.url);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldDefinition, FieldSchemaDefinition } from '@alumnicommons/field';
+import type { FieldDefinition, FieldSchemaDefinition } from '@platform/field';
 import {
   decodeFieldValueKey,
   encodeFieldValueKey,

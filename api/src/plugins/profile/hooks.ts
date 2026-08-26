@@ -1,4 +1,4 @@
-import type { NetworkProfileFieldSchema, ProfileFieldSchema } from '@alumnicommons/api-client';
+import type { NetworkProfileFieldSchema, ProfileFieldSchema } from '@platform/api-client';
 import { Hooks, type HookScope } from '../../core/extensions/hooks.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import type { ProfileFieldActor } from './fields-service.ts';

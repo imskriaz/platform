@@ -1,6 +1,6 @@
 'use client';
 
-import type { NetworkAdminUser, PlatformUser, PlatformUserMembership, UserSiteAccess } from '@alumnicommons/api-client';
+import type { NetworkAdminUser, PlatformUser, PlatformUserMembership, UserSiteAccess } from '@platform/api-client';
 import {
   useAdminRoles,
   useAssignUserSiteRole,
@@ -15,8 +15,8 @@ import {
   useUpdateNetworkUserMembership,
   useUpdatePlatformUser,
   useUpdatePlatformUserMembership,
-} from '@alumnicommons/api-client';
-import { AdminFormControl, Button, ErrorState, Tabs, TabsList, TabsTrigger, type FormOption } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { AdminFormControl, Button, ErrorState, Tabs, TabsList, TabsTrigger, type FormOption } from '@platform/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { formatMediumDate } from '@/lib/dateFormat';

@@ -5,7 +5,7 @@ import {
   Menu,
   Network as NetworkIcon,
 } from "lucide-react";
-import { publicFormAdapter } from "@alumnicommons/ui";
+import { publicFormAdapter } from "@platform/ui";
 import {
   SITE_THEME_SLOT_API_VERSION,
   type SiteThemeDefinition,
@@ -16,7 +16,7 @@ import {
   type ThemeSite,
   type ThemeSiteOption,
   type ThemeSurface,
-} from "@alumnicommons/ui/site-theme";
+} from "@platform/ui/site-theme";
 import { communityThemeManifest } from "./manifest.ts";
 import { communityBlockTheme } from "./block-theme.tsx";
 
@@ -453,7 +453,7 @@ function Footer({
     return (
       <footer className="mt-auto border-t border-slate-200 bg-white px-4 py-5 text-center text-xs text-slate-500">
         {widgets}
-        {site.siteName} · Powered by AlumniCommons
+        {site.siteName} · Powered by Platform
       </footer>
     );
   return (
@@ -808,7 +808,7 @@ function Auth({
       <section className="hidden place-items-center p-12 text-white lg:grid">
         <div className="max-w-md">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#f5a25f]">
-            AlumniCommons
+            Platform
           </p>
           <h1 className="mt-4 text-4xl font-black tracking-tight">
             Welcome back to your alumni community.

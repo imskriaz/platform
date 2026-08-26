@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FieldSchemaDefinition } from '@alumnicommons/field';
+import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';

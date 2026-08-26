@@ -1,4 +1,4 @@
-import type { ConditionGroup, FieldValueMap } from '@alumnicommons/field';
+import type { ConditionGroup, FieldValueMap } from '@platform/field';
 import type { TransactionContext } from '../../database/pool.ts';
 
 export type MembershipActor = {
@@ -114,7 +114,7 @@ export type MembershipEligibilityField = {
   label: string;
   source: 'profile' | 'member_type' | 'base_role';
   value_kind: 'text' | 'integer' | 'decimal' | 'boolean' | 'timestamp';
-  operators: readonly import('@alumnicommons/field').ConditionOperator[];
+  operators: readonly import('@platform/field').ConditionOperator[];
   choices: readonly { value: string; label: string }[];
 };
 export type UserMembershipPlanOptions = {

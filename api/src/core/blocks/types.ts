@@ -1,4 +1,4 @@
-import type { Block, BlockTree, BlockTypeDefinition, ReplaceBlocks } from '@alumnicommons/api-client';
+import type { Block, BlockTree, BlockTypeDefinition, ReplaceBlocks } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor } from '../roles/types.ts';
 

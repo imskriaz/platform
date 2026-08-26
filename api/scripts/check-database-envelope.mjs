@@ -81,7 +81,7 @@ async function checkDatabaseEnvelope(environment = process.env) {
     connectionString: environment.DATABASE_URL,
     connectionTimeoutMillis: 5_000,
     statement_timeout: 5_000,
-    application_name: 'alumnicommons-envelope-check',
+    application_name: 'platform-envelope-check',
   });
   await client.connect();
   try {

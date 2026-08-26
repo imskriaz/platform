@@ -247,7 +247,7 @@ async function resolveRequestTenant(
   if (!scheme) return unknownSiteResponse();
   try {
     return {
-      tenant: await resolveTenant(`${scheme}//${host}`, request.headers.get('x-alumnicommons-site-path') ?? '/'),
+      tenant: await resolveTenant(`${scheme}//${host}`, request.headers.get('x-platform-site-path') ?? '/'),
       secure: scheme === 'https:',
     };
   } catch (error) {

@@ -1,5 +1,5 @@
-import { communityThemeManifest } from '@alumnicommons/theme-community/manifest';
-import { validateExtensionDependencyGraph, validateThemeManifest, type ThemeManifest } from '@alumnicommons/extensions';
+import { communityThemeManifest } from '@platform/theme-community/manifest';
+import { validateExtensionDependencyGraph, validateThemeManifest, type ThemeManifest } from '@platform/extensions';
 
 export class CompiledThemeRegistry {
   readonly #manifests: readonly ThemeManifest[];

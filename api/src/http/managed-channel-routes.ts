@@ -1,9 +1,9 @@
-import type { AuthUser } from '@alumnicommons/api-client';
+import type { AuthUser } from '@platform/api-client';
 import {
   ManagedChannelConnectionError,
   type ManagedChannelConnectionScope,
   type ManagedChannelConnectionStatus,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { authenticatedPrincipal, AuthenticationRequiredError } from '../core/auth/principal.ts';
 import { NotificationDriverUnavailableError } from '../core/channels/errors.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';

@@ -1,7 +1,7 @@
 'use client';
 
-import { type SiteConfigurationInput } from '@alumnicommons/api-client';
-import { AdminFormControl } from '@alumnicommons/ui';
+import { type SiteConfigurationInput } from '@platform/api-client';
+import { AdminFormControl } from '@platform/ui';
 import { text } from '@/lib/text';
 import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
 import { SiteIconControl } from './SiteIconControl';

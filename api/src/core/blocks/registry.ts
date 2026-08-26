@@ -1,5 +1,5 @@
-import type { BlockEditorSchema, BlockTypeDefinition } from '@alumnicommons/api-client';
-import { createFieldDefinition, createFieldGroupDefinition, validateFieldSchemaDefinition } from '@alumnicommons/field';
+import type { BlockEditorSchema, BlockTypeDefinition } from '@platform/api-client';
+import { createFieldDefinition, createFieldGroupDefinition, validateFieldSchemaDefinition } from '@platform/field';
 import type { BlockCatalog, BlockRegistrar, BlockRegistrationScope } from './types.ts';
 
 const BLOCK_KEY = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { BlockTree } from '@alumnicommons/api-client';
+import type { BlockTree } from '@platform/api-client';
 import {
   BLOCK_THEME_API_VERSION,
   createBlockTheme,

@@ -7,7 +7,7 @@ const checks = [
   {
     name: 'canonical tenant resolution',
     sql: `SELECT url,origin,path_prefix,network_id,site_id FROM active_site_resolution WHERE origin=$1 ORDER BY LENGTH(path_prefix) DESC LIMIT 16`,
-    values: ['https://new.alumnicommons.com'],
+    values: ['https://new.platform.com'],
   },
   {
     name: 'local alias tenant resolution',

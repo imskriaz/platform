@@ -1,4 +1,4 @@
-import type { AdminRoleSummary, ApiError, RoleKey } from '@alumnicommons/api-client';
+import type { AdminRoleSummary, ApiError, RoleKey } from '@platform/api-client';
 
 export type AssignableRole = { key: RoleKey; name: string };
 

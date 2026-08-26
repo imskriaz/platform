@@ -1,6 +1,6 @@
 'use client';
 
-import { AdminFormControl, Button } from '@alumnicommons/ui';
+import { AdminFormControl, Button } from '@platform/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { urlAliasField } from './settingsFieldDefinitions';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';

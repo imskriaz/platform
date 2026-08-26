@@ -1,12 +1,12 @@
-import type { ActiveLanguage } from '@alumnicommons/api-client';
+import type { ActiveLanguage } from '@platform/api-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-export const ADMIN_LANGUAGE_CHANGED_EVENT = 'alumnicommons:admin-language-changed';
+export const ADMIN_LANGUAGE_CHANGED_EVENT = 'platform:admin-language-changed';
 
 type LanguageStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function adminLanguageStorageKey(siteID: string): string {
-  return `alumnicommons.adminLanguage.${siteID}`;
+  return `platform.adminLanguage.${siteID}`;
 }
 
 export function selectedAdminLanguage(

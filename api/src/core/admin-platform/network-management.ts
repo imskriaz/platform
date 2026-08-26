@@ -1,4 +1,4 @@
-import type { CreateNetworkInput, CreateNetworkSiteInput, CreateSiteInput, UpdateNetworkInput, UpdateNetworkSiteInput, UpdateSiteInput } from '@alumnicommons/api-client';
+import type { CreateNetworkInput, CreateNetworkSiteInput, CreateSiteInput, UpdateNetworkInput, UpdateNetworkSiteInput, UpdateSiteInput } from '@platform/api-client';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { normalizeSiteURL } from '../tenancy/site-url.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

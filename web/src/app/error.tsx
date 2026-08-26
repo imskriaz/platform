@@ -1,6 +1,6 @@
 'use client';
 
-import { ErrorState } from '@alumnicommons/ui';
+import { ErrorState } from '@platform/ui';
 
 export default function Error({
   reset,

@@ -1,9 +1,9 @@
-import { communityTheme } from '@alumnicommons/theme-community';
+import { communityTheme } from '@platform/theme-community';
 import {
   createSiteThemeRegistry,
   type RegisteredSiteTheme,
   type SiteThemeDefinition,
-} from '@alumnicommons/ui/site-theme';
+} from '@platform/ui/site-theme';
 
 const compiledThemesList = Object.freeze([
   communityTheme,

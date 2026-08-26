@@ -1,4 +1,4 @@
-import type { PlatformNetworkPage, PlatformSitePage } from '@alumnicommons/api-client';
+import type { PlatformNetworkPage, PlatformSitePage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import { parseDatabaseCount } from '../pagination.ts';

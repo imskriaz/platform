@@ -1,4 +1,4 @@
-import type { ExtensionIdentity } from '@alumnicommons/extensions';
+import type { ExtensionIdentity } from '@platform/extensions';
 export type MarketplaceScope = 'platform' | 'network' | 'site';
 
 export type PluginManifest = ExtensionIdentity & {

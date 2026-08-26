@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 import {
   arrangeContentHierarchy,
   contentListFeatures,
@@ -114,7 +114,7 @@ test('keeps flat types flat and safely exposes cross-page parents or cyclic reco
 });
 
 test('bounds and safely parses per-type Screen Options preferences', () => {
-  assert.equal(contentListPreferenceKey('event.notice'), 'alumnicommons.admin.content-list.event.notice');
+  assert.equal(contentListPreferenceKey('event.notice'), 'platform.admin.content-list.event.notice');
   assert.deepEqual(parseContentListPreferences('{broken'), { pageSize: 50, hiddenColumns: [] });
   assert.deepEqual(parseContentListPreferences(JSON.stringify({
     pageSize: 25,

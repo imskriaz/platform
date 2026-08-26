@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import yauzl from 'yauzl';
-import { validateExtensionIdentity } from '@alumnicommons/extensions';
+import { validateExtensionIdentity } from '@platform/extensions';
 import { InvalidMarketplaceInputError, MarketplaceArtifactError } from './errors.ts';
 import type {
   LanguageArtifactStore, LanguageInstallCandidate, LanguageManifest,
@@ -187,7 +187,7 @@ function parseBase(value: unknown, expectedEntry: 'serverEntry' | 'themeAssets' 
 }
 function parsePluginManifest(value: unknown): PluginManifest { const result = parseBase(value, 'serverEntry'); if (result.serverEntry !== 'server.mjs') invalid('A Plugin must expose server.mjs.'); return result as unknown as PluginManifest; }
 function parseThemeManifest(value: unknown): ThemeManifest { const result = parseBase(value, 'themeAssets'); if (result.styleEntry !== 'style.css' || result.themeConfigEntry !== 'theme.json' || result.templatesDirectory !== 'templates') invalid('A Theme must expose style.css, theme.json, and templates.'); return result as unknown as ThemeManifest; }
-function parseLanguageManifest(value: unknown): LanguageManifest { const result = parseBase(value, 'languageAssets'); if (typeof result.locale !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(result.locale) || typeof result.textDomain !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/u.test(result.textDomain) || result.templateEntry !== 'alumnicommons.pot' || typeof result.sourceEntry !== 'string' || !/^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(result.sourceEntry) || typeof result.translationEntry !== 'string' || !/^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(result.translationEntry)) invalid('A Language must expose root POT, PO, and MO Gettext catalogs.'); return result as unknown as LanguageManifest; }
+function parseLanguageManifest(value: unknown): LanguageManifest { const result = parseBase(value, 'languageAssets'); if (typeof result.locale !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(result.locale) || typeof result.textDomain !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/u.test(result.textDomain) || result.templateEntry !== 'platform.pot' || typeof result.sourceEntry !== 'string' || !/^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(result.sourceEntry) || typeof result.translationEntry !== 'string' || !/^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(result.translationEntry)) invalid('A Language must expose root POT, PO, and MO Gettext catalogs.'); return result as unknown as LanguageManifest; }
 
 async function archiveNames(content: Buffer): Promise<Set<string>> { const zip = await openZip(content); return new Promise((resolve, reject) => { const names = new Set<string>(); zip.on('error', reject); zip.on('entry', (entry) => { names.add(entry.fileName); zip.readEntry(); }); zip.on('end', () => { zip.close(); resolve(names); }); zip.readEntry(); }); }
 function archiveRoot(names: Set<string>): string { const manifest = [...names].find((name) => name.endsWith('manifest.json')); return manifest?.includes('/') ? `${manifest.split('/')[0]}/` : ''; }

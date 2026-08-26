@@ -3,7 +3,7 @@ import { request as httpRequest } from 'node:http';
 
 const listener = process.env.SMOKE_LISTENER_URL ?? 'http://127.0.0.1:3000';
 const sourceAuthority = process.env.SMOKE_SOURCE_AUTHORITY ?? 'my.ateb.localhost:3000';
-const targetAuthority = process.env.SMOKE_TARGET_AUTHORITY ?? 'alumnicommons.localhost:3000';
+const targetAuthority = process.env.SMOKE_TARGET_AUTHORITY ?? 'platform.localhost:3000';
 const email = process.env.SMOKE_AUTH_EMAIL ?? 'skriaz@live.com';
 const password = process.env.SMOKE_AUTH_PASSWORD ?? '123';
 const listenerURL = new URL(listener);
@@ -16,7 +16,7 @@ const verified = await jsonRequest(sourceAuthority, '/api/v1/auth/password/verif
   body: { identity_type: 'email', identity: email, password, client_type: 'web' },
 });
 if (!verified.body.authenticated) throw new Error('Source Site sign-in failed.');
-const sourceSession = responseCookie(verified.response, 'alumnicommons_session');
+const sourceSession = responseCookie(verified.response, 'platform_session');
 
 const started = await jsonRequest(targetAuthority, '/api/v1/auth/browser/start', {
   body: { source_url: sourceOrigin, return_path: '/admin' },
@@ -25,7 +25,7 @@ const started = await jsonRequest(targetAuthority, '/api/v1/auth/browser/start',
 if (started.body.authenticated || !started.body.authorization_url) {
   throw new Error('Target Site did not start a browser authorization flow.');
 }
-const flowCookie = responseCookie(started.response, 'alumnicommons_auth_flow');
+const flowCookie = responseCookie(started.response, 'platform_auth_flow');
 const authorizationURL = new URL(started.body.authorization_url);
 
 const authorized = await jsonRequest(sourceAuthority, '/api/v1/auth/browser/authorize', {
@@ -49,7 +49,7 @@ const exchanged = await jsonRequest(targetAuthority, '/api/v1/auth/browser/excha
   origin: targetOrigin,
 });
 if (exchanged.body.return_path !== '/admin') throw new Error('Browser return path changed during handoff.');
-const targetSession = responseCookie(exchanged.response, 'alumnicommons_session');
+const targetSession = responseCookie(exchanged.response, 'platform_session');
 
 const session = await jsonRequest(targetAuthority, '/api/v1/auth/session', {
   cookie: targetSession,

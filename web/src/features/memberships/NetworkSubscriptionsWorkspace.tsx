@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { useState } from 'react';
 import {
   AdminListBottomControls,

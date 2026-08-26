@@ -1,4 +1,4 @@
-import { createFieldDefinition, type FieldDefinition } from '@alumnicommons/field';
+import { createFieldDefinition, type FieldDefinition } from '@platform/field';
 
 const full = { width: 12 as const };
 const half = { width: 6 as const };

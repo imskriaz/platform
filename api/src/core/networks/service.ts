@@ -1,4 +1,4 @@
-import type { ListAccessibleNetworksQuery, NetworkAccessPage } from '@alumnicommons/api-client';
+import type { ListAccessibleNetworksQuery, NetworkAccessPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { normalizePageInput } from '../pagination.ts';

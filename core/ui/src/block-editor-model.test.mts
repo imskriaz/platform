@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BlockTree } from '@alumnicommons/api-client';
+import type { BlockTree } from '@platform/api-client';
 import { applyBlockCommand, applyBlockCommands, blockChildren } from './block-editor-model.ts';
 
 const tree: BlockTree = {

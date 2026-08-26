@@ -12,7 +12,7 @@ import {
   useNetworkSettings,
   useNetworkSites,
   useUpdateNetworkSite,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import {
   AdminListEmpty,
   AdminListBottomControls,

@@ -14,7 +14,7 @@ const PGX_POOL_PARAMETERS = [
 ] as const;
 
 type PoolState = typeof globalThis & {
-  alumniCommonsDatabasePool?: Pool;
+  platformDatabasePool?: Pool;
 };
 
 export type TransactionContext = {
@@ -32,14 +32,14 @@ export type TransactionContext = {
 
 export function databasePool(): Pool {
   const state = globalThis as PoolState;
-  if (state.alumniCommonsDatabasePool) return state.alumniCommonsDatabasePool;
+  if (state.platformDatabasePool) return state.platformDatabasePool;
 
   const configuration = databaseConfiguration(process.env.DATABASE_URL);
   const pool = new Pool(configuration);
   pool.on('error', (error) => {
     console.error('PostgreSQL pool reported an idle client failure.', error);
   });
-  state.alumniCommonsDatabasePool = pool;
+  state.platformDatabasePool = pool;
   return pool;
 }
 
@@ -138,7 +138,7 @@ export function databaseConfiguration(rawDatabaseURL: string | undefined): PoolC
     connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
-    application_name: 'alumnicommons-api',
+    application_name: 'platform-api',
     idleTimeoutMillis: configuredIdleTimeout,
     maxLifetimeSeconds: Math.ceil(configuredLifetime / 1_000),
     statement_timeout: STATEMENT_TIMEOUT_MS,

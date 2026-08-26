@@ -1,5 +1,5 @@
 {
-  "name": "@alumnicommons/theme-community",
+  "name": "@platform/theme-community",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -24,8 +24,8 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
-    "@alumnicommons/extensions": "workspace:*",
-    "@alumnicommons/ui": "workspace:*",
+    "@platform/extensions": "workspace:*",
+    "@platform/ui": "workspace:*",
     "lucide-react": "^1.28.0"
   },
   "devDependencies": {

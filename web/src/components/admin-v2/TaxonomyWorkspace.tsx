@@ -7,8 +7,8 @@ import {
   useCreateAdminTerm,
   useDeleteAdminTerm,
   useUpdateAdminTerm,
-} from '@alumnicommons/api-client';
-import { Button, ErrorState, Input } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { Button, ErrorState, Input } from '@platform/ui';
 import { useState } from 'react';
 import {
   AdminListBottomControls,

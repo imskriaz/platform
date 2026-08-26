@@ -4,8 +4,8 @@ import {
   type ConditionOperator,
   type ConditionRule,
   type FieldValue,
-} from '@alumnicommons/field';
-import { Button, Input } from '@alumnicommons/ui';
+} from '@platform/field';
+import { Button, Input } from '@platform/ui';
 import { useAdminTranslations } from '../../components/admin-v2/adminLocalization';
 import type { EligibilityField, MembershipEligibility } from './types';
 

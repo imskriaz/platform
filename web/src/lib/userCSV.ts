@@ -1,7 +1,7 @@
 import type {
   NetworkAdminUserSummary,
   PlatformUserSummary,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { buildCSV } from './csv.ts';
 
 const headers = ['Name', 'Email', 'Role', 'Networks', 'Status', 'Registered'];

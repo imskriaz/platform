@@ -1,4 +1,4 @@
-import type { Notification, NotificationPage } from '@alumnicommons/api-client';
+import type { Notification, NotificationPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { parseDatabaseCount } from '../pagination.ts';
 import { withTransaction } from '../../database/pool.ts';

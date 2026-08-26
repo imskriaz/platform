@@ -1,4 +1,4 @@
-import { projectFieldSchemaForAudience } from '@alumnicommons/field';
+import { projectFieldSchemaForAudience } from '@platform/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import {
   FormsForbiddenError,

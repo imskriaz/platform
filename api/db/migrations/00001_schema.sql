@@ -1,5 +1,5 @@
 -- +migrate Up
--- AlumniCommons clean baseline. These thirty-two application tables are the
+-- Platform clean baseline. These thirty-two application tables are the
 -- complete schema authority; Goose owns its separate migration-history table.
 
 CREATE TYPE meta_value_kind AS ENUM (

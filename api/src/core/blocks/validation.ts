@@ -1,5 +1,5 @@
-import type { ReplaceBlocks } from '@alumnicommons/api-client';
-import { conditionOperators } from '@alumnicommons/field';
+import type { ReplaceBlocks } from '@platform/api-client';
+import { conditionOperators } from '@platform/field';
 import type { BlockCatalog } from './types.ts';
 import { InvalidBlockInputError } from './errors.ts';
 

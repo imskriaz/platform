@@ -18,14 +18,14 @@ const source: TenantContext = {
 
 const target: TenantContext = {
   network_id: '3',
-  network_name: 'AlumniCommons',
+  network_name: 'Platform',
   site_id: '31',
-  site_name: 'AlumniCommons Platform',
+  site_name: 'Platform Platform',
   site_icon_url: null,
-  url: 'https://new.alumnicommons.com',
+  url: 'https://new.platform.com',
   scope: 'site',
   status: 'public',
-  origin: 'http://alumnicommons.localhost:3000',
+  origin: 'http://platform.localhost:3000',
   path_prefix: '/',
 };
 
@@ -47,5 +47,5 @@ test('keeps browser handoff on resolved aliases while preserving canonical Site 
   assert.equal(authorizationURL.origin, source.origin);
   assert.equal(authorizationURL.searchParams.get('target_url'), target.origin);
   assert.ok(started.flowCookie);
-  assert.equal(target.url, 'https://new.alumnicommons.com');
+  assert.equal(target.url, 'https://new.platform.com');
 });

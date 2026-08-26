@@ -3,14 +3,14 @@
 import type {
   NetworkAdminUserSummary,
   PlatformUserSummary,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   useAdminRoles,
   useBulkAssignAdminRole,
   useNetworkAdminUsers,
   usePlatformUsers,
-} from '@alumnicommons/api-client';
-import { Button, ErrorState } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { Button, ErrorState } from '@platform/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { formatMediumDate } from '@/lib/dateFormat';

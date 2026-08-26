@@ -13,7 +13,7 @@ import {
   platformAdminNavigation,
   siteAdminNavigation,
 } from './adminNavigation.ts';
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 
 type NavigationItem = (typeof siteAdminNavigation)[number];
 

@@ -1,13 +1,13 @@
 /*
 Theme Name: Community
-Theme URI: https://alumnicommons.org/themes/community
-Author: AlumniCommons
-Description: The default community-focused AlumniCommons presentation.
+Theme URI: https://platform.org/themes/community
+Author: Platform
+Description: The default community-focused Platform presentation.
 Version: 1.0.0
 Requires at least: 1
 Requires PHP: 8.2
 License: GPL-2.0-or-later
-Text Domain: alumnicommons
+Text Domain: platform
 */
 
 /* Runtime tokens are generated from tokens.json and applied by Core. */

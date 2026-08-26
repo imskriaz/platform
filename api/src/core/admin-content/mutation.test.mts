@@ -5,7 +5,7 @@ import type {
   Post,
   PostEditorOptions,
   PostTypeDefinition,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   DefaultAdminPostService,
   DefaultAdminTermService,

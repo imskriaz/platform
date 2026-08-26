@@ -4,7 +4,7 @@ import {
   type ManagedChannelConnectionScope,
   type ManagedChannelConnectionStatus,
   type StartManagedChannelConnectionInput,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import {
   InvalidWhatsAppPairingRequestError,
   WhatsAppBaileysPairingConflictError,

@@ -4,7 +4,7 @@ import type {
   SignalDataSet,
   SignalDataTypeMap,
 } from '@whiskeysockets/baileys';
-import type { ConfiguredChannel } from '@alumnicommons/notification-contracts';
+import type { ConfiguredChannel } from '@platform/notification-contracts';
 
 export const WHATSAPP_BAILEYS_DRIVER_KEY = 'whatsapp-baileys.web';
 

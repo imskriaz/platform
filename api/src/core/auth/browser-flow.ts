@@ -4,7 +4,7 @@ import { parseAbsoluteSiteURL, type SiteURL } from '../tenancy/site-url.ts';
 import { InvalidBrowserFlowError } from './errors.ts';
 import { validOpaqueValue } from './crypto.ts';
 
-export const BROWSER_FLOW_COOKIE = 'alumnicommons_auth_flow';
+export const BROWSER_FLOW_COOKIE = 'platform_auth_flow';
 export const BROWSER_FLOW_TTL_MS = 5 * 60_000;
 export const BROWSER_HANDOFF_TTL_MS = 60_000;
 

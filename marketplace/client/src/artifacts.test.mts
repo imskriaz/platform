@@ -43,11 +43,11 @@ test('archive inspection does not treat directory entries as Theme files', async
 });
 
 test('Theme and Language releases with the same key install into separate physical authorities', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'alumnicommons-marketplace-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
     const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- wp:paragraph -->']]);
-    const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', textDomain: 'alumnicommons', templateEntry: 'alumnicommons.pot', sourceEntry: 'alumnicommons-bn.po', translationEntry: 'alumnicommons-bn.mo' };
-    const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/alumnicommons.pot', 'msgid ""'], ['sample/alumnicommons-bn.po', 'msgid ""'], ['sample/alumnicommons-bn.mo', 'MO']]);
+    const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', textDomain: 'platform', templateEntry: 'platform.pot', sourceEntry: 'platform-bn.po', translationEntry: 'platform-bn.mo' };
+    const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/platform.pot', 'msgid ""'], ['sample/platform-bn.po', 'msgid ""'], ['sample/platform-bn.mo', 'MO']]);
     const themes = new FileThemeArtifactStore(root);
     const languages = new FileLanguageArtifactStore(root);
     const themeArtifact = await themes.put(themeContent);
@@ -63,7 +63,7 @@ test('Theme and Language releases with the same key install into separate physic
 });
 
 test('missing stored artifacts fail with the typed Marketplace error', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'alumnicommons-marketplace-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
     const store = new FileThemeArtifactStore(root);
     await assert.rejects(() => store.prepareInstallation({

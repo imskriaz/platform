@@ -282,7 +282,7 @@ export class ApiClient {
     }
     const sitePath = this.options.sitePath?.();
     if (sitePath) {
-      headers.set('X-AlumniCommons-Site-Path', sitePath);
+      headers.set('X-Platform-Site-Path', sitePath);
     }
     const accessToken = await this.options.accessToken?.();
     if (accessToken) {

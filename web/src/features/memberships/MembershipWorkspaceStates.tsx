@@ -1,4 +1,4 @@
-import { Button, ErrorState, LoadingState } from '@alumnicommons/ui';
+import { Button, ErrorState, LoadingState } from '@platform/ui';
 import { useAdminTranslations } from '../../components/admin-v2/adminLocalization';
 import type { MembershipServiceError } from './types';
 

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { queryKeys, type AdminEnvironment, type ApiInfo } from '@alumnicommons/api-client';
+import { queryKeys, type AdminEnvironment, type ApiInfo } from '@platform/api-client';
 import { SitePathProvider } from '@/components/SitePathProvider';
 
 export function Providers({

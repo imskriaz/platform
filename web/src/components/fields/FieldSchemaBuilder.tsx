@@ -19,7 +19,7 @@ import {
   type FieldType,
   type FieldValue,
   type FieldVisibilityRule,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import {
   Button,
   Dialog,
@@ -34,7 +34,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import {
   AlignLeft,
   BadgeDollarSign,

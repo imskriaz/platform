@@ -14,7 +14,7 @@ import {
   useCreateAdminRole,
   useDeleteAdminRole,
   useUpdateAdminRole,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -27,7 +27,7 @@ import {
   ErrorState,
   Input,
   LoadingState,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { ArrowLeft, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SiteLink, useSiteHref } from '@/components/SitePathProvider';

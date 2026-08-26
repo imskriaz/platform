@@ -3,7 +3,7 @@ import type {
   Notification,
   NotificationPage,
   NotificationReadAllResult,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import { createCoreHooks } from '../extensions/core-hooks.ts';
 import { principalTransactionContext } from '../auth/principal.ts';

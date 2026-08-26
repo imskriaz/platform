@@ -4,13 +4,13 @@ const scheme = process.env.SMOKE_SCHEME ?? 'http';
 const latencyBudget = Number(process.env.SMOKE_P95_BUDGET_MS ?? 750);
 if (!Number.isFinite(latencyBudget) || latencyBudget < 1) throw new Error('SMOKE_P95_BUDGET_MS must be a positive number.');
 const sites = [
-  ['localhost:3000', 'AlumniCommons Platform', 'http', 'https://new.alumnicommons.com', 'public'],
-  ['alumnicommons.localhost:3000', 'AlumniCommons Platform', 'http', 'https://new.alumnicommons.com', 'public'],
+  ['localhost:3000', 'Platform Platform', 'http', 'https://new.platform.com', 'public'],
+  ['platform.localhost:3000', 'Platform Platform', 'http', 'https://new.platform.com', 'public'],
   ['my.ateb.localhost:3000', 'ATEB Member Area', 'http', 'https://myn.atebd.com', 'private'],
   ['www.ateb.localhost:3000', 'ATEB Public Site', 'http', 'https://new.atebd.com', 'public'],
   ['my.tecnaa.localhost:3000', 'TECNAA Member Area', 'http', 'https://myn.tecnaa.org', 'private'],
   ['www.tecnaa.localhost:3000', 'TECNAA Public Site', 'http', 'https://new.tecnaa.org', 'public'],
-  ['new.alumnicommons.com', 'AlumniCommons Platform', 'https', 'https://new.alumnicommons.com', 'public'],
+  ['new.platform.com', 'Platform Platform', 'https', 'https://new.platform.com', 'public'],
   ['myn.atebd.com', 'ATEB Member Area', 'https', 'https://myn.atebd.com', 'private'],
   ['new.atebd.com', 'ATEB Public Site', 'https', 'https://new.atebd.com', 'public'],
   ['myn.tecnaa.org', 'TECNAA Member Area', 'https', 'https://myn.tecnaa.org', 'private'],
@@ -20,7 +20,7 @@ const sites = [
 async function request(path, host, forwardedScheme = scheme) {
   const started = performance.now();
   const response = await new Promise((resolve, reject) => {
-    const upstream = httpRequest({ hostname: '127.0.0.1', port: 3000, path, headers: { Host: host, 'X-AlumniCommons-Site-Path': '/', 'X-Forwarded-Proto': forwardedScheme }, signal: AbortSignal.timeout(5_000) }, (incoming) => {
+    const upstream = httpRequest({ hostname: '127.0.0.1', port: 3000, path, headers: { Host: host, 'X-Platform-Site-Path': '/', 'X-Forwarded-Proto': forwardedScheme }, signal: AbortSignal.timeout(5_000) }, (incoming) => {
       const chunks = [];
       let size = 0;
       incoming.on('data', (chunk) => {

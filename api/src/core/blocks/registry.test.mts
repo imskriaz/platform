@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileBlocks, createBlockRegistry, registerCoreBlocks } from './registry.ts';
 import { normalizeBlockTree } from './validation.ts';
-import type { ReplaceBlocks } from '@alumnicommons/api-client';
+import type { ReplaceBlocks } from '@platform/api-client';
 
 test('compiles immutable Core blocks and rejects invalid ownership or duplicates', () => {
   const catalog = compileBlocks(registerCoreBlocks, [{

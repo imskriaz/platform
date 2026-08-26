@@ -1,11 +1,11 @@
 "use client";
 
-import { usePosts } from "@alumnicommons/api-client";
+import { usePosts } from "@platform/api-client";
 import {
   ErrorState,
   RemoteDataContainer,
   ThemeWidgetArea,
-} from "@alumnicommons/ui";
+} from "@platform/ui";
 import { Bell, Network, UsersRound } from "lucide-react";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";

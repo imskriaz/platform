@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useApiInfo, usePosts } from "@alumnicommons/api-client";
-import { Button, RemoteDataContainer, do_shortcode } from "@alumnicommons/ui";
+import { useApiInfo, usePosts } from "@platform/api-client";
+import { Button, RemoteDataContainer, do_shortcode } from "@platform/ui";
 import { SitePageChrome } from "@/components/SiteChrome";
 import { useSiteTheme } from "@/themes/useSiteTheme";
 import { siteExtensionRegistry } from "@/extensions/registry";

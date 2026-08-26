@@ -6,8 +6,8 @@ import {
   type FieldSchemaDefinition,
   type FieldValue,
   type FieldValueMap,
-} from "@alumnicommons/field";
-import { Button, ErrorState, SchemaForm } from "@alumnicommons/ui";
+} from "@platform/field";
+import { Button, ErrorState, SchemaForm } from "@platform/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SiteLink as Link } from "@/components/SitePathProvider";

@@ -1,4 +1,4 @@
-import { MAX_MARKETPLACE_ARTIFACT_BYTES } from '@alumnicommons/marketplace-client';
+import { MAX_MARKETPLACE_ARTIFACT_BYTES } from '@platform/marketplace-client';
 import { InvalidMarketplaceInputError } from './errors.ts';
 
 const MAX_MULTIPART_OVERHEAD_BYTES = 64 * 1024;

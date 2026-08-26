@@ -1,4 +1,4 @@
-import type { FieldDefinition, FieldGroupDefinition, FieldSchemaDefinition } from '@alumnicommons/field';
+import type { FieldDefinition, FieldGroupDefinition, FieldSchemaDefinition } from '@platform/field';
 import { flattenFields, flattenGroups } from './fieldBuilderModel.ts';
 
 export type MutableProfileFieldOverride = Partial<Pick<

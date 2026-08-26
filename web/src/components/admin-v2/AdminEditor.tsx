@@ -1,6 +1,6 @@
 'use client';
 
-import { cn } from '@alumnicommons/ui';
+import { cn } from '@platform/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAdminTranslations } from './adminLocalization';

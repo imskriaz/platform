@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AuthSession, UpdateNetworkSettingsInput } from '@alumnicommons/api-client';
+import type { AuthSession, UpdateNetworkSettingsInput } from '@platform/api-client';
 import { NetworkSettingsRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { routeAdminOperation } from './admin-routes.ts';

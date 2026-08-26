@@ -1,4 +1,4 @@
-import type { Block, BlockTree } from '@alumnicommons/api-client';
+import type { Block, BlockTree } from '@platform/api-client';
 
 export type BlockEditorCommand =
   | Readonly<{ type: 'insert'; block: Block; parent_client_id: string | null; index?: number }>

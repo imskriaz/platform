@@ -1,4 +1,4 @@
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 
 export type WordPressPostTypeLabels = Partial<PostTypeDefinition['labels']> & {
   name?: string;

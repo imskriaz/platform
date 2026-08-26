@@ -1,4 +1,4 @@
-import type { ThemeNavigationItem } from "@alumnicommons/ui/site-theme";
+import type { ThemeNavigationItem } from "@platform/ui/site-theme";
 
 /** Core's canonical destinations. Themes only receive and present this model. */
 export const coreSiteNavigation = Object.freeze([

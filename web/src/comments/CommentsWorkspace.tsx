@@ -8,7 +8,7 @@ import {
   useDeleteAdminComment,
   useEditAdminComment,
   useModerateAdminComment,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -20,7 +20,7 @@ import {
   DialogTitle,
   ErrorState,
   PermissionState,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';

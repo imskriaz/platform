@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { NotificationSendFailedError } from '@alumnicommons/notification-contracts';
+import { NotificationSendFailedError } from '@platform/notification-contracts';
 import {
   HttpJsonNotificationDriver, isGlobalAddress, isRetryableProviderNetworkError, resolveProviderAddresses,
 } from './http-driver.ts';

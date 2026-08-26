@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- Canonical Site icons can be served by any configured tenant host. */
 
-import { ApiError, type AdminEnvironment } from '@alumnicommons/api-client';
+import { ApiError, type AdminEnvironment } from '@platform/api-client';
 import {
   useAdminPlugins,
   useAdminComments,
@@ -12,7 +12,7 @@ import {
   useLanguageCatalog,
   useLogout,
   useSiteSettings,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Building2,
   ChevronLeft,
@@ -37,7 +37,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ThemeRegion } from '@alumnicommons/ui';
+import { ThemeRegion } from '@platform/ui';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {

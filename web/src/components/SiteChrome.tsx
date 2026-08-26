@@ -5,7 +5,7 @@ import {
   useApiInfo,
   useAuthSession,
   useLogout,
-} from "@alumnicommons/api-client";
+} from "@platform/api-client";
 import {
   SiteFormThemeProvider,
   ThemeRegion,
@@ -15,7 +15,7 @@ import {
   type ThemeSite,
   type ThemeSiteOption,
   type ThemeSurface,
-} from "@alumnicommons/ui";
+} from "@platform/ui";
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { siteExtensionRegistry } from "@/extensions/registry";

@@ -5,7 +5,7 @@ import type {
   OtpRequestInput,
   OtpVerifyInput,
   PasswordVerifyInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { apiError, jsonResponse } from './response.ts';
 import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import { assertNoQuery, InvalidQueryError } from './query.ts';

@@ -7,8 +7,8 @@ import {
   useAdminEnvironment,
   useSiteSettings,
   useUpdateSiteSettings,
-} from '@alumnicommons/api-client';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AdminFormControl, Button, cn, ErrorState, LoadingState } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AdminFormControl, Button, cn, ErrorState, LoadingState } from '@platform/ui';
 import {
   ExternalLink,
   ImageIcon,

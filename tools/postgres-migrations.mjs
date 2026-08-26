@@ -39,7 +39,7 @@ export function migrationChecksum(sql) {
 
 function engineConfiguration(options = {}) {
   const historyTable = options.historyTable || 'schema_migrations';
-  const lockName = options.lockName || 'alumnicommons.schema-migrations';
+  const lockName = options.lockName || 'platform.schema-migrations';
   if (!identifierPattern.test(historyTable)) throw new Error(`Invalid migration history table ${historyTable}.`);
   if (typeof lockName !== 'string' || lockName.length < 1 || lockName.length > 200) {
     throw new Error('Migration lock name must contain 1–200 characters.');

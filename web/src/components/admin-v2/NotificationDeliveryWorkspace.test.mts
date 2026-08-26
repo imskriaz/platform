@@ -44,7 +44,7 @@ test('discovers managed connection providers from channel data without a Plugin 
   assert.match(source, /useDisconnectManagedChannelConnection/u);
   assert.match(source, /channelId: selectedConnection\.channelId/u);
   assert.match(source, /providerKey: selectedConnection\.providerKey/u);
-  assert.doesNotMatch(source, /@alumnicommons\/whatsapp-baileys|whatsapp-baileys\.web|Baileys/u);
+  assert.doesNotMatch(source, /@platform\/whatsapp-baileys|whatsapp-baileys\.web|Baileys/u);
 });
 
 test('fetches connection state only while its dialog is open and polls only active attempts', async () => {

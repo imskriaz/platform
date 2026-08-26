@@ -46,7 +46,7 @@ async function thirdPartyNotices(packageRoot, metafile) {
     const absoluteInput = path.resolve(packageRoot, input);
     if (!absoluteInput.includes(`${path.sep}node_modules${path.sep}`)) continue;
     const dependency = await dependencyPackage(absoluteInput);
-    if (!dependency || dependency.name.startsWith('@alumnicommons/')) continue;
+    if (!dependency || dependency.name.startsWith('@platform/')) continue;
     packages.set(`${dependency.name}@${dependency.version}`, dependency);
   }
   const sections = ['THIRD-PARTY NOTICES', '', 'This file lists every third-party package bundled into server.mjs.', ''];

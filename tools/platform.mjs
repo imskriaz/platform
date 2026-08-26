@@ -32,8 +32,8 @@ const scriptPath = fileURLToPath(import.meta.url);
 const repositoryRoot = path.resolve(path.dirname(scriptPath), '..');
 const isWindows = process.platform === 'win32';
 const stateRoot = isWindows
-  ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'AlumniCommons')
-  : path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'alumnicommons');
+  ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'Platform')
+  : path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'platform');
 const binDirectory = path.join(stateRoot, 'bin');
 const logDirectory = path.join(stateRoot, 'logs');
 const statePath = path.join(stateRoot, 'processes.json');
@@ -105,7 +105,7 @@ function runtimeEnvironment() {
   if (!env.DB_PORT && env.DATABASE_URL) {
     try { env.DB_PORT = String(databaseEndpoint(env.DATABASE_URL).port); } catch { /* validation reports the malformed URL */ }
   }
-  env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/alumnicommons';
+  env.PLATFORM_TOOLS_ROOT ||= isWindows ? 'D:/tools' : '/opt/platform';
   env.PLATFORM_RESOURCE_PROFILE ||= 'auto';
   const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path');
   const inheritedPath = pathKey ? env[pathKey] : '';
@@ -1150,7 +1150,7 @@ async function start(command = 'start') {
   }
 
   saveState(state);
-  console.log('AlumniCommons is ready.');
+  console.log('Platform is ready.');
   console.log(`Web:   http://${env.WEB_HOST}:${env.WEB_PORT}`);
   console.log(`API:   http://${env.WEB_HOST}:${env.WEB_PORT}/api/v1`);
   console.log('Shortcut: platform');
@@ -1176,7 +1176,7 @@ async function startNodeDevelopment(state, env, profile, workerLaunch) {
   const applicationURL = `http://${env.WEB_HOST}:${env.WEB_PORT}`;
   await warmDevelopmentRoutes(env);
   saveState(state);
-  console.log('AlumniCommons Node development runtime is ready.');
+  console.log('Platform Node development runtime is ready.');
   console.log(`Application: ${applicationURL}`);
   console.log(`API:         ${applicationURL}/api/v1`);
   console.log('Shortcut: platform');
@@ -1250,7 +1250,7 @@ function stop() {
   if (existsSync(notificationWorkerReadyPath)) unlinkSync(notificationWorkerReadyPath);
   if (existsSync(notificationWorkerShutdownPath)) unlinkSync(notificationWorkerShutdownPath);
   saveState(state);
-  console.log('Stopped processes owned by the AlumniCommons launcher. External PostgreSQL was left running.');
+  console.log('Stopped processes owned by the Platform launcher. External PostgreSQL was left running.');
 }
 
 function logs() {

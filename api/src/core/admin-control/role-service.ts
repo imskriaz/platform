@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AdminRole, AdminRolePage, AdminRoleSummary, BulkAssignAdminRoleInput, BulkAssignAdminRoleResult, BulkDeleteAdminRolesInput, BulkDeleteAdminRolesResult, CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
+import type { AdminRole, AdminRolePage, AdminRoleSummary, BulkAssignAdminRoleInput, BulkAssignAdminRoleResult, BulkDeleteAdminRolesInput, BulkDeleteAdminRolesResult, CreateAdminRoleInput, UpdateAdminRoleInput } from '@platform/api-client';
 import { RoleCapabilityRegistry, PROTECTED_ROLE_KEYS, type RoleCapability, type RoleScope, type StoredRoleOverride } from '../roles/index.ts';
 import type { AdminActor, AdminRequestContext, AdminRoleRepository, RoleMutationSnapshot, StoredRoleDefinitionRow } from './types.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';

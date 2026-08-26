@@ -41,7 +41,7 @@ export class WhiskeySocketsBaileysAdapter implements WhatsAppBaileysAdapter {
   async connect(state: AuthenticationState): Promise<WhatsAppBaileysSocket> {
     return new WhiskeySocketsBaileysSocket(makeWASocket({
       auth: state,
-      browser: Browsers.appropriate('AlumniCommons'),
+      browser: Browsers.appropriate('Platform'),
       connectTimeoutMs: CONNECT_TIMEOUT_MS,
       defaultQueryTimeoutMs: QUERY_TIMEOUT_MS,
       keepAliveIntervalMs: 20_000,
@@ -98,7 +98,7 @@ class WhiskeySocketsBaileysSocket implements WhatsAppBaileysSocket {
   }
 
   logout(): Promise<void> {
-    return this.#socket.logout('AlumniCommons administrator disconnected this device.');
+    return this.#socket.logout('Platform administrator disconnected this device.');
   }
 
   close(): Promise<void> {

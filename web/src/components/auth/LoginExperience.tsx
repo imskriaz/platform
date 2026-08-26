@@ -6,7 +6,7 @@ import {
   useRequestOtp,
   useVerifyOtp,
   useVerifyPassword,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import IntlTelInput from '@intl-tel-input/react';
 import {
   Eye,

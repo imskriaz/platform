@@ -122,7 +122,7 @@ function keyRing(environment: NodeJS.ProcessEnv): ReadonlyMap<string, Buffer> {
 
 function aad(binding: DeliveryPayloadBinding): Buffer {
   return Buffer.from([
-    'alumnicommons-notification-payload', binding.id, binding.networkId,
+    'platform-notification-payload', binding.id, binding.networkId,
     binding.siteId, binding.channelId, binding.requestHash,
   ].join('\0'));
 }

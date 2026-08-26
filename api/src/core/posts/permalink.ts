@@ -1,4 +1,4 @@
-import type { ActiveLanguage, PostTypeDefinition } from '@alumnicommons/api-client';
+import type { ActiveLanguage, PostTypeDefinition } from '@platform/api-client';
 import type { PublishedPostRecord } from './types.ts';
 
 const DEFAULT_CATEGORY_SLUG = 'uncategorized';

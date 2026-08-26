@@ -1,7 +1,7 @@
 'use client';
 
-import { ApiError, useAdminEnvironment, useAdminPlugin } from '@alumnicommons/api-client';
-import { ErrorState } from '@alumnicommons/ui';
+import { ApiError, useAdminEnvironment, useAdminPlugin } from '@platform/api-client';
+import { ErrorState } from '@platform/ui';
 import dynamic from 'next/dynamic';
 import { WebsiteNotFound } from '@/components/WebsiteNotFound';
 import { canAccessAdminArea } from '@/lib/adminAccess';

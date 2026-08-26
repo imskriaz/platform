@@ -1,6 +1,6 @@
 'use client';
 
-import { ErrorState } from '@alumnicommons/ui';
+import { ErrorState } from '@platform/ui';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import {

@@ -5,7 +5,7 @@ import { pipeline } from 'node:stream/promises';
 import {
   marketplaceArtifactPath,
   MAX_MARKETPLACE_ARTIFACT_BYTES,
-} from '@alumnicommons/marketplace-client';
+} from '@platform/marketplace-client';
 import { MarketplaceArtifactError } from './errors.ts';
 
 const DOWNLOAD_STREAM_BUFFER_BYTES = 64 * 1024;

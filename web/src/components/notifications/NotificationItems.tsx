@@ -1,8 +1,8 @@
 'use client';
 
-import type { Notification } from '@alumnicommons/api-client';
+import type { Notification } from '@platform/api-client';
 import { Archive, Check, Circle, RotateCcw } from 'lucide-react';
-import { cn } from '@alumnicommons/ui';
+import { cn } from '@platform/ui';
 import { formatNotificationTime } from './model';
 
 export function NotificationItems({

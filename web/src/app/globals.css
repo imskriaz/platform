@@ -2,7 +2,7 @@
 @source '../';
 @source '../../../core/ui/src';
 @source '../../../themes/community/src';
-@import '@alumnicommons/theme-community/tokens.css';
+@import '@platform/theme-community/tokens.css';
 @import 'intl-tel-input/styles';
 
 @theme {

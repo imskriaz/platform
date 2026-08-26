@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: AlumniCommons Core API
+  title: Platform Core API
   version: 2026.3-core
   description: Canonical HTTP contract shared by web and mobile clients.
 servers:
@@ -2725,7 +2725,7 @@ paths:
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
-    sessionCookie: {type: apiKey, in: cookie, name: alumnicommons_session}
+    sessionCookie: {type: apiKey, in: cookie, name: platform_session}
   parameters:
     NetworkId:
       name: networkId

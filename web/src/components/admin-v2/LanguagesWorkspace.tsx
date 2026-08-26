@@ -1,7 +1,7 @@
 'use client';
 
-import { type AdminLanguage, useAdminEnvironment, useAdminLanguages, useInstallLanguageMarketplaceRelease, useLanguageMarketplace, useUpdateAdminLanguageState } from '@alumnicommons/api-client';
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@alumnicommons/ui';
+import { type AdminLanguage, useAdminEnvironment, useAdminLanguages, useInstallLanguageMarketplaceRelease, useLanguageMarketplace, useUpdateAdminLanguageState } from '@platform/api-client';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@platform/ui';
 import { Download } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { AdminListEmpty, type AdminListColumn, AdminListFilters, AdminListPrimaryAction, AdminListRowActions, AdminListSearch, AdminListTable, AdminListToolbar } from './AdminList';

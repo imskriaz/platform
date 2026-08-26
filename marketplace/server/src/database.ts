@@ -23,7 +23,7 @@ export function marketDatabasePool(): pg.Pool {
     statement_timeout: 15_000,
     lock_timeout: 2_000,
     idle_in_transaction_session_timeout: 5_000,
-    application_name: 'alumnicommons-marketplace',
+    application_name: 'platform-marketplace',
   });
   pool.on('error', (error) => console.error('Marketplace database pool failure.', error));
   return pool;

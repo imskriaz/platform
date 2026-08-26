@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import type { Block, BlockTypeDefinition } from '@alumnicommons/api-client';
-import type { FieldValue, FieldValueMap } from '@alumnicommons/field';
+import type { Block, BlockTypeDefinition } from '@platform/api-client';
+import type { FieldValue, FieldValueMap } from '@platform/field';
 import { SchemaForm } from './schema-form.tsx';
 import { blockEditorFieldSchema } from './block-editor.ts';
 

@@ -5,7 +5,7 @@ import {
   type DriverResult,
   type DriverSendContext,
   type NotificationChannelDriver,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { NotificationEncryptionKeyUnavailableError } from './errors.ts';
 import { resolve4, resolve6 } from 'node:dns/promises';
 import { request as httpRequest } from 'node:http';
@@ -69,7 +69,7 @@ export class HttpJsonNotificationDriver implements NotificationChannelDriver {
       Accept: 'application/json',
       'Content-Type': 'application/json',
       'Idempotency-Key': message.idempotencyKey,
-      'User-Agent': 'AlumniCommons-Notification/1',
+      'User-Agent': 'Platform-Notification/1',
     });
     headers.set('Authorization', `Bearer ${configuration.token}`);
 

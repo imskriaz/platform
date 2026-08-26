@@ -14,7 +14,7 @@ test('converts the existing pgx pool URL into a bounded Node PostgreSQL pool', (
   assert.equal(configuration.lock_timeout, 2_000);
   assert.equal(configuration.idle_in_transaction_session_timeout, 5_000);
   assert.equal(configuration.keepAlive, true);
-  assert.equal(configuration.application_name, 'alumnicommons-api');
+  assert.equal(configuration.application_name, 'platform-api');
   const connectionURL = new URL(String(configuration.connectionString));
   assert.equal(connectionURL.searchParams.get('sslmode'), 'disable');
   assert.equal(connectionURL.searchParams.has('pool_max_conns'), false);

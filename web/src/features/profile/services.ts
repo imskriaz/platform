@@ -3,7 +3,7 @@ import {
   type EffectiveMemberType,
   type MemberTypeDefinition,
   type SaveMemberTypeInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type {
   MemberType,
   MemberTypeAdminService,

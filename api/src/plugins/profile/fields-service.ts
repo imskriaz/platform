@@ -4,7 +4,7 @@ import type {
   ProfileFieldSchema,
   UpdateNetworkProfileFieldSchemaInput,
   UpdateProfileFieldSchemaInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   InvalidFieldSchemaError,
   flattenFields,
@@ -14,7 +14,7 @@ import {
   type FieldDefinitionOverride,
   type FieldGroupDefinition,
   type FieldSchemaOverrides,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';

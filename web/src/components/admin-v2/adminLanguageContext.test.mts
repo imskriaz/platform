@@ -29,7 +29,7 @@ test('remembers one language independently for each Site', () => {
   rememberAdminLanguage(storage, '12', 'bn');
   rememberAdminLanguage(storage, '18', 'en');
 
-  assert.equal(adminLanguageStorageKey('12'), 'alumnicommons.adminLanguage.12');
+  assert.equal(adminLanguageStorageKey('12'), 'platform.adminLanguage.12');
   assert.equal(readRememberedAdminLanguage(storage, '12'), 'bn');
   assert.equal(readRememberedAdminLanguage(storage, '18'), 'en');
 });

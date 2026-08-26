@@ -7,14 +7,14 @@ import {
   useMarkAllNotificationsRead,
   useNotifications,
   useUpdateNotificationState,
-} from "@alumnicommons/api-client";
+} from "@platform/api-client";
 import {
   Button,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@alumnicommons/ui";
+} from "@platform/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoginRedirect } from "@/components/LoginRedirect";

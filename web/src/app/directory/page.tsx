@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, useUsers } from "@alumnicommons/api-client";
-import { Button, RemoteDataContainer } from "@alumnicommons/ui";
+import { ApiError, useUsers } from "@platform/api-client";
+import { Button, RemoteDataContainer } from "@platform/ui";
 import { LoginRedirect } from "@/components/LoginRedirect";
 import { SitePageChrome } from "@/components/SiteChrome";
 import { useSiteTheme } from "@/themes/useSiteTheme";

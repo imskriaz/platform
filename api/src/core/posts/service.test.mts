@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ActiveLanguage, PostTypeDefinition } from '@alumnicommons/api-client';
+import type { ActiveLanguage, PostTypeDefinition } from '@platform/api-client';
 import { InvalidPostTypeCatalogError, PublicPostService } from './service.ts';
 import type {
   ActiveLanguageProvider,

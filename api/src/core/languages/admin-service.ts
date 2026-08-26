@@ -1,4 +1,4 @@
-import type { AdminLanguage, AdminLanguageListQuery, AdminLanguagePage, AdminScope, UpdateAdminLanguageStateInput } from '@alumnicommons/api-client';
+import type { AdminLanguage, AdminLanguageListQuery, AdminLanguagePage, AdminScope, UpdateAdminLanguageStateInput } from '@platform/api-client';
 import type { AdminRequestContext, AdminScope as InternalAdminScope } from '../admin-control/types.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import { ScopedLifecycleAdmin, type AdminLifecycleItem } from '../scoped-lifecycle/admin.ts';

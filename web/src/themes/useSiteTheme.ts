@@ -1,6 +1,6 @@
 'use client';
 
-import { useApiInfo } from '@alumnicommons/api-client';
+import { useApiInfo } from '@platform/api-client';
 import { resolveSiteTheme } from './registry';
 
 export function useSiteTheme() {

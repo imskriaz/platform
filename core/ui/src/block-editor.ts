@@ -1,5 +1,5 @@
-import type { Block, BlockTypeDefinition } from '@alumnicommons/api-client';
-import type { FieldSchemaDefinition, FieldValue, FieldValueMap } from '@alumnicommons/field';
+import type { Block, BlockTypeDefinition } from '@platform/api-client';
+import type { FieldSchemaDefinition, FieldValue, FieldValueMap } from '@platform/field';
 
 export function blockEditorFieldSchema(definition: BlockTypeDefinition): FieldSchemaDefinition | undefined {
   if (!definition.editor_schema) return undefined;

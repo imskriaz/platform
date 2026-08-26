@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 import { InvalidPublishedPostError, publishedPostPermalink } from './permalink.ts';
 import type { PublishedPostRecord } from './types.ts';
 

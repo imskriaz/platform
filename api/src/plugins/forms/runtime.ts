@@ -2,7 +2,7 @@ import {
   assertFieldSubmissionSchemaSupported,
   InvalidFieldSubmissionError,
   type NormalizedFieldSubmissionAnswer,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import { SiteFieldSchemaRepository } from '../../core/field/schema-repository.ts';
 import { PostgreSQLPluginActivationRepository } from '../../core/plugins/activation.ts';
 import type { RoleAuthorizationService } from '../../core/roles/service.ts';

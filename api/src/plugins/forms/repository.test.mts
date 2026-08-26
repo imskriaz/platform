@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaDefinition } from '@alumnicommons/field';
+import type { FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient, QueryResult } from 'pg';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormRevisionConflictError, FormSubmissionConflictError } from './errors.ts';

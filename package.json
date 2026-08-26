@@ -1,5 +1,5 @@
 {
-  "name": "alumnicommons-monorepo",
+  "name": "platform-monorepo",
   "private": true,
   "version": "1.0.0",
   "packageManager": "pnpm@11.20.0",
@@ -7,18 +7,18 @@
     "start": "node tools/platform.mjs start",
     "platform": "node tools/platform.mjs",
     "dev": "node tools/platform.mjs dev",
-    "marketplace:start": "pnpm --filter @alumnicommons/marketplace start",
-    "marketplace:dev": "pnpm --filter @alumnicommons/marketplace dev",
+    "marketplace:start": "pnpm --filter @platform/marketplace start",
+    "marketplace:dev": "pnpm --filter @platform/marketplace dev",
     "build": "turbo build",
     "lint": "turbo lint",
     "check-types": "turbo check-types",
     "test": "node --test tools/*.test.mjs",
-    "db:migrate": "corepack pnpm --filter @alumnicommons/api db:migrate",
-    "db:migrate:development": "corepack pnpm --filter @alumnicommons/api db:migrate:development",
-    "db:status": "corepack pnpm --filter @alumnicommons/api db:status",
-    "db:reset": "corepack pnpm --filter @alumnicommons/api db:reset",
-    "generate:theme-tokens": "corepack pnpm --filter @alumnicommons/theme-community generate:tokens",
-    "check:theme-tokens": "corepack pnpm --filter @alumnicommons/theme-community check:tokens"
+    "db:migrate": "corepack pnpm --filter @platform/api db:migrate",
+    "db:migrate:development": "corepack pnpm --filter @platform/api db:migrate:development",
+    "db:status": "corepack pnpm --filter @platform/api db:status",
+    "db:reset": "corepack pnpm --filter @platform/api db:reset",
+    "generate:theme-tokens": "corepack pnpm --filter @platform/theme-community generate:tokens",
+    "check:theme-tokens": "corepack pnpm --filter @platform/theme-community check:tokens"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

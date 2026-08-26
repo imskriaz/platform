@@ -3,7 +3,7 @@ import type {
   FieldSchemaDefinition,
   FieldValue,
   FieldValueMap,
-} from '@alumnicommons/field';
+} from '@platform/field';
 
 const OCCURRENCE_SEPARATOR = '::occurrence::';
 

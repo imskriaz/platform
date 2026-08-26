@@ -6,11 +6,11 @@ test('reads bearer credentials before the host-only session cookie', () => {
   const request = new Request('http://localhost', {
     headers: {
       authorization: `Bearer ${'A'.repeat(43)}`,
-      cookie: `other=value; alumnicommons_session=${'B'.repeat(43)}`,
+      cookie: `other=value; platform_session=${'B'.repeat(43)}`,
     },
   });
   assert.equal(sessionCredential(request), 'A'.repeat(43));
-  assert.equal(requestCookie(request, 'alumnicommons_session'), 'B'.repeat(43));
+  assert.equal(requestCookie(request, 'platform_session'), 'B'.repeat(43));
 });
 
 test('does not accept unrelated authorization schemes or cookie names', () => {

@@ -1,4 +1,4 @@
-import type { AdminEnvironment } from '@alumnicommons/api-client';
+import type { AdminEnvironment } from '@platform/api-client';
 import type { AdminArea } from '@/components/admin-v2/adminNavigation';
 
 export function isAdminPath(pathname: string): boolean {

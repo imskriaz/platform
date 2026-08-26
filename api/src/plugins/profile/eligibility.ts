@@ -1,4 +1,4 @@
-import type { ConditionOperator, FieldValueMap } from '@alumnicommons/field';
+import type { ConditionOperator, FieldValueMap } from '@platform/field';
 import type { PoolClient } from 'pg';
 
 export type ProfileEligibilityField = {

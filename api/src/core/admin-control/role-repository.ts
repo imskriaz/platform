@@ -3,7 +3,7 @@ import { withTransaction, type TransactionContext } from '../../database/pool.ts
 import { parseDatabaseCount } from '../pagination.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyInputError, AdminPolicyNotFoundError } from './errors.ts';
 import type { AdminRequestContext, AdminRoleRepository, AdminScope, RoleMutationSnapshot, StoredRoleDefinitionRow, TransactionRunner } from './types.ts';
-import type { CreateAdminRoleInput, UpdateAdminRoleInput } from '@alumnicommons/api-client';
+import type { CreateAdminRoleInput, UpdateAdminRoleInput } from '@platform/api-client';
 import type { StoredRoleOverride } from '../roles/types.ts';
 
 type DefinitionRow = {

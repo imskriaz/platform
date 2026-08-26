@@ -1,4 +1,4 @@
-import type { FieldGroupPage } from '@alumnicommons/api-client';
+import type { FieldGroupPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { parseDatabaseCount, type NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

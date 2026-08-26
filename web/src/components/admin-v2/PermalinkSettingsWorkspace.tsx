@@ -6,8 +6,8 @@ import {
   useAdminEnvironment,
   useSitePermalinkSettings,
   useUpdateSitePermalinkSettings,
-} from '@alumnicommons/api-client';
-import { AdminFormControl, Button, ErrorState } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { AdminFormControl, Button, ErrorState } from '@platform/ui';
 import { useEffect, useState } from 'react';
 import { text } from '@/lib/text';
 import { AdminPageHeader } from './AdminPageHeader';

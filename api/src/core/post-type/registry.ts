@@ -1,4 +1,4 @@
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 import type { PostTypeRegistrar, PostTypeRegistrationScope, WordPressPostTypeArgs, WordPressPostTypeLabels, WordPressPostTypeRewrite } from './types.ts';
 
 const POST_TYPE_KEY = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;

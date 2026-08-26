@@ -10,11 +10,11 @@ export function createNextConfig(environment = process.env) {
     },
     cacheMaxMemorySize: 16 * 1024 * 1024,
     transpilePackages: [
-      '@alumnicommons/api',
-      '@alumnicommons/ui',
-      '@alumnicommons/api-client',
-      '@alumnicommons/theme-community',
-      '@alumnicommons/field',
+      '@platform/api',
+      '@platform/ui',
+      '@platform/api-client',
+      '@platform/theme-community',
+      '@platform/field',
     ],
     experimental: {
       // Keep Next on the CLI path; the repository runs the authoritative check-types task first.
@@ -23,7 +23,7 @@ export function createNextConfig(environment = process.env) {
     // Dev-server origin protection for the canonical development Site domains.
     allowedDevOrigins: [
       'localhost',
-      'alumnicommons.localhost',
+      'platform.localhost',
       'my.ateb.localhost',
       'www.ateb.localhost',
       'my.tecnaa.localhost',
@@ -32,7 +32,7 @@ export function createNextConfig(environment = process.env) {
       'new.atebd.com',
       'myn.tecnaa.org',
       'new.tecnaa.org',
-      'new.alumnicommons.com',
+      'new.platform.com',
     ],
     async headers() {
       return [

@@ -14,7 +14,7 @@ import {
   type UserMembershipPlanOptions,
   type UserMembershipPlanPage,
   type UserMembershipSummary,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type {
   MembershipEligibility,
   NetworkSubscription,

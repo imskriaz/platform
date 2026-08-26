@@ -6,7 +6,7 @@ import type {
   BrowserAuthExchangeResult,
   BrowserAuthStartInput,
   BrowserAuthStartResult,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { withTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import {

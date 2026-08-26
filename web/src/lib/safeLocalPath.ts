@@ -1,4 +1,4 @@
-const LOCAL_ORIGIN = 'https://local.alumnicommons.invalid';
+const LOCAL_ORIGIN = 'https://local.platform.invalid';
 const MAX_LOCAL_PATH_LENGTH = 2_048;
 
 export function safeLocalPath(value: string | null | undefined, fallback = '/'): string {

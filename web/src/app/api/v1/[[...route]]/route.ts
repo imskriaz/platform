@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { routeApiRequest } from '@alumnicommons/api';
+import { routeApiRequest } from '@platform/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

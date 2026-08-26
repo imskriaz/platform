@@ -164,11 +164,11 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
 }
 
 type ResolverState = typeof globalThis & {
-  alumniCommonsTenantResolver?: TenantResolver;
+  platformTenantResolver?: TenantResolver;
 };
 
 export function tenantResolver(): TenantResolver {
   const state = globalThis as ResolverState;
-  state.alumniCommonsTenantResolver ??= new TenantResolver();
-  return state.alumniCommonsTenantResolver;
+  state.platformTenantResolver ??= new TenantResolver();
+  return state.platformTenantResolver;
 }

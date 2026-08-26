@@ -1,9 +1,9 @@
 import { createElement, type ComponentType, type ReactNode } from 'react';
-import type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
-import { conditionOperators, matchesConditionGroup, type ConditionRule, type FieldValueMap } from '@alumnicommons/field';
+import type { Block, BlockCondition, BlockTree } from '@platform/api-client';
+import { conditionOperators, matchesConditionGroup, type ConditionRule, type FieldValueMap } from '@platform/field';
 import type { ThemeSite } from './site-theme.ts';
 
-export type { Block, BlockCondition, BlockTree } from '@alumnicommons/api-client';
+export type { Block, BlockCondition, BlockTree } from '@platform/api-client';
 
 export const BLOCK_THEME_API_VERSION = 2;
 const PLUGIN_KEY = /^[a-z][a-z0-9_-]{0,63}$/u;

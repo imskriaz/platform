@@ -1,7 +1,7 @@
 import type {
   LanguageInstallCandidate, LanguageManifest, PluginInstallCandidate, PluginManifest,
   StoredMarketplaceArtifact, ThemeInstallCandidate, ThemeManifest,
-} from '@alumnicommons/marketplace-client';
+} from '@platform/marketplace-client';
 
 export type MarketplaceTransactionContext = { networkId?: string; siteId?: string; userId?: string; platformAdmin?: boolean; networkAdmin?: boolean; authentication?: boolean; sessionTokenHash?: string };
 export type MarketplaceDatabaseClient = { query<Row = Record<string, unknown>>(sql: string, values?: readonly unknown[]): Promise<{ rows: Row[]; rowCount?: number | null }> };

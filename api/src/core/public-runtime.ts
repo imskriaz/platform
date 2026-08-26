@@ -47,13 +47,13 @@ import { DefaultFeaturedMediaService, PostgresFeaturedMediaRepository } from './
 export type PublicRuntime = Awaited<ReturnType<typeof createPublicRuntime>>;
 
 type PublicRuntimeState = typeof globalThis & {
-  alumniCommonsPublicRuntime?: Promise<PublicRuntime>;
+  platformPublicRuntime?: Promise<PublicRuntime>;
 };
 
 export function publicRuntime(): Promise<PublicRuntime> {
   const state = globalThis as PublicRuntimeState;
-  state.alumniCommonsPublicRuntime ??= createPublicRuntime();
-  return state.alumniCommonsPublicRuntime;
+  state.platformPublicRuntime ??= createPublicRuntime();
+  return state.platformPublicRuntime;
 }
 
 async function createPublicRuntime() {

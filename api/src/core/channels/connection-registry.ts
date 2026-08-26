@@ -4,7 +4,7 @@ import type {
   ManagedChannelConnectionRegistrationScope,
   NotificationTransactionRunner,
   NotificationTransport,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { NotificationDriverUnavailableError } from './errors.ts';
 import { withTransaction } from '../../database/pool.ts';
 

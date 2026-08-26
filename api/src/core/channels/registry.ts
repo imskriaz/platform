@@ -4,7 +4,7 @@ import type {
   NotificationDriverRegistrationScope,
   NotificationTransactionRunner,
   NotificationTransport,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { validNotificationTransport } from './validation.ts';
 
 export class NotificationChannelDriverRegistry {

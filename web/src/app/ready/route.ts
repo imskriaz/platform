@@ -1,4 +1,4 @@
-import { applicationReady, jsonResponse } from '@alumnicommons/api';
+import { applicationReady, jsonResponse } from '@platform/api';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

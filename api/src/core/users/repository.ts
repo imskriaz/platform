@@ -1,4 +1,4 @@
-import type { UserPage } from '@alumnicommons/api-client';
+import type { UserPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { parseDatabaseCount, type NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

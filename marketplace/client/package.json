@@ -1,5 +1,5 @@
 {
-  "name": "@alumnicommons/marketplace-client",
+  "name": "@platform/marketplace-client",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "check-types": "tsc --noEmit",
     "test": "node --test src/*.test.mts"
   },
-  "dependencies": { "@alumnicommons/extensions": "workspace:*", "yauzl": "3.4.0" },
+  "dependencies": { "@platform/extensions": "workspace:*", "yauzl": "3.4.0" },
   "devDependencies": {
     "@types/node": "24.13.3",
     "@types/yauzl": "2.10.3",

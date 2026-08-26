@@ -1,4 +1,4 @@
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 import { siteExtensionRegistry } from '../../extensions/registry.ts';
 
 export type AdminArea = 'site' | 'network' | 'platform';

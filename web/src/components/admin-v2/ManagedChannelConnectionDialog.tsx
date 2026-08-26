@@ -7,7 +7,7 @@ import {
   type ManagedChannelConnectionProvider,
   type ManagedChannelConnectionState,
   type StartManagedChannelConnectionInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   AdminFormControl,
   Button,
@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { text } from '@/lib/text';
@@ -326,7 +326,7 @@ function PairingChoice({ method, phone, provider, disabled, onMethodChange, onPh
     <div className="space-y-4">
       {provider.community && (
         <div className="border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-950">
-          {provider.admin_notice ?? 'This independently published community provider is not endorsed by AlumniCommons. Review its publisher and terms before connecting it.'}
+          {provider.admin_notice ?? 'This independently published community provider is not endorsed by Platform. Review its publisher and terms before connecting it.'}
         </div>
       )}
       {createsNetworkOverride && (

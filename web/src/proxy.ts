@@ -8,7 +8,7 @@ import type {
   BrowserAuthAuthorizeResult,
   BrowserAuthExchangeResult,
   BrowserAuthStartResult,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   adminAreaFromPath,
   canAccessAdminArea,
@@ -33,9 +33,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.delete('x-alumnicommons-site-context');
-  requestHeaders.delete('x-alumnicommons-site-base-path');
-  requestHeaders.delete('x-alumnicommons-admin-environment');
+  requestHeaders.delete('x-platform-site-context');
+  requestHeaders.delete('x-platform-site-base-path');
+  requestHeaders.delete('x-platform-admin-environment');
   let siteBasePath: string;
   let site: ApiInfo;
   let scheme: 'http' | 'https';
@@ -55,7 +55,7 @@ export async function proxy(request: NextRequest) {
     }
     site = resolved.site;
     siteBasePath = parseCanonicalSiteURL(site.url)?.pathname.replace(/\/$/, '') || '/';
-    requestHeaders.set('x-alumnicommons-site-context', encodeURIComponent(JSON.stringify(site)));
+    requestHeaders.set('x-platform-site-context', encodeURIComponent(JSON.stringify(site)));
   } catch {
     return new NextResponse('Site resolution is temporarily unavailable.', {
       status: 503,
@@ -63,7 +63,7 @@ export async function proxy(request: NextRequest) {
     });
   }
 
-  requestHeaders.set('x-alumnicommons-site-base-path', siteBasePath);
+  requestHeaders.set('x-platform-site-base-path', siteBasePath);
   const applicationPath = siteBasePath !== '/' && (originalPath === siteBasePath || originalPath.startsWith(`${siteBasePath}/`))
     ? originalPath.slice(siteBasePath.length) || '/'
     : originalPath;
@@ -97,7 +97,7 @@ export async function proxy(request: NextRequest) {
       return unavailableResponse();
     } else if (resolved.environment) {
       requestHeaders.set(
-        'x-alumnicommons-admin-environment',
+        'x-platform-admin-environment',
         encodeURIComponent(JSON.stringify(resolved.environment)),
       );
     }
@@ -140,7 +140,7 @@ async function continueBrowserHandoff(
     host: request.headers.get('host') ?? new URL(site.url).host,
     'Content-Type': 'application/json',
     Origin: `${scheme}://${request.headers.get('host') ?? new URL(site.url).host}`,
-    'X-AlumniCommons-Site-Path': request.nextUrl.pathname,
+    'X-Platform-Site-Path': request.nextUrl.pathname,
     'X-Forwarded-Proto': scheme,
   };
   const cookie = request.headers.get('cookie');
@@ -212,7 +212,7 @@ function browserRedirect(destination: string, setCookies: readonly string[]): Ne
 
 function siteLocalURL(siteURL: string, localPath: string): string {
   const safePath = safeLocalPath(localPath);
-  const local = new URL(safePath, 'https://local.alumnicommons.invalid');
+  const local = new URL(safePath, 'https://local.platform.invalid');
   const destination = new URL(siteApplicationURL(siteURL, local.pathname));
   destination.search = local.search;
   return destination.href;
@@ -293,7 +293,7 @@ function resolveSite(host: string, path: string, scheme: 'http' | 'https'): Prom
     '/api/v1/info',
     {
       host,
-      'X-AlumniCommons-Site-Path': path,
+      'X-Platform-Site-Path': path,
       'X-Forwarded-Proto': scheme,
     },
     isApiInfo,
@@ -309,7 +309,7 @@ function resolveAdminEnvironment(
 ): Promise<{ status: number; environment?: AdminEnvironment }> {
   const headers: Record<string, string> = {
     host,
-    'X-AlumniCommons-Site-Path': path,
+    'X-Platform-Site-Path': path,
     'X-Forwarded-Proto': scheme,
   };
   if (cookie) headers.cookie = cookie;
@@ -329,7 +329,7 @@ function resolveAuthSession(
 ): Promise<{ status: number; session?: AuthSession }> {
   const headers: Record<string, string> = {
     host,
-    'X-AlumniCommons-Site-Path': path,
+    'X-Platform-Site-Path': path,
     'X-Forwarded-Proto': scheme,
   };
   if (cookie) headers.cookie = cookie;

@@ -1,4 +1,4 @@
-import type { ApiInfo } from '@alumnicommons/api-client';
+import type { ApiInfo } from '@platform/api-client';
 import type { TenantContext } from './resolver.ts';
 import { compiledThemeRegistry } from '../themes/registry.ts';
 

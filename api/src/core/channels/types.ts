@@ -3,7 +3,7 @@ import type {
   ConfiguredChannel,
   DriverMessage,
   NotificationTransport,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
 export const CORE_NOTIFICATION_TRANSPORTS = ['mail', 'sms', 'whatsapp'] as const;

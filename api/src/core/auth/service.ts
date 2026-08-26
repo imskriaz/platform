@@ -8,7 +8,7 @@ import type {
   OtpRequestInput,
   OtpVerifyInput,
   PasswordVerifyInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { withTransaction } from '../../database/pool.ts';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
@@ -391,11 +391,11 @@ function authenticationContext(tenant: TenantContext) {
 }
 
 type AuthenticationState = typeof globalThis & {
-  alumniCommonsAuthenticationService?: AuthenticationService;
+  platformAuthenticationService?: AuthenticationService;
 };
 
 export function authenticationService(): AuthenticationService {
   const state = globalThis as AuthenticationState;
-  state.alumniCommonsAuthenticationService ??= new AuthenticationService();
-  return state.alumniCommonsAuthenticationService;
+  state.platformAuthenticationService ??= new AuthenticationService();
+  return state.platformAuthenticationService;
 }

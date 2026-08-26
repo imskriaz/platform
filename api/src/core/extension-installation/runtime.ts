@@ -13,7 +13,7 @@ import {
   type ThemeArtifactStore,
   type ThemeInstallCandidate,
   type ThemeManifest,
-} from '@alumnicommons/marketplace-client';
+} from '@platform/marketplace-client';
 import type {
   MarketplaceLanguagePage,
   LanguageInstallation,
@@ -21,7 +21,7 @@ import type {
   MarketplaceThemePage,
   PluginMarketplaceInstallation,
   ThemeMarketplaceInstallation,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 

@@ -8,7 +8,7 @@ import {
   type FieldSchemaDefinition,
   type FieldValue,
   type FieldValueMap,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import {
   adminFormAdapter,
   coreFormAdapter,

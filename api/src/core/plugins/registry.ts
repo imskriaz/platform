@@ -1,5 +1,5 @@
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
-import type { ManagedChannelConnectionRegistrationScope } from '@alumnicommons/notification-contracts';
+import type { PostTypeDefinition } from '@platform/api-client';
+import type { ManagedChannelConnectionRegistrationScope } from '@platform/notification-contracts';
 import { compileBlocks, registerCoreBlocks, type BlockCatalog, type BlockRegistrar } from '../blocks/index.ts';
 import type { PluginNotificationDriverRegistration, RegisterNotificationDrivers } from '../channels/service.ts';
 import type { CoreHookRegistration, RegisterCoreHooks } from '../extensions/core-hooks.ts';
@@ -10,7 +10,7 @@ import { formsManifest, formsRoleContribution } from '../../plugins/forms/manife
 import { membershipsManifest, membershipsRoleContribution } from '../../plugins/memberships/manifest.ts';
 import { profileManifest, profileRoleContribution } from '../../plugins/profile/manifest.ts';
 import type { PluginManifest } from './types.ts';
-import { validateExtensionDependencyGraph, validateExtensionIdentity } from '@alumnicommons/extensions';
+import { validateExtensionDependencyGraph, validateExtensionIdentity } from '@platform/extensions';
 
 export type RegisterManagedChannelConnections = (scope: ManagedChannelConnectionRegistrationScope) => void;
 

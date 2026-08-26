@@ -3,7 +3,7 @@ import test from 'node:test';
 import { RoleCapabilityRegistry } from '../roles/index.ts';
 import { AdminRoleService } from './role-service.ts';
 import type { AdminRequestContext, AdminRoleRepository, AdminScope, StoredRoleDefinitionRow } from './types.ts';
-import type { CreateAdminRoleInput } from '@alumnicommons/api-client';
+import type { CreateAdminRoleInput } from '@platform/api-client';
 import { profileRoleContribution } from '../../plugins/profile/manifest.ts';
 
 const scope: AdminScope = { scopeType: 'site', networkId: '1', siteId: '2' };

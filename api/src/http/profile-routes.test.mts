@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AuthSession } from '@alumnicommons/api-client';
+import type { AuthSession } from '@platform/api-client';
 import { ProfileInactiveError } from '../plugins/profile/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { routeAdminOperation } from './admin-routes.ts';

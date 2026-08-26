@@ -24,8 +24,8 @@ test('signs a bound and expiring browser flow', () => {
     verifier,
     returnPath: '/admin?view=sites',
     sourceURL: 'http://my.ateb.localhost:3000',
-    targetURL: 'http://alumnicommons.localhost:3000',
-    targetOrigin: 'http://alumnicommons.localhost:3000',
+    targetURL: 'http://platform.localhost:3000',
+    targetOrigin: 'http://platform.localhost:3000',
     networkId: '3',
     siteId: '31',
   }, key);

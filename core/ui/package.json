@@ -1,5 +1,5 @@
 {
-  "name": "@alumnicommons/ui",
+  "name": "@platform/ui",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,8 @@
     "test": "node --test src/*.test.mjs src/*.test.mts"
   },
   "dependencies": {
-    "@alumnicommons/api-client": "workspace:*",
-    "@alumnicommons/field": "workspace:*",
+    "@platform/api-client": "workspace:*",
+    "@platform/field": "workspace:*",
     "@radix-ui/react-dialog": "1.1.23",
     "@radix-ui/react-popover": "1.1.23",
     "@radix-ui/react-slot": "^1.1.0",

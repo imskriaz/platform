@@ -1,4 +1,4 @@
-import type { AuthUser } from '@alumnicommons/api-client';
+import type { AuthUser } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 

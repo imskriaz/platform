@@ -1,4 +1,4 @@
-import { LoadingState } from '@alumnicommons/ui';
+import { LoadingState } from '@platform/ui';
 
 export default function Loading() {
   return (

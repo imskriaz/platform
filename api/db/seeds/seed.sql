@@ -5,7 +5,7 @@ SELECT set_config('app.is_platform_admin', 'true', true);
 INSERT INTO networks (id, name, phone, status) VALUES
 (1, 'TECN Alumni Association', '+8801700000111', 'active'),
 (2, 'Association of Textile Engineers, Bangladesh', '+8801700000121', 'active'),
-(3, 'AlumniCommons', '+8801700000101', 'active'),
+(3, 'Platform', '+8801700000101', 'active'),
 (4, 'ASA', '', 'active')
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name,
@@ -34,7 +34,7 @@ VALUES
 (12, 1, 'TECNAA Public Site', 'https://new.tecnaa.org', FALSE, 'public'),
 (21, 2, 'ATEB Member Area', 'https://myn.atebd.com', TRUE, 'private'),
 (22, 2, 'ATEB Public Site', 'https://new.atebd.com', FALSE, 'public'),
-(31, 3, 'AlumniCommons Platform', 'https://new.alumnicommons.com', TRUE, 'public'),
+(31, 3, 'Platform Platform', 'https://new.platform.com', TRUE, 'public'),
 (41, 4, 'ASA Member Area', 'https://myn.asalumni.com', TRUE, 'private'),
 (42, 4, 'ASA Public Site', 'https://new.asalumni.com', FALSE, 'public')
 ON CONFLICT (id) DO UPDATE SET
@@ -54,7 +54,7 @@ VALUES
 (1, 12, 'url_alias.local', 'text', 'http://www.tecnaa.localhost:3000'),
 (2, 21, 'url_alias.local', 'text', 'http://my.ateb.localhost:3000'),
 (2, 22, 'url_alias.local', 'text', 'http://www.ateb.localhost:3000'),
-(3, 31, 'url_alias.local', 'text', 'http://alumnicommons.localhost:3000'),
+(3, 31, 'url_alias.local', 'text', 'http://platform.localhost:3000'),
 (3, 31, 'url_alias.loopback', 'text', 'http://localhost:3000'),
 (3, 31, 'url_alias.loopback_ipv4', 'text', 'http://127.0.0.1:3000'),
 (4, 41, 'url_alias.local', 'text', 'http://my.asalumni.localhost:3000'),
@@ -91,7 +91,7 @@ VALUES
 (2, 21, 'phone', 'text', '+8801700000121'),
 (2, 22, 'administration_email', 'text', 'info@atebd.com'),
 (2, 22, 'phone', 'text', '+8801700000121'),
-(3, 31, 'administration_email', 'text', 'info@alumnicommons.com'),
+(3, 31, 'administration_email', 'text', 'info@platform.com'),
 (3, 31, 'phone', 'text', '+8801700000101'),
 (4, 41, 'administration_email', 'text', 'info@asalumni.com'),
 (4, 41, 'phone', 'text', ''),
@@ -220,7 +220,7 @@ VALUES
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
  TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
  'seed.notification.504', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-19 10:30:00+00'),
-(505, 3, NULL, 403, 101, 'core.welcome', 'Welcome to AlumniCommons',
+(505, 3, NULL, 403, 101, 'core.welcome', 'Welcome to Platform',
  'Your notification center is ready. Important updates will stay easy to find.', '/content',
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
  TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
@@ -264,12 +264,12 @@ WHERE (notifications.network_id, notifications.site_id, notifications.channel_id
 INSERT INTO post
 	(id, network_id, site_id, post_type, locale, title, slug, body_markdown, status, published_at)
 VALUES
-(301, 1, 12, 'post', 'en', 'Welcome to the new TECNAA website', 'welcome-new-tecnaa-website', 'The TECN Alumni Association has moved to its new AlumniCommons-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(302, 2, 22, 'post', 'en', 'Welcome to the new ATEB website', 'welcome-new-ateb-website', 'The Association of Textile Engineers, Bangladesh has moved to its new AlumniCommons-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(301, 1, 12, 'post', 'en', 'Welcome to the new TECNAA website', 'welcome-new-tecnaa-website', 'The TECN Alumni Association has moved to its new Platform-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(302, 2, 22, 'post', 'en', 'Welcome to the new ATEB website', 'welcome-new-ateb-website', 'The Association of Textile Engineers, Bangladesh has moved to its new Platform-powered home.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (303, 1, 11, 'post', 'en', 'TECNAA Member Community Launch', 'tecnaa-member-community-launch', 'The member area is now live for all TECNAA members.', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (311, 1, 12, 'page', 'en', 'TECNAA Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (321, 2, 22, 'page', 'en', 'ATEB Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
-(331, 3, 31, 'page', 'en', 'AlumniCommons Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00')
+(331, 3, 31, 'page', 'en', 'Platform Home', 'home', '', 'published', TIMESTAMPTZ '2026-01-01 00:00:00+00')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     site_id = EXCLUDED.site_id,
@@ -291,7 +291,7 @@ VALUES
 (2, 1, 12, 311, 'grid', 'core.query', 2, '{}'),
 (3, 2, 22, 321, 'hero', 'core.heading', 1, '{"text":"ATEB"}'),
 (4, 2, 22, 321, 'grid', 'core.query', 2, '{}'),
-(5, 3, 31, 331, 'hero', 'core.heading', 1, '{"text":"AlumniCommons"}')
+(5, 3, 31, 331, 'hero', 'core.heading', 1, '{"text":"Platform"}')
 ON CONFLICT (id) DO UPDATE SET
     network_id = EXCLUDED.network_id,
     site_id = EXCLUDED.site_id,

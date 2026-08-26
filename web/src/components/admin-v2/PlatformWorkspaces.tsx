@@ -17,7 +17,7 @@ import {
   usePlatformSites,
   useUpdatePlatformNetwork,
   useUpdatePlatformSite,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   AdminFormControl,
   Button,
@@ -30,7 +30,7 @@ import {
   DialogTitle,
   ErrorState,
   Input,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { buildNetworkCSV } from '../../lib/networkCSV';
 import { parseCanonicalSiteURL } from '../../lib/siteApplicationURL';
 import { text } from '@/lib/text';

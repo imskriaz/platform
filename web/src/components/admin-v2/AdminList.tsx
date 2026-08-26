@@ -10,7 +10,7 @@ import {
   useState,
   type ComponentPropsWithoutRef,
 } from 'react';
-import { Button, Input, cn } from '@alumnicommons/ui';
+import { Button, Input, cn } from '@platform/ui';
 import { ArrowDown, ArrowUp, ArrowUpDown, ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useAdminTranslations } from './adminLocalization';
@@ -80,7 +80,7 @@ const AdminListViewContext = createContext<AdminListViewContextValue>({
   setView: () => undefined,
 });
 
-const listViewPreferenceKey = 'alumnicommons.admin.list-view-mode';
+const listViewPreferenceKey = 'platform.admin.list-view-mode';
 
 export function useAdminListView() {
   return useContext(AdminListViewContext);

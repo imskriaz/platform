@@ -1,4 +1,4 @@
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 
 export type ContentListFeatures = Readonly<{
   hierarchical: boolean;
@@ -70,7 +70,7 @@ export function contentTypeLabels(
 }
 
 export function contentListPreferenceKey(postType: string) {
-  return `alumnicommons.admin.content-list.${postType}`;
+  return `platform.admin.content-list.${postType}`;
 }
 
 export function parseContentListPreferences(value: string | null): ContentListPreferences {

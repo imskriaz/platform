@@ -1,7 +1,7 @@
 'use client';
 
-import { type AdminTheme, useAdminEnvironment, useAdminThemes, useInstallThemeMarketplaceRelease, useThemeMarketplace, useUpdateAdminThemeState } from '@alumnicommons/api-client';
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@alumnicommons/ui';
+import { type AdminTheme, useAdminEnvironment, useAdminThemes, useInstallThemeMarketplaceRelease, useThemeMarketplace, useUpdateAdminThemeState } from '@platform/api-client';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@platform/ui';
 import { Download, Palette } from 'lucide-react';
 import { useState } from 'react';
 import { SiteLink } from '@/components/SitePathProvider';

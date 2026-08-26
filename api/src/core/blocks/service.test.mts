@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BlockTree, BlockTypeDefinition, PostTypeDefinition, ReplaceBlocks } from '@alumnicommons/api-client';
+import type { BlockTree, BlockTypeDefinition, PostTypeDefinition, ReplaceBlocks } from '@platform/api-client';
 import { DefaultBlockService } from './service.ts';
 import { BlockForbiddenError } from './errors.ts';
 import type { BlockRepository } from './types.ts';

@@ -1,7 +1,7 @@
 'use client';
 
-import { useActiveLanguages } from '@alumnicommons/api-client';
-import { AdminFormControl, type FormOption } from '@alumnicommons/ui';
+import { useActiveLanguages } from '@platform/api-client';
+import { AdminFormControl, type FormOption } from '@platform/ui';
 import { text } from '@/lib/text';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
 

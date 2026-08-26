@@ -2,4 +2,4 @@ This Marketplace artifact bundles @whiskeysockets/baileys 7.0.0-rc14.
 
 The accompanying LICENSE file is the MIT license and copyright notice shipped
 with that bundled Baileys dependency. It does not assert a license for
-AlumniCommons or for package-original source code.
+Platform or for package-original source code.

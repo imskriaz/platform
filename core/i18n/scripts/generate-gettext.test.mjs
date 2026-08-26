@@ -11,7 +11,7 @@ import { parseMO, gettext, ngettext } from '../src/mo.ts';
 const run = promisify(execFile);
 
 test('Gettext generation preserves PO context and plural entries', async () => {
-  const root = await mkdtemp(path.join(tmpdir(), 'alumnicommons-i18n-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'platform-i18n-'));
   try {
     const po = path.join(root, 'catalog.po');
     const mo = path.join(root, 'catalog.mo');

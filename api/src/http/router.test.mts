@@ -8,18 +8,18 @@ const tenant = {
   site_id: 'site-1',
   site_name: 'Alumni Site',
   site_icon_url: null,
-  url: 'http://alumnicommons.localhost:3000',
+  url: 'http://platform.localhost:3000',
   scope: 'site' as const,
   status: 'public' as const,
-  origin: 'http://alumnicommons.localhost:3000',
+  origin: 'http://platform.localhost:3000',
   path_prefix: '/',
 };
 
 test('serves the OpenAPI info operation from the resolved Site', async () => {
   const request = new Request('http://127.0.0.1/api/v1/info', {
     headers: {
-      host: 'alumnicommons.localhost:3000',
-      'x-alumnicommons-site-path': '/admin',
+      host: 'platform.localhost:3000',
+      'x-platform-site-path': '/admin',
     },
   });
   let resolution: { origin: string; path: string } | undefined;
@@ -32,7 +32,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('x-request-id') ?? '', /^[0-9a-f-]{36}$/u);
   assert.deepEqual(resolution, {
-    origin: 'http://alumnicommons.localhost:3000',
+    origin: 'http://platform.localhost:3000',
     path: '/admin',
   });
   assert.deepEqual(await response.json(), {
@@ -75,7 +75,7 @@ test('does not trust a forwarded scheme on a browser-facing request URL', async 
   let origin = '';
   const response = await routeApiRequest(
     new Request('http://public.example/api/v1/info', {
-      headers: { host: 'alumnicommons.localhost:3000', 'x-forwarded-proto': 'https' },
+      headers: { host: 'platform.localhost:3000', 'x-forwarded-proto': 'https' },
     }),
     ['info'],
     async (resolvedOrigin) => {
@@ -84,7 +84,7 @@ test('does not trust a forwarded scheme on a browser-facing request URL', async 
     },
   );
   assert.equal(response.status, 200);
-  assert.equal(origin, 'http://alumnicommons.localhost:3000');
+  assert.equal(origin, 'http://platform.localhost:3000');
 });
 
 test('rejects a sibling Origin before cookie-authenticated mutation dispatch', async () => {
@@ -93,9 +93,9 @@ test('rejects a sibling Origin before cookie-authenticated mutation dispatch', a
     new Request('http://127.0.0.1/api/v1/auth/logout', {
       method: 'POST',
       headers: {
-        host: 'alumnicommons.localhost:3000',
-        cookie: 'alumnicommons_session=session-token',
-        origin: 'http://sibling.alumnicommons.localhost:3000',
+        host: 'platform.localhost:3000',
+        cookie: 'platform_session=session-token',
+        origin: 'http://sibling.platform.localhost:3000',
       },
     }),
     ['auth', 'logout'],
@@ -122,8 +122,8 @@ test('accepts same-origin cookie mutations and Origin-less Bearer mutations', as
     new Request('http://127.0.0.1/api/v1/auth/logout', {
       method: 'POST',
       headers: {
-        host: 'alumnicommons.localhost:3000',
-        cookie: 'alumnicommons_session=session-token',
+        host: 'platform.localhost:3000',
+        cookie: 'platform_session=session-token',
         origin: tenant.origin,
       },
     }),
@@ -134,7 +134,7 @@ test('accepts same-origin cookie mutations and Origin-less Bearer mutations', as
     new Request('http://127.0.0.1/api/v1/auth/logout', {
       method: 'POST',
       headers: {
-        host: 'alumnicommons.localhost:3000',
+        host: 'platform.localhost:3000',
         authorization: 'Bearer mobile-session-token',
       },
     }),

@@ -8,7 +8,7 @@ import { DeliveryPayloadVault } from './payload-vault.ts';
 import type { NotificationChannelDriverRegistry } from './registry.ts';
 import type { ManagedChannelConnectionRegistry } from './connection-registry.ts';
 import { managedChannelConnections } from './connection-registry.ts';
-import type { ManagedChannelConnectionProviderDescriptor } from '@alumnicommons/notification-contracts';
+import type { ManagedChannelConnectionProviderDescriptor } from '@platform/notification-contracts';
 import { coreNotificationDrivers } from './service.ts';
 import type { CoreNotificationTransport } from './types.ts';
 import { boundedInteger } from './validation.ts';

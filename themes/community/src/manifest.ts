@@ -1,5 +1,5 @@
-import type { ThemeManifest } from '@alumnicommons/extensions';
-import { SITE_THEME_SLOT_API_VERSION } from '@alumnicommons/ui/site-theme';
+import type { ThemeManifest } from '@platform/extensions';
+import { SITE_THEME_SLOT_API_VERSION } from '@platform/ui/site-theme';
 
 export const communityThemeManifest: ThemeManifest = deepFreeze({
   key: 'community',

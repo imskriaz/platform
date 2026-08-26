@@ -14,7 +14,7 @@ import {
   useDeleteAdminPost,
   useSiteSettings,
   useUpdateAdminPost,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -25,7 +25,7 @@ import {
   DialogTitle,
   ErrorState,
   Input,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Languages } from 'lucide-react';

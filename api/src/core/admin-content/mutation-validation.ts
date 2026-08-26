@@ -4,7 +4,7 @@ import type {
   ReplacePostTermAssignmentInput,
   UpdateAdminTermInput,
   UpdatePostInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type {
   PostMutationInput,
   PostUpdateMutationInput,

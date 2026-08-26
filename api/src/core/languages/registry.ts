@@ -1,8 +1,8 @@
 import { validateLanguageCatalog, type LanguageManifest } from './service.ts';
-import { englishLanguageManifest } from '@alumnicommons/language-english';
-import { banglaLanguageCatalogURL, banglaLanguageManifest } from '@alumnicommons/language-bangla';
+import { englishLanguageManifest } from '@platform/language-english';
+import { banglaLanguageCatalogURL, banglaLanguageManifest } from '@platform/language-bangla';
 import { readFile } from 'node:fs/promises';
-import { parseMO } from '@alumnicommons/i18n';
+import { parseMO } from '@platform/i18n';
 
 export type LanguageMessageCatalog = Readonly<{ locale: string; messages: Readonly<Record<string, string>> }>;
 

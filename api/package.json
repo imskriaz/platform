@@ -1,5 +1,5 @@
 {
-  "name": "@alumnicommons/api",
+  "name": "@platform/api",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -25,15 +25,15 @@
     "db:reset": "node scripts/migrate.mjs reset"
   },
   "dependencies": {
-    "@alumnicommons/api-client": "workspace:*",
-    "@alumnicommons/field": "workspace:*",
-    "@alumnicommons/extensions": "workspace:*",
-    "@alumnicommons/i18n": "workspace:*",
-    "@alumnicommons/language-bangla": "workspace:*",
-    "@alumnicommons/language-english": "workspace:*",
-    "@alumnicommons/marketplace-client": "workspace:*",
-    "@alumnicommons/notification-contracts": "workspace:*",
-    "@alumnicommons/theme-community": "workspace:*",
+    "@platform/api-client": "workspace:*",
+    "@platform/field": "workspace:*",
+    "@platform/extensions": "workspace:*",
+    "@platform/i18n": "workspace:*",
+    "@platform/language-bangla": "workspace:*",
+    "@platform/language-english": "workspace:*",
+    "@platform/marketplace-client": "workspace:*",
+    "@platform/notification-contracts": "workspace:*",
+    "@platform/theme-community": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {

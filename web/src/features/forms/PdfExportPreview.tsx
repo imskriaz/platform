@@ -2,14 +2,14 @@
 
 import {
   CoreSchemaForm,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import {
   defaultValueForField,
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
   type FieldValue,
   type FieldValueMap,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import { ArrowLeft, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormDefinition } from './types';

@@ -32,7 +32,7 @@ import type {
   BlockTree,
   BlockTypePage,
   ReplaceBlocks,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type {
   FieldAudienceContext,
   FieldConditionImpact,
@@ -47,14 +47,14 @@ import type {
   FieldSubmissionAnswer,
   NormalizedFieldSubmissionAnswer,
   FieldRuntimeContext,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import type { NotificationListInput } from '../notifications/types.ts';
 import type { SendNotificationInput } from '../channels/types.ts';
 import type { PublicPostListInput } from '../posts/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { UserDirectoryActor } from '../users/service.ts';
 import type { NetworkActor } from '../networks/repository.ts';
-import type { ListFieldGroupsQuery } from '@alumnicommons/api-client';
+import type { ListFieldGroupsQuery } from '@platform/api-client';
 import type { AdminPostListInput, AdminPostPage, AdminTermListInput, EditorOptionsInput } from '../admin-content/types.ts';
 import type {
   AdminComment,

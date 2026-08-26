@@ -1,4 +1,4 @@
-import type { NotificationDriverRegistrationScope } from '@alumnicommons/notification-contracts';
+import type { NotificationDriverRegistrationScope } from '@platform/notification-contracts';
 import { whatsappBaileysRuntime } from './runtime.ts';
 
 export function registerWhatsAppBaileysNotificationDrivers(

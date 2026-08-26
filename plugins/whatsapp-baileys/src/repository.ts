@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type {
   NotificationDatabaseClient,
   NotificationTransactionContext,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import {
   InvalidWhatsAppPairingRequestError,
   WhatsAppBaileysCapabilityRequiredError,

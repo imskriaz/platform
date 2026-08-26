@@ -5,7 +5,7 @@ import type {
   UpdateSiteSettingsInput,
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 
 export type {
   NetworkSettings,

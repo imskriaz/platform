@@ -7,7 +7,7 @@ import {
   type AdminAsset,
   useAdminAssets,
   useUploadAdminAsset,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   Button,
   Dialog,
@@ -22,7 +22,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import Uppy, { type UppyFile } from '@uppy/core';
 import ImageEditor from '@uppy/image-editor';
 import Dashboard from '@uppy/react/dashboard';

@@ -86,7 +86,7 @@ async function oneRequest(configuration, agent) {
       agent,
       headers: {
         Host: configuration.host,
-        'X-AlumniCommons-Site-Path': '/',
+        'X-Platform-Site-Path': '/',
       },
       signal: AbortSignal.timeout(configuration.timeoutMs),
     }, (response) => {

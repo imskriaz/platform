@@ -7,8 +7,8 @@ import {
   useAdminPostFeaturedMedia,
   useDeleteAdminPostFeaturedMedia,
   useReplaceAdminPostFeaturedMedia,
-} from '@alumnicommons/api-client';
-import { Button, Input } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { Button, Input } from '@platform/ui';
 import { ChevronDown, ChevronUp, Images, Video } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';

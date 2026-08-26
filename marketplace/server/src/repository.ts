@@ -1,5 +1,5 @@
 import { MarketplaceConflictError, MarketplaceNotFoundError } from './errors.ts';
-import type { LanguageInstallCandidate, LanguageManifest, PluginInstallCandidate, PluginManifest, StoredMarketplaceArtifact, ThemeInstallCandidate, ThemeManifest } from '@alumnicommons/marketplace-client';
+import type { LanguageInstallCandidate, LanguageManifest, PluginInstallCandidate, PluginManifest, StoredMarketplaceArtifact, ThemeInstallCandidate, ThemeManifest } from '@platform/marketplace-client';
 import type { LanguageMarketplaceEntry, LanguageMarketplacePage, LanguageMarketplaceQuery, LanguageMarketplaceRelease, LanguageMarketplaceRepository, MarketplaceActor, MarketplaceDatabaseClient, MarketplaceStatus, MarketplaceTransactionContext, MarketplaceTransactionRunner, PluginMarketplaceEntry, PluginMarketplacePage, PluginMarketplaceQuery, PluginMarketplaceRelease, PluginMarketplaceRepository, ThemeMarketplaceEntry, ThemeMarketplacePage, ThemeMarketplaceQuery, ThemeMarketplaceRelease, ThemeMarketplaceRepository } from './types.ts';
 
 type Kind = 'plugin' | 'theme' | 'language';

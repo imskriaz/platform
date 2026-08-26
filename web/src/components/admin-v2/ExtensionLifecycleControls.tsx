@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@alumnicommons/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@platform/ui';
 import { useState } from 'react';
 import { scopedLifecycleAction, type ScopedLifecycleResource } from './scopedLifecycleUI';
 import { useAdminTranslations } from './adminLocalization';

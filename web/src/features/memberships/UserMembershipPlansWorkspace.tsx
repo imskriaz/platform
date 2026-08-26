@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@alumnicommons/ui';
+import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@platform/ui';
 import { useState } from 'react';
 import { AdminEditor, type AdminEditorPanelSpec } from '@/components/admin-v2/AdminEditor';
 import {

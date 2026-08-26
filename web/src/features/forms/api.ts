@@ -8,7 +8,7 @@ import type {
   SubmitFormResult,
   UpdateFormInput,
 } from './types';
-import { ApiError, apiRequest } from '@alumnicommons/api-client';
+import { ApiError, apiRequest } from '@platform/api-client';
 
 export class FormApiError extends ApiError {
   constructor(

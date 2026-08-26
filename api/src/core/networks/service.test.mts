@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { NetworkAccessPage } from '@alumnicommons/api-client';
+import type { NetworkAccessPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { AccessibleNetworksService, type TransactionRunner } from './service.ts';

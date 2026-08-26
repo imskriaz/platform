@@ -3,7 +3,7 @@ import type {
   FieldSchemaDefinition,
   FieldValueKind,
   FieldAudienceContext,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';

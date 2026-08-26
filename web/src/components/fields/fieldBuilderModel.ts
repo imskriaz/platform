@@ -4,13 +4,13 @@ import type {
   FieldSchemaDefinition,
   FieldType,
   FieldValueKind,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import {
   createFieldDefinition,
   createFieldGroupDefinition,
   defaultRenderTypeForFieldType,
   defaultValueKindForFieldType,
-} from '@alumnicommons/field';
+} from '@platform/field';
 
 export type FieldSelection =
   | { kind: 'group'; key: string }

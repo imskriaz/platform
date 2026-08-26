@@ -7,8 +7,8 @@
   "allowedScopes": ["platform", "network", "site"],
   "dependencies": [],
   "locale": "bn",
-  "textDomain": "alumnicommons",
-  "templateEntry": "alumnicommons.pot",
-  "sourceEntry": "alumnicommons-bn.po",
-  "translationEntry": "alumnicommons-bn.mo"
+  "textDomain": "platform",
+  "templateEntry": "platform.pot",
+  "sourceEntry": "platform-bn.po",
+  "translationEntry": "platform-bn.mo"
 }

@@ -5,13 +5,13 @@ import {
   useMarkAllNotificationsRead,
   useNotifications,
   useUpdateNotificationState,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   cn,
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { Bell } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-import { validateConditionGroup } from '@alumnicommons/field';
+import { validateConditionGroup } from '@platform/field';
 import { createHash } from 'node:crypto';
 import { InvalidMembershipInputError } from './errors.ts';
 import type {

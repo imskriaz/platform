@@ -3,8 +3,8 @@ import {
   createBlockTheme,
   type Block,
   type BlockRendererProps,
-} from '@alumnicommons/ui/block-theme';
-import { isSafeThemeUrl } from '@alumnicommons/ui/theme-url';
+} from '@platform/ui/block-theme';
+import { isSafeThemeUrl } from '@platform/ui/theme-url';
 
 // Keep the block renderer key aligned with the compiled Site theme manifest.
 export const communityBlockTheme = createBlockTheme('community', ({ register_block_renderer }) => {

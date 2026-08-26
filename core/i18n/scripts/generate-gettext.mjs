@@ -15,7 +15,7 @@ const poPath = requiredPath('po');
 const potPath = requiredPath('pot');
 const moPath = requiredPath('mo');
 const locale = requiredValue('locale');
-const project = args.get('project') ?? 'AlumniCommons 1.0.0';
+const project = args.get('project') ?? 'Platform 1.0.0';
 if (!/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(locale)) throw new Error('--locale must be a canonical locale.');
 if (!project || project.length > 160 || /[\r\n\0]/u.test(project)) throw new Error('--project is invalid.');
 const catalog = parsePO(await fs.readFile(poPath, 'utf8'));

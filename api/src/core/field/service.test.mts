@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldGroupPage } from '@alumnicommons/api-client';
+import type { FieldGroupPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { FieldGroupsService, type TransactionRunner } from './service.ts';

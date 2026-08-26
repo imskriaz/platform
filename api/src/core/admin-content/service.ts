@@ -10,7 +10,7 @@ import type {
   ReplacePostTermAssignmentInput,
   UpdateAdminTermInput,
   UpdatePostInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type {
   ActiveLanguageProvider,

@@ -1,4 +1,4 @@
-import type { AuthUser } from '@alumnicommons/api-client';
+import type { AuthUser } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { AuthenticationServiceContract } from './service.ts';
 import { sessionCredential } from './credentials.ts';

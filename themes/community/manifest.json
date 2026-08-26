@@ -1,7 +1,7 @@
 {
   "key": "community",
   "name": "Community",
-  "summary": "The default community-focused AlumniCommons presentation.",
+  "summary": "The default community-focused Platform presentation.",
   "version": "1.0.0",
   "hostApi": 1,
   "allowedScopes": ["platform", "network", "site"],

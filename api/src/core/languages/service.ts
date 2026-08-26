@@ -1,4 +1,4 @@
-import type { ActiveLanguage } from '@alumnicommons/api-client';
+import type { ActiveLanguage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
@@ -7,7 +7,7 @@ import {
   type LanguageLifecycleRow,
 } from './repository.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
-import { validateExtensionIdentity } from '@alumnicommons/extensions';
+import { validateExtensionIdentity } from '@platform/extensions';
 
 const MAXIMUM_LANGUAGES = 1_000;
 const languageKeyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;

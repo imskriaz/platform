@@ -48,31 +48,31 @@ importers:
 
   api:
     dependencies:
-      '@alumnicommons/api-client':
+      '@platform/api-client':
         specifier: workspace:*
         version: link:../core/api-client
-      '@alumnicommons/extensions':
+      '@platform/extensions':
         specifier: workspace:*
         version: link:../core/extensions
-      '@alumnicommons/field':
+      '@platform/field':
         specifier: workspace:*
         version: link:../core/field
-      '@alumnicommons/i18n':
+      '@platform/i18n':
         specifier: workspace:*
         version: link:../core/i18n
-      '@alumnicommons/language-bangla':
+      '@platform/language-bangla':
         specifier: workspace:*
         version: link:../languages/bangla
-      '@alumnicommons/language-english':
+      '@platform/language-english':
         specifier: workspace:*
         version: link:../languages/english
-      '@alumnicommons/marketplace-client':
+      '@platform/marketplace-client':
         specifier: workspace:*
         version: link:../marketplace/client
-      '@alumnicommons/notification-contracts':
+      '@platform/notification-contracts':
         specifier: workspace:*
         version: link:../core/notification-contracts
-      '@alumnicommons/theme-community':
+      '@platform/theme-community':
         specifier: workspace:*
         version: link:../themes/community
       pg:
@@ -164,10 +164,10 @@ importers:
 
   core/ui:
     dependencies:
-      '@alumnicommons/api-client':
+      '@platform/api-client':
         specifier: workspace:*
         version: link:../api-client
-      '@alumnicommons/field':
+      '@platform/field':
         specifier: workspace:*
         version: link:../field
       '@radix-ui/react-dialog':
@@ -225,7 +225,7 @@ importers:
 
   marketplace/client:
     dependencies:
-      '@alumnicommons/extensions':
+      '@platform/extensions':
         specifier: workspace:*
         version: link:../../core/extensions
       yauzl:
@@ -244,7 +244,7 @@ importers:
 
   marketplace/server:
     dependencies:
-      '@alumnicommons/marketplace-client':
+      '@platform/marketplace-client':
         specifier: workspace:*
         version: link:../client
       pg:
@@ -263,7 +263,7 @@ importers:
 
   plugins/whatsapp-baileys:
     dependencies:
-      '@alumnicommons/notification-contracts':
+      '@platform/notification-contracts':
         specifier: workspace:*
         version: link:../../core/notification-contracts
       '@whiskeysockets/baileys':
@@ -282,10 +282,10 @@ importers:
 
   themes/community:
     dependencies:
-      '@alumnicommons/extensions':
+      '@platform/extensions':
         specifier: workspace:*
         version: link:../../core/extensions
-      '@alumnicommons/ui':
+      '@platform/ui':
         specifier: workspace:*
         version: link:../../core/ui
       lucide-react:
@@ -307,19 +307,19 @@ importers:
 
   web:
     dependencies:
-      '@alumnicommons/api':
+      '@platform/api':
         specifier: workspace:*
         version: link:../api
-      '@alumnicommons/api-client':
+      '@platform/api-client':
         specifier: workspace:*
         version: link:../core/api-client
-      '@alumnicommons/field':
+      '@platform/field':
         specifier: workspace:*
         version: link:../core/field
-      '@alumnicommons/theme-community':
+      '@platform/theme-community':
         specifier: workspace:*
         version: link:../themes/community
-      '@alumnicommons/ui':
+      '@platform/ui':
         specifier: workspace:*
         version: link:../core/ui
       '@intl-tel-input/react':

@@ -49,7 +49,7 @@ test('routes unauthenticated private Site pages to the Site login without exposi
 test('resolves Site and session state through the bounded monolith HTTP boundary', async () => {
   const source = await readFile(proxyURL, 'utf8');
 
-  assert.doesNotMatch(source, /from '@alumnicommons\/api'|routeApiRequest/u);
+  assert.doesNotMatch(source, /from '@platform\/api'|routeApiRequest/u);
   assert.match(source, /requestInternalJSON\(endpoint, headers, isValue, undefined, 5_000\)/u);
   assert.match(source, /size > 16 \* 1024/u);
   assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/u);

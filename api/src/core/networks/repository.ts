@@ -1,4 +1,4 @@
-import type { NetworkAccessPage } from '@alumnicommons/api-client';
+import type { NetworkAccessPage } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { parseDatabaseCount, type NormalizedPageInput } from '../pagination.ts';
 

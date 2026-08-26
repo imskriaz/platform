@@ -7,10 +7,10 @@ import {
   useActiveLanguages,
   useSiteSettings,
   useUpdateSiteSettings,
-} from '@alumnicommons/api-client';
-import { AdminFormControl, Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Input } from '@alumnicommons/ui';
+} from '@platform/api-client';
+import { AdminFormControl, Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Input } from '@platform/ui';
 import { useEffect, useState } from 'react';
-import { createFieldDefinition } from '@alumnicommons/field';
+import { createFieldDefinition } from '@platform/field';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';

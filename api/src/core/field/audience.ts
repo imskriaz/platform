@@ -1,4 +1,4 @@
-import type { FieldAudienceContext } from '@alumnicommons/field';
+import type { FieldAudienceContext } from '@platform/field';
 import type { PoolClient } from 'pg';
 import { withReadOnlyTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

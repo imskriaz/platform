@@ -6,14 +6,14 @@ import { AuthenticationRepository } from './repository.ts';
 
 const tenant: TenantContext = {
   network_id: '3',
-  network_name: 'AlumniCommons',
+  network_name: 'Platform',
   site_id: '31',
   site_name: 'Platform',
   site_icon_url: null,
-  url: 'https://new.alumnicommons.com',
+  url: 'https://new.platform.com',
   scope: 'site',
   status: 'private',
-  origin: 'http://alumnicommons.localhost:3000',
+  origin: 'http://platform.localhost:3000',
   path_prefix: '/',
 };
 

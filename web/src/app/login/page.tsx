@@ -7,7 +7,7 @@ import {
   useExchangeBrowserAuth,
   useApiInfo,
   useStartBrowserAuth,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { useEffect, useRef, useState } from 'react';
 import {
   LoginErrorState,

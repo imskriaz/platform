@@ -1,5 +1,5 @@
-import type { MembershipEntitlement } from '@alumnicommons/api-client';
-import type { ConditionMatch, ConditionOperator, ConditionRule } from '@alumnicommons/field';
+import type { MembershipEntitlement } from '@platform/api-client';
+import type { ConditionMatch, ConditionOperator, ConditionRule } from '@platform/field';
 
 export type MembershipPage<T> = {
   items: T[];

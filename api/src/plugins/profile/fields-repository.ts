@@ -4,7 +4,7 @@ import type {
   FieldGroupDefinition,
   FieldSchemaDefinition,
   FieldSchemaOverrides,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import type { PoolClient } from 'pg';
 
 const CONTEXT_KEY = 'profile' as const;

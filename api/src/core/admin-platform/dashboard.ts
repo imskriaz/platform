@@ -1,4 +1,4 @@
-import type { PlatformDashboard } from '@alumnicommons/api-client';
+import type { PlatformDashboard } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

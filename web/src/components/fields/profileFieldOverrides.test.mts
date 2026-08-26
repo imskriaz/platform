@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FieldSchemaDefinition } from '@alumnicommons/field';
+import type { FieldSchemaDefinition } from '@platform/field';
 import { createField, createGroup } from './fieldBuilderModel.ts';
 import { profileFieldOverrides } from './profileFieldOverrides.ts';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AuthSession } from '@alumnicommons/api-client';
+import type { AuthSession } from '@platform/api-client';
 import { NotificationRevisionConflictError } from '../core/channels/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { routeAdminOperation } from './admin-routes.ts';
@@ -68,7 +68,7 @@ const configuration = {
   status: 'enabled' as const,
   driverKey: 'core.http-json',
   name: 'Transactional mail',
-  senderIdentity: 'AlumniCommons',
+  senderIdentity: 'Platform',
   endpointUrl: 'https://notify.example.test/send',
   credentialConfigured: true,
   available: true,
@@ -119,7 +119,7 @@ test('lists effective Network channels without exposing credential material or k
     status: 'enabled',
     driver_key: 'core.http-json',
     name: 'Transactional mail',
-    sender_identity: 'AlumniCommons',
+    sender_identity: 'Platform',
     endpoint_url: 'https://notify.example.test/send',
     credential_configured: true,
     available: true,

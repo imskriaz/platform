@@ -4,7 +4,7 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const localizationURL = new URL('./adminLocalization.tsx', import.meta.url);
-const banglaPOURL = new URL('../../../../languages/bangla/languages/alumnicommons-bn.po', import.meta.url);
+const banglaPOURL = new URL('../../../../languages/bangla/platform-bn.po', import.meta.url);
 const shellURL = new URL('./AdminShell.tsx', import.meta.url);
 const settingsFieldsURL = new URL('./settingsFieldDefinitions.ts', import.meta.url);
 

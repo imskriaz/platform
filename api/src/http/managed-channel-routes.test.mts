@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ManagedChannelConnectionError } from '@alumnicommons/notification-contracts';
+import { ManagedChannelConnectionError } from '@platform/notification-contracts';
 import { routeManagedChannelConnectionOperation } from './managed-channel-routes.ts';
 
 const tenant = {

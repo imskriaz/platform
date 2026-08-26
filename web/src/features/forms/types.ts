@@ -11,7 +11,7 @@ import type {
   FormSummary,
   SubmitFormInput,
   UpdateFormInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 
 export type {
   CreateFormInput,

@@ -1,4 +1,4 @@
-import type { FieldGroupPage, ListFieldGroupsQuery } from '@alumnicommons/api-client';
+import type { FieldGroupPage, ListFieldGroupsQuery } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import { normalizePageInput } from '../pagination.ts';

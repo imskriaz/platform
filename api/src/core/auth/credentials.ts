@@ -1,4 +1,4 @@
-export const SESSION_COOKIE = 'alumnicommons_session';
+export const SESSION_COOKIE = 'platform_session';
 
 export function sessionCredential(request: Request): string {
   const authorization = request.headers.get('authorization')?.trim() ?? '';

@@ -1,4 +1,4 @@
-import type { PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostTypeDefinition } from '@platform/api-client';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { RoleAction, RoleActor, RoleScope } from '../roles/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

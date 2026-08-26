@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFieldDefinition, createFieldGroupDefinition } from '@alumnicommons/field';
-import type { BlockTypeDefinition } from '@alumnicommons/api-client';
+import { createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
+import type { BlockTypeDefinition } from '@platform/api-client';
 import { blockEditorFieldSchema } from './block-editor.ts';
 
 const definition = {

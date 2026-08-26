@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { cn } from "@alumnicommons/ui";
+import { cn } from "@platform/ui";
 import {
   type AdminListColumn,
   type AdminListSort,

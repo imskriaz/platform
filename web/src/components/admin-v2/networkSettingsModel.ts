@@ -1,4 +1,4 @@
-import type { NetworkSettings, UpdateNetworkSettingsInput } from '@alumnicommons/api-client';
+import type { NetworkSettings, UpdateNetworkSettingsInput } from '@platform/api-client';
 
 const editableKeys = ['network_name', 'phone', 'locale', 'timezone'] as const;
 

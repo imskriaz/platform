@@ -88,7 +88,7 @@ function validKeyId(value: string): boolean {
 
 function aad(channel: WhatsAppBaileysChannel, metaKey: string): Buffer {
   return Buffer.from([
-    'alumnicommons-whatsapp-baileys-state', channel.id,
+    'platform-whatsapp-baileys-state', channel.id,
     channel.networkId ?? 'platform', channel.type, metaKey,
   ].join('\0'));
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { FieldDefinition } from '@alumnicommons/field';
+import type { FieldDefinition } from '@platform/field';
 
 type MessageValues = Readonly<Record<string, string | number>>;
 type AdminTranslator = (message: string, values?: MessageValues) => string;

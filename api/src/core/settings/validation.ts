@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from '@alumnicommons/api-client';
+import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from '@platform/api-client';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
 const LANGUAGE_PATH_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;

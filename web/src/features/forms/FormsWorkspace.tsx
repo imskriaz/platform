@@ -11,7 +11,7 @@ import {
   DialogTitle,
   ErrorState,
   Input,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { FileText, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';

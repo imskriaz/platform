@@ -1,4 +1,4 @@
-import type { PostTypeDefinition, PublishedPostPage } from '@alumnicommons/api-client';
+import type { PostTypeDefinition, PublishedPostPage } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { createCoreHooks, type CoreHooks } from '../extensions/core-hooks.ts';
 import { InvalidPublishedPostError, publishedPostPermalink } from './permalink.ts';

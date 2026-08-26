@@ -7,8 +7,8 @@ import {
   useAdminEnvironment,
   usePlatformDatabaseReport,
   usePlatformDatabaseTable,
-} from "@alumnicommons/api-client";
-import { ErrorState, LoadingState, Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@alumnicommons/ui";
+} from "@platform/api-client";
+import { ErrorState, LoadingState, Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@platform/ui";
 import { DatabaseDataGrid } from "./DatabaseDataGrid";
 import { AdminListPagination } from "./AdminList";
 

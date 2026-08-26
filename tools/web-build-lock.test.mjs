@@ -12,8 +12,8 @@ import {
 } from './web-build-lock.mjs';
 
 test('a concurrent build reports its owner and leaves the active lock intact', () => {
-  const stateRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-lock-'));
-  const environment = { ALUMNICOMMONS_STATE_ROOT: stateRoot };
+  const stateRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-build-lock-'));
+  const environment = { PLATFORM_STATE_ROOT: stateRoot };
   const first = acquireWebBuildLock({
     environment,
     operation: 'platform production build',
@@ -42,8 +42,8 @@ test('a concurrent build reports its owner and leaves the active lock intact', (
 });
 
 test('a child build inherits the parent lock without releasing it', () => {
-  const stateRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-lock-'));
-  const environment = { ALUMNICOMMONS_STATE_ROOT: stateRoot };
+  const stateRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-build-lock-'));
+  const environment = { PLATFORM_STATE_ROOT: stateRoot };
   const parent = acquireWebBuildLock({ environment, pid: process.pid });
   try {
     const child = acquireWebBuildLock({
@@ -59,8 +59,8 @@ test('a child build inherits the parent lock without releasing it', () => {
 });
 
 test('a stale build lock is replaced safely', () => {
-  const stateRoot = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-build-lock-'));
-  const environment = { ALUMNICOMMONS_STATE_ROOT: stateRoot };
+  const stateRoot = mkdtempSync(path.join(os.tmpdir(), 'platform-build-lock-'));
+  const environment = { PLATFORM_STATE_ROOT: stateRoot };
   writeFileSync(webBuildLockPath(environment), JSON.stringify({ token: 'stale', pid: 404 }), 'utf8');
   const owner = acquireWebBuildLock({ environment, pid: 505, pidRunning: () => false });
   try {

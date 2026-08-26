@@ -1,4 +1,4 @@
-import type { ApiOperationId } from '@alumnicommons/api-client';
+import type { ApiOperationId } from '@platform/api-client';
 
 export type ApiMethod = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 

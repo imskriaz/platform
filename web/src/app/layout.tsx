@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { DM_Sans, DM_Mono } from 'next/font/google';
 import './globals.css';
 import { Providers } from './providers';
-import type { ApiInfo } from '@alumnicommons/api-client';
+import type { ApiInfo } from '@platform/api-client';
 import { parseAdminEnvironment } from '@/lib/adminAccess';
 
 const dmSans = DM_Sans({
@@ -22,7 +22,7 @@ const dmMono = DM_Mono({
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();
-  const site = parseSiteContext(requestHeaders.get('x-alumnicommons-site-context'));
+  const site = parseSiteContext(requestHeaders.get('x-platform-site-context'));
   return {
     title: site?.site_name ?? 'Website',
     description: site
@@ -36,10 +36,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const requestHeaders = await headers();
-  const siteBasePath = requestHeaders.get('x-alumnicommons-site-base-path') || '/';
-  const initialSite = parseSiteContext(requestHeaders.get('x-alumnicommons-site-context'));
+  const siteBasePath = requestHeaders.get('x-platform-site-base-path') || '/';
+  const initialSite = parseSiteContext(requestHeaders.get('x-platform-site-context'));
   const initialAdminEnvironment = parseAdminEnvironment(
-	requestHeaders.get('x-alumnicommons-admin-environment'),
+	requestHeaders.get('x-platform-admin-environment'),
   );
   return (
     <html

@@ -4,7 +4,7 @@ import {
   NotificationCredentialUnavailableError,
   NotificationEncryptionKeyUnavailableError,
 } from './errors.ts';
-import type { ConfiguredChannel } from '@alumnicommons/notification-contracts';
+import type { ConfiguredChannel } from '@platform/notification-contracts';
 
 const FORMAT_VERSION = 'v1';
 const MAXIMUM_KEYS = 8;
@@ -106,7 +106,7 @@ function validKeyId(value: string): boolean {
 
 function aad(channel: ConfiguredChannel): Buffer {
   return Buffer.from([
-    'alumnicommons-channel-credential',
+    'platform-channel-credential',
     channel.id,
     channel.networkId ?? 'platform',
     channel.type,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { PostEditorOptions, PostTypeDefinition } from '@alumnicommons/api-client';
+import type { PostEditorOptions, PostTypeDefinition } from '@platform/api-client';
 import { DefaultAdminPostService, DefaultAdminTermService, AdminContentForbiddenError, InvalidAdminContentInputError } from './service.ts';
 import type { AdminPostRepository, AdminTermRepository, RoleAuthorization } from './types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

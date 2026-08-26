@@ -6,7 +6,7 @@ import {
   type FieldGroupDefinition,
   type FieldSchemaDefinition,
   type FieldValueMap,
-} from '@alumnicommons/field';
+} from '@platform/field';
 import {
   Button,
   AdminSchemaForm,
@@ -24,7 +24,7 @@ import {
   PopoverTrigger,
   Tabs,
   TabsContent,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { ChevronDown, FileDown, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';

@@ -1,4 +1,4 @@
-import type { AuthUser } from '@alumnicommons/api-client';
+import type { AuthUser } from '@platform/api-client';
 import {
   authenticatedPrincipal,
   AuthenticationRequiredError,
@@ -40,7 +40,7 @@ import {
 } from '../core/comments/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import type { UserDirectoryService } from '../core/users/service.ts';
-import { InvalidFieldSubmissionError } from '@alumnicommons/field';
+import { InvalidFieldSubmissionError } from '@platform/field';
 import {
   FormNotFoundError,
   FormRevisionConflictError,

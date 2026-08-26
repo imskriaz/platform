@@ -1,5 +1,5 @@
 {
-  "name": "@alumnicommons/whatsapp-baileys",
+  "name": "@platform/whatsapp-baileys",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "test": "pnpm check:manifest && node --test src/*.test.mts"
   },
   "dependencies": {
-    "@alumnicommons/notification-contracts": "workspace:*",
+    "@platform/notification-contracts": "workspace:*",
     "@whiskeysockets/baileys": "catalog:"
   },
   "devDependencies": {

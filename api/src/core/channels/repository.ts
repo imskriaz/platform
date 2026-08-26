@@ -12,7 +12,7 @@ import type {
   DeliveryChannelSnapshot, DeliveryClaim, DeliveryPayload, DeliveryRecord, NormalizedNotification,
   NotificationDeliveryRepositoryContract, NotificationDeliveryTransactionRunner,
 } from './types.ts';
-import type { ConfiguredChannel, NotificationTransport } from '@alumnicommons/notification-contracts';
+import type { ConfiguredChannel, NotificationTransport } from '@platform/notification-contracts';
 
 const MAXIMUM_ATTEMPTS = 10;
 

@@ -15,7 +15,7 @@ import {
   useStartManagedChannelConnection,
   useUpdateNetworkChannel,
   useUpdatePlatformChannel,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   AdminFormControl,
   Button,
@@ -28,7 +28,7 @@ import {
   DialogTitle,
   ErrorState,
   PermissionState,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { useState } from 'react';
 import { useSiteHref } from '@/components/SitePathProvider';
 import { text } from '@/lib/text';
@@ -283,7 +283,7 @@ export function NotificationDeliveryWorkspace({ area }: { area: NotificationArea
             setSelectedConnection(null);
             setNotice(disconnected.remote_disconnect_confirmed
               ? `${selectedProvider?.name ?? 'Provider'} disconnected. Delivery remains disabled until it is linked again.`
-              : `${selectedProvider?.name ?? 'Provider'} delivery is disabled and local credentials were removed. Remove AlumniCommons from the provider account if it is still listed.`);
+              : `${selectedProvider?.name ?? 'Provider'} delivery is disabled and local credentials were removed. Remove Platform from the provider account if it is still listed.`);
           },
         })}
         onClose={() => {

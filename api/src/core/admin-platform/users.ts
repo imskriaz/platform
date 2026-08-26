@@ -11,7 +11,7 @@ import type {
   RegenerateMemberSlugInput,
   UpdatePlatformUserInput,
   UpdateUserMembershipInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
@@ -261,7 +261,7 @@ export class PlatformUserDirectoryService {
     const expected = input.expected_member_slug?.trim();
     if (!expected || [...expected].length > 120 || (!platform && networkId !== tenant.network_id)) throw new PlatformUsersInputError();
     return this.runTransaction(userTransactionContext(tenant, actor, networkId, platform), async (client) => {
-      await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('alumnicommons.member-slug:' || $1,0))`, [networkId]);
+      await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('platform.member-slug:' || $1,0))`, [networkId]);
       const current = await client.query<{
         member_slug: string; network_role: 'member' | 'network_admin';
         membership_status: 'active' | 'inactive' | 'blocked'; joined_at: string;

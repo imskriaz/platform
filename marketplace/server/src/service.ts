@@ -1,4 +1,4 @@
-import { inspectLanguageArchive, inspectPluginArchive, inspectThemeArchive, type LanguageArtifactStore, type LanguageManifest, type PluginArtifactStore, type PluginManifest, type ThemeArtifactStore, type ThemeManifest } from '@alumnicommons/marketplace-client';
+import { inspectLanguageArchive, inspectPluginArchive, inspectThemeArchive, type LanguageArtifactStore, type LanguageManifest, type PluginArtifactStore, type PluginManifest, type ThemeArtifactStore, type ThemeManifest } from '@platform/marketplace-client';
 import { InvalidMarketplaceInputError, MarketplaceForbiddenError, MarketplaceNotFoundError } from './errors.ts';
 import type {
   LanguageMarketplaceEntry,

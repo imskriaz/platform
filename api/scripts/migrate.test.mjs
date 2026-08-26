@@ -25,7 +25,7 @@ test('rejects missing or empty forward migration sections', () => {
 });
 
 test('validates the complete applied history before running pending SQL', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-plan-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'platform-plan-'));
   const migrations = path.join(root, 'migrations');
   mkdirSync(migrations);
   writeFileSync(path.join(migrations, '00001_schema.sql'), '-- +migrate Up\nCREATE TABLE first_table(id INT);');
@@ -62,7 +62,7 @@ test('validates the complete applied history before running pending SQL', async 
 });
 
 test('rejects applied migrations whose authoritative file was deleted', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-missing-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'platform-missing-'));
   const migrations = path.join(root, 'migrations');
   mkdirSync(migrations);
   writeFileSync(path.join(migrations, '00001_schema.sql'), '-- +migrate Up\nSELECT 1;');
@@ -85,7 +85,7 @@ test('rejects applied migrations whose authoritative file was deleted', async ()
 });
 
 test('development drift recovery rebuilds only an explicitly authorized disposable database', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-recovery-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'platform-recovery-'));
   const migrations = path.join(root, 'migrations');
   const seed = path.join(root, 'seed.sql');
   mkdirSync(migrations);
@@ -145,7 +145,7 @@ test('automatic reset recovery cannot be enabled outside development', () => {
 });
 
 test('development reset holds the migration lock and rolls back seed failure', async () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-reset-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'platform-reset-'));
   const migrations = path.join(root, 'migrations');
   const seed = path.join(root, 'seed.sql');
   mkdirSync(migrations);

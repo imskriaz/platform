@@ -37,7 +37,7 @@ import type {
   SaveUserMembershipPlanInput,
   StartUserMembershipInput,
   EndUserMembershipInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
@@ -66,7 +66,7 @@ import {
   ProfileFieldRevisionConflictError,
   ProfileInactiveError,
 } from '../plugins/profile/index.ts';
-import { InvalidFieldSubmissionError } from '@alumnicommons/field';
+import { InvalidFieldSubmissionError } from '@platform/field';
 import { FormNotFoundError, FormRevisionConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../plugins/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
@@ -688,13 +688,13 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.adminRoles.get(context, scope, pathParameters.roleKey ?? ''));
       }
       case 'createAdminRole': {
-        const input = await readBody<import('@alumnicommons/api-client').CreateAdminRoleInput>(request, ['scope_type', 'key', 'name', 'description', 'base_role_key', 'is_default']);
+        const input = await readBody<import('@platform/api-client').CreateAdminRoleInput>(request, ['scope_type', 'key', 'name', 'description', 'base_role_key', 'is_default']);
         const scope = scopeFromSelection(requireScopeType(input.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
         return jsonResponse(await runtime.adminRoles.create(context, scope, input), 201);
       }
       case 'updateAdminRole': {
-        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminRoleInput>(request, ['scope_type', 'revision', 'name', 'description', 'base_role_key', 'is_default', 'capabilities']);
+        const input = await readBody<import('@platform/api-client').UpdateAdminRoleInput>(request, ['scope_type', 'revision', 'name', 'description', 'base_role_key', 'is_default', 'capabilities']);
         const scope = scopeFromSelection(requireScopeType(input.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
         return jsonResponse(await runtime.adminRoles.update(context, scope, pathParameters.roleKey ?? '', input));
@@ -729,7 +729,7 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.adminPlugins.get(context, scope, pathParameters.pluginKey ?? ''));
       }
       case 'updateAdminPluginState': {
-        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminPluginStateInput>(request, ['scope', 'desired_state', 'revision']);
+        const input = await readBody<import('@platform/api-client').UpdateAdminPluginStateInput>(request, ['scope', 'desired_state', 'revision']);
         const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
         return jsonResponse(await runtime.adminPlugins.updateState(context, scope, pathParameters.pluginKey ?? '', input));
@@ -746,7 +746,7 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.adminThemes.get(context, scope, pathParameters.themeKey ?? ''));
       }
       case 'updateAdminThemeState': {
-        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminThemeStateInput>(request, ['scope', 'desired_state', 'revision']);
+        const input = await readBody<import('@platform/api-client').UpdateAdminThemeStateInput>(request, ['scope', 'desired_state', 'revision']);
         const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
         return jsonResponse(await runtime.adminThemes.updateState(context, scope, pathParameters.themeKey ?? '', input));
@@ -763,7 +763,7 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.adminLanguages.get(context, scope, pathParameters.languageKey ?? ''));
       }
       case 'updateAdminLanguageState': {
-        const input = await readBody<import('@alumnicommons/api-client').UpdateAdminLanguageStateInput>(request, ['scope', 'desired_state', 'revision']);
+        const input = await readBody<import('@platform/api-client').UpdateAdminLanguageStateInput>(request, ['scope', 'desired_state', 'revision']);
         const scope = scopeFromSelection(requireScopeType(input.scope?.scope_type), tenant);
         const context = await policyContext(runtime, actor, tenant, principal, scope, 'manage');
         return jsonResponse(await runtime.adminLanguages.updateState(context, scope, pathParameters.languageKey ?? '', input));

@@ -5,19 +5,19 @@ import type {
   OtpRequestInput,
   OtpResult,
   PasswordVerifyInput,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import { routeAuthenticationOperation } from './auth-routes.ts';
 
 const tenant = {
   network_id: '3',
-  network_name: 'AlumniCommons',
+  network_name: 'Platform',
   site_id: '31',
   site_name: 'Platform',
   site_icon_url: null,
-  url: 'http://alumnicommons.localhost:3000',
+  url: 'http://platform.localhost:3000',
   scope: 'site' as const,
   status: 'private' as const,
-  origin: 'http://alumnicommons.localhost:3000',
+  origin: 'http://platform.localhost:3000',
   path_prefix: '/',
 };
 
@@ -107,7 +107,7 @@ test('web OTP verification sets an HttpOnly session cookie and omits the token b
 
   assert.equal(response.status, 200);
   assert.equal((await response.json()).access_token, undefined);
-  assert.match(response.headers.get('set-cookie') ?? '', /alumnicommons_session=A{43}/u);
+  assert.match(response.headers.get('set-cookie') ?? '', /platform_session=A{43}/u);
   assert.match(response.headers.get('set-cookie') ?? '', /HttpOnly/u);
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
@@ -187,7 +187,7 @@ test('password verification accepts email and phone identities for web and mobil
     assert.equal(response.status, 200);
     if (input.client_type === 'web') {
       assert.equal(body.access_token, undefined);
-      assert.match(response.headers.get('set-cookie') ?? '', /alumnicommons_session=A{43}/u);
+      assert.match(response.headers.get('set-cookie') ?? '', /platform_session=A{43}/u);
     } else {
       assert.equal(body.access_token, 'A'.repeat(43));
       assert.equal(response.headers.get('set-cookie'), null);
@@ -246,7 +246,7 @@ test('authentication routes reject unknown JSON fields and clear sessions on log
     'logout',
     new Request('http://127.0.0.1/api/v1/auth/logout', {
       method: 'POST',
-      headers: { cookie: 'alumnicommons_session=token' },
+      headers: { cookie: 'platform_session=token' },
     }),
     tenant,
     false,
@@ -281,14 +281,14 @@ test('browser handoff routes set and replace host-only HttpOnly cookies', async 
     false,
     service,
   );
-  assert.match(started.headers.get('set-cookie') ?? '', /alumnicommons_auth_flow=signed-flow/u);
+  assert.match(started.headers.get('set-cookie') ?? '', /platform_auth_flow=signed-flow/u);
   assert.match(started.headers.get('set-cookie') ?? '', /HttpOnly/u);
 
   const exchanged = await routeAuthenticationOperation(
     'exchangeBrowserAuth',
     new Request('http://127.0.0.1/api/v1/auth/browser/exchange', {
       method: 'POST',
-      headers: { cookie: 'alumnicommons_auth_flow=signed-flow', 'Content-Type': 'application/json' },
+      headers: { cookie: 'platform_auth_flow=signed-flow', 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: `17.${'C'.repeat(43)}`, state: 'T'.repeat(43) }),
     }),
     tenant,
@@ -297,8 +297,8 @@ test('browser handoff routes set and replace host-only HttpOnly cookies', async 
   );
   const cookies = exchanged.headers.getSetCookie();
   assert.equal(cookies.length, 2);
-  assert.match(cookies[0] ?? '', /alumnicommons_session=S{43}/u);
-  assert.match(cookies[1] ?? '', /alumnicommons_auth_flow=;/u);
+  assert.match(cookies[0] ?? '', /platform_session=S{43}/u);
+  assert.match(cookies[1] ?? '', /platform_auth_flow=;/u);
 });
 
 test('maps browser flow errors by stable code across bundle boundaries', async () => {
@@ -313,7 +313,7 @@ test('maps browser flow errors by stable code across bundle boundaries', async (
     'exchangeBrowserAuth',
     new Request('http://127.0.0.1/api/v1/auth/browser/exchange', {
       method: 'POST',
-      headers: { cookie: 'alumnicommons_auth_flow=signed-flow', 'Content-Type': 'application/json' },
+      headers: { cookie: 'platform_auth_flow=signed-flow', 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: `17.${'C'.repeat(43)}`, state: 'T'.repeat(43) }),
     }),
     tenant,

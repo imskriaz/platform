@@ -1,5 +1,5 @@
-import type { FieldValueMap } from '@alumnicommons/field';
-import { decodeFieldValueKey } from '@alumnicommons/ui/form-occurrences';
+import type { FieldValueMap } from '@platform/field';
+import { decodeFieldValueKey } from '@platform/ui/form-occurrences';
 import { formatMediumDateTime } from '../../lib/dateFormat.ts';
 import type { FormAnswer, FormStatus } from './types';
 

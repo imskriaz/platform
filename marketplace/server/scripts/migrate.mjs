@@ -8,7 +8,7 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const migrationsDirectory = path.join(packageRoot, 'db', 'migrations');
 const migrationOptions = {
   historyTable: 'marketplace_schema_migrations',
-  lockName: 'alumnicommons.marketplace.schema-migrations',
+  lockName: 'platform.marketplace.schema-migrations',
 };
 
 async function migrate() {

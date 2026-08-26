@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@alumnicommons/field';
+import { createFieldDefinition, type FieldAudienceContext, type FieldSchemaDefinition } from '@platform/field';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import { FormsForbiddenError } from './errors.ts';
 import { FormsService } from './service.ts';

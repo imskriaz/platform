@@ -5,12 +5,12 @@ import {
   type SiteSettings,
   useSiteSettings,
   useUpdateSiteSettings,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import {
   AdminFormControl,
   Button,
   ErrorState,
-} from '@alumnicommons/ui';
+} from '@platform/ui';
 import { ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { text } from '@/lib/text';

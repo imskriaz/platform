@@ -1,4 +1,4 @@
-# AlumniCommons
+# Platform
 
 Node.js/Next.js/PostgreSQL multi-Network, multi-Site platform.
 

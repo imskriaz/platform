@@ -6,7 +6,7 @@ import {
   type DriverResult,
   type DriverSendContext,
   type NotificationChannelDriver,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { LazyWhiskeySocketsBaileysAdapter, permanentBaileysDisconnect } from './lazy-adapter.ts';
 import { DatabaseWhatsAppBaileysAuthStore } from './auth-store.ts';
 import { WhatsAppBaileysAuthVault } from './auth-vault.ts';

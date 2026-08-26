@@ -12,7 +12,7 @@ import {
   type NotificationDriverRegistrationScope,
   type NotificationTransactionRunner,
   type NotificationTransport,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { HttpJsonNotificationDriver } from './http-driver.ts';
 import { DeliveryPayloadVault } from './payload-vault.ts';
 import { NotificationDeliveryRepository } from './repository.ts';
@@ -322,26 +322,26 @@ export function wp_whatsapp(tenant: TenantContext, input: WhatsAppInput) {
 }
 
 type NotificationDeliveryState = typeof globalThis & {
-  alumniCommonsNotificationDelivery?: NotificationDeliveryService;
-  alumniCommonsNotificationDeliveryInstalled?: boolean;
+  platformNotificationDelivery?: NotificationDeliveryService;
+  platformNotificationDeliveryInstalled?: boolean;
 };
 
 export function notificationDelivery(): NotificationDeliveryService {
   const state = globalThis as NotificationDeliveryState;
-  if (!state.alumniCommonsNotificationDelivery) {
-    state.alumniCommonsNotificationDelivery = new NotificationDeliveryService();
-    state.alumniCommonsNotificationDeliveryInstalled = false;
+  if (!state.platformNotificationDelivery) {
+    state.platformNotificationDelivery = new NotificationDeliveryService();
+    state.platformNotificationDeliveryInstalled = false;
   }
-  return state.alumniCommonsNotificationDelivery;
+  return state.platformNotificationDelivery;
 }
 
 export function installNotificationDelivery(service: NotificationDeliveryService): void {
   const state = globalThis as NotificationDeliveryState;
-  if (state.alumniCommonsNotificationDeliveryInstalled && state.alumniCommonsNotificationDelivery !== service) {
+  if (state.platformNotificationDeliveryInstalled && state.platformNotificationDelivery !== service) {
     throw new Error('Notification delivery was already composed for this runtime.');
   }
-  state.alumniCommonsNotificationDelivery = service;
-  state.alumniCommonsNotificationDeliveryInstalled = true;
+  state.platformNotificationDelivery = service;
+  state.platformNotificationDeliveryInstalled = true;
 }
 
 function storedResult(record: Awaited<ReturnType<NotificationDeliveryRepositoryContract['reserve']>>): SendNotificationResult {

@@ -17,7 +17,7 @@ test('resolves conditional settings and value deterministically', () => {
       impacts: [
         { setting: 'input.required', value: true },
         { setting: 'general.width', value: 6 },
-        { setting: 'display.value', value: 'AlumniCommons' },
+        { setting: 'display.value', value: 'Platform' },
       ],
     }],
   });
@@ -25,7 +25,7 @@ test('resolves conditional settings and value deterministically', () => {
   const state = resolveEffectiveFieldState(field, { status: 'employed' });
   assert.equal(state.field.input.required, true);
   assert.equal(state.field.general.width, 6);
-  assert.equal(state.value, 'AlumniCommons');
+  assert.equal(state.value, 'Platform');
 });
 
 test('combines matching audience rules using the most restrictive access', () => {

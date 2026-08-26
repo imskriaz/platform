@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { AdminEnvironment } from '@alumnicommons/api-client';
+import type { AdminEnvironment } from '@platform/api-client';
 import {
   adminAreaFromPath,
   canAccessAdminArea,

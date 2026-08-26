@@ -7,7 +7,7 @@ import pg from 'pg';
 
 const sourceURL = process.env.MIGRATION_DATABASE_URL;
 if (!sourceURL) throw new Error('MIGRATION_DATABASE_URL is required.');
-const databaseName = `alumnicommons_migration_smoke_${randomUUID().replaceAll('-', '')}`;
+const databaseName = `platform_migration_smoke_${randomUUID().replaceAll('-', '')}`;
 const maintenanceURL = new URL(sourceURL);
 maintenanceURL.pathname = '/postgres';
 const targetURL = new URL(sourceURL);

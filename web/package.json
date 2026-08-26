@@ -12,11 +12,11 @@
     "test": "node --test scripts/*.test.mjs src/app/*.test.mts src/lib/*.test.mts src/comments/*.test.mts src/components/admin-v2/*.test.mts src/components/auth/*.test.mts src/components/fields/*.test.mts src/components/notifications/*.test.mts src/features/forms/*.test.mts src/features/memberships/*.test.mts src/features/profile/*.test.mts src/themes/*.test.mts src/internal/**/*.test.mts"
   },
   "dependencies": {
-    "@alumnicommons/api-client": "workspace:*",
-    "@alumnicommons/api": "workspace:*",
-    "@alumnicommons/field": "workspace:*",
-    "@alumnicommons/theme-community": "workspace:*",
-    "@alumnicommons/ui": "workspace:*",
+    "@platform/api-client": "workspace:*",
+    "@platform/api": "workspace:*",
+    "@platform/field": "workspace:*",
+    "@platform/theme-community": "workspace:*",
+    "@platform/ui": "workspace:*",
     "@intl-tel-input/react": "28.1.0",
     "@mdxeditor/editor": "4.2.0",
     "@tanstack/react-query": "^5.62.0",

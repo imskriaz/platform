@@ -1,4 +1,4 @@
-import { matchesConditionGroup, type FieldValueMap } from '@alumnicommons/field';
+import { matchesConditionGroup, type FieldValueMap } from '@platform/field';
 import type { MembershipEligibilityCondition } from './types.ts';
 
 /** Uses the shared field condition engine so Profile and membership rules have identical semantics. */

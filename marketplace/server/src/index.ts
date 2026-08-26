@@ -1,4 +1,4 @@
-export * from '@alumnicommons/marketplace-client';
+export * from '@platform/marketplace-client';
 export * from './eligibility.ts';
 export * from './errors.ts';
 export * from './repository.ts';

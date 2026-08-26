@@ -1,6 +1,6 @@
 # Extension Framework
 
-AlumniCommons has three independent extension authorities. A developer chooses exactly one family and follows its manifest and lifecycle contract:
+Platform has three independent extension authorities. A developer chooses exactly one family and follows its manifest and lifecycle contract:
 
 ## Plugins
 

@@ -4,7 +4,7 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 import {
   NotificationSendFailedError,
   type NotificationChannelDriver,
-} from '@alumnicommons/notification-contracts';
+} from '@platform/notification-contracts';
 import { DeliveryPayloadVault } from './payload-vault.ts';
 import { NotificationChannelDriverRegistry } from './registry.ts';
 import { NotificationDeliveryService } from './service.ts';

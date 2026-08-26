@@ -71,13 +71,13 @@ server.maxHeadersCount = 64;
 server.maxRequestsPerSocket = 100;
 
 server.listen(port, host, () => {
-  console.log(`AlumniCommons Marketplace listening internally on http://${host}:${port}; public URL ${marketplaceURL.origin}.`);
+  console.log(`Platform Marketplace listening internally on http://${host}:${port}; public URL ${marketplaceURL.origin}.`);
 });
 
 async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
   if (request.headers.host !== marketplaceURL.host) return sendJSON(response, 400, { error: { code: 'invalid_host', message: 'The request host is invalid.' } });
   const url = new URL(request.url ?? '/', marketplaceURL);
-  if (request.method === 'GET' && url.pathname === '/health') return sendJSON(response, 200, { status: 'ok', service: 'alumnicommons-marketplace' });
+  if (request.method === 'GET' && url.pathname === '/health') return sendJSON(response, 200, { status: 'ok', service: 'platform-marketplace' });
   if (request.method === 'GET' && url.pathname === '/marketplace/plugins') return publicPluginDirectory(response, url);
   if (request.method === 'GET' && url.pathname === '/marketplace/themes') return publicThemeDirectory(response, url);
   if (request.method === 'GET' && url.pathname === '/marketplace/languages') return publicLanguageDirectory(response, url);
@@ -289,7 +289,7 @@ function marketTenant(): Promise<MarketTenant> {
 }
 
 async function authenticatedActor(request: IncomingMessage, tenant: MarketTenant): Promise<MarketplaceActor> {
-  const token = cookie(request.headers.cookie, 'alumnicommons_session');
+  const token = cookie(request.headers.cookie, 'platform_session');
   if (!token) throw new AuthenticationError();
   const hash = createHash('sha256').update(token).digest('hex');
   const result = await withMarketTransaction({
@@ -348,5 +348,5 @@ function integer(raw: string, min: number, max: number, name: string): number { 
 function sendJSON(response: ServerResponse, status: number, value: unknown): void { response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); response.end(JSON.stringify(value)); }
 function sendHTML(response: ServerResponse, status: number, value: string): void { response.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff' }); response.end(value); }
 function escapeHTML(value: string): string { return value.replace(/[&<>"']/gu, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!); }
-function page(title: string, content: string): string { return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)} · AlumniCommons</title><style>body{margin:0;background:#f7f8fa;color:#17202a;font:16px/1.6 system-ui}main{max-width:760px;margin:64px auto;padding:32px 24px;background:#fff;border:1px solid #d9dee5;border-radius:16px}a{color:#087f78}</style><main>${content}</main></html>`; }
+function page(title: string, content: string): string { return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHTML(title)} · Platform</title><style>body{margin:0;background:#f7f8fa;color:#17202a;font:16px/1.6 system-ui}main{max-width:760px;margin:64px auto;padding:32px 24px;background:#fff;border:1px solid #d9dee5;border-radius:16px}a{color:#087f78}</style><main>${content}</main></html>`; }
 class AuthenticationError extends Error {}

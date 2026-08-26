@@ -1,7 +1,7 @@
 'use client';
 
-import { usePlatformDashboard } from '@alumnicommons/api-client';
-import { ErrorState } from '@alumnicommons/ui';
+import { usePlatformDashboard } from '@platform/api-client';
+import { ErrorState } from '@platform/ui';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { useAdminTranslations } from './adminLocalization';

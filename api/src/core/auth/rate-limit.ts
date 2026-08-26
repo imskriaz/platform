@@ -81,13 +81,13 @@ export function passwordRequestClientKey(request: Request): string {
 }
 
 type PasswordAttemptRateLimitState = typeof globalThis & {
-  alumniCommonsPasswordAttemptLimiter?: PasswordAttemptLimiter;
+  platformPasswordAttemptLimiter?: PasswordAttemptLimiter;
 };
 
 export function passwordAttemptLimiter(): PasswordAttemptLimiter {
   const state = globalThis as PasswordAttemptRateLimitState;
-  state.alumniCommonsPasswordAttemptLimiter ??= new PasswordAttemptLimiter();
-  return state.alumniCommonsPasswordAttemptLimiter;
+  state.platformPasswordAttemptLimiter ??= new PasswordAttemptLimiter();
+  return state.platformPasswordAttemptLimiter;
 }
 
 function consumeBucket(

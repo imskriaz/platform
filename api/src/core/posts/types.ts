@@ -1,7 +1,7 @@
 import type {
   PostTypeDefinition,
   PublishedPostPage,
-} from '@alumnicommons/api-client';
+} from '@platform/api-client';
 import type { ActiveLanguagesService } from '../languages/service.ts';
 import type { NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';

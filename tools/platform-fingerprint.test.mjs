@@ -7,7 +7,7 @@ import test from 'node:test';
 import { webFingerprint } from './platform.mjs';
 
 test('production fingerprint ignores Next build output but changes for source', () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'alumnicommons-fingerprint-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'platform-fingerprint-'));
   try {
     for (const directory of [
       'api',

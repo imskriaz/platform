@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFieldSchemaDocument, createFieldDefinition, createFieldGroupDefinition } from '@alumnicommons/field';
+import { createFieldSchemaDocument, createFieldDefinition, createFieldGroupDefinition } from '@platform/field';
 import { createCoreHooks } from '../extensions/core-hooks.ts';
 import { FieldRuntime } from './runtime.ts';
 

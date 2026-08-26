@@ -1,7 +1,7 @@
 import {
   createSitePlugin,
   createSiteExtensionRegistry,
-} from '@alumnicommons/ui/site-theme';
+} from '@platform/ui/site-theme';
 import { createElement, type ReactNode } from 'react';
 function FormsShortcode({ attributes, children, context }: { attributes: Readonly<Record<string, string>>; children: ReactNode; context: { siteHref?: (path: string) => string } }) {
   const formId = attributes.id?.trim();
