@@ -17,7 +17,7 @@ import {
   type ThemeSiteOption,
   type ThemeSurface,
 } from "@platform/ui/site-theme";
-import { communityThemeManifest } from "./manifest.ts";
+import communityThemeManifest from "../manifest.json" with { type: "json" };
 import { communityBlockTheme } from "./block-theme.tsx";
 
 const menuLocations = Object.freeze([

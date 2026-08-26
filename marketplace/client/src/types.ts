@@ -1,23 +1,7 @@
-import type { ExtensionIdentity } from '@platform/extensions';
+import type { LanguageManifest, PluginManifest, ThemeManifest } from '@platform/extensions';
 export type MarketplaceScope = 'platform' | 'network' | 'site';
 
-export type PluginManifest = ExtensionIdentity & {
-  serverEntry: string;
-};
-
-export type ThemeManifest = ExtensionIdentity & {
-  styleEntry: string;
-  themeConfigEntry: string;
-  templatesDirectory: string;
-};
-
-export type LanguageManifest = ExtensionIdentity & {
-  locale: string;
-  textDomain: string;
-  templateEntry: string;
-  sourceEntry: string;
-  translationEntry: string;
-};
+export type { LanguageManifest, PluginManifest, ThemeManifest } from '@platform/extensions';
 
 export type StoredMarketplaceArtifact = {
   object_key: string;

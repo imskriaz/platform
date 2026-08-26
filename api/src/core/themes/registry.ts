@@ -1,5 +1,5 @@
-import { communityThemeManifest } from '@platform/theme-community/manifest';
-import { validateExtensionDependencyGraph, validateThemeManifest, type ThemeManifest } from '@platform/extensions';
+import communityThemeManifestJSON from '@platform/theme-community/manifest' with { type: 'json' };
+import { parseThemeManifest, validateExtensionDependencyGraph, type ThemeManifest } from '@platform/extensions';
 
 export class CompiledThemeRegistry {
   readonly #manifests: readonly ThemeManifest[];
@@ -9,26 +9,27 @@ export class CompiledThemeRegistry {
     for (const manifest of manifests) {
       if (keys.has(manifest.key)) throw new Error(`Compiled Theme key ${JSON.stringify(manifest.key)} is duplicated.`);
       keys.add(manifest.key);
-      validateThemeManifest(manifest);
+      parseThemeManifest(manifest);
     }
     validateExtensionDependencyGraph(manifests, 'Theme');
     const frozen = manifests.map((manifest) => Object.freeze({
       ...manifest,
       allowedScopes: Object.freeze([...manifest.allowedScopes]),
       dependencies: Object.freeze(manifest.dependencies.map((dependency) => Object.freeze({ ...dependency }))),
-      theme: Object.freeze({ ...manifest.theme }),
     }));
-    if (frozen.filter((manifest) => manifest.theme.isDefault).length !== 1) {
-      throw new Error('The compiled Theme registry must declare exactly one default Theme.');
-    }
     this.#manifests = Object.freeze(frozen);
   }
 
   manifests(): readonly ThemeManifest[] { return this.#manifests; }
-  defaultTheme(): ThemeManifest { return this.#manifests.find((manifest) => manifest.theme.isDefault)!; }
+  defaultTheme(): ThemeManifest {
+    const manifest = this.#manifests.find((candidate) => candidate.key === DEFAULT_THEME_KEY);
+    if (!manifest) throw new Error(`The compiled default Theme ${JSON.stringify(DEFAULT_THEME_KEY)} is unavailable.`);
+    return manifest;
+  }
 }
 
-export const builtInThemeManifests = Object.freeze([communityThemeManifest] satisfies readonly ThemeManifest[]);
+export const DEFAULT_THEME_KEY = 'community';
+export const builtInThemeManifests = Object.freeze([parseThemeManifest(communityThemeManifestJSON)]);
 
 let registry: CompiledThemeRegistry | undefined;
 export function compiledThemeRegistry(): CompiledThemeRegistry {

@@ -7,6 +7,8 @@
   "allowedScopes": ["platform", "network", "site"],
   "dependencies": [],
   "locale": "bn",
+  "flagEmoji": "🇧🇩",
+  "pathSegment": "bd",
   "textDomain": "platform",
   "templateEntry": "platform.pot",
   "sourceEntry": "platform-bn.po",

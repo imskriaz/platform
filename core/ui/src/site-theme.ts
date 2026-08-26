@@ -145,10 +145,7 @@ export type SiteThemeDefinition = Readonly<{
 
 export type SiteThemeManifest = Readonly<{
   key: string;
-  theme: Readonly<{
-    isDefault: boolean;
-    slotApiVersion: number;
-  }>;
+  slotApiVersion: number;
 }>;
 
 export type RegisteredSiteTheme<
@@ -745,6 +742,7 @@ function assertShortcodeTag(owner: string, tag: string): void {
 
 export function createSiteThemeRegistry(
   registrations: readonly RegisteredSiteTheme[],
+  defaultKey = "community",
 ): SiteThemeRegistry {
   const themes = new Map<string, SiteThemeDefinition>();
   let defaultTheme: SiteThemeDefinition | undefined;
@@ -765,7 +763,7 @@ export function createSiteThemeRegistry(
       );
     }
     if (
-      manifest.theme.slotApiVersion !== SITE_THEME_SLOT_API_VERSION ||
+      manifest.slotApiVersion !== SITE_THEME_SLOT_API_VERSION ||
       theme.slotApiVersion !== SITE_THEME_SLOT_API_VERSION
     ) {
       throw new Error(
@@ -777,14 +775,7 @@ export function createSiteThemeRegistry(
     }
     assertThemeLocations(manifest.key, theme.menuLocations, "menu");
     assertThemeLocations(manifest.key, theme.widgetAreas, "widget");
-    if (manifest.theme.isDefault) {
-      if (defaultTheme) {
-        throw new Error(
-          "The compiled frontend theme registry must declare exactly one default theme.",
-        );
-      }
-      defaultTheme = theme;
-    }
+    if (manifest.key === defaultKey) defaultTheme = theme;
     themes.set(manifest.key, theme);
   }
 

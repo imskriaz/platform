@@ -8,7 +8,7 @@ test('fails closed for malformed runtime identity objects', () => {
   assert.throws(() => validateExtensionDependencyGraph([{ ...manifest('broken'), allowedScopes: null } as never], 'Theme'), /invalid/u);
 });
 test('validates the Core-owned Theme manifest contract', () => {
-  const theme = { ...manifest('community'), theme: { isDefault: true, slotApiVersion: 1 } };
+  const theme = { ...manifest('community'), slotApiVersion: 1, styleEntry: 'style.css', themeConfigEntry: 'theme.json', templatesDirectory: 'templates' };
   assert.equal(validateThemeManifest(theme), theme);
-  assert.throws(() => validateThemeManifest({ ...theme, theme: { isDefault: true, slotApiVersion: 0 } }), /invalid/u);
+  assert.throws(() => validateThemeManifest({ ...theme, slotApiVersion: 0 }), /invalid/u);
 });

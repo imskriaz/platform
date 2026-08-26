@@ -11,7 +11,10 @@ const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): T
   hostApi: 1,
   allowedScopes: ['platform', 'network', 'site'],
   dependencies,
-  theme: { isDefault: key === 'default', slotApiVersion: 1 },
+  slotApiVersion: 1,
+  styleEntry: 'style.css',
+  themeConfigEntry: 'theme.json',
+  templatesDirectory: 'templates',
 });
 
 test('compiled Theme registry rejects malformed and unavailable dependencies', () => {

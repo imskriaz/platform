@@ -1,15 +1,114 @@
 export type ExtensionScope = 'platform' | 'network' | 'site';
 export type ExtensionDependency = Readonly<{ key: string; version: string }>;
-export type ExtensionIdentity = Readonly<{ key: string; name: string; summary: string; version: string; hostApi: number; allowedScopes: readonly ExtensionScope[]; dependencies: readonly ExtensionDependency[] }>;
-export type ThemeManifest = ExtensionIdentity & Readonly<{
-  theme: Readonly<{ isDefault: boolean; slotApiVersion: number }>;
+export type ExtensionIdentity = Readonly<{
+  key: string;
+  name: string;
+  summary: string;
+  version: string;
+  hostApi: number;
+  allowedScopes: readonly ExtensionScope[];
+  dependencies: readonly ExtensionDependency[];
 }>;
+
+export type PluginManifest = ExtensionIdentity & Readonly<{ serverEntry: 'server.mjs' }>;
+export type ThemeManifest = ExtensionIdentity & Readonly<{
+  slotApiVersion: number;
+  styleEntry: 'style.css';
+  themeConfigEntry: 'theme.json';
+  templatesDirectory: 'templates';
+}>;
+type LanguageCatalogEntries = Readonly<{
+  textDomain: string;
+  templateEntry: string;
+  sourceEntry: string;
+  translationEntry: string;
+}>;
+export type LanguageManifest = ExtensionIdentity & Readonly<{
+  locale: string;
+  flagEmoji: string;
+  pathSegment: string;
+}> & (LanguageCatalogEntries | Readonly<{
+  textDomain?: never;
+  templateEntry?: never;
+  sourceEntry?: never;
+  translationEntry?: never;
+}>);
+
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
-export function validateExtensionIdentity(identity: ExtensionIdentity, family: string): ExtensionIdentity {
-  const input = identity && typeof identity === 'object' && !Array.isArray(identity)
-    ? identity as unknown as Record<string, unknown>
-    : undefined;
+const LOCALE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
+const PATH_SEGMENT = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u;
+const TEXT_DOMAIN = /^[a-z][a-z0-9-]{0,63}$/u;
+
+export function validateExtensionIdentity<T extends ExtensionIdentity>(identity: T, family: string): T {
+  validateIdentityValue(identity, family);
+  return identity;
+}
+
+export function parsePluginManifest(value: unknown): PluginManifest {
+  const input = validateIdentityValue(value, 'Plugin');
+  assertKeys(input, ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry'], 'Plugin');
+  if (input.serverEntry !== 'server.mjs') invalid('Plugin', input.key);
+  return freezeManifest(input as unknown as PluginManifest);
+}
+
+export function parseThemeManifest(value: unknown): ThemeManifest {
+  const input = validateIdentityValue(value, 'Theme');
+  assertKeys(input, ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'slotApiVersion', 'styleEntry', 'themeConfigEntry', 'templatesDirectory'], 'Theme');
+  if (!Number.isSafeInteger(input.slotApiVersion) || (input.slotApiVersion as number) < 1
+    || input.styleEntry !== 'style.css'
+    || input.themeConfigEntry !== 'theme.json'
+    || input.templatesDirectory !== 'templates') invalid('Theme', input.key);
+  return freezeManifest(input as unknown as ThemeManifest);
+}
+
+export function parseLanguageManifest(value: unknown): LanguageManifest {
+  const input = validateIdentityValue(value, 'Language');
+  assertKeys(input, ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'locale', 'flagEmoji', 'pathSegment', 'textDomain', 'templateEntry', 'sourceEntry', 'translationEntry'], 'Language');
+  const catalogValues = [input.textDomain, input.templateEntry, input.sourceEntry, input.translationEntry];
+  const hasCatalog = catalogValues.some((entry) => entry !== undefined);
+  if (typeof input.locale !== 'string' || !LOCALE.test(input.locale)
+    || typeof input.flagEmoji !== 'string' || !/^\p{Regional_Indicator}{2}$/u.test(input.flagEmoji)
+    || typeof input.pathSegment !== 'string' || !PATH_SEGMENT.test(input.pathSegment)
+    || (hasCatalog && (typeof input.textDomain !== 'string' || !TEXT_DOMAIN.test(input.textDomain)
+      || input.templateEntry !== 'platform.pot'
+      || typeof input.sourceEntry !== 'string' || !catalogName(input.sourceEntry, input.locale, 'po')
+      || typeof input.translationEntry !== 'string' || !catalogName(input.translationEntry, input.locale, 'mo')))) invalid('Language', input.key);
+  return freezeManifest(input as unknown as LanguageManifest);
+}
+
+export const validateThemeManifest = parseThemeManifest;
+
+export function hasLanguageCatalog(manifest: LanguageManifest): manifest is LanguageManifest & LanguageCatalogEntries {
+  return manifest.textDomain !== undefined;
+}
+
+export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(manifests: readonly T[], family: string): void {
+  manifests.forEach((manifest) => validateExtensionIdentity(manifest, family));
+  const byKey = new Map(manifests.map((manifest) => [manifest.key, manifest]));
+  if (byKey.size !== manifests.length) throw new Error(`${family} keys must be unique.`);
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (manifest: T): void => {
+    if (visiting.has(manifest.key)) throw new Error(`${family} dependency cycle includes ${manifest.key}.`);
+    if (visited.has(manifest.key)) return;
+    visiting.add(manifest.key);
+    for (const dependency of manifest.dependencies) {
+      const target = byKey.get(dependency.key);
+      if (!target || target.version !== dependency.version) throw new Error(`${family} ${manifest.key} requires unavailable dependency ${dependency.key}.`);
+      visit(target);
+    }
+    visiting.delete(manifest.key);
+    visited.add(manifest.key);
+  };
+  manifests.forEach(visit);
+}
+
+export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && KEY.test(value); }
+export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && VERSION.test(value); }
+
+function validateIdentityValue(value: unknown, family: string): Record<string, unknown> {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
   const key = input?.key;
   const dependencies = input?.dependencies;
   const allowedScopes = input?.allowedScopes;
@@ -28,28 +127,29 @@ export function validateExtensionIdentity(identity: ExtensionIdentity, family: s
   if (new Set((dependencies as readonly ExtensionDependency[]).map((dependency) => dependency.key)).size !== dependencies.length) {
     throw new Error(`${family} manifest ${JSON.stringify(key)} has duplicate dependencies.`);
   }
-  return identity;
+  return input!;
 }
-export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(manifests: readonly T[], family: string): void {
-  manifests.forEach((manifest) => validateExtensionIdentity(manifest, family));
-  const byKey = new Map(manifests.map((manifest) => [manifest.key, manifest]));
-  if (byKey.size !== manifests.length) throw new Error(`${family} keys must be unique.`);
-  const visiting = new Set<string>(); const visited = new Set<string>();
-  const visit = (manifest: T): void => { if (visiting.has(manifest.key)) throw new Error(`${family} dependency cycle includes ${manifest.key}.`); if (visited.has(manifest.key)) return; visiting.add(manifest.key); for (const dependency of manifest.dependencies) { const target = byKey.get(dependency.key); if (!target || target.version !== dependency.version) throw new Error(`${family} ${manifest.key} requires unavailable dependency ${dependency.key}.`); visit(target); } visiting.delete(manifest.key); visited.add(manifest.key); };
-  manifests.forEach(visit);
+
+function assertKeys(input: Record<string, unknown>, allowed: readonly string[], family: string): void {
+  if (Object.keys(input).some((key) => !allowed.includes(key))) invalid(family, input.key);
 }
-export function validateThemeManifest(manifest: ThemeManifest): ThemeManifest {
-  validateExtensionIdentity(manifest, 'Theme');
-  const theme = (manifest as unknown as { theme?: unknown }).theme;
-  if (!theme || typeof theme !== 'object' || Array.isArray(theme)
-    || !Number.isSafeInteger((theme as { slotApiVersion?: unknown }).slotApiVersion)
-    || (theme as { slotApiVersion: number }).slotApiVersion < 1
-    || ((theme as { isDefault?: unknown }).isDefault !== true && (theme as { isDefault?: unknown }).isDefault !== false)) {
-    throw new Error(`Theme manifest ${JSON.stringify(manifest?.key)} is invalid.`);
-  }
-  return manifest;
+
+function freezeManifest<T extends ExtensionIdentity>(manifest: T): T {
+  manifest.dependencies.forEach(Object.freeze);
+  Object.freeze(manifest.dependencies);
+  Object.freeze(manifest.allowedScopes);
+  return Object.freeze(manifest);
 }
-export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && KEY.test(value); }
-export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && VERSION.test(value); }
-function safeText(value: unknown, maximum: number): value is string { return typeof value === 'string' && value.length >= 1 && value.length <= maximum && value.trim() === value && !/[\u0000-\u001F\u007F]/u.test(value); }
-function validScopes(value: readonly unknown[]): boolean { return value.length >= 1 && value.length <= 3 && new Set(value).size === value.length && value.every((scope) => scope === 'platform' || scope === 'network' || scope === 'site'); }
+
+function catalogName(value: string, locale: string, extension: 'po' | 'mo'): boolean {
+  return new RegExp(`^[a-z][a-z0-9-]*-${escapeRegExp(locale)}\\.${extension}$`, 'u').test(value);
+}
+function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'); }
+function invalid(family: string, key: unknown): never { throw new Error(`${family} manifest ${JSON.stringify(key)} is invalid.`); }
+function safeText(value: unknown, maximum: number): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= maximum && value.trim() === value && !/[\u0000-\u001F\u007F]/u.test(value);
+}
+function validScopes(value: readonly unknown[]): boolean {
+  return value.length >= 1 && value.length <= 3 && new Set(value).size === value.length
+    && value.every((scope) => scope === 'platform' || scope === 'network' || scope === 'site');
+}

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/manifest.ts"
+    ".": "./manifest.json",
+    "./catalog": "./catalog.ts"
   },
   "scripts": {
     "generate:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn",

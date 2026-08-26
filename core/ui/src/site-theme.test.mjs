@@ -27,15 +27,15 @@ function theme(key, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
   };
 }
 
-function registration(key, isDefault = false, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
-  return { manifest: { key, theme: { isDefault, slotApiVersion } }, theme: theme(key, slotApiVersion) };
+function registration(key, _isDefault = false, slotApiVersion = SITE_THEME_SLOT_API_VERSION) {
+  return { manifest: { key, slotApiVersion }, theme: theme(key, slotApiVersion) };
 }
 
 test('resolves a compiled theme and falls back to its single default', () => {
   const registry = createSiteThemeRegistry([
-    registration('default', true),
+    registration('default'),
     registration('alternate'),
-  ]);
+  ], 'default');
 
   assert.equal(registry.resolve('alternate').theme.key, 'alternate');
   assert.equal(registry.resolve('alternate').fallbackReason, null);
@@ -47,15 +47,15 @@ test('resolves a compiled theme and falls back to its single default', () => {
 
 test('rejects incompatible, duplicate, and ambiguous theme registrations', () => {
   assert.throws(() => createSiteThemeRegistry([
-    registration('broken', true, SITE_THEME_SLOT_API_VERSION + 1),
-  ]), /unsupported Site Theme/u);
+    registration('broken', false, SITE_THEME_SLOT_API_VERSION + 1),
+  ], 'broken'), /unsupported Site Theme/u);
   assert.throws(() => createSiteThemeRegistry([{
-    manifest: { key: 'broken', theme: { isDefault: true, slotApiVersion: SITE_THEME_SLOT_API_VERSION } },
+    manifest: { key: 'broken', slotApiVersion: SITE_THEME_SLOT_API_VERSION },
     theme: {
       ...theme('broken'),
       blockTheme: { key: 'other', apiVersion: BLOCK_THEME_API_VERSION, renderers: [] },
     },
   }]), /incompatible block renderer contract/u);
-  assert.throws(() => createSiteThemeRegistry([registration('default', true), registration('default')]), /registered more than once/u);
-  assert.throws(() => createSiteThemeRegistry([registration('one', true), registration('two', true)]), /exactly one default/u);
+  assert.throws(() => createSiteThemeRegistry([registration('default'), registration('default')], 'default'), /registered more than once/u);
+  assert.throws(() => createSiteThemeRegistry([registration('one'), registration('two')], 'default'), /default theme/u);
 });

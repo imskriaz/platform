@@ -9,7 +9,7 @@
     ".": "./src/index.ts",
     "./tokens": "./tokens.ts",
     "./tokens.css": "./tokens.css",
-    "./manifest": "./src/manifest.ts",
+    "./manifest": "./manifest.json",
     "./theme": "./src/theme.tsx",
     "./registration": "./src/registration.ts"
   },

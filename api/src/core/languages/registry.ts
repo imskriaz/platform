@@ -1,6 +1,8 @@
 import { validateLanguageCatalog, type LanguageManifest } from './service.ts';
-import { englishLanguageManifest } from '@platform/language-english';
-import { banglaLanguageCatalogURL, banglaLanguageManifest } from '@platform/language-bangla';
+import { hasLanguageCatalog, parseLanguageManifest } from '@platform/extensions';
+import englishLanguageManifestJSON from '@platform/language-english' with { type: 'json' };
+import banglaLanguageManifestJSON from '@platform/language-bangla' with { type: 'json' };
+import { banglaLanguageCatalogURL } from '@platform/language-bangla/catalog';
 import { readFile } from 'node:fs/promises';
 import { parseMO } from '@platform/i18n';
 
@@ -15,7 +17,7 @@ export class CompiledLanguageRegistry {
     this.#manifests = validateLanguageCatalog(manifests);
     for (const [key, url] of catalogURLs) {
       const manifest = this.#manifests.find((candidate) => candidate.key === key);
-      if (!manifest?.catalog || url.protocol !== 'file:') throw new Error(`Compiled Language catalog ${JSON.stringify(key)} is invalid.`);
+      if (!manifest || !hasLanguageCatalog(manifest) || url.protocol !== 'file:') throw new Error(`Compiled Language catalog ${JSON.stringify(key)} is invalid.`);
     }
     this.#catalogURLs = new Map(catalogURLs);
   }
@@ -24,7 +26,7 @@ export class CompiledLanguageRegistry {
 
   async catalog(locale: string): Promise<LanguageMessageCatalog | undefined> {
     const manifest = this.#manifests.find((candidate) => candidate.locale === locale);
-    if (!manifest?.catalog) return locale === 'en' ? Object.freeze({ locale, messages: Object.freeze({}) }) : undefined;
+    if (!manifest || !hasLanguageCatalog(manifest)) return locale === 'en' ? Object.freeze({ locale, messages: Object.freeze({}) }) : undefined;
     const url = this.#catalogURLs.get(manifest.key);
     if (!url) return undefined;
     let pending = this.#catalogs.get(manifest.key);
@@ -38,14 +40,14 @@ export class CompiledLanguageRegistry {
 }
 
 export const builtInLanguageManifests = Object.freeze([
-  englishLanguageManifest,
-  banglaLanguageManifest,
+  parseLanguageManifest(englishLanguageManifestJSON),
+  parseLanguageManifest(banglaLanguageManifestJSON),
 ] satisfies readonly LanguageManifest[]);
 
 let registry: CompiledLanguageRegistry | undefined;
 export function compiledLanguageRegistry(): CompiledLanguageRegistry {
   registry ??= new CompiledLanguageRegistry(builtInLanguageManifests, new Map([
-    [banglaLanguageManifest.key, banglaLanguageCatalogURL],
+    [banglaLanguageManifestJSON.key, banglaLanguageCatalogURL],
   ]));
   return registry;
 }

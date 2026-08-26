@@ -247,7 +247,7 @@ function approvedThemeRelease(value: unknown, expectedReleaseId: string): ThemeI
 }
 function approvedLanguageRelease(value: unknown, expectedReleaseId: string): LanguageInstallCandidate {
   const raw = releaseObject(value, expectedReleaseId, 'language_key', 'language_id'); const manifest = raw.manifest as LanguageManifest;
-  if (manifest.key !== raw.language_key || manifest.version !== raw.version || !manifest.translationEntry.endsWith('.mo')) throw new MarketplaceClientIntegrityError();
+  if (manifest.key !== raw.language_key || manifest.version !== raw.version || typeof manifest.translationEntry !== 'string' || !manifest.translationEntry.endsWith('.mo')) throw new MarketplaceClientIntegrityError();
   return raw as unknown as LanguageInstallCandidate;
 }
 function releaseObject(value: unknown, expectedReleaseId: string, keyName: 'plugin_key' | 'theme_key' | 'language_key', idName: 'plugin_id' | 'theme_id' | 'language_id'): Record<string, unknown> {

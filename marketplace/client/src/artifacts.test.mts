@@ -46,7 +46,7 @@ test('Theme and Language releases with the same key install into separate physic
   const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
     const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- wp:paragraph -->']]);
-    const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', textDomain: 'platform', templateEntry: 'platform.pot', sourceEntry: 'platform-bn.po', translationEntry: 'platform-bn.mo' };
+    const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bd', textDomain: 'platform', templateEntry: 'platform.pot', sourceEntry: 'platform-bn.po', translationEntry: 'platform-bn.mo' };
     const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/platform.pot', 'msgid ""'], ['sample/platform-bn.po', 'msgid ""'], ['sample/platform-bn.mo', 'MO']]);
     const themes = new FileThemeArtifactStore(root);
     const languages = new FileLanguageArtifactStore(root);
@@ -94,6 +94,7 @@ function themeManifest(): ThemeManifest {
     styleEntry: 'style.css',
     themeConfigEntry: 'theme.json',
     templatesDirectory: 'templates',
+    slotApiVersion: 1,
   };
 }
 

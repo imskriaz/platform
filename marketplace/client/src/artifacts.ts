@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import yauzl from 'yauzl';
-import { validateExtensionIdentity } from '@platform/extensions';
+import { parseLanguageManifest as parseCoreLanguageManifest, parsePluginManifest as parseCorePluginManifest, parseThemeManifest as parseCoreThemeManifest } from '@platform/extensions';
 import { InvalidMarketplaceInputError, MarketplaceArtifactError } from './errors.ts';
 import type {
   LanguageArtifactStore, LanguageInstallCandidate, LanguageManifest,
@@ -14,8 +14,6 @@ export const MAX_MARKETPLACE_ARTIFACT_BYTES = 50 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 const MAX_FILES = 500;
 const MAX_MANIFEST_BYTES = 100_000;
-const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
-const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
 
 class FileArtifactStore {
   readonly #root: string | undefined;
@@ -113,9 +111,9 @@ export async function inspectThemeArchive(content: Buffer): Promise<ThemeManifes
 }
 export async function inspectLanguageArchive(content: Buffer): Promise<LanguageManifest> {
   const inspected = await inspectArchive(content, parseLanguageManifest);
-  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.templateEntry, 'Language');
-  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.sourceEntry, 'Language');
-  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.translationEntry, 'Language');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.templateEntry!, 'Language');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.sourceEntry!, 'Language');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.translationEntry!, 'Language');
   return inspected.manifest;
 }
 
@@ -173,26 +171,14 @@ function assertArchiveEntry(files: Set<string>, root: string, entry: string, lab
   if (!files.has(`${root}${entry}`)) invalid(`A ${label} archive is missing its declared entry file.`);
 }
 
-function parseBase(value: unknown, expectedEntry: 'serverEntry' | 'themeAssets' | 'languageAssets') {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('The archive manifest is invalid.');
-  const input = value as Record<string, unknown>;
-  const familyKeys = expectedEntry === 'serverEntry' ? ['serverEntry'] : expectedEntry === 'themeAssets' ? ['styleEntry', 'themeConfigEntry', 'templatesDirectory'] : ['locale', 'textDomain', 'templateEntry', 'sourceEntry', 'translationEntry'];
-  const allowed = ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', ...familyKeys];
-  if (Object.keys(input).some((key) => !allowed.includes(key)) || typeof input.key !== 'string' || !KEY.test(input.key) || typeof input.name !== 'string' || input.name.trim() !== input.name || !input.name || input.name.length > 160 || typeof input.summary !== 'string' || input.summary.trim() !== input.summary || !input.summary || input.summary.length > 500 || typeof input.version !== 'string' || !VERSION.test(input.version) || !Number.isSafeInteger(input.hostApi) || (input.hostApi as number) < 1 || (input.hostApi as number) > 1000 || !Array.isArray(input.allowedScopes) || input.allowedScopes.length < 1 || input.allowedScopes.some((scope) => !['platform', 'network', 'site'].includes(scope as string)) || !Array.isArray(input.dependencies) || input.dependencies.length > 50) invalid('The archive manifest is invalid.');
-  const dependencies = input.dependencies.map((raw) => { if (!raw || typeof raw !== 'object' || Array.isArray(raw)) invalid('The archive dependencies are invalid.'); const dependency = raw as Record<string, unknown>; if (Object.keys(dependency).some((key) => !['key', 'version'].includes(key)) || typeof dependency.key !== 'string' || !KEY.test(dependency.key) || typeof dependency.version !== 'string' || !dependency.version.trim()) invalid('The archive dependencies are invalid.'); return { key: dependency.key, version: dependency.version }; });
-  if (new Set(dependencies.map(({ key }) => key)).size !== dependencies.length) invalid('The archive dependencies are duplicated.');
-  const identity = { key: input.key as string, name: input.name as string, summary: input.summary as string, version: input.version as string, hostApi: input.hostApi as number, allowedScopes: [...new Set(input.allowedScopes)] as ('platform' | 'network' | 'site')[], dependencies };
-  validateExtensionIdentity(identity, expectedEntry === 'serverEntry' ? 'Plugin' : expectedEntry === 'themeAssets' ? 'Theme' : 'Language');
-  return { ...identity, ...input } as Record<string, unknown>;
-}
-function parsePluginManifest(value: unknown): PluginManifest { const result = parseBase(value, 'serverEntry'); if (result.serverEntry !== 'server.mjs') invalid('A Plugin must expose server.mjs.'); return result as unknown as PluginManifest; }
-function parseThemeManifest(value: unknown): ThemeManifest { const result = parseBase(value, 'themeAssets'); if (result.styleEntry !== 'style.css' || result.themeConfigEntry !== 'theme.json' || result.templatesDirectory !== 'templates') invalid('A Theme must expose style.css, theme.json, and templates.'); return result as unknown as ThemeManifest; }
-function parseLanguageManifest(value: unknown): LanguageManifest { const result = parseBase(value, 'languageAssets'); if (typeof result.locale !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(result.locale) || typeof result.textDomain !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/u.test(result.textDomain) || result.templateEntry !== 'platform.pot' || typeof result.sourceEntry !== 'string' || !/^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(result.sourceEntry) || typeof result.translationEntry !== 'string' || !/^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(result.translationEntry)) invalid('A Language must expose root POT, PO, and MO Gettext catalogs.'); return result as unknown as LanguageManifest; }
+function parsePluginManifest(value: unknown): PluginManifest { try { return parseCorePluginManifest(value); } catch { invalid('The archive manifest is invalid.'); } }
+function parseThemeManifest(value: unknown): ThemeManifest { try { return parseCoreThemeManifest(value); } catch { invalid('The archive manifest is invalid.'); } }
+function parseLanguageManifest(value: unknown): LanguageManifest { try { return parseCoreLanguageManifest(value); } catch { invalid('The archive manifest is invalid.'); } }
 
 async function archiveNames(content: Buffer): Promise<Set<string>> { const zip = await openZip(content); return new Promise((resolve, reject) => { const names = new Set<string>(); zip.on('error', reject); zip.on('entry', (entry) => { names.add(entry.fileName); zip.readEntry(); }); zip.on('end', () => { zip.close(); resolve(names); }); zip.readEntry(); }); }
 function archiveRoot(names: Set<string>): string { const manifest = [...names].find((name) => name.endsWith('manifest.json')); return manifest?.includes('/') ? `${manifest.split('/')[0]}/` : ''; }
 async function extractArchive(content: Buffer, targetRoot: string): Promise<void> { const prefix = archiveRoot(await archiveNames(content)); const zip = await openZip(content); await new Promise<void>((resolve, reject) => { let done = false; const fail = (error: unknown) => { if (done) return; done = true; zip.close(); reject(error); }; zip.on('error', fail); zip.on('entry', (entry) => { try { validateEntry(entry.fileName, entry.externalFileAttributes); if (prefix && !entry.fileName.startsWith(prefix)) return fail(new InvalidMarketplaceInputError('Archive paths are invalid.')); const relative = prefix ? entry.fileName.slice(prefix.length) : entry.fileName; if (!relative) return zip.readEntry(); const target = path.resolve(targetRoot, relative); if (!target.startsWith(`${path.resolve(targetRoot)}${path.sep}`)) return fail(new InvalidMarketplaceInputError('Archive paths are invalid.')); if (entry.fileName.endsWith('/')) return void fs.mkdir(target, { recursive: true }).then(() => zip.readEntry(), fail); void fs.mkdir(path.dirname(target), { recursive: true }).then(() => zip.openReadStream(entry, (error, stream) => { if (error || !stream) return fail(error ?? new Error('Archive entry unavailable.')); void fs.open(target, 'wx', 0o640).then((file) => { const output = file.createWriteStream(); stream.on('error', fail); output.on('error', fail); output.on('close', () => zip.readEntry()); stream.pipe(output); }, fail); }), fail); } catch (error) { fail(error); } }); zip.on('end', () => { if (!done) { done = true; resolve(); } }); zip.readEntry(); }); }
-async function assertInstalledEntries(root: string, manifest: PluginManifest | ThemeManifest | LanguageManifest): Promise<void> { const entries = 'serverEntry' in manifest ? [manifest.serverEntry] : 'styleEntry' in manifest ? [manifest.styleEntry, manifest.themeConfigEntry] : [manifest.templateEntry, manifest.sourceEntry, manifest.translationEntry]; for (const entry of entries) { const target = path.resolve(root, entry); if (!target.startsWith(`${path.resolve(root)}${path.sep}`)) throw new MarketplaceArtifactError('Installed entry is unavailable.'); try { if (!(await fs.stat(target)).isFile()) throw new MarketplaceArtifactError('Installed entry is unavailable.'); } catch (error) { if (error instanceof MarketplaceArtifactError) throw error; throw new MarketplaceArtifactError('Installed entry is unavailable.', { cause: error }); } } }
+async function assertInstalledEntries(root: string, manifest: PluginManifest | ThemeManifest | LanguageManifest): Promise<void> { const entries = 'serverEntry' in manifest ? [manifest.serverEntry] : 'styleEntry' in manifest ? [manifest.styleEntry, manifest.themeConfigEntry] : [manifest.templateEntry!, manifest.sourceEntry!, manifest.translationEntry!]; for (const entry of entries) { const target = path.resolve(root, entry); if (!target.startsWith(`${path.resolve(root)}${path.sep}`)) throw new MarketplaceArtifactError('Installed entry is unavailable.'); try { if (!(await fs.stat(target)).isFile()) throw new MarketplaceArtifactError('Installed entry is unavailable.'); } catch (error) { if (error instanceof MarketplaceArtifactError) throw error; throw new MarketplaceArtifactError('Installed entry is unavailable.', { cause: error }); } } }
 async function assertStoredArtifact(target: string, sha256: string, size: number): Promise<void> { const content = await fs.readFile(target); if (content.byteLength !== size || createHash('sha256').update(content).digest('hex') !== sha256) throw new MarketplaceArtifactError('Stored artifact integrity validation failed.'); }
 export function marketplaceArtifactPath(root: string, objectKey: string): string { if (!/^[a-f0-9]{2}\/[a-f0-9]{62}$/u.test(objectKey)) throw new MarketplaceArtifactError('Marketplace artifact path is invalid.'); const result = path.resolve(root, objectKey); if (!result.startsWith(`${path.resolve(root)}${path.sep}`)) throw new MarketplaceArtifactError('Marketplace artifact path is invalid.'); return result; }
 export async function destinationWonInstallRace(error: unknown, releasePath: string): Promise<boolean> { const code = (error as NodeJS.ErrnoException).code; if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes(code ?? '')) return false; try { return (await fs.stat(releasePath)).isDirectory(); } catch { return false; } }

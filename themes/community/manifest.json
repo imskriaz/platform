@@ -6,6 +6,7 @@
   "hostApi": 1,
   "allowedScopes": ["platform", "network", "site"],
   "dependencies": [],
+  "slotApiVersion": 4,
   "styleEntry": "style.css",
   "themeConfigEntry": "theme.json",
   "templatesDirectory": "templates"

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/manifest.ts"
+    ".": "./manifest.json"
   },
   "scripts": {
     "check-types": "tsc --noEmit"

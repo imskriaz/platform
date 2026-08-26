@@ -7,7 +7,7 @@ import {
   type LanguageLifecycleRow,
 } from './repository.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
-import { validateExtensionIdentity } from '@platform/extensions';
+import { parseLanguageManifest, type LanguageManifest } from '@platform/extensions';
 
 const MAXIMUM_LANGUAGES = 1_000;
 const languageKeyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
@@ -17,24 +17,7 @@ const versionPattern = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)
 
 export type LanguageScope = 'platform' | 'network' | 'site';
 
-export type LanguageManifest = {
-  key: string;
-  name: string;
-  summary: string;
-  version: string;
-  hostApi: number;
-  dependencies: readonly { key: string; version: string }[];
-  locale: string;
-  flagEmoji: string;
-  pathSegment: string;
-  catalog?: Readonly<{
-    textDomain: string;
-    templateEntry: string;
-    sourceEntry: string;
-    translationEntry: string;
-  }>;
-  allowedScopes: readonly LanguageScope[];
-};
+export type { LanguageManifest } from '@platform/extensions';
 
 export type ActiveLanguagesRepositoryContract = Pick<ActiveLanguagesRepository, 'listLifecycle' | 'listPathSegments'>;
 export type TransactionRunner = <T>(
@@ -107,33 +90,11 @@ export function validateLanguageCatalog(
   const locales = new Set<string>();
   const pathSegments = new Set<string>();
   const validated = manifests.map((manifest) => {
-    validateExtensionIdentity(manifest, 'Language');
-    if (
-      !languageKeyPattern.test(manifest.key)
-      || manifest.key.length > 160
-      || manifest.name.trim() !== manifest.name
-      || manifest.name.length < 1
-      || manifest.name.length > 160
-      || manifest.summary.trim() !== manifest.summary
-      || manifest.summary.length < 1
-      || manifest.summary.length > 500
-      || !versionPattern.test(manifest.version)
-      || manifest.hostApi !== 1
-      || !localePattern.test(manifest.locale)
-      || !/^\p{Regional_Indicator}{2}$/u.test(manifest.flagEmoji)
-      || !pathSegmentPattern.test(manifest.pathSegment)
-      || (manifest.catalog !== undefined && !validCatalog(manifest.catalog))
-      || manifest.allowedScopes.length < 1
-      || manifest.allowedScopes.length > 3
-      || manifest.allowedScopes.some((scope) => !['platform', 'network', 'site'].includes(scope))
-      || new Set(manifest.allowedScopes).size !== manifest.allowedScopes.length
-      || !Array.isArray(manifest.dependencies)
-      || manifest.dependencies.length > 50
-      || manifest.dependencies.some((dependency) => !languageKeyPattern.test(dependency.key) || !versionPattern.test(dependency.version))
-      || new Set(manifest.dependencies.map((dependency) => dependency.key)).size !== manifest.dependencies.length
-    ) {
-      throw new Error(`Language manifest ${JSON.stringify(manifest.key)} is invalid.`);
+    const parsed = parseLanguageManifest(manifest);
+    if (!languageKeyPattern.test(parsed.key) || !localePattern.test(parsed.locale) || !pathSegmentPattern.test(parsed.pathSegment)) {
+      throw new Error(`Language manifest ${JSON.stringify(parsed.key)} is invalid.`);
     }
+    manifest = parsed;
     if (keys.has(manifest.key)) throw new Error(`Language key ${JSON.stringify(manifest.key)} is duplicated.`);
     if (locales.has(manifest.locale)) throw new Error(`Language locale ${JSON.stringify(manifest.locale)} is duplicated.`);
     if (pathSegments.has(manifest.pathSegment)) {
@@ -144,7 +105,6 @@ export function validateLanguageCatalog(
     pathSegments.add(manifest.pathSegment);
     return Object.freeze({
       ...manifest,
-      ...(manifest.catalog ? { catalog: Object.freeze({ ...manifest.catalog }) } : {}),
       allowedScopes: Object.freeze([...manifest.allowedScopes]),
       dependencies: Object.freeze(manifest.dependencies.map((dependency) => Object.freeze({ ...dependency }))),
     });
@@ -158,12 +118,6 @@ export function validateLanguageCatalog(
   return Object.freeze(validated);
 }
 
-function validCatalog(catalog: NonNullable<LanguageManifest['catalog']>): boolean {
-  return /^[a-z][a-z0-9-]{0,63}$/u.test(catalog.textDomain)
-    && /^[a-z][a-z0-9-]*\.pot$/u.test(catalog.templateEntry)
-    && /^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(catalog.sourceEntry)
-    && /^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(catalog.translationEntry);
-}
 
 function validateLanguageDependencies(manifests: readonly LanguageManifest[]): void {
   const byKey = new Map(manifests.map((manifest) => [manifest.key, manifest]));
