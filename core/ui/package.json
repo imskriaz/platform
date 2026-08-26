@@ -12,7 +12,8 @@
     "./form-occurrences": "./src/form-occurrences.ts",
     "./block-theme": "./src/block-theme.ts",
     "./theme-url": "./src/theme-url.ts",
-    "./site-theme": "./src/site-theme.ts"
+    "./site-theme": "./src/site-theme.ts",
+    "./generate-theme-tokens": "./scripts/generate-theme-tokens.mjs"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

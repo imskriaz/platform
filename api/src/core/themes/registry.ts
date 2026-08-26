@@ -1,7 +1,5 @@
-import { communityThemeManifest, DEFAULT_THEME_KEY, type ThemeManifest } from '@alumnicommons/theme-community/manifest';
-import { validateExtensionDependencyGraph, validateExtensionIdentity } from '@alumnicommons/extensions';
-
-export { DEFAULT_THEME_KEY } from '@alumnicommons/theme-community/manifest';
+import { communityThemeManifest } from '@alumnicommons/theme-community/manifest';
+import { validateExtensionDependencyGraph, validateThemeManifest, type ThemeManifest } from '@alumnicommons/extensions';
 
 export class CompiledThemeRegistry {
   readonly #manifests: readonly ThemeManifest[];
@@ -11,7 +9,7 @@ export class CompiledThemeRegistry {
     for (const manifest of manifests) {
       if (keys.has(manifest.key)) throw new Error(`Compiled Theme key ${JSON.stringify(manifest.key)} is duplicated.`);
       keys.add(manifest.key);
-      validateTheme(manifest);
+      validateThemeManifest(manifest);
     }
     validateExtensionDependencyGraph(manifests, 'Theme');
     const frozen = manifests.map((manifest) => Object.freeze({
@@ -36,15 +34,4 @@ let registry: CompiledThemeRegistry | undefined;
 export function compiledThemeRegistry(): CompiledThemeRegistry {
   registry ??= new CompiledThemeRegistry(builtInThemeManifests);
   return registry;
-}
-
-function validateTheme(manifest: ThemeManifest): void {
-  validateExtensionIdentity(manifest, 'Theme');
-  const theme = (manifest as unknown as { theme?: unknown }).theme;
-  if (!theme || typeof theme !== 'object' || Array.isArray(theme)
-    || !Number.isSafeInteger((theme as { slotApiVersion?: unknown }).slotApiVersion)
-    || ((theme as { slotApiVersion: number }).slotApiVersion < 1)
-    || ((theme as { isDefault?: unknown }).isDefault !== true && (theme as { isDefault?: unknown }).isDefault !== false)) {
-    throw new Error(`Compiled Theme ${JSON.stringify(manifest.key)} is invalid.`);
-  }
 }

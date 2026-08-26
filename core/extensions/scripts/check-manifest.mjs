@@ -3,7 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 const family = process.argv[process.argv.indexOf('--family') + 1];
-const manifestFile = process.argv[process.argv.indexOf('--manifest') + 1] ?? 'alumnicommons.json';
+const manifestFile = process.argv[process.argv.indexOf('--manifest') + 1] ?? 'manifest.json';
 if (!['plugin', 'theme', 'language'].includes(family ?? '')) throw new Error('--family must be plugin, theme, or language.');
 const manifestPath = path.resolve(manifestFile);
 const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));

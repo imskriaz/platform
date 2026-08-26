@@ -115,7 +115,7 @@ test("keeps extension rendering safe during SSR and aligns block and theme keys"
   ]);
 
   assert.doesNotMatch(chrome, /window\.location\.pathname/u);
-  assert.match(manifest, /DEFAULT_THEME_KEY = 'community'/u);
+  assert.match(manifest, /key: 'community'/u);
   assert.match(blockTheme, /createBlockTheme\('community'/u);
   assert.match(blockTheme, /isSafeThemeUrl/u);
   assert.match(extensions, /forms\/\$\{encodeURIComponent\(formId\)\}/u);

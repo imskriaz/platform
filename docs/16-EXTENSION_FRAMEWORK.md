@@ -4,7 +4,7 @@ AlumniCommons has three independent extension authorities. A developer chooses e
 
 ## Plugins
 
-Plugins extend Core behavior. Their `alumnicommons.json` declares a stable key, semantic version, supported scopes, exact dependencies, and one `server.mjs` entry. Trusted, compiled Plugins are loaded only through Core’s activation boundary and receive typed registration contexts for actions/filters, post types, blocks, capabilities, settings, notifications, and other published Core seams. Marketplace Plugin archives are downloaded, verified, and staged for an isolated worker/deployment boundary; they are never evaluated inside the API process. A Plugin does not access the database, session secrets, or another extension’s private state directly.
+Plugins extend Core behavior. Their `manifest.json` declares a stable key, semantic version, supported scopes, exact dependencies, and one `server.mjs` entry. Trusted, compiled Plugins are loaded only through Core’s activation boundary and receive typed registration contexts for actions/filters, post types, blocks, capabilities, settings, notifications, and other published Core seams. Marketplace Plugin archives are downloaded, verified, and staged for an isolated worker/deployment boundary; they are never evaluated inside the API process. A Plugin does not access the database, session secrets, or another extension’s private state directly.
 
 ## Themes
 

@@ -125,9 +125,15 @@ importers:
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+      yazl:
+        specifier: 3.3.1
+        version: 3.3.1
 
   core/field:
     devDependencies:
@@ -261,27 +267,27 @@ importers:
         specifier: 'catalog:'
         version: 7.0.0-rc14(sharp@0.35.3(@types/node@24.13.3))(supports-color@10.2.2)
     devDependencies:
+      '@alumnicommons/extensions':
+        specifier: workspace:*
+        version: link:../../core/extensions
       '@types/node':
         specifier: 24.13.3
         version: 24.13.3
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
       yauzl:
         specifier: 3.4.0
         version: 3.4.0
-      yazl:
-        specifier: 3.3.1
-        version: 3.3.1
 
   themes/community:
     dependencies:
+      '@alumnicommons/extensions':
+        specifier: workspace:*
+        version: link:../../core/extensions
       '@alumnicommons/ui':
         specifier: workspace:*
         version: link:../../core/ui

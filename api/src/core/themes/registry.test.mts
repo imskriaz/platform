@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ThemeManifest } from '@alumnicommons/theme-community/manifest';
+import type { ThemeManifest } from '@alumnicommons/extensions';
 import { CompiledThemeRegistry } from './registry.ts';
 
 const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): ThemeManifest => ({

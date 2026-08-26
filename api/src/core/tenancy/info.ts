@@ -1,6 +1,6 @@
 import type { ApiInfo } from '@alumnicommons/api-client';
-import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-community/manifest';
 import type { TenantContext } from './resolver.ts';
+import { compiledThemeRegistry } from '../themes/registry.ts';
 
 export function tenantInformation(tenant: TenantContext): ApiInfo {
   return {
@@ -12,6 +12,6 @@ export function tenantInformation(tenant: TenantContext): ApiInfo {
     url: tenant.url,
     scope: tenant.scope,
     status: tenant.status,
-    theme_key: tenant.theme_key ?? DEFAULT_THEME_KEY,
+    theme_key: tenant.theme_key ?? compiledThemeRegistry().defaultTheme().key,
   };
 }

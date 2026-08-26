@@ -14,9 +14,9 @@
     "./registration": "./src/registration.ts"
   },
   "scripts": {
-    "generate:tokens": "node scripts/generate-tokens.mjs",
-    "check:tokens": "node scripts/generate-tokens.mjs --check",
-    "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest alumnicommons.json",
+    "generate:tokens": "node ../../core/ui/scripts/generate-theme-tokens.mjs --input tokens.json --typescript tokens.ts --css tokens.css",
+    "check:tokens": "node ../../core/ui/scripts/generate-theme-tokens.mjs --input tokens.json --typescript tokens.ts --css tokens.css --check",
+    "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest manifest.json",
     "check-types": "tsc --noEmit",
     "test": "pnpm check:tokens && pnpm check:theme-assets"
   },
@@ -24,6 +24,7 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
+    "@alumnicommons/extensions": "workspace:*",
     "@alumnicommons/ui": "workspace:*",
     "lucide-react": "^1.28.0"
   },

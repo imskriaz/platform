@@ -1,19 +1,8 @@
-import { SITE_THEME_SLOT_API_VERSION, type SiteThemeManifest } from '@alumnicommons/ui/site-theme';
-
-export type ThemeManifest = Readonly<{
-  key: string;
-  name: string;
-  summary: string;
-  version: string;
-  hostApi: number;
-  allowedScopes: readonly ('platform' | 'network' | 'site')[];
-  dependencies: readonly Readonly<{ key: string; version: string }>[];
-}> & SiteThemeManifest;
-
-export const DEFAULT_THEME_KEY = 'community';
+import type { ThemeManifest } from '@alumnicommons/extensions';
+import { SITE_THEME_SLOT_API_VERSION } from '@alumnicommons/ui/site-theme';
 
 export const communityThemeManifest: ThemeManifest = deepFreeze({
-  key: DEFAULT_THEME_KEY,
+  key: 'community',
   name: 'Community',
   summary: 'The community-focused Site presentation and component Theme.',
   version: '1.0.0',

@@ -1,4 +1,4 @@
-// Generated from tokens.json by scripts/generate-tokens.mjs. Do not edit.
+// Generated from tokens.json by Core UI. Do not edit.
 export const tokens = {
   "colors": {
     "teal": {

@@ -62,7 +62,7 @@ class FileArtifactStore {
     const authorityDirectory = keyName === 'plugin_key' ? 'plugins' : keyName === 'theme_key' ? 'themes' : 'languages';
     const releasesRoot = path.join(root, 'installed', authorityDirectory, releaseKey);
     const releasePath = path.join(releasesRoot, `${candidate.version}-${candidate.artifact_sha256}`);
-    const marker = path.join(releasePath, '.alumnicommons-install.json');
+    const marker = path.join(releasePath, '.extension-install.json');
     try {
       const installed = JSON.parse(await fs.readFile(marker, 'utf8')) as { sha256?: unknown; release_id?: unknown };
       if (installed.sha256 !== candidate.artifact_sha256 || installed.release_id !== candidate.release_id) throw new MarketplaceArtifactError('Installed release verification failed.');
@@ -80,7 +80,7 @@ class FileArtifactStore {
     try {
       await extractArchive(content, temporary);
       await assertInstalledEntries(temporary, manifest);
-      await fs.writeFile(path.join(temporary, '.alumnicommons-install.json'), JSON.stringify({ release_id: candidate.release_id, sha256: candidate.artifact_sha256 }), { encoding: 'utf8', mode: 0o640, flag: 'wx' });
+      await fs.writeFile(path.join(temporary, '.extension-install.json'), JSON.stringify({ release_id: candidate.release_id, sha256: candidate.artifact_sha256 }), { encoding: 'utf8', mode: 0o640, flag: 'wx' });
       await fs.rename(temporary, releasePath);
     } catch (error) { await fs.rm(temporary, { recursive: true, force: true }); if (await destinationWonInstallRace(error, releasePath)) return this.prepare(candidate, keyName); throw error; }
     return { release_path: releasePath };
@@ -100,7 +100,7 @@ export class FileLanguageArtifactStore extends FileArtifactStore implements Lang
 
 export async function inspectPluginArchive(content: Buffer): Promise<PluginManifest> {
   const { manifest, files, root } = await inspectArchive(content, parsePluginManifest);
-  const expected = new Set([`${root}alumnicommons.json`, `${root}server.mjs`, `${root}LICENSE`, `${root}THIRD_PARTY_NOTICES.txt`]);
+  const expected = new Set([`${root}manifest.json`, `${root}server.mjs`, `${root}LICENSE`, `${root}THIRD_PARTY_NOTICES.txt`]);
   if (manifest.serverEntry !== 'server.mjs' || files.size !== expected.size || [...files].some((entry) => !expected.has(entry))) invalid('A Plugin archive contains unexpected files.');
   return manifest;
 }
@@ -140,7 +140,7 @@ async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T):
         if (!entry.fileName.endsWith('/')) { fileEntries.add(entry.fileName); fileCount += 1; total += entry.uncompressedSize; }
         if (fileCount > MAX_FILES || total > MAX_UNCOMPRESSED_BYTES) invalid('Archive limits were exceeded.');
         const segments = entry.fileName.split('/').filter(Boolean);
-        if (segments.at(-1) !== 'alumnicommons.json' || segments.length > 2) return zip.readEntry();
+        if (segments.at(-1) !== 'manifest.json' || segments.length > 2) return zip.readEntry();
         if (manifest !== undefined || entry.uncompressedSize > MAX_MANIFEST_BYTES) invalid('The archive manifest is invalid.');
         root = segments.length === 2 ? `${segments[0]}/` : '';
         zip.openReadStream(entry, (error, stream) => {
@@ -159,7 +159,7 @@ async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T):
     });
     zip.on('end', () => {
       if (settled) return;
-      if (manifest === undefined) return fail(new InvalidMarketplaceInputError('The archive must contain alumnicommons.json.'));
+      if (manifest === undefined) return fail(new InvalidMarketplaceInputError('The archive must contain manifest.json.'));
       if ([...files].some((name) => root ? !name.startsWith(root) : name.includes('/'))) return fail(new InvalidMarketplaceInputError('Archive paths must share one root.'));
       settled = true;
       zip.close();
@@ -190,7 +190,7 @@ function parseThemeManifest(value: unknown): ThemeManifest { const result = pars
 function parseLanguageManifest(value: unknown): LanguageManifest { const result = parseBase(value, 'languageAssets'); if (typeof result.locale !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(result.locale) || typeof result.textDomain !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/u.test(result.textDomain) || result.templateEntry !== 'languages/alumnicommons.pot' || typeof result.sourceEntry !== 'string' || !/^languages\/[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(result.sourceEntry) || typeof result.translationEntry !== 'string' || !/^languages\/[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(result.translationEntry)) invalid('A Language must expose POT, PO, and MO Gettext catalogs.'); return result as unknown as LanguageManifest; }
 
 async function archiveNames(content: Buffer): Promise<Set<string>> { const zip = await openZip(content); return new Promise((resolve, reject) => { const names = new Set<string>(); zip.on('error', reject); zip.on('entry', (entry) => { names.add(entry.fileName); zip.readEntry(); }); zip.on('end', () => { zip.close(); resolve(names); }); zip.readEntry(); }); }
-function archiveRoot(names: Set<string>): string { const manifest = [...names].find((name) => name.endsWith('alumnicommons.json')); return manifest?.includes('/') ? `${manifest.split('/')[0]}/` : ''; }
+function archiveRoot(names: Set<string>): string { const manifest = [...names].find((name) => name.endsWith('manifest.json')); return manifest?.includes('/') ? `${manifest.split('/')[0]}/` : ''; }
 async function extractArchive(content: Buffer, targetRoot: string): Promise<void> { const prefix = archiveRoot(await archiveNames(content)); const zip = await openZip(content); await new Promise<void>((resolve, reject) => { let done = false; const fail = (error: unknown) => { if (done) return; done = true; zip.close(); reject(error); }; zip.on('error', fail); zip.on('entry', (entry) => { try { validateEntry(entry.fileName, entry.externalFileAttributes); if (prefix && !entry.fileName.startsWith(prefix)) return fail(new InvalidMarketplaceInputError('Archive paths are invalid.')); const relative = prefix ? entry.fileName.slice(prefix.length) : entry.fileName; if (!relative) return zip.readEntry(); const target = path.resolve(targetRoot, relative); if (!target.startsWith(`${path.resolve(targetRoot)}${path.sep}`)) return fail(new InvalidMarketplaceInputError('Archive paths are invalid.')); if (entry.fileName.endsWith('/')) return void fs.mkdir(target, { recursive: true }).then(() => zip.readEntry(), fail); void fs.mkdir(path.dirname(target), { recursive: true }).then(() => zip.openReadStream(entry, (error, stream) => { if (error || !stream) return fail(error ?? new Error('Archive entry unavailable.')); void fs.open(target, 'wx', 0o640).then((file) => { const output = file.createWriteStream(); stream.on('error', fail); output.on('error', fail); output.on('close', () => zip.readEntry()); stream.pipe(output); }, fail); }), fail); } catch (error) { fail(error); } }); zip.on('end', () => { if (!done) { done = true; resolve(); } }); zip.readEntry(); }); }
 async function assertInstalledEntries(root: string, manifest: PluginManifest | ThemeManifest | LanguageManifest): Promise<void> { const entries = 'serverEntry' in manifest ? [manifest.serverEntry] : 'styleEntry' in manifest ? [manifest.styleEntry, manifest.themeConfigEntry] : [manifest.templateEntry, manifest.sourceEntry, manifest.translationEntry]; for (const entry of entries) { const target = path.resolve(root, entry); if (!target.startsWith(`${path.resolve(root)}${path.sep}`)) throw new MarketplaceArtifactError('Installed entry is unavailable.'); try { if (!(await fs.stat(target)).isFile()) throw new MarketplaceArtifactError('Installed entry is unavailable.'); } catch (error) { if (error instanceof MarketplaceArtifactError) throw error; throw new MarketplaceArtifactError('Installed entry is unavailable.', { cause: error }); } } }
 async function assertStoredArtifact(target: string, sha256: string, size: number): Promise<void> { const content = await fs.readFile(target); if (content.byteLength !== size || createHash('sha256').update(content).digest('hex') !== sha256) throw new MarketplaceArtifactError('Stored artifact integrity validation failed.'); }

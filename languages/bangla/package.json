@@ -9,7 +9,7 @@
   "scripts": {
     "generate:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po languages/alumnicommons-bn.po --pot languages/alumnicommons.pot --mo languages/alumnicommons-bn.mo --locale bn",
     "check:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po languages/alumnicommons-bn.po --pot languages/alumnicommons.pot --mo languages/alumnicommons-bn.mo --locale bn --check",
-    "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest alumnicommons.json",
+    "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json",
     "check-types": "tsc --noEmit",
     "test": "pnpm check:gettext && pnpm check:manifest"
   },

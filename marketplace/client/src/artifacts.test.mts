@@ -14,7 +14,7 @@ test('artifact paths are content-addressed and confined to storage', () => {
 
 test('archive inspection validates entries that follow the manifest', async () => {
   const archive = zip([
-    ['sample/alumnicommons.json', JSON.stringify(themeManifest())],
+    ['sample/manifest.json', JSON.stringify(themeManifest())],
     ['sample/style.css', ':root {}'],
     ['sample/theme.json', '{}'],
     ['sample/templates/index.html', '<!-- wp:template-part {"slug":"header"} /-->'],
@@ -25,7 +25,7 @@ test('archive inspection validates entries that follow the manifest', async () =
 
 test('archive inspection requires the declared Theme entry', async () => {
   const archive = zip([
-    ['sample/alumnicommons.json', JSON.stringify(themeManifest())],
+    ['sample/manifest.json', JSON.stringify(themeManifest())],
     ['sample/style.css', ':root {}'],
     ['sample/theme.json', '{}'],
   ]);
@@ -34,7 +34,7 @@ test('archive inspection requires the declared Theme entry', async () => {
 
 test('archive inspection does not treat directory entries as Theme files', async () => {
   const archive = zip([
-    ['sample/alumnicommons.json', JSON.stringify(themeManifest())],
+    ['sample/manifest.json', JSON.stringify(themeManifest())],
     ['sample/style.css/', ''],
     ['sample/theme.json', '{}'],
     ['sample/templates/index.html', '<!-- wp:paragraph -->'],
@@ -45,9 +45,9 @@ test('archive inspection does not treat directory entries as Theme files', async
 test('Theme and Language releases with the same key install into separate physical authorities', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'alumnicommons-marketplace-'));
   try {
-    const themeContent = zip([['sample/alumnicommons.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- wp:paragraph -->']]);
+    const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- wp:paragraph -->']]);
     const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', textDomain: 'alumnicommons', templateEntry: 'languages/alumnicommons.pot', sourceEntry: 'languages/alumnicommons-bn.po', translationEntry: 'languages/alumnicommons-bn.mo' };
-    const languageContent = zip([['sample/alumnicommons.json', JSON.stringify(languageManifest)], ['sample/languages/alumnicommons.pot', 'msgid ""'], ['sample/languages/alumnicommons-bn.po', 'msgid ""'], ['sample/languages/alumnicommons-bn.mo', 'MO']]);
+    const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/languages/alumnicommons.pot', 'msgid ""'], ['sample/languages/alumnicommons-bn.po', 'msgid ""'], ['sample/languages/alumnicommons-bn.mo', 'MO']]);
     const themes = new FileThemeArtifactStore(root);
     const languages = new FileLanguageArtifactStore(root);
     const themeArtifact = await themes.put(themeContent);

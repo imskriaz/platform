@@ -1,5 +1,5 @@
 import type { AdminScope, AdminTheme, AdminThemeListQuery, AdminThemePage, UpdateAdminThemeStateInput } from '@alumnicommons/api-client';
-import type { ThemeManifest } from '@alumnicommons/theme-community/manifest';
+import type { ThemeManifest } from '@alumnicommons/extensions';
 import type { AdminRequestContext, AdminScope as InternalAdminScope } from '../admin-control/types.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import { ScopedLifecycleAdmin, type AdminLifecycleItem } from '../scoped-lifecycle/admin.ts';

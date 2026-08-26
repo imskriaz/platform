@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
-import { DEFAULT_THEME_KEY } from '@alumnicommons/theme-community/manifest';
 import { databasePool } from '../../database/pool.ts';
+import { compiledThemeRegistry } from '../themes/registry.ts';
 import {
   hasNonURLASCII,
   MAX_SITE_URL_LENGTH,
@@ -157,7 +157,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     url: row.url,
     scope: 'site',
     status: row.status as TenantContext['status'],
-    theme_key: row.theme_key || DEFAULT_THEME_KEY,
+    theme_key: row.theme_key || compiledThemeRegistry().defaultTheme().key,
     origin: row.origin,
     path_prefix: row.path_prefix,
   };
