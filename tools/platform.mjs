@@ -349,10 +349,6 @@ export function databaseEndpoint(connectionString) {
   return { host: (value.hostname || '127.0.0.1').replace(/^\[|\]$/gu, ''), port: Number(value.port || 5432) };
 }
 
-function localDatabaseHost(host) {
-  return ['localhost', '127.0.0.1', '::1'].includes(host.replace(/^\[|\]$/gu, '').toLowerCase());
-}
-
 export function databaseMigrationCommand(mode) {
   return mode === 'dev' ? 'dev-up' : 'up';
 }
@@ -1060,36 +1056,8 @@ export function runtimeNodeEnvironment(environment, mode = 'start') {
 async function startNativeInfrastructure(env) {
   const endpoint = databaseEndpoint(env.DATABASE_URL);
   if (!(await tcpReady(endpoint.host, endpoint.port))) {
-    throw new Error(`PostgreSQL is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured local service or install Docker.`);
+    throw new Error(`PostgreSQL is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured PostgreSQL service.`);
   }
-}
-
-async function startDockerInfrastructure(env) {
-  const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
-  const missing = [];
-  const endpoint = databaseEndpoint(env.DATABASE_URL);
-  if (!(await tcpReady(endpoint.host, endpoint.port))) missing.push('postgres');
-  if (missing.length > 0) {
-    if (!localDatabaseHost(endpoint.host)) {
-      throw new Error(`Configured PostgreSQL host ${endpoint.host}:${endpoint.port} is unavailable; Docker fallback is limited to local database hosts.`);
-    }
-    run('docker', [...compose, 'up', '-d', ...missing], { env });
-  }
-  await waitFor('PostgreSQL', () => tcpReady(endpoint.host, endpoint.port));
-}
-
-async function startNodeDevelopmentInfrastructure(env, dockerAvailable) {
-  const endpoint = databaseEndpoint(env.DATABASE_URL);
-  if (await tcpReady(endpoint.host, endpoint.port)) return;
-  if (!dockerAvailable) {
-    throw new Error(`PostgreSQL is unavailable on ${endpoint.host}:${endpoint.port}. Start the configured local service or install Docker.`);
-  }
-  if (!localDatabaseHost(endpoint.host)) {
-    throw new Error(`Configured PostgreSQL host ${endpoint.host}:${endpoint.port} is unavailable; Docker fallback is limited to local database hosts.`);
-  }
-  const compose = ['compose', '--env-file', path.join(repositoryRoot, '.env'), '-f', path.join(repositoryRoot, 'infrastructure', 'compose', 'docker-compose.yml')];
-  run('docker', [...compose, 'up', '-d', 'postgres'], { env });
-  await waitFor('PostgreSQL', () => tcpReady(endpoint.host, endpoint.port));
 }
 
 function installUserCommands(env) {
@@ -1138,7 +1106,6 @@ async function start(command = 'start') {
   validateRuntimeEnvironment(env);
   installUserCommands(env);
   const state = loadState();
-  const dockerAvailable = commandExists('docker', env);
 
   if (command === 'dev') {
     const developmentEnvironment = nodeDevelopmentEnvironment(env);
@@ -1152,7 +1119,6 @@ async function start(command = 'start') {
       state,
       developmentEnvironment,
       profile,
-      dockerAvailable,
       workerLaunch,
     );
     return;
@@ -1166,9 +1132,8 @@ async function start(command = 'start') {
   console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
   console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
   if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);
-  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
-  if (dockerAvailable) await startDockerInfrastructure(env);
-  else await startNativeInfrastructure(env);
+  console.log('Infrastructure mode: installed PostgreSQL');
+  await startNativeInfrastructure(env);
   requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
   applyDatabaseMigrations(env);
   const notificationWorker = startNotificationWorker(state, workerLaunch);
@@ -1187,12 +1152,12 @@ async function start(command = 'start') {
   console.log('Shortcut: platform');
 }
 
-async function startNodeDevelopment(state, env, profile, dockerAvailable, workerLaunch) {
+async function startNodeDevelopment(state, env, profile, workerLaunch) {
   const webIdentity = webProcessIdentity('dev', env, profile);
   console.log(`Resource profile: ${profile.name} (${profile.webDevelopmentMemoryMB} MB Node development limit, ${profile.webBundler})`);
   console.log('Application runtime: Node.js monolith');
-  console.log(`Infrastructure mode: ${dockerAvailable ? 'Docker Compose (PostgreSQL only)' : 'installed PostgreSQL'}`);
-  await startNodeDevelopmentInfrastructure(env, dockerAvailable);
+  console.log('Infrastructure mode: installed PostgreSQL');
+  await startNativeInfrastructure(env);
   requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
   applyDatabaseMigrations(env, 'dev');
   const notificationWorker = startNotificationWorker(state, workerLaunch);
@@ -1301,17 +1266,16 @@ async function doctor() {
   const checks = [
     ['Node.js', true, process.version],
     ['Corepack', commandExists('corepack', env), 'required for pnpm'],
-    ['Docker', commandExists('docker', env), 'optional when native tools are installed'],
     ['PostgreSQL', await tcpReady(databaseEndpoint(env.DATABASE_URL).host, databaseEndpoint(env.DATABASE_URL).port), `${databaseEndpoint(env.DATABASE_URL).host}:${databaseEndpoint(env.DATABASE_URL).port}`],
     ['PostgreSQL resource envelope', databaseEnvelope.ready, databaseEnvelope.detail],
     ['Environment file', existsSync(path.join(repositoryRoot, '.env')), path.join(repositoryRoot, '.env')],
     ['Resource profile', true, `${profile.name}; ${profile.webRuntimeMemoryMB} MB production web limit; ${profile.webDevelopmentMemoryMB} MB development web limit; ${availableMemoryMB} MB currently free`],
   ];
   for (const [name, ready, detail] of checks) {
-    const state = ready ? 'ok  ' : name === 'Docker' ? 'skip' : 'fail';
+    const state = ready ? 'ok  ' : 'fail';
     console.log(`${state} ${name}: ${detail}`);
   }
-  if (checks.some(([name, ready]) => !ready && !['Docker'].includes(name))) process.exitCode = 1;
+  if (checks.some(([, ready]) => !ready)) process.exitCode = 1;
 }
 
 export function databaseEnvelopeStatus(env) {
