@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./manifest.json" },
+  "exports": {
+    ".": "./manifest.json",
+    "./platform-bn.mo": "./platform-bn.mo",
+    "./platform-bn.po": "./platform-bn.po",
+    "./platform.pot": "./platform.pot"
+  },
   "scripts": {
     "generate:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn",
     "check:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn --check",
