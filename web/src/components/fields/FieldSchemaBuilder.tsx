@@ -70,7 +70,7 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   addFieldPreset,
   addContainer,
@@ -209,10 +209,10 @@ export function FieldSchemaBuilder({
   const pointerDrag = useRef<{ fieldKey: string; startX: number; startY: number; moved: boolean } | undefined>(undefined);
   const [internalActivePageKey, setInternalActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
   const activePageKey = controlledActivePageKey ?? internalActivePageKey;
-  const setActivePageKey = (pageKey: string | undefined) => {
+  const setActivePageKey = useCallback((pageKey: string | undefined) => {
     setInternalActivePageKey(pageKey);
     if (pageKey) onActivePageChange?.(pageKey);
-  };
+  }, [onActivePageChange]);
   const selectedGroup = settingsDraft?.kind === 'group' ? settingsDraft.value : undefined;
   const selectedField = settingsDraft?.kind === 'field' ? settingsDraft.value : undefined;
   const selectedGroupIsPage = Boolean(selectedGroup && definition.groups.some((group) => group.key === selectedGroup.key));
@@ -222,7 +222,7 @@ export function FieldSchemaBuilder({
     if (selection?.kind === 'group' && !findGroup(definition, selection.key)) setSelection(firstSelection);
     if (selection?.kind === 'field' && !findField(definition, selection.key)) setSelection(firstSelection);
     if (!definition.groups.some((group) => group.key === activePageKey)) setActivePageKey(definition.groups[0]?.key);
-  }, [activePageKey, definition, firstSelection, selection]);
+  }, [activePageKey, definition, firstSelection, selection, setActivePageKey]);
 
   const edit = (nextSelection: FieldSelection) => {
     setSelection(nextSelection);
