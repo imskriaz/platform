@@ -8,6 +8,7 @@ import {
 } from './repository.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import { parseLanguageManifest, type LanguageManifest } from '@platform/extensions';
+import { resolveEffectiveLifecycle } from '../scoped-lifecycle/resolve.ts';
 
 const MAXIMUM_LANGUAGES = 1_000;
 const languageKeyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
@@ -67,9 +68,11 @@ export function activeLanguages(
   tenant: Pick<TenantContext, 'network_id' | 'site_id'>,
   pathSegments: ReadonlyMap<string, string> = new Map(),
 ): ActiveLanguage[] {
-  const lifecycleByScope = indexLifecycle(lifecycle);
+  indexLifecycle(lifecycle);
+  const manifestMap = new Map(manifests.map((manifest) => [manifest.key, manifest]));
+  const scope = { scopeType: 'site' as const, networkId: tenant.network_id, siteId: tenant.site_id };
   return manifests.flatMap((manifest) => {
-    if (effectiveState(manifest, lifecycleByScope, tenant) !== 'enabled') return [];
+    if (resolveEffectiveLifecycle(scope, lifecycle, manifest, manifestMap).state !== 'enabled') return [];
     return [{
       language_key: manifest.key,
       name: manifest.name,
@@ -136,42 +139,6 @@ function validateLanguageDependencies(manifests: readonly LanguageManifest[]): v
     visited.add(manifest.key);
   };
   manifests.forEach(visit);
-}
-
-function effectiveState(
-  manifest: LanguageManifest,
-  lifecycleByScope: ReadonlyMap<string, LanguageLifecycleRow>,
-  tenant: Pick<TenantContext, 'network_id' | 'site_id'>,
-): 'enabled' | 'disabled' {
-  const scopes: Array<{ type: LanguageScope; networkId: string | null; siteId: string | null }> = [
-    { type: 'site', networkId: tenant.network_id, siteId: tenant.site_id },
-  ];
-  for (const scope of scopes) {
-    if (!manifest.allowedScopes.includes(scope.type)) continue;
-    const row = lifecycleByScope.get(lifecycleKey(
-      manifest.key,
-      scope.networkId,
-      scope.siteId,
-    ));
-    if (!row) continue;
-    return row.status === 'enabled' ? 'enabled' : 'disabled';
-  }
-  if (manifest.allowedScopes.includes('network')) {
-    const networkRow = [...lifecycleByScope.values()]
-      .filter((row) => row.key === manifest.key && row.networkId !== null && row.siteId === null)
-      .sort((left, right) => networkRank(right, tenant.network_id) - networkRank(left, tenant.network_id))[0];
-    if (networkRow) return networkRow.status === 'enabled' ? 'enabled' : 'disabled';
-  }
-  if (manifest.allowedScopes.includes('platform')) {
-    const platformRow = lifecycleByScope.get(lifecycleKey(manifest.key, null, null));
-    if (platformRow) return platformRow.status === 'enabled' ? 'enabled' : 'disabled';
-  }
-  return 'disabled';
-}
-
-function networkRank(row: LanguageLifecycleRow, currentNetworkId: string): number {
-  if (row.networkDepth !== undefined) return row.networkDepth;
-  return row.networkId === currentNetworkId ? Number.MAX_SAFE_INTEGER : -1;
 }
 
 function indexLifecycle(

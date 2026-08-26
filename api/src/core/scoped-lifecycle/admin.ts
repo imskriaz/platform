@@ -7,7 +7,7 @@ import {
   AdminPolicyInputError,
   AdminPolicyNotFoundError,
 } from '../admin-control/errors.ts';
-import { resolveEffectiveLifecycle, type LifecycleManifest, type LifecycleRow } from './resolve.ts';
+import { resolveEffectiveLifecycle, type LifecycleActivationMode, type LifecycleManifest, type LifecycleRow } from './resolve.ts';
 
 const KEY_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
@@ -71,12 +71,14 @@ export class ScopedLifecycleAdmin {
   readonly #repository: LifecycleRepository;
   readonly #resourceName: string;
   readonly #exclusiveEnabled: boolean;
+  readonly #activationMode: LifecycleActivationMode;
 
-  constructor(definitions: readonly LifecycleDefinition[], repository: LifecycleRepository, resourceName: string, exclusiveEnabled = false) {
+  constructor(definitions: readonly LifecycleDefinition[], repository: LifecycleRepository, resourceName: string, exclusiveEnabled = false, activationMode: LifecycleActivationMode = 'network-or-site') {
     this.#definitions = new Map(definitions.map((definition) => [definition.key, definition]));
     this.#repository = repository;
     this.#resourceName = resourceName;
     this.#exclusiveEnabled = exclusiveEnabled;
+    this.#activationMode = activationMode;
   }
 
   async list(context: AdminRequestContext, scope: AdminScope, query: LifecycleQuery): Promise<Readonly<{ items: readonly AdminLifecycleItem[]; page: { limit: number; offset: number; total: number } }>> {
@@ -118,11 +120,11 @@ export class ScopedLifecycleAdmin {
     if (!current.allowedScopes.includes(scope.scopeType)) throw new AdminPolicyForbiddenError();
     const manifest = this.#definitions.get(key)!;
     const changes = input.desired_state === 'enabled'
-      ? activationChanges(context, scope, manifest, rows, this.#definitions, this.#resourceName, this.#exclusiveEnabled)
+      ? activationChanges(context, scope, manifest, rows, this.#definitions, this.#resourceName, this.#exclusiveEnabled, this.#activationMode)
       : [{ scope, key, desiredState: input.desired_state }];
     const candidateRows = rowsAfterTransitions(rows, changes, this.#exclusiveEnabled);
-    const candidateEffective = effective(scope, candidateRows, manifest, this.#definitions);
-    if (input.desired_state === 'enabled' && candidateEffective.state !== 'enabled') {
+    const candidateEffective = effective(scope, candidateRows, manifest, this.#definitions, this.#activationMode);
+    if (input.desired_state === 'enabled' && scope.scopeType === 'site' && candidateEffective.state !== 'enabled') {
       throw new AdminPolicyDependencyError(`${this.#resourceName} dependencies must be active first.`);
     }
     if (candidateEffective.state === 'disabled' && current.blockers.some(({ code }) => code === 'active_dependent')) {
@@ -140,7 +142,11 @@ export class ScopedLifecycleAdmin {
 
   #buildItems(scope: AdminScope, rows: readonly LifecycleRow[]): AdminLifecycleItem[] {
     const keys = new Set([...this.#definitions.keys(), ...rows.map(({ key }) => key)]);
-    return [...keys].sort().map((key) => lifecycleItem(scope, key, this.#definitions.get(key), rows, this.#definitions, this.#resourceName));
+    return [...keys].sort().flatMap((key) => {
+      const manifest = this.#definitions.get(key);
+      if (manifest && !visibleAtScope(scope, manifest, rows)) return [];
+      return [lifecycleItem(scope, key, manifest, rows, this.#definitions, this.#resourceName, this.#activationMode)];
+    });
   }
 }
 
@@ -160,6 +166,7 @@ function lifecycleItem(
   allRows: readonly LifecycleRow[],
   manifests: ReadonlyMap<string, LifecycleDefinition>,
   resourceName: string,
+  activationMode: LifecycleActivationMode,
 ): AdminLifecycleItem {
   const rows = allRows.filter((row) => row.key === key);
   const selected = rows.find((row) => row.networkId === (scope.networkId ?? null) && row.siteId === (scope.siteId ?? null))
@@ -168,13 +175,13 @@ function lifecycleItem(
   const exactState = selected?.networkId === (scope.networkId ?? null) && selected?.siteId === (scope.siteId ?? null)
     ? selected.status
     : 'inherit';
-  const effectiveState = manifest ? effective(scope, allRows, manifest, manifests) : { state: 'disabled' as const, source: null };
+  const effectiveState = manifest ? effective(scope, allRows, manifest, manifests, activationMode) : { state: 'disabled' as const, source: null };
   const blockers = manifest
     ? [
         ...(!manifest.allowedScopes.includes(scope.scopeType)
           ? [{ code: 'scope_not_supported', message: `This ${resourceName} cannot be managed at this scope.` }]
           : []),
-        ...dependencies(scope, manifest, allRows, manifests, resourceName),
+        ...dependencies(scope, manifest, allRows, manifests, resourceName, activationMode),
       ]
     : [{ code: 'code_unavailable', message: `This ${resourceName} is not installed.` }];
   return {
@@ -201,16 +208,17 @@ function dependencies(
   rows: readonly LifecycleRow[],
   manifests: ReadonlyMap<string, LifecycleDefinition>,
   resourceName: string,
+  activationMode: LifecycleActivationMode,
 ): LifecycleBlocker[] {
   const blockers: LifecycleBlocker[] = [];
   for (const dependency of manifest.dependencies) {
     const dependencyManifest = manifests.get(dependency.key);
     if (!dependencyManifest) blockers.push({ code: 'dependency_unavailable', message: `A required ${resourceName} is not installed.`, key: dependency.key });
     else if (dependencyManifest.version !== dependency.version) blockers.push({ code: 'dependency_version_unavailable', message: `The required ${resourceName} version is not installed.`, key: dependency.key });
-    else if (effective(scope, rows, dependencyManifest, manifests).state !== 'enabled') blockers.push({ code: 'dependency_inactive', message: `A required ${resourceName} is inactive.`, key: dependency.key });
+    else if (effective(scope, rows, dependencyManifest, manifests, activationMode).state !== 'enabled') blockers.push({ code: 'dependency_inactive', message: `A required ${resourceName} is inactive.`, key: dependency.key });
   }
   for (const candidate of manifests.values()) {
-    if (candidate.dependencies.some(({ key }) => key === manifest.key) && effective(scope, rows, candidate, manifests).state === 'enabled') {
+    if (candidate.dependencies.some(({ key }) => key === manifest.key) && effective(scope, rows, candidate, manifests, activationMode).state === 'enabled') {
       blockers.push({ code: 'active_dependent', message: `An active ${resourceName} requires this ${resourceName}.`, key: candidate.key });
     }
   }
@@ -225,6 +233,7 @@ function activationChanges(
   manifests: ReadonlyMap<string, LifecycleDefinition>,
   resourceName: string,
   exclusiveEnabled: boolean,
+  activationMode: LifecycleActivationMode,
 ): LifecycleStateChange[] {
   const changes: LifecycleStateChange[] = [];
   let candidateRows = [...rows];
@@ -237,7 +246,7 @@ function activationChanges(
       if (!dependencyManifest || dependencyManifest.version !== dependency.version) {
         throw new AdminPolicyDependencyError(`A required ${resourceName} version is unavailable.`);
       }
-      if (effective(consumerScope, candidateRows, dependencyManifest, manifests).state === 'enabled') continue;
+      if (effective(consumerScope, candidateRows, dependencyManifest, manifests, activationMode).state === 'enabled') continue;
       const dependencyScope = nearestPermittedScope(consumerScope, dependencyManifest);
       if (!dependencyScope) throw new AdminPolicyDependencyError(`A required ${resourceName} cannot be activated at this scope.`);
       ensureAdminScope(context, dependencyScope, true);
@@ -270,8 +279,25 @@ function rowsAfterTransitions(rows: readonly LifecycleRow[], changes: readonly L
   }, [...rows]);
 }
 
-function effective(scope: AdminScope, rows: readonly LifecycleRow[], manifest: LifecycleDefinition, manifests: ReadonlyMap<string, LifecycleDefinition>) {
-  return resolveEffectiveLifecycle(scope, rows, manifest, manifests);
+function effective(scope: AdminScope, rows: readonly LifecycleRow[], manifest: LifecycleDefinition, manifests: ReadonlyMap<string, LifecycleDefinition>, activationMode: LifecycleActivationMode) {
+  return resolveEffectiveLifecycle(scope, rows, manifest, manifests, { activationMode });
+}
+
+function visibleAtScope(scope: AdminScope, manifest: LifecycleDefinition, rows: readonly LifecycleRow[]): boolean {
+  if (scope.scopeType === 'platform') return true;
+  const resourceRows = rows.filter((row) => row.key === manifest.key);
+  if (manifest.allowedScopes.includes('platform') && !resourceRows.some((row) => row.networkId === null && row.siteId === null && row.status === 'enabled')) return false;
+  if (scope.scopeType === 'site' && manifest.allowedScopes.includes('network')) {
+    const networkRows = resourceRows.filter((row) => row.networkId !== null && row.siteId === null);
+    const nearest = nearestNetwork(networkRows, scope.networkId!);
+    if (!nearest || nearest.status !== 'enabled') return false;
+  }
+  return true;
+}
+
+function nearestNetwork(rows: readonly LifecycleRow[], networkId: string): LifecycleRow | undefined {
+  return rows.filter((row) => row.networkId !== null && row.siteId === null)
+    .sort((left, right) => (right.networkDepth ?? (right.networkId === networkId ? Number.MAX_SAFE_INTEGER : -1)) - (left.networkDepth ?? (left.networkId === networkId ? Number.MAX_SAFE_INTEGER : -1)))[0];
 }
 
 function nearestPermittedScope(scope: AdminScope, manifest: LifecycleDefinition): AdminScope | undefined {

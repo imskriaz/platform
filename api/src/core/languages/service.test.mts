@@ -29,9 +29,7 @@ test('resolves language lifecycle from Site through Network to Platform', () => 
     { networkId: null, siteId: null, key: 'language-one', status: 'enabled' },
     { networkId: '2', siteId: null, key: 'language-two', status: 'enabled' },
     { networkId: '2', siteId: '20', key: 'language-two', status: 'disabled' },
-  ], tenant), [{
-    language_key: 'language-one', name: 'Language One', locale: 'aa', flag_emoji: '🇬🇧', path_segment: 'aa',
-  }]);
+  ], tenant), []);
 });
 
 test('uses the nearest ancestor Network language override', () => {
@@ -55,7 +53,7 @@ test('uses the Site language path without changing the language locale', () => {
 test('rejects duplicate lifecycle authority rows', () => {
   const catalog = validateLanguageCatalog([manifests[0]!]);
   const row = {
-    networkId: '2', siteId: '20', key: 'language-two', status: 'enabled',
+    networkId: '2', siteId: '20', key: 'language-two', status: 'enabled' as const,
   };
   assert.throws(() => activeLanguages(catalog, [row, row], tenant));
 });
@@ -97,9 +95,7 @@ test('loads lifecycle rows in resolved tenant RLS context', async () => {
     return operation({} as PoolClient);
   });
 
-  assert.deepEqual(await service.list(tenant), [{
-    language_key: 'language-one', name: 'Language One', locale: 'aa', flag_emoji: '🇬🇧', path_segment: 'custom-aa',
-  }]);
+  assert.deepEqual(await service.list(tenant), []);
   assert.deepEqual(languageKeys, ['language-one', 'language-two']);
   assert.deepEqual(context, { networkId: '2', siteId: '20' });
 });

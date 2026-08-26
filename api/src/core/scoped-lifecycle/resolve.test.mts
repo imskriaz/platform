@@ -17,3 +17,15 @@ test('lifecycle fails closed when a dependency is unavailable or inactive', () =
   const manifests = new Map([[manifest.key, manifest], [dependent.key, dependent]]);
   assert.equal(resolveEffectiveLifecycle(scope, [row(null, null, 'disabled'), { ...row(null, null, 'enabled'), key: dependent.key }], dependent, manifests).state, 'disabled');
 });
+
+test('Platform availability does not activate a Plugin or Language below Platform', () => {
+  const rows = [row(null, null, 'enabled')];
+  assert.equal(resolveEffectiveLifecycle(scope, rows, manifest, new Map([[manifest.key, manifest]])).state, 'disabled');
+  assert.equal(resolveEffectiveLifecycle({ scopeType: 'platform' }, rows, manifest, new Map([[manifest.key, manifest]])).state, 'enabled');
+});
+
+test('Theme activation is Site-only while Network remains an availability scope', () => {
+  const rows = [row(null, null, 'enabled'), row('2', null, 'enabled', 1)];
+  assert.equal(resolveEffectiveLifecycle({ scopeType: 'network', networkId: '2' }, rows, manifest, new Map([[manifest.key, manifest]]), { activationMode: 'site-only' }).state, 'disabled');
+  assert.equal(resolveEffectiveLifecycle(scope, [...rows, row('2', '9', 'enabled')], manifest, new Map([[manifest.key, manifest]]), { activationMode: 'site-only' }).state, 'enabled');
+});

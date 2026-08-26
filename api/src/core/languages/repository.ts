@@ -8,7 +8,7 @@ export type LanguageLifecycleRow = {
   siteId: string | null;
   networkDepth?: number;
   key: string;
-  status: string;
+  status: 'enabled' | 'disabled';
 };
 
 type DatabaseLifecycleRow = {
@@ -49,13 +49,16 @@ export class ActiveLanguagesRepository {
     if (result.rows.length > MAXIMUM_LIFECYCLE_ROWS) {
       throw new Error(`Language lifecycle list exceeds ${MAXIMUM_LIFECYCLE_ROWS} entries.`);
     }
-    return result.rows.map((row) => ({
+    return result.rows.flatMap((row) => {
+      if (row.status !== 'enabled' && row.status !== 'disabled') return [];
+      return [{
       networkId: row.network_id,
       siteId: row.site_id,
       ...(row.network_depth === null ? {} : { networkDepth: row.network_depth }),
       key: row.language_key,
       status: row.status,
-    }));
+      }];
+    });
   }
 
   async listPathSegments(
