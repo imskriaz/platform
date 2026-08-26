@@ -114,11 +114,12 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
             onAdd={addFormPage}
             onSelect={(pageKey) => { setActivePageKey(pageKey); setSection('edit'); }}
           />
-          <span className="ml-auto" aria-hidden="true" />
-          <SettingsMenu section={section} onSelect={setSection} />
-          <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>Entries</Link>
-          <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form'}</Button>
-          <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} />
+          <div className="ml-auto flex items-center gap-1">
+            <SettingsMenu section={section} onSelect={setSection} />
+            <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>Entries</Link>
+            <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form'}</Button>
+            <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} />
+          </div>
         </div>
 
         <TabsContent value="edit" className="max-w-full overflow-x-auto">
