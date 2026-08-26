@@ -17,4 +17,4 @@ Coordination only. Claim exact ownership, preserve unrelated work, record exclus
 
 | Session | Result |
 |---|---|
-| `markdown-token-budget-2` | All 8 tracked Markdown files reduced to 121 lines/1,210 words. Facts, links, duplicates, stale references, conflicts, diff, and skill frontmatter checked; bundled skill validator unavailable because PyYAML is absent. Delivered by this handoff's commit. |
+| `remove-design-skill` | Removed the redundant repository UI skill and its rule reference; the compact UI document remains authoritative. Delivered by this handoff's commit. |

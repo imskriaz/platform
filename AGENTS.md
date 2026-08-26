@@ -24,7 +24,7 @@
 
 ## UI
 
-- For UI work, follow `.agents/skills/design-system-tools/SKILL.md` and `docs/15-UI_EXPERIENCE_RULESET.md`. Use semantic tokens and shared primitives.
+- For UI work, follow `docs/15-UI_EXPERIENCE_RULESET.md`; use semantic tokens and shared primitives.
 - Ship compact, calm, role-aware, accessible, responsive flows with clear hierarchy, one primary action, safe defaults, progressive disclosure, plain language, material consequences, and complete loading/active/empty/permission/conflict/error/success states.
 - Browser rendering is the acceptance authority. After dependencies are healthy, verify affected desktop/mobile flows, accessibility, overflow, console, and network state with `chrome:control-chrome`; if unavailable use `smart-office-browser` on port 3002, station `Windows PC 190E`. Never substitute generic automation.
 
