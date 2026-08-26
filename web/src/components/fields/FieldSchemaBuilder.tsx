@@ -185,11 +185,17 @@ export function FieldSchemaBuilder({
   onChange,
   mode,
   schemaLabel,
+  activePageKey: controlledActivePageKey,
+  onActivePageChange,
+  showPageNavigation = true,
 }: {
   definition: FieldSchemaDefinition;
   onChange: (definition: FieldSchemaDefinition) => void;
   mode: 'definition' | 'override';
   schemaLabel: string;
+  activePageKey?: string;
+  onActivePageChange?: (pageKey: string) => void;
+  showPageNavigation?: boolean;
 }) {
   const firstSelection = useMemo(() => definition.groups[0]
     ? { kind: 'group' as const, key: definition.groups[0].key }
@@ -201,7 +207,12 @@ export function FieldSchemaBuilder({
   const [draggedFieldKey, setDraggedFieldKey] = useState<string>();
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const pointerDrag = useRef<{ fieldKey: string; startX: number; startY: number; moved: boolean } | undefined>(undefined);
-  const [activePageKey, setActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
+  const [internalActivePageKey, setInternalActivePageKey] = useState<string | undefined>(definition.groups[0]?.key);
+  const activePageKey = controlledActivePageKey ?? internalActivePageKey;
+  const setActivePageKey = (pageKey: string | undefined) => {
+    setInternalActivePageKey(pageKey);
+    if (pageKey) onActivePageChange?.(pageKey);
+  };
   const selectedGroup = settingsDraft?.kind === 'group' ? settingsDraft.value : undefined;
   const selectedField = settingsDraft?.kind === 'field' ? settingsDraft.value : undefined;
   const selectedGroupIsPage = Boolean(selectedGroup && definition.groups.some((group) => group.key === selectedGroup.key));
@@ -362,32 +373,26 @@ export function FieldSchemaBuilder({
 
   return (
     <>
-      <section className="min-w-0 border border-[var(--border-strong)] bg-white" aria-label={`${schemaLabel} builder`}>
-        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-[var(--border)] bg-[#f6f7f7] px-3 sm:px-4">
-          <div className="min-w-0">
-            <h2 className="truncate text-[13px] font-semibold">{schemaLabel} builder</h2>
-            <p className="truncate text-xs text-[var(--text-secondary)]">Choose an element, then select it on the canvas to edit.</p>
-          </div>
-        </div>
-        <div className="mx-auto grid max-w-7xl items-start gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <section className="min-w-0 bg-white" aria-label={`${schemaLabel} builder`}>
+        <div className="grid min-w-0 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="min-w-0">
             {mode === 'definition' && (
-              <Button type="button" size="sm" className="mb-2 w-full rounded-[2px] lg:hidden" onClick={() => setMobileLibraryOpen(true)}>
+              <Button type="button" size="sm" className="mb-1 w-full rounded-[2px] lg:hidden" onClick={() => setMobileLibraryOpen(true)}>
                 <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add field or container
               </Button>
             )}
             {definition.groups.length > 0 && (
             <Tabs value={activePageKey ?? ''} onValueChange={(pageKey) => { setActivePageKey(pageKey); setSelection({ kind: 'group', key: pageKey }); }}>
-              <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[#dcdcde] px-1 pt-1" aria-label="Page tabs">
-                <span className="shrink-0 px-2 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Pages</span>
+              {showPageNavigation && <div className="flex min-w-0 items-end border border-[var(--border-strong)] bg-[#dcdcde] pl-1 pt-1" aria-label="Page tabs">
                 <TabsList aria-label={`${schemaLabel} pages`} className="min-w-0 flex-1 overflow-x-auto border-0 bg-transparent">
                   {definition.groups.map((group) => <TabsTrigger key={group.key} value={group.key} className="min-h-10 shrink-0 border-[var(--border-strong)] px-3 text-[12px] data-[state=active]:border-b-white data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-[#2271b1] sm:min-h-8">{group.label || `Page ${group.sort_order + 1}`}</TabsTrigger>)}
                   {mode === 'definition' && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center text-[#2271b1] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={createPageElement}><Plus className="h-4 w-4" aria-hidden="true" /></button>}
                 </TabsList>
                 {activePageKey && <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center border-l border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-white hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
-              </div>
+              </div>}
               {definition.groups.map((group) => (
-                <TabsContent key={group.key} value={group.key} className="min-h-64 border border-t-0 border-[var(--border-strong)] bg-[#f6f7f7] p-2.5">
+                <TabsContent key={group.key} value={group.key} className={`relative min-h-64 border border-[var(--border-strong)] bg-[#f6f7f7] p-2 ${showPageNavigation ? 'border-t-0' : ''}`}>
+                  {!showPageNavigation && activePageKey && group.key === activePageKey && <button type="button" className="absolute right-2 top-2 z-20 grid min-h-10 min-w-10 place-items-center border border-[var(--border-strong)] bg-white text-[var(--text-secondary)] shadow-sm hover:text-[#2271b1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Page settings" title="Page settings" onClick={() => edit({ kind: 'group', key: activePageKey })}><Settings2 className="h-4 w-4" aria-hidden="true" /></button>}
                   <PreviewGroup
                     group={group}
                     isPage

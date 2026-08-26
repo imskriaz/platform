@@ -25,17 +25,16 @@ import {
   Tabs,
   TabsContent,
 } from '@platform/ui';
-import { ChevronDown, FileDown, Search } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Circle, CircleAlert, FileDown, LoaderCircle, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
-import { AdminScreenMeta } from '@/components/admin-v2/AdminScreenMeta';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
+import { addPage } from '@/components/fields/fieldBuilderModel';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
-import { formStatusLabel } from './model';
-import type { FormDefinition, FormStatus, UpdateFormInput } from './types';
+import type { FormDefinition, UpdateFormInput } from './types';
 import { PdfExportPreview } from './PdfExportPreview';
 
 type EditorSection = 'edit' | 'settings' | 'confirmations' | 'pdf';
@@ -50,10 +49,21 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [section, setSection] = useState<EditorSection>('edit');
   const [reviewOpen, setReviewOpen] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [activePageKey, setActivePageKey] = useState<string>();
 
   useEffect(() => {
     if (query.data && !draft) setDraft(query.data);
   }, [draft, query.data]);
+
+  useEffect(() => {
+    if (!draft?.schema.groups.length) {
+      setActivePageKey(undefined);
+      return;
+    }
+    if (!draft.schema.groups.some((group) => group.key === activePageKey)) {
+      setActivePageKey(draft.schema.groups[0]?.key);
+    }
+  }, [activePageKey, draft]);
 
   const dirty = Boolean(draft && query.data && !sameForm(draft, query.data));
   const publishing = draft?.status === 'published' && query.data?.status !== 'published';
@@ -71,6 +81,14 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     router.push(siteHref(`/admin/forms/${encodeURIComponent(nextFormId)}`));
   };
 
+  const addFormPage = () => {
+    const result = addPage(draft!.schema as FieldSchemaDefinition);
+    update.reset();
+    setDraft((current) => current ? { ...current, schema: result.schema as FormDefinition['schema'] } : current);
+    setActivePageKey(result.groupKey);
+    setSection('edit');
+  };
+
   if (query.isLoading || (!draft && !query.error)) {
     return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><p className="border border-[var(--border-strong)] bg-white py-12 text-center text-[13px] text-[var(--text-secondary)]" role="status">Loading form…</p></main>;
   }
@@ -83,30 +101,34 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
   return (
     <>
-    <main id="admin-main" tabIndex={-1} className={`relative p-4 sm:p-5${pdfPreviewOpen ? ' print:hidden' : ''}`}>
-      <AdminScreenMeta help="Build the form, review its public wording, then publish it when it is ready to accept responses." />
+    <main id="admin-main" tabIndex={-1} className={`relative p-2 sm:p-3${pdfPreviewOpen ? ' print:hidden' : ''}`}>
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
         <h1 className="sr-only">Edit form</h1>
-        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-1 border border-[var(--border-strong)] bg-white p-1 shadow-sm sm:pr-16">
+        <div className="mb-1 flex min-w-0 flex-wrap items-center gap-1 border border-[var(--border-strong)] bg-white p-1 shadow-sm">
           <FormSwitcher formId={formId} forms={formOptions} onSelect={switchForm} />
           <span className="mx-0.5 hidden h-6 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
-          <button type="button" className={toolbarItemClass(section === 'edit')} aria-current={section === 'edit' ? 'page' : undefined} onClick={() => setSection('edit')}>Edit</button>
+          <PageToolbar
+            activePageKey={activePageKey}
+            active={section === 'edit'}
+            groups={draft.schema.groups as FieldGroupDefinition[]}
+            onAdd={addFormPage}
+            onSelect={(pageKey) => { setActivePageKey(pageKey); setSection('edit'); }}
+          />
+          <span className="ml-auto" aria-hidden="true" />
           <SettingsMenu section={section} onSelect={setSection} />
           <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>Entries</Link>
-          <Button size="sm" className="ml-auto min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form'}</Button>
+          <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form'}</Button>
+          <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} />
         </div>
-
-        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2 px-0.5 text-[12px]">
-          <StatusBadge status={draft.status} />
-        </div>
-        <MutationNotice error={update.error} success={update.isSuccess} dirty={dirty} />
-        {publishing && !publishReady && <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Add at least one field before publishing this form.</p>}
 
         <TabsContent value="edit" className="max-w-full overflow-x-auto">
           <FieldSchemaBuilder
+            activePageKey={activePageKey}
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
             schemaLabel="Form"
+            showPageNavigation={false}
+            onActivePageChange={setActivePageKey}
             onChange={(schema) => { update.reset(); setDraft((current) => current ? { ...current, schema: schema as FormDefinition['schema'] } : current); }}
           />
         </TabsContent>
@@ -119,6 +141,21 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     </main>
     <PdfExportPreview open={pdfPreviewOpen} draft={draft} onClose={() => setPdfPreviewOpen(false)} />
     </>
+  );
+}
+
+function PageToolbar({ activePageKey, active, groups, onAdd, onSelect }: { activePageKey?: string; active: boolean; groups: FieldGroupDefinition[]; onAdd: () => void; onSelect: (pageKey: string) => void }) {
+  return (
+    <div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label="Form pages">
+      {groups.map((group) => (
+        <button key={group.key} type="button" className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onClick={() => onSelect(group.key)}>
+          {group.label || `Page ${group.sort_order + 1}`}
+        </button>
+      ))}
+      <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-[2px] text-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={onAdd}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -246,18 +283,28 @@ function Summary({ label, value }: { label: string; value: React.ReactNode }) {
   return <div className="min-w-0 border border-slate-200 bg-slate-50 p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 truncate text-sm font-semibold text-slate-950">{value}</dd></div>;
 }
 
-function MutationNotice({ error, success, dirty }: { error: Error | null; success: boolean; dirty: boolean }) {
-  if (error) {
-    const message = error instanceof FormApiError && error.status === 409 ? 'This form changed elsewhere. Your draft is preserved; reload and compare before saving again.' : 'The form could not be saved. Check the details and try again.';
-    return <p className="mb-2 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900" role="alert">{message}</p>;
-  }
-  if (success && !dirty) return <p className="mb-2 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900" role="status">Form saved.</p>;
-  if (dirty) return <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Unsaved form changes.</p>;
-  return null;
+function SaveStateIcon({ error, saved, dirty, saving, blocked }: { error: Error | null; saved: boolean; dirty: boolean; saving: boolean; blocked: boolean }) {
+  const state = saveState(error, saved, dirty, saving, blocked);
+  const Icon = state.icon;
+  return (
+    <span className={`grid min-h-10 min-w-10 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={state.message} title={state.message}>
+      <Icon className={`h-4 w-4 ${saving ? 'animate-spin' : ''}`} aria-hidden="true" />
+    </span>
+  );
 }
 
-function StatusBadge({ status }: { status: FormStatus }) {
-  return <span className="inline-flex rounded-full border border-[var(--border-strong)] bg-white px-2 py-1 text-xs font-semibold">{formStatusLabel(status)}</span>;
+function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: boolean, blocked: boolean) {
+  if (saving) return { icon: LoaderCircle, message: 'Saving form', className: 'text-[#2271b1]' };
+  if (error) {
+    const message = error instanceof FormApiError && error.status === 409
+      ? 'Save conflict. Your changes are preserved; reload and compare before saving again.'
+      : 'Form could not be saved. Try again.';
+    return { icon: CircleAlert, message, className: 'text-red-700' };
+  }
+  if (blocked) return { icon: CircleAlert, message: 'Add at least one field before publishing.', className: 'text-amber-700' };
+  if (dirty) return { icon: Circle, message: 'Unsaved changes', className: 'text-amber-600' };
+  if (saved) return { icon: CheckCircle2, message: 'Form saved', className: 'text-emerald-700' };
+  return { icon: CheckCircle2, message: 'All changes saved', className: 'text-[var(--text-secondary)]' };
 }
 
 function updateInput(form: FormDefinition): UpdateFormInput {

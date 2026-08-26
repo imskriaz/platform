@@ -28,6 +28,12 @@ test('provides the compact shared builder and modal settings contract', () => {
   assert.match(source, /aria-label=\{`\$\{schemaLabel\} pages`\}/);
   assert.match(source, /<TabsContent key=\{group\.key\} value=\{group\.key\} className=/);
   assert.match(source, /aria-label="Page tabs"/);
+  assert.doesNotMatch(source, />Pages<\/span>/);
+  assert.doesNotMatch(source, />\{schemaLabel\} builder<\/h2>/);
+  assert.doesNotMatch(source, /Choose an element, then select it on the canvas to edit/);
+  assert.doesNotMatch(source, /max-w-7xl/);
+  assert.match(source, /showPageNavigation = true/);
+  assert.match(source, /onActivePageChange\?\.\(pageKey\)/);
   for (const field of ['Currency', 'Percentage', 'Calculated', 'Rating', 'Opinion scale', 'Consent', 'Time', 'Month', 'Image upload', 'Signature']) {
     assert.match(source, new RegExp(`label: '${field}'`));
   }

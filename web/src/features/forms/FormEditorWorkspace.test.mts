@@ -4,11 +4,17 @@ import test from 'node:test';
 
 const source = await readFile(new URL('./FormEditorWorkspace.tsx', import.meta.url), 'utf8');
 
-test('uses the compact Gravity-style form work surface with connected views', () => {
+test('uses the compact Gutenberg-style form work surface with connected views', () => {
   assert.match(source, /id="form-switcher"/);
   assert.match(source, /placeholder="Search forms"/);
   assert.match(source, />Manage all forms</);
-  assert.match(source, />Edit<\/button>/);
+  assert.doesNotMatch(source, />Edit<\/button>/);
+  assert.doesNotMatch(source, /<AdminScreenMeta/);
+  assert.match(source, /aria-label="Form pages"/);
+  assert.match(source, /showPageNavigation=\{false\}/);
+  assert.match(source, /<SaveStateIcon/);
+  assert.doesNotMatch(source, /<StatusBadge/);
+  assert.doesNotMatch(source, /<MutationNotice/);
   assert.match(source, />Settings <ChevronDown/);
   assert.match(source, />Form settings<\/button>/);
   assert.match(source, />Confirmations<\/button>/);
