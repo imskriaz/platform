@@ -13,17 +13,15 @@
     "build:marketplace": "node ../../core/extensions/scripts/build-plugin-marketplace.mjs --root . --output dist/whatsapp-baileys-1.0.0.zip --entry src/registration.ts",
     "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family plugin --manifest manifest.json",
     "check-types": "tsc --noEmit",
-    "test": "pnpm check:manifest && node --test src/*.test.mts build-marketplace.test.mjs"
+    "test": "pnpm check:manifest && node --test src/*.test.mts"
   },
   "dependencies": {
     "@alumnicommons/notification-contracts": "workspace:*",
     "@whiskeysockets/baileys": "catalog:"
   },
   "devDependencies": {
-    "@alumnicommons/extensions": "workspace:*",
     "@types/node": "24.13.3",
     "@types/pg": "^8.23.1",
-    "typescript": "catalog:",
-    "yauzl": "3.4.0"
+    "typescript": "catalog:"
   }
 }

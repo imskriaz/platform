@@ -160,9 +160,9 @@ export function validateLanguageCatalog(
 
 function validCatalog(catalog: NonNullable<LanguageManifest['catalog']>): boolean {
   return /^[a-z][a-z0-9-]{0,63}$/u.test(catalog.textDomain)
-    && /^languages\/[a-z][a-z0-9-]*\.pot$/u.test(catalog.templateEntry)
-    && /^languages\/[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(catalog.sourceEntry)
-    && /^languages\/[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(catalog.translationEntry);
+    && /^[a-z][a-z0-9-]*\.pot$/u.test(catalog.templateEntry)
+    && /^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.po$/u.test(catalog.sourceEntry)
+    && /^[a-z][a-z0-9-]*-[a-z]{2,3}(?:-[A-Z]{2})?\.mo$/u.test(catalog.translationEntry);
 }
 
 function validateLanguageDependencies(manifests: readonly LanguageManifest[]): void {

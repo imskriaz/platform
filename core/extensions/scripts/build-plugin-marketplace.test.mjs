@@ -5,14 +5,16 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import yauzl from 'yauzl';
-import { buildPluginReleaseArtifact } from '@alumnicommons/extensions/build-plugin-marketplace';
+import { buildPluginReleaseArtifact } from './build-plugin-marketplace.mjs';
+
+const pluginRoot = path.resolve(import.meta.dirname, '../../../plugins/whatsapp-baileys');
 
 test('builds the exact deterministic independently installable Marketplace ZIP', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'alumnicommons-baileys-release-'));
   try {
     const firstPath = path.join(directory, 'first.zip');
     const secondPath = path.join(directory, 'second.zip');
-    const options = { packageRoot: path.resolve(import.meta.dirname) };
+    const options = { packageRoot: pluginRoot };
     const first = await buildPluginReleaseArtifact({ ...options, outputPath: firstPath });
     const second = await buildPluginReleaseArtifact({ ...options, outputPath: secondPath });
     assert.equal(first.sha256, second.sha256);

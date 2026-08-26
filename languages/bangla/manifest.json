@@ -8,7 +8,7 @@
   "dependencies": [],
   "locale": "bn",
   "textDomain": "alumnicommons",
-  "templateEntry": "languages/alumnicommons.pot",
-  "sourceEntry": "languages/alumnicommons-bn.po",
-  "translationEntry": "languages/alumnicommons-bn.mo"
+  "templateEntry": "alumnicommons.pot",
+  "sourceEntry": "alumnicommons-bn.po",
+  "translationEntry": "alumnicommons-bn.mo"
 }
