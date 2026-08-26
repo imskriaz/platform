@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
 const chromeURL = new URL("../components/SiteChrome.tsx", import.meta.url);
@@ -48,13 +48,12 @@ test("keeps member navigation compact, nested, and contribution driven", async (
     new URL("../core/site-navigation.ts", import.meta.url),
     "utf8",
   );
-  assert.match(core, /key: ["']core\.network["']/u);
-  assert.match(core, /key: ["']core\.network\.people["']/u);
+  assert.match(core, /key: ["']core\.network\.notifications["']/u);
   assert.match(theme, /flattenNetworkItems/u);
-  assert.match(theme, /People in this Network/u);
-  assert.match(chrome, /function ContextSearch/u);
   assert.match(chrome, /composeSiteNavigation/u);
   assert.match(chrome, /siteExtensionRegistry\.navigation\(surface\)/u);
+  assert.doesNotMatch(core, /core\.network\.(people|posts)|href: ["']\/(content|directory)["']/u);
+  assert.doesNotMatch(chrome, /function ContextSearch|Search posts|Search people/u);
   assert.doesNotMatch(
     `${theme}\n${core}`,
     /href: ["']\/(jobs|events|chats)["']/u,
@@ -71,15 +70,11 @@ test("derives the Site switcher from accessible Site context", async () => {
   assert.doesNotMatch(chrome, /network switcher/iu);
 });
 
-test("uses the shared Site chrome on content and directory pages", async () => {
-  const [content, directory] = await Promise.all([
-    readFile(contentURL, "utf8"),
-    readFile(directoryURL, "utf8"),
-  ]);
-
-  assert.match(content, /<SitePageChrome>/u);
-  assert.doesNotMatch(content, /useCreatePost|Create post|Save draft/u);
-  assert.match(directory, /<SitePageChrome>/u);
+test("defers standalone content and directory routes", async () => {
+  await assert.rejects(access(contentURL));
+  await assert.rejects(access(directoryURL));
+  const home = await readFile(homeURL, "utf8");
+  assert.doesNotMatch(home, /href: ["']\/(content|directory)["']|href=["']\/(content|directory)["']/u);
 });
 
 test("delegates ordinary Site structure to the compiled Theme", async () => {

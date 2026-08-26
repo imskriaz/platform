@@ -6,7 +6,7 @@ import {
   RemoteDataContainer,
   ThemeWidgetArea,
 } from "@platform/ui";
-import { Bell, Network, UsersRound } from "lucide-react";
+import { Bell } from "lucide-react";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
 import { siteExtensionRegistry } from "@/extensions/registry";
@@ -62,14 +62,14 @@ export default function HomePage() {
           title: "A stronger alumni community starts here.",
           description: `Reconnect with people, follow association updates, and take part in the life of ${info.data.site_name}.`,
           primaryAction: { href: "/register", label: "Join the community" },
-          secondaryAction: { href: "/content", label: "Explore updates" },
+          secondaryAction: { href: "/login", label: "Member sign in" },
           featureEyebrow: "Alumni network",
           featureTitle: "Find people. Share knowledge. Stay connected.",
           featureDescription:
             "A focused place for people, stories, and the next chapter of your community.",
           updatesEyebrow: "From this Site",
           updatesTitle: "Latest updates",
-          updatesAction: { href: "/content", label: "View all" },
+          updatesAction: { href: "/register", label: "Join this Site" },
         }}
         site={site}
         surface={surface}
@@ -116,18 +116,6 @@ function CoreImportantRail() {
           label="Notifications"
           detail="Review recent activity"
           icon={<Bell />}
-        />
-        <ImportantRailLink
-          href="/directory"
-          label="People"
-          detail="Explore the member directory"
-          icon={<UsersRound />}
-        />
-        <ImportantRailLink
-          href="/content"
-          label="Posts"
-          detail="Read Site updates"
-          icon={<Network />}
         />
       </div>
     </section>

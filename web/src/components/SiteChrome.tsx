@@ -96,7 +96,6 @@ export function SiteHeader({
 }) {
   const theme = useSiteTheme();
   const activePath = usePathname() ?? "/";
-  const siteHref = useSiteHref();
   return (
     <theme.Header
       activePath={activePath}
@@ -104,11 +103,6 @@ export function SiteHeader({
       logoutPending={logoutPending}
       navigation={navigation}
       notification={userDisplayName ? <NotificationCenter /> : undefined}
-      search={
-        surface === "member" ? (
-          <ContextSearch activePath={activePath} siteHref={siteHref} />
-        ) : undefined
-      }
       site={site}
       sites={sites}
       surface={surface}
@@ -243,32 +237,5 @@ export function SitePageChrome({
         )}
       </SiteFormThemeProvider>
     </theme.Root>
-  );
-}
-
-function ContextSearch({
-  activePath,
-  siteHref,
-}: {
-  activePath: string;
-  siteHref: (path: string) => string;
-}) {
-  const destination = activePath.startsWith("/content")
-    ? "/content"
-    : "/directory";
-  const label = destination === "/content" ? "Search posts" : "Search people";
-  return (
-    <form action={siteHref(destination)} className="min-w-0 flex-1" method="get" role="search">
-      <label className="sr-only" htmlFor="site-context-search">
-        {label}
-      </label>
-      <input
-        className="h-9 w-full rounded-md border border-white/10 bg-white/10 px-3 text-sm text-white placeholder:text-white/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        id="site-context-search"
-        name="search"
-        placeholder={label}
-        type="search"
-      />
-    </form>
   );
 }
