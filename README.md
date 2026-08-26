@@ -1,34 +1,23 @@
 # AlumniCommons
 
-AlumniCommons is a multi-Network, multi-Site platform built with Node.js, Next.js, TypeScript, PostgreSQL, and OpenAPI.
+Multi-Network, multi-Site platform built with Node.js, Next.js, TypeScript, PostgreSQL, and OpenAPI.
 
-## Sources of truth
+## Authorities
 
-| Concern | Authority |
+| Concern | Source |
 |---|---|
-| Database | `api/db/migrations/` |
-| HTTP contract | `api/openapi/openapi.yaml` |
-| Core behavior | `api/src/core/` |
-| Product behavior | `api/src/plugins/` |
+| Schema | `api/db/migrations/` |
+| HTTP | `api/openapi/openapi.yaml` |
+| Core and Plugins | `api/src/core/`, `api/src/plugins/` |
 | Generated client | `core/api-client/` |
-| Repository rules | `AGENTS.md` |
-| Session coordination | `PROJECT_LOG.md` |
+| Work rules | `AGENTS.md` |
+| Coordination | `PROJECT_LOG.md` |
 
-Implemented behavior is documented in code, migrations, generated contracts, registries, and tests instead of being repeated in Markdown.
+Implemented behavior belongs in executable sources and tests, not duplicate prose.
 
-## Repository
+## Layout
 
-```text
-api/          API, migrations, OpenAPI, Core, and Plugins
-web/          Next.js browser application
-core/         Shared contracts and UI
-plugins/      Installable Plugins
-themes/       Installable Themes
-languages/    Installable Languages
-marketplace/  Marketplace client and server
-tools/        Launcher and repository tooling
-docs/         Remaining roadmap, operations, and UI rules
-```
+`api/` API and database · `web/` browser app · `core/` shared contracts · `plugins/`, `themes/`, `languages/` implementations · `marketplace/` distribution · `tools/` launcher · `docs/` unfinished roadmap, operations, and UI rules.
 
 ## Start
 
@@ -41,7 +30,7 @@ corepack pnpm db:migrate
 npm run dev
 ```
 
-PostgreSQL must already be running and the values in `.env` must identify the prepared database and roles. See [operations](docs/10-OPERATIONS.md).
+PostgreSQL and the `.env` database roles must already exist. See [operations](docs/10-OPERATIONS.md).
 
 ## Verify
 
@@ -52,4 +41,4 @@ corepack pnpm test
 corepack pnpm build
 ```
 
-Run focused package tests while developing and the full completion gate in `AGENTS.md` before committing. Remaining work is listed only in the [roadmap](docs/09-ROADMAP.md). UI changes follow the [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+Follow `AGENTS.md`; consult only the [remaining roadmap](docs/09-ROADMAP.md), [operations](docs/10-OPERATIONS.md), or [UI rules](docs/15-UI_EXPERIENCE_RULESET.md) when relevant.

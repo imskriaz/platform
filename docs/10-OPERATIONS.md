@@ -5,15 +5,9 @@ status: active
 
 # Operations
 
-## Prerequisites
+## Run
 
-- Node.js 24 with Corepack
-- PostgreSQL 18
-- Values from `.env.example` copied into an untracked `.env`
-
-PostgreSQL must be running before the application starts. Use separate bootstrap and runtime credentials. The runtime role must be a member of `app_runtime` and remain non-superuser without `BYPASSRLS`. Never commit credentials, dumps, uploaded media, installed artifacts, logs, or build output.
-
-## Setup and runtime
+Requires Node.js 24, Corepack, PostgreSQL 18, and an untracked `.env` based on `.env.example`. Use separate bootstrap and runtime database credentials; the runtime role is a non-superuser member of `app_runtime` without `BYPASSRLS`.
 
 ```powershell
 corepack pnpm install --frozen-lockfile
@@ -22,25 +16,12 @@ corepack pnpm db:migrate
 npm run dev
 ```
 
-Use `npm start` for a production-mode local run. The launcher also provides `platform status`, `platform logs`, `platform stop`, and `platform doctor`. It manages application processes but leaves PostgreSQL running.
+Use `npm start` for production mode and `platform status|logs|stop|doctor` for launcher operations. PostgreSQL remains externally managed. `db:reset` is only for the exactly confirmed disposable development database.
 
-`corepack pnpm db:reset` is destructive and is allowed only for the exact disposable development database named by the reset confirmation variable. Never use it for deploys, restarts, smoke tests, or schema inspection.
+## Protect
 
-## Durable data
-
-Back up and restore these as one recovery set:
-
-- PostgreSQL
-- `ASSET_STORAGE_ROOT`
-- `PACKAGE_STORAGE_ROOT`
-
-Keep storage roots outside the repository on persistent, access-controlled storage. Retain the old recovery set until a restored installation passes login, content, media, administration, and affected Plugin checks.
-
-## Security and reliability
-
-- Keep `PLATFORM_URL`, database URLs, storage roots, authentication secrets, and notification key rings explicit and synchronized.
-- Retain retired encryption keys until every dependent credential or queued payload has rotated or reached a terminal state.
-- Use only exact HTTPS provider origins and reviewed Plugin releases.
-- Keep runtime pools, batches, queues, request bodies, and result pages bounded for the 1–2 GiB deployment envelope.
-- Use migration and generated-contract drift checks; record query plans for critical paths.
-- Follow the completion, browser-acceptance, commit, and push gates in `AGENTS.md`.
+- Back up PostgreSQL, `ASSET_STORAGE_ROOT`, and `PACKAGE_STORAGE_ROOT` as one recovery set outside the repository.
+- Never commit `.env`, credentials, dumps, stored files, logs, build output, or caches.
+- Keep URLs, storage roots, secrets, provider origins, and encryption key rings explicit. Retain old keys until dependent values rotate or terminate.
+- Keep pools, queues, batches, bodies, and pages bounded for the 1–2 GiB runtime envelope.
+- Follow migration, contract, query-plan, browser, completion, commit, and push gates in `AGENTS.md`.

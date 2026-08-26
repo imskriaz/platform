@@ -1,24 +1,18 @@
 ---
-title: Roadmap
+title: Remaining roadmap
 status: target
 ---
 
 # Remaining roadmap
 
-This file lists unfinished outcomes only. Code, migrations, OpenAPI, registries, and tests describe implemented behavior.
+Only unfinished outcomes belong here; executable sources describe implemented behavior.
 
-## Verification
+- Verify the consolidated schema, forced RLS, constraints, critical query plans, and OpenAPI consumer parity.
+- Complete authenticated desktop/mobile acceptance for Forms and current Profiles/Memberships navigation.
+- Verify clean installation, backup/restore, provider delivery, and production scaling runbooks.
+- Render effective member Profiles and store typed member values only in `user_data`.
+- Add public post discussion after the published-post contract exposes Site-scoped thread data.
+- Add push through the existing notification channel contract.
+- Build the mobile client from shared OpenAPI and authentication contracts.
 
-- Verify the consolidated database baseline, forced RLS, critical constraints, and release-critical query plans.
-- Keep OpenAPI generation and consumer parity drift-free.
-- Complete authenticated desktop and mobile browser acceptance for Forms and the current Profiles and Memberships navigation.
-- Verify clean-machine installation, backup, restore, provider delivery, and production scaling runbooks.
-
-## Product work
-
-- Render effective member Profiles and persist typed member values only in `user_data`.
-- Add public post discussion after the published-post contract exposes the required Site-scoped thread data.
-- Add push delivery through the existing notification channel contract.
-- Build the mobile client from the shared OpenAPI and authentication contracts.
-
-New business domains or durable authorities require explicit approval and must not be inferred from this list.
+New durable authorities or business domains require explicit approval.
