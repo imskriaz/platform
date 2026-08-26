@@ -4,14 +4,16 @@ export type ExtensionIdentity = Readonly<{ key: string; name: string; summary: s
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
 export function validateExtensionIdentity(identity: ExtensionIdentity, family: string): ExtensionIdentity {
-  const input = identity as unknown as Record<string, unknown>;
-  const key = input.key;
-  const dependencies = input.dependencies;
-  const allowedScopes = input.allowedScopes;
+  const input = identity && typeof identity === 'object' && !Array.isArray(identity)
+    ? identity as unknown as Record<string, unknown>
+    : undefined;
+  const key = input?.key;
+  const dependencies = input?.dependencies;
+  const allowedScopes = input?.allowedScopes;
   if (!KEY.test(typeof key === 'string' ? key : '') || (key as string).length > 160
-    || !safeText(input.name, 160) || !safeText(input.summary, 500)
-    || typeof input.version !== 'string' || !VERSION.test(input.version)
-    || input.hostApi !== 1 || !Array.isArray(allowedScopes) || !validScopes(allowedScopes)
+    || !safeText(input?.name, 160) || !safeText(input?.summary, 500)
+    || typeof input?.version !== 'string' || !VERSION.test(input.version)
+    || input?.hostApi !== 1 || !Array.isArray(allowedScopes) || !validScopes(allowedScopes)
     || !Array.isArray(dependencies) || dependencies.length > 50
     || dependencies.some((dependency) => !dependency || typeof dependency !== 'object' || Array.isArray(dependency)
       || typeof (dependency as Record<string, unknown>).key !== 'string'
