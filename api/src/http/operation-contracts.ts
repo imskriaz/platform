@@ -140,8 +140,8 @@ export const updateNotificationStateOperation = Object.freeze({
   path: '/notifications/{notificationId}/state',
 } satisfies OperationContract);
 
-export const getPublishedFormOperation = Object.freeze({ operationId: 'getPublishedForm', method: 'GET', path: '/forms/{formSlug}' } satisfies OperationContract);
-export const submitFormOperation = Object.freeze({ operationId: 'submitForm', method: 'POST', path: '/forms/{formSlug}/submissions' } satisfies OperationContract);
+export const getPublishedFormOperation = Object.freeze({ operationId: 'getPublishedForm', method: 'GET', path: '/forms/{formId}' } satisfies OperationContract);
+export const submitFormOperation = Object.freeze({ operationId: 'submitForm', method: 'POST', path: '/forms/{formId}/submissions' } satisfies OperationContract);
 export const listAdminFormsOperation = Object.freeze({ operationId: 'listAdminForms', method: 'GET', path: '/admin/forms' } satisfies OperationContract);
 export const createAdminFormOperation = Object.freeze({ operationId: 'createAdminForm', method: 'POST', path: '/admin/forms' } satisfies OperationContract);
 export const getAdminFormOperation = Object.freeze({ operationId: 'getAdminForm', method: 'GET', path: '/admin/forms/{formId}' } satisfies OperationContract);

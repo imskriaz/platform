@@ -9,7 +9,7 @@ export type FormRow = {
   id: string;
   field_group_id: string;
   name: string;
-  slug: string;
+  view_count: string;
   status: FormStatus;
   description: string;
   submit_label: string;
@@ -45,30 +45,34 @@ export async function lockedFormById(
   return result.rows[0];
 }
 
-export async function publishedFormBySlug(
+export async function publishedFormById(
   client: PoolClient,
   tenant: TenantContext,
-  slug: string,
+  formId: string,
 ): Promise<FormRow | undefined> {
+  await client.query(`
+    UPDATE form SET view_count = view_count + 1
+    WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND status = 'published'
+  `, [formId, tenant.network_id, tenant.site_id]);
   const result = await client.query<FormRow>(`
     ${formSelect()}
-    WHERE form.network_id = $1::BIGINT AND form.site_id = $2::BIGINT
-      AND form.slug = $3 AND form.status = 'published'
-  `, [tenant.network_id, tenant.site_id, slug]);
+    WHERE form.id = $1::BIGINT AND form.network_id = $2::BIGINT AND form.site_id = $3::BIGINT
+      AND form.status = 'published'
+  `, [formId, tenant.network_id, tenant.site_id]);
   return result.rows[0];
 }
 
-export async function lockedPublishedFormBySlug(
+export async function lockedPublishedFormById(
   client: PoolClient,
   tenant: TenantContext,
-  slug: string,
+  formId: string,
 ): Promise<FormRow | undefined> {
   const result = await client.query<FormRow>(`
     ${formSelect()}
-    WHERE form.network_id = $1::BIGINT AND form.site_id = $2::BIGINT
-      AND form.slug = $3 AND form.status = 'published'
+    WHERE form.id = $1::BIGINT AND form.network_id = $2::BIGINT AND form.site_id = $3::BIGINT
+      AND form.status = 'published'
     FOR SHARE
-  `, [tenant.network_id, tenant.site_id, slug]);
+  `, [formId, tenant.network_id, tenant.site_id]);
   return result.rows[0];
 }
 
@@ -77,7 +81,7 @@ export function formSelect(): string {
     SELECT form.id::TEXT,
            form.field_group_id::TEXT,
            form.name,
-           form.slug,
+           form.view_count::TEXT,
            form.status,
            COALESCE((
              SELECT meta.value_text FROM form_meta AS meta
@@ -122,7 +126,7 @@ export function formSelect(): string {
 
 export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDefinition {
   const summary = formSummary(row);
-  const { submission_count: _submissionCount, revision: _summaryRevision, ...stable } = summary;
+  const { submission_count: _submissionCount, view_count: _viewCount, revision: _summaryRevision, ...stable } = summary;
   const metadata = {
     description: row.description,
     submit_label: row.submit_label,
@@ -132,15 +136,15 @@ export function definition(row: FormRow, schema: FieldSchemaDefinition): FormDef
 }
 
 export function formSummary(row: FormRow): FormSummary {
-  if (!row.id || !row.field_group_id || !row.name || !row.slug || !['draft', 'published', 'archived'].includes(row.status)) {
+  if (!row.id || !row.field_group_id || !row.name || !['draft', 'published', 'archived'].includes(row.status)) {
     throw new InvalidStoredFormError();
   }
   const summary = {
     id: row.id,
     name: row.name,
-    slug: row.slug,
     status: row.status,
     submission_count: databaseCount(row.submission_count),
+    view_count: databaseCount(row.view_count),
     created_at: databaseTimestamp(row.created_at),
     updated_at: databaseTimestamp(row.updated_at),
   };
@@ -158,7 +162,6 @@ export function formSummary(row: FormRow): FormSummary {
 
 export function matchesReplacement(current: FormDefinition, input: UpdateFormInput): boolean {
   return current.name === input.name
-    && current.slug === input.slug
     && current.status === input.status
     && current.description === input.description
     && current.submit_label === input.submit_label
@@ -208,12 +211,6 @@ export function databaseCount(value: string | undefined): number {
   const count = Number(value);
   if (!Number.isSafeInteger(count) || count < 0) throw new InvalidStoredFormError();
   return count;
-}
-
-export function databaseErrorCode(error: unknown): string | undefined {
-  return typeof error === 'object' && error !== null && 'code' in error
-    ? String((error as { code?: unknown }).code)
-    : undefined;
 }
 
 function revisionFor(value: unknown): string {

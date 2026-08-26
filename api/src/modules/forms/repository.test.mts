@@ -20,7 +20,7 @@ const schema: FieldSchemaDefinition = {
   context_key: 'form', schema_key: 'form-example', revision: 'A'.repeat(43), groups: [],
 };
 const formRow = {
-  id: '7', field_group_id: '70', name: 'Example', slug: 'example', status: 'published',
+  id: '7', field_group_id: '70', name: 'Example', view_count: '0', status: 'published',
   description: '', submit_label: 'Submit', confirmation_message: 'Received.',
   submission_count: '0', schema_updated_at: timestamp, created_at: timestamp, updated_at: timestamp,
 };
@@ -47,6 +47,7 @@ test('creates a draft with an empty core schema and bounded default metadata', a
     return { rootGroupId: '70', schema };
   };
   const client = clientWith(async (sql) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     if (sql.includes('INSERT INTO form (')) return rows([{ id: '7' }]);
     if (sql.includes('INSERT INTO form_meta')) {
       metaWrites += 1;
@@ -56,7 +57,7 @@ test('creates a draft with an empty core schema and bounded default metadata', a
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(store, runner(client));
-  const created = await repository.create(tenant, context, { name: 'Example', slug: 'example' });
+  const created = await repository.create(tenant, context, { name: 'Example' });
   assert.deepEqual(groups, []);
   assert.equal(metaWrites, 3);
   assert.equal(created.status, 'draft');
@@ -65,6 +66,7 @@ test('creates a draft with an empty core schema and bounded default metadata', a
 test('applies identical bounded status and escaped search filters to count and list queries', async () => {
   const calls: Array<{ sql: string; values: readonly unknown[] }> = [];
   const client = clientWith(async (sql, values) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     calls.push({ sql, values });
     if (sql.includes('COUNT(*)::TEXT AS total')) return rows([{ total: '1' }]);
     if (sql.includes('FROM form')) return rows([formRow]);
@@ -87,6 +89,7 @@ test('stores one or more answers atomically with Site-bounded queries', async ()
   let insertedOccurrencePaths: unknown;
   let insertCount = 0;
   const client = clientWith(async (sql, values) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     queries.push(sql);
     if (sql.includes('JOIN fields AS field')) return rows([]);
     if (sql.includes('FROM form')) return rows([formRow]);
@@ -100,10 +103,10 @@ test('stores one or more answers atomically with Site-bounded queries', async ()
   });
   let transactionCount = 0;
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client, () => { transactionCount += 1; }));
-  const published = await repository.getPublished(tenant, context, 'example');
+  const published = await repository.getPublished(tenant, context, '7');
   queries.length = 0;
   const receipt = await repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
     published.revision, async () => undefined, async () => [answer],
   );
   assert.equal(receipt.replayed, false);
@@ -115,8 +118,8 @@ test('stores one or more answers atomically with Site-bounded queries', async ()
       assert.match(sql, /network_id, site_id/u);
       assert.match(sql, /\$1::BIGINT, \$2::BIGINT/u);
     } else {
-      assert.match(sql, /network_id = \$1::BIGINT/u);
-      assert.match(sql, /site_id = \$2::BIGINT/u);
+      assert.match(sql, /network_id = \$[12]::BIGINT/u);
+      assert.match(sql, /site_id = \$[23]::BIGINT/u);
     }
   }
 });
@@ -125,6 +128,7 @@ test('returns an exact replay without inserting or emitting a second durable wri
   let insertCount = 0;
   const stored = storedAnswer('member@example.test');
   const client = clientWith(async (sql) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     if (sql.includes('JOIN fields AS field')) return rows([stored]);
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
@@ -135,9 +139,9 @@ test('returns an exact replay without inserting or emitting a second durable wri
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
-  const published = await repository.getPublished(tenant, context, 'example');
+  const published = await repository.getPublished(tenant, context, '7');
   const receipt = await repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
     published.revision, async () => undefined, async () => [answer],
   );
   assert.equal(receipt.replayed, true);
@@ -152,21 +156,22 @@ test('includes the stable occurrence path in idempotent replay identity', async 
   };
   const stored = storedAnswer('member@example.test', [occurrence]);
   const client = clientWith(async (sql) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     if (sql.includes('JOIN fields AS field')) return rows([stored]);
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
-  const published = await repository.getPublished(tenant, context, 'example');
+  const published = await repository.getPublished(tenant, context, '7');
   const receipt = await repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440011',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440011',
     published.revision, async () => undefined, async () => [repeatedAnswer],
   );
   assert.equal(receipt.replayed, true);
 
   await assert.rejects(repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440011',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440011',
     published.revision, async () => undefined, async () => [{
       ...repeatedAnswer,
       occurrencePath: ['550e8400-e29b-41d4-a716-446655440012'],
@@ -191,6 +196,7 @@ test('treats equivalent JSON object key order as the same idempotent replay', as
   };
   let insertCount = 0;
   const client = clientWith(async (sql) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     if (sql.includes('JOIN fields AS field')) return rows([stored]);
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
@@ -198,9 +204,9 @@ test('treats equivalent JSON object key order as the same idempotent replay', as
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
-  const published = await repository.getPublished(tenant, context, 'example');
+  const published = await repository.getPublished(tenant, context, '7');
   const receipt = await repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440001',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440001',
     published.revision, async () => undefined, async () => [answerWithDifferentOrder],
   );
   assert.equal(receipt.replayed, true);
@@ -209,15 +215,16 @@ test('treats equivalent JSON object key order as the same idempotent replay', as
 
 test('rejects a different payload using the same idempotency key', async () => {
   const client = clientWith(async (sql) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     if (sql.includes('JOIN fields AS field')) return rows([storedAnswer('different@example.test')]);
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
-  const published = await repository.getPublished(tenant, context, 'example');
+  const published = await repository.getPublished(tenant, context, '7');
   await assert.rejects(repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
     published.revision, async () => undefined, async () => [answer],
   ), FormSubmissionConflictError);
 });
@@ -225,13 +232,14 @@ test('rejects a different payload using the same idempotency key', async () => {
 test('rejects a stale Form revision before validating or inserting answers', async () => {
   let prepared = false;
   const client = clientWith(async (sql) => {
+    if (sql.includes('UPDATE form SET view_count')) return rows([]);
     if (sql.includes('FROM form')) return rows([formRow]);
     if (sql.includes('pg_advisory_xact_lock')) return rows([]);
     throw new Error(`Unexpected SQL: ${sql}`);
   });
   const repository = new PostgreSQLFormsRepository(schemaStore(), runner(client));
   await assert.rejects(repository.submit(
-    tenant, context, 'example', '550e8400-e29b-41d4-a716-446655440000',
+    tenant, context, '7', '550e8400-e29b-41d4-a716-446655440000',
     'Z'.repeat(43), async () => undefined, async () => { prepared = true; return [answer]; },
   ), FormRevisionConflictError);
   assert.equal(prepared, false);

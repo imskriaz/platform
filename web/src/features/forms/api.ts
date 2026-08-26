@@ -58,17 +58,17 @@ export function listFormSubmissions(
   );
 }
 
-export function getPublicForm(formSlug: string, signal?: AbortSignal): Promise<FormDefinition> {
-  return request<FormDefinition>(`/api/v1/forms/${encodeURIComponent(formSlug)}`, { signal });
+export function getPublicForm(formId: string, signal?: AbortSignal): Promise<FormDefinition> {
+  return request<FormDefinition>(`/api/v1/forms/${encodeURIComponent(formId)}`, { signal });
 }
 
 export function submitForm(
-  formSlug: string,
+  formId: string,
   input: SubmitFormInput,
   idempotencyKey: string,
 ): Promise<SubmitFormResult> {
   return request<SubmitFormResult>(
-    `/api/v1/forms/${encodeURIComponent(formSlug)}/submissions`,
+    `/api/v1/forms/${encodeURIComponent(formId)}/submissions`,
     {
       ...jsonRequest('POST', input),
       headers: {

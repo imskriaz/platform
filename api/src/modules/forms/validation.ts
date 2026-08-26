@@ -5,7 +5,6 @@ import { formStatuses, type CreateFormInput, type FormsListInput, type FormsPage
 const MAXIMUM_INPUT_BYTES = 1_000_000;
 const MAXIMUM_ANSWERS = 500;
 const REVISION_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const POSITIVE_ID_PATTERN = /^[1-9][0-9]{0,18}$/u;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const OCCURRENCE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
@@ -13,10 +12,9 @@ const OCCURRENCE_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 export function createFormInput(value: unknown): CreateFormInput {
   assertPayloadSize(value);
   const input = object(value);
-  exactKeys(input, ['name', 'slug']);
+  exactKeys(input, ['name']);
   return {
     name: boundedTrimmedString(input.name, 200),
-    slug: formSlug(input.slug),
   };
 }
 
@@ -24,7 +22,7 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   assertPayloadSize(value);
   const input = object(value);
   exactKeys(input, [
-    'name', 'slug', 'status', 'description', 'submit_label',
+    'name', 'status', 'description', 'submit_label',
     'confirmation_message', 'revision', 'schema',
   ]);
   const status = input.status;
@@ -33,7 +31,6 @@ export function updateFormInput(value: unknown): UpdateFormInput {
   if (!REVISION_PATTERN.test(revision)) invalid();
   return {
     name: boundedTrimmedString(input.name, 200),
-    slug: formSlug(input.slug),
     status: status as UpdateFormInput['status'],
     description: boundedString(input.description, 4_000, 0),
     submit_label: boundedTrimmedString(input.submit_label, 80),
@@ -101,12 +98,6 @@ export function formsListInput(value: unknown): FormsListInput {
 export function formId(value: string): string {
   if (!POSITIVE_ID_PATTERN.test(value)) invalid();
   return value;
-}
-
-export function formSlug(value: unknown): string {
-  const slug = boundedString(value, 160, 1);
-  if (!SLUG_PATTERN.test(slug)) invalid();
-  return slug;
 }
 
 export function assertStoredFormSchema(schema: FieldSchemaDefinition): void {

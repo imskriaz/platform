@@ -22,7 +22,7 @@ export type FormsActor = {
 export type FormSummary = {
   id: string;
   name: string;
-  slug: string;
+  view_count: number;
   status: FormStatus;
   submission_count: number;
   created_at: string;
@@ -44,10 +44,10 @@ export type FormPage = {
 
 export type CreateFormInput = {
   name: string;
-  slug: string;
 };
 
-export type UpdateFormInput = CreateFormInput & {
+export type UpdateFormInput = {
+  name: string;
   status: FormStatus;
   description: string;
   submit_label: string;
@@ -172,7 +172,7 @@ export interface FormsRepositoryContract {
   getPublished(
     tenant: TenantContext,
     context: FormsRequestContext,
-    slug: string,
+    formId: string,
   ): Promise<FormDefinition>;
   create(
     tenant: TenantContext,
@@ -188,7 +188,7 @@ export interface FormsRepositoryContract {
   submit(
     tenant: TenantContext,
     context: FormsRequestContext,
-    slug: string,
+    formId: string,
     submissionKey: string,
     revision: string,
     assertActive: (client: PoolClient) => Promise<void>,

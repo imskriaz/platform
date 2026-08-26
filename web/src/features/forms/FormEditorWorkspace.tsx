@@ -25,7 +25,7 @@ import {
   Tabs,
   TabsContent,
 } from '@alumnicommons/ui';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown, FileDown, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
@@ -34,10 +34,11 @@ import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
-import { formSlug, formStatusLabel } from './model';
+import { formStatusLabel } from './model';
 import type { FormDefinition, FormStatus, UpdateFormInput } from './types';
+import { PdfExportPreview } from './PdfExportPreview';
 
-type EditorSection = 'edit' | 'settings' | 'confirmations';
+type EditorSection = 'edit' | 'settings' | 'confirmations' | 'pdf';
 
 export function FormEditorWorkspace({ formId }: { formId: string }) {
   const router = useRouter();
@@ -48,6 +49,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [draft, setDraft] = useState<FormDefinition>();
   const [section, setSection] = useState<EditorSection>('edit');
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
 
   useEffect(() => {
     if (query.data && !draft) setDraft(query.data);
@@ -80,7 +82,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     : [{ id: formId, name: draft.name }, ...(formsQuery.data?.items ?? [])];
 
   return (
-    <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
+    <>
+    <main id="admin-main" tabIndex={-1} className={`relative p-4 sm:p-5${pdfPreviewOpen ? ' print:hidden' : ''}`}>
       <AdminScreenMeta help="Build the form, review its public wording, then publish it when it is ready to accept responses." />
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
         <h1 className="sr-only">Edit form</h1>
@@ -95,8 +98,6 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
         <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2 px-0.5 text-[12px]">
           <StatusBadge status={draft.status} />
-          <span className="truncate text-[var(--text-secondary)]">/forms/{draft.slug}</span>
-          {draft.status === 'published' && <Link href={`/forms/${draft.slug}`} className="ml-auto shrink-0 py-1 text-[var(--teal-700)] hover:underline">Open form</Link>}
         </div>
         <MutationNotice error={update.error} success={update.isSuccess} dirty={dirty} />
         {publishing && !publishReady && <p className="mb-2 border-l-4 border-amber-500 bg-amber-50 px-3 py-2 text-[13px] text-amber-950" role="status">Add at least one field before publishing this form.</p>}
@@ -111,10 +112,13 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
         </TabsContent>
         <TabsContent value="settings"><FormSettings draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
         <TabsContent value="confirmations"><FormConfirmations draft={draft} onChange={(next) => { update.reset(); setDraft(next); }} /></TabsContent>
+        <TabsContent value="pdf"><FormPdfSettings draft={draft} onPreview={() => setPdfPreviewOpen(true)} /></TabsContent>
       </Tabs>
 
       <PublishDialog open={reviewOpen} pending={update.isPending} draft={draft} onOpenChange={setReviewOpen} onConfirm={save} />
     </main>
+    <PdfExportPreview open={pdfPreviewOpen} draft={draft} onClose={() => setPdfPreviewOpen(false)} />
+    </>
   );
 }
 
@@ -154,7 +158,7 @@ function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Arra
 
 function SettingsMenu({ section, onSelect }: { section: EditorSection; onSelect: (section: EditorSection) => void }) {
   const [open, setOpen] = useState(false);
-  const active = section === 'settings' || section === 'confirmations';
+  const active = section === 'settings' || section === 'confirmations' || section === 'pdf';
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -163,6 +167,7 @@ function SettingsMenu({ section, onSelect }: { section: EditorSection; onSelect:
       <PopoverContent align="start" sideOffset={5} className="w-56 rounded-[2px] p-1">
         <button type="button" className={settingsMenuItemClass(section === 'settings')} onClick={() => { onSelect('settings'); setOpen(false); }}>Form settings</button>
         <button type="button" className={settingsMenuItemClass(section === 'confirmations')} onClick={() => { onSelect('confirmations'); setOpen(false); }}>Confirmations</button>
+        <button type="button" className={settingsMenuItemClass(section === 'pdf')} onClick={() => { onSelect('pdf'); setOpen(false); }}>PDF</button>
       </PopoverContent>
     </Popover>
   );
@@ -205,12 +210,32 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
   );
 }
 
+function FormPdfSettings({ draft, onPreview }: { draft: FormDefinition; onPreview: () => void }) {
+  return (
+    <section className="max-w-2xl border border-[var(--border-strong)] bg-white p-4 sm:p-5" aria-labelledby="form-pdf-heading">
+      <h2 id="form-pdf-heading" className="text-base font-semibold">PDF design and export</h2>
+      <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--text-secondary)]">
+        The PDF uses this form’s title, description, sections, and fields in a print-ready layout.
+      </p>
+      <div className="mt-4 border border-[var(--border)] bg-[#f6f7f7] p-3">
+        <p className="text-[13px] font-semibold text-[var(--text-primary)]">{draft.name}</p>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          {draft.schema.groups.length} {draft.schema.groups.length === 1 ? 'section' : 'sections'} · {flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} fields
+        </p>
+      </div>
+      <Button type="button" size="sm" className="mt-4 rounded-[2px]" onClick={onPreview}>
+        <FileDown size={15} aria-hidden="true" /> Preview and export PDF
+      </Button>
+    </section>
+  );
+}
+
 function PublishDialog({ open, pending, draft, onOpenChange, onConfirm }: { open: boolean; pending: boolean; draft: FormDefinition; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent closeDisabled={pending}>
-        <DialogHeader><DialogTitle>Publish {draft.name}?</DialogTitle><DialogDescription>Signed-in members with the form link will be able to submit responses.</DialogDescription></DialogHeader>
-        <DialogBody><dl className="grid grid-cols-2 gap-3 text-center"><Summary label="Sections" value={draft.schema.groups.length} /><Summary label="Address" value={`/forms/${draft.slug}`} /></dl></DialogBody>
+        <DialogHeader><DialogTitle>Publish {draft.name}?</DialogTitle><DialogDescription>The form will accept responses wherever it is embedded.</DialogDescription></DialogHeader>
+        <DialogBody><dl className="grid grid-cols-2 gap-3 text-center"><Summary label="Sections" value={draft.schema.groups.length} /><Summary label="Fields" value={flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} /></dl></DialogBody>
         <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>Keep editing</Button><Button type="button" disabled={pending} onClick={onConfirm}>{pending ? 'Publishing…' : 'Publish form'}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
@@ -239,7 +264,6 @@ function updateInput(form: FormDefinition): UpdateFormInput {
   return {
     revision: form.revision,
     name: form.name.trim(),
-    slug: formSlug(form.slug),
     status: form.status,
     description: form.description.trim(),
     submit_label: form.submit_label.trim(),
@@ -264,11 +288,10 @@ const formSettingsSchema: FieldSchemaDefinition = {
     groups: [],
     fields: [
       settingsField('name', 'Name', 'text_input', 'text', 0),
-      settingsField('slug', 'Address', 'text_input', 'text', 1, 'The public form address, without spaces.'),
-      settingsField('description', 'Description', 'textarea', 'textarea', 2),
-      settingsField('submit_label', 'Submit button', 'text_input', 'text', 3, 'The action label shown to members.'),
+      settingsField('description', 'Description', 'textarea', 'textarea', 1),
+      settingsField('submit_label', 'Submit button', 'text_input', 'text', 2, 'The action label shown to members.'),
       {
-        ...settingsField('status', 'Status', 'select', 'select', 4),
+        ...settingsField('status', 'Status', 'select', 'select', 3),
         options: { type: 'entries', entries: [{ value: 'draft', label: 'Draft' }, { value: 'published', label: 'Published' }, { value: 'archived', label: 'Archived' }] },
       },
     ],
@@ -300,7 +323,7 @@ function settingsField(
       break_before: false,
     },
     input: {
-      required: key === 'name' || key === 'slug',
+      required: key === 'name',
       mask: '',
       read_only: false,
       password: false,
@@ -317,7 +340,6 @@ function settingsField(
 function formSettingsValues(draft: FormDefinition): FieldValueMap {
   return {
     name: draft.name,
-    slug: draft.slug,
     description: draft.description,
     submit_label: draft.submit_label,
     status: draft.status,
@@ -329,7 +351,6 @@ function formFromSettingsValues(draft: FormDefinition, values: FieldValueMap): F
   return {
     ...draft,
     name: text('name', draft.name),
-    slug: formSlug(text('slug', draft.slug)),
     description: text('description', draft.description),
     submit_label: text('submit_label', draft.submit_label),
     status: text('status', draft.status) as FormStatus,

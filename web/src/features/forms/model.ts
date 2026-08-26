@@ -3,15 +3,6 @@ import { decodeFieldValueKey } from '@alumnicommons/ui/form-occurrences';
 import { formatMediumDateTime } from '../../lib/dateFormat.ts';
 import type { FormAnswer, FormStatus } from './types';
 
-export function formSlug(value: string): string {
-  return value
-    .normalize('NFKD')
-    .toLocaleLowerCase()
-    .replace(/[^a-z0-9]+/gu, '-')
-    .replace(/^-+|-+$/gu, '')
-    .slice(0, 160);
-}
-
 export function formStatusLabel(status: FormStatus): string {
   return { draft: 'Draft', published: 'Published', archived: 'Archived' }[status];
 }

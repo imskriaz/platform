@@ -61,7 +61,7 @@ function services(authenticated = true): PublicRouteServices {
       getPublished: async () => ({
         id: '11',
         name: 'Registration',
-        slug: 'registration',
+        view_count: 0,
         status: 'published',
         description: '',
         submit_label: 'Submit',
@@ -142,16 +142,16 @@ test('routes public resources through generated shapes and strict queries', asyn
 test('routes authenticated published Forms and keeps idempotency outside the JSON body', async () => {
   const published = await routePublicOperation(
     'getPublishedForm',
-    new Request('http://site.localhost/forms/registration'),
+    new Request('http://site.localhost/forms/11'),
     tenant,
     services(),
-    { formSlug: 'registration' },
+    { formId: '11' },
   );
   assert.equal(published.status, 200);
 
   const submitted = await routePublicOperation(
     'submitForm',
-    new Request('http://site.localhost/forms/registration/submissions', {
+    new Request('http://site.localhost/forms/11/submissions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': '550e8400-e29b-41d4-a716-446655440000' },
       body: JSON.stringify({
@@ -161,7 +161,7 @@ test('routes authenticated published Forms and keeps idempotency outside the JSO
     }),
     tenant,
     services(),
-    { formSlug: 'registration' },
+    { formId: '11' },
   );
   assert.equal(submitted.status, 201);
   assert.equal((await submitted.json() as { submission_key: string }).submission_key, '550e8400-e29b-41d4-a716-446655440000');

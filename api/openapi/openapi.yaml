@@ -446,15 +446,15 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
-  /forms/{formSlug}:
+  /forms/{formId}:
     get:
       operationId: getPublishedForm
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - name: formSlug
+        - name: formId
           in: path
           required: true
-          schema: {$ref: '#/components/schemas/FormSlug'}
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
         '200':
           description: Published Form definition for the resolved Site.
@@ -464,15 +464,15 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
-  /forms/{formSlug}/submissions:
+  /forms/{formId}/submissions:
     post:
       operationId: submitForm
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
-        - name: formSlug
+        - name: formId
           in: path
           required: true
-          schema: {$ref: '#/components/schemas/FormSlug'}
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
         - name: Idempotency-Key
           in: header
           required: true
@@ -3596,22 +3596,17 @@ components:
           maxItems: 100
           items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
         overrides: {$ref: '#/components/schemas/NetworkProfileFieldOverrides'}
-    FormSlug:
-      type: string
-      minLength: 1
-      maxLength: 160
-      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
     FormStatus:
       type: string
       enum: [draft, published, archived]
     FormSummary:
       type: object
       additionalProperties: false
-      required: [id, name, slug, status, submission_count, created_at, updated_at, revision]
+      required: [id, name, view_count, status, submission_count, created_at, updated_at, revision]
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$', maxLength: 20}
         name: {type: string, minLength: 1, maxLength: 200}
-        slug: {$ref: '#/components/schemas/FormSlug'}
+        view_count: {type: integer, minimum: 0}
         status: {$ref: '#/components/schemas/FormStatus'}
         submission_count: {type: integer, minimum: 0}
         created_at: {type: string, format: date-time}
@@ -3652,18 +3647,16 @@ components:
     CreateForm:
       type: object
       additionalProperties: false
-      required: [name, slug]
+      required: [name]
       properties:
         name: {type: string, minLength: 1, maxLength: 200}
-        slug: {$ref: '#/components/schemas/FormSlug'}
     UpdateForm:
       type: object
       additionalProperties: false
-      required: [revision, name, slug, status, description, submit_label, confirmation_message, schema]
+      required: [revision, name, status, description, submit_label, confirmation_message, schema]
       properties:
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
         name: {type: string, minLength: 1, maxLength: 200}
-        slug: {$ref: '#/components/schemas/FormSlug'}
         status: {$ref: '#/components/schemas/FormStatus'}
         description: {type: string, maxLength: 4000}
         submit_label: {type: string, minLength: 1, maxLength: 120}

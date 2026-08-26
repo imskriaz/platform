@@ -224,7 +224,7 @@ export async function routePublicOperation(
         return jsonResponse(await services.forms.getPublished(
           tenant,
           formsActor(principal),
-          pathParameters.formSlug ?? '',
+          pathParameters.formId ?? '',
         ));
       }
       case 'submitForm': {
@@ -234,7 +234,7 @@ export async function routePublicOperation(
         const receipt = await services.forms.submit(
           tenant,
           formsActor(principal),
-          pathParameters.formSlug ?? '',
+          pathParameters.formId ?? '',
           request.headers.get('idempotency-key'),
           body,
         );

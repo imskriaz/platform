@@ -65,7 +65,7 @@ import {
   ProfileInactiveError,
 } from '../modules/profile/index.ts';
 import { InvalidFieldSubmissionError } from '@alumnicommons/field';
-import { FormNotFoundError, FormRevisionConflictError, FormSlugConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
+import { FormNotFoundError, FormRevisionConflictError, FormsForbiddenError, FormsInactiveError, InvalidFormInputError } from '../modules/forms/index.ts';
 import { BlockForbiddenError, BlockNotFoundError, BlockRevisionConflictError, InvalidBlockInputError } from '../core/blocks/index.ts';
 import {
   InvalidNotificationError,
@@ -409,7 +409,7 @@ export async function routeAdminOperation(
         return jsonResponse(await runtime.forms.create(
           tenant,
           formsActor(principal),
-          await readBody(request, ['name', 'slug']),
+          await readBody(request, ['name']),
         ), 201);
       case 'getAdminForm':
         assertNoQuery(request);
@@ -420,7 +420,7 @@ export async function routeAdminOperation(
           tenant,
           formsActor(principal),
           pathParameters.formId ?? '',
-          await readBody(request, ['revision', 'name', 'slug', 'status', 'description', 'submit_label', 'confirmation_message', 'schema'], 1_000_000),
+          await readBody(request, ['revision', 'name', 'status', 'description', 'submit_label', 'confirmation_message', 'schema'], 1_000_000),
         ));
       case 'listAdminFormSubmissions':
         return jsonResponse(await runtime.forms.listSubmissions(
@@ -779,7 +779,7 @@ export async function routeAdminOperation(
     if (error instanceof FormsForbiddenError) return apiError(403, 'capability_required', 'You do not have access to this feature.');
     if (error instanceof InvalidFormInputError) return apiError(400, 'invalid_request', 'Check the form settings and try again.');
     if (error instanceof InvalidFieldSubmissionError) return apiError(400, 'unsupported_form_fields', 'Review the form fields before publishing.');
-    if (error instanceof FormRevisionConflictError || error instanceof FormSlugConflictError) return apiError(409, 'form_conflict', 'This form changed or its address is already in use.');
+    if (error instanceof FormRevisionConflictError) return apiError(409, 'form_conflict', 'This form changed. Refresh and try again.');
     if (error instanceof NotificationRevisionConflictError) return apiError(409, 'revision_conflict', 'The channel settings changed. Refresh and try again.');
     if (error instanceof InvalidNotificationError) return apiError(400, 'invalid_channel_configuration', 'Check the channel settings and try again.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');

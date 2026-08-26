@@ -13,21 +13,17 @@ import {
 const revision = 'A'.repeat(43);
 const occurrence = '550e8400-e29b-41d4-a716-446655440000';
 
-test('creates a Form from only its bounded name and slug', () => {
-  assert.deepEqual(createFormInput({ name: 'Event registration', slug: 'event-registration' }), {
+test('creates a Form from only its bounded name', () => {
+  assert.deepEqual(createFormInput({ name: 'Event registration' }), {
     name: 'Event registration',
-    slug: 'event-registration',
   });
-  assert.throws(
-    () => createFormInput({ name: ' Event registration', slug: 'Event' }),
-    InvalidFormInputError,
-  );
+  assert.throws(() => createFormInput({ name: ' Event registration' }), InvalidFormInputError);
+  assert.throws(() => createFormInput({ name: 'Event registration', form_type: 'pdf' }), InvalidFormInputError);
 });
 
 test('validates the complete revisioned Form replacement contract', () => {
   const input = updateFormInput({
     name: 'Event registration',
-    slug: 'event-registration',
     status: 'published',
     description: 'Register for the annual event.',
     submit_label: 'Register',

@@ -10,26 +10,26 @@ import {
 import { Button, ErrorState, SchemaForm } from "@alumnicommons/ui";
 import { CheckCircle2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { LoginRedirect } from "@/components/LoginRedirect";
-import { SitePageChrome } from "@/components/SiteChrome";
 import { SiteLink as Link } from "@/components/SitePathProvider";
-import { WebsiteNotFound } from "@/components/WebsiteNotFound";
-import { useSiteTheme } from "@/themes/useSiteTheme";
 import { FormApiError } from "./api";
 import { usePublicForm, useSubmitForm } from "./hooks";
 import { formAnswers } from "./model";
 import type { SubmitFormResult } from "./types";
 
-export function PublicFormPage({ formSlug }: { formSlug: string }) {
-  const query = usePublicForm(formSlug);
+export function EmbeddedForm({ formId }: { formId: string }) {
+  const query = usePublicForm(formId);
   const [values, setValues] = useState<FieldValueMap>({});
   const [loadedRevision, setLoadedRevision] = useState("");
   const [result, setResult] = useState<SubmitFormResult>();
-  const submit = useSubmitForm(formSlug, { onSuccess: setResult });
-  const theme = useSiteTheme();
+  const submit = useSubmitForm(formId, { onSuccess: setResult });
+  const [returnTo, setReturnTo] = useState('/');
   const idempotency = useRef<{ fingerprint: string; key: string } | undefined>(
     undefined,
   );
+
+  useEffect(() => {
+    setReturnTo(`${window.location.pathname}${window.location.search}${window.location.hash}`);
+  }, []);
 
   useEffect(() => {
     if (!query.data || loadedRevision) return;
@@ -40,13 +40,18 @@ export function PublicFormPage({ formSlug }: { formSlug: string }) {
   }, [loadedRevision, query.data]);
 
   if (query.error instanceof FormApiError && query.error.status === 401) {
-    return <LoginRedirect next={`/forms/${formSlug}`} />;
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center">
+        <p className="text-sm text-slate-700">Sign in to complete this form.</p>
+        <Link href={`/login?next=${encodeURIComponent(returnTo)}`} className="mt-3 inline-flex min-h-11 items-center font-semibold text-teal-700 underline underline-offset-2">Sign in</Link>
+      </div>
+    );
   }
   if (
     query.error instanceof FormApiError &&
     [403, 404].includes(query.error.status)
   ) {
-    return <WebsiteNotFound />;
+    return <p className="rounded-xl border border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-600">This form is not available.</p>;
   }
 
   const content = query.isLoading ? (
@@ -75,7 +80,7 @@ export function PublicFormPage({ formSlug }: { formSlug: string }) {
       {submit.error && (
         <SubmissionError
           error={submit.error}
-          formSlug={formSlug}
+          returnTo={returnTo}
           onRetry={() => {
             const stale =
               submit.error instanceof FormApiError &&
@@ -118,16 +123,7 @@ export function PublicFormPage({ formSlug }: { formSlug: string }) {
     </>
   );
 
-  return (
-    <SitePageChrome>
-      <theme.Page
-        title={query.data?.name ?? "Form"}
-        description={query.data?.description || undefined}
-      >
-        {content}
-      </theme.Page>
-    </SitePageChrome>
-  );
+  return <section aria-label={query.data?.name ?? "Form"}>{query.data?.description && <p className="mb-4 text-sm leading-6 text-slate-600">{query.data.description}</p>}{content}</section>;
 }
 
 function SubmissionSuccess({
@@ -165,11 +161,11 @@ function SubmissionSuccess({
 
 function SubmissionError({
   error,
-  formSlug,
+  returnTo,
   onRetry,
 }: {
   error: Error;
-  formSlug: string;
+  returnTo: string;
   onRetry: () => void;
 }) {
   const message =
@@ -187,7 +183,7 @@ function SubmissionError({
       <p>{message}</p>
       {expired ? (
         <Link
-          href={`/login?next=${encodeURIComponent(`/forms/${formSlug}`)}`}
+          href={`/login?next=${encodeURIComponent(returnTo)}`}
           className="mt-2 inline-flex min-h-11 items-center font-semibold underline underline-offset-2"
         >
           Sign in again

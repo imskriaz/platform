@@ -20,7 +20,6 @@ import type {
 import {
   createFormInput,
   formId,
-  formSlug,
   formsListInput,
   formsPageInput,
   submissionKey,
@@ -111,15 +110,15 @@ export class FormsService {
   async getPublished(
     tenant: TenantContext,
     actor: FormsActor,
-    rawSlug: string,
+    rawFormId: string,
   ): Promise<FormDefinition> {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
     const [form, audience] = await Promise.all([
       this.#repository.getPublished(
-      tenant,
-      publicRequestContext(tenant, actor),
-      formSlug(rawSlug),
+        tenant,
+        publicRequestContext(tenant, actor),
+        formId(rawFormId),
       ),
       this.#audience.resolve(tenant, actor),
     ]);
@@ -130,22 +129,22 @@ export class FormsService {
   async submit(
     tenant: TenantContext,
     actor: FormsActor,
-    rawSlug: string,
+    rawFormId: string,
     rawSubmissionKey: unknown,
     rawInput: unknown,
   ): Promise<FormSubmissionReceipt> {
     await this.#activation.assertActive(tenant);
     requireMember(actor);
-    const slug = formSlug(rawSlug);
+    const id = formId(rawFormId);
     const input = await this.#hooks.applyFilters(
       'forms.submission.beforeValidate',
       submitFormInput(rawInput),
-      { tenant, actor, slug },
+      { tenant, actor, formId: id },
     );
     const receipt = await this.#repository.submit(
       tenant,
       publicRequestContext(tenant, actor),
-      slug,
+      id,
       submissionKey(rawSubmissionKey),
       input.revision,
       (client) => this.#activation.assertActive(tenant, client),

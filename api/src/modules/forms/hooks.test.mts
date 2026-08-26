@@ -20,7 +20,7 @@ test('executes module filters in priority order and freezes after boot', async (
   const result = await hooks.applyFilters(
     'forms.submission.beforeValidate',
     { revision: 'A'.repeat(43), answers: [{ field_key: 'email', occurrence_path: [], value: 'member@example.test' }] },
-    { tenant: {} as never, actor: {} as never, slug: 'example' },
+    { tenant: {} as never, actor: {} as never, formId: '7' },
   );
   assert.deepEqual(calls, ['early', 'late']);
   assert.equal(result.answers.length, 2);

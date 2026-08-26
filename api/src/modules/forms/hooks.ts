@@ -13,7 +13,7 @@ export type FormsSubmissionCreatedEvent = {
 export type FormsHookContext = {
   tenant: TenantContext;
   actor: FormsActor;
-  slug: string;
+  formId: string;
 };
 
 export type FormsFilterDefinitions = {

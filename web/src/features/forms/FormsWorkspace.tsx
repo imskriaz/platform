@@ -1,8 +1,6 @@
 'use client';
 
-import type { FieldDefinition, FieldSchemaDefinition } from '@alumnicommons/field';
 import {
-  AdminSchemaForm,
   Button,
   Dialog,
   DialogBody,
@@ -12,30 +10,33 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorState,
+  Input,
 } from '@alumnicommons/ui';
 import { FileText, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
+import { buildCSV } from '../../lib/csv.ts';
 import { formatMediumDate } from '../../lib/dateFormat.ts';
 import {
   AdminListEmpty,
   AdminListFilters,
-  AdminListMeta,
   AdminListBottomControls,
   AdminListPagination,
   AdminListPrimaryAction,
+  AdminListPrimaryLine,
   AdminListRowActions,
   AdminListSearch,
   AdminListStatus,
   AdminListTable,
   AdminListToolbar,
+  AdminListViewProvider,
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
 import { FormApiError } from './api';
 import { useAdminForms, useCreateForm } from './hooks';
-import { formSlug, formStatusLabel } from './model';
+import { formStatusLabel } from './model';
 import type { FormStatus, FormSummary } from './types';
 
 const pageSize = 20;
@@ -48,6 +49,8 @@ export function FormsWorkspace() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const query = useAdminForms({
     limit: pageSize,
@@ -62,7 +65,7 @@ export function FormsWorkspace() {
       description="Create forms and review submissions for this Site."
       help="Draft forms remain private. Publish a form when it is ready to accept responses."
       action={<Button type="button" size="sm" variant="outline" className="rounded-none" onClick={() => setCreateOpen(true)}><Plus size={15} aria-hidden="true" /> Create form</Button>}
-      searchControls={<AdminListSearch label="Forms" value={searchInput} onChange={setSearchInput} onSearch={() => { setOffset(0); setSearch(searchInput.trim()); }} />}
+      searchControls={<AdminListSearch label="Forms" value={searchInput} onChange={setSearchInput} onSearch={() => { setOffset(0); setSelectedIds([]); setBulkAction(''); setSearch(searchInput.trim()); }} />}
       filterControls={
         <AdminListFilters label="Filter forms by status">
           {(['all', 'draft', 'published', 'archived'] as const).map((item) => (
@@ -71,14 +74,14 @@ export function FormsWorkspace() {
               type="button"
               aria-current={status === item ? 'page' : undefined}
               className={status === item ? 'font-semibold text-[var(--teal-700)]' : 'text-[var(--text-secondary)] hover:text-[var(--teal-700)]'}
-              onClick={() => { setOffset(0); setStatus(item); }}
+              onClick={() => { setOffset(0); setSelectedIds([]); setBulkAction(''); setStatus(item); }}
             >
               {item === 'all' ? 'All' : formStatusLabel(item)}
             </button>
           ))}
         </AdminListFilters>
       }
-      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} />}
+      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds), query.isLoading)} />}
     >
       {query.isLoading ? (
         <p className="border border-[var(--border-strong)] bg-white py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">Loading forms…</p>
@@ -92,10 +95,12 @@ export function FormsWorkspace() {
         />
       ) : (
         <>
-          <FormsTable items={query.data?.items ?? []} />
+          <AdminListViewProvider>
+            <FormsTable items={query.data?.items ?? []} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} />
+          </AdminListViewProvider>
           {query.data && (
-            <AdminListBottomControls>
-              <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={setOffset} />
+            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds), query.isLoading)}>
+              <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelectedIds([]); setBulkAction(''); }} />
             </AdminListBottomControls>
           )}
         </>
@@ -109,11 +114,11 @@ export function FormsWorkspace() {
   );
 }
 
-function FormsTable({ items }: { items: FormSummary[] }) {
+function FormsTable({ items, selectedIds, onSelectedIdsChange }: { items: FormSummary[]; selectedIds: string[]; onSelectedIdsChange: (ids: string[]) => void }) {
   const columns: AdminListColumn<FormSummary>[] = [
     {
-      key: 'form',
-      header: 'Form',
+      key: 'form_title',
+      header: 'Form Title',
       primary: true,
       headerClassName: 'w-[46%] px-4 py-2',
       className: 'px-4 py-3',
@@ -121,43 +126,52 @@ function FormsTable({ items }: { items: FormSummary[] }) {
         <div className="flex gap-2">
           <FileText className="mt-0.5 shrink-0 text-[var(--text-secondary)]" size={16} aria-hidden="true" />
           <div className="min-w-0">
-            <AdminListPrimaryAction>
-              <Link href={`/admin/forms/${form.id}`}>{form.name}</Link>
-            </AdminListPrimaryAction>
-            <AdminListMeta className="mt-0.5 truncate">/forms/{form.slug}</AdminListMeta>
+            <AdminListPrimaryLine>
+              <AdminListPrimaryAction>
+                <Link href={`/admin/forms/${form.id}`}>{form.name}</Link>
+              </AdminListPrimaryAction>
+            </AdminListPrimaryLine>
             <AdminListRowActions>
               <Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)]">Edit</Link>
               <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)]">View responses</Link>
-              {form.status === 'published' && <Link href={`/forms/${form.slug}`} className="text-[var(--teal-700)]">View form</Link>}
             </AdminListRowActions>
           </div>
         </div>
       ),
     },
     {
-      key: 'status',
-      kind: 'status',
-      header: 'Status',
-      headerClassName: 'w-[16%] px-3 py-2',
-      className: 'px-3 py-3',
-      render: (form) => <StatusBadge status={form.status} />,
+      key: 'created_at',
+      kind: 'text',
+      header: 'Create Date',
+      headerClassName: 'w-[18%] px-3 py-2',
+      className: 'px-3 py-3 text-xs text-[var(--text-secondary)]',
+      render: (form) => formatMediumDate(form.created_at),
     },
     {
-      key: 'responses',
+      key: 'view_count',
       kind: 'number',
       align: 'center',
-      header: 'Responses',
-      headerClassName: 'w-[18%] px-3 py-2',
+      header: 'Views',
+      headerClassName: 'w-[12%] px-3 py-2',
+      className: 'px-3 py-3 text-[var(--text-secondary)]',
+      render: (form) => form.view_count,
+    },
+    {
+      key: 'entries',
+      kind: 'number',
+      align: 'center',
+      header: 'Entries',
+      headerClassName: 'w-[12%] px-3 py-2',
       className: 'px-3 py-3 text-[var(--text-secondary)]',
       render: (form) => form.submission_count,
     },
     {
-      key: 'updated',
-      kind: 'text',
-      header: 'Updated',
-      headerClassName: 'w-[20%] px-3 py-2',
-      className: 'px-3 py-3 text-xs text-[var(--text-secondary)]',
-      render: (form) => formatMediumDate(form.updated_at),
+      key: 'status',
+      kind: 'status',
+      header: 'Status',
+      headerClassName: 'w-[14%] px-3 py-2',
+      className: 'px-3 py-3',
+      render: (form) => <StatusBadge status={form.status} />,
     },
   ];
 
@@ -168,53 +182,66 @@ function FormsTable({ items }: { items: FormSummary[] }) {
       items={items}
       getRowKey={(form) => form.id}
       columns={columns}
-      className="min-w-[720px]"
+      selection={{ selectedKeys: selectedIds, onSelectionChange: (keys) => onSelectedIdsChange(keys.map(String)), getLabel: (form) => form.name }}
+      className="min-w-[820px]"
       rowClassName="align-top"
     />
   );
 }
 
+function formsBulkControls(id: string, selectedIds: string[], action: string, onActionChange: (value: string) => void, onApply: () => void, pending: boolean) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <label className="sr-only" htmlFor={id}>Bulk actions</label>
+      <select id={id} className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9" value={action} disabled={pending} onChange={(event) => onActionChange(event.target.value)}>
+        <option value="">Bulk actions</option>
+        <option value="export">Export selected</option>
+      </select>
+      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={action !== 'export' || selectedIds.length === 0 || pending} onClick={onApply}>Apply</Button>
+    </div>
+  );
+}
+
+function exportForms(items: FormSummary[], ids: string[]) {
+  const selected = items.filter((item) => ids.includes(item.id));
+  if (selected.length === 0) return;
+  const csv = buildCSV(
+    ['Form Title', 'Create Date', 'Views', 'Entries', 'Status'],
+    selected.map((item) => [item.name, item.created_at, item.view_count, item.submission_count, item.status]),
+  );
+  const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'forms.csv';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (formId: string) => void }) {
   const [name, setName] = useState('');
-  const [slug, setSlug] = useState('');
-  const [slugEdited, setSlugEdited] = useState(false);
   const create = useCreateForm({ onSuccess: (form) => { onOpenChange(false); onCreated(form.id); } });
   const close = () => {
     if (create.isPending) return;
     onOpenChange(false);
     create.reset();
     setName('');
-    setSlug('');
-    setSlugEdited(false);
   };
   return (
     <Dialog open={open} onOpenChange={(next) => next ? onOpenChange(true) : close()}>
       <DialogContent closeDisabled={create.isPending}>
-        <DialogHeader><DialogTitle>Create form</DialogTitle><DialogDescription>Name the form now. Questions and publishing settings come next.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Create form</DialogTitle><DialogDescription>Name the form now. Fields and settings come next.</DialogDescription></DialogHeader>
         <DialogBody>
           {create.error && <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{createError(create.error)}</p>}
-          <AdminSchemaForm
-            schema={createFormSchema}
-            values={{ name, slug }}
-            actions={<DialogFooter><Button type="button" variant="outline" disabled={create.isPending} onClick={close}>Cancel</Button><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create form'}</Button></DialogFooter>}
-            onValuesChange={(values, changedFieldKey) => {
-              const nextName = typeof values.name === 'string' ? values.name : '';
-              const nextSlug = typeof values.slug === 'string' ? values.slug : '';
-              setName(nextName);
-              if (changedFieldKey === 'slug') {
-                setSlugEdited(true);
-                setSlug(formSlug(nextSlug));
-              } else if (!slugEdited) {
-                setSlug(formSlug(nextName));
-              }
-            }}
-            onSubmit={(values) => {
-              const normalizedName = typeof values.name === 'string' ? values.name.trim() : '';
-              const normalizedSlug = formSlug(typeof values.slug === 'string' ? values.slug : normalizedName);
-              if (!normalizedName || !normalizedSlug) return;
-              create.mutate({ name: normalizedName, slug: normalizedSlug });
-            }}
-          />
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            const normalizedName = name.trim();
+            if (!normalizedName) return;
+            create.mutate({ name: normalizedName });
+          }}>
+            <label htmlFor="create-form-name" className="block text-[13px] font-semibold text-[var(--text-primary)]">Name <span aria-hidden="true">*</span></label>
+            <Input id="create-form-name" autoFocus required maxLength={200} value={name} className="mt-1 h-11 rounded-[2px] sm:h-10" onChange={(event) => setName(event.target.value)} />
+            <DialogFooter><Button type="button" variant="outline" disabled={create.isPending} onClick={close}>Cancel</Button><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create form'}</Button></DialogFooter>
+          </form>
         </DialogBody>
       </DialogContent>
     </Dialog>
@@ -233,63 +260,6 @@ function emptyTitle(status: StatusFilter, search: string): string {
 }
 
 function createError(error: Error): string {
-  if (error instanceof FormApiError && error.status === 409) return 'That form address is already in use. Choose another address.';
   if (error instanceof FormApiError && error.status === 403) return 'Your access changed before the form could be created.';
   return 'The form could not be created. Check the details and try again.';
-}
-
-const createFormSchema: FieldSchemaDefinition = {
-  context_key: 'admin.forms.create',
-  schema_key: 'create-form',
-  revision: '1',
-  groups: [{
-    key: 'details',
-    label: 'Form details',
-    description: '',
-    sort_order: 0,
-    groups: [],
-    fields: [
-      createFormField('name', 'Name', 'text_input', 'text', 0),
-      createFormField('slug', 'Address', 'text_input', 'text', 1, 'Use a short address for the public form link.'),
-    ],
-  }],
-};
-
-function createFormField(
-  key: string,
-  label: string,
-  renderType: FieldDefinition['general']['render_type'],
-  fieldType: FieldDefinition['field_type'],
-  sortOrder: number,
-  description = '',
-): FieldDefinition {
-  return {
-    key,
-    field_type: fieldType,
-    value_kind: 'text',
-    sort_order: sortOrder,
-    general: {
-      label,
-      render_type: renderType,
-      description,
-      placeholder: '',
-      description_placement: 'after',
-      size: 'medium',
-      label_visibility: 'visible',
-      width: 12,
-      break_before: false,
-    },
-    input: {
-      required: true,
-      mask: '',
-      read_only: false,
-      password: false,
-      edit_lock: 'none',
-      redact: false,
-      moderation: false,
-      remove_field: false,
-    },
-    conditions: [],
-    visibility: [],
-  };
 }

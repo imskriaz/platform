@@ -32,7 +32,7 @@ export const formQueryKeys = {
   adminDetail: (formId: string) => ['forms', 'admin', 'detail', formId] as const,
   submissions: (formId: string, limit: number, offset: number) =>
     ['forms', 'admin', formId, 'submissions', limit, offset] as const,
-  publicDetail: (formSlug: string) => ['forms', 'public', formSlug] as const,
+  publicDetail: (formId: string) => ['forms', 'public', formId] as const,
 };
 
 export function useAdminForms(query: FormListQuery) {
@@ -75,7 +75,6 @@ export function useUpdateForm(
     onSuccess: (data, variables, context, mutation) => {
       queryClient.setQueryData(formQueryKeys.adminDetail(data.id), data);
       queryClient.invalidateQueries({ queryKey: formQueryKeys.adminLists });
-      queryClient.invalidateQueries({ queryKey: formQueryKeys.publicDetail(data.slug) });
       options.onSuccess?.(data, variables, context, mutation);
     },
   });
@@ -89,20 +88,20 @@ export function useFormSubmissions(formId: string, page: { limit: number; offset
   });
 }
 
-export function usePublicForm(formSlug: string) {
+export function usePublicForm(formId: string) {
   return useQuery({
-    queryKey: formQueryKeys.publicDetail(formSlug),
-    queryFn: ({ signal }) => getPublicForm(formSlug, signal),
-    enabled: formSlug !== '',
+    queryKey: formQueryKeys.publicDetail(formId),
+    queryFn: ({ signal }) => getPublicForm(formId, signal),
+    enabled: formId !== '',
   });
 }
 
 export function useSubmitForm(
-  formSlug: string,
+  formId: string,
   options: Pick<UseMutationOptions<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string }>, 'onSuccess'> = {},
 ) {
   return useMutation<SubmitFormResult, Error, { input: SubmitFormInput; idempotencyKey: string }>({
-    mutationFn: ({ input, idempotencyKey }) => submitForm(formSlug, input, idempotencyKey),
+    mutationFn: ({ input, idempotencyKey }) => submitForm(formId, input, idempotencyKey),
     ...options,
   });
 }

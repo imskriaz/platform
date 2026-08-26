@@ -6,13 +6,11 @@ import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import {
   FormNotFoundError,
   FormRevisionConflictError,
-  FormSlugConflictError,
   InvalidFormInputError,
   InvalidStoredFormError,
 } from './errors.ts';
 import {
   databaseCount,
-  databaseErrorCode,
   databaseTimestamp,
   defaultFormMeta,
   definition,
@@ -20,9 +18,9 @@ import {
   formSelect,
   formSummary,
   lockedFormById,
-  lockedPublishedFormBySlug,
+  lockedPublishedFormById,
   matchesReplacement,
-  publishedFormBySlug,
+  publishedFormById,
   replaceFormMeta,
   type FormRow,
 } from './form-records.ts';
@@ -78,13 +76,13 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         FROM form
         WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
           AND ($3::TEXT IS NULL OR status = $3::TEXT)
-          AND ($4::TEXT IS NULL OR name ILIKE $4::TEXT ESCAPE '\' OR slug ILIKE $4::TEXT ESCAPE '\')
+          AND ($4::TEXT IS NULL OR name ILIKE $4::TEXT ESCAPE '\')
       `, [tenant.network_id, tenant.site_id, status, search]);
       const rows = await client.query<FormRow>(`
         ${formSelect()}
         WHERE form.network_id = $1::BIGINT AND form.site_id = $2::BIGINT
           AND ($3::TEXT IS NULL OR form.status = $3::TEXT)
-          AND ($4::TEXT IS NULL OR form.name ILIKE $4::TEXT ESCAPE '\' OR form.slug ILIKE $4::TEXT ESCAPE '\')
+          AND ($4::TEXT IS NULL OR form.name ILIKE $4::TEXT ESCAPE '\')
         ORDER BY form.id DESC
         LIMIT $5::INTEGER OFFSET $6::INTEGER
       `, [tenant.network_id, tenant.site_id, status, search, input.limit, input.offset]);
@@ -110,10 +108,10 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
   getPublished(
     tenant: TenantContext,
     context: FormsRequestContext,
-    slug: string,
+    formId: string,
   ): Promise<FormDefinition> {
     return this.#runTransaction(context.transactionContext, async (client) => {
-      const row = await publishedFormBySlug(client, tenant, slug);
+      const row = await publishedFormById(client, tenant, formId);
       if (!row) throw new FormNotFoundError();
       return this.#definition(client, row);
     });
@@ -132,31 +130,25 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         [],
       );
       assertStoredFormSchema(stored.schema);
-      try {
-        const result = await client.query<{ id: string }>(`
-          INSERT INTO form (
-            network_id, site_id, field_group_id, created_by_user_id,
-            name, slug, status
-          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BIGINT, $5, $6, 'draft')
-          RETURNING id::TEXT
-        `, [
-          tenant.network_id,
-          tenant.site_id,
-          stored.rootGroupId,
-          creatorId(context),
-          input.name,
-          input.slug,
-        ]);
-        const formId = result.rows[0]?.id;
-        if (!formId) throw new Error('PostgreSQL did not return the created Form.');
-        await replaceFormMeta(client, tenant, formId, defaultFormMeta());
-        const row = await formById(client, tenant, formId);
-        if (!row) throw new Error('PostgreSQL did not return the created Form.');
-        return definition(row, stored.schema);
-      } catch (error) {
-        if (databaseErrorCode(error) === '23505') throw new FormSlugConflictError();
-        throw error;
-      }
+      const result = await client.query<{ id: string }>(`
+        INSERT INTO form (
+          network_id, site_id, field_group_id, created_by_user_id,
+          name, status
+        ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BIGINT, $5, 'draft')
+        RETURNING id::TEXT
+      `, [
+        tenant.network_id,
+        tenant.site_id,
+        stored.rootGroupId,
+        creatorId(context),
+        input.name,
+      ]);
+      const formId = result.rows[0]?.id;
+      if (!formId) throw new Error('PostgreSQL did not return the created Form.');
+      await replaceFormMeta(client, tenant, formId, defaultFormMeta());
+      const row = await formById(client, tenant, formId);
+      if (!row) throw new Error('PostgreSQL did not return the created Form.');
+      return definition(row, stored.schema);
     });
   }
 
@@ -178,29 +170,24 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
       if (input.schema.schema_key !== current.schema.schema_key) throw new InvalidFormInputError();
       const schema = await this.#schemas.replace(client, row.field_group_id, input.schema.groups);
       assertStoredFormSchema(schema);
-      try {
-        const result = await client.query<{ id: string }>(`
-          UPDATE form
-          SET name = $4, slug = $5, status = $6
-          WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
-          RETURNING id::TEXT
-        `, [formId, tenant.network_id, tenant.site_id, input.name, input.slug, input.status]);
-        if (!result.rows[0]) throw new FormRevisionConflictError();
-        await replaceFormMeta(client, tenant, formId, input);
-        const updated = await formById(client, tenant, formId);
-        if (!updated) throw new FormRevisionConflictError();
-        return definition(updated, schema);
-      } catch (error) {
-        if (databaseErrorCode(error) === '23505') throw new FormSlugConflictError();
-        throw error;
-      }
+      const result = await client.query<{ id: string }>(`
+        UPDATE form
+        SET name = $4, status = $5
+        WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
+        RETURNING id::TEXT
+      `, [formId, tenant.network_id, tenant.site_id, input.name, input.status]);
+      if (!result.rows[0]) throw new FormRevisionConflictError();
+      await replaceFormMeta(client, tenant, formId, input);
+      const updated = await formById(client, tenant, formId);
+      if (!updated) throw new FormRevisionConflictError();
+      return definition(updated, schema);
     });
   }
 
   submit(
     tenant: TenantContext,
     context: FormsRequestContext,
-    slug: string,
+    formId: string,
     submissionKey: string,
     expectedRevision: string,
     assertActive: (client: PoolClient) => Promise<void>,
@@ -210,7 +197,7 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
     ) => Promise<readonly NormalizedFormAnswer[]>,
   ): Promise<FormSubmissionReceipt> {
     return this.#runTransaction(context.transactionContext, async (client) => {
-      const row = await lockedPublishedFormBySlug(client, tenant, slug);
+      const row = await lockedPublishedFormById(client, tenant, formId);
       if (!row) throw new FormNotFoundError();
       await assertActive(client);
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [

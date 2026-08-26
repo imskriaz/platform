@@ -409,7 +409,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/forms/{formSlug}": {
+    "/forms/{formId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -425,7 +425,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/forms/{formSlug}/submissions": {
+    "/forms/{formId}/submissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -2550,13 +2550,12 @@ export interface components {
             groups: components["schemas"]["ProfileFieldGroupDefinition"][];
             overrides: components["schemas"]["NetworkProfileFieldOverrides"];
         };
-        FormSlug: string;
         /** @enum {string} */
         FormStatus: "draft" | "published" | "archived";
         FormSummary: {
             id: string;
             name: string;
-            slug: components["schemas"]["FormSlug"];
+            view_count: number;
             status: components["schemas"]["FormStatus"];
             submission_count: number;
             /** Format: date-time */
@@ -2584,12 +2583,10 @@ export interface components {
         };
         CreateForm: {
             name: string;
-            slug: components["schemas"]["FormSlug"];
         };
         UpdateForm: {
             revision: string;
             name: string;
-            slug: components["schemas"]["FormSlug"];
             status: components["schemas"]["FormStatus"];
             description: string;
             submit_label: string;
@@ -4608,7 +4605,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                formSlug: components["schemas"]["FormSlug"];
+                formId: string;
             };
             cookie?: never;
         };
@@ -4635,7 +4632,7 @@ export interface operations {
                 "Idempotency-Key": string;
             };
             path: {
-                formSlug: components["schemas"]["FormSlug"];
+                formId: string;
             };
             cookie?: never;
         };
