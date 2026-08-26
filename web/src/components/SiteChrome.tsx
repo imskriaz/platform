@@ -152,7 +152,7 @@ export function SitePageChrome({
           <ThemeRegion
             context={context}
             registry={siteExtensionRegistry}
-            region="wp_body_open"
+            region="platform_body_open"
           />
         )}
         {site && (
@@ -238,7 +238,7 @@ export function SitePageChrome({
           <ThemeRegion
             context={context}
             registry={siteExtensionRegistry}
-            region="wp_footer"
+            region="platform_footer"
           />
         )}
       </SiteFormThemeProvider>

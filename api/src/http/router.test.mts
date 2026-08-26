@@ -44,7 +44,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
     url: tenant.url,
     scope: 'site',
     status: 'public',
-    theme_key: 'community',
+    theme_key: 'twentytwentyfive',
   });
 });
 

@@ -117,7 +117,7 @@ test('bounds asynchronous callback execution', async () => {
   );
 });
 
-test('supports WordPress-shaped names and accepted argument limits', async () => {
+test('supports familiar hook names and accepted argument limits', async () => {
   const hooks = new Hooks<TestActions, TestFilters>();
   const seen: string[] = [];
   const filter = (value: string) => `${value}!`;

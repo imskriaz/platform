@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compilePostTypes } from './registry.ts';
 
-test('register_post_type follows WordPress-style arguments and derives menu controls', () => {
+test('register_post_type follows familiar arguments and derives menu controls', () => {
   const [event] = compilePostTypes(
     ({ register_post_type }) => register_post_type('post', {
       labels: { name: 'Posts', singular_name: 'Post' },

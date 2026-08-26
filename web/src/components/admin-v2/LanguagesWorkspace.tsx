@@ -28,7 +28,7 @@ export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
   const columns: Array<AdminListColumn<AdminLanguage>> = [
     { key: 'language', header: 'Language', primary: true, render: (language) => <><AdminListPrimaryAction><span>{language.flag_emoji} {language.name}</span></AdminListPrimaryAction><AdminListRowActions><LifecycleActions resource={language} scopeType={scopeType} onChange={(desiredState) => requestChange(language, desiredState)} /></AdminListRowActions></> },
     { key: 'locale', header: 'Locale', render: (language) => <code>{language.locale}</code> },
-    { key: 'state', header: 'Status', render: (language) => __(language.effective_state === 'enabled' ? 'Active' : 'Inactive') },
+    { key: 'state', header: 'Status', render: (language) => __(languageStatus(language, scopeType)) },
   ];
   const apply = async () => {
     if (!pending) return;
@@ -46,6 +46,12 @@ export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
     {generalOpen && <LanguageGeneralDialog open onClose={() => setGeneralOpen(false)} />}
     <LanguageMarketplaceDialog open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} onInstalled={(name) => { setMarketplaceOpen(false); setNotice(`${name} installed.`); void languages.refetch(); }} />
   </AdminWorkspace>;
+}
+
+function languageStatus(language: AdminLanguage, scope: Scope): 'Active' | 'Enabled' | 'Inactive' {
+  if (scope !== 'platform' && language.effective_state === 'enabled') return 'Active';
+  if (scope === 'platform' && language.exact_state === 'enabled') return 'Enabled';
+  return 'Inactive';
 }
 
 function LanguageMarketplaceDialog({ open, onClose, onInstalled }: { open: boolean; onClose: () => void; onInstalled: (name: string) => void }) {

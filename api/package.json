@@ -34,6 +34,7 @@
     "@platform/marketplace-client": "workspace:*",
     "@platform/notification-contracts": "workspace:*",
     "@platform/theme-community": "workspace:*",
+    "@platform/theme-twentytwentyfive": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {

@@ -1,0 +1,11 @@
+/*
+Theme Name: Twenty Twenty-Five
+Author: Platform
+Description: A minimal, adaptable fallback Theme.
+Version: 1.0.0
+Requires Platform API: 1
+License: GPL-2.0-or-later
+Text Domain: platform
+*/
+
+:root { color-scheme: light; font-family: system-ui, sans-serif; }

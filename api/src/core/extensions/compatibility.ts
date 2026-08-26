@@ -6,11 +6,11 @@ import type {
 } from './hooks.ts';
 
 /**
- * The public WordPress-shaped API for a typed hook scope.
+ * The public compatibility API for a typed hook scope.
  * The scope is supplied once during Plugin registration; calls stay typed and
  * dispatch through the same frozen Core registry as the camelCase API.
  */
-export type WordPressHookApi<
+export type CompatibilityHookApi<
   Actions extends { [Name in keyof Actions]: readonly unknown[] },
   Filters extends { [Name in keyof Filters]: FilterDefinition },
 > = Readonly<{
@@ -32,10 +32,10 @@ export type WordPressHookApi<
   remove_all_filters<Name extends keyof Filters & string>(name?: Name): void;
 }>;
 
-export function createWordPressHookApi<
+export function createCompatibilityHookApi<
   Actions extends { [Name in keyof Actions]: readonly unknown[] },
   Filters extends { [Name in keyof Filters]: FilterDefinition },
->(hooks: HookScope<Actions, Filters>): WordPressHookApi<Actions, Filters> {
+>(hooks: HookScope<Actions, Filters>): CompatibilityHookApi<Actions, Filters> {
   return Object.freeze({
     add_action: hooks.add_action.bind(hooks),
     remove_action: hooks.remove_action.bind(hooks),

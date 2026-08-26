@@ -18,4 +18,4 @@ export {
   type CoreHooks,
   type RegisterCoreHooks,
 } from './core-hooks.ts';
-export { createWordPressHookApi, type WordPressHookApi } from './wordpress.ts';
+export { createCompatibilityHookApi, type CompatibilityHookApi } from './compatibility.ts';

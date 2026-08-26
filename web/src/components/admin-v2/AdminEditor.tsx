@@ -20,7 +20,7 @@ export type AdminEditorPanelSpec = {
 type PanelPlacement = { id: string; region: AdminEditorRegion };
 
 /**
- * Canonical WordPress-style editor canvas for Roles, Posts, Pages, Users, and
+ * Canonical editor canvas for Roles, Posts, Pages, Users, and
  * future record editors. Panels can be reordered by pointer or keyboard and
  * moved between the main canvas and sidebar without remounting their content.
  */

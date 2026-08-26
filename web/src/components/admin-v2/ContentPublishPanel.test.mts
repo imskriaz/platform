@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const sourceURL = new URL('./ContentPublishPanel.tsx', import.meta.url);
 
-test('provides a compact WordPress-style publishing summary and actions', async () => {
+test('provides a compact publishing summary and actions', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /Preview/);

@@ -15,7 +15,7 @@ test('keeps shared Screen Options and Help compact and accessible', async () => 
   assert.match(source, /event\.key === 'Escape'/);
 });
 
-test('folds an expanded panel into the page like WordPress', async () => {
+test('folds an expanded panel into the page like a familiar CMS', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /border-b border-\[var\(--border-strong\)\] bg-white/);

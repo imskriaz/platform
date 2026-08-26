@@ -92,7 +92,7 @@ export function compiledPluginRegistry(): CompiledPluginRegistry {
   return registry;
 }
 
-function registerCorePostTypes(scope: { register_post_type(postType: string, args?: import('../post-type/types.ts').WordPressPostTypeArgs): PostTypeDefinition }): void {
+function registerCorePostTypes(scope: { register_post_type(postType: string, args?: import('../post-type/types.ts').PostTypeArgs): PostTypeDefinition }): void {
   scope.register_post_type('post', {
     labels: { name: 'Posts', singular_name: 'Post', add_new_item: 'Add new post', edit_item: 'Edit post', view_item: 'View post', search_items: 'Search posts', not_found: 'No posts found' },
     capability_key: 'core.posts', public: true, rewrite: false, supports: ['title', 'editor', 'excerpt', 'author', 'thumbnail', 'comments', 'revisions'], taxonomies: ['category', 'tag'], menu_position: 100, menu_icon: 'dashicons-admin-post', show_in_rest: true,

@@ -1942,8 +1942,8 @@ msgstr "আপলোড হচ্ছে…"
 msgid "Usage"
 msgstr "ব্যবহার"
 
-msgid "Use WordPress-style tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
-msgstr "%year%, %post_id% ও %postname%-এর মতো WordPress-ধাঁচের টোকেন ব্যবহার করুন। সাধারণ আইডি লিংকের জন্য খালি রাখুন।"
+msgid "Use tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
+msgstr "%year%, %post_id% ও %postname%-এর মতো টোকেন ব্যবহার করুন। সাধারণ আইডি লিংকের জন্য খালি রাখুন।"
 
 msgid "Use an identity already approved by the provider."
 msgstr "সেবাদাতা অনুমোদিত একটি পরিচয় ব্যবহার করুন।"
@@ -2178,3 +2178,6 @@ msgstr "{site} প্রিভিউ"
 
 msgid "{type}, descriptions, dependencies, and activation state for {scope}"
 msgstr "{scope}-এর {type}, বিবরণ, নির্ভরতা ও সক্রিয়তার অবস্থা"
+
+msgid "Enabled for Sites"
+msgstr "সাইটগুলোর জন্য সক্রিয়"

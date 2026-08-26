@@ -8,7 +8,7 @@ Plugins extend Core behavior. Their `manifest.json` declares a stable key, seman
 
 ## Themes
 
-Themes control presentation. Their manifest declares `style.css`, `theme.json`, and `templates/` assets. Core exposes typed public/member/admin slots, navigation, widgets, patterns, and component contracts so a Theme can replace declared UI without replacing authorization, persistence, validation, or lifecycle logic. The compiled default Theme is `community`.
+Themes control presentation. Their manifest declares `style.css`, `theme.json`, and `templates/` assets. Core exposes typed public/member/admin slots, navigation, widgets, patterns, and component contracts so a Theme can replace declared UI without replacing authorization, persistence, validation, or lifecycle logic. The compiled default Theme is `twentytwentyfive`; `community` is an optional built-in Theme.
 
 ## Languages
 

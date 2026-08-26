@@ -71,7 +71,7 @@ function DashboardFrame({ area, metrics }: {
         <div className="px-4 py-3">
           <h2 className="mb-2 text-sm font-semibold">{__('Quick actions')}</h2>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-[13px]">
-            {links.map((link) => <Link key={link.href} className="min-h-9 content-center text-[var(--wp-blue)] hover:underline" href={link.href}>{__(link.label)}</Link>)}
+            {links.map((link) => <Link key={link.href} className="min-h-9 content-center text-[var(--platform-blue)] hover:underline" href={link.href}>{__(link.label)}</Link>)}
           </div>
         </div>
       </section>

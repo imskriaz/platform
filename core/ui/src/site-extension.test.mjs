@@ -43,7 +43,7 @@ test('orders namespaced regions and admin menus by their declared priority', () 
 test('rejects unowned contributions, duplicate registrations, and unsupported versions', () => {
   assert.throws(() => createSiteExtensionRegistry([{
     key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION,
-    regions: [{ key: 'other.banner', region: 'wp_footer', render: Component }],
+    regions: [{ key: 'other.banner', region: 'platform_footer', render: Component }],
   }]), /must be owned/u);
   assert.throws(() => createSiteExtensionRegistry([
     { key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION },
@@ -54,10 +54,10 @@ test('rejects unowned contributions, duplicate registrations, and unsupported ve
   }]), /unsupported extension API/u);
 });
 
-test('builds a WordPress-shaped Plugin registrar for menus, widgets, and shortcodes', () => {
+test('builds a familiar Plugin registrar for menus, widgets, and shortcodes', () => {
   const extension = createSitePlugin('forms', (api) => {
     api.add_menu_page('Forms', 'Forms', 'forms.definitions', 'forms');
-    api.wp_register_sidebar_widget({ key: 'forms.widget', sidebarId: 'member.right', render: Component });
+    api.platform_register_sidebar_widget({ key: 'forms.widget', sidebarId: 'member.right', render: Component });
     api.add_shortcode({ tag: 'forms.registration', render: Component });
     api.add_navigation_item({ key: 'forms.forms', href: '/forms', label: 'Forms', slot: 'network', surfaces: ['member'] });
     assert.equal(api.remove_shortcode('forms.missing'), false);

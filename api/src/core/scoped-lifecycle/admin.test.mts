@@ -46,3 +46,15 @@ test('parent availability controls child visibility', async () => {
   rows[1] = { ...rows[1]!, status: 'disabled' };
   assert.equal((await service.list(adminContext, { scopeType: 'site', networkId: '2', siteId: '9' }, {})).items.length, 0);
 });
+
+test('availability-only scopes use exact state filters for site-only Themes', async () => {
+  const themeDefinition: LifecycleDefinition = { ...definition, key: 'theme', name: 'Theme', allowedScopes: ['platform', 'network', 'site'] };
+  const repository: LifecycleRepository = {
+    async list() { return [{ key: 'theme', networkId: null, siteId: null, status: 'enabled' }, { key: 'theme', networkId: '2', siteId: null, status: 'enabled' }]; },
+    async replaceStates() {},
+  };
+  const adminContext = { ...context, actor: { ...context.actor, platformAdmin: true } } as AdminRequestContext;
+  const service = new ScopedLifecycleAdmin([themeDefinition], repository, 'Theme', true, 'site-only');
+  const page = await service.list(adminContext, { scopeType: 'network', networkId: '2' }, { state: 'enabled' });
+  assert.equal(page.items.length, 1);
+});

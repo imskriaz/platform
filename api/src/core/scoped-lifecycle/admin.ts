@@ -85,7 +85,7 @@ export class ScopedLifecycleAdmin {
     ensureAdminScope(context, scope, false);
     const rows = await this.#repository.list(scope, context);
     const items = this.#buildItems(scope, rows).filter((item) => {
-      if (query.state && item.effectiveState !== query.state) return false;
+      if (query.state && listState(scope, item, this.#activationMode) !== query.state) return false;
       if (query.availability && (query.availability === 'available') !== item.available) return false;
       if (query.search && !`${item.key} ${item.name} ${item.summary}`.toLocaleLowerCase().includes(query.search.toLocaleLowerCase())) return false;
       return true;
@@ -148,6 +148,19 @@ export class ScopedLifecycleAdmin {
       return [lifecycleItem(scope, key, manifest, rows, this.#definitions, this.#resourceName, this.#activationMode)];
     });
   }
+}
+
+/**
+ * Platform rows are availability gates, not activation. A site-only Theme's
+ * Network row is also availability-only; using effectiveState there would
+ * make an enabled row disappear from the enabled filter because no Site can
+ * be active at Network scope.
+ */
+function listState(scope: AdminScope, item: AdminLifecycleItem, activationMode: LifecycleActivationMode): 'enabled' | 'disabled' {
+  if (scope.scopeType === 'platform' || (activationMode === 'site-only' && scope.scopeType === 'network')) {
+    return item.exactState === 'enabled' ? 'enabled' : 'disabled';
+  }
+  return item.effectiveState;
 }
 
 export function scopeFromAdminSelection(

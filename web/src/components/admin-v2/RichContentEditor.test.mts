@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const clientURL = new URL('./RichContentEditorClient.tsx', import.meta.url);
 
-test('provides a Markdown-native WordPress-style rich content editor', async () => {
+test('provides a Markdown-native rich content editor', async () => {
   const source = await readFile(clientURL, 'utf8');
 
   for (const feature of [

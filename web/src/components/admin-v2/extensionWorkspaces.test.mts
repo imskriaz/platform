@@ -8,7 +8,7 @@ const [plugins, themes, languages] = await Promise.all([
   readFile(new URL('./LanguagesWorkspace.tsx', import.meta.url), 'utf8'),
 ]);
 
-test('Plugins use a WordPress-style list with lifecycle and Marketplace installation', () => {
+test('Plugins use a familiar list with lifecycle and Marketplace installation', () => {
   assert.match(plugins, /AdminListTable/u);
   assert.match(plugins, /Bulk actions/u);
   assert.match(plugins, /PluginMarketplaceDialog/u);

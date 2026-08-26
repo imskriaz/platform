@@ -61,7 +61,7 @@ export function PluginsWorkspace({ scopeType }: { scopeType: Scope }) {
   }
   const bulkControls = (id: string) => <div className="flex items-center gap-2"><label className="sr-only" htmlFor={id}>{__('Bulk actions')}</label><select id={id} className="h-9 border border-[var(--border-strong)] bg-white px-2 text-sm" value={bulkAction} onChange={(event) => setBulkAction(event.target.value as DesiredLifecycleState | '')}><option value="">{__('Bulk actions')}</option><option value="enabled">{__('Activate')}</option><option value="disabled">{__('Deactivate')}</option><option value="inherit">{__('Use inherited setting')}</option></select><Button size="sm" variant="outline" className="rounded-none" disabled={!bulkAction || selectedItems.length === 0 || update.isPending} onClick={() => void applyBulk()}>{__('Apply')}</Button></div>;
   const columns: Array<AdminListColumn<AdminPlugin>> = [
-    { key: 'plugin', header: 'Plugin', primary: true, headerClassName: 'w-[38%] px-4 py-2', className: 'px-4 py-3', render: (plugin) => <><AdminListPrimaryAction><button type="button" onClick={() => setDetailsKey(plugin.plugin_key)}>{plugin.name}</button></AdminListPrimaryAction><p className="mt-0.5 text-xs text-[var(--text-secondary)]">{__(plugin.effective_state === 'enabled' ? 'Active' : 'Inactive')}</p><AdminListRowActions><button type="button" onClick={() => setDetailsKey(plugin.plugin_key)}>{__('View details')}</button><LifecycleActions resource={plugin} scopeType={scopeType} onChange={(desiredState) => requestChange(plugin, desiredState)} /></AdminListRowActions></> },
+    { key: 'plugin', header: 'Plugin', primary: true, headerClassName: 'w-[38%] px-4 py-2', className: 'px-4 py-3', render: (plugin) => <><AdminListPrimaryAction><button type="button" onClick={() => setDetailsKey(plugin.plugin_key)}>{plugin.name}</button></AdminListPrimaryAction><p className="mt-0.5 text-xs text-[var(--text-secondary)]">{__(pluginStatus(plugin, scopeType))}</p><AdminListRowActions><button type="button" onClick={() => setDetailsKey(plugin.plugin_key)}>{__('View details')}</button><LifecycleActions resource={plugin} scopeType={scopeType} onChange={(desiredState) => requestChange(plugin, desiredState)} /></AdminListRowActions></> },
     { key: 'description', header: 'Description', headerClassName: 'w-[62%] px-3 py-2', className: 'px-3 py-3', render: (plugin) => <><p className="text-[13px] leading-5">{__(plugin.summary)}</p><p className="mt-1 text-xs text-[var(--text-secondary)]">{__('Version')} {plugin.version || __('unavailable')} · {__('Plugin key')} <code>{plugin.plugin_key}</code></p></> },
   ];
 
@@ -73,6 +73,12 @@ export function PluginsWorkspace({ scopeType }: { scopeType: Scope }) {
     <Dialog open={Boolean(detailsKey)} onOpenChange={(open) => !open && setDetailsKey('')}><DialogContent><DialogHeader><DialogTitle>{__('Plugin details')}</DialogTitle><DialogDescription>{__('Version, scope, and dependency information.')}</DialogDescription></DialogHeader><DialogBody>{details.isLoading ? <LoadingState message={__('Loading details…')} /> : details.error || !details.data ? <ErrorState title={__('Details unavailable')} onRetry={() => details.refetch()} /> : <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm"><dt>{__('Plugin key')}</dt><dd><code>{details.data.plugin_key}</code></dd><dt>{__('Version')}</dt><dd>{details.data.version}</dd></dl>}</DialogBody><DialogFooter><Button variant="outline" onClick={() => setDetailsKey('')}>{__('Close')}</Button></DialogFooter></DialogContent></Dialog>
     <PluginMarketplaceDialog open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} onInstalled={(name) => { setMarketplaceOpen(false); setNotice(`${name} installed.`); void plugins.refetch(); }} />
   </AdminWorkspace>;
+}
+
+function pluginStatus(plugin: AdminPlugin, scope: Scope): 'Active' | 'Enabled' | 'Inactive' {
+  if (scope !== 'platform' && plugin.effective_state === 'enabled') return 'Active';
+  if (scope === 'platform' && plugin.exact_state === 'enabled') return 'Enabled';
+  return 'Inactive';
 }
 
 function PluginMarketplaceDialog({ open, onClose, onInstalled }: { open: boolean; onClose: () => void; onInstalled: (name: string) => void }) {

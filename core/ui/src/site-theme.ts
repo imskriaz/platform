@@ -166,8 +166,8 @@ export type SiteThemeRegistry = Readonly<{
 export type ExtensionSurface = "public" | "member" | "admin";
 export type AdminExtensionArea = "site" | "network" | "platform";
 export type SiteThemeRegion =
-  | "wp_body_open"
-  | "wp_footer"
+  | "platform_body_open"
+  | "platform_footer"
   | "header.before"
   | "header.after"
   | "content.before"
@@ -519,7 +519,7 @@ export type SiteExtensionRegistrar = Readonly<{
     menu_slug: string,
     callback?: () => ReactNode,
   ): string;
-  wp_register_sidebar_widget(widget: ThemeWidgetContribution): void;
+  platform_register_sidebar_widget(widget: ThemeWidgetContribution): void;
   add_shortcode(shortcode: ShortcodeContribution): void;
   remove_shortcode(tag: string): boolean;
   remove_all_shortcodes(): void;
@@ -626,7 +626,7 @@ export function createSitePlugin(
       adminMenus.push(contribution);
       return contribution.key;
     },
-    wp_register_sidebar_widget(widget) {
+    platform_register_sidebar_widget(widget) {
       widgets.push(widget);
     },
     add_shortcode(shortcode) {
@@ -742,7 +742,7 @@ function assertShortcodeTag(owner: string, tag: string): void {
 
 export function createSiteThemeRegistry(
   registrations: readonly RegisteredSiteTheme[],
-  defaultKey = "community",
+  defaultKey = "twentytwentyfive",
 ): SiteThemeRegistry {
   const themes = new Map<string, SiteThemeDefinition>();
   let defaultTheme: SiteThemeDefinition | undefined;

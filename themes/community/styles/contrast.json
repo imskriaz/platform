@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "title": "Contrast",
+  "settings": { "appearanceTools": true },
+  "styles": { "color": { "text": "#111827", "background": "#ffffff" } }
+}

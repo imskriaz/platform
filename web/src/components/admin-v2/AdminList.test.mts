@@ -177,7 +177,7 @@ test('supports collection and spreadsheet-grid variants through the same table',
   assert.match(source, /variant === 'collection' && \([\s\S]*<tfoot/);
 });
 
-test('provides WordPress-style Compact and Extended modes through Screen Options', async () => {
+test('provides familiar Compact and Extended modes through Screen Options', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /export function useAdminListView\b/);
@@ -194,7 +194,7 @@ test('provides WordPress-style Compact and Extended modes through Screen Options
   assert.match(source, /data-view=\{activeView\}/);
 });
 
-test('renders WordPress list modes compactly and reserves spreadsheet styling for grids', async () => {
+test('renders list modes compactly and reserves spreadsheet styling for grids', async () => {
   const styles = await readFile(stylesURL, 'utf8');
 
   assert.match(styles, /data-view='compact'[\s\S]*data-view='extended'[\s\S]*height: 44px/);

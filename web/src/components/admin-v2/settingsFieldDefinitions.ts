@@ -122,7 +122,7 @@ export const permalinkSettingsFields = Object.freeze({
     false,
     full,
     '/%postname%/',
-    'Use WordPress-style tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links.',
+    'Use tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links.',
   ),
   category_base: field(
     'category_base',

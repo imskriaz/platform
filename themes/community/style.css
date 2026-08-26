@@ -2,10 +2,9 @@
 Theme Name: Community
 Theme URI: https://platform.org/themes/community
 Author: Platform
-Description: The default community-focused Platform presentation.
+Description: A community-focused Platform presentation.
 Version: 1.0.0
-Requires at least: 1
-Requires PHP: 8.2
+Requires Platform API: 1
 License: GPL-2.0-or-later
 Text Domain: platform
 */

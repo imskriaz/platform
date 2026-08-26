@@ -10,7 +10,7 @@ import {
 
 const sourceURL = new URL('./AdminShell.tsx', import.meta.url);
 
-test('keeps the requested WordPress toolbar order without a separate My Sites item', async () => {
+test('keeps the requested toolbar order without a separate My Sites item', async () => {
   const source = await readFile(sourceURL, 'utf8');
   const toolbar = source.slice(source.indexOf('<header ref={toolbarRef}'), source.indexOf('</header>'));
   const identity = toolbar.indexOf('href={siteHref(surfaceHref)}');

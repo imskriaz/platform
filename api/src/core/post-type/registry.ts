@@ -1,5 +1,5 @@
 import type { PostTypeDefinition } from '@platform/api-client';
-import type { PostTypeRegistrar, PostTypeRegistrationScope, WordPressPostTypeArgs, WordPressPostTypeLabels, WordPressPostTypeRewrite } from './types.ts';
+import type { PostTypeRegistrar, PostTypeRegistrationScope, PostTypeArgs, PostTypeLabels, PostTypeRewrite } from './types.ts';
 
 const POST_TYPE_KEY = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
 const MENU_KEY = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/u;
@@ -8,7 +8,7 @@ const MAXIMUM_POST_TYPES = 1_000;
 type RegistryState = { definitions: PostTypeDefinition[]; keys: Set<string> };
 
 export function createPostTypeRegistry(owner = 'core', state: RegistryState = { definitions: [], keys: new Set<string>() }): PostTypeRegistrationScope & { definitions(): readonly PostTypeDefinition[] } {
-  const register_post_type = (postType: string, args: WordPressPostTypeArgs = {}): PostTypeDefinition => {
+  const register_post_type = (postType: string, args: PostTypeArgs = {}): PostTypeDefinition => {
     if (!POST_TYPE_KEY.test(postType) || postType.length > 60) throw new TypeError('The post type key is invalid.');
     if (state.keys.has(postType)) throw new Error(`Post type ${JSON.stringify(postType)} is registered more than once.`);
     if (state.definitions.length >= MAXIMUM_POST_TYPES) throw new RangeError('The compiled post type registry exceeds its bound.');
@@ -33,7 +33,7 @@ export function compilePostTypes(
   return Object.freeze(state.definitions.map(cloneDefinition));
 }
 
-function normalizePostType(postType: string, args: WordPressPostTypeArgs, owner: string): PostTypeDefinition {
+function normalizePostType(postType: string, args: PostTypeArgs, owner: string): PostTypeDefinition {
   const publicValue = args.public ?? false;
   const showUi = args.show_ui ?? publicValue;
   const showInMenu = args.show_in_menu ?? showUi;
@@ -66,7 +66,7 @@ function normalizePostType(postType: string, args: WordPressPostTypeArgs, owner:
 }
 
 
-function normalizeLabels(postType: string, input?: WordPressPostTypeLabels): PostTypeDefinition['labels'] {
+function normalizeLabels(postType: string, input?: PostTypeLabels): PostTypeDefinition['labels'] {
   const singular = input?.singular_name ?? humanize(postType);
   const plural = input?.name ?? `${singular}s`;
   return {
@@ -80,7 +80,7 @@ function normalizeLabels(postType: string, input?: WordPressPostTypeLabels): Pos
   };
 }
 
-function rewriteSlug(rewrite: WordPressPostTypeRewrite | undefined, postType: string): string {
+function rewriteSlug(rewrite: PostTypeRewrite | undefined, postType: string): string {
   if (rewrite === false) return '';
   const slug = typeof rewrite === 'string' ? rewrite : typeof rewrite === 'object' ? rewrite.slug ?? postType : postType;
   if (slug !== '' && !MENU_KEY.test(slug)) throw new TypeError('The post type rewrite slug is invalid.');

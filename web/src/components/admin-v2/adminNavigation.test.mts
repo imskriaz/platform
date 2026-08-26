@@ -232,7 +232,7 @@ test('keeps every Platform destination below the Platform namespace', () => {
   assert.equal(platformAdminNavigation.every((item) => item.href === '/admin/platform' || item.href.startsWith('/admin/platform/')), true);
 });
 
-test('projects WordPress post-type menu controls into the Site shell', () => {
+test('projects post-type menu controls into the Site shell', () => {
   const navigation = createSiteAdminNavigation([
     {
       key: 'event',

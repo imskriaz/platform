@@ -16,6 +16,7 @@
     "@platform/api": "workspace:*",
     "@platform/field": "workspace:*",
     "@platform/theme-community": "workspace:*",
+    "@platform/theme-twentytwentyfive": "workspace:*",
     "@platform/ui": "workspace:*",
     "@intl-tel-input/react": "28.1.0",
     "@mdxeditor/editor": "4.2.0",

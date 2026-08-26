@@ -1,4 +1,5 @@
 import { communityTheme } from '@platform/theme-community';
+import { twentytwentyfiveTheme } from '@platform/theme-twentytwentyfive';
 import {
   createSiteThemeRegistry,
   type RegisteredSiteTheme,
@@ -6,10 +7,11 @@ import {
 } from '@platform/ui/site-theme';
 
 const compiledThemesList = Object.freeze([
+  twentytwentyfiveTheme,
   communityTheme,
 ] satisfies readonly RegisteredSiteTheme[]);
 
-const compiledThemes = createSiteThemeRegistry(compiledThemesList);
+const compiledThemes = createSiteThemeRegistry(compiledThemesList, 'twentytwentyfive');
 const reportedUnknownThemes = new Set<string>();
 
 export function resolveSiteTheme(key: string | null | undefined): SiteThemeDefinition {

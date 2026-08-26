@@ -32,7 +32,7 @@ test('keeps the protected Administrator capability checkboxes immutable', async 
   assert.match(source, /role\.editable \? 'Edit' : 'View'/);
 });
 
-test('uses the shared movable WordPress-style editor composition', async () => {
+test('uses the shared movable editor composition', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /import \{ AdminEditor, type AdminEditorPanelSpec \} from '\.\/AdminEditor'/);

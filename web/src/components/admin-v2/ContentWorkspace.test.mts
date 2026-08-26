@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const sourceURL = new URL('./ContentWorkspace.tsx', import.meta.url);
 
-test('uses the WordPress permalink flow directly beneath the content title', async () => {
+test('uses the permalink flow directly beneath the content title', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /function ContentPermalinkEditor/);

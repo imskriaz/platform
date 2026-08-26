@@ -1,4 +1,5 @@
 import communityThemeManifestJSON from '@platform/theme-community/manifest' with { type: 'json' };
+import defaultThemeManifestJSON from '@platform/theme-twentytwentyfive/manifest' with { type: 'json' };
 import { parseThemeManifest, validateExtensionDependencyGraph, type ThemeManifest } from '@platform/extensions';
 
 export class CompiledThemeRegistry {
@@ -28,8 +29,8 @@ export class CompiledThemeRegistry {
   }
 }
 
-export const DEFAULT_THEME_KEY = 'community';
-export const builtInThemeManifests = Object.freeze([parseThemeManifest(communityThemeManifestJSON)]);
+export const DEFAULT_THEME_KEY = 'twentytwentyfive';
+export const builtInThemeManifests = Object.freeze([parseThemeManifest(defaultThemeManifestJSON), parseThemeManifest(communityThemeManifestJSON)]);
 
 let registry: CompiledThemeRegistry | undefined;
 export function compiledThemeRegistry(): CompiledThemeRegistry {

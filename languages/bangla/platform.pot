@@ -569,6 +569,9 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
+msgid "Enabled for Sites"
+msgstr ""
+
 msgid "English"
 msgstr ""
 
@@ -1940,9 +1943,6 @@ msgstr ""
 msgid "Usage"
 msgstr ""
 
-msgid "Use WordPress-style tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
-msgstr ""
-
 msgid "Use an identity already approved by the provider."
 msgstr ""
 
@@ -1968,6 +1968,9 @@ msgid "Use the exact HTTPS send endpoint without credentials or query parameters
 msgstr ""
 
 msgid "Use the full canonical address, including an optional port and path prefix."
+msgstr ""
+
+msgid "Use tokens such as %year%, %post_id%, and %postname%. Leave empty for plain ID links."
 msgstr ""
 
 msgid "User"

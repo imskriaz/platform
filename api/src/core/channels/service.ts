@@ -309,15 +309,15 @@ export function send_notification(tenant: TenantContext, input: SendNotification
   return notificationDelivery().sendNotification(tenant, input);
 }
 
-export function wp_mail(tenant: TenantContext, input: MailInput) {
+export function platform_mail(tenant: TenantContext, input: MailInput) {
   return send_notification(tenant, { ...input, type: 'mail' });
 }
 
-export function wp_sms(tenant: TenantContext, input: SmsInput) {
+export function platform_sms(tenant: TenantContext, input: SmsInput) {
   return send_notification(tenant, { ...input, type: 'sms' });
 }
 
-export function wp_whatsapp(tenant: TenantContext, input: WhatsAppInput) {
+export function platform_whatsapp(tenant: TenantContext, input: WhatsAppInput) {
   return send_notification(tenant, { ...input, type: 'whatsapp' });
 }
 

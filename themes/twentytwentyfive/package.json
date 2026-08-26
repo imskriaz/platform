@@ -1,0 +1,12 @@
+{
+  "name": "@platform/theme-twentytwentyfive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.tsx",
+  "types": "./src/index.tsx",
+  "exports": { ".": "./src/index.tsx", "./manifest": "./manifest.json" },
+  "scripts": { "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest manifest.json", "check-types": "tsc --noEmit", "test": "pnpm check:theme-assets" },
+  "dependencies": { "@platform/extensions": "workspace:*", "@platform/ui": "workspace:*", "react": "19.2.8" },
+  "devDependencies": { "@types/react": "19.2.18", "@types/node": "24.13.3", "typescript": "catalog:" }
+}

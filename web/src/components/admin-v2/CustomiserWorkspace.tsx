@@ -27,7 +27,7 @@ import { useUnsavedChanges } from './useUnsavedChanges';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 
 /**
- * A focused, WordPress-style live customisation surface. Only identity values
+ * A focused, live customisation surface. Only identity values
  * backed by the canonical Site settings contract are editable here.
  */
 export function CustomiserWorkspace() {

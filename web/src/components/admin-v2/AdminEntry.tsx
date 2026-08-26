@@ -129,7 +129,7 @@ export function AdminEntry({
   }
 
   // The Customiser is a full-viewport preview surface, matching the canonical
-  // WordPress interaction instead of nesting another shell around the iframe.
+  // Use the platform interaction instead of nesting another shell around the iframe.
   if (area === 'site' && destination === 'customiser') {
     return <CustomiserWorkspace />;
   }

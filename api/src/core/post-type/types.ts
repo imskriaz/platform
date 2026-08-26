@@ -1,14 +1,14 @@
 import type { PostTypeDefinition } from '@platform/api-client';
 
-export type WordPressPostTypeLabels = Partial<PostTypeDefinition['labels']> & {
+export type PostTypeLabels = Partial<PostTypeDefinition['labels']> & {
   name?: string;
   singular_name?: string;
 };
 
-export type WordPressPostTypeRewrite = boolean | string | Readonly<{ slug?: string }>;
+export type PostTypeRewrite = boolean | string | Readonly<{ slug?: string }>;
 
-export type WordPressPostTypeArgs = {
-  labels?: WordPressPostTypeLabels;
+export type PostTypeArgs = {
+  labels?: PostTypeLabels;
   description?: string;
   public?: boolean;
   publicly_queryable?: boolean;
@@ -20,7 +20,7 @@ export type WordPressPostTypeArgs = {
   show_in_rest?: boolean;
   rest_base?: string;
   hierarchical?: boolean;
-  rewrite?: WordPressPostTypeRewrite;
+  rewrite?: PostTypeRewrite;
   query_var?: boolean | string;
   menu_position?: number | null;
   menu_icon?: string | null;
@@ -35,7 +35,7 @@ export type WordPressPostTypeArgs = {
 };
 
 export type PostTypeRegistrationScope = Readonly<{
-  register_post_type(postType: string, args?: WordPressPostTypeArgs): PostTypeDefinition;
+  register_post_type(postType: string, args?: PostTypeArgs): PostTypeDefinition;
 }>;
 
 export type PostTypeRegistrar = (scope: PostTypeRegistrationScope) => void;

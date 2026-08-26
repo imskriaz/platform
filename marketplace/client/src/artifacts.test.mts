@@ -17,7 +17,7 @@ test('archive inspection validates entries that follow the manifest', async () =
     ['sample/manifest.json', JSON.stringify(themeManifest())],
     ['sample/style.css', ':root {}'],
     ['sample/theme.json', '{}'],
-    ['sample/templates/index.html', '<!-- wp:template-part {"slug":"header"} /-->'],
+    ['sample/templates/index.html', '<!-- platform:template-part {"slug":"header"} /-->'],
     ['../outside.txt', 'unsafe'],
   ]);
   await assert.rejects(() => inspectThemeArchive(archive), /archive could not be inspected/u);
@@ -37,7 +37,7 @@ test('archive inspection does not treat directory entries as Theme files', async
     ['sample/manifest.json', JSON.stringify(themeManifest())],
     ['sample/style.css/', ''],
     ['sample/theme.json', '{}'],
-    ['sample/templates/index.html', '<!-- wp:paragraph -->'],
+    ['sample/templates/index.html', '<!-- platform:paragraph -->'],
   ]);
   await assert.rejects(() => inspectThemeArchive(archive), /missing its declared entry/u);
 });
@@ -45,7 +45,7 @@ test('archive inspection does not treat directory entries as Theme files', async
 test('Theme and Language releases with the same key install into separate physical authorities', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
-    const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- wp:paragraph -->']]);
+    const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- platform:paragraph -->']]);
     const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bd', textDomain: 'platform', templateEntry: 'platform.pot', sourceEntry: 'platform-bn.po', translationEntry: 'platform-bn.mo' };
     const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/platform.pot', 'msgid ""'], ['sample/platform-bn.po', 'msgid ""'], ['sample/platform-bn.mo', 'MO']]);
     const themes = new FileThemeArtifactStore(root);

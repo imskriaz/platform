@@ -45,6 +45,14 @@ test('resolves a compiled theme and falls back to its single default', () => {
   assert.deepEqual(registry.keys(), ['default', 'alternate']);
 });
 
+test('uses the compiled Twenty Twenty-Five key when no default is supplied', () => {
+  const registry = createSiteThemeRegistry([
+    registration('twentytwentyfive'),
+    registration('alternate'),
+  ]);
+  assert.equal(registry.resolve('missing').theme.key, 'twentytwentyfive');
+});
+
 test('rejects incompatible, duplicate, and ambiguous theme registrations', () => {
   assert.throws(() => createSiteThemeRegistry([
     registration('broken', false, SITE_THEME_SLOT_API_VERSION + 1),
