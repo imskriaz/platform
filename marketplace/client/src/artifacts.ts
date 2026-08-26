@@ -106,20 +106,20 @@ export async function inspectPluginArchive(content: Buffer): Promise<PluginManif
 }
 export async function inspectThemeArchive(content: Buffer): Promise<ThemeManifest> {
   const inspected = await inspectArchive(content, parseThemeManifest);
-  assertArchiveEntry(inspected.files, inspected.root, inspected.manifest.styleEntry, 'Theme');
-  assertArchiveEntry(inspected.files, inspected.root, inspected.manifest.themeConfigEntry, 'Theme');
-  if (![...inspected.files].some((entry) => entry.startsWith(`${inspected.root}${inspected.manifest.templatesDirectory}/`))) invalid('A Theme archive must contain templates.');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.styleEntry, 'Theme');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.themeConfigEntry, 'Theme');
+  if (![...inspected.fileEntries].some((entry) => entry.startsWith(`${inspected.root}${inspected.manifest.templatesDirectory}/`))) invalid('A Theme archive must contain templates.');
   return inspected.manifest;
 }
 export async function inspectLanguageArchive(content: Buffer): Promise<LanguageManifest> {
   const inspected = await inspectArchive(content, parseLanguageManifest);
-  assertArchiveEntry(inspected.files, inspected.root, inspected.manifest.templateEntry, 'Language');
-  assertArchiveEntry(inspected.files, inspected.root, inspected.manifest.sourceEntry, 'Language');
-  assertArchiveEntry(inspected.files, inspected.root, inspected.manifest.translationEntry, 'Language');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.templateEntry, 'Language');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.sourceEntry, 'Language');
+  assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.translationEntry, 'Language');
   return inspected.manifest;
 }
 
-async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T): Promise<{ manifest: T; files: Set<string>; root: string }> {
+async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T): Promise<{ manifest: T; files: Set<string>; fileEntries: Set<string>; root: string }> {
   if (content.byteLength < 4 || content.byteLength > MAX_MARKETPLACE_ARTIFACT_BYTES || content[0] !== 0x50 || content[1] !== 0x4b) invalid('A valid ZIP archive is required.');
   const zip = await openZip(content);
   return new Promise((resolve, reject) => {
@@ -129,6 +129,7 @@ async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T):
     let total = 0;
     let root = '';
     const files = new Set<string>();
+    const fileEntries = new Set<string>();
     const fail = (error: unknown) => { if (settled) return; settled = true; zip.close(); reject(error instanceof InvalidMarketplaceInputError ? error : new MarketplaceArtifactError('The archive could not be inspected.', { cause: error })); };
     zip.on('error', fail);
     zip.on('entry', (entry) => {
@@ -136,7 +137,7 @@ async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T):
         validateEntry(entry.fileName, entry.externalFileAttributes);
         if (files.has(entry.fileName)) invalid('Archive entries are duplicated.');
         files.add(entry.fileName);
-        if (!entry.fileName.endsWith('/')) { fileCount += 1; total += entry.uncompressedSize; }
+        if (!entry.fileName.endsWith('/')) { fileEntries.add(entry.fileName); fileCount += 1; total += entry.uncompressedSize; }
         if (fileCount > MAX_FILES || total > MAX_UNCOMPRESSED_BYTES) invalid('Archive limits were exceeded.');
         const segments = entry.fileName.split('/').filter(Boolean);
         if (segments.at(-1) !== 'alumnicommons.json' || segments.length > 2) return zip.readEntry();
@@ -162,7 +163,7 @@ async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T):
       if ([...files].some((name) => root ? !name.startsWith(root) : name.includes('/'))) return fail(new InvalidMarketplaceInputError('Archive paths must share one root.'));
       settled = true;
       zip.close();
-      resolve({ manifest, files, root });
+      resolve({ manifest, files, fileEntries, root });
     });
     zip.readEntry();
   });

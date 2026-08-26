@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { FileLanguageArtifactStore, FileThemeArtifactStore, inspectThemeArchive, marketplaceArtifactPath } from './artifacts.ts';
+import { MarketplaceArtifactError } from './errors.ts';
 import type { LanguageManifest, ThemeManifest } from './types.ts';
 
 test('artifact paths are content-addressed and confined to storage', () => {
@@ -31,6 +32,16 @@ test('archive inspection requires the declared Theme entry', async () => {
   await assert.rejects(() => inspectThemeArchive(archive), /Theme archive must contain templates|missing its declared entry/u);
 });
 
+test('archive inspection does not treat directory entries as Theme files', async () => {
+  const archive = zip([
+    ['sample/alumnicommons.json', JSON.stringify(themeManifest())],
+    ['sample/style.css/', ''],
+    ['sample/theme.json', '{}'],
+    ['sample/templates/index.html', '<!-- wp:paragraph -->'],
+  ]);
+  await assert.rejects(() => inspectThemeArchive(archive), /missing its declared entry/u);
+});
+
 test('Theme and Language releases with the same key install into separate physical authorities', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'alumnicommons-marketplace-'));
   try {
@@ -46,6 +57,20 @@ test('Theme and Language releases with the same key install into separate physic
     assert.match(themeRelease.release_path, /installed[\\/]themes[\\/]sample/u);
     assert.match(languageRelease.release_path, /installed[\\/]languages[\\/]sample/u);
     assert.notEqual(themeRelease.release_path, languageRelease.release_path);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('missing stored artifacts fail with the typed Marketplace error', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'alumnicommons-marketplace-'));
+  try {
+    const store = new FileThemeArtifactStore(root);
+    await assert.rejects(() => store.prepareInstallation({
+      release_id: '1', theme_id: '1', theme_key: 'sample', version: '1.0.0',
+      artifact_object_key: `${'a'.repeat(2)}/${'b'.repeat(62)}`,
+      artifact_sha256: 'a'.repeat(64), manifest: themeManifest(),
+    }), (error) => error instanceof MarketplaceArtifactError);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
