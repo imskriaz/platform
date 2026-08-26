@@ -214,17 +214,9 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  languages/bangla:
-    devDependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
+  languages/bangla: {}
 
-  languages/english:
-    devDependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
+  languages/english: {}
 
   marketplace/client:
     dependencies:

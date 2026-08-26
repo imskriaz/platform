@@ -8,6 +8,7 @@ Coordination only. Claim exact ownership, preserve unrelated work, record exclus
 |---|---|
 | `dead-code-cleanup` | `web/src/components/admin-v2/surfaceRoles.ts` and `web/src/components/admin-v2/surfaceRoles.test.mts`; removing an unreferenced role-projection abstraction and its isolated tests. |
 | `extension-lifecycle-and-manifests` | Core owns JSON manifest contracts and shared lifecycle policy: parent availability gates child visibility, Plugins/Languages activate at Network or Site, and Themes activate only at Site. Completed with the neutral Twenty Twenty-Five fallback Theme, standard Theme templates/parts/patterns/styles, scope-aware admin status labels, code-level product namespace cleanup, and the block-editor/Marketplace architecture record; verification passed. |
+| `extension-minimal-layout` | Removed Language TypeScript configs and the catalog shim; Core now resolves the declared MO file directly. Centralized Plugin/Theme typechecking in `core/extensions/tsconfig.extension.json`; Language folders are manifest/catalog-only and generated workspace links/caches remain ignored artifacts. |
 
 ## Recent
 

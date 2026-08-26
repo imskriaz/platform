@@ -12,7 +12,7 @@ Themes control presentation. Their manifest declares `style.css`, `theme.json`, 
 
 ## Languages
 
-Languages are data catalogs, not executable code. Each Language declares locale, path segment, text domain, and Gettext assets: a POT source template, translator PO source, and compiled MO runtime catalog. Core validates and parses MO files with bounded UTF-8 decoding and a safe plural-expression interpreter. The shared generator preserves context and catalog-specific plural rules. No downloaded Language file is executed.
+Languages are data catalogs, not executable code. Each Language directory contains only its workspace package identity, `manifest.json`, locale presentation metadata, and Gettext assets: a POT source template, translator PO source, and compiled MO runtime catalog. Core resolves the declared MO asset directly; there is no Language TypeScript entrypoint, catalog shim, build config, or executable extension code. Core validates and parses MO files with bounded UTF-8 decoding and a safe plural-expression interpreter. The shared generator preserves context and catalog-specific plural rules. No downloaded Language file is executed.
 
 ## Shared rules
 
@@ -21,3 +21,4 @@ Languages are data catalogs, not executable code. Each Language declares locale,
 - Scope support is declared in the manifest and enforced before lifecycle writes.
 - Marketplace archives are content-addressed, checksum-verified, path-confined, and stored under separate physical roots: `installed/plugins`, `installed/themes`, and `installed/languages`.
 - Core owns the framework primitives; family registries and lifecycle tables remain separate.
+- Plugin and Theme source code may use the single shared Core extension TypeScript config; per-family configs contain only local include globs. Generated `node_modules/` links and `.turbo/` caches are workspace artifacts, ignored by Git, and are never release contents.

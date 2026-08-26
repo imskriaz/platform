@@ -2,9 +2,13 @@ import { validateLanguageCatalog, type LanguageManifest } from './service.ts';
 import { hasLanguageCatalog, parseLanguageManifest } from '@platform/extensions';
 import englishLanguageManifestJSON from '@platform/language-english' with { type: 'json' };
 import banglaLanguageManifestJSON from '@platform/language-bangla' with { type: 'json' };
-import { banglaLanguageCatalogURL } from '@platform/language-bangla/catalog';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { parseMO } from '@platform/i18n';
+
+const require = createRequire(import.meta.url);
+const banglaLanguageCatalogURL = pathToFileURL(require.resolve('@platform/language-bangla/platform-bn.mo'));
 
 export type LanguageMessageCatalog = Readonly<{ locale: string; messages: Readonly<Record<string, string>> }>;
 
