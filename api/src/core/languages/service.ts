@@ -7,6 +7,7 @@ import {
   type LanguageLifecycleRow,
 } from './repository.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
+import { validateExtensionIdentity } from '@alumnicommons/extensions';
 
 const MAXIMUM_LANGUAGES = 1_000;
 const languageKeyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
@@ -106,6 +107,7 @@ export function validateLanguageCatalog(
   const locales = new Set<string>();
   const pathSegments = new Set<string>();
   const validated = manifests.map((manifest) => {
+    validateExtensionIdentity(manifest, 'Language');
     if (
       !languageKeyPattern.test(manifest.key)
       || manifest.key.length > 160
