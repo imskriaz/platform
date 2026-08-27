@@ -30,6 +30,14 @@ test('creates stable bounded occurrences for descendant Containers and fields', 
   assert.equal(reconcileFormOccurrences(schema, first, {}, createId), first);
 });
 
+test('uses deterministic fallback occurrence ids when no generator is supplied', () => {
+  const schema = repeatSchema();
+  assert.deepEqual(
+    reconcileFormOccurrences(schema, {}, {}),
+    reconcileFormOccurrences(schema, {}, {}),
+  );
+});
+
 test('restores occurrence identity from existing values and removes only the selected branch', () => {
   const containerId = 'd44a97a4-152d-44f7-b285-e023339a6c20';
   const nestedId = '2a3887c8-cac8-4ae0-8cea-4ae196deecf0';

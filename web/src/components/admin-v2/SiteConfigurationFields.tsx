@@ -3,7 +3,7 @@
 import { type SiteConfigurationInput } from '@platform/api-client';
 import { AdminFormControl } from '@platform/ui';
 import { text } from '@/lib/text';
-import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { usePrimaryLanguageOptions, useTimeZoneOptions } from './SiteRegionalSelects';
 import { SiteIconControl } from './SiteIconControl';
 import { SiteURLAliasesEditor } from './SiteURLAliasesEditor';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
@@ -60,6 +60,7 @@ export function SiteConfigurationFields({
 }) {
   const __ = useAdminTranslations();
   const languages = usePrimaryLanguageOptions(value.locale);
+  const timeZones = useTimeZoneOptions(value.timezone);
 
   return (
     <>
@@ -110,9 +111,9 @@ export function SiteConfigurationFields({
         onChange={(locale) => onChange({ ...value, locale: text(locale) })}
       />
       <AdminFormControl
-        disabled={disabled}
+        disabled={disabled || timeZones.loading}
         field={localizeAdminField(siteConfigurationFields.timezone, __)}
-        options={timeZoneOptions(value.timezone)}
+        options={timeZones.options}
         value={value.timezone}
         onChange={(timezone) => onChange({ ...value, timezone: text(timezone) })}
       />

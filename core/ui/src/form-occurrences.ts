@@ -31,12 +31,14 @@ export function reconcileFormOccurrences(
   schema: FieldSchemaDefinition,
   previous: FormOccurrenceState,
   values: FieldValueMap,
-  createId: () => string = () => crypto.randomUUID(),
+  createId?: () => string,
   initializeItems = true,
 ): FormOccurrenceState {
+  let sequence = 0;
+  const nextId = createId ?? (() => `occurrence-${sequence++}`);
   const next: Record<string, readonly string[]> = {};
   for (const group of ordered(schema.groups)) {
-    reconcileGroup(group, [group.key], [], previous, values, next, createId, initializeItems);
+    reconcileGroup(group, [group.key], [], previous, values, next, nextId, initializeItems);
   }
   return occurrenceStatesEqual(previous, next) ? previous : next;
 }

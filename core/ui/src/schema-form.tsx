@@ -150,7 +150,7 @@ function SchemaFormWithAdapter({
   const instanceId = sanitizeId(React.useId());
   const [currentPageKey, setCurrentPageKey] = React.useState('');
   const [occurrences, setOccurrences] = React.useState<FormOccurrenceState>(() => (
-    reconcileFormOccurrences(schema, {}, values, () => crypto.randomUUID(), mode === 'edit')
+    reconcileFormOccurrences(schema, {}, values, initialOccurrenceIdFactory(instanceId), mode === 'edit')
   ));
   const registry = React.useMemo<FormControlRegistry>(
     () => Object.freeze({ ...coreFormControlRegistry, ...inheritedControls, ...controls }),
@@ -399,7 +399,7 @@ function FormGroup({
         </div>
         {occurrenceIds.length === 0 ? (
           <p className="rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
-            No {group.label.toLocaleLowerCase()} added.
+            No {group.label.toLowerCase()} added.
           </p>
         ) : occurrenceIds.map((occurrenceId, index) => (
           <div
@@ -649,7 +649,7 @@ function RepeatField({
       </div>
       {occurrenceIds.length === 0 ? (
         <p className="col-span-12 rounded-md border border-dashed border-[var(--form-border,#cbd5e1)] px-3 py-4 text-sm text-[var(--form-muted,var(--text-secondary,#64748b))]">
-          No {field.general.label.toLocaleLowerCase()} added.
+          No {field.general.label.toLowerCase()} added.
         </p>
       ) : occurrenceIds.map((occurrenceId, index) => {
         const itemOccurrencePath = [...occurrencePath, occurrenceId];
@@ -1053,6 +1053,11 @@ function validateVisiblePage(instanceId: string, page: FieldGroupDefinition): bo
 
 function sanitizeId(value: string): string {
   return `form-${value.replace(/[^A-Za-z0-9_-]/gu, '')}`;
+}
+
+function initialOccurrenceIdFactory(instanceId: string): () => string {
+  let sequence = 0;
+  return () => `${instanceId}-initial-occurrence-${sequence++}`;
 }
 
 function stepHeadingId(instanceId: string, group: FieldGroupDefinition): string {

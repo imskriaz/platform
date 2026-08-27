@@ -18,7 +18,7 @@ export function MembershipPermissionState({ scope }: { scope: 'Platform' | 'Netw
 
 export function MembershipLoadingState({ label }: { label: string }) {
   const __ = useAdminTranslations();
-  return <LoadingState message={__('Loading {label}…', { label: __(label).toLocaleLowerCase() })} />;
+  return <LoadingState message={__('Loading {label}…', { label: __(label).toLowerCase() })} />;
 }
 
 export function MembershipErrorState({

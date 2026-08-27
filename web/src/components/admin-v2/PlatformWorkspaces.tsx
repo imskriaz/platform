@@ -47,7 +47,7 @@ import {
 } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
 import { adminSiteTarget } from './adminToolbarModel';
-import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { usePrimaryLanguageOptions, useTimeZoneOptions } from './SiteRegionalSelects';
 import {
   initialSiteConfiguration,
   SiteConfigurationFields,
@@ -144,6 +144,8 @@ export function PlatformNetworksWorkspace() {
   const [networkInput, setNetworkInput] = useState(initialNetworkInput);
   const createLanguages = usePrimaryLanguageOptions(networkInput.default_locale);
   const editLanguages = usePrimaryLanguageOptions(editInput?.default_locale ?? 'en');
+  const createTimeZones = useTimeZoneOptions(networkInput.default_timezone);
+  const editTimeZones = useTimeZoneOptions(editInput?.default_timezone ?? 'UTC');
   const [notice, setNotice] = useState('');
   const dialogTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -403,9 +405,9 @@ export function PlatformNetworksWorkspace() {
                 }}
               />
               <AdminFormControl
-                disabled={createNetwork.isPending}
+                disabled={createNetwork.isPending || createTimeZones.loading}
                 field={networkConfigurationFields.default_timezone}
-                options={timeZoneOptions(networkInput.default_timezone)}
+                options={createTimeZones.options}
                 value={networkInput.default_timezone}
                 onChange={(timezone) => {
                   const default_timezone = text(timezone);
@@ -537,9 +539,9 @@ export function PlatformNetworksWorkspace() {
                   onChange={(default_locale) => setEditInput({ ...editInput, default_locale: text(default_locale) })}
                 />
                 <AdminFormControl
-                  disabled={updateNetwork.isPending}
+                  disabled={updateNetwork.isPending || editTimeZones.loading}
                   field={networkConfigurationFields.default_timezone}
-                  options={timeZoneOptions(editInput.default_timezone)}
+                  options={editTimeZones.options}
                   value={editInput.default_timezone}
                   onChange={(default_timezone) => setEditInput({ ...editInput, default_timezone: text(default_timezone) })}
                 />

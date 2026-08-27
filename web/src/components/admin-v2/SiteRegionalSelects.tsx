@@ -2,6 +2,7 @@
 
 import { useActiveLanguages } from '@platform/api-client';
 import { AdminFormControl, type FormOption } from '@platform/ui';
+import { useEffect, useState } from 'react';
 import { text } from '@/lib/text';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
 
@@ -12,8 +13,6 @@ type RegionalSelectProps = {
   value: string;
   onChange: (value: string) => void;
 };
-
-const timeZoneGroups = buildTimeZoneGroups();
 
 export function usePrimaryLanguageOptions(currentLocale: string): {
   loading: boolean;
@@ -32,14 +31,30 @@ export function usePrimaryLanguageOptions(currentLocale: string): {
   };
 }
 
-export function timeZoneOptions(currentTimeZone: string): readonly FormOption[] {
+export function useTimeZoneOptions(currentTimeZone: string): {
+  loading: boolean;
+  options: readonly FormOption[];
+} {
+  const [catalogReady, setCatalogReady] = useState(false);
+
+  useEffect(() => setCatalogReady(true), []);
+
+  return {
+    loading: !catalogReady,
+    options: timeZoneOptions(currentTimeZone, catalogReady),
+  };
+}
+
+export function timeZoneOptions(currentTimeZone: string, includeCatalog = true): readonly FormOption[] {
   const options: FormOption[] = [{ label: 'UTC', value: 'UTC' }];
-  for (const group of timeZoneGroups) {
-    for (const timeZone of group.timeZones) {
-      options.push({
-        label: `${group.name} — ${timeZoneLabel(timeZone, group.name)}`,
-        value: timeZone,
-      });
+  if (includeCatalog) {
+    for (const group of buildTimeZoneGroups()) {
+      for (const timeZone of group.timeZones) {
+        options.push({
+          label: `${group.name} — ${timeZoneLabel(timeZone, group.name)}`,
+          value: timeZone,
+        });
+      }
     }
   }
   return currentTimeZone === 'UTC' || options.some((option) => option.value === currentTimeZone)
@@ -69,11 +84,12 @@ export function TimeZoneSelect({
   value,
   onChange,
 }: RegionalSelectProps) {
+  const timeZones = useTimeZoneOptions(value);
   return (
     <AdminFormControl
-      disabled={disabled}
+      disabled={disabled || timeZones.loading}
       field={labelHidden(siteConfigurationFields.timezone)}
-      options={timeZoneOptions(value)}
+      options={timeZones.options}
       value={value}
       onChange={(timezone) => onChange(text(timezone))}
     />
@@ -82,6 +98,7 @@ export function TimeZoneSelect({
 
 function buildTimeZoneGroups(): Array<{ name: string; timeZones: string[] }> {
   const groups = new Map<string, string[]>();
+  if (typeof Intl.supportedValuesOf !== 'function') return [];
   for (const timeZone of Intl.supportedValuesOf('timeZone')) {
     const separator = timeZone.indexOf('/');
     const group = separator === -1 ? 'Other' : timeZone.slice(0, separator);

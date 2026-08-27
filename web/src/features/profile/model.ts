@@ -51,7 +51,7 @@ export function automaticPlural(value: string): string {
     ['alumna', 'alumnae'],
     ['alumni', 'alumni'],
   ]);
-  const replacement = irregular.get(value.toLocaleLowerCase());
+  const replacement = irregular.get(value.toLowerCase());
   if (replacement) return /^[A-Z]/u.test(value) ? replacement.replace(/^./u, (letter) => letter.toUpperCase()) : replacement;
   if (/[^aeiou]y$/iu.test(value)) return `${value.slice(0, -1)}ies`;
   if (/(?:s|x|z|ch|sh)$/iu.test(value)) return `${value}es`;

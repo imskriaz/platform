@@ -10,6 +10,7 @@ import { Bell } from "lucide-react";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
 import { siteExtensionRegistry } from "@/extensions/registry";
+import { formatMediumDate } from "@/lib/dateFormat";
 
 export default function HomePage() {
   const posts = usePosts({ limit: 6, offset: 0 });
@@ -48,7 +49,7 @@ export default function HomePage() {
     type: post.post_type,
     status: post.status,
     slug: post.slug,
-    publishedLabel: post.published_at ? formatDate(post.published_at) : "",
+    publishedLabel: post.published_at ? formatMediumDate(post.published_at, "") : "",
   }));
 
   return (
@@ -142,9 +143,4 @@ function ImportantRailLink({
       </span>
     </Link>
   );
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
 }

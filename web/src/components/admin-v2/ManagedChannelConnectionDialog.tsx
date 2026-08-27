@@ -82,6 +82,7 @@ export function ManagedChannelConnectionDialog({
   const [attemptEnd, setAttemptEnd] = useState<'expired' | 'invalidated' | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
+  const [now, setNow] = useState<number | undefined>();
   const pending = startPending || disconnectPending;
   const methodSupported = provider?.artifact_kinds.includes(method) ?? false;
   const exactConnection = ownsManagedConnection(area, connection);
@@ -99,6 +100,7 @@ export function ManagedChannelConnectionDialog({
 
   useEffect(() => {
     if (!artifact) return;
+    setNow(Date.now());
     const expiresIn = new Date(artifact.expiresAt).valueOf() - Date.now();
     if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
       setArtifact(null);
@@ -164,7 +166,9 @@ export function ManagedChannelConnectionDialog({
   }
 
   const state = connection?.status ?? 'disconnected';
-  const artifactMatches = pairingArtifactDisposition(artifact, connection) === 'active';
+  const artifactMatches = artifact !== null && (
+    now === undefined || pairingArtifactDisposition(artifact, connection, now) === 'active'
+  );
   const effectiveState = artifactMatches
     ? 'awaiting_artifact'
     : state;
@@ -476,7 +480,12 @@ function channelLabel(channel: ChannelConfiguration | undefined): string {
 function formatRelativeExpiry(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.valueOf())) return 'shortly';
-  return `at ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date)}`;
+  return `at ${new Intl.DateTimeFormat('en', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    timeZoneName: 'short',
+  }).format(date)}`;
 }
 
 function formatPairingCode(code: string): string {

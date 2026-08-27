@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { AssetPickerDialog } from './AssetPickerDialog';
-import { timeZoneOptions } from './SiteRegionalSelects';
+import { useTimeZoneOptions } from './SiteRegionalSelects';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';
@@ -30,6 +30,7 @@ export function SiteSettingsWorkspace() {
   const settings = useSiteSettings({ retry: false });
   const update = useUpdateSiteSettings();
   const [draft, setDraft] = useState<DraftSettings>();
+  const timeZones = useTimeZoneOptions(draft?.timezone ?? 'UTC');
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const iconButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -145,8 +146,9 @@ export function SiteSettingsWorkspace() {
           onChange={(status) => changeDraft(setDraft, draft, { status: text(status) as DraftSettings['status'] }, update.reset)}
         />
         <AdminFormControl
+          disabled={timeZones.loading}
           field={localizeAdminField(siteSettingsFields.timezone, __)}
-          options={timeZoneOptions(draft.timezone)}
+          options={timeZones.options}
           value={draft.timezone}
           onChange={(timezone) => changeDraft(setDraft, draft, { timezone: text(timezone) }, update.reset)}
         />

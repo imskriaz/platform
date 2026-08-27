@@ -18,7 +18,7 @@ export function ProfilePermissionState({ scope }: { scope: 'Platform' | 'Network
 
 export function ProfileLoadingState({ label }: { label: string }) {
   const __ = useAdminTranslations();
-  return <LoadingState message={__('Loading {label}…', { label: __(label).toLocaleLowerCase() })} />;
+  return <LoadingState message={__('Loading {label}…', { label: __(label).toLowerCase() })} />;
 }
 
 export function ProfileErrorState({ error, title, onRetry }: {

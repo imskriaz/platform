@@ -292,5 +292,5 @@ function tableDiagnostics(tab: Exclude<TableTab, "rows">, table: DatabaseTableDa
 }
 
 function formatCount(value: number) {
-  return new Intl.NumberFormat().format(value);
+  return new Intl.NumberFormat('en').format(value);
 }

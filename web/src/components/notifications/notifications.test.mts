@@ -21,6 +21,10 @@ test("formats compact notification timestamps without exposing implementation de
     formatNotificationTime("2026-08-19T12:00:00.000Z", now),
     "2d ago",
   );
+  assert.equal(
+    formatNotificationTime("2026-08-19T12:00:00.000Z"),
+    "Aug 19",
+  );
 });
 
 test("keeps the notification center compact, explicit, and signed-in only", async () => {

@@ -164,8 +164,8 @@ function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Arra
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const currentForm = forms.find((form) => form.id === formId) ?? forms[0];
-  const normalizedSearch = search.trim().toLocaleLowerCase();
-  const visibleForms = forms.filter((form) => form.name.toLocaleLowerCase().includes(normalizedSearch));
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleForms = forms.filter((form) => form.name.toLowerCase().includes(normalizedSearch));
 
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(''); }}>
@@ -298,7 +298,7 @@ function saveState(error: Error | null, saved: boolean, dirty: boolean, saving: 
   if (saving) return { icon: LoaderCircle, message: 'Saving form', className: 'text-[#2271b1]' };
   if (error) {
     const message = error instanceof FormApiError && error.status === 409
-      ? 'Save conflict. Your changes are preserved; reload and compare before saving again.'
+      ? 'Save conflict. This form changed elsewhere; your changes are preserved. Reload and compare before saving again.'
       : 'Form could not be saved. Try again.';
     return { icon: CircleAlert, message, className: 'text-red-700' };
   }

@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { text } from '@/lib/text';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
-import { timeZoneOptions, usePrimaryLanguageOptions } from './SiteRegionalSelects';
+import { usePrimaryLanguageOptions, useTimeZoneOptions } from './SiteRegionalSelects';
 import { networkSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import {
@@ -26,6 +26,7 @@ export function NetworkSettingsWorkspace() {
   const update = useUpdateNetworkSettings();
   const [draft, setDraft] = useState<NetworkSettings>();
   const languages = usePrimaryLanguageOptions(draft?.locale ?? 'en');
+  const timeZones = useTimeZoneOptions(draft?.timezone ?? 'UTC');
 
   useEffect(() => {
     if (settings.data && !draft) setDraft(settings.data);
@@ -107,8 +108,9 @@ export function NetworkSettingsWorkspace() {
             }}
           />
           <AdminFormControl
+            disabled={timeZones.loading}
             field={localizeAdminField(networkSettingsFields.timezone, __)}
-            options={timeZoneOptions(draft.timezone)}
+            options={timeZones.options}
             value={draft.timezone}
             onChange={(timezone) => {
               update.reset();

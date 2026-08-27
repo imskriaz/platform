@@ -24,6 +24,7 @@ import {
 import { UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { SiteLink as Link } from '@/components/SitePathProvider';
+import { formatMediumDateTime } from '@/lib/dateFormat';
 import {
   AdminListBottomControls,
   AdminListEmpty,
@@ -444,8 +445,5 @@ function commentAdminPostPath(comment: AdminComment): string {
 }
 
 function formatAdminCommentDate(value: string, locale: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf())
-    ? '—'
-    : new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return formatMediumDateTime(value, '—', locale);
 }

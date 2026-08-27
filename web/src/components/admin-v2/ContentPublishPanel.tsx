@@ -3,7 +3,7 @@
 import { Button } from '@platform/ui';
 import { CalendarDays, Eye, KeyRound } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatMediumDateTime } from '@/lib/dateFormat';
 import type { AdminContentStatus as ContentStatus } from './contentModel';
 import { useAdminTranslations } from './adminLocalization';
@@ -45,10 +45,22 @@ export function ContentPublishPanel({
   const [editingStatus, setEditingStatus] = useState(false);
   const [editingVisibility, setEditingVisibility] = useState(false);
   const [editingDate, setEditingDate] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
   const archived = savedStatus === 'archived';
   const published = savedStatus === 'published';
   const primaryStatus: ContentStatus = published ? status : 'published';
   const primaryLabel = published ? 'Update' : 'Publish';
+
+  useEffect(() => {
+    if (!publishedAt) {
+      setNow(null);
+      return;
+    }
+    const update = () => setNow(Date.now());
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, [publishedAt]);
 
   if (archived) {
     return (
@@ -125,7 +137,7 @@ export function ContentPublishPanel({
             <><span className="font-semibold">{__(visibility === 'private' ? 'Private' : 'Public')}</span>{' '}<button type="button" className="text-[var(--teal-700)] underline" onClick={() => setEditingVisibility(true)}>{__('Edit')}</button></>
           )}
         </PublishFact>
-        <PublishFact icon={<CalendarDays aria-hidden="true" />} label={__(publishedAt ? (isFuture(publishedAt) ? 'Schedule for' : 'Published on') : 'Publish')}>
+        <PublishFact icon={<CalendarDays aria-hidden="true" />} label={__(publishedAt ? (isFuture(publishedAt, now) ? 'Schedule for' : 'Published on') : 'Publish')}>
           {editingDate ? (
             <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5">
               <label className="sr-only" htmlFor="content-published-at">{__('Publication date')}</label>
@@ -173,8 +185,8 @@ function formatPublishDate(value: string) {
   return formatMediumDateTime(value);
 }
 
-function isFuture(value: string) {
-  return new Date(value).getTime() > Date.now();
+function isFuture(value: string, now: number | null) {
+  return now !== null && new Date(value).getTime() > now;
 }
 
 function toLocalDateTime(value: string | null) {

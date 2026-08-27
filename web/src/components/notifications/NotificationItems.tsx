@@ -3,6 +3,7 @@
 import type { Notification } from '@platform/api-client';
 import { Archive, Check, Circle, RotateCcw } from 'lucide-react';
 import { cn } from '@platform/ui';
+import { useEffect, useState } from 'react';
 import { formatNotificationTime } from './model';
 
 export function NotificationItems({
@@ -32,6 +33,15 @@ export function NotificationItems({
   onRetry: () => void;
   onStateChange?: (notification: Notification, status: Notification['status']) => void;
 }) {
+  const [now, setNow] = useState<number | undefined>();
+
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   if (isLoading) {
     return (
       <div className="divide-y divide-slate-100" aria-label={translate('Loading notifications')} aria-busy="true">
@@ -118,9 +128,8 @@ export function NotificationItems({
                   <time
                     className="mt-1 block text-[11px] text-slate-500"
                     dateTime={notification.created_at}
-                    suppressHydrationWarning
                   >
-                    {formatNotificationTime(notification.created_at)}
+                    {formatNotificationTime(notification.created_at, now)}
                   </time>
                   {unread && <span className="sr-only">{translate('Unread notification.')}</span>}
                 </span>

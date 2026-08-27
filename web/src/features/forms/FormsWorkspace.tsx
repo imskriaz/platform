@@ -252,7 +252,7 @@ function StatusBadge({ status }: { status: FormStatus }) {
 
 function emptyTitle(status: StatusFilter, search: string): string {
   if (search) return 'No forms match your search';
-  if (status !== 'all') return `No ${formStatusLabel(status).toLocaleLowerCase()} forms`;
+  if (status !== 'all') return `No ${formStatusLabel(status).toLowerCase()} forms`;
   return 'Create your first form';
 }
 

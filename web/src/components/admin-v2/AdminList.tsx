@@ -643,7 +643,7 @@ export function AdminListToolbar({
           aria-live="polite"
         >
           {total === undefined
-            ? `${__('Loading')} ${__(label).toLocaleLowerCase()}…`
+            ? `${__('Loading')} ${__(label).toLowerCase()}…`
             : `${total} ${__(total === 1 ? 'item' : 'items')}`}
         </p>
         {extensions}

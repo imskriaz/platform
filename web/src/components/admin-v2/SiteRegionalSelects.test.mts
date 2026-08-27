@@ -11,6 +11,8 @@ test('uses active Languages and the complete runtime timezone catalog', async ()
   assert.match(source, /language\.name/);
   assert.match(source, /language\.locale/);
   assert.match(source, /Intl\.supportedValuesOf\('timeZone'\)/);
+  assert.match(source, /useTimeZoneOptions/);
+  assert.match(source, /useEffect\(\(\) => setCatalogReady\(true\), \[\]\)/);
   assert.match(source, /timeZoneOptions/);
   assert.match(source, /<AdminFormControl/);
   assert.match(source, /siteConfigurationFields\.timezone/);

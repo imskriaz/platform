@@ -192,10 +192,10 @@ export function AdminShell({
         unique.set(child.href, { href: child.href, label: child.label });
       }
     }
-    const query = searchQuery.trim().toLocaleLowerCase();
+    const query = searchQuery.trim().toLowerCase();
     return [...unique.values()].filter((item) => (
-      item.label.toLocaleLowerCase().includes(query)
-      || __(item.label).toLocaleLowerCase().includes(query)
+      item.label.toLowerCase().includes(query)
+      || __(item.label).toLowerCase().includes(query)
     ));
   }, [navigation, searchQuery, __]);
 
@@ -315,7 +315,7 @@ export function AdminShell({
       }
     };
     const handleShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'k') {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setToolbarMenu('search');
       }

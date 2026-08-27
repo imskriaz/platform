@@ -18,10 +18,10 @@ export const memberTypeAdminService: MemberTypeAdminService = {
       ? await apiRequest<MemberTypeDefinition[]>('/api/v1/admin/platform/member-types')
       : await apiRequest<EffectiveMemberType[]>('/api/v1/admin/network/member-types');
     const normalized = values.map((value) => memberType(value, scope));
-    const search = request.search.trim().toLocaleLowerCase();
+    const search = request.search.trim().toLowerCase();
     const filtered = normalized.filter((value) => (
       (!request.status || value.status === request.status)
-      && (!search || `${value.name} ${value.pluralName} ${value.description} ${value.key}`.toLocaleLowerCase().includes(search))
+      && (!search || `${value.name} ${value.pluralName} ${value.description} ${value.key}`.toLowerCase().includes(search))
     ));
     return page(filtered, request.offset, request.limit);
   },

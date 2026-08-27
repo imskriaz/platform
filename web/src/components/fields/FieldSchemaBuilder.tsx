@@ -503,11 +503,11 @@ function ElementPickerPanel({
 }) {
   const [search, setSearch] = useState('');
   const [expandedCategories, setExpandedCategories] = useState<ReadonlySet<string>>(() => new Set(['basic-information']));
-  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const normalizedSearch = search.trim().toLowerCase();
   const categories = fieldPalette
     .map((category) => ({
       ...category,
-      fields: category.fields.filter((field) => `${category.label} ${field.label}`.toLocaleLowerCase().includes(normalizedSearch)),
+      fields: category.fields.filter((field) => `${category.label} ${field.label}`.toLowerCase().includes(normalizedSearch)),
     }))
     .filter((category) => category.fields.length > 0);
   return (

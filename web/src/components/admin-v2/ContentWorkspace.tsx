@@ -232,7 +232,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
                   style={depth > 0 ? { paddingInlineStart: `${Math.min(depth - 1, 7) * 16}px` } : undefined}
                 >
                   {depth > 0 && <span aria-hidden="true">— </span>}
-                  {item.title || `(${__('no')} ${__(singular).toLocaleLowerCase()} ${__('title')})`}
+                  {item.title || `(${__('no')} ${__(singular).toLowerCase()} ${__('title')})`}
                 </span>
               </Link>
             </AdminListPrimaryAction>
@@ -348,7 +348,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       {(list.isLoading || postTypes.isLoading) && <p className="py-6 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
       {(list.error || postTypes.error) && <ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => { void list.refetch(); void postTypes.refetch(); }} />}
       {postTypes.data && !definition && <ErrorState title={__('Content type unavailable')} onRetry={() => postTypes.refetch()} />}
-      {definition && list.data?.items.length === 0 && <AdminListEmpty title={__('No {items} found', { items: __(label).toLocaleLowerCase() })} description={status === 'archived' ? __('Trash is empty.') : __('Add the first {item} or change the current filters.', { item: __(singular).toLocaleLowerCase() })} action={!search && !status ? { label: __('Add New'), onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
+      {definition && list.data?.items.length === 0 && <AdminListEmpty title={__('No {items} found', { items: __(label).toLowerCase() })} description={status === 'archived' ? __('Trash is empty.') : __('Add the first {item} or change the current filters.', { item: __(singular).toLowerCase() })} action={!search && !status ? { label: __('Add New'), onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {definition && list.data && list.data.items.length > 0 && (
         <>
           <AdminListTable listId={`${contentType}-content`} caption={label} items={rows} getRowKey={({ item }) => item.id} columns={visibleColumns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: ({ item }) => item.title }} className="min-w-[760px]" />
