@@ -81,6 +81,7 @@ export function normalizeCreateTerm(input: CreateAdminTermInput): TermMutationIn
     taxonomy: input.taxonomy.trim().toLowerCase() as CreateAdminTermInput['taxonomy'],
     locale: input.locale.trim(),
     parent_term_id: normalizeOptionalId(input.parent_term_id),
+    translation_term_id: normalizeOptionalId(input.translation_term_id),
     name: input.name.trim(),
     slug: input.slug.trim().toLowerCase(),
     description: input.description.trim(),

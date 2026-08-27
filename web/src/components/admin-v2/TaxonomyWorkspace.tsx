@@ -32,6 +32,7 @@ const emptyTermDraft = {
   slug: '',
   description: '',
   parentTermID: '',
+  translationTermID: null as string | null,
 };
 
 export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
@@ -61,12 +62,13 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   }
 
   function editTerm(term: AdminTerm) {
-    setEditing(term);
+    setEditing(term.translation_missing ? null : term);
     setDraft({
       name: term.name,
       slug: term.slug,
       description: term.description ?? '',
       parentTermID: term.parent_term_id ?? '',
+      translationTermID: term.translation_missing ? term.id : null,
     });
     setNotice('');
   }
@@ -95,6 +97,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
           taxonomy,
           locale,
           parent_term_id: taxonomy === 'category' ? draft.parentTermID || null : null,
+          translation_term_id: draft.translationTermID,
           name,
           slug,
           description: draft.description.trim(),
@@ -122,17 +125,24 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   async function applyBulkAction() {
     if (bulkAction !== 'delete' || selected.length === 0 || !list.data) return;
     const selectedTerms = list.data.items.filter((term) => selected.includes(term.id));
-    try {
-      for (const term of selectedTerms) {
+    const failedIds: string[] = [];
+    for (const term of selectedTerms) {
+      try {
         await remove.mutateAsync({ termId: term.id, revision: term.revision });
+      } catch {
+        failedIds.push(term.id);
       }
+    }
+    const succeeded = selectedTerms.length - failedIds.length;
+    if (failedIds.length > 0) {
+      setSelected(failedIds);
+      setNotice(__('{succeeded} deleted; {failed} failed. Review the error and retry.', { succeeded, failed: failedIds.length }));
+    } else {
       setNotice(`${selectedTerms.length} ${selectedTerms.length === 1 ? singular : label} deleted.`);
       setSelected([]);
-      setBulkAction('');
       if (editing && selected.includes(editing.id)) resetForm();
-    } catch {
-      // Successful deletions remain deleted; the remaining selection can be retried.
     }
+    setBulkAction('');
   }
 
   const bulkControls = (
@@ -162,17 +172,18 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
       className: 'px-3 py-2 align-top',
       render: (term) => (
         <>
-          <AdminListPrimaryAction>
-            {term.inherited ? <span>{term.name}</span> : <button type="button" onClick={() => editTerm(term)}>{term.name}</button>}
-          </AdminListPrimaryAction>
+            <AdminListPrimaryAction>
+            {(term.inherited && !term.translation_missing) ? <span>{term.name}</span> : <button type="button" className={term.translation_missing ? 'text-[var(--text-secondary)] opacity-70' : undefined} onClick={() => editTerm(term)}>{term.name}</button>}
+            </AdminListPrimaryAction>
+          {term.translation_missing && <p className="text-xs text-[var(--text-secondary)]">{__('Primary-language fallback; save to create this translation')}</p>}
           {term.inherited && <p className="text-xs text-[var(--text-secondary)]">{__('Inherited from an ancestor Network')}</p>}
           <AdminListRowActions>
-            {term.inherited ? (
+            {term.inherited && !term.translation_missing ? (
               <span className="text-[var(--text-secondary)]">{__('Managed by its owning Network')}</span>
             ) : (
               <>
-                <button type="button" onClick={() => editTerm(term)}>{__('Edit')}</button>
-                <button type="button" className="text-red-700" disabled={pending} onClick={() => deleteTerm(term)}>{__('Delete')}</button>
+                <button type="button" onClick={() => editTerm(term)}>{__(term.translation_missing ? 'Translate' : 'Edit')}</button>
+                {!term.translation_missing && <button type="button" className="text-red-700" disabled={pending} onClick={() => deleteTerm(term)}>{__('Delete')}</button>}
               </>
             )}
           </AdminListRowActions>
@@ -220,7 +231,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
           {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
           {list.data && list.data.items.length > 0 && (
             <>
-            <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name, isDisabled: (term) => term.inherited }} className="min-w-[620px]" />
+            <AdminListTable listId={`taxonomy-${taxonomy}`} caption={label} items={list.data.items} getRowKey={(term) => term.id} columns={columns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: (term) => term.name, isDisabled: (term) => term.inherited || term.translation_missing === true }} className="min-w-[620px]" />
               <AdminListBottomControls actions={bulkControls}>
                 <AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelected([]); }} embedded />
               </AdminListBottomControls>

@@ -11,6 +11,7 @@ import {
 } from '@/features/memberships/services';
 import { memberTypeAdminService } from '@/features/profile/services';
 import type { AdminWorkspaceAccess } from './adminWorkspaceTypes';
+import { useAdminTranslations } from './adminLocalization';
 import {
   adminDestinationPlugin,
   type AdminArea,
@@ -56,8 +57,9 @@ const TaxonomyWorkspace = dynamic(() => import('./TaxonomyWorkspace').then((load
 const UserEditorWorkspace = dynamic(() => import('./UserEditorWorkspaces').then((loaded) => loaded.UserEditorWorkspace), { loading: WorkspaceLoading });
 
 function WorkspaceLoading() {
+  const __ = useAdminTranslations();
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading workspace">
+    <div className="space-y-3" aria-busy="true" aria-label={__('Loading workspace')}>
       <div className="h-7 w-48 animate-pulse rounded bg-slate-200" />
       <div className="h-24 animate-pulse rounded border border-slate-200 bg-white" />
     </div>
@@ -216,13 +218,20 @@ function pluginWorkspace({
   if (loading) return <WorkspaceLoading />;
   if (error) {
     return (
-      <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
-        <ErrorState className="my-0" title={`${unavailableTitle} — Plugin status could not be loaded`} onRetry={onRetry} />
-      </main>
+      <PluginWorkspaceError unavailableTitle={unavailableTitle} onRetry={onRetry} />
     );
   }
   if (enabled) return workspace();
   return <AdminPermissionWorkspace title={unavailableTitle} description={inactiveDescription} />;
+}
+
+function PluginWorkspaceError({ unavailableTitle, onRetry }: { unavailableTitle: string; onRetry: () => void }) {
+  const __ = useAdminTranslations();
+  return (
+    <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
+      <ErrorState className="my-0" title={__('{title} — Plugin status could not be loaded', { title: __(unavailableTitle) })} onRetry={onRetry} />
+    </main>
+  );
 }
 
 type SettingsSection = 'general' | 'language' | 'permalinks' | 'notifications';

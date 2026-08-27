@@ -118,10 +118,10 @@ function PublicHeader({
                 Sign in
               </Link>
               <Link
-                href="/register"
+                href="/login"
                 className="hidden min-h-10 items-center rounded-full bg-[#ef7b22] px-4 text-sm font-bold text-white shadow-sm hover:bg-[#d96815] sm:inline-flex"
               >
-                Join the community
+                Sign in to participate
               </Link>
             </>
           )}

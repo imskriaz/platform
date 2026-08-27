@@ -332,9 +332,9 @@ async function assertLongTermIntegrity(client) {
     }
 
     await client.query(`
-      INSERT INTO term (id, network_id, taxonomy, name, slug, sort_order) VALUES
-        (9201, 921, 'category', 'Integrity A', 'integrity-a', 0),
-        (9202, 921, 'category', 'Integrity B', 'integrity-b', 1)
+      INSERT INTO term (id, network_id, taxonomy, locale, name, slug, sort_order) VALUES
+        (9201, 921, 'category', 'en', 'Integrity A', 'integrity-a', 0),
+        (9202, 921, 'category', 'en', 'Integrity B', 'integrity-b', 1)
     `);
     await client.query('UPDATE term SET parent_term_id = 9202 WHERE id = 9201');
     await client.query('SAVEPOINT taxonomy_cycle');

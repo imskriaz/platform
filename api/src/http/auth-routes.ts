@@ -31,9 +31,12 @@ export async function routeAuthenticationOperation(
   passwordLimiter: PasswordAttemptLimiterContract = passwordAttemptLimiter(),
 ): Promise<Response> {
   try {
+    // Authentication operations have no query parameters in the OpenAPI
+    // contract. Rejecting them uniformly prevents malformed clients from
+    // silently drifting through the auth surface.
+    assertNoQuery(request);
     switch (operationId) {
       case 'getAuthMethods': {
-        assertNoQuery(request);
         const otp = await service.otpAvailability(tenant);
         return jsonResponse({ password: true, otp }, 200, authHeaders());
       }
@@ -250,7 +253,10 @@ async function readBrowserExchange(request: Request): Promise<BrowserAuthExchang
 }
 
 function authenticationError(error: unknown): Response {
-  if (error instanceof InvalidRequestError || error instanceof InvalidQueryError) {
+  if (error instanceof InvalidQueryError) {
+    return apiError(400, 'invalid_request', 'The request query is invalid.', authHeaders());
+  }
+  if (error instanceof InvalidRequestError) {
     return apiError(400, 'invalid_request', 'The request body is invalid.', authHeaders());
   }
   const errorCode = getAuthenticationErrorCode(error);

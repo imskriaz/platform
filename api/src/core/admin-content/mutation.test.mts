@@ -176,7 +176,7 @@ test('rejects post mutation without the compiled capability', async () => {
 test('authorizes term creation and uses the term mutation repository', async () => {
   let received: unknown;
   const term: AdminTerm = {
-    id: '5', network_id: '2', inherited: false, taxonomy: 'category', locale: 'en', name: 'News', slug: 'news', description: '', sort_order: 0,
+    id: '5', network_id: '2', inherited: false, translation_group_id: '5', taxonomy: 'category', locale: 'en', name: 'News', slug: 'news', description: '', sort_order: 0,
     status: 'active', post_count: 0, created_at: '2026-08-01T00:00:00.000Z', updated_at: '2026-08-01T00:00:00.000Z', revision: 'b'.repeat(43),
   };
   const reads: AdminTermRepository = {
@@ -191,5 +191,5 @@ test('authorizes term creation and uses the term mutation repository', async () 
   };
   const service = new DefaultAdminTermService(Object.assign(reads, mutation), new AllowAllRoles());
   assert.equal((await service.create(tenant, actor, { taxonomy: 'category', locale: 'en', name: ' News ', slug: 'News', description: '', sort_order: 0 })).id, '5');
-  assert.deepEqual(received, { taxonomy: 'category', locale: 'en', parent_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0 });
+  assert.deepEqual(received, { taxonomy: 'category', locale: 'en', parent_term_id: null, translation_term_id: null, name: 'News', slug: 'news', description: '', sort_order: 0 });
 });

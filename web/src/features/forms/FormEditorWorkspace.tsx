@@ -30,16 +30,18 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
+import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
 import { addPage } from '@/components/fields/fieldBuilderModel';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
-import type { FormDefinition, UpdateFormInput } from './types';
+import type { FormDefinition, FormStatus, UpdateFormInput } from './types';
 import { PdfExportPreview } from './PdfExportPreview';
 
 type EditorSection = 'edit' | 'settings' | 'confirmations' | 'pdf';
 
 export function FormEditorWorkspace({ formId }: { formId: string }) {
+  const __ = useAdminTranslations();
   const router = useRouter();
   const siteHref = useSiteHref();
   const query = useAdminForm(formId);
@@ -68,7 +70,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const dirty = Boolean(draft && query.data && !sameForm(draft, query.data));
   const publishing = draft?.status === 'published' && query.data?.status !== 'published';
   const publishReady = Boolean(draft && flattenFields(draft.schema.groups as FieldGroupDefinition[]).length > 0);
-  useUnsavedChanges(dirty && !update.isPending, 'Discard your unsaved form changes?');
+  useUnsavedChanges(dirty && !update.isPending, __('Discard your unsaved form changes?'));
 
   const save = () => {
     if (!draft) return;
@@ -77,7 +79,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 
   const switchForm = (nextFormId: string) => {
     if (nextFormId === formId) return;
-    if (dirty && !window.confirm('Discard your unsaved form changes?')) return;
+    if (dirty && !window.confirm(__('Discard your unsaved form changes?'))) return;
     router.push(siteHref(`/admin/forms/${encodeURIComponent(nextFormId)}`));
   };
 
@@ -90,10 +92,10 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   };
 
   if (query.isLoading || (!draft && !query.error)) {
-    return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><p className="border border-[var(--border-strong)] bg-white py-12 text-center text-[13px] text-[var(--text-secondary)]" role="status">Loading form…</p></main>;
+    return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><p className="border border-[var(--border-strong)] bg-white py-12 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading form…')}</p></main>;
   }
   if (query.error || !draft) {
-    return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><ErrorState title="Form unavailable" onRetry={() => query.refetch()} /></main>;
+    return <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5"><ErrorState title={__('Form unavailable')} onRetry={() => query.refetch()} /></main>;
   }
   const formOptions = formsQuery.data?.items.some((form) => form.id === formId)
     ? formsQuery.data.items
@@ -103,7 +105,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     <>
     <main id="admin-main" tabIndex={-1} className={`relative p-2 sm:p-3${pdfPreviewOpen ? ' print:hidden' : ''}`}>
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
-        <h1 className="sr-only">Edit form</h1>
+        <h1 className="sr-only">{__('Edit form')}</h1>
         <div className="mb-1 flex min-w-0 flex-wrap items-center gap-1 border border-[var(--border-strong)] bg-white p-1 shadow-sm">
           <FormSwitcher formId={formId} forms={formOptions} onSelect={switchForm} />
           <span className="mx-0.5 hidden h-6 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
@@ -116,8 +118,8 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
           />
           <div className="ml-auto flex items-center gap-1">
             <SettingsMenu section={section} onSelect={setSection} />
-            <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>Entries</Link>
-            <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form'}</Button>
+            <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
+            <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
             <SaveStateIcon error={update.error} saved={update.isSuccess} dirty={dirty} saving={update.isPending} blocked={publishing && !publishReady} />
           </div>
         </div>
@@ -127,7 +129,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
             activePageKey={activePageKey}
             definition={draft.schema as FieldSchemaDefinition}
             mode="definition"
-            schemaLabel="Form"
+            schemaLabel={__('Form')}
             showPageNavigation={false}
             onActivePageChange={setActivePageKey}
             onChange={(schema) => { update.reset(); setDraft((current) => current ? { ...current, schema: schema as FormDefinition['schema'] } : current); }}
@@ -146,14 +148,15 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
 }
 
 function PageToolbar({ activePageKey, active, groups, onAdd, onSelect }: { activePageKey?: string; active: boolean; groups: FieldGroupDefinition[]; onAdd: () => void; onSelect: (pageKey: string) => void }) {
+  const __ = useAdminTranslations();
   return (
-    <div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label="Form pages">
+    <div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
       {groups.map((group) => (
         <button key={group.key} type="button" className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onClick={() => onSelect(group.key)}>
-          {group.label || `Page ${group.sort_order + 1}`}
+          {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}
-      <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-[2px] text-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label="Add page" title="Add page" onClick={onAdd}>
+      <button type="button" className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-[2px] text-[#2271b1] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:min-w-8" aria-label={__('Add page')} title={__('Add page')} onClick={onAdd}>
         <Plus className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
@@ -161,6 +164,7 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect }: { activ
 }
 
 function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Array<{ id: string; name: string }>; onSelect: (formId: string) => void }) {
+  const __ = useAdminTranslations();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const currentForm = forms.find((form) => form.id === formId) ?? forms[0];
@@ -170,42 +174,43 @@ function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Arra
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(''); }}>
       <PopoverTrigger asChild>
-        <button type="button" id="form-switcher" className="flex min-h-10 min-w-0 max-w-full basis-full items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:max-w-[min(26rem,40vw)] sm:basis-auto" aria-label={`Switch form. Current form: ${currentForm?.name ?? 'Untitled form'}`}>
-          <span className="truncate">{currentForm?.name ?? 'Untitled form'}</span>
+        <button type="button" id="form-switcher" className="flex min-h-10 min-w-0 max-w-full basis-full items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:max-w-[min(26rem,40vw)] sm:basis-auto" aria-label={__('Switch form. Current form: {name}', { name: currentForm?.name ?? __('Untitled form') })}>
+          <span className="truncate">{currentForm?.name ?? __('Untitled form')}</span>
           <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={5} className="w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-[2px] p-0">
         <div className="relative border-b border-[var(--border)] p-2">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
-          <Input type="search" value={search} className="h-10 rounded-[2px] pl-8 text-[13px]" placeholder="Search forms" aria-label="Search forms" onChange={(event) => setSearch(event.target.value)} />
+          <Input type="search" value={search} className="h-10 rounded-[2px] pl-8 text-[13px]" placeholder={__('Search forms')} aria-label={__('Search forms')} onChange={(event) => setSearch(event.target.value)} />
         </div>
-        <div className="max-h-64 overflow-y-auto p-1" role="listbox" aria-label="Forms">
+        <div className="max-h-64 overflow-y-auto p-1" role="listbox" aria-label={__('Forms')}>
           {visibleForms.map((form) => (
             <button key={form.id} type="button" role="option" aria-selected={form.id === formId} className={`flex min-h-10 w-full items-center rounded-[2px] px-3 text-left text-[13px] hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2271b1] ${form.id === formId ? 'bg-[#f0f6fc] font-semibold text-[#2271b1]' : ''}`} onClick={() => { setOpen(false); onSelect(form.id); }}>
               <span className="truncate">{form.name}</span>
             </button>
           ))}
-          {visibleForms.length === 0 && <p className="px-3 py-5 text-center text-[13px] text-[var(--text-secondary)]">No forms match “{search.trim()}”.</p>}
+          {visibleForms.length === 0 && <p className="px-3 py-5 text-center text-[13px] text-[var(--text-secondary)]">{__('No forms match “{search}”.', { search: search.trim() })}</p>}
         </div>
-        <div className="border-t border-[var(--border)] bg-[#f6f7f7] p-2"><Link href="/admin/forms" className="inline-flex min-h-9 items-center px-2 text-[13px] font-medium text-[#2271b1] hover:underline">Manage all forms</Link></div>
+        <div className="border-t border-[var(--border)] bg-[#f6f7f7] p-2"><Link href="/admin/forms" className="inline-flex min-h-9 items-center px-2 text-[13px] font-medium text-[#2271b1] hover:underline">{__('Manage all forms')}</Link></div>
       </PopoverContent>
     </Popover>
   );
 }
 
 function SettingsMenu({ section, onSelect }: { section: EditorSection; onSelect: (section: EditorSection) => void }) {
+  const __ = useAdminTranslations();
   const [open, setOpen] = useState(false);
   const active = section === 'settings' || section === 'confirmations' || section === 'pdf';
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className={`${toolbarItemClass(active)} gap-1`} aria-current={active ? 'page' : undefined}>Settings <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></button>
+        <button type="button" className={`${toolbarItemClass(active)} gap-1`} aria-current={active ? 'page' : undefined}>{__('Settings')} <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></button>
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={5} className="w-56 rounded-[2px] p-1">
-        <button type="button" className={settingsMenuItemClass(section === 'settings')} onClick={() => { onSelect('settings'); setOpen(false); }}>Form settings</button>
-        <button type="button" className={settingsMenuItemClass(section === 'confirmations')} onClick={() => { onSelect('confirmations'); setOpen(false); }}>Confirmations</button>
-        <button type="button" className={settingsMenuItemClass(section === 'pdf')} onClick={() => { onSelect('pdf'); setOpen(false); }}>PDF</button>
+        <button type="button" className={settingsMenuItemClass(section === 'settings')} onClick={() => { onSelect('settings'); setOpen(false); }}>{__('Form settings')}</button>
+        <button type="button" className={settingsMenuItemClass(section === 'confirmations')} onClick={() => { onSelect('confirmations'); setOpen(false); }}>{__('Confirmations')}</button>
+        <button type="button" className={settingsMenuItemClass(section === 'pdf')} onClick={() => { onSelect('pdf'); setOpen(false); }}>{__('PDF')}</button>
       </PopoverContent>
     </Popover>
   );
@@ -220,11 +225,12 @@ function settingsMenuItemClass(active: boolean): string {
 }
 
 function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
+  const __ = useAdminTranslations();
   return (
     <section className="max-w-2xl border border-[var(--border-strong)] bg-white p-4" aria-labelledby="form-confirmations-heading">
-      <h2 id="form-confirmations-heading" className="text-base font-semibold">Default confirmation</h2>
-      <p className="mt-1 text-[13px] text-[var(--text-secondary)]">Shown after a response is accepted.</p>
-      <label htmlFor="form-confirmation-message" className="mt-4 block text-[13px] font-semibold">Message</label>
+      <h2 id="form-confirmations-heading" className="text-base font-semibold">{__('Default confirmation')}</h2>
+      <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{__('Shown after a response is accepted.')}</p>
+      <label htmlFor="form-confirmation-message" className="mt-4 block text-[13px] font-semibold">{__('Message')}</label>
       <textarea
         id="form-confirmation-message"
         className="mt-1 min-h-28 w-full border border-[var(--border-strong)] bg-white px-3 py-2 text-[14px] focus:border-[#2271b1] focus:outline-none focus:ring-1 focus:ring-[#2271b1]"
@@ -236,11 +242,12 @@ function FormConfirmations({ draft, onChange }: { draft: FormDefinition; onChang
 }
 
 function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (draft: FormDefinition) => void }) {
+  const __ = useAdminTranslations();
   return (
     <section className="max-w-2xl border border-[var(--border-strong)] bg-white p-4 sm:p-5" aria-labelledby="form-settings-heading">
-      <h2 id="form-settings-heading" className="text-base font-semibold">Form settings</h2>
+      <h2 id="form-settings-heading" className="text-base font-semibold">{__('Form settings')}</h2>
       <AdminSchemaForm
-        schema={formSettingsSchema}
+        schema={localizeAdminSchema(formSettingsSchema, __)}
         values={formSettingsValues(draft)}
         onValuesChange={(values) => onChange(formFromSettingsValues(draft, values))}
       />
@@ -249,46 +256,50 @@ function FormSettings({ draft, onChange }: { draft: FormDefinition; onChange: (d
 }
 
 function FormPdfSettings({ draft, onPreview }: { draft: FormDefinition; onPreview: () => void }) {
+  const __ = useAdminTranslations();
   return (
     <section className="max-w-2xl border border-[var(--border-strong)] bg-white p-4 sm:p-5" aria-labelledby="form-pdf-heading">
-      <h2 id="form-pdf-heading" className="text-base font-semibold">PDF design and export</h2>
+      <h2 id="form-pdf-heading" className="text-base font-semibold">{__('PDF design and export')}</h2>
       <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--text-secondary)]">
-        The PDF uses this form’s title, description, sections, and fields in a print-ready layout.
+        {__('The PDF uses this form’s title, description, sections, and fields in a print-ready layout.')}
       </p>
       <div className="mt-4 border border-[var(--border)] bg-[#f6f7f7] p-3">
         <p className="text-[13px] font-semibold text-[var(--text-primary)]">{draft.name}</p>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          {draft.schema.groups.length} {draft.schema.groups.length === 1 ? 'section' : 'sections'} · {flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} fields
+          {__('{sections} {sectionLabel} · {fields} fields', { sections: draft.schema.groups.length, sectionLabel: __(draft.schema.groups.length === 1 ? 'section' : 'sections'), fields: flattenFields(draft.schema.groups as FieldGroupDefinition[]).length })}
         </p>
       </div>
       <Button type="button" size="sm" className="mt-4 rounded-[2px]" onClick={onPreview}>
-        <FileDown size={15} aria-hidden="true" /> Preview and export PDF
+        <FileDown size={15} aria-hidden="true" /> {__('Preview and export PDF')}
       </Button>
     </section>
   );
 }
 
 function PublishDialog({ open, pending, draft, onOpenChange, onConfirm }: { open: boolean; pending: boolean; draft: FormDefinition; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+  const __ = useAdminTranslations();
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
       <DialogContent closeDisabled={pending}>
-        <DialogHeader><DialogTitle>Publish {draft.name}?</DialogTitle><DialogDescription>The form will accept responses wherever it is embedded.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{__('Publish {name}?', { name: draft.name })}</DialogTitle><DialogDescription>{__('The form will accept responses wherever it is embedded.')}</DialogDescription></DialogHeader>
         <DialogBody><dl className="grid grid-cols-2 gap-3 text-center"><Summary label="Sections" value={draft.schema.groups.length} /><Summary label="Fields" value={flattenFields(draft.schema.groups as FieldGroupDefinition[]).length} /></dl></DialogBody>
-        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>Keep editing</Button><Button type="button" disabled={pending} onClick={onConfirm}>{pending ? 'Publishing…' : 'Publish form'}</Button></DialogFooter>
+        <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{__('Keep editing')}</Button><Button type="button" disabled={pending} onClick={onConfirm}>{__(pending ? 'Publishing…' : 'Publish form')}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
 function Summary({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div className="min-w-0 border border-slate-200 bg-slate-50 p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 truncate text-sm font-semibold text-slate-950">{value}</dd></div>;
+  const __ = useAdminTranslations();
+  return <div className="min-w-0 border border-slate-200 bg-slate-50 p-3"><dt className="text-xs text-slate-600">{__(label)}</dt><dd className="mt-1 truncate text-sm font-semibold text-slate-950">{value}</dd></div>;
 }
 
 function SaveStateIcon({ error, saved, dirty, saving, blocked }: { error: Error | null; saved: boolean; dirty: boolean; saving: boolean; blocked: boolean }) {
+  const __ = useAdminTranslations();
   const state = saveState(error, saved, dirty, saving, blocked);
   const Icon = state.icon;
   return (
-    <span className={`grid min-h-10 min-w-10 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={state.message} title={state.message}>
+    <span className={`grid min-h-10 min-w-10 shrink-0 place-items-center sm:min-h-8 sm:min-w-8 ${state.className}`} role={error ? 'alert' : 'status'} aria-label={__(state.message)} title={__(state.message)}>
       <Icon className={`h-4 w-4 ${saving ? 'animate-spin' : ''}`} aria-hidden="true" />
     </span>
   );

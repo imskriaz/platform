@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { FieldDefinition } from '@platform/field';
+import type { FieldDefinition, FieldGroupDefinition, FieldSchemaDefinition } from '@platform/field';
 
 type MessageValues = Readonly<Record<string, string | number>>;
 type AdminTranslator = (message: string, values?: MessageValues) => string;
@@ -58,6 +58,31 @@ export function localizeAdminField(
           : '',
     },
   };
+}
+
+export function localizeAdminSchema(
+  schema: FieldSchemaDefinition,
+  translate: AdminTranslator,
+): FieldSchemaDefinition {
+  const localizeGroup = (group: FieldGroupDefinition): FieldGroupDefinition => ({
+    ...group,
+    label: translate(group.label),
+    description: translate(group.description),
+    groups: group.groups.map(localizeGroup),
+    fields: group.fields.map((field) => {
+      const localized = localizeAdminField(field, translate);
+      return localized.options?.type === 'entries' && localized.options.entries
+        ? {
+            ...localized,
+            options: {
+              ...localized.options,
+              entries: localized.options.entries.map((entry) => ({ ...entry, label: translate(entry.label) })),
+            },
+          }
+        : localized;
+    }),
+  });
+  return { ...schema, groups: schema.groups.map(localizeGroup) };
 }
 
 function interpolate(message: string, values?: MessageValues): string {

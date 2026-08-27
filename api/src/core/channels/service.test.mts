@@ -266,12 +266,12 @@ test('claims the next delivery wave only after the current wave settles', async 
 });
 
 test('a non-settling Plugin driver cannot block the outbox worker', async () => {
-  const scheduled: string[] = [];
+  const failed: string[] = [];
   let aborted = false;
   const repository = stubRepository({
     discoverDueNetworks: async () => ['3'],
     claimDue: async () => [claim('49')],
-    scheduleRetry: async (item) => { scheduled.push(item.id); return 'pending'; },
+    markFailed: async (item) => { failed.push(item.id); },
   });
   const driver: NotificationChannelDriver = {
     key: 'test.mail', supportedTypes: ['mail'], ready: () => true,
@@ -290,10 +290,10 @@ test('a non-settling Plugin driver cannot block the outbox worker', async () => 
   );
 
   assert.deepEqual(await service.processOutboxBatch(1), {
-    processed: 1, sent: 0, terminalFailures: 0, retryableFailures: 1,
+    processed: 1, sent: 0, terminalFailures: 1, retryableFailures: 0,
   });
   assert.equal(aborted, true);
-  assert.deepEqual(scheduled, ['49']);
+  assert.deepEqual(failed, ['49']);
 });
 
 test('advances and wraps independent delivery and cleanup Network cursors', async () => {

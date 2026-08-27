@@ -33,6 +33,7 @@ import {
   type AdminListColumn,
 } from '@/components/admin-v2/AdminList';
 import { AdminWorkspace } from '@/components/admin-v2/AdminWorkspace';
+import { useAdminTranslations } from '@/components/admin-v2/adminLocalization';
 import { FormApiError } from './api';
 import { useAdminForms, useCreateForm } from './hooks';
 import { formStatusLabel } from './model';
@@ -42,6 +43,7 @@ const pageSize = 20;
 type StatusFilter = 'all' | FormStatus;
 
 export function FormsWorkspace() {
+  const __ = useAdminTranslations();
   const router = useRouter();
   const siteHref = useSiteHref();
   const [status, setStatus] = useState<StatusFilter>('all');
@@ -63,7 +65,7 @@ export function FormsWorkspace() {
       title="Forms"
       description="Create forms and review submissions for this Site."
       help="Draft forms remain private. Publish a form when it is ready to accept responses."
-      action={<Button type="button" size="sm" variant="outline" className="rounded-none" onClick={() => setCreateOpen(true)}><Plus size={15} aria-hidden="true" /> Create form</Button>}
+      action={<Button type="button" size="sm" variant="outline" className="rounded-none" onClick={() => setCreateOpen(true)}><Plus size={15} aria-hidden="true" /> {__('Create form')}</Button>}
       searchControls={<AdminListSearch label="Forms" value={searchInput} onChange={setSearchInput} onSearch={() => { setOffset(0); setSelectedIds([]); setBulkAction(''); setSearch(searchInput.trim()); }} />}
       filterControls={
         <AdminListFilters label="Filter forms by status">
@@ -75,20 +77,20 @@ export function FormsWorkspace() {
               className={status === item ? 'font-semibold text-[var(--teal-700)]' : 'text-[var(--text-secondary)] hover:text-[var(--teal-700)]'}
               onClick={() => { setOffset(0); setSelectedIds([]); setBulkAction(''); setStatus(item); }}
             >
-              {item === 'all' ? 'All' : formStatusLabel(item)}
+              {__(item === 'all' ? 'All' : formStatusLabel(item))}
             </button>
           ))}
         </AdminListFilters>
       }
-      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds), query.isLoading)} />}
+      listControls={<AdminListToolbar label="Forms" total={query.data?.page.total} actions={formsBulkControls('forms-bulk-action-top', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds, __), query.isLoading, __)} />}
     >
       {query.isLoading ? (
-        <p className="border border-[var(--border-strong)] bg-white py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">Loading forms…</p>
+        <p className="border border-[var(--border-strong)] bg-white py-10 text-center text-[13px] text-[var(--text-secondary)]" role="status">{__('Loading forms…')}</p>
       ) : query.error ? (
-        <ErrorState title="Forms unavailable" onRetry={() => query.refetch()} />
+        <ErrorState title={__('Forms unavailable')} onRetry={() => query.refetch()} />
       ) : query.data?.items.length === 0 ? (
         <AdminListEmpty
-          title={emptyTitle(status, search)}
+          title={emptyTitle(status, search, __)}
           description={search || status !== 'all' ? 'Change the search or filter to see other forms.' : 'Create a form to start collecting responses.'}
           action={!search && status === 'all' ? { label: 'Create form', onClick: () => setCreateOpen(true) } : undefined}
         />
@@ -96,7 +98,7 @@ export function FormsWorkspace() {
         <>
           <FormsTable items={query.data?.items ?? []} selectedIds={selectedIds} onSelectedIdsChange={setSelectedIds} />
           {query.data && (
-            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds), query.isLoading)}>
+            <AdminListBottomControls actions={formsBulkControls('forms-bulk-action-bottom', selectedIds, bulkAction, setBulkAction, () => exportForms(query.data?.items ?? [], selectedIds, __), query.isLoading, __)}>
               <AdminListPagination embedded label="Forms" limit={pageSize} offset={offset} total={query.data.page.total} onOffsetChange={(nextOffset) => { setOffset(nextOffset); setSelectedIds([]); setBulkAction(''); }} />
             </AdminListBottomControls>
           )}
@@ -112,6 +114,7 @@ export function FormsWorkspace() {
 }
 
 function FormsTable({ items, selectedIds, onSelectedIdsChange }: { items: FormSummary[]; selectedIds: string[]; onSelectedIdsChange: (ids: string[]) => void }) {
+  const __ = useAdminTranslations();
   const columns: AdminListColumn<FormSummary>[] = [
     {
       key: 'form_title',
@@ -129,8 +132,8 @@ function FormsTable({ items, selectedIds, onSelectedIdsChange }: { items: FormSu
               </AdminListPrimaryAction>
             </AdminListPrimaryLine>
             <AdminListRowActions>
-              <Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)]">Edit</Link>
-              <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)]">View responses</Link>
+              <Link href={`/admin/forms/${form.id}`} className="text-[var(--teal-700)]">{__('Edit')}</Link>
+              <Link href={`/admin/forms/${form.id}/submissions`} className="text-[var(--teal-700)]">{__('View responses')}</Link>
             </AdminListRowActions>
           </div>
         </div>
@@ -186,24 +189,24 @@ function FormsTable({ items, selectedIds, onSelectedIdsChange }: { items: FormSu
   );
 }
 
-function formsBulkControls(id: string, selectedIds: string[], action: string, onActionChange: (value: string) => void, onApply: () => void, pending: boolean) {
+function formsBulkControls(id: string, selectedIds: string[], action: string, onActionChange: (value: string) => void, onApply: () => void, pending: boolean, __: ReturnType<typeof useAdminTranslations>) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <label className="sr-only" htmlFor={id}>Bulk actions</label>
+      <label className="sr-only" htmlFor={id}>{__('Bulk actions')}</label>
       <select id={id} className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-9" value={action} disabled={pending} onChange={(event) => onActionChange(event.target.value)}>
-        <option value="">Bulk actions</option>
-        <option value="export">Export selected</option>
+        <option value="">{__('Bulk actions')}</option>
+        <option value="export">{__('Export selected')}</option>
       </select>
-      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={action !== 'export' || selectedIds.length === 0 || pending} onClick={onApply}>Apply</Button>
+      <Button type="button" size="sm" variant="outline" className="rounded-none" disabled={action !== 'export' || selectedIds.length === 0 || pending} onClick={onApply}>{__('Apply')}</Button>
     </div>
   );
 }
 
-function exportForms(items: FormSummary[], ids: string[]) {
+function exportForms(items: FormSummary[], ids: string[], __: ReturnType<typeof useAdminTranslations>) {
   const selected = items.filter((item) => ids.includes(item.id));
   if (selected.length === 0) return;
   const csv = buildCSV(
-    ['Form Title', 'Create Date', 'Views', 'Entries', 'Status'],
+    ['Form Title', 'Create Date', 'Views', 'Entries', 'Status'].map((label) => __(label)),
     selected.map((item) => [item.name, item.created_at, item.view_count, item.submission_count, item.status]),
   );
   const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
@@ -215,6 +218,7 @@ function exportForms(items: FormSummary[], ids: string[]) {
 }
 
 function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (formId: string) => void }) {
+  const __ = useAdminTranslations();
   const [name, setName] = useState('');
   const create = useCreateForm({ onSuccess: (form) => { onOpenChange(false); onCreated(form.id); } });
   const close = () => {
@@ -226,18 +230,18 @@ function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; on
   return (
     <Dialog open={open} onOpenChange={(next) => next ? onOpenChange(true) : close()}>
       <DialogContent closeDisabled={create.isPending}>
-        <DialogHeader><DialogTitle>Create form</DialogTitle><DialogDescription>Name the form now. Fields and settings come next.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{__('Create form')}</DialogTitle><DialogDescription>{__('Name the form now. Fields and settings come next.')}</DialogDescription></DialogHeader>
         <DialogBody>
-          {create.error && <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{createError(create.error)}</p>}
+          {create.error && <p className="mb-4 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(createError(create.error))}</p>}
           <form onSubmit={(event) => {
             event.preventDefault();
             const normalizedName = name.trim();
             if (!normalizedName) return;
             create.mutate({ name: normalizedName });
           }}>
-            <label htmlFor="create-form-name" className="block text-[13px] font-semibold text-[var(--text-primary)]">Name <span aria-hidden="true">*</span></label>
+            <label htmlFor="create-form-name" className="block text-[13px] font-semibold text-[var(--text-primary)]">{__('Name')} <span aria-hidden="true">*</span></label>
             <Input id="create-form-name" autoFocus required maxLength={200} value={name} className="mt-1 h-11 rounded-[2px] sm:h-10" onChange={(event) => setName(event.target.value)} />
-            <DialogFooter><Button type="button" variant="outline" disabled={create.isPending} onClick={close}>Cancel</Button><Button type="submit" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create form'}</Button></DialogFooter>
+            <DialogFooter><Button type="button" variant="outline" disabled={create.isPending} onClick={close}>{__('Cancel')}</Button><Button type="submit" disabled={create.isPending}>{__(create.isPending ? 'Creating…' : 'Create form')}</Button></DialogFooter>
           </form>
         </DialogBody>
       </DialogContent>
@@ -246,14 +250,15 @@ function CreateFormDialog({ open, onOpenChange, onCreated }: { open: boolean; on
 }
 
 function StatusBadge({ status }: { status: FormStatus }) {
+  const __ = useAdminTranslations();
   const tone = status === 'published' ? 'success' : status === 'archived' ? 'neutral' : 'warning';
-  return <AdminListStatus tone={tone}>{formStatusLabel(status)}</AdminListStatus>;
+  return <AdminListStatus tone={tone}>{__(formStatusLabel(status))}</AdminListStatus>;
 }
 
-function emptyTitle(status: StatusFilter, search: string): string {
-  if (search) return 'No forms match your search';
-  if (status !== 'all') return `No ${formStatusLabel(status).toLowerCase()} forms`;
-  return 'Create your first form';
+function emptyTitle(status: StatusFilter, search: string, __: ReturnType<typeof useAdminTranslations>): string {
+  if (search) return __('No forms match your search');
+  if (status !== 'all') return __('No {status} forms', { status: __(formStatusLabel(status)).toLowerCase() });
+  return __('Create your first form');
 }
 
 function createError(error: Error): string {

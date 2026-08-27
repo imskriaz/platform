@@ -2898,6 +2898,8 @@ export interface components {
             origin_post_id?: string;
             /** @description True when this effective post is owned by an ancestor Network and editing creates a current-Network override. */
             inherited?: boolean;
+            /** @description True when the requested administration language has no translation and this record is the primary-language fallback. */
+            translation_missing?: boolean;
             network_id: string;
             site_id: string;
             parent_post_id: string | null;
@@ -2989,6 +2991,9 @@ export interface components {
             id: string;
             network_id: string;
             inherited: boolean;
+            translation_group_id: string;
+            /** @description True when the requested administration language has no translation and this record is the primary-language fallback. */
+            translation_missing?: boolean;
             parent_term_id?: string | null;
             taxonomy: components["schemas"]["Taxonomy"];
             locale: string;
@@ -3013,6 +3018,8 @@ export interface components {
         CreateAdminTerm: {
             taxonomy: components["schemas"]["Taxonomy"];
             locale: string;
+            /** @description Existing term in another locale whose stable translation identity is reused. */
+            translation_term_id?: string | null;
             parent_term_id?: string | null;
             name: string;
             slug: string;

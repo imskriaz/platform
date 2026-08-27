@@ -21,13 +21,13 @@ const checks = [
   },
   {
     name: 'Site Form list',
-    sql: `SELECT id,name,slug,status FROM form WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT ORDER BY id DESC LIMIT 100`,
+    sql: `SELECT id,name,status FROM form WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT ORDER BY id DESC LIMIT 100`,
     values: ['3', '31'],
   },
   {
     name: 'published Form lookup',
-    sql: `SELECT id,field_group_id FROM form WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND slug=$3 AND status='published' LIMIT 1`,
-    values: ['3', '31', 'member-feedback'],
+    sql: `SELECT id,field_group_id FROM form WHERE id=$3::BIGINT AND network_id=$1::BIGINT AND site_id=$2::BIGINT AND status='published' LIMIT 1`,
+    values: ['3', '31', '1'],
   },
   {
     name: 'Form submission list',

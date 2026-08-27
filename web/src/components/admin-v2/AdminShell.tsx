@@ -4,7 +4,7 @@
 
 import { ApiError, type AdminEnvironment } from '@platform/api-client';
 import {
-  useAdminPlugins,
+  useAllAdminPlugins,
   useAdminComments,
   useAdminPostTypes,
   useAccessibleNetworks,
@@ -130,8 +130,8 @@ export function AdminShell({
     { status: 'pending', limit: 1, offset: 0 },
     { enabled: area === 'site', retry: false },
   );
-  const enabledPlugins = useAdminPlugins(
-    { scope_type: area, state: 'enabled', limit: 100, offset: 0 },
+  const enabledPlugins = useAllAdminPlugins(
+    { scope_type: area, state: 'enabled' },
     { retry: false },
   );
   const logout = useLogout({
@@ -182,6 +182,14 @@ export function AdminShell({
   const languageCatalog = useLanguageCatalog(adminLocale, { enabled: adminLocale !== 'en' });
   const catalogMessages = languageCatalog.data?.messages;
   const __ = useMemo(() => adminTranslator(adminLocale, catalogMessages), [adminLocale, catalogMessages]);
+
+  useEffect(() => {
+    const previousLanguage = document.documentElement.lang;
+    document.documentElement.lang = adminLocale;
+    return () => {
+      document.documentElement.lang = previousLanguage;
+    };
+  }, [adminLocale]);
   const siteIconURL = siteIconTarget(environment.site_url, environment.site_icon_url);
   const pendingCommentCount = pendingComments.data?.page.total ?? 0;
   const searchDestinations = useMemo(() => {
@@ -866,6 +874,11 @@ export function AdminShell({
             registry={siteExtensionRegistry}
             region="admin.content.before"
           />
+          {enabledPlugins.error && (
+            <div className="mx-4 mt-4 border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="alert">
+              {__('Plugin navigation is temporarily unavailable. Core administration remains available.')}
+            </div>
+          )}
           {children}
           <ThemeRegion
             context={{

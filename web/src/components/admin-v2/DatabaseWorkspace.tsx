@@ -11,6 +11,7 @@ import {
 import { ErrorState, LoadingState, Tabs, TabsContent, TabsList, TabsTrigger, cn } from "@platform/ui";
 import { DatabaseDataGrid } from "./DatabaseDataGrid";
 import { AdminListPagination } from "./AdminList";
+import { useAdminTranslations } from "./adminLocalization";
 
 type TableTab = "rows" | "columns" | "indexes" | "constraints" | "policies";
 
@@ -18,6 +19,7 @@ const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZES = [25, 50, 100, 250, 500];
 
 export function DatabaseWorkspace() {
+  const __ = useAdminTranslations();
   const access = useAdminEnvironment();
   const report = usePlatformDatabaseReport();
   const [tableSearch, setTableSearch] = useState("");
@@ -47,20 +49,20 @@ export function DatabaseWorkspace() {
   }, [report.data, tableSearch]);
 
   if (access.isLoading || (canInspect && report.isLoading)) {
-    return <WorkspaceState><LoadingState message="Loading database diagnostics…" /></WorkspaceState>;
+    return <WorkspaceState><LoadingState message={__('Loading database diagnostics…')} /></WorkspaceState>;
   }
   if (!canInspect) {
     return (
       <WorkspaceState>
         <div className="max-w-lg rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950" role="status">
-          <p className="font-semibold">Platform database access is required.</p>
-          <p className="mt-1 text-amber-800">Only Platform administrators can inspect operational database diagnostics.</p>
+          <p className="font-semibold">{__('Platform database access is required.')}</p>
+          <p className="mt-1 text-amber-800">{__('Only Platform administrators can inspect operational database diagnostics.')}</p>
         </div>
       </WorkspaceState>
     );
   }
   if (report.error || !report.data) {
-    return <WorkspaceState><ErrorState title="Database diagnostics unavailable" onRetry={() => report.refetch()} /></WorkspaceState>;
+    return <WorkspaceState><ErrorState title={__('Database diagnostics unavailable')} onRetry={() => report.refetch()} /></WorkspaceState>;
   }
 
   const data = report.data;
@@ -76,7 +78,7 @@ export function DatabaseWorkspace() {
         <div className="flex min-w-0 items-center gap-2">
           <Database size={18} className="shrink-0 text-teal-700" aria-hidden="true" />
           <div className="min-w-0">
-            <h1 className="text-sm font-bold text-slate-950">Database diagnostics</h1>
+            <h1 className="text-sm font-bold text-slate-950">{__('Database diagnostics')}</h1>
             <p className="truncate text-xs text-slate-500">{data.database_name} · PostgreSQL {data.postgres_version}</p>
           </div>
         </div>
@@ -85,28 +87,28 @@ export function DatabaseWorkspace() {
           onClick={() => report.refetch()}
           disabled={report.isFetching}
           className="ml-auto grid h-11 w-11 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 sm:h-9 sm:w-9"
-          aria-label="Refresh database diagnostics"
+          aria-label={__('Refresh database diagnostics')}
         >
           <RefreshCw size={15} className={cn(report.isFetching && "animate-spin")} aria-hidden="true" />
         </button>
       </header>
 
-      <section className="grid shrink-0 gap-2 border-b border-slate-200 bg-slate-50 p-3 sm:grid-cols-3 sm:p-4" aria-label="Database status">
-        <StatusCard label="Connections" value={`${data.connections.used} of ${data.connections.max}`} />
-        <StatusCard label="Tables and indexes" value={`${data.objects.table_count} tables · ${data.objects.index_count} indexes`} />
-        <StatusCard label="Row-level security" value={`${data.rls.forced_table_count} of ${data.rls.tenant_table_count} tables forced`} healthy={data.rls.complete} />
+      <section className="grid shrink-0 gap-2 border-b border-slate-200 bg-slate-50 p-3 sm:grid-cols-3 sm:p-4" aria-label={__('Database status')}>
+        <StatusCard label="Connections" value={__('{used} of {maximum}', { used: data.connections.used, maximum: data.connections.max })} />
+        <StatusCard label="Tables and indexes" value={__('{tables} tables · {indexes} indexes', { tables: data.objects.table_count, indexes: data.objects.index_count })} />
+        <StatusCard label="Row-level security" value={__('{forced} of {total} tables forced', { forced: data.rls.forced_table_count, total: data.rls.tenant_table_count })} healthy={data.rls.complete} />
       </section>
 
       <div className="flex items-start gap-2 border-b border-slate-200 bg-teal-50 px-3 py-2 text-xs text-teal-950 sm:px-4" role="note">
         <ShieldCheck size={15} className="mt-0.5 shrink-0 text-teal-700" aria-hidden="true" />
-        <p>Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results.</p>
+        <p>{__('Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results.')}</p>
       </div>
 
       <div className="grid shrink-0 md:min-h-0 md:flex-1 md:shrink md:grid-cols-[244px_minmax(0,1fr)]">
         <aside className="flex h-56 min-h-0 flex-col border-b border-slate-200 bg-slate-950 text-slate-100 md:h-auto md:max-h-none md:border-b-0 md:border-r md:border-slate-800">
           <div className="shrink-0 border-b border-slate-800 p-3">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Tables</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{__('Tables')}</p>
               <span className="text-[11px] tabular-nums text-slate-500">{tables.length}/{data.objects.table_count}</span>
             </div>
             <div className="relative">
@@ -114,8 +116,8 @@ export function DatabaseWorkspace() {
               <input
                 value={tableSearch}
                 onChange={(event) => setTableSearch(event.target.value)}
-                placeholder="Find a table…"
-                aria-label="Find a table"
+                placeholder={__('Find a table…')}
+                aria-label={__('Find a table')}
                 className="h-11 w-full rounded-md border border-slate-700 bg-slate-900 pl-8 pr-11 text-sm text-white outline-none placeholder:text-slate-500 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 sm:h-9 sm:text-xs"
               />
               {tableSearch && (
@@ -123,7 +125,7 @@ export function DatabaseWorkspace() {
                   type="button"
                   onClick={() => setTableSearch("")}
                   className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-slate-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 sm:h-9 sm:w-9"
-                  aria-label="Clear table search"
+                  aria-label={__('Clear table search')}
                 >
                   <X size={13} aria-hidden="true" />
                 </button>
@@ -146,7 +148,7 @@ export function DatabaseWorkspace() {
                 <span className="ml-2 tabular-nums opacity-60">{formatCount(item.row_count)}</span>
               </button>
             ))}
-            {tables.length === 0 && <p className="px-3 py-8 text-center text-xs text-slate-500">No matching tables.</p>}
+            {tables.length === 0 && <p className="px-3 py-8 text-center text-xs text-slate-500">{__('No matching tables.')}</p>}
           </div>
         </aside>
 
@@ -173,9 +175,10 @@ function WorkspaceState({ children }: { children: ReactNode }) {
 }
 
 function StatusCard({ label, value, healthy }: { label: string; value: string; healthy?: boolean }) {
+  const __ = useAdminTranslations();
   return (
     <div className="rounded-md border border-slate-200 bg-white px-3 py-2.5">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <p className="text-xs font-medium text-slate-500">{__(label)}</p>
       <p className={cn("mt-0.5 text-sm font-semibold text-slate-900", healthy === false && "text-amber-700")}>{value}</p>
     </div>
   );
@@ -191,25 +194,26 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
   pageSize: number;
   setPageSize: (pageSize: number) => void;
 }) {
+  const __ = useAdminTranslations();
   const total = table.data?.page.total ?? 0;
 
   return (
-    <section className="flex min-h-[520px] min-w-0 flex-col bg-white lg:min-h-0" aria-label="Selected table diagnostics">
+    <section className="flex min-h-[520px] min-w-0 flex-col bg-white lg:min-h-0" aria-label={__('Selected table diagnostics')}>
       <Tabs value={tableTab} onValueChange={(value) => setTableTab(value as TableTab)} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Table2 size={15} className="shrink-0 text-teal-700" aria-hidden="true" />
-          <h2 className="truncate font-mono text-sm font-semibold text-slate-900">{selectedTable || "Select a table"}</h2>
-          {table.data && <span className="hidden text-xs text-slate-400 lg:inline">{formatCount(total)} rows</span>}
+          <h2 className="truncate font-mono text-sm font-semibold text-slate-900">{selectedTable || __('Select a table')}</h2>
+          {table.data && <span className="hidden text-xs text-slate-400 lg:inline">{__('{count} rows', { count: formatCount(total) })}</span>}
         </div>
-        <TabsList aria-label="Table diagnostics" className="self-stretch border-0 bg-transparent">
+        <TabsList aria-label={__('Table diagnostics')} className="self-stretch border-0 bg-transparent">
           {(["rows", "columns", "indexes", "constraints", "policies"] as const).map((tab) => (
             <TabsTrigger
               key={tab}
               value={tab}
               className="capitalize"
             >
-              {tab}
+              {__(tab)}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -218,7 +222,7 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
           onClick={() => table.refetch()}
           disabled={!selectedTable || table.isFetching}
           className="ml-auto grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-40 sm:h-9 sm:w-9"
-          aria-label={selectedTable ? `Refresh ${selectedTable}` : "Refresh selected table"}
+          aria-label={selectedTable ? __('Refresh {table}', { table: selectedTable }) : __('Refresh selected table')}
         >
           <RefreshCw size={14} className={cn(table.isFetching && "animate-spin")} aria-hidden="true" />
         </button>
@@ -226,18 +230,18 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
 
       {tableTab === "rows" && table.data && (
         <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-end gap-1 border-b border-slate-200 px-3 py-1.5 text-xs text-slate-500 sm:px-4">
-          <label htmlFor="database-page-size" className="sr-only">Rows per page</label>
+          <label htmlFor="database-page-size" className="sr-only">{__('Rows per page')}</label>
           <select
             id="database-page-size"
             value={pageSize}
             onChange={(event) => setPageSize(Number(event.target.value))}
             className="h-11 rounded-md border border-slate-200 bg-white px-2 text-xs focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600 sm:h-9"
           >
-            {PAGE_SIZES.map((size) => <option key={size} value={size}>{size} per page</option>)}
+            {PAGE_SIZES.map((size) => <option key={size} value={size}>{__('{count} per page', { count: size })}</option>)}
           </select>
           <AdminListPagination
             embedded
-            label={selectedTable ? `${selectedTable} rows` : 'Rows'}
+            label={selectedTable ? __('{table} rows', { table: selectedTable }) : __('Rows')}
             limit={pageSize}
             offset={offset}
             total={total}
@@ -248,11 +252,11 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
 
       <TabsContent value={tableTab} className="min-h-0 flex-1 p-3 sm:p-4">
         {!selectedTable ? (
-          <div className="grid h-full min-h-64 place-items-center text-sm text-slate-500">Select a table to inspect it.</div>
+          <div className="grid h-full min-h-64 place-items-center text-sm text-slate-500">{__('Select a table to inspect it.')}</div>
         ) : table.isLoading ? (
-          <div className="grid h-full min-h-64 place-items-center"><LoadingState message={`Loading ${selectedTable}…`} /></div>
+          <div className="grid h-full min-h-64 place-items-center"><LoadingState message={__('Loading {table}…', { table: selectedTable })} /></div>
         ) : table.error || !table.data ? (
-          <div className="grid h-full min-h-64 place-items-center"><ErrorState title="Table diagnostics unavailable" onRetry={() => table.refetch()} /></div>
+          <div className="grid h-full min-h-64 place-items-center"><ErrorState title={__('Table diagnostics unavailable')} onRetry={() => table.refetch()} /></div>
         ) : (
           <TableTabContent tab={tableTab} table={table.data} />
         )}
@@ -263,19 +267,20 @@ function TableWorkspace({ selectedTable, tableTab, setTableTab, table, offset, s
 }
 
 function TableTabContent({ tab, table }: { tab: TableTab; table: DatabaseTableData }) {
+  const __ = useAdminTranslations();
   if (tab === "rows") {
     return (
       <DatabaseDataGrid
         columns={table.columns.map((column) => column.name)}
         rows={table.rows}
-        empty="This table has no rows."
+        empty={__('This table has no rows.')}
         fileName={`${table.table_name}-diagnostics`}
         primaryKeys={table.columns.filter((column) => column.primary_key).map((column) => column.name)}
       />
     );
   }
   const diagnostics = tableDiagnostics(tab, table);
-  return <DatabaseDataGrid columns={diagnostics.columns} rows={diagnostics.rows} empty={`No ${tab} are defined for this table.`} fileName={`${table.table_name}-${tab}`} />;
+  return <DatabaseDataGrid columns={diagnostics.columns} rows={diagnostics.rows} empty={__('No {type} are defined for this table.', { type: __(tab) })} fileName={`${table.table_name}-${tab}`} />;
 }
 
 function tableDiagnostics(tab: Exclude<TableTab, "rows">, table: DatabaseTableData) {

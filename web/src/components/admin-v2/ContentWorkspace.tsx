@@ -26,7 +26,7 @@ import {
   ErrorState,
   Input,
 } from '@platform/ui';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Languages } from 'lucide-react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
@@ -108,6 +108,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const requestedLanguage = selectedLanguage?.locale ?? '';
   const listParameters = new URLSearchParams();
   if (contentType !== 'post' && contentType !== 'page') listParameters.set('post_type', contentType);
+  if (requestedLanguage) listParameters.set('locale', requestedLanguage);
   const serializedListParameters = listParameters.toString();
   const listQuery = serializedListParameters ? `?${serializedListParameters}` : '';
   const [offset, setOffset] = useState(0);
@@ -174,24 +175,28 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       setConfirmBulkDelete(true);
       return;
     }
-    try {
-      for (const item of selectedItems) {
-        if (bulkAction === 'delete') {
-          await remove.mutateAsync({ postId: item.id, revision: item.revision });
-        } else {
-          await update.mutateAsync({
-            postId: item.id,
-            input: postUpdate(item, bulkAction === 'archive' ? 'archived' : 'draft'),
-          });
-        }
+    const failedIds: string[] = [];
+    for (const item of selectedItems) {
+      try {
+        if (bulkAction === 'delete') await remove.mutateAsync({ postId: item.id, revision: item.revision });
+        else await update.mutateAsync({
+          postId: item.id,
+          input: postUpdate(item, bulkAction === 'archive' ? 'archived' : 'draft'),
+        });
+      } catch {
+        failedIds.push(item.id);
       }
+    }
+    const succeeded = selectedItems.length - failedIds.length;
+    if (failedIds.length > 0) {
+      setSelected(failedIds);
+      setNotice(__('{succeeded} updated; {failed} failed. Review the error and retry.', { succeeded, failed: failedIds.length }));
+    } else {
       setNotice(`${selectedItems.length} ${selectedItems.length === 1 ? singular : label} updated.`);
       setSelected([]);
-      setBulkAction('');
-      setConfirmBulkDelete(false);
-    } catch {
-      // The mutation error is rendered below and keeps the selection retryable.
     }
+    setBulkAction('');
+    setConfirmBulkDelete(false);
   }
 
   const actions = (
@@ -226,7 +231,11 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
         <>
           <div className="flex flex-wrap items-center gap-2">
             <AdminListPrimaryAction>
-              <Link href={`${listPath}/${item.id}${listQuery}`}>
+              <Link
+                href={`${listPath}/${item.id}${listQuery}`}
+                className={item.translation_missing ? 'text-[var(--text-secondary)] opacity-70' : undefined}
+                aria-label={item.translation_missing ? `${item.title || __('Untitled')} (${__('primary language fallback')})` : undefined}
+              >
                 <span
                   className="inline-block"
                   style={depth > 0 ? { paddingInlineStart: `${Math.min(depth - 1, 7) * 16}px` } : undefined}
@@ -237,11 +246,12 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
               </Link>
             </AdminListPrimaryAction>
             {item.status !== 'published' && <span className="text-xs font-normal text-[var(--text-secondary)]">— {__(contentStatusLabel(item.status))}</span>}
+            {item.translation_missing && <span className="border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">{__('Primary fallback')}</span>}
             {item.inherited && <span className="border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">{__('Inherited')}</span>}
           </div>
           <AdminListRowActions>
-            <Link href={`${listPath}/${item.id}${listQuery}`}>{__('Edit')}</Link>
-            {item.status !== 'archived' && (
+            <Link href={`${listPath}/${item.id}${listQuery}`}>{__(item.translation_missing ? 'Translate' : 'Edit')}</Link>
+            {!item.translation_missing && item.status !== 'archived' && (
               <button
                 className="text-red-700"
                 type="button"
@@ -351,7 +361,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
       {definition && list.data?.items.length === 0 && <AdminListEmpty title={__('No {items} found', { items: __(label).toLowerCase() })} description={status === 'archived' ? __('Trash is empty.') : __('Add the first {item} or change the current filters.', { item: __(singular).toLowerCase() })} action={!search && !status ? { label: __('Add New'), onClick: () => router.push(siteHref(`${listPath}/new${listQuery}`)) } : undefined} />}
       {definition && list.data && list.data.items.length > 0 && (
         <>
-          <AdminListTable listId={`${contentType}-content`} caption={label} items={rows} getRowKey={({ item }) => item.id} columns={visibleColumns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: ({ item }) => item.title }} className="min-w-[760px]" />
+          <AdminListTable listId={`${contentType}-content`} caption={label} items={rows} getRowKey={({ item }) => item.id} columns={visibleColumns} selection={{ selectedKeys: selected, onSelectionChange: (keys) => setSelected(keys.map(String)), getLabel: ({ item }) => item.title, isDisabled: ({ item }) => item.translation_missing === true }} className="min-w-[760px]" />
           <AdminListBottomControls actions={actions}><AdminListPagination label={label} limit={pageSize} offset={offset} total={list.data.page.total} onOffsetChange={(next) => { setOffset(next); setSelected([]); }} embedded /></AdminListBottomControls>
         </>
       )}
@@ -376,6 +386,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
 export function ContentEditorWorkspace({ contentType, postId }: { contentType: ContentType; postId?: string }) {
   const __ = useAdminTranslations();
   const router = useRouter();
+  const searchParameters = useSearchParams();
   const siteHref = useSiteHref();
   const environment = useAdminEnvironment();
   const postTypes = useAdminPostTypes();
@@ -390,6 +401,12 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [editingSlug, setEditingSlug] = useState(false);
   const [slugInput, setSlugInput] = useState('');
   const item = detail.data;
+  const requestedLocale = searchParameters.get('locale') ?? '';
+  const existingTranslation = item?.translations.find((translation) => translation.locale === requestedLocale);
+  const creatingTranslation = Boolean(item
+    && requestedLocale
+    && requestedLocale !== item.locale
+    && !existingTranslation);
   const resolvedContentType = item?.post_type ?? contentType;
   const definition = findPostTypeDefinition(postTypes.data?.items, resolvedContentType);
   const editorFeatures = contentListFeatures(definition);
@@ -410,10 +427,22 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   useUnsavedChanges(dirty && !pending, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
 
   useEffect(() => {
-    if (!item) return;
+    if (!item || !existingTranslation || existingTranslation.post_id === item.id) return;
+    const collection = item.post_type === 'page' ? 'pages' : 'posts';
+    const typeQuery = item.post_type === 'post' || item.post_type === 'page'
+      ? ''
+      : `?post_type=${encodeURIComponent(item.post_type)}`;
+    router.replace(siteHref(`/admin/${collection}/${existingTranslation.post_id}${typeQuery}`));
+  }, [existingTranslation, item, router, siteHref]);
+
+  useEffect(() => {
+    if (!item || existingTranslation) return;
+    const startsTranslation = requestedLocale !== ''
+      && requestedLocale !== item.locale
+      && !item.translations.some((translation) => translation.locale === requestedLocale);
     setDraft({
-      locale: item.locale,
-      translation_post_id: null,
+      locale: startsTranslation ? requestedLocale : item.locale,
+      translation_post_id: startsTranslation ? item.id : null,
       visibility: item.visibility,
       published_at: item.published_at ?? null,
       distribution_site_ids: item.distribution_site_ids,
@@ -430,7 +459,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     setEditingSlug(false);
     setSlugInput(item.slug);
     setDirty(false);
-  }, [item, resolvedContentType, router]);
+  }, [existingTranslation, item, requestedLocale]);
 
   useEffect(() => {
     if (!item && !draft.locale && editorOptions.data?.primary_locale) {
@@ -447,7 +476,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
 
   async function save(status: ContentStatus) {
     try {
-      if (!item) {
+      if (!item || creatingTranslation) {
         const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] });
         if (status !== 'draft') {
           await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...draft }, status) });
@@ -601,6 +630,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
                 }}
               />
             )}
+            {creatingTranslation && <p className="mt-2 border-l-4 border-slate-400 bg-slate-50 px-3 py-2 text-sm text-slate-700">{__('Primary-language content is shown as a starting point. Saving creates the linked {locale} translation; leaving without saving creates nothing.', { locale: draft.locale })}</p>}
             {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
             {notice && <p className="mt-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
             {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(error))}</p>}

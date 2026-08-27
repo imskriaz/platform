@@ -55,6 +55,19 @@ test('redacts direct authentication secrets in the SQL projection', async () => 
   }
 });
 
+test('fails closed for newly added secret-shaped columns', async () => {
+  const statements: string[] = [];
+  const service = tableService(statements, [
+    { name: 'id', data_type: 'bigint', nullable: false, primary_key: true, default: null },
+    { name: 'provider_api_key_ciphertext', data_type: 'text', nullable: false, primary_key: false, default: null },
+  ]);
+
+  await service.table(tenant, { userId: '7', platformAdmin: true }, 'future_provider', 50, 0);
+
+  const rowQuery = statements.find((sql) => sql.startsWith('SELECT "id",')) ?? '';
+  assert.match(rowQuery, /'\[redacted\]'::TEXT AS "provider_api_key_ciphertext"/u);
+});
+
 test('redacts channel credentials, managed state, and encrypted notification payloads', async () => {
   for (const [tableName, condition] of [
     ['channel_meta', "meta_key = 'credential_ciphertext' OR meta_key LIKE 'state.%'"],

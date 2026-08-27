@@ -16,6 +16,7 @@ const directSecretColumns = new Map<string, ReadonlySet<string>>([
   ['user_session', new Set(['token_hash'])],
   ['otp', new Set(['code_hash'])],
 ]);
+const secretColumnName = /(?:^|_)(?:password|passphrase|token|secret|credential|ciphertext|private_key|api_key|code_hash|payload)(?:_|$)/iu;
 const metaValueColumns = new Set([
   'value_text',
   'value_integer',
@@ -104,7 +105,7 @@ export class DatabaseTableNotFoundError extends Error {}
 
 function databaseColumnProjection(tableName: string, columnName: string): string {
   const column = quoteIdentifier(columnName);
-  if (directSecretColumns.get(tableName)?.has(columnName)) {
+  if (directSecretColumns.get(tableName)?.has(columnName) || secretColumnName.test(columnName)) {
     return `'${REDACTED_VALUE}'::TEXT AS ${column}`;
   }
   if (tableName === 'channel_meta' && metaValueColumns.has(columnName)) {

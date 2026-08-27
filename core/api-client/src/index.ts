@@ -451,6 +451,10 @@ export const queryKeys = {
   adminEnvironment: ['api', 'admin', 'environment'] as const,
   adminPlugins: ['api', 'admin', 'plugins'] as const,
   adminPluginList: (query: AdminPluginListQuery) => extensionListQueryKey('plugins', query),
+  allAdminPlugins: (query: Omit<AdminPluginListQuery, 'limit' | 'offset'>) => [
+    'api', 'admin', 'plugins', 'all', query.scope_type, query.state ?? '',
+    query.availability ?? '', query.search?.trim() ?? '',
+  ] as const,
   adminPlugin: (pluginKey: string, scope: AdminPluginScopeQuery) =>
     ['api', 'admin', 'plugins', 'detail', pluginKey, scope.scope_type] as const,
   adminThemes: ['api', 'admin', 'themes'] as const,
@@ -1381,6 +1385,44 @@ export function useAdminPlugins(
   return useQuery({
     queryKey: queryKeys.adminPluginList(normalizedQuery),
     queryFn: () => browserApi.request<AdminPluginPage>(`/api/v1/admin/plugins?${adminLifecycleQuery(normalizedQuery)}`),
+    ...options,
+  });
+}
+
+const MAX_ALL_ADMIN_PLUGINS = 1_000;
+
+/** Loads the complete enabled-plugin set used to build admin navigation. */
+export function useAllAdminPlugins(
+  query: Omit<AdminPluginListQuery, 'limit' | 'offset'>,
+  options?: Omit<UseQueryOptions<AdminPluginPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const normalizedQuery = { ...query, search: query.search?.trim() };
+  return useQuery({
+    queryKey: queryKeys.allAdminPlugins(normalizedQuery),
+    queryFn: async () => {
+      const limit = 100;
+      const firstPage = await browserApi.request<AdminPluginPage>(
+        `/api/v1/admin/plugins?${adminLifecycleQuery({ ...normalizedQuery, limit, offset: 0 })}`,
+      );
+      if (firstPage.page.total > MAX_ALL_ADMIN_PLUGINS) {
+        throw new ApiError(0, 'result_too_large', 'The enabled Plugin list is too large to load safely.');
+      }
+      const itemsByKey = new Map(firstPage.items.map((item) => [item.plugin_key, item]));
+      let fetched = firstPage.items.length;
+      while (fetched < firstPage.page.total) {
+        const page = await browserApi.request<AdminPluginPage>(
+          `/api/v1/admin/plugins?${adminLifecycleQuery({ ...normalizedQuery, limit, offset: fetched })}`,
+        );
+        if (page.items.length === 0) break;
+        fetched += page.items.length;
+        for (const item of page.items) itemsByKey.set(item.plugin_key, item);
+      }
+      if (itemsByKey.size !== firstPage.page.total) {
+        throw new ApiError(0, 'inconsistent_page', 'The enabled Plugin list changed while it was loading. Try again.');
+      }
+      const items = [...itemsByKey.values()];
+      return { items, page: { limit: items.length, offset: 0, total: items.length } } satisfies AdminPluginPage;
+    },
     ...options,
   });
 }

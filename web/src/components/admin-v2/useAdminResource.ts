@@ -22,6 +22,7 @@ export function useAdminResource<T>(
     let active = true;
     setLoading(true);
     setError(null);
+    setData(null);
 
     load().then(
       (next) => {

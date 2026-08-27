@@ -256,23 +256,31 @@ async function runDriverAttempt<T>(
 ): Promise<T> {
   const controller = new AbortController();
   let timeout: NodeJS.Timeout | undefined;
+  let abortGraceTimeout: NodeJS.Timeout | undefined;
   const deadlineAt = now() + timeoutMs;
+  const attempt = Promise.resolve().then(() => operation({ signal: controller.signal, deadlineAt }));
   try {
     return await Promise.race([
-      Promise.resolve().then(() => operation({ signal: controller.signal, deadlineAt })),
+      attempt,
       new Promise<never>((_resolve, reject) => {
         timeout = setTimeout(() => {
           controller.abort(new Error('Notification driver attempt timed out.'));
-          reject(new NotificationSendFailedError(
-            'The notification provider did not respond in time.',
-            true,
-          ));
+          // A cooperative driver settles after abort and keeps its own retry
+          // classification. A driver that ignores abort is terminalized after
+          // a short bounded grace period so a retry cannot overlap unknown
+          // provider-side work.
+          abortGraceTimeout = setTimeout(() => reject(new NotificationSendFailedError(
+            'The notification provider did not stop after its deadline.',
+            false,
+          )), Math.min(250, Math.max(10, timeoutMs)));
+          abortGraceTimeout.unref();
         }, timeoutMs);
         timeout.unref();
       }),
     ]);
   } finally {
     if (timeout) clearTimeout(timeout);
+    if (abortGraceTimeout) clearTimeout(abortGraceTimeout);
     if (!controller.signal.aborted) controller.abort();
   }
 }

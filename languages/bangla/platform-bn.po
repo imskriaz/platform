@@ -2181,3 +2181,378 @@ msgstr "{scope}-এর {type}, বিবরণ, নির্ভরতা ও স
 
 msgid "Enabled for Sites"
 msgstr "সাইটগুলোর জন্য সক্রিয়"
+
+msgid "Primary fallback"
+msgstr "প্রধান ভাষার বিকল্প"
+
+msgid "primary language fallback"
+msgstr "প্রধান ভাষার বিকল্প"
+
+msgid "Primary-language fallback; save to create this translation"
+msgstr "প্রধান ভাষার লেখা দেখানো হচ্ছে; এই অনুবাদ তৈরি করতে সংরক্ষণ করুন"
+
+msgid "Primary-language content is shown as a starting point. Saving creates the linked {locale} translation; leaving without saving creates nothing."
+msgstr "শুরু করার জন্য প্রধান ভাষার লেখা দেখানো হচ্ছে। সংরক্ষণ করলে সংযুক্ত {locale} অনুবাদ তৈরি হবে; সংরক্ষণ না করে চলে গেলে কিছুই তৈরি হবে না।"
+
+msgid "Translate"
+msgstr "অনুবাদ করুন"
+
+msgid "{succeeded} deleted; {failed} failed. Review the error and retry."
+msgstr "{succeeded}টি মুছে ফেলা হয়েছে; {failed}টি ব্যর্থ হয়েছে। ত্রুটি পর্যালোচনা করে আবার চেষ্টা করুন।"
+
+msgid "{succeeded} updated; {failed} failed. Review the error and retry."
+msgstr "{succeeded}টি হালনাগাদ হয়েছে; {failed}টি ব্যর্থ হয়েছে। ত্রুটি পর্যালোচনা করে আবার চেষ্টা করুন।"
+
+msgid "Plugin navigation is temporarily unavailable. Core administration remains available."
+msgstr "প্লাগইন নেভিগেশন সাময়িকভাবে অনুপলব্ধ। মূল প্রশাসন ব্যবহার করা যাবে।"
+
+msgid "Loading workspace"
+msgstr "কর্মক্ষেত্র লোড হচ্ছে"
+
+msgid "Loading rich content editor"
+msgstr "সমৃদ্ধ কনটেন্ট সম্পাদক লোড হচ্ছে"
+
+msgid "{title} — Plugin status could not be loaded"
+msgstr "{title} — প্লাগইনের অবস্থা লোড করা যায়নি"
+
+msgid "Profiles unavailable"
+msgstr "প্রোফাইল অনুপলব্ধ"
+
+msgid "Activate the Profile Plugin for this scope to manage Types and Fields."
+msgstr "টাইপ ও ফিল্ড পরিচালনা করতে এই পরিসরে প্রোফাইল প্লাগইন সক্রিয় করুন।"
+
+msgid "Membership unavailable"
+msgstr "সদস্যতা অনুপলব্ধ"
+
+msgid "Activate the Membership Plugin for this Network to manage Plans and Memberships."
+msgstr "প্ল্যান ও সদস্যতা পরিচালনা করতে এই নেটওয়ার্কে সদস্যতা প্লাগইন সক্রিয় করুন।"
+
+msgid "Site workspace unavailable"
+msgstr "সাইট কর্মক্ষেত্র অনুপলব্ধ"
+
+msgid "This destination does not belong to Site administration."
+msgstr "এই গন্তব্যটি সাইট প্রশাসনের অন্তর্ভুক্ত নয়।"
+
+msgid "Network workspace unavailable"
+msgstr "নেটওয়ার্ক কর্মক্ষেত্র অনুপলব্ধ"
+
+msgid "This destination does not belong to Network administration."
+msgstr "এই গন্তব্যটি নেটওয়ার্ক প্রশাসনের অন্তর্ভুক্ত নয়।"
+
+msgid "Platform workspace unavailable"
+msgstr "প্ল্যাটফর্ম কর্মক্ষেত্র অনুপলব্ধ"
+
+msgid "This capability does not yet have an authoritative data contract and is not available for management."
+msgstr "এই সক্ষমতার এখনো কোনো কর্তৃত্বপূর্ণ ডেটা চুক্তি নেই এবং এটি পরিচালনার জন্য উপলব্ধ নয়।"
+
+msgid "Add page"
+msgstr "পৃষ্ঠা যোগ করুন"
+
+msgid "Back to builder"
+msgstr "বিল্ডারে ফিরুন"
+
+msgid "Confirmations"
+msgstr "নিশ্চিতকরণ"
+
+msgid "Create your first form"
+msgstr "আপনার প্রথম ফর্ম তৈরি করুন"
+
+msgid "Default confirmation"
+msgstr "ডিফল্ট নিশ্চিতকরণ"
+
+msgid "Discard your unsaved form changes?"
+msgstr "ফর্মের অসংরক্ষিত পরিবর্তন বাতিল করবেন?"
+
+msgid "Edit form"
+msgstr "ফর্ম সম্পাদনা করুন"
+
+msgid "Entries"
+msgstr "এন্ট্রি"
+
+msgid "Export PDF"
+msgstr "PDF রপ্তানি করুন"
+
+msgid "Form pages"
+msgstr "ফর্মের পৃষ্ঠা"
+
+msgid "Form responses"
+msgstr "ফর্মের উত্তর"
+
+msgid "Form settings"
+msgstr "ফর্ম সেটিংস"
+
+msgid "Form unavailable"
+msgstr "ফর্ম অনুপলব্ধ"
+
+msgid "Forms unavailable"
+msgstr "ফর্মগুলো অনুপলব্ধ"
+
+msgid "Keep editing"
+msgstr "সম্পাদনা চালিয়ে যান"
+
+msgid "Loading forms…"
+msgstr "ফর্ম লোড হচ্ছে…"
+
+msgid "Loading form…"
+msgstr "ফর্ম লোড হচ্ছে…"
+
+msgid "Loading responses…"
+msgstr "উত্তর লোড হচ্ছে…"
+
+msgid "Manage all forms"
+msgstr "সব ফর্ম পরিচালনা করুন"
+
+msgid "Message"
+msgstr "বার্তা"
+
+msgid "Name the form now. Fields and settings come next."
+msgstr "এখন ফর্মটির নাম দিন। এরপর ফিল্ড ও সেটিংস যোগ করুন।"
+
+msgid "No forms match your search"
+msgstr "আপনার অনুসন্ধানের সঙ্গে কোনো ফর্ম মেলেনি"
+
+msgid "No forms match “{search}”."
+msgstr "“{search}” অনুসন্ধানের সঙ্গে কোনো ফর্ম মেলেনি।"
+
+msgid "No {status} forms"
+msgstr "কোনো {status} ফর্ম নেই"
+
+msgid "PDF design and export"
+msgstr "PDF নকশা ও রপ্তানি"
+
+msgid "PDF export preview"
+msgstr "PDF রপ্তানির প্রিভিউ"
+
+msgid "Page {number}"
+msgstr "পৃষ্ঠা {number}"
+
+msgid "Preview and export PDF"
+msgstr "PDF প্রিভিউ ও রপ্তানি করুন"
+
+msgid "Publish form"
+msgstr "ফর্ম প্রকাশ করুন"
+
+msgid "Publish {name}?"
+msgstr "{name} প্রকাশ করবেন?"
+
+msgid "Responses received by {name}"
+msgstr "{name}-এ পাওয়া উত্তর"
+
+msgid "Responses unavailable"
+msgstr "উত্তরগুলো অনুপলব্ধ"
+
+msgid "Review and publish"
+msgstr "পর্যালোচনা করে প্রকাশ করুন"
+
+msgid "Save form"
+msgstr "ফর্ম সংরক্ষণ করুন"
+
+msgid "Search forms"
+msgstr "ফর্ম খুঁজুন"
+
+msgid "Shown after a response is accepted."
+msgstr "উত্তর গ্রহণের পর এটি দেখানো হয়।"
+
+msgid "Signed-in member"
+msgstr "সাইন-ইন করা সদস্য"
+
+msgid "Switch form. Current form: {name}"
+msgstr "ফর্ম বদলান। বর্তমান ফর্ম: {name}"
+
+msgid "The PDF uses this form’s title, description, sections, and fields in a print-ready layout."
+msgstr "PDF-তে এই ফর্মের শিরোনাম, বিবরণ, বিভাগ ও ফিল্ড মুদ্রণ-উপযোগী বিন্যাসে থাকবে।"
+
+msgid "The form will accept responses wherever it is embedded."
+msgstr "ফর্মটি যেখানে এম্বেড করা আছে সেখানেই উত্তর গ্রহণ করবে।"
+
+msgid "The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog."
+msgstr "একই ফিল্ডগুলো মুদ্রণ-উপযোগী বিন্যাসে দেখানো হয়েছে। প্রিন্ট ডায়ালগে “PDF হিসেবে সংরক্ষণ করুন” বেছে নিন।"
+
+msgid "Untitled form"
+msgstr "শিরোনামহীন ফর্ম"
+
+msgid "View responses"
+msgstr "উত্তর দেখুন"
+
+msgid "section"
+msgstr "বিভাগ"
+
+msgid "sections"
+msgstr "বিভাগ"
+
+msgid "this form"
+msgstr "এই ফর্ম"
+
+msgid "{name} responses"
+msgstr "{name}-এর উত্তর"
+
+msgid "{sections} {sectionLabel} · {fields} fields"
+msgstr "{sections}টি {sectionLabel} · {fields}টি ফিল্ড"
+
+msgid "Submit button"
+msgstr "জমা দেওয়ার বোতাম"
+
+msgid "The action label shown to members."
+msgstr "সদস্যদের দেখানো কার্যক্রমের লেবেল।"
+
+msgid "Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results."
+msgstr "টেবিলের ফলাফলে প্রমাণীকরণ হ্যাশ, ডেলিভারি পরিচয়পত্র, এনক্রিপ্ট করা পেলোড ও পরিচালিত প্রদানকারীর অবস্থা সুরক্ষিত থাকে।"
+
+msgid "Clear row search"
+msgstr "সারির অনুসন্ধান মুছুন"
+
+msgid "Clear row selection"
+msgstr "সারি নির্বাচন মুছুন"
+
+msgid "Clear table search"
+msgstr "টেবিল অনুসন্ধান মুছুন"
+
+msgid "Database diagnostics"
+msgstr "ডেটাবেস ডায়াগনস্টিকস"
+
+msgid "Database diagnostics unavailable"
+msgstr "ডেটাবেস ডায়াগনস্টিকস অনুপলব্ধ"
+
+msgid "Database rows"
+msgstr "ডেটাবেসের সারি"
+
+msgid "Database status"
+msgstr "ডেটাবেসের অবস্থা"
+
+msgid "Delete row {number}"
+msgstr "{number} নম্বর সারি মুছুন"
+
+msgid "Duplicate row {number}"
+msgstr "{number} নম্বর সারির অনুলিপি করুন"
+
+msgid "Edit row {number}"
+msgstr "{number} নম্বর সারি সম্পাদনা করুন"
+
+msgid "Export"
+msgstr "রপ্তানি"
+
+msgid "Export visible rows as CSV"
+msgstr "দৃশ্যমান সারিগুলো CSV হিসেবে রপ্তানি করুন"
+
+msgid "Filter {column}"
+msgstr "{column} ফিল্টার করুন"
+
+msgid "Filters"
+msgstr "ফিল্টার"
+
+msgid "Filter…"
+msgstr "ফিল্টার করুন…"
+
+msgid "Find a table"
+msgstr "টেবিল খুঁজুন"
+
+msgid "Find a table…"
+msgstr "টেবিল খুঁজুন…"
+
+msgid "Loading database diagnostics…"
+msgstr "ডেটাবেস ডায়াগনস্টিকস লোড হচ্ছে…"
+
+msgid "Loading {table}…"
+msgstr "{table} লোড হচ্ছে…"
+
+msgid "No loaded rows match these filters."
+msgstr "লোড করা কোনো সারি এই ফিল্টারের সঙ্গে মেলেনি।"
+
+msgid "No matching tables."
+msgstr "কোনো মিল থাকা টেবিল নেই।"
+
+msgid "No {type} are defined for this table."
+msgstr "এই টেবিলের জন্য কোনো {type} নির্ধারিত নেই।"
+
+msgid "Only Platform administrators can inspect operational database diagnostics."
+msgstr "শুধু প্ল্যাটফর্ম প্রশাসকেরা কার্যকর ডেটাবেস ডায়াগনস্টিকস পরিদর্শন করতে পারেন।"
+
+msgid "Platform database access is required."
+msgstr "প্ল্যাটফর্ম ডেটাবেসে প্রবেশাধিকার প্রয়োজন।"
+
+msgid "Refresh database diagnostics"
+msgstr "ডেটাবেস ডায়াগনস্টিকস রিফ্রেশ করুন"
+
+msgid "Refresh selected table"
+msgstr "নির্বাচিত টেবিল রিফ্রেশ করুন"
+
+msgid "Refresh {table}"
+msgstr "{table} রিফ্রেশ করুন"
+
+msgid "Reset"
+msgstr "রিসেট"
+
+msgid "Rows"
+msgstr "সারি"
+
+msgid "Rows per page"
+msgstr "প্রতি পৃষ্ঠায় সারি"
+
+msgid "Search loaded rows"
+msgstr "লোড করা সারি খুঁজুন"
+
+msgid "Search loaded rows…"
+msgstr "লোড করা সারি খুঁজুন…"
+
+msgid "Select a table"
+msgstr "একটি টেবিল নির্বাচন করুন"
+
+msgid "Select a table to inspect it."
+msgstr "পরিদর্শনের জন্য একটি টেবিল নির্বাচন করুন।"
+
+msgid "Selected table diagnostics"
+msgstr "নির্বাচিত টেবিলের ডায়াগনস্টিকস"
+
+msgid "Table diagnostics"
+msgstr "টেবিল ডায়াগনস্টিকস"
+
+msgid "Table diagnostics unavailable"
+msgstr "টেবিল ডায়াগনস্টিকস অনুপলব্ধ"
+
+msgid "Tables"
+msgstr "টেবিল"
+
+msgid "This table has no rows."
+msgstr "এই টেবিলে কোনো সারি নেই।"
+
+msgid "row {number}"
+msgstr "সারি {number}"
+
+msgid "{count} per page"
+msgstr "প্রতি পৃষ্ঠায় {count}টি"
+
+msgid "{count} rows"
+msgstr "{count}টি সারি"
+
+msgid "{forced} of {total} tables forced"
+msgstr "{total}টি টেবিলের মধ্যে {forced}টিতে বাধ্যতামূলক"
+
+msgid "{tables} tables · {indexes} indexes"
+msgstr "{tables}টি টেবিল · {indexes}টি ইনডেক্স"
+
+msgid "{table} rows"
+msgstr "{table}-এর সারি"
+
+msgid "{used} of {maximum}"
+msgstr "{maximum}টির মধ্যে {used}টি"
+
+msgid "{visible}/{total} loaded"
+msgstr "{visible}/{total}টি লোড হয়েছে"
+
+msgid "indexes"
+msgstr "ইনডেক্স"
+
+msgid "constraints"
+msgstr "সীমাবদ্ধতা"
+
+msgid "policies"
+msgstr "নীতি"
+
+msgid "Connections"
+msgstr "সংযোগ"
+
+msgid "Tables and indexes"
+msgstr "টেবিল ও ইনডেক্স"
+
+msgid "Row-level security"
+msgstr "সারি-স্তরের নিরাপত্তা"

@@ -19,6 +19,7 @@ import {
   type AdminListSort,
   AdminListTable,
 } from "./AdminList";
+import { useAdminTranslations } from "./adminLocalization";
 
 export function DatabaseDataGrid({
   columns,
@@ -41,6 +42,7 @@ export function DatabaseDataGrid({
   onDeleteRows?: (rows: Record<string, unknown>[]) => void;
   onBulkUpdate?: (rows: Record<string, unknown>[]) => void;
 }) {
+  const __ = useAdminTranslations();
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>(
@@ -131,9 +133,9 @@ export function DatabaseDataGrid({
       className: "border-b border-r border-slate-100 px-1",
       render: (item: DatabaseGridRow) => (
         <div className="flex items-center justify-center gap-0.5">
-          {onEditRow && <button type="button" onClick={() => onEditRow(item.row)} className={rowActionClass} aria-label={`Edit row ${item.index + 1}`}><Pencil size={12} /></button>}
-          {onDuplicateRow && <button type="button" onClick={() => onDuplicateRow(item.row)} className={rowActionClass} aria-label={`Duplicate row ${item.index + 1}`}><Copy size={12} /></button>}
-          {onDeleteRows && <button type="button" onClick={() => onDeleteRows([item.row])} className={cn(rowActionClass, "hover:text-red-700")} aria-label={`Delete row ${item.index + 1}`}><Trash2 size={12} /></button>}
+          {onEditRow && <button type="button" onClick={() => onEditRow(item.row)} className={rowActionClass} aria-label={__('Edit row {number}', { number: item.index + 1 })}><Pencil size={12} /></button>}
+          {onDuplicateRow && <button type="button" onClick={() => onDuplicateRow(item.row)} className={rowActionClass} aria-label={__('Duplicate row {number}', { number: item.index + 1 })}><Copy size={12} /></button>}
+          {onDeleteRows && <button type="button" onClick={() => onDeleteRows([item.row])} className={cn(rowActionClass, "hover:text-red-700")} aria-label={__('Delete row {number}', { number: item.index + 1 })}><Trash2 size={12} /></button>}
         </div>
       ),
     }] : []),
@@ -149,8 +151,8 @@ export function DatabaseDataGrid({
         <input
           value={columnFilters[column] ?? ""}
           onChange={(event) => setColumnFilters((current) => ({ ...current, [column]: event.target.value }))}
-          placeholder="Filter…"
-          aria-label={`Filter ${column}`}
+          placeholder={__('Filter…')}
+          aria-label={__('Filter {column}', { column })}
           className="mb-1.5 h-11 w-full min-w-28 rounded border border-slate-200 bg-white px-2 font-sans text-[10px] font-normal normal-case tracking-normal text-slate-700 outline-none focus:border-teal-500 sm:h-9"
         />
       ) : undefined,
@@ -165,7 +167,7 @@ export function DatabaseDataGrid({
       {selectedRows.length > 0 ? (
         <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-teal-200 bg-teal-50 px-2 py-1">
           <span className="mr-2 text-[11px] font-semibold text-teal-900">
-            {selectedRows.length} selected
+            {__('{count} selected', { count: selectedRows.length })}
           </span>
           {onBulkUpdate && (
             <button
@@ -174,7 +176,7 @@ export function DatabaseDataGrid({
               className={selectionButtonClass}
             >
               <Pencil size={12} />
-              Update
+              {__('Update')}
             </button>
           )}
           <button
@@ -183,7 +185,7 @@ export function DatabaseDataGrid({
             className={selectionButtonClass}
           >
             <Download size={12} />
-            Export
+            {__('Export')}
           </button>
           {onDeleteRows && (
             <button
@@ -195,14 +197,14 @@ export function DatabaseDataGrid({
               )}
             >
               <Trash2 size={12} />
-              Delete
+              {__('Delete')}
             </button>
           )}
           <button
             type="button"
             onClick={() => setSelectedKeys([])}
             className="ml-auto grid h-11 w-11 place-items-center rounded text-slate-500 hover:bg-white sm:h-9 sm:w-9"
-            aria-label="Clear row selection"
+            aria-label={__('Clear row selection')}
           >
             <X size={13} />
           </button>
@@ -217,8 +219,8 @@ export function DatabaseDataGrid({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search loaded rows…"
-              aria-label="Search loaded rows"
+              placeholder={__('Search loaded rows…')}
+              aria-label={__('Search loaded rows')}
               className="h-11 w-full rounded border border-slate-200 bg-white pl-8 pr-11 text-[11px] outline-none focus:border-teal-500 sm:h-9"
             />
             {search && (
@@ -226,7 +228,7 @@ export function DatabaseDataGrid({
                 type="button"
                 onClick={() => setSearch("")}
                 className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-slate-400 hover:text-slate-700 sm:h-9 sm:w-9"
-                aria-label="Clear row search"
+                aria-label={__('Clear row search')}
               >
                 <X size={11} />
               </button>
@@ -239,7 +241,7 @@ export function DatabaseDataGrid({
             aria-pressed={filtersOpen}
           >
             <Filter size={12} />
-            Filters
+            {__('Filters')}
             {activeFilterCount > 0 && (
               <span className="rounded-full bg-teal-100 px-1.5 text-[9px] text-teal-800">
                 {activeFilterCount}
@@ -254,7 +256,7 @@ export function DatabaseDataGrid({
               aria-expanded={columnsOpen}
             >
               <Columns3 size={12} />
-              <span className="hidden sm:inline">Columns</span>
+              <span className="hidden sm:inline">{__('Columns')}</span>
               <ChevronDown size={10} />
             </button>
             {columnsOpen && (
@@ -291,7 +293,7 @@ export function DatabaseDataGrid({
             onClick={() => exportRows(processedRows.map((item) => item.row))}
             disabled={processedRows.length === 0}
             className={toolbarButtonClass}
-            aria-label="Export visible rows as CSV"
+            aria-label={__('Export visible rows as CSV')}
           >
             <Download size={12} />
             <span className="hidden sm:inline">CSV</span>
@@ -302,11 +304,11 @@ export function DatabaseDataGrid({
               onClick={clearFilters}
               className="h-11 px-2 text-[10px] font-medium text-slate-500 hover:text-slate-900 sm:h-9"
             >
-              Reset
+              {__('Reset')}
             </button>
           )}
           <span className="ml-auto whitespace-nowrap text-[10px] tabular-nums text-slate-400">
-            {processedRows.length}/{rows.length} loaded
+            {__('{visible}/{total} loaded', { visible: processedRows.length, total: rows.length })}
           </span>
         </div>
       )}
@@ -320,7 +322,7 @@ export function DatabaseDataGrid({
           <AdminListTable
             variant="grid"
             listId="database-rows"
-            caption="Database rows"
+            caption={__('Database rows')}
             items={processedRows}
             getRowKey={(item) => item.key}
             columns={gridColumns}
@@ -329,11 +331,11 @@ export function DatabaseDataGrid({
             selection={{
               selectedKeys,
               onSelectionChange: (keys) => setSelectedKeys(keys.map(String)),
-              getLabel: (item) => `row ${item.index + 1}`,
+              getLabel: (item) => __('row {number}', { number: item.index + 1 }),
             }}
             rowClassName={(item) => cn("group hover:bg-teal-50/40", selectedKeys.includes(item.key) && "bg-teal-50/70")}
             className="w-full min-w-max border-separate border-spacing-0 text-left text-[11px]"
-            empty={<div className="p-10 text-center text-xs text-slate-500">No loaded rows match these filters.</div>}
+            empty={<div className="p-10 text-center text-xs text-slate-500">{__('No loaded rows match these filters.')}</div>}
           />
         </div>
       )}

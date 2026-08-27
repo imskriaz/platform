@@ -562,7 +562,7 @@ export async function routeAdminOperation(
         assertNoQuery(request);
         return jsonResponse(await runtime.adminTerms.get(tenant, actor, pathParameters.termId ?? ''));
       case 'createAdminTerm':
-        return jsonResponse(await runtime.adminTerms.create(tenant, actor, await readBody<CreateAdminTermInput>(request, ['taxonomy', 'locale', 'parent_term_id', 'name', 'slug', 'description', 'sort_order'])), 201);
+        return jsonResponse(await runtime.adminTerms.create(tenant, actor, await readBody<CreateAdminTermInput>(request, ['taxonomy', 'locale', 'parent_term_id', 'translation_term_id', 'name', 'slug', 'description', 'sort_order'])), 201);
       case 'updateAdminTerm':
         return jsonResponse(await runtime.adminTerms.update(tenant, actor, pathParameters.termId ?? '', await readBody<UpdateAdminTermInput>(request, ['parent_term_id', 'name', 'slug', 'description', 'sort_order', 'status', 'revision'])));
       case 'deleteAdminTerm':

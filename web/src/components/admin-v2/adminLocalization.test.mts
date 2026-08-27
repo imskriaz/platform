@@ -26,6 +26,7 @@ test('sets the selected admin locale on the shared shell and provider', async ()
   assert.match(source, /const adminLocale = activeLanguage\?\.locale \?\?/);
   assert.match(source, /useLanguageCatalog\(adminLocale/);
   assert.match(source, /<AdminLocalizationProvider locale=\{adminLocale\} messages=\{catalogMessages\}>/);
+  assert.match(source, /document\.documentElement\.lang = adminLocale/);
   assert.match(source, /<div lang=\{adminLocale\}/);
   assert.match(source, /__\(activeLanguage\?\.name \?\? 'Languages'\)/);
 });

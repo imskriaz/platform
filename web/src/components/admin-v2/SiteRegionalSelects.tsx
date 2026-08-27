@@ -4,6 +4,7 @@ import { useActiveLanguages } from '@platform/api-client';
 import { AdminFormControl, type FormOption } from '@platform/ui';
 import { useEffect, useState } from 'react';
 import { text } from '@/lib/text';
+import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 import { siteConfigurationFields } from './settingsFieldDefinitions';
 
 type RegionalSelectProps = {
@@ -67,11 +68,12 @@ export function PrimaryLanguageSelect({
   value,
   onChange,
 }: RegionalSelectProps) {
+  const __ = useAdminTranslations();
   const languages = usePrimaryLanguageOptions(value);
   return (
     <AdminFormControl
       disabled={disabled || languages.loading}
-      field={labelHidden(siteConfigurationFields.locale)}
+      field={labelHidden(localizeAdminField(siteConfigurationFields.locale, __))}
       options={languages.options}
       value={value}
       onChange={(locale) => onChange(text(locale))}
@@ -84,11 +86,12 @@ export function TimeZoneSelect({
   value,
   onChange,
 }: RegionalSelectProps) {
+  const __ = useAdminTranslations();
   const timeZones = useTimeZoneOptions(value);
   return (
     <AdminFormControl
       disabled={disabled || timeZones.loading}
-      field={labelHidden(siteConfigurationFields.timezone)}
+      field={labelHidden(localizeAdminField(siteConfigurationFields.timezone, __))}
       options={timeZones.options}
       value={value}
       onChange={(timezone) => onChange(text(timezone))}

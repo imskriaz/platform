@@ -3996,6 +3996,7 @@ components:
         id: {type: string}
         origin_post_id: {type: string, pattern: '^[1-9][0-9]*$'}
         inherited: {type: boolean, description: True when this effective post is owned by an ancestor Network and editing creates a current-Network override.}
+        translation_missing: {type: boolean, description: True when the requested administration language has no translation and this record is the primary-language fallback.}
         network_id: {type: string}
         site_id: {type: string}
         parent_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
@@ -4126,11 +4127,13 @@ components:
     AdminTerm:
       type: object
       additionalProperties: false
-      required: [id, network_id, inherited, taxonomy, locale, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
+      required: [id, network_id, inherited, translation_group_id, taxonomy, locale, name, slug, sort_order, status, post_count, created_at, updated_at, revision]
       properties:
         id: {type: string, pattern: '^[1-9][0-9]*$'}
         network_id: {type: string, pattern: '^[1-9][0-9]*$'}
         inherited: {type: boolean}
+        translation_group_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        translation_missing: {type: boolean, description: True when the requested administration language has no translation and this record is the primary-language fallback.}
         parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
@@ -4159,6 +4162,7 @@ components:
       properties:
         taxonomy: {$ref: '#/components/schemas/Taxonomy'}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        translation_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$', description: Existing term in another locale whose stable translation identity is reused.}
         parent_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         name: {type: string, minLength: 1, maxLength: 160}
         slug: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 120}

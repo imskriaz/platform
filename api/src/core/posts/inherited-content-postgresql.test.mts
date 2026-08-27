@@ -175,8 +175,8 @@ async function insertTerm(
   slug: string,
 ): Promise<string> {
   const result = await client.query<{ id: string }>(`
-    INSERT INTO term (network_id, parent_term_id, taxonomy, name, slug)
-    VALUES ($1::BIGINT, $2::BIGINT, 'category', $3, $4)
+    INSERT INTO term (network_id, parent_term_id, taxonomy, locale, name, slug)
+    VALUES ($1::BIGINT, $2::BIGINT, 'category', 'en', $3, $4)
     RETURNING id::TEXT
   `, [networkId, parentTermId, name, slug]);
   return required(result.rows[0]?.id, 'term id');

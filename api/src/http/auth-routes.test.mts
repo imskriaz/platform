@@ -74,6 +74,32 @@ test('reports provider-neutral tenant sign-in method availability without identi
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
 
+test('rejects undeclared query parameters on every authentication operation', async () => {
+  for (const operationId of [
+    'getAuthMethods',
+    'requestOtp',
+    'startBrowserAuth',
+    'authorizeBrowserAuth',
+    'exchangeBrowserAuth',
+    'verifyOtp',
+    'verifyPassword',
+    'getAuthSession',
+    'logout',
+  ]) {
+    for (const query of ['unexpected=1', 'unexpected=1&unexpected=2']) {
+      const response = await routeAuthenticationOperation(
+        operationId,
+        new Request(`http://127.0.0.1/api/v1/auth/test?${query}`),
+        tenant,
+        false,
+        authenticationServiceMethods,
+      );
+      assert.equal(response.status, 400, `${operationId}: ${query}`);
+      assert.equal((await response.json()).error.message, 'The request query is invalid.');
+    }
+  }
+});
+
 function authenticatedSession(): AuthSession {
   return {
     authenticated: true,

@@ -38,8 +38,27 @@ test('admin post repository applies the requested language before bounded pagina
     { userId: '7', readOwn: true, readOthers: true, readPrivate: true },
   );
 
-  assert.match(calls[0]?.text ?? '', /\(\$11='' OR post\.locale=\$11\)/u);
+  assert.match(calls[0]?.text ?? '', /OR post\.locale = \$11/u);
+  assert.match(calls[0]?.text ?? '', /NOT EXISTS \([\s\S]*translated\.translation_group_id=post\.translation_group_id/u);
   assert.deepEqual(calls[0]?.values?.slice(-3), ['bn', 25, 0]);
+});
+
+test('admin post list marks the primary-language fallback without materializing a translation', async () => {
+  const responses = [
+    { rows: [{ total: '1', item_present: true, ...postRow({ locale: 'en' }) }] },
+    { rows: [] },
+  ];
+  const client = { query: async () => responses.shift() as QueryResult<never> } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (_context, operation) => operation(client));
+
+  const result = await repository.list(
+    tenant,
+    { post_type: 'post', locale: 'bn', limit: 25, offset: 0 },
+    { userId: '7', readOwn: true, readOthers: true, readPrivate: true },
+  );
+
+  assert.equal(result.items[0]?.locale, 'en');
+  assert.equal(result.items[0]?.translation_missing, true);
 });
 
 test('admin post list keeps the snapshot total when the selected page is empty', async () => {
@@ -73,6 +92,22 @@ test('admin term repository maps counted rows under Network RLS', async () => {
   assert.ok(queries.every(({ text }) => text.includes('effective_network_terms($1::BIGINT)')));
   assert.ok(queries.every(({ text }) => text.includes('term.locale=$3')));
   assert.deepEqual(queries[0]?.values?.slice(0, 3), ['2', 'category', 'en']);
+});
+
+test('admin term list marks a primary-language fallback without inserting a row', async () => {
+  const row = {
+    id: '5', network_id: '2', parent_term_id: null, origin_term_id: '5', translation_group_id: '5', taxonomy: 'category', locale: 'en',
+    name: 'News', slug: 'news', description: '', sort_order: 0, status: 'active', post_count: '0',
+    created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z'),
+  };
+  const responses = [{ rows: [{ total: '1' }] }, { rows: [row] }];
+  const client = { query: async () => responses.shift() as QueryResult<never> } as unknown as PoolClient;
+  const repository = new PostgresAdminTermRepository(async (_context, operation) => operation(client));
+
+  const result = await repository.list(tenant, { taxonomy: 'category', locale: 'bn', limit: 50, offset: 0 });
+
+  assert.equal(result.items[0]?.locale, 'en');
+  assert.equal(result.items[0]?.translation_missing, true);
 });
 
 test('post editor translation candidates include effective ancestor posts', async () => {
@@ -159,11 +194,15 @@ test('hierarchical post lists paginate a deterministic parent-first tree', async
 
 test('admin term creation returns the counted generated term contract', async () => {
   const row = {
-    id: '5', network_id: '2', parent_term_id: null, taxonomy: 'category', locale: 'en', name: 'News', slug: 'news',
+    id: '5', network_id: '2', parent_term_id: null, origin_term_id: '5', translation_group_id: '5', taxonomy: 'category', locale: 'en', name: 'News', slug: 'news',
     description: '', sort_order: 0, status: 'active', post_count: '0',
     created_at: new Date('2026-08-14T10:00:00Z'), updated_at: new Date('2026-08-14T11:00:00Z'),
   };
-  const responses = [{ rows: [{ id: '5' }] }, { rows: [row] }];
+  const responses = [
+    { rows: [{ id: '5' }] }, // term translation-group sequence
+    { rows: [{ id: '5' }] }, // inserted term
+    { rows: [row] },
+  ];
   const client = { query: async () => responses.shift() as QueryResult<never> } as unknown as PoolClient;
   const repository = new PostgresAdminTermRepository(async (context, operation) => {
     assert.deepEqual(context, { networkId: '2', siteId: '21' });
@@ -211,7 +250,7 @@ test('inherited post override materializes child terms and keeps the effective t
       if (text.includes('INSERT INTO post (')) return { rows: [{ id: '200' }] };
       if (text.includes('FROM page_block AS block')) return { rows: [] };
       if (text.includes('WITH RECURSIVE requested AS')) return { rows: [{
-        id: '500', network_id: '1', parent_term_id: null, origin_term_id: '500', taxonomy: 'category', locale: 'en',
+        id: '500', network_id: '1', parent_term_id: null, origin_term_id: '500', translation_group_id: '500', taxonomy: 'category', locale: 'en',
         name: 'News', slug: 'news', description: null, sort_order: 0, status: 'active', requested: true,
       }] };
       if (text.includes('pg_advisory_xact_lock(1129270869')) return { rows: [] };
@@ -241,6 +280,9 @@ test('inherited post override materializes child terms and keeps the effective t
   assert.equal(postInsert?.values?.[7], '900');
   const termInsert = calls.find(({ text }) => text.includes('INSERT INTO term ('));
   assert.equal(termInsert?.values?.[2], '500');
+  assert.equal(termInsert?.values?.[3], '500');
+  const termLineage = calls.find(({ text }) => text.includes('WITH RECURSIVE requested AS'));
+  assert.match(termLineage?.text ?? '', /lineage\.translation_group_id::TEXT/u);
   const relationshipInsert = calls.find(({ text }) => text.includes('INSERT INTO term_relationship'));
   assert.deepEqual(relationshipInsert?.values?.[2], ['501']);
 });

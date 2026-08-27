@@ -62,7 +62,7 @@ export default function HomePage() {
           eyebrow: info.data.network_name,
           title: "A stronger alumni community starts here.",
           description: `Reconnect with people, follow association updates, and take part in the life of ${info.data.site_name}.`,
-          primaryAction: { href: "/register", label: "Join the community" },
+          primaryAction: { href: "/login", label: "Sign in to participate" },
           secondaryAction: { href: "/login", label: "Member sign in" },
           featureEyebrow: "Alumni network",
           featureTitle: "Find people. Share knowledge. Stay connected.",
@@ -70,7 +70,7 @@ export default function HomePage() {
             "A focused place for people, stories, and the next chapter of your community.",
           updatesEyebrow: "From this Site",
           updatesTitle: "Latest updates",
-          updatesAction: { href: "/register", label: "Join this Site" },
+          updatesAction: { href: "/login", label: "Sign in to participate" },
         }}
         site={site}
         surface={surface}

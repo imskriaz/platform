@@ -51,9 +51,24 @@ export function PluginsWorkspace({ scopeType }: { scopeType: Scope }) {
   }
   async function applyBulk() {
     if (!bulkAction) return;
-    for (const resource of selectedItems) await apply(resource, bulkAction);
-    setNotice(`${selectedItems.length} ${selectedItems.length === 1 ? 'Plugin' : 'Plugins'} updated.`);
-    setSelected([]); setBulkAction(''); await plugins.refetch();
+    const failedKeys: string[] = [];
+    for (const resource of selectedItems) {
+      try {
+        await apply(resource, bulkAction);
+      } catch {
+        failedKeys.push(resource.plugin_key);
+      }
+    }
+    const succeeded = selectedItems.length - failedKeys.length;
+    if (failedKeys.length > 0) {
+      setSelected(failedKeys);
+      setNotice(__('{succeeded} updated; {failed} failed. Review the error and retry.', { succeeded, failed: failedKeys.length }));
+    } else {
+      setNotice(`${selectedItems.length} ${selectedItems.length === 1 ? __('Plugin') : __('Plugins')} updated.`);
+      setSelected([]);
+    }
+    setBulkAction('');
+    await plugins.refetch();
   }
   function requestChange(resource: AdminPlugin, desiredState: DesiredLifecycleState) {
     if (lifecycleRequiresConfirmation(resource, desiredState)) setPendingChange({ resource, desiredState });

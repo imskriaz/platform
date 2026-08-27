@@ -52,7 +52,7 @@ test('preserves drafts and exposes publish conflicts and response recovery', () 
   assert.match(submissions, /No responses yet/);
   assert.match(submissions, /Responses unavailable/);
   assert.match(submissions, /listId="form-submissions"/);
-  assert.match(submissions, /columns=\{submissionColumns\}/);
+  assert.match(submissions, /columns=\{submissionColumns\(__\)\}/);
   assert.match(submissions, /AdminListBottomControls/);
   assert.doesNotMatch(submissions, /AdminListTable(?:Head|Foot|Row)/);
 });
