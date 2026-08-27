@@ -88,7 +88,7 @@ const navigationIcons = {
 
 const TWEMOJI_FLAG_BASE_URL = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg';
 
-type ToolbarMenu = 'networks' | 'search' | 'languages' | 'notifications' | 'account';
+type ToolbarMenu = 'networks' | 'new' | 'search' | 'languages' | 'notifications' | 'account';
 
 export function AdminShell({
   children,
@@ -125,7 +125,7 @@ export function AdminShell({
   const accessibleNetworks = useAccessibleNetworks({ enabled: networksMenuOpened });
   const activeLanguages = useActiveLanguages({ retry: false });
   const siteSettings = useSiteSettings({ retry: false });
-  const postTypes = useAdminPostTypes({ enabled: area === 'site' });
+  const postTypes = useAdminPostTypes({ retry: false });
   const pendingComments = useAdminComments(
     { status: 'pending', limit: 1, offset: 0 },
     { enabled: area === 'site', retry: false },
@@ -173,6 +173,9 @@ export function AdminShell({
     ?? 'Administration';
   const toolbarNetworks = accessibleNetworks.data?.items;
   const toolbarLanguages = activeLanguages.data ?? [];
+  const toolbarPostTypes = useMemo(() => (postTypes.data?.items ?? []).filter((definition) => (
+    definition.show_ui !== false && definition.show_in_admin_bar !== false
+  )), [postTypes.data?.items]);
   const { language: activeLanguage, selectLanguage } = useAdminLanguageSelection({
     languages: toolbarLanguages,
     primaryLocale: siteSettings.data?.primary_locale ?? null,
@@ -633,13 +636,50 @@ export function AdminShell({
           </div>
           )}
         </div>
-        <Link
-          href="/admin/posts/new"
-          className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white sm:h-8 sm:px-3"
-        >
-          <Plus size={16} aria-hidden="true" />
-          <span className="hidden sm:inline">{__('New')}</span>
-        </Link>
+        <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('new')}>
+          <button
+            type="button"
+            aria-label={__('New content')}
+            aria-haspopup="menu"
+            aria-expanded={toolbarMenu === 'new'}
+            className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
+            onClick={() => toggleToolbarMenu('new')}
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span className="hidden sm:inline">{__('New')}</span>
+          </button>
+          {toolbarMenu === 'new' && (
+            <div role="menu" aria-label={__('New content')} className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-48">
+              {postTypes.isLoading ? (
+                <p className="px-3 py-2 text-xs text-[#c3c4c7]" role="status">{__('Loading content types…')}</p>
+              ) : postTypes.error ? (
+                <div className="px-3 py-2">
+                  <p className="text-xs text-red-300">{__('Content types unavailable.')}</p>
+                  <button
+                    type="button"
+                    className="mt-1 text-xs text-[var(--teal-200)] hover:underline"
+                    onClick={() => postTypes.refetch()}
+                  >
+                    {__('Try again')}
+                  </button>
+                </div>
+              ) : toolbarPostTypes.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-[#c3c4c7]">{__('No content types available.')}</p>
+              ) : toolbarPostTypes.map((definition) => (
+                <Link
+                  key={definition.key}
+                  href={newContentHref(definition.key)}
+                  role="menuitem"
+                  prefetch={false}
+                  className="flex h-8 items-center px-3 text-xs text-[#c3c4c7] hover:bg-[#1d2327] hover:text-white focus:bg-[#1d2327] focus:text-white focus:outline-none"
+                  onClick={closeToolbarMenu}
+                >
+                  {__(definition.labels.singular_name)}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('search')}>
           <button
             type="button"
@@ -933,6 +973,12 @@ function LanguageFlag({ emoji }: { emoji?: string }) {
 function languageFlagSource(emoji: string): string {
   const codePoints = [...emoji].map((character) => character.codePointAt(0)!.toString(16)).join('-');
   return `${TWEMOJI_FLAG_BASE_URL}/${codePoints}.svg`;
+}
+
+function newContentHref(postType: string): string {
+  if (postType === 'page') return '/admin/pages/new';
+  if (postType === 'post') return '/admin/posts/new';
+  return `/admin/posts/new?post_type=${encodeURIComponent(postType)}`;
 }
 
 function UserAvatar({ name, large = false }: { name: string; large?: boolean }) {

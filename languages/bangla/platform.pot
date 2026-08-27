@@ -464,6 +464,9 @@ msgstr ""
 msgid "Content type unavailable"
 msgstr ""
 
+msgid "Content types unavailable."
+msgstr ""
+
 msgid "Count"
 msgstr ""
 
@@ -1061,6 +1064,9 @@ msgstr ""
 msgid "Loading categories…"
 msgstr ""
 
+msgid "Loading content types…"
+msgstr ""
+
 msgid "Loading dashboard…"
 msgstr ""
 
@@ -1331,6 +1337,9 @@ msgstr ""
 msgid "New category name"
 msgstr ""
 
+msgid "New content"
+msgstr ""
+
 msgid "New credential"
 msgstr ""
 
@@ -1383,6 +1392,9 @@ msgid "No alternate addresses."
 msgstr ""
 
 msgid "No categories yet."
+msgstr ""
+
+msgid "No content types available."
 msgstr ""
 
 msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."

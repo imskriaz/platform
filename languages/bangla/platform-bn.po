@@ -391,6 +391,9 @@ msgstr "বিষয়বস্তুর ভাষা"
 msgid "Content type unavailable"
 msgstr "বিষয়বস্তুর ধরন পাওয়া যাচ্ছে না"
 
+msgid "Content types unavailable."
+msgstr "বিষয়বস্তুর ধরনগুলো পাওয়া যাচ্ছে না।"
+
 msgid "Count"
 msgstr "সংখ্যা"
 
@@ -853,6 +856,9 @@ msgstr "থিম লোড হচ্ছে…"
 msgid "Loading categories…"
 msgstr "বিভাগগুলো লোড হচ্ছে…"
 
+msgid "Loading content types…"
+msgstr "বিষয়বস্তুর ধরন লোড হচ্ছে…"
+
 msgid "Loading dashboard…"
 msgstr "ড্যাশবোর্ড লোড হচ্ছে…"
 
@@ -1066,6 +1072,9 @@ msgstr "নেটওয়ার্কসমূহ পাওয়া যাচ�
 msgid "New"
 msgstr "নতুন"
 
+msgid "New content"
+msgstr "নতুন বিষয়বস্তু"
+
 msgid "New Site forms start with this language. Existing Sites keep their own Site setting."
 msgstr "নতুন সাইটের ফর্ম এই ভাষায় শুরু হবে। বিদ্যমান সাইটগুলো তাদের নিজস্ব সাইট সেটিং রাখবে।"
 
@@ -1128,6 +1137,9 @@ msgstr "কোনো বিকল্প ঠিকানা নেই।"
 
 msgid "No categories yet."
 msgstr "এখনও কোনো বিভাগ নেই।"
+
+msgid "No content types available."
+msgstr "কোনো বিষয়বস্তুর ধরন পাওয়া যায়নি।"
 
 msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."
 msgstr "যোগ্যতা নির্ধারণের কোনো তথ্য নেই। শর্ত যোগ করার আগে সমর্থিত প্রোফাইল ক্ষেত্র বা সদস্যের ধরন প্রকাশ করুন।"

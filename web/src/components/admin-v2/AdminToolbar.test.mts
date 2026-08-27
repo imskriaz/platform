@@ -15,7 +15,7 @@ test('keeps the requested toolbar order without a separate My Sites item', async
   const toolbar = source.slice(source.indexOf('<header ref={toolbarRef}'), source.indexOf('</header>'));
   const identity = toolbar.indexOf('href={siteHref(surfaceHref)}');
   const networks = toolbar.indexOf("aria-label={__('My Networks')}");
-  const create = toolbar.indexOf('href="/admin/posts/new"');
+  const create = toolbar.indexOf("aria-label={__('New content')}");
   const search = toolbar.indexOf("aria-label={__('Search administration')}");
   const languages = toolbar.indexOf("aria-label={__('Content language')}");
   const notifications = toolbar.indexOf('<NotificationCenter');
@@ -58,6 +58,7 @@ test('opens toolbar menus for mouse and keyboard users with touch click fallback
   assert.match(source, /onMouseEnter:/);
   assert.match(source, /onFocusCapture:/);
   assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('networks'\)\}/);
+  assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('new'\)\}/);
   assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('search'\)\}/);
   assert.match(source, /onClick=\{\(\) => toggleToolbarMenu\('account'\)\}/);
   assert.match(source, /setToolbarMenu\(\(current\) => current === menu \? null : menu\)/);
@@ -66,6 +67,21 @@ test('opens toolbar menus for mouse and keyboard users with touch click fallback
   assert.match(source, /aria-haspopup="menu"/);
   assert.match(source, /aria-haspopup="dialog"/);
   assert.match(source, /role="dialog" aria-label=\{__\('Search administration'\)\}/);
+});
+
+test('offers every available admin-bar post type from the New menu', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /useAdminPostTypes\(\{ retry: false \}\)/u);
+  assert.match(source, /definition\.show_ui !== false && definition\.show_in_admin_bar !== false/u);
+  assert.match(source, /role="menu" aria-label=\{__\('New content'\)\}/u);
+  assert.match(source, /toolbarPostTypes\.map\(\(definition\) =>/u);
+  assert.match(source, /href=\{newContentHref\(definition\.key\)\}/u);
+  assert.match(source, /\{__\(definition\.labels\.singular_name\)\}/u);
+  assert.match(source, /if \(postType === 'page'\) return '\/admin\/pages\/new'/u);
+  assert.match(source, /if \(postType === 'post'\) return '\/admin\/posts\/new'/u);
+  assert.match(source, /`\/admin\/posts\/new\?post_type=\$\{encodeURIComponent\(postType\)\}`/u);
+  assert.doesNotMatch(source, /<Link\s+href="\/admin\/posts\/new"/u);
 });
 
 test('keeps the Network cascade scoped to Sites and authorized administration links', async () => {
