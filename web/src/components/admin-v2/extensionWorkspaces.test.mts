@@ -21,6 +21,7 @@ test('Themes use a visual gallery with active treatment, installation, and Site 
   assert.match(themes, /sm:grid-cols-2 xl:grid-cols-3/u);
   assert.match(themes, /Active Theme/u);
   assert.match(themes, /ThemeMarketplaceDialog/u);
+  assert.match(themes, /scopeType === 'site' \? <Button asChild size="sm" variant="outline"><SiteLink href="\/admin\/customiser">\{__\('Customise'\)\}<\/SiteLink><\/Button>/u);
   assert.match(themes, /\/admin\/customiser/u);
   assert.match(themes, /theme_key/u);
   assert.match(themes, /slug: theme\.slug/u);
