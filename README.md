@@ -31,4 +31,4 @@ npx --yes --package @playwright/cli playwright-cli snapshot
 npx --yes --package @playwright/cli playwright-cli screenshot
 ```
 
-Take a fresh snapshot after navigation or any menu, dialog, tab, or responsive-state change. Store local captures under `output/playwright/`; do not commit generated browser artifacts. Acceptance covers desktop and mobile hierarchy, 44px touch targets, keyboard focus, overflow, loading/empty/error/success states, console errors, and failed network requests. The in-app browser remains the acceptance surface when it is connected; Playwright is the repeatable local inspection path.
+Take a fresh snapshot after navigation or any menu, dialog, tab, or responsive-state change. Store local captures under `output/playwright/`; do not commit generated browser artifacts. Playwright is the required acceptance surface and must cover desktop and mobile hierarchy, 44px touch targets, keyboard focus, overflow, loading/empty/error/success states, console errors, and failed network requests. Source review and unit tests do not replace this rendered check.

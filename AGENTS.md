@@ -29,7 +29,7 @@
 - Customiser settings should use a compact collapsible stack with one section open at a time, while keeping the live preview visible on desktop and a single scrollable panel on smaller screens.
 - Customiser previews should allow opening any supported Site URL and selecting visible elements for contextual editing, while preserving one typed Site Design System authority and existing route/content contracts.
 - Ship compact, calm, role-aware, accessible, responsive flows with clear hierarchy, one primary action, safe defaults, progressive disclosure, plain language, material consequences, and complete loading/active/empty/permission/conflict/error/success states.
-- Browser rendering is the acceptance authority. After dependencies are healthy, verify affected desktop/mobile flows, accessibility, overflow, console, and network state with `chrome:control-chrome`; if unavailable use `smart-office-browser` on port 3002, station `Windows PC 190E`. Never substitute generic automation.
+- Playwright browser rendering is the UI acceptance authority. After dependencies are healthy, every affected UI flow must be verified with the bundled Playwright CLI: use a headed browser when visual judgment matters, take a fresh snapshot before interaction and after material page changes, and cover desktop/mobile layout, keyboard and accessibility behavior, overflow, console errors, and failed network requests. Unit tests and static inspection do not replace this check. Keep temporary evidence only under `output/playwright/` and never commit it; if Playwright cannot launch or authenticate, report browser acceptance as blocked instead of substituting another browser-control tool.
 
 ## Delivery
 

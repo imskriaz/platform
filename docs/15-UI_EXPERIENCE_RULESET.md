@@ -21,4 +21,4 @@
 2. Keep one primary action per view, expose the current state beside that action, and make recovery visible when a request fails.
 3. Validate the affected route at desktop and mobile widths with Playwright CLI. Snapshot before using element references, then snapshot again after navigation or any substantial UI change.
 4. Check keyboard focus, touch-target size, overflow, loading/empty/error/success states, console output, and failed network requests. Save temporary captures under `output/playwright/` and exclude them from commits.
-5. Use the connected in-app browser for final rendered acceptance when it is available; source review and automated interaction tests do not replace rendered evidence.
+5. Use Playwright CLI evidence for final rendered acceptance. Source review and automated interaction tests do not replace it, and another browser-control tool must not substitute for a blocked Playwright check.
