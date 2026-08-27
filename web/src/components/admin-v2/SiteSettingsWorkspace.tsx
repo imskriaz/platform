@@ -89,6 +89,7 @@ export function SiteSettingsWorkspace() {
             timezone: draft.timezone,
             date_format: draft.date_format.trim(),
             icon_asset_id: draft.icon_asset_id,
+            browser_locale_fallback: draft.browser_locale_fallback,
           }, {
             onSuccess: (saved) => setDraft(saved),
           });
@@ -210,6 +211,7 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     timezone: settings.timezone,
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,
+    browser_locale_fallback: settings.browser_locale_fallback,
   });
 }
 

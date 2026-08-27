@@ -4,6 +4,7 @@ import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { queryKeys, type AdminEnvironment, type ApiInfo } from '@platform/api-client';
 import { SitePathProvider } from '@/components/SitePathProvider';
+import { PublicLocalizationProvider } from '@/components/PublicLocalization';
 
 export function Providers({
   siteBasePath,
@@ -37,7 +38,9 @@ export function Providers({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SitePathProvider basePath={siteBasePath}>{children}</SitePathProvider>
+      <SitePathProvider basePath={siteBasePath}>
+        <PublicLocalizationProvider>{children}</PublicLocalizationProvider>
+      </SitePathProvider>
     </QueryClientProvider>
   );
 }

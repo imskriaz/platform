@@ -196,6 +196,10 @@ paths:
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 50}
         - {$ref: '#/components/parameters/Offset'}
+        - name: locale
+          in: query
+          description: Preferred content locale; falls back to the Site default when unavailable.
+          schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
       responses:
         '200':
           description: Posts visible on the resolved site.
@@ -3281,7 +3285,7 @@ components:
         effective_at: {type: string, format: date-time}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key, primary_locale, browser_locale_fallback]
       properties:
         network_id: {type: string}
         network_name: {type: string}
@@ -3293,6 +3297,8 @@ components:
         scope: {type: string}
         status: {type: string, enum: [public, private]}
         theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
+        primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        browser_locale_fallback: {type: boolean}
     AuthMethods:
       type: object
       additionalProperties: false
@@ -5371,7 +5377,7 @@ components:
         path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
@@ -5384,6 +5390,7 @@ components:
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}
         icon_url: {type: [string, 'null']}
+        browser_locale_fallback: {type: boolean, description: Prefer the browser language for public content and UI when that language is active; otherwise use the Site default.}
     UpdateSiteSettings:
       type: object
       additionalProperties: false
@@ -5399,6 +5406,7 @@ components:
         timezone: {type: string, minLength: 1, maxLength: 64}
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}
+        browser_locale_fallback: {type: boolean}
     SitePermalinkSettings:
       type: object
       additionalProperties: false

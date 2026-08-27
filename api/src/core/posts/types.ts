@@ -6,7 +6,7 @@ import type { ActiveLanguagesService } from '../languages/service.ts';
 import type { NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
-export type PublicPostListInput = NormalizedPageInput;
+export type PublicPostListInput = NormalizedPageInput & { locale?: string };
 
 export type PublishedPost = PublishedPostPage['items'][number];
 

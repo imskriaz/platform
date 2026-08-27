@@ -2556,3 +2556,54 @@ msgstr "টেবিল ও ইনডেক্স"
 
 msgid "Row-level security"
 msgstr "সারি-স্তরের নিরাপত্তা"
+
+msgid "Prefer browser language"
+msgstr "ব্রাউজারের ভাষা অগ্রাধিকার দিন"
+
+msgid "Use an active browser language for public content and UI when available; otherwise use the Site default."
+msgstr "সক্রিয় থাকলে পাবলিক কনটেন্ট ও ইন্টারফেসে ব্রাউজারের ভাষা ব্যবহার করুন; নইলে সাইটের ডিফল্ট ব্যবহার হবে।"
+
+msgid "Loading Site…"
+msgstr "সাইট লোড হচ্ছে…"
+
+msgid "Site unavailable"
+msgstr "সাইট পাওয়া যাচ্ছে না"
+
+msgid "A stronger alumni community starts here."
+msgstr "আরও শক্তিশালী প্রাক্তন শিক্ষার্থী কমিউনিটি এখান থেকেই শুরু।"
+
+msgid "Reconnect with people, follow association updates, and take part in the life of {site}."
+msgstr "মানুষের সঙ্গে পুনরায় যুক্ত হন, সংগঠনের আপডেট অনুসরণ করুন এবং {site}-এর কার্যক্রমে অংশ নিন।"
+
+msgid "Sign in to participate"
+msgstr "অংশ নিতে সাইন ইন করুন"
+
+msgid "Member sign in"
+msgstr "সদস্য সাইন ইন"
+
+msgid "Alumni network"
+msgstr "প্রাক্তন শিক্ষার্থী নেটওয়ার্ক"
+
+msgid "Find people. Share knowledge. Stay connected."
+msgstr "মানুষকে খুঁজুন। জ্ঞান ভাগ করুন। সংযুক্ত থাকুন।"
+
+msgid "A focused place for people, stories, and the next chapter of your community."
+msgstr "মানুষ, গল্প এবং আপনার কমিউনিটির পরবর্তী অধ্যায়ের জন্য একটি নির্দিষ্ট স্থান।"
+
+msgid "From this Site"
+msgstr "এই সাইট থেকে"
+
+msgid "Latest updates"
+msgstr "সর্বশেষ আপডেট"
+
+msgid "Content published on this Site will appear here."
+msgstr "এই সাইটে প্রকাশিত কনটেন্ট এখানে দেখা যাবে।"
+
+msgid "Nothing published yet"
+msgstr "এখনও কিছু প্রকাশিত হয়নি"
+
+msgid "Important"
+msgstr "গুরুত্বপূর্ণ"
+
+msgid "Review recent activity"
+msgstr "সাম্প্রতিক কার্যক্রম দেখুন"

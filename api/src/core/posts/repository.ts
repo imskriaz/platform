@@ -109,7 +109,8 @@ export class PublishedPostRepository {
       async (client) => {
         const result = await client.query<PublishedPostRow>(`
           WITH site_configuration AS (
-            SELECT COALESCE(MAX(setting.value_text) FILTER (
+            SELECT MAX(site.default_locale) AS default_locale,
+              COALESCE(MAX(setting.value_text) FILTER (
               WHERE setting.setting_key='permalink_structure' AND setting.value_kind='text'
             ), '') AS permalink_structure
             FROM sites AS site
@@ -124,27 +125,34 @@ export class PublishedPostRepository {
             SELECT effective.post_id
             FROM effective_published_site_posts($1::BIGINT, $2::BIGINT) AS effective
           ),
-          visible_count AS (
-            SELECT COUNT(*)::TEXT AS total
-            FROM effective_posts
-            JOIN post ON post.id = effective_posts.post_id
-            WHERE post.post_type = ANY($3::VARCHAR[])
-          ),
-          visible_posts AS (
-            SELECT ${PUBLISHED_POST_COLUMNS}
+          locale_posts AS (
+            SELECT DISTINCT ON (post.translation_group_id)
+              ${PUBLISHED_POST_COLUMNS}
             FROM effective_posts
             JOIN post ON post.id = effective_posts.post_id
             JOIN sites AS source_site
               ON source_site.network_id=post.network_id AND source_site.id=post.site_id
+            CROSS JOIN site_configuration
             WHERE post.post_type = ANY($3::VARCHAR[])
-            ORDER BY COALESCE(post.published_at, post.created_at) DESC,post.id DESC
+            ORDER BY post.translation_group_id,
+              (post.locale = COALESCE(NULLIF($6, ''), site_configuration.default_locale)) DESC,
+              (post.locale = site_configuration.default_locale) DESC,
+              (post.site_id = $2::BIGINT) DESC,
+              post.locale, post.id DESC
+          ),
+          visible_count AS (
+            SELECT COUNT(*)::TEXT AS total FROM locale_posts
+          ),
+          visible_posts AS (
+            SELECT * FROM locale_posts
+            ORDER BY COALESCE(published_at, created_at) DESC,id DESC
             LIMIT $4 OFFSET $5
           )
           SELECT visible_count.total,site_configuration.permalink_structure,visible_posts.*
           FROM site_configuration
           CROSS JOIN visible_count
           LEFT JOIN visible_posts ON TRUE
-        `, [tenant.network_id, tenant.site_id, publicPostTypes, input.limit, input.offset]);
+        `, [tenant.network_id, tenant.site_id, publicPostTypes, input.limit, input.offset, input.locale ?? '']);
         const first = result.rows[0];
         if (!first) throw new Error('The resolved Site is not active.');
         const total = parseDatabaseCount(first.total, {

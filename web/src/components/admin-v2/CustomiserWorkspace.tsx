@@ -309,6 +309,7 @@ function toUpdateInput(settings: SiteSettings): UpdateSiteSettingsInput {
     timezone: settings.timezone,
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,
+    browser_locale_fallback: settings.browser_locale_fallback,
   };
 }
 

@@ -13,6 +13,10 @@ test('accepts the bounded public post pagination contract', () => {
     { limit: 1, offset: 10_000 },
   );
   assert.deepEqual(
+    readPublicPostListQuery(request('locale=bn-BD&limit=10')),
+    { limit: 10, offset: 0, locale: 'bn-BD' },
+  );
+  assert.deepEqual(
     readPublicPostListQuery(request('limit=50&offset=0')),
     { limit: 50, offset: 0 },
   );
@@ -30,6 +34,7 @@ test('rejects malformed, repeated, out-of-range, and unknown query parameters', 
     'offset=9007199254740992',
     'offset=',
     'search=post',
+    'locale=bn_BD',
   ]) {
     assert.throws(
       () => readPublicPostListQuery(request(query)),

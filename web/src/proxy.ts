@@ -406,7 +406,10 @@ function isApiInfo(value: unknown): value is ApiInfo {
     typeof site.scope === 'string' &&
     (site.status === 'public' || site.status === 'private') &&
     typeof site.theme_key === 'string' &&
-    /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(site.theme_key)
+    /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(site.theme_key) &&
+    typeof site.primary_locale === 'string' &&
+    /^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(site.primary_locale) &&
+    typeof site.browser_locale_fallback === 'boolean'
   );
 }
 

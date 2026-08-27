@@ -45,6 +45,8 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
     scope: 'site',
     status: 'public',
     theme_key: 'twentytwentyfive',
+    primary_locale: 'en',
+    browser_locale_fallback: false,
   });
 });
 

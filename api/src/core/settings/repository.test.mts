@@ -84,6 +84,7 @@ test('site settings read returns only explicitly configured language directories
             date_format: 'F j, Y',
             icon_asset_id: null,
             icon_url: null,
+            browser_locale_fallback: false,
           }],
           rowCount: 1,
         };

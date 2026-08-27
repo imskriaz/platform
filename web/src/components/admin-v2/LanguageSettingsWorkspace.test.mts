@@ -27,4 +27,6 @@ test('keeps the primary language on the Site root and localizes the workspace', 
   assert.match(source, /Primary language uses the Site root address/);
   assert.match(source, /useAdminTranslations/);
   assert.match(source, /localizeAdminField/);
+  assert.match(source, /browser_locale_fallback/);
+  assert.match(source, /Prefer browser language/);
 });

@@ -13,10 +13,10 @@ import { siteExtensionRegistry } from "@/extensions/registry";
 import { formatMediumDate } from "@/lib/dateFormat";
 
 export default function HomePage() {
-  const posts = usePosts({ limit: 6, offset: 0 });
   const siteHref = useSiteHref();
-  const { info, session, site, surface, navigation, theme } =
+  const { info, session, site, surface, navigation, theme, locale, __ } =
     useSitePresentation();
+  const posts = usePosts({ limit: 6, offset: 0, locale });
 
   if (info.isLoading) {
     return (
@@ -27,7 +27,7 @@ export default function HomePage() {
         <div className="w-full max-w-6xl space-y-5" role="status">
           <div className="h-8 w-52 animate-pulse rounded bg-slate-200" />
           <div className="h-52 animate-pulse rounded-2xl bg-slate-200" />
-          <span className="sr-only">Loading Site…</span>
+          <span className="sr-only">{__('Loading Site…')}</span>
         </div>
       </main>
     );
@@ -36,7 +36,7 @@ export default function HomePage() {
   if (info.error || !info.data || !site) {
     return (
       <div className="min-h-screen bg-slate-50 p-6">
-        <ErrorState title="Site unavailable" onRetry={() => info.refetch()} />
+        <ErrorState title={__('Site unavailable')} onRetry={() => info.refetch()} />
       </div>
     );
   }
@@ -60,17 +60,16 @@ export default function HomePage() {
         posts={summaries}
         publicContent={{
           eyebrow: info.data.network_name,
-          title: "A stronger alumni community starts here.",
-          description: `Reconnect with people, follow association updates, and take part in the life of ${info.data.site_name}.`,
-          primaryAction: { href: "/login", label: "Sign in to participate" },
-          secondaryAction: { href: "/login", label: "Member sign in" },
-          featureEyebrow: "Alumni network",
-          featureTitle: "Find people. Share knowledge. Stay connected.",
-          featureDescription:
-            "A focused place for people, stories, and the next chapter of your community.",
-          updatesEyebrow: "From this Site",
-          updatesTitle: "Latest updates",
-          updatesAction: { href: "/login", label: "Sign in to participate" },
+          title: __('A stronger alumni community starts here.'),
+          description: __('Reconnect with people, follow association updates, and take part in the life of {site}.', { site: info.data.site_name }),
+          primaryAction: { href: "/login", label: __('Sign in to participate') },
+          secondaryAction: { href: "/login", label: __('Member sign in') },
+          featureEyebrow: __('Alumni network'),
+          featureTitle: __('Find people. Share knowledge. Stay connected.'),
+          featureDescription: __('A focused place for people, stories, and the next chapter of your community.'),
+          updatesEyebrow: __('From this Site'),
+          updatesTitle: __('Latest updates'),
+          updatesAction: { href: "/login", label: __('Sign in to participate') },
         }}
         site={site}
         surface={surface}
@@ -78,7 +77,7 @@ export default function HomePage() {
         rightRail={
           surface === "member" ? (
             <>
-              <CoreImportantRail />
+              <CoreImportantRail __={__} />
               {theme.widgetAreas.some(({ id }) => id === "member.right") && (
                 <ThemeWidgetArea
                   context={{ path: "/", siteHref, site, surface }}
@@ -92,8 +91,8 @@ export default function HomePage() {
         postsState={
           <RemoteDataContainer
             data={posts.data}
-            emptyDescription="Content published on this Site will appear here."
-            emptyTitle="Nothing published yet"
+            emptyDescription={__('Content published on this Site will appear here.')}
+            emptyTitle={__('Nothing published yet')}
             error={posts.error}
             isEmpty={(data) => data.items.length === 0}
             isLoading={posts.isLoading}
@@ -107,15 +106,15 @@ export default function HomePage() {
   );
 }
 
-function CoreImportantRail() {
+function CoreImportantRail({ __ }: { __: (message: string, values?: Record<string, string | number>) => string }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <h2 className="text-sm font-bold">Important</h2>
+      <h2 className="text-sm font-bold">{__('Important')}</h2>
       <div className="mt-2 divide-y divide-slate-100">
         <ImportantRailLink
           href="/notifications"
-          label="Notifications"
-          detail="Review recent activity"
+          label={__('Notifications')}
+          detail={__('Review recent activity')}
           icon={<Bell />}
         />
       </div>

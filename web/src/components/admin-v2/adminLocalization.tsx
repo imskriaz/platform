@@ -2,12 +2,12 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { FieldDefinition, FieldGroupDefinition, FieldSchemaDefinition } from '@platform/field';
+import { messageTranslator, type MessageTranslator } from '@/lib/messageTranslator';
 
-type MessageValues = Readonly<Record<string, string | number>>;
-type AdminTranslator = (message: string, values?: MessageValues) => string;
+type AdminTranslator = MessageTranslator;
 
 type AdminLocalization = Readonly<{ locale: string; translate: AdminTranslator }>;
-const defaultTranslator: AdminTranslator = (message, values) => interpolate(message, values);
+const defaultTranslator: AdminTranslator = messageTranslator();
 const AdminLocalizationContext = createContext<AdminLocalization>({ locale: 'en', translate: defaultTranslator });
 
 export function AdminLocalizationProvider({
@@ -38,7 +38,7 @@ export function adminTranslator(
   _locale: string,
   messages: Readonly<Record<string, string>> = {},
 ): AdminTranslator {
-  return (message, values) => interpolate(messages?.[message] ?? message, values);
+  return messageTranslator(messages);
 }
 
 export function localizeAdminField(
@@ -83,12 +83,5 @@ export function localizeAdminSchema(
     }),
   });
   return { ...schema, groups: schema.groups.map(localizeGroup) };
-}
-
-function interpolate(message: string, values?: MessageValues): string {
-  if (!values) return message;
-  return message.replace(/\{([a-z][a-z0-9_]*)\}/giu, (match, key: string) => (
-    Object.hasOwn(values, key) ? String(values[key]) : match
-  ));
 }
 

@@ -23,9 +23,10 @@ test('normalizes site text but preserves nullable icon', () => {
       status: 'private', primary_locale: 'en-US',
       language_paths: [{ locale: 'bn', path_segment: '/BD/' }],
       timezone: 'UTC', date_format: 'F j, Y', icon_asset_id: null,
+      browser_locale_fallback: true,
     }), {
       site_title: 'Site', tagline: 'Welcome', administration_email: '', phone: '+8801712345678',
-      status: 'private', primary_locale: 'en-US',
+      status: 'private', primary_locale: 'en-US', browser_locale_fallback: true,
       language_paths: [{ locale: 'bn', path_segment: 'bd' }],
       timezone: 'UTC', date_format: 'F j, Y', icon_asset_id: null,
     });

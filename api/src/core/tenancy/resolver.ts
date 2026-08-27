@@ -19,6 +19,8 @@ export type TenantContext = {
   scope: 'site';
   status: 'public' | 'private';
   theme_key?: string;
+  primary_locale?: string;
+  browser_locale_fallback?: boolean;
   origin: string;
   path_prefix: string;
 };
@@ -34,6 +36,8 @@ type ResolutionRow = {
   status: string;
   theme_key: string | null;
   icon_url: string | null;
+  primary_locale: string;
+  browser_locale_fallback: boolean;
 };
 
 export { UnknownSiteError } from './routing.ts';
@@ -79,7 +83,9 @@ export class TenantResolver {
                site_name,
                status,
                theme_key,
-               icon_url::TEXT AS icon_url
+               icon_url::TEXT AS icon_url,
+               primary_locale,
+               browser_locale_fallback
         FROM active_site_resolution
         WHERE origin = $1::TEXT
           AND (
@@ -158,6 +164,8 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     scope: 'site',
     status: row.status as TenantContext['status'],
     theme_key: row.theme_key || compiledThemeRegistry().defaultTheme().key,
+    primary_locale: row.primary_locale,
+    browser_locale_fallback: row.browser_locale_fallback,
     origin: row.origin,
     path_prefix: row.path_prefix,
   };

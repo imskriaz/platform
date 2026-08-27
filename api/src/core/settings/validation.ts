@@ -55,6 +55,7 @@ export function normalizeSiteSettings(
     timezone: requireTimezone(input.timezone),
     date_format: requireText(input.date_format, DATE_FORMAT_MAX),
     icon_asset_id: input.icon_asset_id,
+    browser_locale_fallback: input.browser_locale_fallback === true,
   };
 }
 

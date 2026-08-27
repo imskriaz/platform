@@ -5,7 +5,13 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "A focused place for people, stories, and the next chapter of your community."
+msgstr ""
+
 msgid "A short summary used in lists and search results."
+msgstr ""
+
+msgid "A stronger alumni community starts here."
 msgstr ""
 
 msgid "A subscription belongs to the organization running a Network. It is separate from memberships that a Network offers to its users."
@@ -27,6 +33,12 @@ msgid "Activate"
 msgstr ""
 
 msgid "Activate Languages here, then configure the primary language and public addresses in General settings."
+msgstr ""
+
+msgid "Activate the Membership Plugin for this Network to manage Plans and Memberships."
+msgstr ""
+
+msgid "Activate the Profile Plugin for this scope to manage Types and Fields."
 msgstr ""
 
 msgid "Activate, deactivate, update, and inspect Plugins from this screen."
@@ -92,6 +104,9 @@ msgstr ""
 msgid "Add media"
 msgstr ""
 
+msgid "Add page"
+msgstr ""
+
 msgid "Add plugin"
 msgstr ""
 
@@ -149,6 +164,9 @@ msgstr ""
 msgid "Alternative text"
 msgstr ""
 
+msgid "Alumni network"
+msgstr ""
+
 msgid "Anchor text"
 msgstr ""
 
@@ -170,6 +188,9 @@ msgstr ""
 msgid "Attributes"
 msgstr ""
 
+msgid "Authentication hashes, delivery credentials, encrypted payloads, and managed provider state are protected in table results."
+msgstr ""
+
 msgid "Author"
 msgstr ""
 
@@ -183,6 +204,9 @@ msgid "Available to every Network member"
 msgstr ""
 
 msgid "Back"
+msgstr ""
+
+msgid "Back to builder"
 msgstr ""
 
 msgid "Bangla"
@@ -332,7 +356,16 @@ msgstr ""
 msgid "Choose video poster"
 msgstr ""
 
+msgid "Clear row search"
+msgstr ""
+
+msgid "Clear row selection"
+msgstr ""
+
 msgid "Clear search"
+msgstr ""
+
+msgid "Clear table search"
 msgstr ""
 
 msgid "Close"
@@ -380,10 +413,19 @@ msgstr ""
 msgid "Configure this language’s public address and primary status."
 msgstr ""
 
+msgid "Confirmations"
+msgstr ""
+
+msgid "Connections"
+msgstr ""
+
 msgid "Content"
 msgstr ""
 
 msgid "Content language"
+msgstr ""
+
+msgid "Content published on this Site will appear here."
 msgstr ""
 
 msgid "Content type unavailable"
@@ -408,6 +450,9 @@ msgid "Create link"
 msgstr ""
 
 msgid "Create structured forms and collect immutable submissions."
+msgstr ""
+
+msgid "Create your first form"
 msgstr ""
 
 msgid "Creating…"
@@ -443,6 +488,18 @@ msgstr ""
 msgid "Database"
 msgstr ""
 
+msgid "Database diagnostics"
+msgstr ""
+
+msgid "Database diagnostics unavailable"
+msgstr ""
+
+msgid "Database rows"
+msgstr ""
+
+msgid "Database status"
+msgstr ""
+
 msgid "Date"
 msgstr ""
 
@@ -458,6 +515,9 @@ msgstr ""
 msgid "Deactivate"
 msgstr ""
 
+msgid "Default confirmation"
+msgstr ""
+
 msgid "Default policy for temporary Site access."
 msgstr ""
 
@@ -468,6 +528,9 @@ msgid "Delete Site…"
 msgstr ""
 
 msgid "Delete permanently"
+msgstr ""
+
+msgid "Delete row {number}"
 msgstr ""
 
 msgid "Delete this file permanently?"
@@ -521,6 +584,9 @@ msgstr ""
 msgid "Discard your unsaved Site settings?"
 msgstr ""
 
+msgid "Discard your unsaved form changes?"
+msgstr ""
+
 msgid "Discard your unsaved language settings?"
 msgstr ""
 
@@ -548,6 +614,9 @@ msgstr ""
 msgid "Drop files here or"
 msgstr ""
 
+msgid "Duplicate row {number}"
+msgstr ""
+
 msgid "Edit"
 msgstr ""
 
@@ -557,7 +626,13 @@ msgstr ""
 msgid "Edit file"
 msgstr ""
 
+msgid "Edit form"
+msgstr ""
+
 msgid "Edit media details"
+msgstr ""
+
+msgid "Edit row {number}"
 msgstr ""
 
 msgid "Edit {item}"
@@ -578,6 +653,9 @@ msgstr ""
 msgid "Enter the directory without slashes."
 msgstr ""
 
+msgid "Entries"
+msgstr ""
+
 msgid "Every Network must retain its root Site, so this Site cannot be deleted."
 msgstr ""
 
@@ -596,7 +674,16 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
+msgid "Export"
+msgstr ""
+
+msgid "Export PDF"
+msgstr ""
+
 msgid "Export selected"
+msgstr ""
+
+msgid "Export visible rows as CSV"
 msgstr ""
 
 msgid "Extended view"
@@ -626,6 +713,24 @@ msgstr ""
 msgid "Files"
 msgstr ""
 
+msgid "Filter {column}"
+msgstr ""
+
+msgid "Filters"
+msgstr ""
+
+msgid "Filter…"
+msgstr ""
+
+msgid "Find a table"
+msgstr ""
+
+msgid "Find a table…"
+msgstr ""
+
+msgid "Find people. Share knowledge. Stay connected."
+msgstr ""
+
 msgid "Finish editing first"
 msgstr ""
 
@@ -635,7 +740,25 @@ msgstr ""
 msgid "Form"
 msgstr ""
 
+msgid "Form pages"
+msgstr ""
+
+msgid "Form responses"
+msgstr ""
+
+msgid "Form settings"
+msgstr ""
+
+msgid "Form unavailable"
+msgstr ""
+
 msgid "Forms"
+msgstr ""
+
+msgid "Forms unavailable"
+msgstr ""
+
+msgid "From this Site"
 msgstr ""
 
 msgid "Full administration authority for the current Site."
@@ -687,6 +810,9 @@ msgid "Immediately"
 msgstr ""
 
 msgid "Implementation and dependency information for administrators."
+msgstr ""
+
+msgid "Important"
 msgstr ""
 
 msgid "In a few words, explain what this Site is about."
@@ -764,6 +890,9 @@ msgstr ""
 msgid "Joined"
 msgstr ""
 
+msgid "Keep editing"
+msgstr ""
+
 msgid "Language"
 msgstr ""
 
@@ -801,6 +930,9 @@ msgid "Languages unavailable"
 msgstr ""
 
 msgid "Last modified"
+msgstr ""
+
+msgid "Latest updates"
 msgstr ""
 
 msgid "Link title"
@@ -848,6 +980,9 @@ msgstr ""
 msgid "Loading Sites…"
 msgstr ""
 
+msgid "Loading Site…"
+msgstr ""
+
 msgid "Loading Themes…"
 msgstr ""
 
@@ -857,13 +992,28 @@ msgstr ""
 msgid "Loading dashboard…"
 msgstr ""
 
+msgid "Loading database diagnostics…"
+msgstr ""
+
 msgid "Loading details…"
 msgstr ""
 
 msgid "Loading featured media…"
 msgstr ""
 
+msgid "Loading forms…"
+msgstr ""
+
+msgid "Loading form…"
+msgstr ""
+
 msgid "Loading notifications"
+msgstr ""
+
+msgid "Loading responses…"
+msgstr ""
+
+msgid "Loading rich content editor"
 msgstr ""
 
 msgid "Loading roles…"
@@ -872,7 +1022,13 @@ msgstr ""
 msgid "Loading users…"
 msgstr ""
 
+msgid "Loading workspace"
+msgstr ""
+
 msgid "Loading {label}…"
+msgstr ""
+
+msgid "Loading {table}…"
 msgstr ""
 
 msgid "Loading…"
@@ -915,6 +1071,9 @@ msgid "Manage Tags"
 msgstr ""
 
 msgid "Manage Users"
+msgstr ""
+
+msgid "Manage all forms"
 msgstr ""
 
 msgid "Manage content in"
@@ -980,13 +1139,22 @@ msgstr ""
 msgid "Media type"
 msgstr ""
 
+msgid "Member sign in"
+msgstr ""
+
 msgid "Membership"
 msgstr ""
 
 msgid "Membership settings unavailable"
 msgstr ""
 
+msgid "Membership unavailable"
+msgstr ""
+
 msgid "Memberships"
+msgstr ""
+
+msgid "Message"
 msgstr ""
 
 msgid "Mobile administration"
@@ -1020,6 +1188,9 @@ msgid "Name"
 msgstr ""
 
 msgid "Name the form and choose how it will be built."
+msgstr ""
+
+msgid "Name the form now. Fields and settings come next."
 msgstr ""
 
 msgid "Needs activation"
@@ -1056,6 +1227,9 @@ msgid "Network subscriptions"
 msgstr ""
 
 msgid "Network users"
+msgstr ""
+
+msgid "Network workspace unavailable"
 msgstr ""
 
 msgid "Networks"
@@ -1130,7 +1304,19 @@ msgstr ""
 msgid "No eligible facts are available. Publish a supported Profile field or Member Type before adding conditions."
 msgstr ""
 
+msgid "No forms match your search"
+msgstr ""
+
+msgid "No forms match “{search}”."
+msgstr ""
+
+msgid "No loaded rows match these filters."
+msgstr ""
+
 msgid "No matching admin page."
+msgstr ""
+
+msgid "No matching tables."
 msgstr ""
 
 msgid "No media found"
@@ -1163,6 +1349,12 @@ msgstr ""
 msgid "No {items} found"
 msgstr ""
 
+msgid "No {status} forms"
+msgstr ""
+
+msgid "No {type} are defined for this table."
+msgstr ""
+
 msgid "None"
 msgstr ""
 
@@ -1170,6 +1362,9 @@ msgid "Not linked"
 msgstr ""
 
 msgid "Not selected"
+msgstr ""
+
+msgid "Nothing published yet"
 msgstr ""
 
 msgid "Notification delivery"
@@ -1191,6 +1386,9 @@ msgid "Numeric"
 msgstr ""
 
 msgid "OK"
+msgstr ""
+
+msgid "Only Platform administrators can inspect operational database diagnostics."
 msgstr ""
 
 msgid "Only items already in Trash can be permanently deleted."
@@ -1232,7 +1430,16 @@ msgstr ""
 msgid "PDF"
 msgstr ""
 
+msgid "PDF design and export"
+msgstr ""
+
+msgid "PDF export preview"
+msgstr ""
+
 msgid "Page"
+msgstr ""
+
+msgid "Page {number}"
 msgstr ""
 
 msgid "Pages"
@@ -1310,7 +1517,13 @@ msgstr ""
 msgid "Platform administration"
 msgstr ""
 
+msgid "Platform database access is required."
+msgstr ""
+
 msgid "Platform users"
+msgstr ""
+
+msgid "Platform workspace unavailable"
 msgstr ""
 
 msgid "Plugin"
@@ -1320,6 +1533,9 @@ msgid "Plugin details"
 msgstr ""
 
 msgid "Plugin key"
+msgstr ""
+
+msgid "Plugin navigation is temporarily unavailable. Core administration remains available."
 msgstr ""
 
 msgid "Plugin status"
@@ -1346,10 +1562,16 @@ msgstr ""
 msgid "Posts"
 msgstr ""
 
+msgid "Prefer browser language"
+msgstr ""
+
 msgid "Preview"
 msgstr ""
 
 msgid "Preview Changes"
+msgstr ""
+
+msgid "Preview and export PDF"
 msgstr ""
 
 msgid "Preview is available after publishing"
@@ -1367,10 +1589,19 @@ msgstr ""
 msgid "Primary Language"
 msgstr ""
 
+msgid "Primary fallback"
+msgstr ""
+
 msgid "Primary language"
 msgstr ""
 
 msgid "Primary language uses the Site root address."
+msgstr ""
+
+msgid "Primary-language content is shown as a starting point. Saving creates the linked {locale} translation; leaving without saving creates nothing."
+msgstr ""
+
+msgid "Primary-language fallback; save to create this translation"
 msgstr ""
 
 msgid "Private"
@@ -1383,6 +1614,9 @@ msgid "Profile settings unavailable"
 msgstr ""
 
 msgid "Profiles"
+msgstr ""
+
+msgid "Profiles unavailable"
 msgstr ""
 
 msgid "Protected"
@@ -1398,6 +1632,12 @@ msgid "Publication date"
 msgstr ""
 
 msgid "Publish"
+msgstr ""
+
+msgid "Publish form"
+msgstr ""
+
+msgid "Publish {name}?"
 msgstr ""
 
 msgid "Published"
@@ -1421,10 +1661,22 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
+msgid "Reconnect with people, follow association updates, and take part in the life of {site}."
+msgstr ""
+
 msgid "Reconnect, then try loading this workspace again."
 msgstr ""
 
 msgid "Redo {shortcut}"
+msgstr ""
+
+msgid "Refresh database diagnostics"
+msgstr ""
+
+msgid "Refresh selected table"
+msgstr ""
+
+msgid "Refresh {table}"
 msgstr ""
 
 msgid "Remove"
@@ -1457,7 +1709,22 @@ msgstr ""
 msgid "Requires"
 msgstr ""
 
+msgid "Reset"
+msgstr ""
+
+msgid "Responses received by {name}"
+msgstr ""
+
+msgid "Responses unavailable"
+msgstr ""
+
 msgid "Restore"
+msgstr ""
+
+msgid "Review and publish"
+msgstr ""
+
+msgid "Review recent activity"
 msgstr ""
 
 msgid "Review the plan and access state before applying this Platform-level change."
@@ -1484,6 +1751,15 @@ msgstr ""
 msgid "Root Site protected."
 msgstr ""
 
+msgid "Row-level security"
+msgstr ""
+
+msgid "Rows"
+msgstr ""
+
+msgid "Rows per page"
+msgstr ""
+
 msgid "Save"
 msgstr ""
 
@@ -1500,6 +1776,9 @@ msgid "Save changes"
 msgstr ""
 
 msgid "Save featured media"
+msgstr ""
+
+msgid "Save form"
 msgstr ""
 
 msgid "Save this content as a draft before adding featured media."
@@ -1538,6 +1817,15 @@ msgstr ""
 msgid "Search administration"
 msgstr ""
 
+msgid "Search forms"
+msgstr ""
+
+msgid "Search loaded rows"
+msgstr ""
+
+msgid "Search loaded rows…"
+msgstr ""
+
 msgid "Searching Marketplace…"
 msgstr ""
 
@@ -1548,6 +1836,12 @@ msgid "Select"
 msgstr ""
 
 msgid "Select a plan"
+msgstr ""
+
+msgid "Select a table"
+msgstr ""
+
+msgid "Select a table to inspect it."
 msgstr ""
 
 msgid "Select a value"
@@ -1572,6 +1866,9 @@ msgid "Select or upload one"
 msgstr ""
 
 msgid "Selected"
+msgstr ""
+
+msgid "Selected table diagnostics"
 msgstr ""
 
 msgid "Selected tags"
@@ -1604,10 +1901,19 @@ msgstr ""
 msgid "Share to Sites in"
 msgstr ""
 
+msgid "Shown after a response is accepted."
+msgstr ""
+
+msgid "Sign in to participate"
+msgstr ""
+
 msgid "Sign out"
 msgstr ""
 
 msgid "Sign out failed. Try again."
+msgstr ""
+
+msgid "Signed-in member"
 msgstr ""
 
 msgid "Signing out…"
@@ -1647,6 +1953,12 @@ msgid "Site root"
 msgstr ""
 
 msgid "Site setup"
+msgstr ""
+
+msgid "Site unavailable"
+msgstr ""
+
+msgid "Site workspace unavailable"
 msgstr ""
 
 msgid "Site “{name}” created."
@@ -1697,6 +2009,9 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+msgid "Submit button"
+msgstr ""
+
 msgid "Subscription"
 msgstr ""
 
@@ -1718,7 +2033,22 @@ msgstr ""
 msgid "Suspended"
 msgstr ""
 
+msgid "Switch form. Current form: {name}"
+msgstr ""
+
 msgid "Table"
+msgstr ""
+
+msgid "Table diagnostics"
+msgstr ""
+
+msgid "Table diagnostics unavailable"
+msgstr ""
+
+msgid "Tables"
+msgstr ""
+
+msgid "Tables and indexes"
 msgstr ""
 
 msgid "Tablet preview"
@@ -1751,6 +2081,9 @@ msgstr ""
 msgid "The Network settings changed in another session. Load the latest settings before saving again."
 msgstr ""
 
+msgid "The PDF uses this form’s title, description, sections, and fields in a print-ready layout."
+msgstr ""
+
 msgid "The Platform address is configured with the PLATFORM_URL environment variable and cannot be changed here. Contact the service operator when the Platform domain needs to move."
 msgstr ""
 
@@ -1760,6 +2093,9 @@ msgstr ""
 msgid "The Site identity could not be saved. Check the values and try again."
 msgstr ""
 
+msgid "The action label shown to members."
+msgstr ""
+
 msgid "The active Theme controls the public Site presentation. Preview its details before activation."
 msgstr ""
 
@@ -1767,6 +2103,9 @@ msgid "The current Site Icon is also used as this Site’s favicon. A Network’
 msgstr ""
 
 msgid "The description is optional and may be shown by the active theme."
+msgstr ""
+
+msgid "The form will accept responses wherever it is embedded."
 msgstr ""
 
 msgid "The name is how it appears on your Site."
@@ -1779,6 +2118,9 @@ msgid "The primary language uses the Site address without a language directory. 
 msgstr ""
 
 msgid "The primary language uses the Site root."
+msgstr ""
+
+msgid "The same fields are shown in a print-ready layout. Choose “Save as PDF” in the print dialog."
 msgstr ""
 
 msgid "The slug is the URL-friendly version of the name."
@@ -1808,7 +2150,16 @@ msgstr ""
 msgid "This address is used for Site administration notices."
 msgstr ""
 
+msgid "This capability does not yet have an authoritative data contract and is not available for management."
+msgstr ""
+
 msgid "This changes availability for {scope}."
+msgstr ""
+
+msgid "This destination does not belong to Network administration."
+msgstr ""
+
+msgid "This destination does not belong to Site administration."
 msgstr ""
 
 msgid "This permanently removes the Site and its configuration. This cannot be undone."
@@ -1820,6 +2171,9 @@ msgstr ""
 msgid "This removes the selected content and cannot be undone."
 msgstr ""
 
+msgid "This table has no rows."
+msgstr ""
+
 msgid "Time Zone"
 msgstr ""
 
@@ -1827,6 +2181,9 @@ msgid "Timezone"
 msgstr ""
 
 msgid "Title"
+msgstr ""
+
+msgid "Translate"
 msgstr ""
 
 msgid "Trash"
@@ -1881,6 +2238,9 @@ msgid "Unsaved changes"
 msgstr ""
 
 msgid "Untitled"
+msgstr ""
+
+msgid "Untitled form"
 msgstr ""
 
 msgid "Update"
@@ -1941,6 +2301,9 @@ msgid "Uploading…"
 msgstr ""
 
 msgid "Usage"
+msgstr ""
+
+msgid "Use an active browser language for public content and UI when available; otherwise use the Site default."
 msgstr ""
 
 msgid "Use an identity already approved by the provider."
@@ -2021,6 +2384,9 @@ msgstr ""
 msgid "View mode"
 msgstr ""
 
+msgid "View responses"
+msgstr ""
+
 msgid "Visibility"
 msgstr ""
 
@@ -2078,6 +2444,9 @@ msgstr ""
 msgid "comments"
 msgstr ""
 
+msgid "constraints"
+msgstr ""
+
 msgid "content"
 msgstr ""
 
@@ -2091,6 +2460,9 @@ msgid "image or video"
 msgstr ""
 
 msgid "images"
+msgstr ""
+
+msgid "indexes"
 msgstr ""
 
 msgid "item"
@@ -2129,7 +2501,22 @@ msgstr ""
 msgid "panel up"
 msgstr ""
 
+msgid "policies"
+msgstr ""
+
+msgid "primary language fallback"
+msgstr ""
+
 msgid "role"
+msgstr ""
+
+msgid "row {number}"
+msgstr ""
+
+msgid "section"
+msgstr ""
+
+msgid "sections"
 msgstr ""
 
 msgid "sidebar"
@@ -2139,6 +2526,9 @@ msgid "source"
 msgstr ""
 
 msgid "this Network"
+msgstr ""
+
+msgid "this form"
 msgstr ""
 
 msgid "title"
@@ -2159,13 +2549,25 @@ msgstr ""
 msgid "{count} of {maximum} alternate addresses used."
 msgstr ""
 
+msgid "{count} per page"
+msgstr ""
+
 msgid "{count} roles"
+msgstr ""
+
+msgid "{count} rows"
 msgstr ""
 
 msgid "{count} selected"
 msgstr ""
 
+msgid "{forced} of {total} tables forced"
+msgstr ""
+
 msgid "{label} view"
+msgstr ""
+
+msgid "{name} responses"
 msgstr ""
 
 msgid "{network} subscription updated."
@@ -2174,9 +2576,33 @@ msgstr ""
 msgid "{scope} Roles"
 msgstr ""
 
+msgid "{sections} {sectionLabel} · {fields} fields"
+msgstr ""
+
 msgid "{site} preview"
 msgstr ""
 
+msgid "{succeeded} deleted; {failed} failed. Review the error and retry."
+msgstr ""
+
+msgid "{succeeded} updated; {failed} failed. Review the error and retry."
+msgstr ""
+
+msgid "{tables} tables · {indexes} indexes"
+msgstr ""
+
+msgid "{table} rows"
+msgstr ""
+
+msgid "{title} — Plugin status could not be loaded"
+msgstr ""
+
 msgid "{type}, descriptions, dependencies, and activation state for {scope}"
+msgstr ""
+
+msgid "{used} of {maximum}"
+msgstr ""
+
+msgid "{visible}/{total} loaded"
 msgstr ""
 

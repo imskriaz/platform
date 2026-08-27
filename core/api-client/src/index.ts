@@ -735,13 +735,13 @@ export function useAccessibleNetworks({ enabled = true }: { enabled?: boolean } 
 }
 
 export function usePosts(
-  page: { limit: number; offset: number } = { limit: 30, offset: 0 },
+  page: { limit: number; offset: number; locale?: string } = { limit: 30, offset: 0 },
 ) {
   return useQuery({
-    queryKey: [...queryKeys.posts, page.limit, page.offset],
+    queryKey: [...queryKeys.posts, page.limit, page.offset, page.locale ?? ''],
     queryFn: () =>
       browserApi.request<PublishedPostPage>(
-        `/api/v1/posts?limit=${page.limit}&offset=${page.offset}`,
+        `/api/v1/posts?limit=${page.limit}&offset=${page.offset}${page.locale ? `&locale=${encodeURIComponent(page.locale)}` : ''}`,
       ),
   });
 }

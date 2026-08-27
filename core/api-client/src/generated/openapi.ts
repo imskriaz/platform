@@ -2380,6 +2380,8 @@ export interface components {
             /** @enum {string} */
             status: "public" | "private";
             theme_key: string;
+            primary_locale: string;
+            browser_locale_fallback: boolean;
         };
         AuthMethods: {
             /** @constant */
@@ -3871,6 +3873,8 @@ export interface components {
             date_format: string;
             icon_asset_id: string | null;
             icon_url: string | null;
+            /** @description Prefer the browser language for public content and UI when that language is active; otherwise use the Site default. */
+            browser_locale_fallback: boolean;
         };
         UpdateSiteSettings: {
             site_title: string;
@@ -3884,6 +3888,7 @@ export interface components {
             timezone: string;
             date_format: string;
             icon_asset_id: string | null;
+            browser_locale_fallback?: boolean;
         };
         SitePermalinkSettings: {
             structure: string;
@@ -4580,6 +4585,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: components["parameters"]["Offset"];
+                /** @description Preferred content locale; falls back to the Site default when unavailable. */
+                locale?: string;
             };
             header?: never;
             path?: never;

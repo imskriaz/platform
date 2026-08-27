@@ -26,10 +26,12 @@ import {
   crossSiteLoginURL,
   siteApplicationURL,
 } from "@/lib/siteApplicationURL";
+import { usePublicLocalization } from "./PublicLocalization";
 
 export function useSitePresentation() {
   const info = useApiInfo();
   const session = useAuthSession();
+  const { locale, translate: __ } = usePublicLocalization();
   const accessibleNetworks = useAccessibleNetworks({
     enabled: session.data?.authenticated === true,
   });
@@ -74,7 +76,7 @@ export function useSitePresentation() {
     surface,
   );
 
-  return { info, session, site, sites, surface, navigation, theme };
+  return { info, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, locale, __ };
 }
 
 export function SiteHeader({

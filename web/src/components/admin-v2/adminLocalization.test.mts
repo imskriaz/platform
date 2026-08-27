@@ -7,9 +7,11 @@ const localizationURL = new URL('./adminLocalization.tsx', import.meta.url);
 const banglaPOURL = new URL('../../../../languages/bangla/platform-bn.po', import.meta.url);
 const shellURL = new URL('./AdminShell.tsx', import.meta.url);
 const settingsFieldsURL = new URL('./settingsFieldDefinitions.ts', import.meta.url);
+const messageTranslatorURL = new URL('../../lib/messageTranslator.ts', import.meta.url);
 
 test('loads a parsed Gettext catalog and retains safe interpolation', async () => {
   const source = await readFile(localizationURL, 'utf8');
+  const translatorSource = await readFile(messageTranslatorURL, 'utf8');
   const catalog = await readFile(banglaPOURL, 'utf8');
 
   assert.doesNotMatch(source, /banglaMessages|adminMessageCatalogs/);
@@ -17,7 +19,8 @@ test('loads a parsed Gettext catalog and retains safe interpolation', async () =
   assert.match(catalog, /msgid "General Settings"\nmsgstr "সাধারণ সেটিংস"/);
   assert.match(catalog, /msgid "Language addresses"\nmsgstr "ভাষার ঠিকানা"/);
   assert.match(catalog, /msgid "Upload files"\nmsgstr "ফাইল আপলোড করুন"/);
-  assert.match(source, /function interpolate/);
+  assert.match(source, /messageTranslator\(messages\)/);
+  assert.match(translatorSource, /function interpolate/);
 });
 
 test('sets the selected admin locale on the shared shell and provider', async () => {

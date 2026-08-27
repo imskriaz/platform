@@ -166,6 +166,17 @@ function GeneralLanguageSettings({ draft, languages, activeLanguages, pending, d
             });
           }}
         />
+        <label className="mt-4 flex min-h-11 items-center gap-3 border-t border-[var(--border)] pt-4 text-sm">
+          <input
+            type="checkbox"
+            checked={draft.browser_locale_fallback === true}
+            onChange={(event) => onChange({ ...draft, browser_locale_fallback: event.target.checked })}
+          />
+          <span>
+            <span className="block font-semibold">{__('Prefer browser language')}</span>
+            <span className="block text-xs font-normal text-[var(--text-secondary)]">{__('Use an active browser language for public content and UI when available; otherwise use the Site default.')}</span>
+          </span>
+        </label>
         <fieldset className="mt-4 border-t border-[var(--border)] pt-4">
           <legend className="text-sm font-semibold">{__('Language addresses')}</legend>
           <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('The primary language uses the Site address without a language directory. Choose one unique directory for every other active language.')}</p>
@@ -252,6 +263,6 @@ function normalizeLanguagePaths(paths: SiteSettings['language_paths'], languages
     }))
     .sort((left, right) => left.locale.localeCompare(right.locale));
 }
-function languageComparable(settings: DraftSettings | SiteSettings): string { return JSON.stringify({ primary_locale: settings.primary_locale, language_paths: settings.language_paths }); }
-function toUpdateInput(settings: DraftSettings) { return { site_title: settings.site_title.trim(), tagline: settings.tagline.trim(), administration_email: settings.administration_email.trim(), phone: settings.phone.trim(), status: settings.status, primary_locale: settings.primary_locale, language_paths: settings.language_paths.filter((path) => path.locale !== settings.primary_locale), timezone: settings.timezone, date_format: settings.date_format.trim(), icon_asset_id: settings.icon_asset_id }; }
+function languageComparable(settings: DraftSettings | SiteSettings): string { return JSON.stringify({ primary_locale: settings.primary_locale, language_paths: settings.language_paths, browser_locale_fallback: settings.browser_locale_fallback === true }); }
+function toUpdateInput(settings: DraftSettings) { return { site_title: settings.site_title.trim(), tagline: settings.tagline.trim(), administration_email: settings.administration_email.trim(), phone: settings.phone.trim(), status: settings.status, primary_locale: settings.primary_locale, language_paths: settings.language_paths.filter((path) => path.locale !== settings.primary_locale), timezone: settings.timezone, date_format: settings.date_format.trim(), icon_asset_id: settings.icon_asset_id, browser_locale_fallback: settings.browser_locale_fallback === true }; }
 function languageSettingsError(error: unknown): string { return error instanceof ApiError && error.status === 403 ? 'Your access changed before these settings could be saved.' : error instanceof ApiError && error.status === 400 ? 'Check the highlighted values and choose an active language.' : 'Settings could not be saved. Try again.'; }

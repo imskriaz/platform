@@ -109,6 +109,13 @@ export class SettingsRepository implements SettingsStore {
           `, [tenant.network_id, tenant.site_id, key, value]);
         }
         await client.query(`
+          INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_boolean)
+          VALUES ($1::BIGINT, $2::BIGINT, 'browser_locale_fallback', 'boolean', $3::BOOLEAN)
+          ON CONFLICT (network_id, site_id, setting_key)
+          DO UPDATE SET value_kind = 'boolean', value_boolean = EXCLUDED.value_boolean,
+            value_text = NULL, value_integer = NULL, value_decimal = NULL, value_timestamp = NULL, value_json = NULL
+        `, [tenant.network_id, tenant.site_id, input.browser_locale_fallback === true]);
+        await client.query(`
           DELETE FROM setting
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
             AND LEFT(setting_key, 14) = 'language_path.'
@@ -168,6 +175,7 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
            site.default_locale AS primary_locale,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'timezone'), network.default_timezone) AS timezone,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'date_format'), 'F j, Y') AS date_format,
+           COALESCE(MAX(setting.value_boolean) FILTER (WHERE setting.setting_key = 'browser_locale_fallback'), FALSE) AS browser_locale_fallback,
            site.icon_asset_id::TEXT AS icon_asset_id,
            CASE WHEN site.icon_asset_id IS NULL THEN NULL
                 ELSE '/api/v1/assets/' || site.icon_asset_id::TEXT || '/content' END AS icon_url
@@ -175,8 +183,8 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
     JOIN networks AS network ON network.id = site.network_id
     LEFT JOIN setting
       ON setting.network_id = site.network_id AND setting.site_id = site.id
-     AND setting.value_kind = 'text'
-     AND setting.setting_key IN ('tagline', 'administration_email', 'phone', 'timezone', 'date_format')
+     AND ((setting.value_kind = 'text' AND setting.setting_key IN ('tagline', 'administration_email', 'phone', 'timezone', 'date_format'))
+       OR (setting.value_kind = 'boolean' AND setting.setting_key = 'browser_locale_fallback'))
     WHERE site.id = $1::BIGINT AND site.network_id = $2::BIGINT
     GROUP BY site.id, network.default_timezone
   `, [tenant.site_id, tenant.network_id]);
