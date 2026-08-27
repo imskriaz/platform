@@ -409,7 +409,8 @@ function isApiInfo(value: unknown): value is ApiInfo {
     /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u.test(site.theme_key) &&
     typeof site.primary_locale === 'string' &&
     /^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(site.primary_locale) &&
-    typeof site.browser_locale_fallback === 'boolean'
+    typeof site.browser_locale_fallback === 'boolean' &&
+    typeof site.search_engine_visibility === 'boolean'
   );
 }
 

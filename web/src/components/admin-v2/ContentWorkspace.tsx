@@ -57,6 +57,7 @@ import { RichContentEditor } from './RichContentEditor';
 import { PostCategoriesPanel, PostTagsPanel } from './PostTaxonomyPanels';
 import { ContentPublishPanel } from './ContentPublishPanel';
 import { FeaturedMediaPanel } from './FeaturedMediaPanel';
+import { PostFieldsPanel } from './PostFieldsPanel';
 import {
   arrangeContentHierarchy,
   contentListPreferenceKey,
@@ -590,6 +591,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     ...(editorFeatures.excerpt ? [{
       id: 'excerpt', title: __('Excerpt'), description: __('A short summary used in lists and search results.'),
       content: <div className="p-3"><textarea id="post-excerpt" name="excerpt" aria-label={__('Excerpt')} className="min-h-24 w-full resize-y border border-[var(--border-strong)] p-2 text-sm outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={1000} value={draft.excerpt} onChange={(event) => change('excerpt', event.target.value)} /></div>,
+    }] : []),
+    ...(item ? [{
+      id: 'post-fields', title: __('Post Fields'),
+      content: <PostFieldsPanel postId={item.id} />,
     }] : []),
     {
       id: 'publish', title: __('Publish'), region: 'sidebar' as const,

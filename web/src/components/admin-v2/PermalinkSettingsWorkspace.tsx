@@ -15,6 +15,7 @@ import { AdminScreenMeta } from './AdminScreenMeta';
 import { permalinkSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';
+import { SiteSettingsTabs } from './SiteSettingsTabs';
 
 const presets = [
   { label: 'Plain', structure: '', description: 'Uses the content ID.', example: '?p=123' },
@@ -145,7 +146,8 @@ function PermalinkMain({ children }: { children: React.ReactNode }) {
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help={__('Permalink Settings control how public Post, Page, Category, and Tag addresses are formed for the current Site.')} />
-      <AdminPageHeader title={__('Permalink Settings')} />
+      <AdminPageHeader title={__('Settings')} />
+      <SiteSettingsTabs value="permalinks" />
       {children}
     </main>
   );

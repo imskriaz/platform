@@ -24,24 +24,29 @@ export class PublicPostService implements PublicPostServiceContract {
   private readonly postTypes: PostTypeCatalog;
   private readonly languages: ActiveLanguageProvider;
   private readonly hooks: CoreHooks;
+  private readonly sitePostTypes?: { effectiveTypes(tenant: TenantContext): Promise<readonly PostTypeDefinition[]> };
 
   constructor(
     repository: PublishedPostRepositoryContract,
     postTypes: PostTypeCatalog,
     languages: ActiveLanguageProvider,
     hooks: CoreHooks = createCoreHooks(),
+    sitePostTypes?: { effectiveTypes(tenant: TenantContext): Promise<readonly PostTypeDefinition[]> },
   ) {
     this.repository = repository;
     this.postTypes = postTypes;
     this.languages = languages;
     this.hooks = hooks;
+    this.sitePostTypes = sitePostTypes;
   }
 
   async listPublished(
     tenant: TenantContext,
     input: PublicPostListInput,
   ): Promise<PublishedPostPage> {
-    const definitions = publicDefinitions(this.postTypes.types());
+    const definitions = publicDefinitions(this.sitePostTypes
+      ? await this.sitePostTypes.effectiveTypes(tenant)
+      : this.postTypes.types());
     const records = await this.repository.listPublished(
       tenant,
       input,

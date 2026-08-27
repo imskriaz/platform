@@ -5,7 +5,7 @@ import {
 } from '@platform/ui/site-theme';
 import { Bell } from 'lucide-react';
 import { createElement, type ReactNode } from 'react';
-import { usePublicLocalization } from '@/components/PublicLocalization';
+import { usePublicLocalization } from '../components/PublicLocalization.ts';
 function FormsShortcode({ attributes, children, context }: { attributes: Readonly<Record<string, string>>; children: ReactNode; context: { siteHref?: (path: string) => string } }) {
   const formId = attributes.id?.trim();
   if (!formId || !/^[1-9][0-9]*$/u.test(formId)) return null;

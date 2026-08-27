@@ -16,6 +16,9 @@ export type SiteAdminDestination =
   | 'themes'
   | 'languages'
   | 'roles'
+  | 'post-types'
+  | 'post-fields'
+  | 'connections'
   | 'settings';
 
 export type NetworkAdminDestination =
@@ -207,6 +210,9 @@ const siteAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'plugins', label: 'Plugins', href: '/admin/plugins', icon: 'plugins', section: 'Extend' },
   { destination: 'themes', label: 'Themes', href: '/admin/themes', icon: 'themes', section: 'Extend' },
   { destination: 'languages', label: 'Languages', href: '/admin/languages', icon: 'languages', section: 'Extend' },
+  { destination: 'post-types', label: 'Post Types', href: '/admin/post-types', icon: 'posts', section: 'Site setup' },
+  { destination: 'post-fields', label: 'Post Fields', href: '/admin/post-fields', icon: 'forms', section: 'Site setup' },
+  { destination: 'connections', label: 'Connections', href: '/admin/connections', icon: 'settings', section: 'Site setup' },
   {
     destination: 'settings',
     label: 'Settings',
@@ -214,6 +220,11 @@ const siteAdminCoreNavigation: AdminNavigationItem[] = [
     icon: 'settings',
     section: 'Site setup',
     submenu: [
+      { label: 'Writing', href: '/admin/settings/writing' },
+      { label: 'Reading', href: '/admin/settings/reading' },
+      { label: 'Discussion', href: '/admin/settings/discussion' },
+      { label: 'Media', href: '/admin/settings/media' },
+      { label: 'Privacy', href: '/admin/settings/privacy' },
       { label: 'Language', href: '/admin/settings/language' },
       { label: 'Permalinks', href: '/admin/settings/permalinks' },
     ],
@@ -329,7 +340,10 @@ function withExtensionMenus(
     plugins: 70,
     themes: 71,
     languages: 72,
-    settings: 80,
+    'post-types': 78,
+    'post-fields': 79,
+    connections: 80,
+    settings: 81,
   };
   const withSubmenus = [...navigation, ...extensions].map((item): AdminNavigationItem => {
     const children = contributions
@@ -417,7 +431,10 @@ function menuPosition(item: AdminNavigationItem, postTypes: readonly PostTypeDef
     plugins: 70,
     themes: 71,
     languages: 72,
-    settings: 80,
+    'post-types': 78,
+    'post-fields': 79,
+    connections: 80,
+    settings: 81,
   };
   return definition?.menu_position ?? (defaults[item.destination] ?? 100);
 }

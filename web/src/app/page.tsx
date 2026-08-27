@@ -14,7 +14,7 @@ export default function HomePage() {
   const siteHref = useSiteHref();
   const { info, presentation, session, site, surface, navigation, theme, widgetRegistry, locale, __ } =
     useSitePresentation();
-  const posts = usePosts({ limit: 6, offset: 0, locale });
+  const posts = usePosts({ limit: presentation.data?.posts_per_page ?? 10, offset: 0, locale });
 
   if (info.isLoading || presentation.isLoading) {
     return (
@@ -67,6 +67,7 @@ export default function HomePage() {
         navigation={navigation}
         posts={summaries}
         publicContent={{
+          coverUrl: presentation.data?.cover_url ?? undefined,
           eyebrow: info.data.network_name,
           title: __('A stronger alumni community starts here.'),
           description: __('Reconnect with people, follow association updates, and take part in the life of {site}.', { site: info.data.site_name }),

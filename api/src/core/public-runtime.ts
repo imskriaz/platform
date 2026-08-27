@@ -43,6 +43,7 @@ import { createMembershipsRegistration } from '../plugins/memberships/runtime.ts
 import { createLanguageMarketplaceClientService, createPluginMarketplaceClientService, createThemeMarketplaceClientService } from './extension-installation/runtime.ts';
 import { CommentsService, PostgreSQLCommentRepository } from './comments/index.ts';
 import { DefaultFeaturedMediaService, PostgresFeaturedMediaRepository } from './featured-media/index.ts';
+import { PostFieldValuesService, SitePostTypeService } from './post-type/index.ts';
 
 export type PublicRuntime = Awaited<ReturnType<typeof createPublicRuntime>>;
 
@@ -72,7 +73,8 @@ async function createPublicRuntime() {
   const pluginMarketplace = createPluginMarketplaceClientService();
   const themeMarketplace = createThemeMarketplaceClientService();
   const languageMarketplace = createLanguageMarketplaceClientService();
-  const blocks = new DefaultBlockService(new PostgresBlockRepository(), plugins.blocks(), plugins, authorization, hooks);
+  const sitePostTypes = new SitePostTypeService(plugins);
+  const blocks = new DefaultBlockService(new PostgresBlockRepository(), plugins.blocks(), plugins, authorization, hooks, sitePostTypes);
   const adminRoles = new AdminRoleService(roleRegistry, new PostgreSQLAdminRoleRepository());
   const channelDrivers = coreNotificationDrivers(plugins.notificationDriverRegistrations(), process.env);
   const channelConnections = managedChannelConnections(plugins.managedConnectionRegistrations(), process.env);
@@ -99,7 +101,7 @@ async function createPublicRuntime() {
     profileActivation: profile.activation,
     languages,
     languageCatalogs: new LanguageCatalogService(languages, languageRegistry),
-    posts: new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks),
+    posts: new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks, sitePostTypes),
     comments: new CommentsService(
       new PostgreSQLCommentRepository(),
       authorization,
@@ -113,6 +115,7 @@ async function createPublicRuntime() {
         commentModerated: (tenant, actor, comment) => hooks.doAction('core.comments.moderated', tenant, actor, comment),
         commentDeleted: (tenant, actor, commentId) => hooks.doAction('core.comments.deleted', tenant, actor, commentId),
       },
+      sitePostTypes,
     ),
     notifications: new NotificationService(new NotificationRepository(), hooks),
     channelConfigurations: new ChannelConfigurationService(
@@ -141,7 +144,10 @@ async function createPublicRuntime() {
       plugins,
       languages,
       hooks,
+      sitePostTypes,
     ),
+    sitePostTypes,
+    postFieldValues: new PostFieldValuesService(sitePostTypes, authorization, field),
     adminTerms: new DefaultAdminTermService(new PostgresAdminTermRepository(), authorization, languages, hooks),
     featuredMedia: new DefaultFeaturedMediaService(
       new PostgresFeaturedMediaRepository(),
@@ -153,6 +159,7 @@ async function createPublicRuntime() {
         saved: (tenant, actor, media) => hooks.doAction('core.featured_media.saved', tenant, actor, media),
         deleted: (tenant, actor, postId) => hooks.doAction('core.featured_media.deleted', tenant, actor, postId),
       },
+      sitePostTypes,
     ),
     blocks,
     dashboard: new PlatformDashboardService(),

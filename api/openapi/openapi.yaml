@@ -866,6 +866,89 @@ paths:
               schema: {$ref: '#/components/schemas/PostTypeDefinitionPage'}
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
+  /admin/site/post-types:
+    get:
+      operationId: listSitePostTypes
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Effective Site post types, including code defaults and Site overrides.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitePostTypeConfigurationPage'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /admin/site/post-types/{postType}:
+    parameters:
+      - name: postType
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/PostTypeKey'}
+    put:
+      operationId: putSitePostType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PutSitePostTypeInput'}
+      responses:
+        '200':
+          description: Saved Site post type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SitePostTypeConfiguration'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: resetSitePostType
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          schema: {type: string, minLength: 43, maxLength: 43}
+      responses:
+        '204': {description: Code type restored to defaults or unused Site type deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/site/post-types/{postType}/fields:
+    parameters:
+      - name: postType
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/PostTypeKey'}
+    get:
+      operationId: getSitePostFields
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Core field schema assigned to the Site post type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostFieldSchema'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateSitePostFields
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePostFieldSchemaInput'}
+      responses:
+        '200':
+          description: Updated post field schema.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostFieldSchema'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /admin/posts/{postId}:
     parameters:
       - name: postId
@@ -911,6 +994,41 @@ paths:
           schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
       responses:
         '204': {description: Archived content permanently deleted.}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /admin/posts/{postId}/fields:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[1-9][0-9]*$'}
+    get:
+      operationId: getAdminPostFields
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: Post field schema and saved values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostFieldValues'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateAdminPostFields
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePostFieldValuesInput'}
+      responses:
+        '200':
+          description: Updated Post Field values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PostFieldValues'}
         '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
@@ -3345,7 +3463,7 @@ components:
         effective_at: {type: string, format: date-time}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key, primary_locale, browser_locale_fallback, design_system]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key, primary_locale, browser_locale_fallback, search_engine_visibility, design_system]
       properties:
         network_id: {type: string}
         network_name: {type: string}
@@ -3359,6 +3477,7 @@ components:
         theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         browser_locale_fallback: {type: boolean}
+        search_engine_visibility: {type: boolean, description: Whether public pages may be indexed by search engines.}
         design_system: {$ref: '#/components/schemas/SiteDesignSystem'}
     AuthMethods:
       type: object
@@ -4745,6 +4864,99 @@ components:
           type: array
           maxItems: 1000
           items: {$ref: '#/components/schemas/PostTypeDefinition'}
+    SitePostTypeConfiguration:
+      type: object
+      additionalProperties: false
+      required: [definition, source, overridden, active, revision]
+      properties:
+        definition: {$ref: '#/components/schemas/PostTypeDefinition'}
+        source: {type: string, enum: [code, site]}
+        overridden: {type: boolean}
+        active: {type: boolean}
+        revision: {type: [string, 'null'], minLength: 43, maxLength: 43}
+    SitePostTypeConfigurationPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/SitePostTypeConfiguration'}
+    PutSitePostTypeInput:
+      type: object
+      additionalProperties: false
+      required: [revision, active, labels, description, public, hierarchical, rewrite_base, editor_features, taxonomies, menu_order, show_ui, show_in_menu, show_in_nav_menus, show_in_admin_bar, show_in_rest, rest_base, menu_icon, has_archive]
+      properties:
+        revision: {type: [string, 'null'], minLength: 43, maxLength: 43}
+        active: {type: boolean}
+        labels: {$ref: '#/components/schemas/PostTypeLabels'}
+        description: {type: string, maxLength: 4000}
+        public: {type: boolean}
+        hierarchical: {type: boolean}
+        rewrite_base: {type: string, maxLength: 60, pattern: '^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$'}
+        editor_features:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        taxonomies:
+          type: array
+          maxItems: 32
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z][a-z0-9]*(?:[-.][a-z0-9]+)*$'}
+        menu_order: {type: integer, minimum: 0, maximum: 1000000}
+        show_ui: {type: boolean}
+        show_in_menu: {type: boolean}
+        show_in_nav_menus: {type: boolean}
+        show_in_admin_bar: {type: boolean}
+        show_in_rest: {type: boolean}
+        rest_base: {type: string, maxLength: 120, pattern: '^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$'}
+        menu_icon: {type: [string, 'null'], maxLength: 512}
+        has_archive: {type: boolean}
+    PostFieldSchema:
+      type: object
+      additionalProperties: false
+      required: [context_key, schema_key, revision, groups]
+      properties:
+        context_key: {type: string, const: post}
+        schema_key: {$ref: '#/components/schemas/PostTypeKey'}
+        revision: {type: string, minLength: 43, maxLength: 43}
+        groups:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
+    UpdatePostFieldSchemaInput:
+      type: object
+      additionalProperties: false
+      required: [revision, groups]
+      properties:
+        revision: {type: string, minLength: 43, maxLength: 43}
+        groups:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProfileFieldGroupDefinition'}
+    PostFieldValues:
+      type: object
+      additionalProperties: false
+      required: [schema, answers, revision]
+      properties:
+        schema: {$ref: '#/components/schemas/PostFieldSchema'}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
+        revision: {type: string, minLength: 43, maxLength: 43}
+    UpdatePostFieldValuesInput:
+      type: object
+      additionalProperties: false
+      required: [revision, answers]
+      properties:
+        revision: {type: string, minLength: 43, maxLength: 43}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
     DistributionSiteIDs:
       type: array
       maxItems: 100
@@ -5617,27 +5829,37 @@ components:
     SitePresentation:
       type: object
       additionalProperties: false
-      required: [homepage_mode, homepage_post_id, homepage_post, navigation_items, widgets, revision]
+      required: [homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, navigation_items, widgets, revision]
       properties:
         homepage_mode: {type: string, enum: [latest_posts, page]}
         homepage_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         homepage_post: {oneOf: [{$ref: '#/components/schemas/SiteHomepagePost'}, {type: 'null'}]}
+        cover_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        cover_url: {type: [string, 'null']}
+        posts_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        posts_post: {oneOf: [{$ref: '#/components/schemas/SiteHomepagePost'}, {type: 'null'}]}
+        privacy_policy_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        privacy_policy_post: {oneOf: [{$ref: '#/components/schemas/SiteHomepagePost'}, {type: 'null'}]}
+        posts_per_page: {type: integer, minimum: 1, maximum: 100}
         navigation_items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SiteNavigationPlacement'}}
         widgets: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteWidgetPlacement'}}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     UpdateSitePresentation:
       type: object
       additionalProperties: false
-      required: [homepage_mode, homepage_post_id, navigation_items, widgets, revision]
+      required: [homepage_mode, homepage_post_id, cover_asset_id, posts_post_id, privacy_policy_post_id, navigation_items, widgets, revision]
       properties:
         homepage_mode: {type: string, enum: [latest_posts, page]}
         homepage_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        cover_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        posts_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        privacy_policy_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         navigation_items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SiteNavigationPlacement'}}
         widgets: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteWidgetPlacement'}}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback, design_system, design_system_overrides, design_system_sources, design_system_is_network_default, presentation]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback, design_system, design_system_overrides, design_system_sources, design_system_is_network_default, presentation, behavior]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
@@ -5656,6 +5878,7 @@ components:
         design_system_sources: {$ref: '#/components/schemas/SiteDesignSystemSources'}
         design_system_is_network_default: {type: boolean}
         presentation: {$ref: '#/components/schemas/SitePresentation'}
+        behavior: {$ref: '#/components/schemas/SiteBehaviorSettings'}
     UpdateSiteSettings:
       type: object
       additionalProperties: false
@@ -5674,6 +5897,35 @@ components:
         browser_locale_fallback: {type: boolean}
         design_system: {$ref: '#/components/schemas/SiteDesignSystemInput'}
         presentation: {$ref: '#/components/schemas/UpdateSitePresentation'}
+        behavior: {$ref: '#/components/schemas/UpdateSiteBehaviorSettings'}
+    SiteBehaviorSettings:
+      type: object
+      additionalProperties: false
+      required: [time_format, week_starts_on, default_post_category_term_id, default_post_format, posts_per_page, search_engine_visibility, comments_enabled, comment_thread_depth, revision]
+      properties:
+        time_format: {type: string, minLength: 1, maxLength: 40}
+        week_starts_on: {type: integer, minimum: 0, maximum: 6}
+        default_post_category_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        default_post_format: {type: string, enum: [standard, aside, gallery, link, image, quote, status, video, audio, chat]}
+        posts_per_page: {type: integer, minimum: 1, maximum: 100}
+        search_engine_visibility: {type: boolean}
+        comments_enabled: {type: boolean}
+        comment_thread_depth: {type: integer, minimum: 1, maximum: 8}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    UpdateSiteBehaviorSettings:
+      type: object
+      additionalProperties: false
+      required: [time_format, week_starts_on, default_post_category_term_id, default_post_format, posts_per_page, search_engine_visibility, comments_enabled, comment_thread_depth, revision]
+      properties:
+        time_format: {type: string, minLength: 1, maxLength: 40}
+        week_starts_on: {type: integer, minimum: 0, maximum: 6}
+        default_post_category_term_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        default_post_format: {type: string, enum: [standard, aside, gallery, link, image, quote, status, video, audio, chat]}
+        posts_per_page: {type: integer, minimum: 1, maximum: 100}
+        search_engine_visibility: {type: boolean}
+        comments_enabled: {type: boolean}
+        comment_thread_depth: {type: integer, minimum: 1, maximum: 8}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     SitePermalinkSettings:
       type: object
       additionalProperties: false

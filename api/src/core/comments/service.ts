@@ -16,6 +16,7 @@ import type {
   CommentNotificationDelivery,
   CommentPage,
   CommentPostTypeCatalog,
+  CommentSitePostTypeProvider,
   CommentReaction,
   CommentRepositoryContract,
   CommentRoleAuthorization,
@@ -41,6 +42,7 @@ export class CommentsService {
   readonly #postTypes: CommentPostTypeCatalog;
   readonly #notifications: CommentNotificationDelivery;
   readonly #hooks?: CommentHooks;
+  readonly #sitePostTypes?: CommentSitePostTypeProvider;
 
   constructor(
     repository: CommentRepositoryContract,
@@ -48,12 +50,14 @@ export class CommentsService {
     postTypes: CommentPostTypeCatalog,
     notifications: CommentNotificationDelivery,
     hooks?: CommentHooks,
+    sitePostTypes?: CommentSitePostTypeProvider,
   ) {
     this.#repository = repository;
     this.#roles = roles;
     this.#postTypes = postTypes;
     this.#notifications = notifications;
     this.#hooks = hooks;
+    this.#sitePostTypes = sitePostTypes;
   }
 
   async listApproved(
@@ -115,7 +119,7 @@ export class CommentsService {
     requireId(commentId);
     const current = await this.#repository.get(tenant, actor, commentId);
     if (!current) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(current.post_type);
+    await this.#requireSupportedPostType(tenant, current.post_type);
     const ownerWindow = current.author_user_id === actor.userId
       && ['pending', 'approved'].includes(current.status)
       && Date.now() - Date.parse(current.created_at) <= 15 * 60_000;
@@ -140,7 +144,7 @@ export class CommentsService {
     input: AdminCommentListInput,
   ): Promise<AdminCommentPage> {
     await this.#requireAllowed(tenant, roleActor, 'read', actor);
-    const supportedPostTypes = this.#supportedPostTypes();
+    const supportedPostTypes = await this.#supportedPostTypes(tenant);
     if (input.postId) await this.#requireCommentPost(tenant, input.postId, actor);
     return this.#repository.adminList(tenant, adminActor(tenant, actor, roleActor), input, supportedPostTypes);
   }
@@ -155,7 +159,7 @@ export class CommentsService {
     await this.#requireAllowed(tenant, roleActor, 'read', actor);
     const result = await this.#repository.get(tenant, adminActor(tenant, actor, roleActor), commentId);
     if (!result) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(result.post_type);
+    await this.#requireSupportedPostType(tenant, result.post_type);
     return result;
   }
 
@@ -171,7 +175,7 @@ export class CommentsService {
     const elevated = adminActor(tenant, actor, roleActor);
     const current = await this.#repository.get(tenant, elevated, commentId);
     if (!current) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(current.post_type);
+    await this.#requireSupportedPostType(tenant, current.post_type);
     const result = await this.#repository.moderate(tenant, elevated, commentId, input);
     if (current.status !== 'approved' && result.status === 'approved') {
       await this.#postCommit('comment subscriber notification', () => this.#notifySubscribers(tenant, elevated, result));
@@ -192,7 +196,7 @@ export class CommentsService {
     const elevated = adminActor(tenant, actor, roleActor);
     const current = await this.#repository.get(tenant, elevated, commentId);
     if (!current) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(current.post_type);
+    await this.#requireSupportedPostType(tenant, current.post_type);
     const result = await this.#repository.edit(tenant, elevated, commentId, input, 'admin');
     await this.#postCommit('comment updated hook', () => this.#hooks?.commentUpdated?.(tenant, elevated, result));
     return result;
@@ -210,7 +214,7 @@ export class CommentsService {
     const elevated = adminActor(tenant, actor, roleActor);
     const current = await this.#repository.get(tenant, elevated, commentId);
     if (!current) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(current.post_type);
+    await this.#requireSupportedPostType(tenant, current.post_type);
     await this.#repository.delete(tenant, elevated, commentId, revision);
     await this.#postCommit('comment deleted hook', () => this.#hooks?.commentDeleted?.(tenant, roleActor, commentId));
   }
@@ -226,7 +230,7 @@ export class CommentsService {
     await this.#requireAllowed(tenant, roleActor, 'react', actor);
     const target = await this.#repository.get(tenant, actor, commentId);
     if (!target) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(target.post_type);
+    await this.#requireSupportedPostType(tenant, target.post_type);
     return this.#repository.setReaction(tenant, actor, commentId, reaction);
   }
 
@@ -255,7 +259,7 @@ export class CommentsService {
     const elevated = adminActor(tenant, actor, roleActor);
     const current = await this.#repository.get(tenant, elevated, commentId);
     if (!current) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(current.post_type);
+    await this.#requireSupportedPostType(tenant, current.post_type);
     return this.#repository.setMeta(tenant, elevated, commentId, meta);
   }
 
@@ -271,7 +275,7 @@ export class CommentsService {
     const elevated = adminActor(tenant, actor, roleActor);
     const current = await this.#repository.get(tenant, elevated, commentId);
     if (!current) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(current.post_type);
+    await this.#requireSupportedPostType(tenant, current.post_type);
     return this.#repository.deleteMeta(tenant, elevated, commentId, key);
   }
 
@@ -294,15 +298,15 @@ export class CommentsService {
   async #requireCommentPost(tenant: TenantContext, postId: string, viewer?: CommentActor): Promise<void> {
     const postType = await this.#repository.postType(tenant, postId, viewer);
     if (!postType) throw new CommentNotFoundError();
-    this.#requireSupportedPostType(postType);
+    await this.#requireSupportedPostType(tenant, postType);
   }
 
-  #requireSupportedPostType(postType: string): void {
-    if (!this.#supportedPostTypes().includes(postType)) throw new CommentNotFoundError();
+  async #requireSupportedPostType(tenant: TenantContext, postType: string): Promise<void> {
+    if (!(await this.#supportedPostTypes(tenant)).includes(postType)) throw new CommentNotFoundError();
   }
 
-  #supportedPostTypes(): string[] {
-    const definitions = this.#postTypes.types();
+  async #supportedPostTypes(tenant: TenantContext): Promise<string[]> {
+    const definitions = this.#sitePostTypes ? await this.#sitePostTypes.effectiveTypes(tenant) : this.#postTypes.types();
     if (definitions.length > 1_000) throw new InvalidCommentInputError('The compiled post type catalog exceeds its bound.');
     const supported: string[] = [];
     const seen = new Set<string>();

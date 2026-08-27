@@ -5,7 +5,16 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "12-hour (3:45 pm)"
+msgstr ""
+
+msgid "24-hour (15:45)"
+msgstr ""
+
 msgid "A focused place for people, stories, and the next chapter of your community."
+msgstr ""
+
+msgid "A selected Home Page"
 msgstr ""
 
 msgid "A selected Page"
@@ -36,6 +45,9 @@ msgid "Activate"
 msgstr ""
 
 msgid "Activate Languages here, then configure the primary language and public addresses in General settings."
+msgstr ""
+
+msgid "Activate a connection-capable Plugin to configure its provider here."
 msgstr ""
 
 msgid "Activate the Membership Plugin for this Network to manage Plans and Memberships."
@@ -156,6 +168,12 @@ msgid "All"
 msgstr ""
 
 msgid "All Categories"
+msgstr ""
+
+msgid "Allow comments on new Posts"
+msgstr ""
+
+msgid "Allow search engines to index this Site"
 msgstr ""
 
 msgid "Allowed actions"
@@ -314,6 +332,9 @@ msgstr ""
 msgid "Change Site logo"
 msgstr ""
 
+msgid "Change cover image"
+msgstr ""
+
 msgid "Change poster"
 msgstr ""
 
@@ -356,6 +377,9 @@ msgstr ""
 msgid "Choose a city in the same timezone as this Site."
 msgstr ""
 
+msgid "Choose a cover image"
+msgstr ""
+
 msgid "Choose a parent to nest this item beneath it."
 msgstr ""
 
@@ -363,6 +387,9 @@ msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
 msgstr ""
 
 msgid "Choose a valid permalink structure and archive bases."
+msgstr ""
+
+msgid "Choose cover image"
 msgstr ""
 
 msgid "Choose featured media"
@@ -384,6 +411,12 @@ msgid "Choose the primary language and public address directories for active lan
 msgstr ""
 
 msgid "Choose the primary language and the public address directory for each additional language."
+msgstr ""
+
+msgid "Choose the published Page that contains this Site’s privacy policy."
+msgstr ""
+
+msgid "Choose the starting Category and format for new Posts."
 msgstr ""
 
 msgid "Choose video poster"
@@ -411,6 +444,9 @@ msgid "Close navigation"
 msgstr ""
 
 msgid "Code block language"
+msgstr ""
+
+msgid "Code default"
 msgstr ""
 
 msgid "Collapse"
@@ -449,6 +485,9 @@ msgstr ""
 msgid "Confirmations"
 msgstr ""
 
+msgid "Connect this Site to external services supplied by active Plugins."
+msgstr ""
+
 msgid "Connections"
 msgstr ""
 
@@ -467,7 +506,13 @@ msgstr ""
 msgid "Content types unavailable."
 msgstr ""
 
+msgid "Control the public Posts list and search-engine indexing."
+msgstr ""
+
 msgid "Count"
+msgstr ""
+
+msgid "Cover image"
 msgstr ""
 
 msgid "Create a role for this {scope} from an existing permission baseline."
@@ -483,6 +528,9 @@ msgid "Create form"
 msgstr ""
 
 msgid "Create link"
+msgstr ""
+
+msgid "Create or update the policy in Pages, then select it under Site pages in the Customiser."
 msgstr ""
 
 msgid "Create structured forms and collect immutable submissions."
@@ -555,6 +603,12 @@ msgid "Deactivate"
 msgstr ""
 
 msgid "Default"
+msgstr ""
+
+msgid "Default Post Category"
+msgstr ""
+
+msgid "Default Post Format"
 msgstr ""
 
 msgid "Default confirmation"
@@ -644,6 +698,9 @@ msgstr ""
 msgid "Discard your unsaved permalink settings?"
 msgstr ""
 
+msgid "Discussion"
+msgstr ""
+
 msgid "Dismiss"
 msgstr ""
 
@@ -666,6 +723,9 @@ msgid "Drop files here or"
 msgstr ""
 
 msgid "Duplicate row {number}"
+msgstr ""
+
+msgid "Each Plugin owns its connection, permissions, and secure credential lifecycle. Core never stores generic provider keys."
 msgstr ""
 
 msgid "Edit"
@@ -863,6 +923,12 @@ msgstr ""
 msgid "Hide controls"
 msgstr ""
 
+msgid "Home Page"
+msgstr ""
+
+msgid "Home Page and Posts Page are presentation choices managed in the Customiser."
+msgstr ""
+
 msgid "Homepage"
 msgstr ""
 
@@ -870,6 +936,9 @@ msgid "Howdy,"
 msgstr ""
 
 msgid "Images"
+msgstr ""
+
+msgid "Images and files may be up to 10 MB. MP4 and WebM video may be up to 32 MB."
 msgstr ""
 
 msgid "Images and videos can be used as featured media. Other supported files download safely. Trash is reversible until an item is permanently deleted."
@@ -1052,6 +1121,12 @@ msgstr ""
 msgid "Loading Plugins…"
 msgstr ""
 
+msgid "Loading Post Types…"
+msgstr ""
+
+msgid "Loading Settings…"
+msgstr ""
+
 msgid "Loading Sites…"
 msgstr ""
 
@@ -1163,6 +1238,12 @@ msgstr ""
 msgid "Manage the Platform plan each organization uses to operate its Network."
 msgstr ""
 
+msgid "Manage the content types available on this Site."
+msgstr ""
+
+msgid "Manage the current Site’s common settings."
+msgstr ""
+
 msgid "Manage the images, videos, and files available to this Site."
 msgstr ""
 
@@ -1202,6 +1283,9 @@ msgstr ""
 msgid "Matching"
 msgstr ""
 
+msgid "Maximum reply depth"
+msgstr ""
+
 msgid "Media"
 msgstr ""
 
@@ -1215,6 +1299,9 @@ msgid "Media and Files"
 msgstr ""
 
 msgid "Media type"
+msgstr ""
+
+msgid "Media uses the Site Media Library’s safe upload rules."
 msgstr ""
 
 msgid "Member sign in"
@@ -1337,6 +1424,9 @@ msgstr ""
 msgid "New category name"
 msgstr ""
 
+msgid "New comments continue to enter moderation before they appear publicly."
+msgstr ""
+
 msgid "New content"
 msgstr ""
 
@@ -1392,6 +1482,9 @@ msgid "No alternate addresses."
 msgstr ""
 
 msgid "No categories yet."
+msgstr ""
+
+msgid "No connection providers"
 msgstr ""
 
 msgid "No content types available."
@@ -1505,6 +1598,12 @@ msgstr ""
 msgid "Open Customiser"
 msgstr ""
 
+msgid "Open Media Library"
+msgstr ""
+
+msgid "Open Pages"
+msgstr ""
+
 msgid "Open Site"
 msgstr ""
 
@@ -1530,6 +1629,9 @@ msgid "Order"
 msgstr ""
 
 msgid "Organization subscriptions for Networks on this Platform"
+msgstr ""
+
+msgid "Original assets are stored once. Fixed thumbnail sizes are unavailable until an image-derivative provider is active."
 msgstr ""
 
 msgid "Overview"
@@ -1664,10 +1766,25 @@ msgstr ""
 msgid "Post"
 msgstr ""
 
+msgid "Post Fields"
+msgstr ""
+
+msgid "Post Types"
+msgstr ""
+
+msgid "Post Types unavailable"
+msgstr ""
+
 msgid "Post name"
 msgstr ""
 
 msgid "Posts"
+msgstr ""
+
+msgid "Posts Page"
+msgstr ""
+
+msgid "Posts per page"
 msgstr ""
 
 msgid "Prefer browser language"
@@ -1715,6 +1832,12 @@ msgstr ""
 msgid "Primary-language fallback; save to create this translation"
 msgstr ""
 
+msgid "Privacy"
+msgstr ""
+
+msgid "Privacy Policy Page"
+msgstr ""
+
 msgid "Private"
 msgstr ""
 
@@ -1743,6 +1866,9 @@ msgid "Publication date"
 msgstr ""
 
 msgid "Publish"
+msgstr ""
+
+msgid "Publish a Page before choosing Site pages."
 msgstr ""
 
 msgid "Publish a Page before choosing a static homepage."
@@ -1775,6 +1901,9 @@ msgstr ""
 msgid "Quote"
 msgstr ""
 
+msgid "Reading"
+msgstr ""
+
 msgid "Reconnect with people, follow association updates, and take part in the life of {site}."
 msgstr ""
 
@@ -1800,6 +1929,9 @@ msgid "Remove Site Icon"
 msgstr ""
 
 msgid "Remove URL alias {number}"
+msgstr ""
+
+msgid "Remove cover image"
 msgstr ""
 
 msgid "Remove featured media"
@@ -2015,6 +2147,9 @@ msgstr ""
 msgid "Set URL"
 msgstr ""
 
+msgid "Set the default comment behavior for new Posts."
+msgstr ""
+
 msgid "Set this subscription to Active and save before changing its plan."
 msgstr ""
 
@@ -2025,6 +2160,9 @@ msgid "Settings could not be saved. Try again."
 msgstr ""
 
 msgid "Settings saved."
+msgstr ""
+
+msgid "Settings unavailable"
 msgstr ""
 
 msgid "Share to Sites in"
@@ -2090,6 +2228,12 @@ msgstr ""
 msgid "Site name"
 msgstr ""
 
+msgid "Site override"
+msgstr ""
+
+msgid "Site pages"
+msgstr ""
+
 msgid "Site phone number"
 msgstr ""
 
@@ -2097,6 +2241,9 @@ msgid "Site preview"
 msgstr ""
 
 msgid "Site root"
+msgstr ""
+
+msgid "Site settings sections"
 msgstr ""
 
 msgid "Site setup"
@@ -2243,6 +2390,9 @@ msgstr ""
 msgid "The Platform address is configured with the PLATFORM_URL environment variable and cannot be changed here. Contact the service operator when the Platform domain needs to move."
 msgstr ""
 
+msgid "The Posts Page shows the Site blog. It must be different from the Home Page."
+msgstr ""
+
 msgid "The Site Icon becomes this Site's favicon. A Network's icon is derived from its root Site Icon. Choose a square image from this Site's Media Library."
 msgstr ""
 
@@ -2340,6 +2490,9 @@ msgid "This table has no rows."
 msgstr ""
 
 msgid "Time Zone"
+msgstr ""
+
+msgid "Time format"
 msgstr ""
 
 msgid "Timezone"
@@ -2486,6 +2639,9 @@ msgstr ""
 msgid "Use as Site logo"
 msgstr ""
 
+msgid "Use as cover image"
+msgstr ""
+
 msgid "Use as poster"
 msgstr ""
 
@@ -2552,6 +2708,9 @@ msgstr ""
 msgid "View"
 msgstr ""
 
+msgid "View Plugins"
+msgstr ""
+
 msgid "View all notifications"
 msgstr ""
 
@@ -2576,10 +2735,16 @@ msgstr ""
 msgid "We could not update this Site. Check the details and try again."
 msgstr ""
 
+msgid "Week starts on"
+msgstr ""
+
 msgid "Who can take this membership?"
 msgstr ""
 
 msgid "Widgets"
+msgstr ""
+
+msgid "Writing defaults"
 msgstr ""
 
 msgid "You appear to be offline"

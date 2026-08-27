@@ -72,6 +72,7 @@ export type ThemePostSummary = {
 };
 
 export type ThemePublicHomeContent = Readonly<{
+  coverUrl?: string;
   eyebrow: string;
   title: string;
   description: string;
@@ -110,6 +111,7 @@ export type SiteThemeDefinition = Readonly<{
     site: ThemeSite;
     surface: ThemeSurface;
     widgets?: ReactNode;
+    privacyLink?: ReactNode;
   }>;
   Home: ComponentType<{
     site: ThemeSite;
@@ -229,6 +231,15 @@ export type ShortcodeContribution = Readonly<{
   }>;
 }>;
 
+/** A Plugin-owned external-service connection screen. The Plugin owns its
+ * typed API and credential lifecycle; Core only provides discovery. */
+export type SiteConnectionContribution = Readonly<{
+  key: string;
+  name: string;
+  description: string;
+  render: ComponentType;
+}>;
+
 export type SitePlugin = Readonly<{
   key: string;
   apiVersion: number;
@@ -237,6 +248,7 @@ export type SitePlugin = Readonly<{
   adminMenus?: readonly AdminMenuContribution[];
   shortcodes?: readonly ShortcodeContribution[];
   navigation?: readonly ThemeNavigationContribution[];
+  connections?: readonly SiteConnectionContribution[];
 }>;
 
 export type SiteExtensionRegistry = Readonly<{
@@ -246,6 +258,7 @@ export type SiteExtensionRegistry = Readonly<{
   shortcode(tag: string): ShortcodeContribution | undefined;
   shortcodeTags(): readonly string[];
   navigation(surface: ThemeSurface): readonly ThemeNavigationContribution[];
+  connections(): readonly SiteConnectionContribution[];
 }>;
 
 type NavigationRecord = {
@@ -378,6 +391,7 @@ export function createSiteExtensionRegistry(
   const widgetMap = new Map<string, ThemeWidgetContribution[]>();
   const shortcodeMap = new Map<string, ShortcodeContribution>();
   const navigation: ThemeNavigationContribution[] = [];
+  const connections: SiteConnectionContribution[] = [];
   const keys = new Set<string>();
 
   for (const extension of plugins) {
@@ -397,7 +411,8 @@ export function createSiteExtensionRegistry(
       (extension.widgets?.length ?? 0) +
       (extension.adminMenus?.length ?? 0) +
       (extension.shortcodes?.length ?? 0) +
-      (extension.navigation?.length ?? 0);
+      (extension.navigation?.length ?? 0) +
+      (extension.connections?.length ?? 0);
     if (contributionCount > MAX_CONTRIBUTIONS_PER_PACKAGE)
       throw new Error(
         `Frontend extension ${extension.key} has too many contributions.`,
@@ -448,6 +463,14 @@ export function createSiteExtensionRegistry(
         );
       navigation.push(contribution);
     }
+    for (const contribution of extension.connections ?? []) {
+      assertContributionKey(extension.key, contribution.key);
+      if (!contribution.name.trim() || !contribution.description.trim())
+        throw new Error(`Connection ${contribution.key} requires a name and description.`);
+      if (connections.some((item) => item.key === contribution.key))
+        throw new Error(`Connection ${contribution.key} is registered more than once.`);
+      connections.push(contribution);
+    }
   }
 
   for (const list of regionMap.values())
@@ -482,6 +505,9 @@ export function createSiteExtensionRegistry(
       return Object.freeze(
         navigation.filter((item) => item.surfaces.includes(surface)),
       );
+    },
+    connections() {
+      return Object.freeze([...connections]);
     },
   });
 }
@@ -524,6 +550,7 @@ export type SiteExtensionRegistrar = Readonly<{
   remove_shortcode(tag: string): boolean;
   remove_all_shortcodes(): void;
   add_navigation_item(contribution: ThemeNavigationContribution): string;
+  register_connection(contribution: SiteConnectionContribution): string;
 }>;
 
 export function createSitePlugin(
@@ -536,6 +563,7 @@ export function createSitePlugin(
   const widgets: ThemeWidgetContribution[] = [];
   const shortcodes: ShortcodeContribution[] = [];
   const navigation: ThemeNavigationContribution[] = [];
+  const connections: SiteConnectionContribution[] = [];
   const registrar: SiteExtensionRegistrar = Object.freeze({
     add_region(contribution) {
       regions.push(contribution);
@@ -645,6 +673,10 @@ export function createSitePlugin(
       navigation.push(contribution);
       return contribution.key;
     },
+    register_connection(contribution) {
+      connections.push(contribution);
+      return contribution.key;
+    },
   });
   register(registrar);
   return Object.freeze({
@@ -655,6 +687,7 @@ export function createSitePlugin(
     widgets: Object.freeze(widgets),
     shortcodes: Object.freeze(shortcodes),
     navigation: Object.freeze(navigation),
+    connections: Object.freeze(connections),
   });
 }
 

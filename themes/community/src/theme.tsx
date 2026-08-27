@@ -444,16 +444,18 @@ function Footer({
   site,
   surface,
   widgets,
+  privacyLink,
 }: {
   site: ThemeSite;
   surface: ThemeSurface;
   widgets?: ReactNode;
+  privacyLink?: ReactNode;
 }) {
   if (surface === "member")
     return (
       <footer className="mt-auto border-t border-[var(--site-border)] bg-[var(--site-surface)] px-4 py-5 text-center text-xs text-[var(--site-muted-text)]">
         {widgets}
-        {site.siteName} · Powered by Platform
+        {site.siteName} · Powered by Platform{privacyLink && <> · {privacyLink}</>}
       </footer>
     );
   return (
@@ -461,6 +463,7 @@ function Footer({
       {widgets}
       <strong className="block text-[var(--site-surface)]">{site.siteName}</strong>
       <span className="mt-1 block">Connected through {site.networkName}</span>
+      {privacyLink && <span className="mt-2 block underline">{privacyLink}</span>}
     </footer>
   );
 }
@@ -492,6 +495,7 @@ function PublicHome({
   return (
     <main>
       <section className="border-b border-[var(--site-border)] bg-[var(--site-background)]">
+        {publicContent.coverUrl && <img data-site-cover src={publicContent.coverUrl} alt="" className="mx-auto aspect-[16/5] w-full max-w-[var(--site-wide-content-width)] object-cover" />}
         <div className="mx-auto grid max-w-[var(--site-content-width)] gap-[var(--site-section-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
           <div className="self-center">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-[var(--site-secondary)]">

@@ -405,17 +405,20 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
           INSERT INTO post (
             network_id, site_id, parent_post_id, menu_order, template_key, post_format, author_user_id, post_type, locale, translation_group_id,
             title, slug, excerpt, body_markdown, status, visibility
-          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6, $7::BIGINT, $8, $9, $10::BIGINT,
+          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, COALESCE(NULLIF($6, ''), (SELECT default_post_format FROM site_behavior_settings WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT), 'standard'), $7::BIGINT, $8, $9, $10::BIGINT,
                     $11, $12, NULLIF($13, ''), $14, 'draft', $15)
           RETURNING id::TEXT AS id
-      `, [tenant.network_id, tenant.site_id, parentPostId, input.menu_order, input.template_key ?? 'default', input.post_format ?? 'standard', userId, input.post_type, input.locale, translationGroupId,
+      `, [tenant.network_id, tenant.site_id, parentPostId, input.menu_order, input.template_key ?? 'default', input.post_format ?? '', userId, input.post_type, input.locale, translationGroupId,
           input.title, input.slug, input.excerpt, input.body_markdown, input.visibility]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
       }
       const postId = inserted.rows[0]?.id;
       if (!postId) throw new Error('Post insert did not return an id.');
-      await replacePostTaxonomy(client, tenant, postId, input.locale, 'category', [], input.category_term_ids);
+      const categoryIDs = input.category_term_ids.length > 0
+        ? input.category_term_ids
+        : (await client.query<{ id: string }>('SELECT default_post_category_term_id::TEXT AS id FROM site_behavior_settings WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND default_post_category_term_id IS NOT NULL', [tenant.network_id, tenant.site_id])).rows.map((row) => row.id);
+      await replacePostTaxonomy(client, tenant, postId, input.locale, 'category', [], categoryIDs);
       await replacePostTaxonomy(client, tenant, postId, input.locale, 'tag', [], input.tag_term_ids);
       await replaceDistribution(client, tenant, postId, input.distribution_site_ids);
       return readPost(client, tenant, postId);

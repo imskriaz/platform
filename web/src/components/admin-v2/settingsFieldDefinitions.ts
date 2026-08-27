@@ -71,6 +71,8 @@ export const siteSettingsFields = Object.freeze({
     'Choose a city in the same timezone as this Site.',
   ),
   date_format: field('date_format', 'Date Format', 'text', true, half),
+  time_format: selectField('time_format', 'Time format', half),
+  week_starts_on: selectField('week_starts_on', 'Week starts on', half),
 });
 
 export const networkSettingsFields = Object.freeze({

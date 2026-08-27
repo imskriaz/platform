@@ -17,6 +17,7 @@ import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 import { usePrimaryLanguageOptions } from './SiteRegionalSelects';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
+import { SiteSettingsTabs } from './SiteSettingsTabs';
 
 type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
 
@@ -238,7 +239,7 @@ function LanguageConfigDialog({ language, languages, draft, primaryLocale, pendi
 }
 
 function LanguageShell({ children }: { children: React.ReactNode }) {
-  return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5"><AdminScreenMeta help="Choose the primary language and the public address directory for each additional language." /><AdminPageHeader title="Language Settings" />{children}</main>;
+  return <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5"><AdminScreenMeta help="Choose the primary language and the public address directory for each additional language." /><AdminPageHeader title="Settings" /><SiteSettingsTabs value="language" />{children}</main>;
 }
 
 function Tab({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) { return <button type="button" role="tab" aria-selected={active} className={`border-b-2 px-3 py-2 text-[13px] ${active ? 'border-[var(--teal-600)] font-semibold text-[var(--teal-700)]' : 'border-transparent text-[var(--text-secondary)]'}`} onClick={onClick}>{children}</button>; }

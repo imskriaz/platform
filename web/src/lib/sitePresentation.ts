@@ -1,4 +1,4 @@
-import type { SiteNavigationPlacement, SiteWidgetPlacement } from '@platform/api-client';
+import type { SiteNavigationPlacement, SitePresentation, SiteWidgetPlacement } from '@platform/api-client';
 import type { SiteExtensionRegistry, ThemeNavigationItem } from '@platform/ui/site-theme';
 
 export function configuredWidgetRegistry(
@@ -35,4 +35,10 @@ export function configuredNavigation(
       };
     })
     .sort((left, right) => (byKey.get(left.key)?.position ?? 1_000) - (byKey.get(right.key)?.position ?? 1_000));
+}
+
+export function postsPageNavigation(presentation?: SitePresentation): ThemeNavigationItem | undefined {
+  const page = presentation?.posts_post;
+  if (!page) return undefined;
+  return { key: 'core.posts', href: `/${page.slug}`, label: page.title || 'Posts', slot: 'primary', surfaces: ['public', 'member'] };
 }

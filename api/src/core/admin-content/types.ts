@@ -114,6 +114,10 @@ export interface PostTypeCatalog {
   types(): readonly PostTypeDefinition[];
 }
 
+export interface SitePostTypeProvider {
+  effectiveTypes(tenant: TenantContext): Promise<readonly PostTypeDefinition[]>;
+}
+
 export interface ActiveLanguageProvider {
   list(tenant: TenantContext): Promise<readonly PostEditorOptions['languages'][number][]>;
 }

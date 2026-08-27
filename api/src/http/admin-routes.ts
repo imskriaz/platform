@@ -37,12 +37,15 @@ import type {
   SaveUserMembershipPlanInput,
   StartUserMembershipInput,
   EndUserMembershipInput,
+  PutSitePostTypeInput,
+  UpdatePostFieldSchemaInput,
+  UpdatePostFieldValuesInput,
 } from '@platform/api-client';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
-import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
+import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, InvalidRequestError } from './input.ts';
 import { assertNoQuery, InvalidQueryError, MAXIMUM_OFFSET } from './query.ts';
@@ -105,6 +108,16 @@ import {
   InvalidFeaturedMediaInputError,
   type ReplaceFeaturedMediaInput,
 } from '../core/featured-media/index.ts';
+import {
+  InvalidSitePostTypeInputError,
+  SitePostFieldConflictError,
+  SitePostTypeInUseError,
+  SitePostTypeNotFoundError,
+  SitePostTypeRevisionConflictError,
+  PostFieldValuesForbiddenError,
+  PostFieldValuesNotFoundError,
+  PostFieldValuesRevisionConflictError,
+} from '../core/post-type/index.ts';
 
 type AdminOperation =
   | 'getAdminEnvironment' | 'getSiteSettings' | 'updateSiteSettings'
@@ -118,7 +131,7 @@ type AdminOperation =
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
   | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
-  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
+  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listSitePostTypes' | 'putSitePostType' | 'resetSitePostType' | 'getSitePostFields' | 'updateSitePostFields' | 'getAdminPostFields' | 'updateAdminPostFields' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
@@ -170,7 +183,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'language_paths', 'timezone', 'date_format', 'icon_asset_id', 'browser_locale_fallback', 'design_system', 'presentation']),
+          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'language_paths', 'timezone', 'date_format', 'icon_asset_id', 'browser_locale_fallback', 'design_system', 'presentation', 'behavior']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
@@ -509,6 +522,43 @@ export async function routeAdminOperation(
       case 'listAdminPostTypes':
         assertNoQuery(request);
         return jsonResponse(await runtime.adminPosts.listTypes(tenant, actor));
+      case 'listSitePostTypes':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
+        return jsonResponse(await runtime.sitePostTypes.list(tenant));
+      case 'putSitePostType':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
+        return jsonResponse(await runtime.sitePostTypes.put(
+          tenant,
+          pathParameters.postType ?? '',
+          await readBody<PutSitePostTypeInput>(request, ['revision', 'active', 'labels', 'description', 'public', 'hierarchical', 'rewrite_base', 'editor_features', 'taxonomies', 'menu_order', 'show_ui', 'show_in_menu', 'show_in_nav_menus', 'show_in_admin_bar', 'show_in_rest', 'rest_base', 'menu_icon', 'has_archive']),
+        ));
+      case 'resetSitePostType':
+        await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
+        await runtime.sitePostTypes.reset(tenant, pathParameters.postType ?? '', requiredRevision(request));
+        return new Response(null, { status: 204 });
+      case 'getSitePostFields':
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
+        return jsonResponse(await runtime.sitePostTypes.fieldSchema(tenant, pathParameters.postType ?? ''));
+      case 'updateSitePostFields': {
+        assertNoQuery(request);
+        await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
+        const input = await readBody<UpdatePostFieldSchemaInput>(request, ['revision', 'groups']);
+        return jsonResponse(await runtime.sitePostTypes.replaceFieldSchema(tenant, pathParameters.postType ?? '', input.revision, input.groups));
+      }
+      case 'getAdminPostFields':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.postFieldValues.get(tenant, actor, pathParameters.postId ?? ''));
+      case 'updateAdminPostFields':
+        assertNoQuery(request);
+        return jsonResponse(await runtime.postFieldValues.replace(
+          tenant,
+          actor,
+          pathParameters.postId ?? '',
+          await readBody<UpdatePostFieldValuesInput>(request, ['revision', 'answers']),
+        ));
       case 'listAdminTerms':
         return jsonResponse(await runtime.adminTerms.list(tenant, actor, adminTermQuery(request)));
       case 'getAdminPost':
@@ -786,7 +836,7 @@ export async function routeAdminOperation(
     }
   } catch (error) {
     if (error instanceof AuthenticationRequiredError) return apiError(401, 'authentication_required', 'Sign in to continue.');
-    if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError) {
+    if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError || error instanceof InvalidSitePostTypeInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
     if (error instanceof CommentNotFoundError) return apiError(404, 'comment_not_found', 'The requested comment was not found.');
@@ -796,7 +846,14 @@ export async function routeAdminOperation(
     if (error instanceof FeaturedMediaForbiddenError) return apiError(403, 'capability_required', 'You do not have access to featured media.');
     if (error instanceof FeaturedMediaRevisionConflictError) return apiError(409, 'featured_media_changed', 'Featured media changed. Refresh and try again.');
     if (error instanceof NetworkSettingsRevisionConflictError) return apiError(409, 'revision_conflict', 'The Network settings changed. Load the latest settings and try again.');
+    if (error instanceof SiteBehaviorRevisionConflictError) return apiError(409, 'behavior_revision_conflict', 'The Site behavior changed. Load the latest settings and try again.');
     if (error instanceof SitePresentationRevisionConflictError) return apiError(409, 'presentation_revision_conflict', 'The Site presentation changed. Load the latest settings and try again.');
+    if (error instanceof SitePostTypeNotFoundError) return apiError(404, 'post_type_not_found', 'The requested post type was not found.');
+    if (error instanceof SitePostTypeRevisionConflictError || error instanceof SitePostFieldConflictError) return apiError(409, 'revision_conflict', 'This Site setup changed. Reload it and try again.');
+    if (error instanceof SitePostTypeInUseError) return apiError(409, 'post_type_in_use', 'Move or delete this post type’s content before removing it.');
+    if (error instanceof PostFieldValuesNotFoundError) return apiError(404, 'post_fields_not_found', 'Post Fields are not available for this content.');
+    if (error instanceof PostFieldValuesForbiddenError) return apiError(403, 'capability_required', 'You do not have access to these Post Fields.');
+    if (error instanceof PostFieldValuesRevisionConflictError) return apiError(409, 'revision_conflict', 'These Post Fields changed. Reload and try again.');
     if (error instanceof AdminContentNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminContentConflictError || error instanceof AdminContentInUseError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {

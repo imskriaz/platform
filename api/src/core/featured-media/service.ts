@@ -26,17 +26,20 @@ export class DefaultFeaturedMediaService implements FeaturedMediaService {
   private readonly postTypes: FeaturedMediaPostTypeCatalog;
   private readonly authorization: FeaturedMediaAuthorization;
   private readonly hooks?: FeaturedMediaHooks;
+  private readonly sitePostTypes?: { effectiveTypes(tenant: TenantContext): Promise<ReturnType<FeaturedMediaPostTypeCatalog['types']>> };
 
   constructor(
     repository: FeaturedMediaRepository,
     postTypes: FeaturedMediaPostTypeCatalog,
     authorization: FeaturedMediaAuthorization,
     hooks?: FeaturedMediaHooks,
+    sitePostTypes?: { effectiveTypes(tenant: TenantContext): Promise<ReturnType<FeaturedMediaPostTypeCatalog['types']>> },
   ) {
     this.repository = repository;
     this.postTypes = postTypes;
     this.authorization = authorization;
     this.hooks = hooks;
+    this.sitePostTypes = sitePostTypes;
   }
 
   async get(tenant: TenantContext, actor: RoleActor, postId: string): Promise<FeaturedMedia | null> {
@@ -82,7 +85,8 @@ export class DefaultFeaturedMediaService implements FeaturedMediaService {
     if (!/^[1-9][0-9]*$/u.test(postId)) throw new FeaturedMediaNotFoundError('Post was not found.');
     const owner = await this.repository.postOwner(tenant, postId);
     if (!owner) throw new FeaturedMediaNotFoundError('Post was not found.');
-    const definition = this.postTypes.types().find((candidate) => candidate.key === owner.postType);
+    const definitions = this.sitePostTypes ? await this.sitePostTypes.effectiveTypes(tenant) : this.postTypes.types();
+    const definition = definitions.find((candidate) => candidate.key === owner.postType);
     if (!definition) throw new FeaturedMediaNotFoundError('Post type was not found.');
     if (!definition.editor_features.includes('thumbnail')) {
       throw new FeaturedMediaUnsupportedError('This post type does not support featured media.');

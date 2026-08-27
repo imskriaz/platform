@@ -145,6 +145,7 @@ test('admin post creation is one RLS transaction with atomic related writes', as
   const responses = [
     { rows: [{ id: '9' }] }, // translation-group sequence
     { rows: [{ id: '42' }] }, // inserted post
+    { rows: [] }, // configured default category
     { rows: [] }, // category replacement
     { rows: [] }, // tag replacement
     { rows: [] }, // distribution replacement
@@ -167,9 +168,10 @@ test('admin post creation is one RLS transaction with atomic related writes', as
     tag_term_ids: [], distribution_site_ids: [],
   });
   assert.equal(result.id, '42');
-  assert.equal(calls.length, 7);
-  assert.match(calls[2]?.text ?? '', /DELETE FROM term_relationship/u);
-  assert.match(calls[4]?.text ?? '', /DELETE FROM post_distribution/u);
+  assert.equal(calls.length, 8);
+  assert.match(calls[2]?.text ?? '', /default_post_category_term_id/u);
+  assert.match(calls[3]?.text ?? '', /DELETE FROM term_relationship/u);
+  assert.match(calls[5]?.text ?? '', /DELETE FROM post_distribution/u);
 });
 
 test('hierarchical post lists paginate a deterministic parent-first tree', async () => {

@@ -7,6 +7,8 @@ import type {
   UpdateSitePermalinkSettingsInput,
   SitePresentation,
   UpdateSitePresentation,
+  SiteBehaviorSettings,
+  UpdateSiteBehaviorSettings,
 } from '@platform/api-client';
 import type { SiteDesignSystem, SiteDesignSystemInput, SiteDesignSystemSources } from './design-system.ts';
 
@@ -19,6 +21,8 @@ export type {
   UpdateSitePermalinkSettingsInput,
   SitePresentation,
   UpdateSitePresentation,
+  SiteBehaviorSettings,
+  UpdateSiteBehaviorSettings,
   SiteDesignSystem,
   SiteDesignSystemInput,
   SiteDesignSystemSources,

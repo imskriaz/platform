@@ -22,6 +22,7 @@ export type TenantContext = {
   theme_key?: string;
   primary_locale?: string;
   browser_locale_fallback?: boolean;
+  search_engine_visibility?: boolean;
   design_system?: SiteDesignSystem;
   origin: string;
   path_prefix: string;
@@ -40,6 +41,7 @@ type ResolutionRow = {
   icon_url: string | null;
   primary_locale: string;
   browser_locale_fallback: boolean;
+  search_engine_visibility: boolean;
   design_system: SiteDesignSystem;
 };
 
@@ -89,7 +91,8 @@ export class TenantResolver {
                icon_url::TEXT AS icon_url,
                primary_locale,
                browser_locale_fallback,
-               design_system
+               design_system,
+               effective_site_search_engine_visibility(network_id::BIGINT, site_id::BIGINT) AS search_engine_visibility
         FROM active_site_resolution
         WHERE origin = $1::TEXT
           AND (
@@ -170,6 +173,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     theme_key: row.theme_key || compiledThemeRegistry().defaultTheme().key,
     primary_locale: row.primary_locale,
     browser_locale_fallback: row.browser_locale_fallback,
+    search_engine_visibility: row.search_engine_visibility,
     design_system: row.design_system,
     origin: row.origin,
     path_prefix: row.path_prefix,

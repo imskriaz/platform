@@ -33,6 +33,13 @@ export type PostEditorOptions = Schemas['PostEditorOptions'];
 export type PostEditorOptionsQuery = NonNullable<operations['getAdminPostEditorOptions']['parameters']['query']>;
 export type PostTypeDefinition = Schemas['PostTypeDefinition'];
 export type PostTypeDefinitionPage = Schemas['PostTypeDefinitionPage'];
+export type SitePostTypeConfiguration = Schemas['SitePostTypeConfiguration'];
+export type SitePostTypeConfigurationPage = Schemas['SitePostTypeConfigurationPage'];
+export type PutSitePostTypeInput = Schemas['PutSitePostTypeInput'];
+export type PostFieldSchema = Schemas['PostFieldSchema'];
+export type UpdatePostFieldSchemaInput = Schemas['UpdatePostFieldSchemaInput'];
+export type PostFieldValues = Schemas['PostFieldValues'];
+export type UpdatePostFieldValuesInput = Schemas['UpdatePostFieldValuesInput'];
 export type Block = Schemas['Block'];
 export type BlockContent = Schemas['BlockContent'];
 export type BlockCondition = Schemas['BlockCondition'];
@@ -164,6 +171,8 @@ export type ManagedChannelDisconnectResult = Schemas['ManagedChannelDisconnectRe
 export type StartManagedChannelConnectionInput = Schemas['StartManagedChannelConnection'];
 export type SiteSettings = Schemas['SiteSettings'];
 export type UpdateSiteSettingsInput = Schemas['UpdateSiteSettings'];
+export type SiteBehaviorSettings = Schemas['SiteBehaviorSettings'];
+export type UpdateSiteBehaviorSettings = Schemas['UpdateSiteBehaviorSettings'];
 export type SiteDesignSystem = Schemas['SiteDesignSystem'];
 export type SiteDesignSystemInput = Schemas['SiteDesignSystemInput'];
 export type SiteDesignSystemSources = Schemas['SiteDesignSystemSources'];
@@ -427,6 +436,9 @@ export const queryKeys = {
   languageCatalog: (locale: string) => ['api', 'languages', locale, 'catalog'] as const,
   adminPosts: ['api', 'admin', 'posts'] as const,
   adminPostTypes: ['api', 'admin', 'post-types'] as const,
+  sitePostTypes: ['api', 'admin', 'site', 'post-types'] as const,
+  sitePostFields: (postType: string) => ['api', 'admin', 'site', 'post-types', postType, 'fields'] as const,
+  adminPostFields: (postId: string) => ['api', 'admin', 'posts', postId, 'fields'] as const,
   adminPostList: (query: AdminPostListQuery) => [
     'api', 'admin', 'posts', 'list', query.post_type, query.status ?? '',
     query.search?.trim() ?? '', query.limit ?? 50, query.offset ?? 0,
@@ -1101,6 +1113,110 @@ export function useAdminPostTypes(
     queryFn: () => browserApi.request<PostTypeDefinitionPage>('/api/v1/admin/post-types'),
     staleTime: 5 * 60 * 1000,
     ...options,
+  });
+}
+
+export function useSitePostTypes(
+  options?: Omit<UseQueryOptions<SitePostTypeConfigurationPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.sitePostTypes,
+    queryFn: () => browserApi.request<SitePostTypeConfigurationPage>('/api/v1/admin/site/post-types'),
+    ...options,
+  });
+}
+
+export function usePutSitePostType(
+  options?: UseMutationOptions<SitePostTypeConfiguration, ApiError, { postType: string; input: PutSitePostTypeInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postType, input }) => browserApi.request<SitePostTypeConfiguration>(
+      `/api/v1/admin/site/post-types/${encodeURIComponent(postType)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.sitePostTypes });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPostTypes });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useResetSitePostType(
+  options?: UseMutationOptions<void, ApiError, { postType: string; revision: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postType, revision }) => browserApi.request<void>(
+      `/api/v1/admin/site/post-types/${encodeURIComponent(postType)}?revision=${encodeURIComponent(revision)}`,
+      { method: 'DELETE' },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.sitePostTypes });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPostTypes });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useSitePostFields(
+  postType: string,
+  options?: Omit<UseQueryOptions<PostFieldSchema, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.sitePostFields(postType),
+    queryFn: () => browserApi.request<PostFieldSchema>(`/api/v1/admin/site/post-types/${encodeURIComponent(postType)}/fields`),
+    enabled: Boolean(postType),
+    ...options,
+  });
+}
+
+export function useUpdateSitePostFields(
+  options?: UseMutationOptions<PostFieldSchema, ApiError, { postType: string; input: UpdatePostFieldSchemaInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postType, input }) => browserApi.request<PostFieldSchema>(
+      `/api/v1/admin/site/post-types/${encodeURIComponent(postType)}/fields`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.sitePostFields(variables.postType), data);
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useAdminPostFields(
+  postId: string,
+  options?: Omit<UseQueryOptions<PostFieldValues, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminPostFields(postId),
+    queryFn: () => browserApi.request<PostFieldValues>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/fields`),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
+export function useUpdateAdminPostFields(
+  options?: UseMutationOptions<PostFieldValues, ApiError, { postId: string; input: UpdatePostFieldValuesInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, input }) => browserApi.request<PostFieldValues>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/fields`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminPostFields(variables.postId), data);
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
   });
 }
 

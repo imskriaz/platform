@@ -179,6 +179,10 @@ export interface CommentPostTypeCatalog {
   types(): readonly PostTypeDefinition[];
 }
 
+export interface CommentSitePostTypeProvider {
+  effectiveTypes(tenant: TenantContext): Promise<readonly PostTypeDefinition[]>;
+}
+
 export type CommentNotificationDelivery = Pick<NotificationDeliveryContract, 'sendNotification'>;
 
 export type CommentTransactionRunner = <T>(

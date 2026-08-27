@@ -1,7 +1,7 @@
 import type { BlockTree, BlockTypePage, ReplaceBlocks } from '@platform/api-client';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor, RoleScope } from '../roles/types.ts';
-import type { PostTypeCatalog, RoleAuthorization } from '../admin-content/types.ts';
+import type { PostTypeCatalog, RoleAuthorization, SitePostTypeProvider } from '../admin-content/types.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import type { BlockCatalog, BlockRepository, BlockService } from './types.ts';
 import { normalizeBlockTree } from './validation.ts';
@@ -13,18 +13,21 @@ export class DefaultBlockService implements BlockService {
   private readonly postTypes: PostTypeCatalog;
   private readonly roles: RoleAuthorization;
   private readonly hooks?: CoreHooks;
+  private readonly sitePostTypes?: SitePostTypeProvider;
   constructor(
     repository: BlockRepository,
     catalog: BlockCatalog,
     postTypes: PostTypeCatalog,
     roles: RoleAuthorization,
     hooks?: CoreHooks,
+    sitePostTypes?: SitePostTypeProvider,
   ) {
     this.repository = repository;
     this.catalog = catalog;
     this.postTypes = postTypes;
     this.roles = roles;
     this.hooks = hooks;
+    this.sitePostTypes = sitePostTypes;
   }
 
   async types(): Promise<BlockTypePage> {
@@ -60,7 +63,8 @@ export class DefaultBlockService implements BlockService {
     if (!/^[1-9][0-9]*$/u.test(postId)) throw new BlockNotFoundError();
     const owner = await this.repository.postOwner(tenant, postId);
     if (!owner) throw new BlockNotFoundError();
-    const definition = this.postTypes.types().find((candidate) => candidate.key === owner.postType);
+    const definitions = this.sitePostTypes ? await this.sitePostTypes.effectiveTypes(tenant) : this.postTypes.types();
+    const definition = definitions.find((candidate) => candidate.key === owner.postType);
     if (!definition) throw new BlockNotFoundError();
     const scope: RoleScope = { scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id };
     const ownAction = mode === 'read' ? 'read_own' : 'edit_own';

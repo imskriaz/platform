@@ -35,7 +35,7 @@ test('uses a focused section, subsection, and settings stack', async () => {
   assert.match(source, /label=\{__\('Theme'\)\}/);
   assert.match(source, /label=\{__\('Navigation'\)\}/);
   assert.match(source, /label=\{__\('Widgets'\)\}/);
-  assert.match(source, /label=\{__\('Homepage'\)\}/);
+  assert.match(source, /label=\{__\('Site pages'\)\}/);
   assert.match(source, /CustomiserBack/);
   assert.doesNotMatch(source, /<Accordion/u);
 });
@@ -63,15 +63,18 @@ test('edits the typed Site design system and preserves per-field inheritance', a
   assert.match(source, /presentation: \{/);
 });
 
-test('manages Theme, navigation, Widgets, and homepage without leaving the Customiser', async () => {
+test('manages Theme, navigation, Widgets, cover, and Site pages without leaving the Customiser', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
   assert.match(source, /<ThemeControls/u);
   assert.match(source, /<NavigationControls/u);
   assert.match(source, /<WidgetControls/u);
-  assert.match(source, /<HomepageControls/u);
+  assert.match(source, /<SitePageControls/u);
   assert.match(source, /useUpdateAdminThemeState/u);
   assert.match(source, /presentation: \{ \.\.\.draft\.presentation, widgets \}/u);
   assert.match(source, /homepage_post_id/u);
+  assert.match(source, /posts_post_id/u);
+  assert.match(source, /privacy_policy_post_id/u);
+  assert.match(source, /cover_asset_id/u);
   assert.doesNotMatch(source, /Additional CSS/u);
 });

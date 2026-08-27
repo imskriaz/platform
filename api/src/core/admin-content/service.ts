@@ -27,6 +27,7 @@ import type {
   EditorOptionsInput,
   PostMutationInput,
   PostTypeCatalog,
+  SitePostTypeProvider,
   RoleAuthorization,
 } from './types.ts';
 import type { RoleActor, RoleScope } from '../roles/types.ts';
@@ -63,6 +64,7 @@ export class DefaultAdminPostService implements AdminPostService {
   private readonly repository: AdminPostRepository;
   private readonly roles: RoleAuthorization;
   private readonly postTypes: PostTypeCatalog;
+  private readonly sitePostTypes?: SitePostTypeProvider;
   private readonly languages: ActiveLanguageProvider;
   private readonly hooks?: CoreHooks;
   constructor(
@@ -71,10 +73,11 @@ export class DefaultAdminPostService implements AdminPostService {
     postTypes: PostTypeCatalog,
     languages: ActiveLanguageProvider,
     hooks?: CoreHooks,
-  ) { this.repository = repository; this.roles = roles; this.postTypes = postTypes; this.languages = languages; this.hooks = hooks; }
+    sitePostTypes?: SitePostTypeProvider,
+  ) { this.repository = repository; this.roles = roles; this.postTypes = postTypes; this.languages = languages; this.hooks = hooks; this.sitePostTypes = sitePostTypes; }
 
   async list(tenant: TenantContext, actor: RoleActor, input: AdminPostListInput): Promise<AdminPostPage> {
-    const definition = this.definition(input.post_type);
+    const definition = await this.definition(tenant, input.post_type);
     const access = await this.access(tenant, actor, definition.capability_key, false);
     if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
     const page = await this.repository.list(tenant, { ...input, hierarchical: definition.hierarchical }, access);
@@ -101,7 +104,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (!/^[1-9][0-9]*$/u.test(postId)) throw new InvalidAdminContentInputError();
     const type = await this.repository.type(tenant, postId);
     if (!type) throw new InvalidAdminContentInputError();
-    const definition = this.definition(type);
+    const definition = await this.definition(tenant, type);
     const access = await this.access(tenant, actor, definition.capability_key, false);
     if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
     const value = await this.repository.get(tenant, postId, access);
@@ -117,7 +120,7 @@ export class DefaultAdminPostService implements AdminPostService {
     input: EditorOptionsInput,
   ): Promise<PostEditorOptions> {
     validateEditorInput(input);
-    const definition = this.definition(input.post_type);
+    const definition = await this.definition(tenant, input.post_type);
     const access = await this.access(tenant, actor, definition.capability_key, true);
     if (!access.readOwn && !access.readOthers && !access.readPrivate && !access.canCreate) {
       throw new AdminContentForbiddenError();
@@ -129,7 +132,7 @@ export class DefaultAdminPostService implements AdminPostService {
   }
 
   async listTypes(tenant: TenantContext, actor: RoleActor): Promise<PostTypeDefinitionPage> {
-    const definitions = validatedTypes(this.postTypes.types());
+    const definitions = validatedTypes(await this.types(tenant));
     const items = [];
     const accessByCapability = new Map<string, Promise<AdminPostAccess & { canCreate: boolean }>>();
     for (const definition of definitions) {
@@ -180,7 +183,7 @@ export class DefaultAdminPostService implements AdminPostService {
 
   async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post> {
     const normalized = normalizeCreatePost(input);
-    const definition = this.definition(normalized.post_type);
+    const definition = await this.definition(tenant, normalized.post_type);
     if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)) {
       throw new InvalidAdminContentInputError();
     }
@@ -210,7 +213,7 @@ export class DefaultAdminPostService implements AdminPostService {
     const repository = this.postMutationRepository();
     const current = await repository.getForMutation(tenant, postId);
     if (!current) throw new AdminContentNotFoundError();
-    const definition = this.definition(current.post_type);
+    const definition = await this.definition(tenant, current.post_type);
     if (!definitionSupportsAssignments(definition, normalized.category_term_ids, normalized.tag_term_ids)
       || !definitionSupportsAssignments(definition, normalized.expected_category_term_ids, normalized.expected_tag_term_ids)) {
       throw new InvalidAdminContentInputError();
@@ -262,7 +265,7 @@ export class DefaultAdminPostService implements AdminPostService {
     const repository = this.postMutationRepository();
     const owner = await repository.owner(tenant, postId);
     if (!owner) throw new AdminContentNotFoundError();
-    const definition = this.definition(owner.postType);
+    const definition = await this.definition(tenant, owner.postType);
     if (!definition.taxonomies.includes(taxonomy)) throw new InvalidAdminContentInputError();
     await this.requireOwnerAction(tenant, actor, {
       author_user_id: owner.authorUserId,
@@ -282,7 +285,7 @@ export class DefaultAdminPostService implements AdminPostService {
     const repository = this.postMutationRepository();
     const owner = await repository.owner(tenant, postId);
     if (!owner) throw new AdminContentNotFoundError();
-    const definition = this.definition(owner.postType);
+    const definition = await this.definition(tenant, owner.postType);
     if (!definition.taxonomies.includes(normalized.taxonomy)) throw new InvalidAdminContentInputError();
     await this.requireOwnerAction(tenant, actor, {
       author_user_id: owner.authorUserId,
@@ -291,11 +294,15 @@ export class DefaultAdminPostService implements AdminPostService {
     return repository.replaceAssignment(tenant, postId, normalized);
   }
 
-  private definition(key: string) {
+  private async definition(tenant: TenantContext, key: string) {
     if (!postTypeKey(key)) throw new InvalidAdminContentInputError();
-    const definition = validatedTypes(this.postTypes.types()).find((value) => value.key === key);
+    const definition = validatedTypes(await this.types(tenant)).find((value) => value.key === key);
     if (!definition) throw new InvalidAdminContentInputError();
     return definition;
+  }
+
+  private types(tenant: TenantContext): Promise<readonly PostTypeDefinition[]> {
+    return this.sitePostTypes ? this.sitePostTypes.effectiveTypes(tenant) : Promise.resolve(this.postTypes.types());
   }
 
   private async access(
@@ -318,7 +325,7 @@ export class DefaultAdminPostService implements AdminPostService {
     if (!positiveId(postId)) throw new InvalidAdminContentInputError();
     const postType = await this.repository.type(tenant, postId);
     if (!postType) throw new AdminContentNotFoundError();
-    const access = await this.access(tenant, actor, this.definition(postType).capability_key, includeCreate);
+    const access = await this.access(tenant, actor, (await this.definition(tenant, postType)).capability_key, includeCreate);
     if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
     return access;
   }
@@ -355,7 +362,7 @@ export class DefaultAdminPostService implements AdminPostService {
     own: string,
     others: string,
   ): Promise<void> {
-    const definition = this.definition(post.post_type);
+    const definition = await this.definition(tenant, post.post_type);
     const action = post.author_user_id === actor.userId ? own : others;
     await this.requireAllowed(tenant, actor, definition.capability_key, action);
   }

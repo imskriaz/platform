@@ -49,7 +49,7 @@ import { coreSiteNavigation } from '@/core/site-navigation';
 import { siteExtensionRegistry, siteWidgets } from '@/extensions/registry';
 
 type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system' | 'presentation'> & { design_system: SiteDesignSystemInput; presentation: UpdateSitePresentation };
-type CustomiserSection = 'identity' | 'theme' | 'style' | 'navigation' | 'widgets' | 'homepage';
+type CustomiserSection = 'identity' | 'theme' | 'style' | 'navigation' | 'widgets' | 'pages';
 
 /** A focused, live surface for the Site's canonical presentation settings. */
 export function CustomiserWorkspace() {
@@ -63,7 +63,7 @@ export function CustomiserWorkspace() {
   const pages = useAdminPosts({ post_type: 'page', status: 'published', limit: 200, offset: 0 });
   const [draft, setDraft] = useState<CustomiserDraft | null>(null);
   const [draftIconURL, setDraftIconURL] = useState<string | null>(null);
-  const [assetPickerTarget, setAssetPickerTarget] = useState<'logo' | 'icon' | null>(null);
+  const [assetPickerTarget, setAssetPickerTarget] = useState<'logo' | 'icon' | 'cover' | null>(null);
   const [savedPreviewKey, setSavedPreviewKey] = useState(0);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [previewInput, setPreviewInput] = useState('');
@@ -75,6 +75,7 @@ export function CustomiserWorkspace() {
   const [previewLoaded, setPreviewLoaded] = useState(0);
   const iconButtonRef = useRef<HTMLButtonElement>(null);
   const logoButtonRef = useRef<HTMLButtonElement>(null);
+  const coverButtonRef = useRef<HTMLButtonElement>(null);
   const previewFrameRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -101,10 +102,15 @@ export function CustomiserWorkspace() {
   );
   const dirty = Boolean(draft && savedInput && JSON.stringify(draft) !== JSON.stringify(savedInput));
   const customStyleCount = draft ? Object.values(draft.design_system).filter((value) => value !== null).length : 0;
-  const navigationItems = useMemo(() => uniqueNavigationItems([
-    ...flattenNavigation(composeSiteNavigation(coreSiteNavigation, siteExtensionRegistry.navigation('public'), 'public')),
-    ...flattenNavigation(composeSiteNavigation(coreSiteNavigation, siteExtensionRegistry.navigation('member'), 'member')),
-  ]), []);
+  const navigationItems = useMemo(() => {
+    const postsPage = pages.data?.items.find((page) => page.id === draft?.presentation.posts_post_id);
+    const postsNavigation: ThemeNavigationItem | undefined = postsPage ? { key: 'core.posts', href: `/${postsPage.slug}`, label: postsPage.title || 'Posts', slot: 'primary', surfaces: ['public', 'member'] } : undefined;
+    const coreItems: readonly ThemeNavigationItem[] = postsNavigation ? [...coreSiteNavigation, postsNavigation] : coreSiteNavigation;
+    return uniqueNavigationItems([
+      ...flattenNavigation(composeSiteNavigation(coreItems, siteExtensionRegistry.navigation('public'), 'public')),
+      ...flattenNavigation(composeSiteNavigation(coreItems, siteExtensionRegistry.navigation('member'), 'member')),
+    ]);
+  }, [draft?.presentation.posts_post_id, pages.data?.items]);
   const visibleWidgetCount = draft?.presentation?.widgets.filter((widget) => widget.visible).length ?? 0;
 
   useUnsavedChanges(dirty && !updateSettings.isPending, __('Discard unpublished Site appearance changes?'));
@@ -168,6 +174,9 @@ export function CustomiserWorkspace() {
   const logoURL = effectiveDesignSystem.logo_asset_id
     ? siteApplicationURL(environment.data.site_url, `/api/v1/assets/${effectiveDesignSystem.logo_asset_id}/content`)
     : null;
+  const coverURL = draft.presentation.cover_asset_id
+    ? siteApplicationURL(environment.data.site_url, `/api/v1/assets/${draft.presentation.cover_asset_id}/content`)
+    : null;
   const currentSections = location.section ? customiserSubsections(location.section, activeTheme) : [];
   const navigationPlacements = effectiveNavigationPlacements(navigationItems, draft.presentation.navigation_items, activeTheme.menuLocations.map((item) => item.id));
   const widgetPlacements = effectiveWidgetPlacements(draft.presentation.widgets);
@@ -223,7 +232,7 @@ export function CustomiserWorkspace() {
               <CustomiserRow label={__('Site style')} state={settings.data.design_system_is_network_default ? __('Default style') : __('{count} custom', { count: customStyleCount })} onClick={() => setLocation({ section: 'style', subsection: null })} />
               {activeTheme.menuLocations.length > 0 && <CustomiserRow label={__('Navigation')} state={__('{count} locations', { count: activeTheme.menuLocations.length })} onClick={() => setLocation({ section: 'navigation', subsection: null })} />}
               {activeTheme.widgetAreas.length > 0 && <CustomiserRow label={__('Widgets')} state={__('{count} active', { count: visibleWidgetCount })} onClick={() => setLocation({ section: 'widgets', subsection: null })} />}
-              <CustomiserRow label={__('Homepage')} state={draft.presentation.homepage_mode === 'page' ? __('A selected Page') : __('Latest posts')} onClick={() => setLocation({ section: 'homepage', subsection: null })} />
+              <CustomiserRow label={__('Site pages')} state={draft.presentation.homepage_mode === 'page' ? __('A selected Home Page') : __('Latest posts')} onClick={() => setLocation({ section: 'pages', subsection: null })} />
             </div>
           ) : location.subsection === null ? (
             <div>
@@ -265,6 +274,15 @@ export function CustomiserWorkspace() {
                     </div>
                   </section>
                 )}
+                {location.section === 'identity' && location.subsection === 'cover' && (
+                  <section aria-labelledby="customiser-site-cover">
+                    <h2 id="customiser-site-cover" className="text-sm font-medium text-[var(--text-primary)]">{__('Cover image')}</h2>
+                    <div className="mt-1.5 space-y-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                      {coverURL ? <Image className="aspect-[16/7] w-full object-cover" src={coverURL} alt="" width={640} height={280} unoptimized /> : <span className="grid aspect-[16/7] w-full place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={24} aria-hidden="true" /></span>}
+                      <div className="flex flex-wrap gap-3"><button ref={coverButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => setAssetPickerTarget('cover')}>{__(coverURL ? 'Change cover image' : 'Choose cover image')}</button>{coverURL && <button type="button" className="min-h-10 text-xs text-red-700 hover:underline" onClick={() => { setDraft({ ...draft, presentation: { ...draft.presentation, cover_asset_id: null } }); updateSettings.reset(); }}>{__('Remove cover image')}</button>}</div>
+                    </div>
+                  </section>
+                )}
                 {location.section === 'style' && (
                   <DesignSystemControls
                     group={location.subsection}
@@ -297,13 +315,15 @@ export function CustomiserWorkspace() {
                     onChange={(widgets) => { setDraft({ ...draft, presentation: { ...draft.presentation, widgets } }); updateSettings.reset(); }}
                   />
                 )}
-                {location.section === 'homepage' && (
-                  <HomepageControls
+                {location.section === 'pages' && (
+                  <SitePageControls
                     mode={draft.presentation.homepage_mode}
-                    pageID={draft.presentation.homepage_post_id}
+                    homePageID={draft.presentation.homepage_post_id}
+                    postsPageID={draft.presentation.posts_post_id}
+                    privacyPageID={draft.presentation.privacy_policy_post_id}
                     pages={pages.data?.items ?? []}
                     loading={pages.isLoading}
-                    onChange={(homepage_mode, homepage_post_id) => { setDraft({ ...draft, presentation: { ...draft.presentation, homepage_mode, homepage_post_id } }); updateSettings.reset(); }}
+                    onChange={(change) => { setDraft({ ...draft, presentation: { ...draft.presentation, ...change } }); updateSettings.reset(); }}
                   />
                 )}
                 {updateTheme.error && <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">{__('The Theme could not be activated. Try again.')}</p>}
@@ -345,15 +365,16 @@ export function CustomiserWorkspace() {
 
       <AssetPickerDialog
         open={assetPickerTarget !== null}
-        selectedID={assetPickerTarget === 'logo' ? effectiveDesignSystem.logo_asset_id : draft.icon_asset_id}
-        triggerRef={assetPickerTarget === 'logo' ? logoButtonRef : iconButtonRef}
-        title={assetPickerTarget === 'logo' ? __('Choose a Site logo') : __('Choose a Site icon')}
+        selectedID={assetPickerTarget === 'logo' ? effectiveDesignSystem.logo_asset_id : assetPickerTarget === 'cover' ? draft.presentation.cover_asset_id : draft.icon_asset_id}
+        triggerRef={assetPickerTarget === 'logo' ? logoButtonRef : assetPickerTarget === 'cover' ? coverButtonRef : iconButtonRef}
+        title={assetPickerTarget === 'logo' ? __('Choose a Site logo') : assetPickerTarget === 'cover' ? __('Choose a cover image') : __('Choose a Site icon')}
         description={__("Upload a new image or choose one from this Site's Media Library.")}
-        selectLabel={assetPickerTarget === 'logo' ? __('Use as Site logo') : __('Use as Site icon')}
+        selectLabel={assetPickerTarget === 'logo' ? __('Use as Site logo') : assetPickerTarget === 'cover' ? __('Use as cover image') : __('Use as Site icon')}
         crop={assetPickerTarget === 'icon' ? { aspectRatio: 1, outputWidth: 512, outputHeight: 512 } : undefined}
         onClose={() => setAssetPickerTarget(null)}
         onSelect={(asset) => {
           if (assetPickerTarget === 'logo') setDraft({ ...draft, design_system: { ...draft.design_system, logo_asset_id: asset.id } });
+          else if (assetPickerTarget === 'cover') setDraft({ ...draft, presentation: { ...draft.presentation, cover_asset_id: asset.id } });
           else { setDraft({ ...draft, icon_asset_id: asset.id }); setDraftIconURL(asset.content_url); }
           updateSettings.reset();
           setAssetPickerTarget(null);
@@ -471,6 +492,9 @@ function toUpdateInput(settings: SiteSettings): CustomiserDraft {
     presentation: {
       homepage_mode: settings.presentation.homepage_mode,
       homepage_post_id: settings.presentation.homepage_post_id,
+      cover_asset_id: settings.presentation.cover_asset_id,
+      posts_post_id: settings.presentation.posts_post_id,
+      privacy_policy_post_id: settings.presentation.privacy_policy_post_id,
       navigation_items: settings.presentation.navigation_items,
       widgets: settings.presentation.widgets,
       revision: settings.presentation.revision,
@@ -501,6 +525,7 @@ const IDENTITY_SECTIONS = [
   { key: 'details', label: 'Site details' },
   { key: 'logo', label: 'Site logo' },
   { key: 'icon', label: 'Site icon' },
+  { key: 'cover', label: 'Cover image' },
 ] as const;
 
 const STYLE_SECTIONS = [
@@ -520,7 +545,7 @@ const CUSTOMISER_SECTION_LABELS: Record<CustomiserSection, string> = {
   style: 'Site style',
   navigation: 'Navigation',
   widgets: 'Widgets',
-  homepage: 'Homepage',
+  pages: 'Site pages',
 };
 
 function customiserSubsections(section: CustomiserSection, theme: ReturnType<typeof useSiteTheme>): readonly { key: string; label: string }[] {
@@ -529,7 +554,7 @@ function customiserSubsections(section: CustomiserSection, theme: ReturnType<typ
   if (section === 'theme') return [{ key: 'active', label: 'Active Theme' }];
   if (section === 'navigation') return theme.menuLocations.map((location) => ({ key: location.id, label: location.label }));
   if (section === 'widgets') return theme.widgetAreas.map((area) => ({ key: area.id, label: area.label }));
-  return [{ key: 'display', label: 'Homepage display' }];
+  return [{ key: 'display', label: 'Home, Posts & Privacy' }];
 }
 
 const DESIGN_LABELS: Record<string, string> = {
@@ -651,9 +676,16 @@ function WidgetControls({ areaID, placements, onChange }: { areaID: string; plac
   return <div className="space-y-2">{widgets.map((widget) => { const placement = areaPlacements.find((candidate) => candidate.widget_key === widget.key) ?? { widget_key: widget.key, sidebar_id: areaID, position: areaPlacements.length, visible: false }; const index = areaPlacements.findIndex((candidate) => candidate.widget_key === widget.key); return <div key={widget.key} className="border border-[var(--border)] bg-[var(--surface-2)] p-3"><div className="flex items-center gap-2"><label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={placement.visible} onChange={(event) => onChange(upsertPlacement(placements, { ...placement, visible: event.target.checked }, 'widget_key'))} /><span className="truncate">{__(widget.label)}</span></label>{index >= 0 && <OrderButtons index={index} count={areaPlacements.length} label={widget.label} onMove={(direction) => onChange(movePlacement(placements, 'widget_key', widget.key, 'sidebar_id', direction))} />}</div><p className="text-xs leading-5 text-[var(--text-secondary)]">{__(widget.description)}</p></div>; })}</div>;
 }
 
-function HomepageControls({ mode, pageID, pages, loading, onChange }: { mode: 'latest_posts' | 'page'; pageID: string | null; pages: readonly Post[]; loading: boolean; onChange: (mode: 'latest_posts' | 'page', pageID: string | null) => void }) {
+function SitePageControls({ mode, homePageID, postsPageID, privacyPageID, pages, loading, onChange }: { mode: 'latest_posts' | 'page'; homePageID: string | null; postsPageID: string | null; privacyPageID: string | null; pages: readonly Post[]; loading: boolean; onChange: (change: Partial<Pick<UpdateSitePresentation, 'homepage_mode' | 'homepage_post_id' | 'posts_post_id' | 'privacy_policy_post_id'>>) => void }) {
   const __ = useAdminTranslations();
-  return <div className="space-y-3"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="homepage-mode" checked={mode === 'latest_posts'} onChange={() => onChange('latest_posts', null)} />{__('Show latest posts')}</label><label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="homepage-mode" checked={mode === 'page'} disabled={loading || pages.length === 0} onChange={() => onChange('page', pageID ?? pages[0]?.id ?? null)} />{__('Show a selected Page')}</label>{mode === 'page' && <label className="grid gap-1 text-xs font-semibold">{__('Homepage')}<select className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-normal" value={pageID ?? ''} disabled={loading} onChange={(event) => onChange('page', event.target.value || null)}>{pages.map((page) => <option key={page.id} value={page.id}>{page.title || __('Untitled')}</option>)}</select></label>}{!loading && pages.length === 0 && <p className="text-xs leading-5 text-[var(--text-secondary)]">{__('Publish a Page before choosing a static homepage.')}</p>}</div>;
+  const availableHomePages = pages.filter((page) => page.id !== postsPageID);
+  const availablePostsPages = pages.filter((page) => page.id !== homePageID);
+  return <div className="space-y-4"><fieldset className="space-y-1"><legend className="text-xs font-semibold">{__('Home Page')}</legend><label className="flex min-h-10 items-center gap-2 text-sm"><input type="radio" name="homepage-mode" checked={mode === 'latest_posts'} onChange={() => onChange({ homepage_mode: 'latest_posts', homepage_post_id: null })} />{__('Show latest posts')}</label><label className="flex min-h-10 items-center gap-2 text-sm"><input type="radio" name="homepage-mode" checked={mode === 'page'} disabled={loading || availableHomePages.length === 0} onChange={() => onChange({ homepage_mode: 'page', homepage_post_id: homePageID ?? availableHomePages[0]?.id ?? null })} />{__('Show a selected Page')}</label>{mode === 'page' && <PageSelect label={__('Home Page')} value={homePageID} pages={availableHomePages} loading={loading} onChange={(homepage_post_id) => onChange({ homepage_post_id })} />}</fieldset><PageSelect label={__('Posts Page')} value={postsPageID} pages={availablePostsPages} loading={loading} allowEmpty onChange={(posts_post_id) => onChange({ posts_post_id })} /><p className="text-xs leading-5 text-[var(--text-secondary)]">{__('The Posts Page shows the Site blog. It must be different from the Home Page.')}</p><PageSelect label={__('Privacy Policy Page')} value={privacyPageID} pages={pages} loading={loading} allowEmpty onChange={(privacy_policy_post_id) => onChange({ privacy_policy_post_id })} />{!loading && pages.length === 0 && <p className="text-xs leading-5 text-[var(--text-secondary)]">{__('Publish a Page before choosing Site pages.')}</p>}</div>;
+}
+
+function PageSelect({ label, value, pages, loading, allowEmpty = false, onChange }: { label: string; value: string | null; pages: readonly Post[]; loading: boolean; allowEmpty?: boolean; onChange: (value: string | null) => void }) {
+  const __ = useAdminTranslations();
+  return <label className="grid gap-1 text-xs font-semibold">{label}<select className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-normal" value={value ?? ''} disabled={loading || (!allowEmpty && pages.length === 0)} onChange={(event) => onChange(event.target.value || null)}>{allowEmpty && <option value="">{__('Not selected')}</option>}{pages.map((page) => <option key={page.id} value={page.id}>{page.title || __('Untitled')}</option>)}</select></label>;
 }
 
 function OrderButtons({ index, count, label, onMove }: { index: number; count: number; label: string; onMove: (direction: -1 | 1) => void }) {

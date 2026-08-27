@@ -2796,3 +2796,168 @@ msgstr "{count}টি সক্রিয়"
 
 msgid "{count} locations"
 msgstr "{count}টি স্থান"
+
+msgid "12-hour (3:45 pm)"
+msgstr "১২ ঘণ্টা (৩:৪৫ অপরাহ্ণ)"
+
+msgid "24-hour (15:45)"
+msgstr "২৪ ঘণ্টা (১৫:৪৫)"
+
+msgid "A selected Home Page"
+msgstr "নির্বাচিত হোম পেজ"
+
+msgid "Activate a connection-capable Plugin to configure its provider here."
+msgstr "এখানে প্রদানকারী কনফিগার করতে সংযোগ-সমর্থিত প্লাগইন সক্রিয় করুন।"
+
+msgid "Allow comments on new Posts"
+msgstr "নতুন পোস্টে মন্তব্যের অনুমতি দিন"
+
+msgid "Allow search engines to index this Site"
+msgstr "সার্চ ইঞ্জিনকে এই সাইট ইনডেক্স করার অনুমতি দিন"
+
+msgid "Change cover image"
+msgstr "কভার ছবি পরিবর্তন করুন"
+
+msgid "Choose a cover image"
+msgstr "একটি কভার ছবি বেছে নিন"
+
+msgid "Choose cover image"
+msgstr "কভার ছবি বেছে নিন"
+
+msgid "Choose the published Page that contains this Site’s privacy policy."
+msgstr "এই সাইটের গোপনীয়তা নীতি রয়েছে এমন প্রকাশিত পেজটি বেছে নিন।"
+
+msgid "Choose the starting Category and format for new Posts."
+msgstr "নতুন পোস্টের প্রাথমিক বিভাগ ও ফরম্যাট বেছে নিন।"
+
+msgid "Connect this Site to external services supplied by active Plugins."
+msgstr "সক্রিয় প্লাগইন প্রদত্ত বাহ্যিক সেবার সঙ্গে এই সাইট যুক্ত করুন।"
+
+msgid "Control the public Posts list and search-engine indexing."
+msgstr "প্রকাশ্য পোস্ট তালিকা ও সার্চ-ইঞ্জিন ইনডেক্সিং নিয়ন্ত্রণ করুন।"
+
+msgid "Cover image"
+msgstr "কভার ছবি"
+
+msgid "Create or update the policy in Pages, then select it under Site pages in the Customiser."
+msgstr "পেজে নীতি তৈরি বা হালনাগাদ করুন, তারপর কাস্টমাইজারের সাইট পেজ থেকে নির্বাচন করুন।"
+
+msgid "Default Post Category"
+msgstr "ডিফল্ট পোস্ট বিভাগ"
+
+msgid "Default Post Format"
+msgstr "ডিফল্ট পোস্ট ফরম্যাট"
+
+msgid "Discussion"
+msgstr "আলোচনা"
+
+msgid "Each Plugin owns its connection, permissions, and secure credential lifecycle. Core never stores generic provider keys."
+msgstr "প্রতিটি প্লাগইন তার সংযোগ, অনুমতি ও নিরাপদ পরিচয়পত্র পরিচালনা করে। কোর সাধারণ প্রদানকারী কী সংরক্ষণ করে না।"
+
+msgid "Home Page"
+msgstr "হোম পেজ"
+
+msgid "Home Page and Posts Page are presentation choices managed in the Customiser."
+msgstr "হোম পেজ ও পোস্ট পেজ কাস্টমাইজার থেকে পরিচালিত উপস্থাপনা পছন্দ।"
+
+msgid "Images and files may be up to 10 MB. MP4 and WebM video may be up to 32 MB."
+msgstr "ছবি ও ফাইল সর্বোচ্চ ১০ এমবি এবং MP4 ও WebM ভিডিও সর্বোচ্চ ৩২ এমবি হতে পারে।"
+
+msgid "Loading Settings…"
+msgstr "সেটিংস লোড হচ্ছে…"
+
+msgid "Manage the current Site’s common settings."
+msgstr "বর্তমান সাইটের সাধারণ সেটিংস পরিচালনা করুন।"
+
+msgid "Maximum reply depth"
+msgstr "উত্তরের সর্বোচ্চ গভীরতা"
+
+msgid "Media uses the Site Media Library’s safe upload rules."
+msgstr "মিডিয়া সাইট মিডিয়া লাইব্রেরির নিরাপদ আপলোড নিয়ম ব্যবহার করে।"
+
+msgid "New comments continue to enter moderation before they appear publicly."
+msgstr "নতুন মন্তব্য প্রকাশের আগে মডারেশনে থাকবে।"
+
+msgid "No connection providers"
+msgstr "কোনো সংযোগ প্রদানকারী নেই"
+
+msgid "Open Media Library"
+msgstr "মিডিয়া লাইব্রেরি খুলুন"
+
+msgid "Open Pages"
+msgstr "পেজ খুলুন"
+
+msgid "Original assets are stored once. Fixed thumbnail sizes are unavailable until an image-derivative provider is active."
+msgstr "মূল অ্যাসেট একবারই সংরক্ষিত হয়। ছবি-ডেরিভেটিভ প্রদানকারী সক্রিয় না হওয়া পর্যন্ত নির্দিষ্ট থাম্বনেইল মাপ পাওয়া যাবে না।"
+
+msgid "Post Fields"
+msgstr "পোস্ট ফিল্ড"
+
+msgid "Posts Page"
+msgstr "পোস্ট পেজ"
+
+msgid "Posts per page"
+msgstr "প্রতি পেজে পোস্ট"
+
+msgid "Privacy"
+msgstr "গোপনীয়তা"
+
+msgid "Privacy Policy Page"
+msgstr "গোপনীয়তা নীতি পেজ"
+
+msgid "Publish a Page before choosing Site pages."
+msgstr "সাইট পেজ বেছে নেওয়ার আগে একটি পেজ প্রকাশ করুন।"
+
+msgid "Reading"
+msgstr "পঠন"
+
+msgid "Remove cover image"
+msgstr "কভার ছবি সরান"
+
+msgid "Set the default comment behavior for new Posts."
+msgstr "নতুন পোস্টের ডিফল্ট মন্তব্য আচরণ নির্ধারণ করুন।"
+
+msgid "Settings unavailable"
+msgstr "সেটিংস পাওয়া যাচ্ছে না"
+
+msgid "Site pages"
+msgstr "সাইট পেজ"
+
+msgid "Site settings sections"
+msgstr "সাইট সেটিংস বিভাগ"
+
+msgid "The Posts Page shows the Site blog. It must be different from the Home Page."
+msgstr "পোস্ট পেজে সাইট ব্লগ দেখায়। এটি হোম পেজ থেকে আলাদা হতে হবে।"
+
+msgid "Time format"
+msgstr "সময়ের ফরম্যাট"
+
+msgid "Use as cover image"
+msgstr "কভার ছবি হিসেবে ব্যবহার করুন"
+
+msgid "View Plugins"
+msgstr "প্লাগইন দেখুন"
+
+msgid "Week starts on"
+msgstr "সপ্তাহ শুরু হয়"
+
+msgid "Writing defaults"
+msgstr "লেখার ডিফল্ট"
+
+msgid "Post Types"
+msgstr "পোস্টের ধরন"
+
+msgid "Loading Post Types…"
+msgstr "পোস্টের ধরন লোড হচ্ছে…"
+
+msgid "Post Types unavailable"
+msgstr "পোস্টের ধরন পাওয়া যাচ্ছে না"
+
+msgid "Manage the content types available on this Site."
+msgstr "এই সাইটে উপলভ্য কনটেন্টের ধরন পরিচালনা করুন।"
+
+msgid "Site override"
+msgstr "সাইট ওভাররাইড"
+
+msgid "Code default"
+msgstr "কোড ডিফল্ট"

@@ -22,6 +22,7 @@ import { useTimeZoneOptions } from './SiteRegionalSelects';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';
+import { SiteSettingsTabs } from './SiteSettingsTabs';
 
 type DraftSettings = Omit<SiteSettings, 'icon_url'> & { icon_url: string | null };
 
@@ -91,6 +92,7 @@ export function SiteSettingsWorkspace() {
             icon_asset_id: draft.icon_asset_id,
             browser_locale_fallback: draft.browser_locale_fallback,
             design_system: draft.design_system_overrides,
+            behavior: draft.behavior,
           }, {
             onSuccess: (saved) => setDraft(saved),
           });
@@ -159,6 +161,8 @@ export function SiteSettingsWorkspace() {
           value={draft.date_format}
           onChange={(dateFormat) => changeDraft(setDraft, draft, { date_format: text(dateFormat) }, update.reset)}
         />
+        <AdminFormControl field={localizeAdminField(siteSettingsFields.time_format, __)} options={[{ label: __('12-hour (3:45 pm)'), value: 'g:i a' }, { label: __('24-hour (15:45)'), value: 'H:i' }]} value={draft.behavior.time_format} onChange={(time_format) => changeDraft(setDraft, draft, { behavior: { ...draft.behavior, time_format: text(time_format) } }, update.reset)} />
+        <AdminFormControl field={localizeAdminField(siteSettingsFields.week_starts_on, __)} options={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day, index) => ({ label: __(day), value: String(index) }))} value={String(draft.behavior.week_starts_on)} onChange={(week_starts_on) => changeDraft(setDraft, draft, { behavior: { ...draft.behavior, week_starts_on: Number(week_starts_on) } }, update.reset)} />
 
         <div className="col-span-12 mt-2 flex items-center gap-3 border-t border-[var(--border)] pt-4">
           <Button type="submit" size="sm" className="h-10 rounded-[2px]" disabled={!dirty || update.isPending}>
@@ -194,7 +198,8 @@ function SettingsMain({ children }: { children: React.ReactNode }) {
   return (
     <main id="admin-main" tabIndex={-1} className="relative p-4 sm:p-5">
       <AdminScreenMeta help="General Settings control the current Site identity, administration contact, language, timezone, and date display." />
-      <AdminPageHeader title="General Settings" />
+      <AdminPageHeader title="Settings" />
+      <SiteSettingsTabs value="general" />
       {children}
     </main>
   );
@@ -214,6 +219,7 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     icon_asset_id: settings.icon_asset_id,
     browser_locale_fallback: settings.browser_locale_fallback,
     design_system: settings.design_system_overrides,
+    behavior: settings.behavior,
   });
 }
 

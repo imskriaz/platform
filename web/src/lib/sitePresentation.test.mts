@@ -19,7 +19,7 @@ test('renders only visible Widgets assigned to the requested Theme area', () => 
     { key: 'core.second', sidebarId: 'member.right', render: () => null },
   ];
   const registry = {
-    regions: () => [], adminMenus: () => [], shortcode: () => undefined, shortcodeTags: () => [], navigation: () => [],
+    regions: () => [], adminMenus: () => [], shortcode: () => undefined, shortcodeTags: () => [], navigation: () => [], connections: () => [],
     widgets: () => widgets,
   };
   const configured = configuredWidgetRegistry(registry, [

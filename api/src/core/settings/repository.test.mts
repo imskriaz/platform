@@ -75,8 +75,9 @@ test('site settings read returns only explicitly configured language directories
       if (sql.includes('FROM site_navigation_placement')) return { rows: [], rowCount: 0 };
       if (sql.includes('FROM site_widget_placement')) return { rows: [], rowCount: 0 };
       if (sql.includes('LEFT JOIN site_presentation')) {
-        return { rows: [{ homepage_mode: 'latest_posts', homepage_post_id: null, post_id: null, title: null, slug: null, body_markdown: null }], rowCount: 1 };
+        return { rows: [{ homepage_mode: 'latest_posts', homepage_post_id: null, cover_asset_id: null, cover_url: null, posts_post_id: null, privacy_policy_post_id: null, posts_per_page: 10, homepage_id: null, homepage_title: null, homepage_slug: null, homepage_body_markdown: null, posts_id: null, posts_title: null, posts_slug: null, posts_body_markdown: null, privacy_id: null, privacy_title: null, privacy_slug: null, privacy_body_markdown: null }], rowCount: 1 };
       }
+      if (sql.includes('FROM sites AS site') && sql.includes('site_behavior_settings AS behavior')) return { rows: [{ time_format: 'g:i a', week_starts_on: 1, default_post_category_term_id: null, default_post_format: 'standard', posts_per_page: 10, search_engine_visibility: true, comments_enabled: true, comment_thread_depth: 5 }], rowCount: 1 };
       if (sql.includes('FROM sites AS site')) {
         return {
           rows: [{
@@ -118,5 +119,6 @@ test('site settings read returns only explicitly configured language directories
   assert.match(queries[1]?.sql ?? '', /LEFT\(setting_key, 14\) = 'language_path\.'/u);
   assert.match(queries[1]?.sql ?? '', /LIMIT 101/u);
   assert.equal(result.presentation.homepage_mode, 'latest_posts');
+  assert.equal(result.behavior.posts_per_page, 10);
   assert.deepEqual(result.presentation.widgets, [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: true }]);
 });

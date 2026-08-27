@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { SitePermalinkSettings, SitePresentation, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSitePresentation, UpdateSiteSettingsInput } from '@platform/api-client';
+import type { SiteBehaviorSettings, SitePermalinkSettings, SitePresentation, UpdateNetworkSettingsInput, UpdateSiteBehaviorSettings, UpdateSitePermalinkSettingsInput, UpdateSitePresentation, UpdateSiteSettingsInput } from '@platform/api-client';
 import { normalizeDesignSystem } from './design-system.ts';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
@@ -17,6 +17,7 @@ const LITERAL_PATTERN = /^[A-Za-z0-9._~/-]*$/u;
 const TOKENS = new Set(['%year%', '%monthnum%', '%day%', '%hour%', '%minute%', '%second%', '%post_id%', '%postname%', '%category%', '%author%']);
 const PRESENTATION_KEY_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u;
 const LOCATION_ID_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/u;
+const POST_FORMATS = new Set(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat']);
 
 export class InvalidSettingsError extends Error {}
 
@@ -61,19 +62,43 @@ export function normalizeSiteSettings(
     browser_locale_fallback: input.browser_locale_fallback === true,
     ...(input.design_system ? { design_system: normalizeDesignSystem(input.design_system, false) } : {}),
     ...(input.presentation ? { presentation: normalizePresentation(input.presentation) } : {}),
+    ...(input.behavior ? { behavior: normalizeBehavior(input.behavior) } : {}),
   };
+}
+
+export function normalizeBehavior(input: UpdateSiteBehaviorSettings): UpdateSiteBehaviorSettings {
+  const categoryID = input.default_post_category_term_id;
+  if (categoryID !== null && (typeof categoryID !== 'string' || !POSITIVE_INTEGER_PATTERN.test(categoryID))) throw new InvalidSettingsError('The default Post Category is invalid.');
+  if (typeof input.default_post_format !== 'string' || !POST_FORMATS.has(input.default_post_format)) throw new InvalidSettingsError('The default Post Format is invalid.');
+  if (!Number.isInteger(input.week_starts_on) || input.week_starts_on < 0 || input.week_starts_on > 6) throw new InvalidSettingsError('The first day of the week is invalid.');
+  if (!Number.isInteger(input.posts_per_page) || input.posts_per_page < 1 || input.posts_per_page > 100) throw new InvalidSettingsError('Posts per page is invalid.');
+  if (!Number.isInteger(input.comment_thread_depth) || input.comment_thread_depth < 1 || input.comment_thread_depth > 8) throw new InvalidSettingsError('The comment reply depth is invalid.');
+  if (typeof input.search_engine_visibility !== 'boolean' || typeof input.comments_enabled !== 'boolean') throw new InvalidSettingsError('A Site behavior choice is invalid.');
+  if (typeof input.revision !== 'string' || !REVISION_PATTERN.test(input.revision)) throw new InvalidSettingsError('The behavior revision is invalid.');
+  return { time_format: requireText(input.time_format, 40), week_starts_on: input.week_starts_on, default_post_category_term_id: categoryID, default_post_format: input.default_post_format, posts_per_page: input.posts_per_page, search_engine_visibility: input.search_engine_visibility, comments_enabled: input.comments_enabled, comment_thread_depth: input.comment_thread_depth, revision: input.revision };
+}
+
+export function behaviorRevision(value: Omit<SiteBehaviorSettings, 'revision'>): string {
+  return createHash('sha256').update(JSON.stringify(value)).digest('base64url');
 }
 
 export function normalizePresentation(input: UpdateSitePresentation): UpdateSitePresentation {
   if (!input || (input.homepage_mode !== 'latest_posts' && input.homepage_mode !== 'page')) throw new InvalidSettingsError('The homepage choice is invalid.');
   const homepagePostID = input.homepage_post_id;
+  const coverAssetID = nullablePositiveID(input.cover_asset_id, 'cover image');
+  const postsPostID = nullablePositiveID(input.posts_post_id, 'Posts Page');
+  const privacyPolicyPostID = nullablePositiveID(input.privacy_policy_post_id, 'Privacy Policy Page');
   if ((homepagePostID !== null && (typeof homepagePostID !== 'string' || !POSITIVE_INTEGER_PATTERN.test(homepagePostID))) || (input.homepage_mode === 'page') !== (homepagePostID !== null)) {
     throw new InvalidSettingsError('The homepage choice is invalid.');
   }
   if (typeof input.revision !== 'string' || !REVISION_PATTERN.test(input.revision)) throw new InvalidSettingsError('The presentation revision is invalid.');
+  if (homepagePostID !== null && homepagePostID === postsPostID) throw new InvalidSettingsError('The Home Page and Posts Page must be different.');
   return {
     homepage_mode: input.homepage_mode,
     homepage_post_id: homepagePostID,
+    cover_asset_id: coverAssetID,
+    posts_post_id: postsPostID,
+    privacy_policy_post_id: privacyPolicyPostID,
     navigation_items: normalizePlacements(input.navigation_items, 'item_key', 200),
     widgets: normalizePlacements(input.widgets, 'widget_key', 100),
     revision: input.revision,
@@ -97,13 +122,22 @@ function normalizePlacements<T extends { position: number; visible: boolean }>(i
   }).sort((left, right) => left.position - right.position || String((left as T & Record<typeof keyField, unknown>)[keyField]).localeCompare(String((right as T & Record<typeof keyField, unknown>)[keyField])));
 }
 
-export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'navigation_items' | 'widgets'>): string {
+export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'cover_asset_id' | 'posts_post_id' | 'privacy_policy_post_id' | 'navigation_items' | 'widgets'>): string {
   return createHash('sha256').update(JSON.stringify({
     homepage_mode: value.homepage_mode,
     homepage_post_id: value.homepage_post_id,
+    cover_asset_id: value.cover_asset_id,
+    posts_post_id: value.posts_post_id,
+    privacy_policy_post_id: value.privacy_policy_post_id,
     navigation_items: value.navigation_items,
     widgets: value.widgets,
   })).digest('base64url');
+}
+
+function nullablePositiveID(value: unknown, label: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string' || !POSITIVE_INTEGER_PATTERN.test(value)) throw new InvalidSettingsError(`The ${label} is invalid.`);
+  return value;
 }
 
 function normalizeLanguagePaths(

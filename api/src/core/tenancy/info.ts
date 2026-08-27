@@ -16,6 +16,7 @@ export function tenantInformation(tenant: TenantContext): ApiInfo {
     theme_key: tenant.theme_key ?? compiledThemeRegistry().defaultTheme().key,
     primary_locale: tenant.primary_locale ?? 'en',
     browser_locale_fallback: tenant.browser_locale_fallback === true,
+    search_engine_visibility: tenant.search_engine_visibility !== false,
     design_system: tenant.design_system,
   };
 }

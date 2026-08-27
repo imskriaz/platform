@@ -1,9 +1,9 @@
 'use client';
 
 import { useActiveLanguages, useApiInfo, useLanguageCatalog } from '@platform/api-client';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { messageTranslator, type MessageTranslator } from '@/lib/messageTranslator';
-import { resolveBrowserLocale } from '@/lib/publicLocalization';
+import { createContext, createElement, useContext, useEffect, useMemo, useState } from 'react';
+import { messageTranslator, type MessageTranslator } from '../lib/messageTranslator.ts';
+import { resolveBrowserLocale } from '../lib/publicLocalization.ts';
 
 const PublicLocalizationContext = createContext({ locale: 'en', translate: messageTranslator() });
 
@@ -32,7 +32,7 @@ export function PublicLocalizationProvider({ children }: { children: React.React
     document.documentElement.lang = locale;
   }, [locale]);
 
-  return <PublicLocalizationContext.Provider value={value}>{children}</PublicLocalizationContext.Provider>;
+  return createElement(PublicLocalizationContext.Provider, { value }, children);
 }
 
 export function usePublicLocalization(): { locale: string; translate: MessageTranslator } {

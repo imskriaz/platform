@@ -653,6 +653,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/site/post-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSitePostTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/post-types/{postType}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postType: components["schemas"]["PostTypeKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putSitePostType"];
+        post?: never;
+        delete: operations["resetSitePostType"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/site/post-types/{postType}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postType: components["schemas"]["PostTypeKey"];
+            };
+            cookie?: never;
+        };
+        get: operations["getSitePostFields"];
+        put: operations["updateSitePostFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts/{postId}": {
         parameters: {
             query?: never;
@@ -666,6 +718,24 @@ export interface paths {
         put: operations["updateAdminPost"];
         post?: never;
         delete: operations["deleteAdminPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminPostFields"];
+        put: operations["updateAdminPostFields"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2434,6 +2504,8 @@ export interface components {
             theme_key: string;
             primary_locale: string;
             browser_locale_fallback: boolean;
+            /** @description Whether public pages may be indexed by search engines. */
+            search_engine_visibility: boolean;
             design_system: components["schemas"]["SiteDesignSystem"];
         };
         AuthMethods: {
@@ -3433,6 +3505,57 @@ export interface components {
         PostTypeDefinitionPage: {
             items: components["schemas"]["PostTypeDefinition"][];
         };
+        SitePostTypeConfiguration: {
+            definition: components["schemas"]["PostTypeDefinition"];
+            /** @enum {string} */
+            source: "code" | "site";
+            overridden: boolean;
+            active: boolean;
+            revision: string | null;
+        };
+        SitePostTypeConfigurationPage: {
+            items: components["schemas"]["SitePostTypeConfiguration"][];
+        };
+        PutSitePostTypeInput: {
+            revision: string | null;
+            active: boolean;
+            labels: components["schemas"]["PostTypeLabels"];
+            description: string;
+            public: boolean;
+            hierarchical: boolean;
+            rewrite_base: string;
+            editor_features: string[];
+            taxonomies: string[];
+            menu_order: number;
+            show_ui: boolean;
+            show_in_menu: boolean;
+            show_in_nav_menus: boolean;
+            show_in_admin_bar: boolean;
+            show_in_rest: boolean;
+            rest_base: string;
+            menu_icon: string | null;
+            has_archive: boolean;
+        };
+        PostFieldSchema: {
+            /** @constant */
+            context_key: "post";
+            schema_key: components["schemas"]["PostTypeKey"];
+            revision: string;
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
+        };
+        UpdatePostFieldSchemaInput: {
+            revision: string;
+            groups: components["schemas"]["ProfileFieldGroupDefinition"][];
+        };
+        PostFieldValues: {
+            schema: components["schemas"]["PostFieldSchema"];
+            answers: components["schemas"]["FormAnswer"][];
+            revision: string;
+        };
+        UpdatePostFieldValuesInput: {
+            revision: string;
+            answers: components["schemas"]["FormAnswer"][];
+        };
         DistributionSiteIDs: string[];
         PostTranslation: {
             post_id: string;
@@ -4088,6 +4211,13 @@ export interface components {
             homepage_mode: "latest_posts" | "page";
             homepage_post_id: string | null;
             homepage_post: components["schemas"]["SiteHomepagePost"] | null;
+            cover_asset_id: string | null;
+            cover_url: string | null;
+            posts_post_id: string | null;
+            posts_post: components["schemas"]["SiteHomepagePost"] | null;
+            privacy_policy_post_id: string | null;
+            privacy_policy_post: components["schemas"]["SiteHomepagePost"] | null;
+            posts_per_page: number;
             navigation_items: components["schemas"]["SiteNavigationPlacement"][];
             widgets: components["schemas"]["SiteWidgetPlacement"][];
             revision: string;
@@ -4096,6 +4226,9 @@ export interface components {
             /** @enum {string} */
             homepage_mode: "latest_posts" | "page";
             homepage_post_id: string | null;
+            cover_asset_id: string | null;
+            posts_post_id: string | null;
+            privacy_policy_post_id: string | null;
             navigation_items: components["schemas"]["SiteNavigationPlacement"][];
             widgets: components["schemas"]["SiteWidgetPlacement"][];
             revision: string;
@@ -4120,6 +4253,7 @@ export interface components {
             design_system_sources: components["schemas"]["SiteDesignSystemSources"];
             design_system_is_network_default: boolean;
             presentation: components["schemas"]["SitePresentation"];
+            behavior: components["schemas"]["SiteBehaviorSettings"];
         };
         UpdateSiteSettings: {
             site_title: string;
@@ -4136,6 +4270,31 @@ export interface components {
             browser_locale_fallback?: boolean;
             design_system?: components["schemas"]["SiteDesignSystemInput"];
             presentation?: components["schemas"]["UpdateSitePresentation"];
+            behavior?: components["schemas"]["UpdateSiteBehaviorSettings"];
+        };
+        SiteBehaviorSettings: {
+            time_format: string;
+            week_starts_on: number;
+            default_post_category_term_id: string | null;
+            /** @enum {string} */
+            default_post_format: "standard" | "aside" | "gallery" | "link" | "image" | "quote" | "status" | "video" | "audio" | "chat";
+            posts_per_page: number;
+            search_engine_visibility: boolean;
+            comments_enabled: boolean;
+            comment_thread_depth: number;
+            revision: string;
+        };
+        UpdateSiteBehaviorSettings: {
+            time_format: string;
+            week_starts_on: number;
+            default_post_category_term_id: string | null;
+            /** @enum {string} */
+            default_post_format: "standard" | "aside" | "gallery" | "link" | "image" | "quote" | "status" | "video" | "audio" | "chat";
+            posts_per_page: number;
+            search_engine_visibility: boolean;
+            comments_enabled: boolean;
+            comment_thread_depth: number;
+            revision: string;
         };
         SitePermalinkSettings: {
             structure: string;
@@ -5772,6 +5931,136 @@ export interface operations {
             403: components["responses"]["Error"];
         };
     };
+    listSitePostTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective Site post types, including code defaults and Site overrides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePostTypeConfigurationPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putSitePostType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postType: components["schemas"]["PostTypeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutSitePostTypeInput"];
+            };
+        };
+        responses: {
+            /** @description Saved Site post type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePostTypeConfiguration"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    resetSitePostType: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                postType: components["schemas"]["PostTypeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Code type restored to defaults or unused Site type deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSitePostFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postType: components["schemas"]["PostTypeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Core field schema assigned to the Site post type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostFieldSchema"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateSitePostFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postType: components["schemas"]["PostTypeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePostFieldSchemaInput"];
+            };
+        };
+        responses: {
+            /** @description Updated post field schema. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostFieldSchema"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     getAdminPost: {
         parameters: {
             query?: never;
@@ -5845,6 +6134,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getAdminPostFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Post field schema and saved values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostFieldValues"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAdminPostFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePostFieldValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Updated Post Field values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostFieldValues"];
+                };
             };
             400: components["responses"]["Error"];
             403: components["responses"]["Error"];

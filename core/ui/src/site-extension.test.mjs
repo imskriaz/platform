@@ -30,6 +30,7 @@ test('orders namespaced regions and admin menus by their declared priority', () 
       ],
       shortcodes: [{ tag: 'forms.registration', render: Component }],
       navigation: [{ key: 'forms.forms', href: '/forms', label: 'Forms', slot: 'network', surfaces: ['member'], priority: 20 }],
+      connections: [{ key: 'forms.external', name: 'Form service', description: 'Connect a form service.', render: Component }],
     },
   ]);
 
@@ -38,6 +39,7 @@ test('orders namespaced regions and admin menus by their declared priority', () 
   assert.equal(registry.shortcode('forms.registration')?.tag, 'forms.registration');
   assert.deepEqual(registry.navigation('member').map(({ key }) => key), ['forms.forms']);
   assert.deepEqual(registry.navigation('public'), []);
+  assert.deepEqual(registry.connections().map(({ key }) => key), ['forms.external']);
 });
 
 test('rejects unowned contributions, duplicate registrations, and unsupported versions', () => {
@@ -60,6 +62,7 @@ test('builds a familiar Plugin registrar for menus, widgets, and shortcodes', ()
     api.platform_register_sidebar_widget({ key: 'forms.widget', sidebarId: 'member.right', render: Component });
     api.add_shortcode({ tag: 'forms.registration', render: Component });
     api.add_navigation_item({ key: 'forms.forms', href: '/forms', label: 'Forms', slot: 'network', surfaces: ['member'] });
+    api.register_connection({ key: 'forms.external', name: 'Form service', description: 'Connect a form service.', render: Component });
     assert.equal(api.remove_shortcode('forms.missing'), false);
     api.add_shortcode({ tag: 'forms.removed', render: Component });
     assert.equal(api.remove_shortcode('forms.removed'), true);
@@ -69,6 +72,7 @@ test('builds a familiar Plugin registrar for menus, widgets, and shortcodes', ()
   assert.equal(registry.widgets('member.right')[0].key, 'forms.widget');
   assert.equal(registry.shortcode('forms.registration')?.tag, 'forms.registration');
   assert.equal(registry.navigation('member')[0].key, 'forms.forms');
+  assert.equal(registry.connections()[0].key, 'forms.external');
 });
 
 test('composes Plugin destinations below Core parents without exposing every destination at the top level', () => {

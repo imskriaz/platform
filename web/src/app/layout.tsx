@@ -31,6 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: site?.site_icon_url
       ? { icon: site.site_icon_url, shortcut: site.site_icon_url }
       : undefined,
+    robots: site?.search_engine_visibility === false ? { index: false, follow: false } : undefined,
   };
 }
 

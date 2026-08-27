@@ -41,6 +41,8 @@ const PluginsWorkspace = dynamic(() => import('./PluginsWorkspace').then((loaded
 const ThemesWorkspace = dynamic(() => import('./ThemesWorkspace').then((loaded) => loaded.ThemesWorkspace), { loading: WorkspaceLoading });
 const LanguagesWorkspace = dynamic(() => import('./LanguagesWorkspace').then((loaded) => loaded.LanguagesWorkspace), { loading: WorkspaceLoading });
 const PermalinkSettingsWorkspace = dynamic(() => import('./PermalinkSettingsWorkspace').then((loaded) => loaded.PermalinkSettingsWorkspace), { loading: WorkspaceLoading });
+const PostTypesWorkspace = dynamic(() => import('./PostTypesWorkspace').then((loaded) => loaded.PostTypesWorkspace), { loading: WorkspaceLoading });
+const PostFieldsWorkspace = dynamic(() => import('./PostFieldsWorkspace').then((loaded) => loaded.PostFieldsWorkspace), { loading: WorkspaceLoading });
 const PlatformNetworksWorkspace = dynamic(() => import('./PlatformWorkspaces').then((loaded) => loaded.PlatformNetworksWorkspace), { loading: WorkspaceLoading });
 const PlatformMemberTypesWorkspace = dynamic(() => import('@/features/profile/MemberTypesWorkspace').then((loaded) => loaded.PlatformMemberTypesWorkspace), { loading: WorkspaceLoading });
 const PlatformNetworkSubscriptionsWorkspace = dynamic(() => import('@/features/memberships/NetworkSubscriptionsWorkspace').then((loaded) => loaded.PlatformNetworkSubscriptionsWorkspace), { loading: WorkspaceLoading });
@@ -51,6 +53,9 @@ const PlatformUsersWorkspace = dynamic(() => import('./UserWorkspaces').then((lo
 const RolesWorkspace = dynamic(() => import('./RolesWorkspace').then((loaded) => loaded.RolesWorkspace), { loading: WorkspaceLoading });
 const ScopedDashboard = dynamic(() => import('./ScopedDashboard').then((loaded) => loaded.ScopedDashboard), { loading: WorkspaceLoading });
 const SiteSettingsWorkspace = dynamic(() => import('./SiteSettingsWorkspace').then((loaded) => loaded.SiteSettingsWorkspace), { loading: WorkspaceLoading });
+const SiteBehaviorSettingsWorkspace = dynamic(() => import('./SiteBehaviorSettingsWorkspace').then((loaded) => loaded.SiteBehaviorSettingsWorkspace), { loading: WorkspaceLoading });
+const SiteInformationalSettingsWorkspace = dynamic(() => import('./SiteBehaviorSettingsWorkspace').then((loaded) => loaded.SiteInformationalSettingsWorkspace), { loading: WorkspaceLoading });
+const SiteConnectionsWorkspace = dynamic(() => import('./SiteConnectionsWorkspace').then((loaded) => loaded.SiteConnectionsWorkspace), { loading: WorkspaceLoading });
 const LanguageSettingsWorkspace = dynamic(() => import('./LanguageSettingsWorkspace').then((loaded) => loaded.LanguageSettingsWorkspace), { loading: WorkspaceLoading });
 const SiteUsersWorkspace = dynamic(() => import('./SiteUsersWorkspace').then((loaded) => loaded.SiteUsersWorkspace), { loading: WorkspaceLoading });
 const TaxonomyWorkspace = dynamic(() => import('./TaxonomyWorkspace').then((loaded) => loaded.TaxonomyWorkspace), { loading: WorkspaceLoading });
@@ -234,7 +239,7 @@ function PluginWorkspaceError({ unavailableTitle, onRetry }: { unavailableTitle:
   );
 }
 
-type SettingsSection = 'general' | 'language' | 'permalinks' | 'notifications';
+type SettingsSection = 'general' | 'writing' | 'reading' | 'discussion' | 'media' | 'privacy' | 'language' | 'permalinks' | 'notifications';
 
 function siteContent(destination: AdminDestination, roleKey?: string, contentId?: string, createContent = false, taxonomy?: 'category' | 'tag', settingsSection: SettingsSection = 'general', formId?: string, formsSection: 'definition' | 'submissions' = 'definition', postType?: string) {
   if (destination === 'comments') return <CommentsWorkspace />;
@@ -266,7 +271,12 @@ function siteContent(destination: AdminDestination, roleKey?: string, contentId?
   if (destination === 'users') {
     return <SiteUsersWorkspace />;
   }
+  if (destination === 'post-types') return <PostTypesWorkspace />;
+  if (destination === 'post-fields') return <PostFieldsWorkspace />;
+  if (destination === 'connections') return <SiteConnectionsWorkspace />;
   if (destination === 'settings') {
+    if (settingsSection === 'writing' || settingsSection === 'reading' || settingsSection === 'discussion') return <SiteBehaviorSettingsWorkspace section={settingsSection} />;
+    if (settingsSection === 'media' || settingsSection === 'privacy') return <SiteInformationalSettingsWorkspace section={settingsSection} />;
     if (settingsSection === 'permalinks') return <PermalinkSettingsWorkspace />;
     if (settingsSection === 'language') return <LanguageSettingsWorkspace />;
     return <SiteSettingsWorkspace />;

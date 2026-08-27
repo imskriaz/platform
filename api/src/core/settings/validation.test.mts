@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeNetworkSettings, normalizePermalinkSettings, normalizePresentation, normalizeSiteSettings, permalinkRevision, presentationRevision } from './validation.ts';
+import { behaviorRevision, normalizeBehavior, normalizeNetworkSettings, normalizePermalinkSettings, normalizePresentation, normalizeSiteSettings, permalinkRevision, presentationRevision } from './validation.ts';
 
 test('normalizes valid revision-safe network settings', () => {
     assert.deepEqual(normalizeNetworkSettings({ network_name: ' Alumni ', phone: ' +8801712345678 ', locale: 'en', timezone: 'UTC', revision: '12' }), {
@@ -56,6 +56,7 @@ test('normalizes retry-safe permalink settings and computes a stable revision', 
 test('normalizes bounded presentation placements and requires a Page for static home', () => {
   const input = normalizePresentation({
     homepage_mode: 'page', homepage_post_id: '12', revision: 'A'.repeat(43),
+    cover_asset_id: '7', posts_post_id: '13', privacy_policy_post_id: '14',
     navigation_items: [{ item_key: 'core.home', location_id: 'primary', position: 0, visible: true }],
     widgets: [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: false }],
   });
@@ -63,4 +64,16 @@ test('normalizes bounded presentation placements and requires a Page for static 
   assert.match(presentationRevision(input), /^[A-Za-z0-9_-]{43}$/u);
   assert.throws(() => normalizePresentation({ ...input, homepage_post_id: null }));
   assert.throws(() => normalizePresentation({ ...input, navigation_items: [...input.navigation_items, input.navigation_items[0]] }));
+  assert.throws(() => normalizePresentation({ ...input, posts_post_id: '12' }));
+});
+
+test('normalizes typed Site behavior and rejects unsupported values', () => {
+  const input = normalizeBehavior({ time_format: ' H:i ', week_starts_on: 1, default_post_category_term_id: '3', default_post_format: 'standard', posts_per_page: 10, search_engine_visibility: true, comments_enabled: true, comment_thread_depth: 5, revision: 'A'.repeat(43) });
+  assert.equal(input.time_format, 'H:i');
+  const { revision: _revision, ...value } = input;
+  void _revision;
+  assert.match(behaviorRevision(value), /^[A-Za-z0-9_-]{43}$/u);
+  assert.throws(() => normalizeBehavior({ ...input, posts_per_page: 101 }));
+  assert.throws(() => normalizeBehavior({ ...input, comment_thread_depth: 9 }));
+  assert.throws(() => normalizeBehavior({ ...input, default_post_format: 'unsupported' as never }));
 });

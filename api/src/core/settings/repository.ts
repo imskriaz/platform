@@ -12,9 +12,11 @@ import type {
   UpdateSitePermalinkSettingsInput,
   SitePresentation,
   UpdateSitePresentation,
+  SiteBehaviorSettings,
+  UpdateSiteBehaviorSettings,
 } from './types.ts';
-import { InvalidSettingsError, normalizePermalinkSettings, permalinkRevision, presentationRevision, samePermalinks } from './validation.ts';
-import { NetworkSettingsRevisionConflictError, SitePresentationRevisionConflictError } from './errors.ts';
+import { behaviorRevision, InvalidSettingsError, normalizePermalinkSettings, permalinkRevision, presentationRevision, samePermalinks } from './validation.ts';
+import { NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from './errors.ts';
 import { DESIGN_SYSTEM_KEYS, designValueKind, normalizeDesignSystem, parseDesignValue, sourceMap, type SiteDesignSystem, type SiteDesignSystemInput } from './design-system.ts';
 
 export type TransactionRunner = <T>(
@@ -143,6 +145,7 @@ export class SettingsRepository implements SettingsStore {
           const primary = await client.query<{ is_primary: boolean }>('SELECT is_primary FROM sites WHERE id = $1::BIGINT AND network_id = $2::BIGINT', [tenant.site_id, tenant.network_id]);
           await writeDesignSystem(client, tenant, input.design_system, primary.rows[0]?.is_primary === true);
         }
+        if (input.behavior) await writeBehavior(client, tenant, input.behavior);
         if (input.presentation) await writePresentation(client, tenant, input.presentation);
         return readSiteSettings(client, tenant);
       },
@@ -220,10 +223,11 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
   if (languagePaths.rows.length > 100) throw new Error('Site language paths exceed the supported limit.');
   const designSystem = await readDesignSystem(client, tenant);
   const presentation = await readPresentation(client, tenant);
-  return { ...row, language_paths: languagePaths.rows, ...designSystem, presentation };
+  const behavior = await readBehavior(client, tenant);
+  return { ...row, language_paths: languagePaths.rows, ...designSystem, presentation, behavior };
 }
 
-type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default' | 'presentation'>;
+type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default' | 'presentation' | 'behavior'>;
 
 async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Promise<{ design_system: SiteDesignSystem; design_system_overrides: SiteDesignSystemInput; design_system_sources: Record<string, 'default' | 'custom'>; design_system_is_network_default: boolean }> {
   const sites = await client.query<{ primary_id: string }>('SELECT id::TEXT AS primary_id FROM sites WHERE network_id = $1::BIGINT AND is_primary = TRUE', [tenant.network_id]);
@@ -280,19 +284,88 @@ async function writeDesignSystem(client: PoolClient, tenant: SettingsTenant, inp
   }
 }
 
+async function readBehavior(client: PoolClient, tenant: SettingsTenant): Promise<SiteBehaviorSettings> {
+  const result = await client.query<Omit<SiteBehaviorSettings, 'revision'>>(`
+    SELECT COALESCE(behavior.time_format, 'g:i a') AS time_format,
+           COALESCE(behavior.week_starts_on, 1)::INTEGER AS week_starts_on,
+           behavior.default_post_category_term_id::TEXT,
+           COALESCE(behavior.default_post_format, 'standard') AS default_post_format,
+           COALESCE(behavior.posts_per_page, 10)::INTEGER AS posts_per_page,
+           COALESCE(behavior.search_engine_visibility, TRUE) AS search_engine_visibility,
+           COALESCE(behavior.comments_enabled, TRUE) AS comments_enabled,
+           COALESCE(behavior.comment_thread_depth, 5)::INTEGER AS comment_thread_depth
+    FROM sites AS site
+    LEFT JOIN site_behavior_settings AS behavior
+      ON behavior.network_id = site.network_id AND behavior.site_id = site.id
+    WHERE site.network_id = $1::BIGINT AND site.id = $2::BIGINT
+  `, [tenant.network_id, tenant.site_id]);
+  const value = result.rows[0];
+  if (!value) throw new Error('Site behavior settings were not found.');
+  return { ...value, revision: behaviorRevision(value) };
+}
+
+async function writeBehavior(client: PoolClient, tenant: SettingsTenant, input: UpdateSiteBehaviorSettings): Promise<void> {
+  const current = await readBehavior(client, tenant);
+  if (current.revision !== input.revision) throw new SiteBehaviorRevisionConflictError();
+  await client.query(`
+    INSERT INTO site_behavior_settings (
+      network_id, site_id, time_format, week_starts_on,
+      default_post_category_term_id, default_post_format, posts_per_page,
+      search_engine_visibility, comments_enabled, comment_thread_depth
+    ) VALUES ($1::BIGINT, $2::BIGINT, $3, $4::SMALLINT, $5::BIGINT, $6, $7::SMALLINT, $8::BOOLEAN, $9::BOOLEAN, $10::SMALLINT)
+    ON CONFLICT (network_id, site_id) DO UPDATE SET
+      time_format = EXCLUDED.time_format,
+      week_starts_on = EXCLUDED.week_starts_on,
+      default_post_category_term_id = EXCLUDED.default_post_category_term_id,
+      default_post_format = EXCLUDED.default_post_format,
+      posts_per_page = EXCLUDED.posts_per_page,
+      search_engine_visibility = EXCLUDED.search_engine_visibility,
+      comments_enabled = EXCLUDED.comments_enabled,
+      comment_thread_depth = EXCLUDED.comment_thread_depth
+  `, [tenant.network_id, tenant.site_id, input.time_format, input.week_starts_on,
+    input.default_post_category_term_id, input.default_post_format, input.posts_per_page,
+    input.search_engine_visibility, input.comments_enabled, input.comment_thread_depth]);
+}
+
 async function readPresentation(client: PoolClient, tenant: SettingsTenant): Promise<SitePresentation> {
-  const result = await client.query<{ homepage_mode: 'latest_posts' | 'page'; homepage_post_id: string | null; post_id: string | null; title: string | null; slug: string | null; body_markdown: string | null }>(`
+  const result = await client.query<{
+    homepage_mode: 'latest_posts' | 'page'; homepage_post_id: string | null;
+    cover_asset_id: string | null; cover_url: string | null; posts_post_id: string | null;
+    privacy_policy_post_id: string | null; posts_per_page: number;
+    homepage_id: string | null; homepage_title: string | null; homepage_slug: string | null; homepage_body_markdown: string | null;
+    posts_id: string | null; posts_title: string | null; posts_slug: string | null; posts_body_markdown: string | null;
+    privacy_id: string | null; privacy_title: string | null; privacy_slug: string | null; privacy_body_markdown: string | null;
+  }>(`
     SELECT COALESCE(presentation.homepage_mode, 'latest_posts') AS homepage_mode,
            presentation.homepage_post_id::TEXT,
-           post.id::TEXT AS post_id, post.title, post.slug, post.body_markdown
+           presentation.cover_asset_id::TEXT,
+           CASE WHEN cover.id IS NULL THEN NULL ELSE '/api/v1/assets/' || cover.id::TEXT || '/content' END AS cover_url,
+           presentation.posts_post_id::TEXT,
+           presentation.privacy_policy_post_id::TEXT,
+           COALESCE(behavior.posts_per_page, 10)::INTEGER AS posts_per_page,
+           homepage.id::TEXT AS homepage_id, homepage.title AS homepage_title,
+           homepage.slug AS homepage_slug, homepage.body_markdown AS homepage_body_markdown,
+           posts_page.id::TEXT AS posts_id, posts_page.title AS posts_title,
+           posts_page.slug AS posts_slug, posts_page.body_markdown AS posts_body_markdown,
+           privacy.id::TEXT AS privacy_id, privacy.title AS privacy_title,
+           privacy.slug AS privacy_slug, privacy.body_markdown AS privacy_body_markdown
     FROM sites AS site
     LEFT JOIN site_presentation AS presentation
       ON presentation.network_id = site.network_id AND presentation.site_id = site.id
-    LEFT JOIN post
-      ON post.id = presentation.homepage_post_id
-     AND post.network_id = presentation.network_id
-     AND post.site_id = presentation.site_id
-     AND post.post_type = 'page' AND post.status = 'published'
+    LEFT JOIN site_behavior_settings AS behavior
+      ON behavior.network_id = site.network_id AND behavior.site_id = site.id
+    LEFT JOIN assets AS cover
+      ON cover.id = presentation.cover_asset_id AND cover.network_id = presentation.network_id
+     AND cover.site_id = presentation.site_id AND cover.status = 'active' AND cover.mime_type LIKE 'image/%'
+    LEFT JOIN post AS homepage
+      ON homepage.id = presentation.homepage_post_id AND homepage.network_id = presentation.network_id
+     AND homepage.site_id = presentation.site_id AND homepage.post_type = 'page' AND homepage.status = 'published'
+    LEFT JOIN post AS posts_page
+      ON posts_page.id = presentation.posts_post_id AND posts_page.network_id = presentation.network_id
+     AND posts_page.site_id = presentation.site_id AND posts_page.post_type = 'page' AND posts_page.status = 'published'
+    LEFT JOIN post AS privacy
+      ON privacy.id = presentation.privacy_policy_post_id AND privacy.network_id = presentation.network_id
+     AND privacy.site_id = presentation.site_id AND privacy.post_type = 'page' AND privacy.status = 'published'
     WHERE site.network_id = $1::BIGINT AND site.id = $2::BIGINT
   `, [tenant.network_id, tenant.site_id]);
   const row = result.rows[0];
@@ -318,11 +391,22 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
   const value = {
     homepage_mode: row.homepage_mode,
     homepage_post_id: row.homepage_post_id,
-    homepage_post: row.post_id ? { id: row.post_id, title: row.title ?? '', slug: row.slug ?? '', body_markdown: row.body_markdown ?? '' } : null,
+    homepage_post: sitePage(row.homepage_id, row.homepage_title, row.homepage_slug, row.homepage_body_markdown),
+    cover_asset_id: row.cover_asset_id,
+    cover_url: row.cover_url,
+    posts_post_id: row.posts_post_id,
+    posts_post: sitePage(row.posts_id, row.posts_title, row.posts_slug, row.posts_body_markdown),
+    privacy_policy_post_id: row.privacy_policy_post_id,
+    privacy_policy_post: sitePage(row.privacy_id, row.privacy_title, row.privacy_slug, row.privacy_body_markdown),
+    posts_per_page: row.posts_per_page,
     navigation_items: navigation.rows,
     widgets: widgetRows,
   };
   return { ...value, revision: presentationRevision(value) };
+}
+
+function sitePage(id: string | null, title: string | null, slug: string | null, bodyMarkdown: string | null) {
+  return id ? { id, title: title ?? '', slug: slug ?? '', body_markdown: bodyMarkdown ?? '' } : null;
 }
 
 async function writePresentation(client: PoolClient, tenant: SettingsTenant, input: UpdateSitePresentation): Promise<void> {
@@ -338,12 +422,29 @@ async function writePresentation(client: PoolClient, tenant: SettingsTenant, inp
     `, [input.homepage_post_id, tenant.network_id, tenant.site_id]);
     if (page.rowCount !== 1) throw new InvalidSettingsError('Choose a published Page for the homepage.');
   }
+  for (const [pageID, label] of [[input.posts_post_id, 'Posts Page'], [input.privacy_policy_post_id, 'Privacy Policy Page']] as const) {
+    if (!pageID) continue;
+    const page = await client.query(`SELECT id FROM post WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND post_type = 'page' AND status = 'published'`, [pageID, tenant.network_id, tenant.site_id]);
+    if (page.rowCount !== 1) throw new InvalidSettingsError(`Choose a published Page for the ${label}.`);
+  }
+  if (input.cover_asset_id) {
+    const cover = await client.query(`SELECT id FROM assets WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND status = 'active' AND mime_type LIKE 'image/%'`, [input.cover_asset_id, tenant.network_id, tenant.site_id]);
+    if (cover.rowCount !== 1) throw new InvalidSettingsError('Choose an active image from this Site for the cover.');
+  }
   await client.query(`
-    INSERT INTO site_presentation (network_id, site_id, homepage_mode, homepage_post_id)
-    VALUES ($1::BIGINT, $2::BIGINT, $3, $4::BIGINT)
+    INSERT INTO site_presentation (
+      network_id, site_id, homepage_mode, homepage_post_id,
+      cover_asset_id, posts_post_id, privacy_policy_post_id
+    )
+    VALUES ($1::BIGINT, $2::BIGINT, $3, $4::BIGINT, $5::BIGINT, $6::BIGINT, $7::BIGINT)
     ON CONFLICT (network_id, site_id) DO UPDATE
-    SET homepage_mode = EXCLUDED.homepage_mode, homepage_post_id = EXCLUDED.homepage_post_id
-  `, [tenant.network_id, tenant.site_id, input.homepage_mode, input.homepage_post_id]);
+    SET homepage_mode = EXCLUDED.homepage_mode,
+        homepage_post_id = EXCLUDED.homepage_post_id,
+        cover_asset_id = EXCLUDED.cover_asset_id,
+        posts_post_id = EXCLUDED.posts_post_id,
+        privacy_policy_post_id = EXCLUDED.privacy_policy_post_id
+  `, [tenant.network_id, tenant.site_id, input.homepage_mode, input.homepage_post_id,
+    input.cover_asset_id, input.posts_post_id, input.privacy_policy_post_id]);
   await client.query('DELETE FROM site_navigation_placement WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT', [tenant.network_id, tenant.site_id]);
   if (input.navigation_items.length > 0) {
     await client.query(`

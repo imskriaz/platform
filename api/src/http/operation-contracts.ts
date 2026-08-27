@@ -221,6 +221,13 @@ export const deleteAdminCommentMetaOperation = Object.freeze({ operationId: 'del
 export const createAdminPostOperation = Object.freeze({ operationId: 'createAdminPost', method: 'POST', path: '/admin/posts' } satisfies OperationContract);
 export const getAdminPostEditorOptionsOperation = Object.freeze({ operationId: 'getAdminPostEditorOptions', method: 'GET', path: '/admin/posts/editor-options' } satisfies OperationContract);
 export const listAdminPostTypesOperation = Object.freeze({ operationId: 'listAdminPostTypes', method: 'GET', path: '/admin/post-types' } satisfies OperationContract);
+export const listSitePostTypesOperation = Object.freeze({ operationId: 'listSitePostTypes', method: 'GET', path: '/admin/site/post-types' } satisfies OperationContract);
+export const putSitePostTypeOperation = Object.freeze({ operationId: 'putSitePostType', method: 'PUT', path: '/admin/site/post-types/{postType}' } satisfies OperationContract);
+export const resetSitePostTypeOperation = Object.freeze({ operationId: 'resetSitePostType', method: 'DELETE', path: '/admin/site/post-types/{postType}' } satisfies OperationContract);
+export const getSitePostFieldsOperation = Object.freeze({ operationId: 'getSitePostFields', method: 'GET', path: '/admin/site/post-types/{postType}/fields' } satisfies OperationContract);
+export const updateSitePostFieldsOperation = Object.freeze({ operationId: 'updateSitePostFields', method: 'PUT', path: '/admin/site/post-types/{postType}/fields' } satisfies OperationContract);
+export const getAdminPostFieldsOperation = Object.freeze({ operationId: 'getAdminPostFields', method: 'GET', path: '/admin/posts/{postId}/fields' } satisfies OperationContract);
+export const updateAdminPostFieldsOperation = Object.freeze({ operationId: 'updateAdminPostFields', method: 'PUT', path: '/admin/posts/{postId}/fields' } satisfies OperationContract);
 export const listAdminTermsOperation = Object.freeze({ operationId: 'listAdminTerms', method: 'GET', path: '/admin/terms' } satisfies OperationContract);
 export const getAdminPostOperation = Object.freeze({ operationId: 'getAdminPost', method: 'GET', path: '/admin/posts/{postId}' } satisfies OperationContract);
 export const updateAdminPostOperation = Object.freeze({ operationId: 'updateAdminPost', method: 'PUT', path: '/admin/posts/{postId}' } satisfies OperationContract);
@@ -390,6 +397,13 @@ export const implementedOperationContracts = Object.freeze([
   createAdminPostOperation,
   getAdminPostEditorOptionsOperation,
   listAdminPostTypesOperation,
+  listSitePostTypesOperation,
+  putSitePostTypeOperation,
+  resetSitePostTypeOperation,
+  getSitePostFieldsOperation,
+  updateSitePostFieldsOperation,
+  getAdminPostFieldsOperation,
+  updateAdminPostFieldsOperation,
   listAdminTermsOperation,
   getAdminPostOperation,
   updateAdminPostOperation,

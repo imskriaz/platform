@@ -29,7 +29,7 @@ import {
 } from "@/lib/siteApplicationURL";
 import { usePublicLocalization } from "./PublicLocalization";
 import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
-import { configuredNavigation, configuredWidgetRegistry } from '@/lib/sitePresentation';
+import { configuredNavigation, configuredWidgetRegistry, postsPageNavigation } from '@/lib/sitePresentation';
 
 export function useSitePresentation() {
   const info = useApiInfo();
@@ -76,8 +76,9 @@ export function useSitePresentation() {
           },
         ]
       : []);
+  const postsNavigation = postsPageNavigation(presentation.data);
   const compiledNavigation: readonly ThemeNavigationItem[] = composeSiteNavigation(
-    coreSiteNavigation,
+    postsNavigation ? [...coreSiteNavigation, postsNavigation] : coreSiteNavigation,
     siteExtensionRegistry.navigation(surface),
     surface,
   );
@@ -130,7 +131,7 @@ export function SitePageChrome({
   const logout = useLogout();
   const pathname = usePathname() ?? "/";
   const siteHref = useSiteHref();
-  const { info, session, site, sites, surface, navigation, theme, widgetRegistry } =
+  const { info, presentation, session, site, sites, surface, navigation, theme, widgetRegistry, __ } =
     useSitePresentation();
   const user = session.data?.authenticated ? session.data.user : undefined;
   const context = site
@@ -221,6 +222,7 @@ export function SitePageChrome({
           <theme.Footer
             site={site}
             surface={surface}
+            privacyLink={presentation.data?.privacy_policy_post ? <Link href={`/${presentation.data.privacy_policy_post.slug}`}>{__('Privacy Policy')}</Link> : undefined}
             widgets={
               context && theme.widgetAreas.some(({ id }) => id === "public.footer") ? (
                 <div data-widget-area="public.footer">
