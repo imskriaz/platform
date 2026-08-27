@@ -2961,3 +2961,21 @@ msgstr "সাইট ওভাররাইড"
 
 msgid "Code default"
 msgstr "কোড ডিফল্ট"
+
+msgid "Appearance"
+msgstr "প্রদর্শন"
+
+msgid "Color mode"
+msgstr "রঙের মোড"
+
+msgid "System"
+msgstr "সিস্টেম"
+
+msgid "Light"
+msgstr "হালকা"
+
+msgid "Dark"
+msgstr "গাঢ়"
+
+msgid "Choose how this Site looks in this browser. System follows your device preference."
+msgstr "এই ব্রাউজারে সাইটটি কেমন দেখাবে তা বেছে নিন। সিস্টেম আপনার ডিভাইসের পছন্দ অনুসরণ করে।"

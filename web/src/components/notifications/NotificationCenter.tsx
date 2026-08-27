@@ -68,7 +68,7 @@ export function NotificationCenter({
             'relative grid place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset',
             admin
               ? 'h-11 w-11 text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:ring-[var(--teal-500)] sm:h-8 sm:w-9'
-              : 'h-11 w-11 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-teal-600 sm:h-9 sm:w-9',
+              : 'h-11 w-11 rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:ring-[var(--teal-600)] sm:h-9 sm:w-9',
           )}
         >
           <Bell aria-hidden="true" size={17} />
@@ -92,12 +92,12 @@ export function NotificationCenter({
         className="w-[calc(100vw-1rem)] max-w-[23rem] overflow-hidden p-0"
         collisionPadding={8}
       >
-        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5">
-          <h2 className="text-sm font-semibold text-slate-950">{translate('Notifications')}</h2>
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-2.5">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">{translate('Notifications')}</h2>
           {notifications.data?.unread_through_id && (
             <button
               type="button"
-              className="min-h-9 text-xs font-semibold text-teal-700 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              className="min-h-9 text-xs font-semibold text-[var(--teal-700)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
               disabled={markAllRead.isPending}
               onClick={() => markAllRead.mutate({
                 through_id: notifications.data!.unread_through_id!,
@@ -120,10 +120,10 @@ export function NotificationCenter({
             onRetry={() => notifications.refetch()}
           />
         </div>
-        <div className="border-t border-slate-200 bg-slate-50 px-3 py-2">
+        <div className="border-t border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
           <Link
             href="/notifications"
-            className="flex min-h-9 items-center justify-center rounded-md text-xs font-semibold text-teal-700 hover:bg-white hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            className="flex min-h-9 items-center justify-center rounded-md text-xs font-semibold text-[var(--teal-700)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
             onClick={() => setOpen(false)}
           >
             {translate('View all notifications')}

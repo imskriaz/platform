@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { DM_Sans, DM_Mono } from 'next/font/google';
 import './globals.css';
+import './appearance.css';
 import { Providers } from './providers';
 import type { ApiInfo } from '@platform/api-client';
 import { parseAdminEnvironment } from '@/lib/adminAccess';

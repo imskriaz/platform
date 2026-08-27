@@ -23,6 +23,16 @@ const INPUT_PADDING = { compact: '0.625rem', comfortable: '0.75rem', spacious: '
 export function siteDesignSystemStyle(value: SiteDesignSystem | undefined): SiteStyle | undefined {
   if (!value) return undefined;
   return {
+    '--appearance-primary': value.primary_color,
+    '--appearance-secondary': value.secondary_color,
+    '--appearance-accent': value.accent_color,
+    '--appearance-background': value.background_color,
+    '--appearance-surface': value.surface_color,
+    '--appearance-text': value.text_color,
+    '--appearance-muted-text': value.muted_text_color,
+    '--appearance-border': value.border_color,
+    '--appearance-link': value.link_color,
+    '--appearance-focus': value.focus_color,
     '--site-primary': value.primary_color,
     '--site-secondary': value.secondary_color,
     '--site-accent': value.accent_color,
@@ -90,7 +100,7 @@ export function siteDesignSystemStyle(value: SiteDesignSystem | undefined): Site
     fontFamily: FONT_STACKS[value.body_font],
     fontSize: `${value.base_font_size}px`,
     lineHeight: value.body_line_height,
-    color: value.text_color,
-    backgroundColor: value.background_color,
+    color: 'var(--site-text)',
+    backgroundColor: 'var(--site-background)',
   };
 }

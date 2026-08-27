@@ -44,11 +44,11 @@ export function NotificationItems({
 
   if (isLoading) {
     return (
-      <div className="divide-y divide-slate-100" aria-label={translate('Loading notifications')} aria-busy="true">
+      <div className="divide-y divide-[var(--border)]" aria-label={translate('Loading notifications')} aria-busy="true">
         {[0, 1, 2].map((item) => (
           <div key={item} className="space-y-2 px-4 py-3.5">
-            <div className="h-3 w-2/3 animate-pulse rounded bg-slate-200" />
-            <div className="h-3 w-full animate-pulse rounded bg-slate-100" />
+            <div className="h-3 w-2/3 animate-pulse rounded bg-[var(--border)]" />
+            <div className="h-3 w-full animate-pulse rounded bg-[var(--surface-2)]" />
           </div>
         ))}
       </div>
@@ -58,10 +58,10 @@ export function NotificationItems({
   if (error && items.length === 0) {
     return (
       <div className="px-5 py-8 text-center">
-        <p className="text-sm font-semibold text-slate-900">{translate('Notifications could not load.')}</p>
+        <p className="text-sm font-semibold text-[var(--text-primary)]">{translate('Notifications could not load.')}</p>
         <button
           type="button"
-          className="mt-2 min-h-9 text-sm font-semibold text-teal-700 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+          className="mt-2 min-h-9 text-sm font-semibold text-[var(--teal-700)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
           onClick={onRetry}
         >
           {translate('Try again')}
@@ -73,9 +73,9 @@ export function NotificationItems({
   if (items.length === 0) {
     return (
       <div className="px-5 py-10 text-center">
-        <Check aria-hidden="true" className="mx-auto text-teal-700" size={22} />
-        <p className="mt-2 text-sm font-semibold text-slate-900">{translate(emptyTitle)}</p>
-        <p className="mt-1 text-xs text-slate-500">{translate(emptyDescription)}</p>
+        <Check aria-hidden="true" className="mx-auto text-[var(--teal-700)]" size={22} />
+        <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">{translate(emptyTitle)}</p>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">{translate(emptyDescription)}</p>
       </div>
     );
   }
@@ -92,41 +92,41 @@ export function NotificationItems({
           {translate('That change could not be saved. Try again.')}
         </p>
       )}
-      <ol className="divide-y divide-slate-100">
+      <ol className="divide-y divide-[var(--border)]">
         {items.map((notification) => {
           const unread = notification.status === 'unread';
           const pending = pendingId === notification.id;
           return (
             <li
               key={notification.id}
-              className={cn('relative', unread && 'bg-teal-50/65')}
+              className={cn('relative', unread && 'bg-[var(--accent-subtle)]')}
             >
               <button
                 type="button"
                 className={cn(
-                  'flex w-full min-w-0 gap-3 px-4 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 disabled:opacity-60',
+                  'flex w-full min-w-0 gap-3 px-4 text-left transition-colors hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-600)] disabled:opacity-60',
                   compact ? 'py-3' : 'py-4 pr-36 sm:pr-40',
                 )}
                 disabled={pending}
                 onClick={() => onActivate(notification)}
               >
                 <span className="mt-1 flex w-2 shrink-0 justify-center">
-                  {unread && <Circle aria-hidden="true" className="fill-teal-600 text-teal-600" size={7} />}
+                  {unread && <Circle aria-hidden="true" className="fill-[var(--teal-600)] text-[var(--teal-600)]" size={7} />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className={cn('block text-sm text-slate-950', unread ? 'font-semibold' : 'font-medium')}>
+                  <span className={cn('block text-sm text-[var(--text-primary)]', unread ? 'font-semibold' : 'font-medium')}>
                     {notification.title}
                   </span>
                   {notification.body && (
                     <span className={cn(
-                      'mt-0.5 block text-xs leading-5 text-slate-600',
+                      'mt-0.5 block text-xs leading-5 text-[var(--text-secondary)]',
                       compact ? 'line-clamp-1' : 'line-clamp-2 sm:line-clamp-none',
                     )}>
                       {notification.body}
                     </span>
                   )}
                   <time
-                    className="mt-1 block text-[11px] text-slate-500"
+                    className="mt-1 block text-[11px] text-[var(--text-muted)]"
                     dateTime={notification.created_at}
                   >
                     {formatNotificationTime(notification.created_at, now)}
@@ -194,7 +194,7 @@ function StateButton({
       aria-label={label}
       title={label}
       disabled={disabled}
-      className="grid h-11 w-11 place-items-center rounded-md text-slate-500 hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50 sm:h-9 sm:w-9"
+      className="grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] disabled:opacity-50 sm:h-9 sm:w-9"
       onClick={onClick}
     >
       {children}

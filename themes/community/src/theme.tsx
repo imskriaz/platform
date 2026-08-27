@@ -522,7 +522,7 @@ function PublicHome({
               </Link>
             </div>
           </div>
-          <div className="site-card bg-[var(--site-primary)] p-[var(--site-card-padding)] text-[var(--site-surface)]">
+          <div className="site-card !bg-[var(--site-primary)] !text-[var(--site-surface)] p-[var(--site-card-padding)]">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--site-secondary)]">
               {publicContent.featureEyebrow}
             </p>

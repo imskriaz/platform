@@ -47,9 +47,10 @@ import { siteApplicationURL } from '@/lib/siteApplicationURL';
 import { useSiteTheme } from '@/themes/useSiteTheme';
 import { coreSiteNavigation } from '@/core/site-navigation';
 import { siteExtensionRegistry, siteWidgets } from '@/extensions/registry';
+import { useAppearanceMode, type AppearanceMode } from '@/components/AppearanceMode';
 
 type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system' | 'presentation'> & { design_system: SiteDesignSystemInput; presentation: UpdateSitePresentation };
-type CustomiserSection = 'identity' | 'theme' | 'style' | 'navigation' | 'widgets' | 'pages';
+type CustomiserSection = 'identity' | 'theme' | 'style' | 'appearance' | 'navigation' | 'widgets' | 'pages';
 
 /** A focused, live surface for the Site's canonical presentation settings. */
 export function CustomiserWorkspace() {
@@ -58,6 +59,7 @@ export function CustomiserWorkspace() {
   const settings = useSiteSettings();
   const updateSettings = useUpdateSiteSettings();
   const activeTheme = useSiteTheme();
+  const appearance = useAppearanceMode();
   const themes = useAdminThemes({ scope_type: 'site', limit: 50, offset: 0 });
   const updateTheme = useUpdateAdminThemeState({ onSuccess: async () => { await themes.refetch(); setSavedPreviewKey((key) => key + 1); } });
   const pages = useAdminPosts({ post_type: 'page', status: 'published', limit: 200, offset: 0 });
@@ -229,6 +231,7 @@ export function CustomiserWorkspace() {
             <div className="border-t border-[var(--border-strong)]">
               <CustomiserRow label={__('Site identity')} onClick={() => setLocation({ section: 'identity', subsection: null })} />
               <CustomiserRow label={__('Theme')} state={activeTheme.key} onClick={() => setLocation({ section: 'theme', subsection: null })} />
+              <CustomiserRow label={__('Appearance')} state={appearance.mode === 'system' ? __('System') : appearance.mode === 'dark' ? __('Dark') : __('Light')} onClick={() => setLocation({ section: 'appearance', subsection: null })} />
               <CustomiserRow label={__('Site style')} state={settings.data.design_system_is_network_default ? __('Default style') : __('{count} custom', { count: customStyleCount })} onClick={() => setLocation({ section: 'style', subsection: null })} />
               {activeTheme.menuLocations.length > 0 && <CustomiserRow label={__('Navigation')} state={__('{count} locations', { count: activeTheme.menuLocations.length })} onClick={() => setLocation({ section: 'navigation', subsection: null })} />}
               {activeTheme.widgetAreas.length > 0 && <CustomiserRow label={__('Widgets')} state={__('{count} active', { count: visibleWidgetCount })} onClick={() => setLocation({ section: 'widgets', subsection: null })} />}
@@ -291,6 +294,22 @@ export function CustomiserWorkspace() {
                     networkDefault={settings.data.design_system_is_network_default}
                     onChange={(key, value) => { setDraft({ ...draft, design_system: { ...draft.design_system, [key]: value } }); updateSettings.reset(); }}
                   />
+                )}
+                {location.section === 'appearance' && location.subsection === 'mode' && (
+                  <section aria-labelledby="customiser-appearance-mode" className="space-y-3">
+                    <div>
+                      <h2 id="customiser-appearance-mode" className="text-sm font-medium text-[var(--text-primary)]">{__('Color mode')}</h2>
+                      <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{__('Choose how this Site looks in this browser. System follows your device preference.')}</p>
+                    </div>
+                    <div className="space-y-1" role="radiogroup" aria-labelledby="customiser-appearance-mode">
+                      {(['system', 'light', 'dark'] as AppearanceMode[]).map((option) => (
+                        <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[var(--site-control-radius,0.5rem)] border border-[var(--border)] px-3 text-sm text-[var(--text-primary)] hover:bg-[var(--surface-2)]">
+                          <input type="radio" name="customiser-appearance-mode" checked={appearance.mode === option} onChange={() => appearance.setMode(option)} />
+                          {option === 'system' ? __('System') : option === 'dark' ? __('Dark') : __('Light')}
+                        </label>
+                      ))}
+                    </div>
+                  </section>
                 )}
                 {location.section === 'theme' && (
                   <ThemeControls
@@ -543,6 +562,7 @@ const CUSTOMISER_SECTION_LABELS: Record<CustomiserSection, string> = {
   identity: 'Site identity',
   theme: 'Theme',
   style: 'Site style',
+  appearance: 'Appearance',
   navigation: 'Navigation',
   widgets: 'Widgets',
   pages: 'Site pages',
@@ -551,6 +571,7 @@ const CUSTOMISER_SECTION_LABELS: Record<CustomiserSection, string> = {
 function customiserSubsections(section: CustomiserSection, theme: ReturnType<typeof useSiteTheme>): readonly { key: string; label: string }[] {
   if (section === 'identity') return IDENTITY_SECTIONS;
   if (section === 'style') return STYLE_SECTIONS;
+  if (section === 'appearance') return [{ key: 'mode', label: 'Color mode' }];
   if (section === 'theme') return [{ key: 'active', label: 'Active Theme' }];
   if (section === 'navigation') return theme.menuLocations.map((location) => ({ key: location.id, label: location.label }));
   if (section === 'widgets') return theme.widgetAreas.map((area) => ({ key: area.id, label: area.label }));
