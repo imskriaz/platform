@@ -229,18 +229,18 @@ export class PostgreSQLCommentRepository implements CommentRepositoryContract {
   ): Promise<AdminCommentPage> {
     return this.#runTransaction(actor.transactionContext, async (client) => {
       const search = `%${escapeLike(input.search ?? '')}%`;
-      const values = [tenant.network_id, tenant.site_id, input.postId ?? '', input.status ?? '', input.search ?? '', search, actor.userId, supportedPostTypes];
+      const values = [tenant.network_id, tenant.site_id, input.postId ?? '', input.status ?? '', input.search ?? '', search, supportedPostTypes, actor.userId];
       const where = `comment.network_id = $1::BIGINT AND comment.site_id = $2::BIGINT
         AND ($3 = '' OR comment.post_id = $3::BIGINT)
         AND (($4 = '' AND comment.status IN ('pending', 'approved')) OR comment.status = $4)
-        AND post.post_type = ANY($8::VARCHAR[])
+        AND post.post_type = ANY($7::VARCHAR[])
         AND ($5 = '' OR comment.body_markdown ILIKE $6 ESCAPE E'\\\\' OR account.display_name ILIKE $6 ESCAPE E'\\\\')`;
       const count = await client.query<{ total: string }>(`
         SELECT COUNT(*)::TEXT AS total FROM comment
         JOIN users AS account ON account.id = comment.author_user_id
-        JOIN post ON post.id = comment.post_id WHERE ${where}`, values);
+        JOIN post ON post.id = comment.post_id WHERE ${where}`, values.slice(0, 7));
       const result = await client.query<CommentRow>(`
-        SELECT ${COMMENT_COLUMNS('$7')}
+        SELECT ${COMMENT_COLUMNS('$8')}
         FROM comment JOIN users AS account ON account.id = comment.author_user_id
         JOIN post ON post.id = comment.post_id
         WHERE ${where}

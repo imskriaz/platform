@@ -970,12 +970,12 @@ function adminPostQuery(request: Request) {
   };
 }
 
-function adminCommentQuery(request: Request) {
+export function adminCommentQuery(request: Request) {
   const query = readKnownQuery(request, ['post_id', 'status', 'search', 'limit', 'offset']);
   return adminCommentListInput({
-    post_id: query.get('post_id'),
-    status: query.get('status'),
-    search: query.get('search'),
+    post_id: query.get('post_id') ?? undefined,
+    status: query.get('status') ?? undefined,
+    search: query.get('search') ?? undefined,
     limit: integerQuery(query, 'limit', 20, 1, 100),
     offset: integerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
   });
