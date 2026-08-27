@@ -115,6 +115,7 @@ ehthumbs.db
 .cache/
 tmp/
 temp/
+.superdesign/tmp/
 *.pid
 *.seed
 *.pid.lock

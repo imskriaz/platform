@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/login": {
+      "targetKind": "existing-ui",
+      "projectId": "120668e2-f299-4299-8da6-3f75373f5a1f",
+      "baselineDraftId": "8e30499e-40e8-4fc9-b28b-2e9c2b66624c",
+      "activeDraftId": "8e30499e-40e8-4fc9-b28b-2e9c2b66624c",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": ["brand-tecnaa-primary-site-logo.png"],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "brand-tecnaa-primary-site-logo.png",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/120668e2-f299-4299-8da6-3f75373f5a1f/brand-assets/brand-tecnaa-primary-site-logo.png/codex-tecnaa-logo.png"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "web/src/app/login/page.tsx",
+        "web/src/components/auth/LoginExperience.tsx",
+        "web/src/components/auth/OtpCodeInput.tsx",
+        "themes/community/src/theme.tsx:799:844",
+        "core/ui/src/primitives.tsx",
+        "core/ui/src/dialog.tsx",
+        "web/src/app/globals.css"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "dee8574dfb7977862f166d29ddd311d82c62b5b1bd1c4e853978f5eef6ef028b",
+        "web/src/app/login/page.tsx": "897cf13f9b761ed53f6db10d7c9ec948612814c4d769bdd234e3d7ef3de524fa",
+        "web/src/components/auth/LoginExperience.tsx": "48b5c69e30523d7f1bd12ed9d03d36392f22d4caf93bfe6f9bdf83be801eb172",
+        "web/src/components/auth/OtpCodeInput.tsx": "22a10061e0a26746e9be2d5b9be48945ed8e45cba5419f979d719228b1ef0825",
+        "themes/community/src/theme.tsx": "862aeeb175e2915917b7bafcb9afb2e10c38da2f408f0e3a55695e684633e11d",
+        "core/ui/src/primitives.tsx": "7798a6b88f96772026c151143d39250094a0a179b30a53663020081c3f60c980",
+        "core/ui/src/dialog.tsx": "8f5938d6ad44ac7a90a139b8749894d059e9ecb1120fa19d3a0493be51e2322e",
+        "web/src/app/globals.css": "d9b8e2765bc94d411790cc06cca4d10d178ce0d75876ebd3a5df1a374ae18fa1"
+      },
+      "components": [
+        {
+          "name": "CommunityAuthFrame",
+          "id": "f45f4c06-88c9-493e-8aa4-4742c64ef20d",
+          "sourcePath": "themes/community/src/theme.tsx",
+          "logoAssetKey": "brand-tecnaa-primary-site-logo.png"
+        }
+      ],
+      "drafts": {
+        "8e30499e-40e8-4fc9-b28b-2e9c2b66624c": {
+          "title": "TECNAA Member Sign-in Refinement",
+          "visualDirection": "data-driven two-panel member sign-in with practical instructions",
+          "currentVersion": 4,
+          "baselineVersion": 1
+        }
+      },
+      "updatedAt": "2026-08-27T08:57:14.0054778Z"
+    },
+    "/admin/customiser": {
+      "targetKind": "existing-ui",
+      "projectId": "120668e2-f299-4299-8da6-3f75373f5a1f",
+      "baselineDraftId": "0fd74e3e-e887-4dc1-ac3b-62105e5edf91",
+      "activeDraftId": "0fd74e3e-e887-4dc1-ac3b-62105e5edf91",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": ["brand-tecnaa-primary-site-logo.png"],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "brand-tecnaa-primary-site-logo.png",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/120668e2-f299-4299-8da6-3f75373f5a1f/brand-assets/brand-tecnaa-primary-site-logo.png/codex-tecnaa-logo.png"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "web/src/components/admin-v2/CustomiserWorkspace.tsx",
+        "core/ui/src/accordion.tsx",
+        "web/src/components/admin-v2/AssetPickerDialog.tsx",
+        "web/src/components/admin-v2/settingsFieldDefinitions.ts",
+        "core/ui/src/form-adapters.tsx",
+        "web/src/app/globals.css"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "dee8574dfb7977862f166d29ddd311d82c62b5b1bd1c4e853978f5eef6ef028b",
+        "web/src/components/admin-v2/CustomiserWorkspace.tsx": "d31b1ef2519dcc690af4ec14633c00ba3e3e0e97e5772090be385ae9ebcaf748",
+        "core/ui/src/accordion.tsx": "1e74b8cb7a327914c4314addf8ae28f60e3881597701a2cab3d8895c38c05b2f",
+        "web/src/components/admin-v2/AssetPickerDialog.tsx": "ade8e7592d24539c0b4b5eb183e03a9cc50083f28b9e6683b8fcc44ec4dd0d2f",
+        "web/src/components/admin-v2/settingsFieldDefinitions.ts": "62a28bb519d18471b75fd3976ac7c82f92b8282d5d25501a6d5b040f29b831ff",
+        "core/ui/src/form-adapters.tsx": "f4fb71bb3a4ce0e5554fbd20442031246dddc4c8316d133cd2bcbe0e6c987651",
+        "web/src/app/globals.css": "d9b8e2765bc94d411790cc06cca4d10d178ce0d75876ebd3a5df1a374ae18fa1"
+      },
+      "components": [
+        {
+          "name": "CommunityAuthFrame",
+          "id": "f45f4c06-88c9-493e-8aa4-4742c64ef20d",
+          "sourcePath": "themes/community/src/theme.tsx",
+          "logoAssetKey": "brand-tecnaa-primary-site-logo.png"
+        }
+      ],
+      "drafts": {
+        "0fd74e3e-e887-4dc1-ac3b-62105e5edf91": {
+          "title": "Focused Design System Workspace",
+          "visualDirection": "generic compact category-and-inspector workspace for a comprehensive Site style editor with plain-language controls",
+          "currentVersion": 6,
+          "baselineVersion": 1
+        }
+      },
+      "updatedAt": "2026-08-27T09:43:00.0000000Z"
+    }
+  }
+}
