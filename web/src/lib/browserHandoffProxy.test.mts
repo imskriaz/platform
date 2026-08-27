@@ -52,6 +52,8 @@ test('resolves Site and session state through the bounded monolith HTTP boundary
   const source = await readFile(proxyURL, 'utf8');
 
   assert.doesNotMatch(source, /from '@platform\/api'|routeApiRequest/u);
+  assert.doesNotMatch(source, /process\.env\.API_INTERNAL_URL|process\.env\.API_UPSTREAM/u);
+  assert.match(source, /const monolithInternalUrl = `http:\/\/127\.0\.0\.1:\$\{process\.env\.PORT \|\| process\.env\.WEB_PORT \|\| '3000'\}`/u);
   assert.match(source, /requestInternalJSON\(endpoint, headers, isValue, undefined, 5_000\)/u);
   assert.match(source, /size > 16 \* 1024/u);
   assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/u);

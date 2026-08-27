@@ -23,9 +23,11 @@ import {
 } from '@/lib/siteApplicationURL';
 import { safeLocalPath } from '@/lib/safeLocalPath';
 
-const apiInternalUrl = process.env.API_INTERNAL_URL
-  || `http://${process.env.WEB_HOST || '127.0.0.1'}:${process.env.WEB_PORT || process.env.PORT || '3000'}`;
-const webInternalUrl = `http://127.0.0.1:${process.env.PORT || process.env.WEB_PORT || '3000'}`;
+// The API is served by this same Node process. Keep internal calls on the
+// listener that owns the web runtime so stale split-server settings cannot
+// turn every Site request into a 503.
+const monolithInternalUrl = `http://127.0.0.1:${process.env.PORT || process.env.WEB_PORT || '3000'}`;
+const webInternalUrl = monolithInternalUrl;
 
 export async function proxy(request: NextRequest) {
   const originalPath = request.nextUrl.pathname;
@@ -246,7 +248,7 @@ function requestInternalJSON<T>(
 ): Promise<{ status: number; value?: T; setCookies: string[] }> {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? undefined : JSON.stringify(body);
-    const upstream = httpRequest(`${apiInternalUrl}${endpoint}`, {
+    const upstream = httpRequest(`${monolithInternalUrl}${endpoint}`, {
       method: payload === undefined ? 'GET' : 'POST',
       headers: payload === undefined
         ? headers

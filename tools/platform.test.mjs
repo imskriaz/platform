@@ -432,11 +432,17 @@ test('Node readiness requires the Platform API health contract', async () => {
 test('monolith readiness requires both dependency readiness and a routable Site API', async () => {
   let readyStatus = 200;
   let infoStatus = 200;
+  let routeStatus = 200;
   let infoBody = { network_id: '3', site_id: '31', url: 'https://platform.example' };
   const server = createServer((request, result) => {
     if (request.url === '/ready') {
       result.writeHead(readyStatus, { 'Content-Type': 'application/json' });
       result.end(JSON.stringify({ status: readyStatus === 200 ? 'ready' : 'not_ready' }));
+      return;
+    }
+    if (request.url === '/login') {
+      result.writeHead(routeStatus);
+      result.end('login');
       return;
     }
     result.writeHead(infoStatus, { 'Content-Type': 'application/json' });
@@ -454,6 +460,10 @@ test('monolith readiness requires both dependency readiness and a routable Site 
     assert.equal(await siteApiReady(`${applicationURL}/api/v1/info`), true);
     assert.equal(await monolithReady(applicationURL), true);
 
+    routeStatus = 503;
+    assert.equal(await monolithReady(applicationURL), false);
+
+    routeStatus = 200;
     infoStatus = 404;
     assert.equal(await monolithReady(applicationURL), false);
 

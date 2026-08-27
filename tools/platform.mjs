@@ -608,7 +608,10 @@ export async function siteApiReady(url, timeoutMs = 5000) {
 
 export async function monolithReady(applicationURL, timeoutMs = 5000) {
   if (!await httpReady(`${applicationURL}/ready`, [200], timeoutMs)) return false;
-  return siteApiReady(`${applicationURL}/api/v1/info`, timeoutMs);
+  if (!await siteApiReady(`${applicationURL}/api/v1/info`, timeoutMs)) return false;
+  // Exercise the same proxy path browsers use. A process can expose /ready
+  // and /api/v1/info while the proxy still points at an obsolete API port.
+  return httpReady(`${applicationURL}/login`, [200, 301, 302, 303, 307, 308], timeoutMs);
 }
 
 export async function apiHealthReady(url, timeoutMs = 5000) {
