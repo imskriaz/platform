@@ -90,6 +90,7 @@ export function SiteSettingsWorkspace() {
             date_format: draft.date_format.trim(),
             icon_asset_id: draft.icon_asset_id,
             browser_locale_fallback: draft.browser_locale_fallback,
+            design_system: draft.design_system_overrides,
           }, {
             onSuccess: (saved) => setDraft(saved),
           });
@@ -212,6 +213,7 @@ function comparable(settings: DraftSettings | SiteSettings): string {
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,
     browser_locale_fallback: settings.browser_locale_fallback,
+    design_system: settings.design_system_overrides,
   });
 }
 

@@ -3,28 +3,39 @@
 import {
   ApiError,
   type SiteSettings,
+  type SiteDesignSystem,
+  type SiteDesignSystemInput,
   type UpdateSiteSettingsInput,
   useAdminEnvironment,
   useSiteSettings,
   useUpdateSiteSettings,
 } from '@platform/api-client';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, AdminFormControl, Button, cn, ErrorState, LoadingState } from '@platform/ui';
+import { AdminFormControl, Button, cn, ErrorState, LoadingState } from '@platform/ui';
 import {
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   ImageIcon,
   Monitor,
   RotateCcw,
   Smartphone,
   Tablet,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { text } from '@/lib/text';
 import { AssetPickerDialog } from './AssetPickerDialog';
 import { siteSettingsFields } from './settingsFieldDefinitions';
 import { useUnsavedChanges } from './useUnsavedChanges';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';
+import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
+import { siteApplicationURL } from '@/lib/siteApplicationURL';
+
+type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system'> & { design_system: SiteDesignSystemInput };
 
 /**
  * A focused, live customisation surface. Only identity values
@@ -35,32 +46,91 @@ export function CustomiserWorkspace() {
   const environment = useAdminEnvironment();
   const settings = useSiteSettings();
   const updateSettings = useUpdateSiteSettings();
-  const [draft, setDraft] = useState<UpdateSiteSettingsInput | null>(null);
+  const [draft, setDraft] = useState<CustomiserDraft | null>(null);
   const [draftIconURL, setDraftIconURL] = useState<string | null>(null);
-  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [assetPickerTarget, setAssetPickerTarget] = useState<'logo' | 'icon' | null>(null);
   const [savedPreviewKey, setSavedPreviewKey] = useState(0);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [previewInput, setPreviewInput] = useState('');
+  const [previewURL, setPreviewURL] = useState('');
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [location, setLocation] = useState<{ section: 'identity' | 'style' | null; subsection: string | null }>({ section: null, subsection: null });
+  const [controlsHidden, setControlsHidden] = useState(false);
+  const [previewEditing, setPreviewEditing] = useState(false);
+  const [previewLoaded, setPreviewLoaded] = useState(0);
   const iconButtonRef = useRef<HTMLButtonElement>(null);
+  const logoButtonRef = useRef<HTMLButtonElement>(null);
+  const previewFrameRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     if (settings.data && draft === null) {
       setDraft(toUpdateInput(settings.data));
       setDraftIconURL(settings.data.icon_url);
+      if (environment.data?.site_url) {
+        const initialPreviewURL = sameOriginSiteURL(environment.data.site_url);
+        setPreviewInput(initialPreviewURL);
+        setPreviewURL(initialPreviewURL);
+      }
     }
-  }, [draft, settings.data]);
+  }, [draft, environment.data?.site_url, settings.data]);
 
   const savedInput = useMemo(
     () => settings.data ? toUpdateInput(settings.data) : null,
     [settings.data],
   );
+  const effectiveDesignSystem = useMemo(
+    () => draft && settings.data
+      ? effectiveDraftDesignSystem(settings.data.design_system, draft.design_system)
+      : undefined,
+    [draft, settings.data],
+  );
   const dirty = Boolean(draft && savedInput && JSON.stringify(draft) !== JSON.stringify(savedInput));
+  const customStyleCount = draft ? Object.values(draft.design_system).filter((value) => value !== null).length : 0;
 
   useUnsavedChanges(dirty && !updateSettings.isPending, __('Discard unpublished Site identity changes?'));
+
+  useEffect(() => {
+    if (!previewEditing) return;
+    const document_ = previewFrameRef.current?.contentDocument;
+    if (!document_) return;
+    let selected: HTMLElement | null = null;
+    const selectElement = (event: MouseEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!target) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (selected) selected.style.outline = '';
+      selected = target;
+      selected.style.outline = 'var(--site-focus-width) solid var(--site-focus)';
+      selected.style.outlineOffset = '-2px';
+      if (target.closest('[data-site-brand]')) setLocation({ section: 'identity', subsection: 'logo' });
+      else if (target.closest('button,input,select,textarea,form')) setLocation({ section: 'style', subsection: 'controls' });
+      else if (target.closest('nav,header,footer,article')) setLocation({ section: 'style', subsection: 'components' });
+      else if (target.closest('h1,h2,h3,h4,p,span')) setLocation({ section: 'style', subsection: 'text' });
+      else setLocation({ section: 'style', subsection: 'layout' });
+      setControlsHidden(false);
+    };
+    document_.addEventListener('click', selectElement, true);
+    return () => {
+      document_.removeEventListener('click', selectElement, true);
+      if (selected) selected.style.outline = '';
+    };
+  }, [previewEditing, previewLoaded]);
+
+  useEffect(() => {
+    const document_ = previewFrameRef.current?.contentDocument;
+    if (!document_ || !effectiveDesignSystem) return;
+    const styles = siteDesignSystemStyle(effectiveDesignSystem);
+    if (!styles) return;
+    for (const [property, value] of Object.entries(styles)) {
+      document_.documentElement.style.setProperty(property, String(value));
+    }
+  }, [effectiveDesignSystem, previewLoaded]);
 
   if (settings.isLoading || environment.isLoading) {
     return <CustomiserState><LoadingState message={__('Loading Customiser…')} /></CustomiserState>;
   }
-  if (settings.error || environment.error || !settings.data || !environment.data || !draft) {
+  if (settings.error || environment.error || !settings.data || !environment.data || !draft || !effectiveDesignSystem) {
     return (
       <CustomiserState>
         <ErrorState
@@ -73,15 +143,18 @@ export function CustomiserWorkspace() {
 
   const permissionDenied = updateSettings.error instanceof ApiError && updateSettings.error.status === 403;
   const siteName = draft.site_title.trim() || settings.data.site_title;
+  const logoURL = effectiveDesignSystem.logo_asset_id
+    ? siteApplicationURL(environment.data.site_url, `/api/v1/assets/${effectiveDesignSystem.logo_asset_id}/content`)
+    : null;
 
   return (
     <main
       id="admin-main"
       tabIndex={-1}
-      className="grid min-h-screen bg-white lg:grid-cols-[300px_minmax(0,1fr)]"
+      className={cn('grid min-h-screen bg-[var(--surface)]', controlsHidden ? 'lg:grid-cols-[0_minmax(0,1fr)]' : 'lg:grid-cols-[300px_minmax(0,1fr)]')}
     >
       <form
-        className="flex min-h-0 flex-col border-r border-[var(--border-strong)] bg-[#f0f0f1]"
+        className={cn('flex min-h-0 flex-col overflow-hidden border-r border-[var(--border-strong)] bg-[var(--surface-2)]', controlsHidden && 'lg:hidden')}
         aria-busy={updateSettings.isPending}
         onSubmit={(event) => {
           event.preventDefault();
@@ -95,10 +168,10 @@ export function CustomiserWorkspace() {
           });
         }}
       >
-        <header className="flex h-[46px] items-center border-b border-[var(--border-strong)] bg-white">
+        <header className="flex h-[46px] items-center border-b border-[var(--border-strong)] bg-[var(--surface)]">
           <Link
             href="/admin"
-            className="grid h-[45px] w-12 shrink-0 place-items-center border-r border-[var(--border)] text-[var(--text-secondary)] hover:bg-slate-50 hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]"
+            className="grid h-[45px] w-12 shrink-0 place-items-center border-r border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]"
             aria-label={__('Close Customiser')}
           >
             <X size={18} aria-hidden="true" />
@@ -117,86 +190,73 @@ export function CustomiserWorkspace() {
           </Button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Accordion className="border border-[var(--border-strong)]">
-            <AccordionItem open>
-              <AccordionTrigger>{__('Site Identity')}</AccordionTrigger>
-              <AccordionContent className="space-y-4">
-              <AdminFormControl
-                field={localizeAdminField(siteSettingsFields.site_title, __)}
-                value={draft.site_title}
-                onChange={(siteTitle) => {
-                  setDraft({ ...draft, site_title: text(siteTitle) });
-                  updateSettings.reset();
-                }}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-2)]">
+          {location.section === null ? (
+            <div className="border-t border-[var(--border-strong)]">
+              <CustomiserRow label={__('Site identity')} onClick={() => setLocation({ section: 'identity', subsection: null })} />
+              <CustomiserRow label={__('Site style')} state={settings.data.design_system_is_network_default ? __('Default style') : __('{count} custom', { count: customStyleCount })} onClick={() => setLocation({ section: 'style', subsection: null })} />
+            </div>
+          ) : location.subsection === null ? (
+            <div>
+              <CustomiserBack label={location.section === 'identity' ? __('Site identity') : __('Site style')} onClick={() => setLocation({ section: null, subsection: null })} />
+              <div className="border-t border-[var(--border-strong)]">
+                {(location.section === 'identity' ? IDENTITY_SECTIONS : STYLE_SECTIONS).map((section) => (
+                  <CustomiserRow key={section.key} label={__(section.label)} onClick={() => setLocation({ ...location, subsection: section.key })} />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <CustomiserBack
+                label={__((location.section === 'identity' ? IDENTITY_SECTIONS : STYLE_SECTIONS).find((section) => section.key === location.subsection)?.label ?? 'Settings')}
+                onClick={() => setLocation({ ...location, subsection: null })}
               />
-
-              <AdminFormControl
-                field={localizeAdminField(siteSettingsFields.tagline, __)}
-                value={draft.tagline}
-                onChange={(tagline) => {
-                  setDraft({ ...draft, tagline: text(tagline) });
-                  updateSettings.reset();
-                }}
-              />
-
-              <section aria-labelledby="customiser-site-icon">
-                <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">{__('Site Icon')}</h2>
-                <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-slate-50 p-3">
-                  {draftIconURL ? (
-                    // The backend validates that the icon is a current-Site image asset.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="size-12 object-cover" src={draftIconURL} alt="" />
-                  ) : (
-                    <span className="grid size-12 place-items-center border border-dashed border-slate-300 bg-white text-slate-400">
-                      <ImageIcon size={20} aria-hidden="true" />
-                    </span>
-                  )}
-                  <div className="min-w-0 text-xs leading-5 text-[var(--text-secondary)]">
-                    <p>{__(draftIconURL ? 'Site icon selected' : 'No Site icon selected')}</p>
-                    <button
-                      ref={iconButtonRef}
-                      type="button"
-                      className="min-h-9 text-[var(--teal-700)] hover:underline"
-                      onClick={() => setIconPickerOpen(true)}
-                    >
-                      {__(draft.icon_asset_id ? 'Change Site Icon' : 'Choose Site Icon')}
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              {updateSettings.error && (
-                <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">
-                  {__(permissionDenied
-                    ? 'Your Site administration access changed before these settings could be saved.'
-                    : 'The Site identity could not be saved. Check the values and try again.')}
-                </p>
-              )}
-
-              {dirty && (
-                <button
-                  type="button"
-                  className="inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--teal-700)] hover:underline"
-                  onClick={() => {
-                    setDraft(savedInput);
-                    setDraftIconURL(settings.data.icon_url);
-                    updateSettings.reset();
-                  }}
-                >
-                  <RotateCcw size={15} aria-hidden="true" />
-                  {__('Discard changes')}
-                </button>
-              )}
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+              <div className="space-y-4 bg-[var(--surface)] p-4">
+                {location.section === 'identity' && location.subsection === 'details' && (
+                  <>
+                    <AdminFormControl field={localizeAdminField(siteSettingsFields.site_title, __)} value={draft.site_title} onChange={(siteTitle) => { setDraft({ ...draft, site_title: text(siteTitle) }); updateSettings.reset(); }} />
+                    <AdminFormControl field={localizeAdminField(siteSettingsFields.tagline, __)} value={draft.tagline} onChange={(tagline) => { setDraft({ ...draft, tagline: text(tagline) }); updateSettings.reset(); }} />
+                  </>
+                )}
+                {location.section === 'identity' && location.subsection === 'icon' && (
+                  <section aria-labelledby="customiser-site-icon">
+                    <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">{__('Site icon')}</h2>
+                    <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                      {draftIconURL ? <Image className="size-12 object-cover" src={draftIconURL} alt="" width={48} height={48} unoptimized /> : <span className="grid size-12 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
+                      <button ref={iconButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => setAssetPickerTarget('icon')}>{__(draft.icon_asset_id ? 'Change Site icon' : 'Choose Site icon')}</button>
+                    </div>
+                  </section>
+                )}
+                {location.section === 'identity' && location.subsection === 'logo' && (
+                  <section aria-labelledby="customiser-site-logo">
+                    <h2 id="customiser-site-logo" className="text-sm font-medium text-[var(--text-primary)]">{__('Site logo')}</h2>
+                    <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
+                      {logoURL ? <Image className="size-14 object-contain" src={logoURL} alt="" width={56} height={56} unoptimized /> : <span className="grid size-14 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
+                      <div><button ref={logoButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => setAssetPickerTarget('logo')}>{logoURL ? __('Change Site logo') : __('Choose Site logo')}</button>{!settings.data.design_system_is_network_default && draft.design_system.logo_asset_id !== null && <button type="button" className="block min-h-8 text-xs text-[var(--teal-700)] hover:underline" onClick={() => setDraft({ ...draft, design_system: { ...draft.design_system, logo_asset_id: null } })}>{__('Use default')}</button>}</div>
+                    </div>
+                  </section>
+                )}
+                {location.section === 'style' && (
+                  <DesignSystemControls
+                    group={location.subsection}
+                    value={effectiveDesignSystem}
+                    overrides={draft.design_system}
+                    networkDefault={settings.data.design_system_is_network_default}
+                    onChange={(key, value) => { setDraft({ ...draft, design_system: { ...draft.design_system, [key]: value } }); updateSettings.reset(); }}
+                  />
+                )}
+                {updateSettings.error && <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">{__(permissionDenied ? 'Your access changed before these settings could be saved.' : 'Changes could not be saved. Check the values and try again.')}</p>}
+                {dirty && <button type="button" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(savedInput); setDraftIconURL(settings.data.icon_url); updateSettings.reset(); }}><RotateCcw size={15} aria-hidden="true" />{__('Discard changes')}</button>}
+              </div>
+            </div>
+          )}
         </div>
 
         <footer
-          className="flex h-[45px] items-center justify-center gap-1 border-t border-[var(--border-strong)] bg-white px-3"
+          className="flex h-[45px] items-center gap-1 border-t border-[var(--border-strong)] bg-[var(--surface)] px-2"
           aria-label={__('Preview size')}
         >
+          <button type="button" className="mr-auto hidden min-h-9 items-center gap-1.5 px-2 text-xs text-[var(--teal-700)] hover:bg-[var(--surface-2)] lg:inline-flex" onClick={() => setControlsHidden(true)}><PanelLeftClose size={16} aria-hidden="true" />{__('Hide controls')}</button>
           <PreviewModeButton
             active={previewMode === 'desktop'}
             label={__('Desktop preview')}
@@ -222,48 +282,83 @@ export function CustomiserWorkspace() {
       </form>
 
       <AssetPickerDialog
-        open={iconPickerOpen}
-        selectedID={draft.icon_asset_id}
-        triggerRef={iconButtonRef}
-        title={__('Choose a Site Icon')}
+        open={assetPickerTarget !== null}
+        selectedID={assetPickerTarget === 'logo' ? effectiveDesignSystem.logo_asset_id : draft.icon_asset_id}
+        triggerRef={assetPickerTarget === 'logo' ? logoButtonRef : iconButtonRef}
+        title={assetPickerTarget === 'logo' ? __('Choose a Site logo') : __('Choose a Site icon')}
         description={__("Upload a new image or choose one from this Site's Media Library.")}
-        selectLabel={__('Use as Site Icon')}
-        crop={{ aspectRatio: 1, outputWidth: 512, outputHeight: 512 }}
-        onClose={() => setIconPickerOpen(false)}
+        selectLabel={assetPickerTarget === 'logo' ? __('Use as Site logo') : __('Use as Site icon')}
+        crop={assetPickerTarget === 'icon' ? { aspectRatio: 1, outputWidth: 512, outputHeight: 512 } : undefined}
+        onClose={() => setAssetPickerTarget(null)}
         onSelect={(asset) => {
-          setDraft({ ...draft, icon_asset_id: asset.id });
-          setDraftIconURL(asset.content_url);
+          if (assetPickerTarget === 'logo') setDraft({ ...draft, design_system: { ...draft.design_system, logo_asset_id: asset.id } });
+          else { setDraft({ ...draft, icon_asset_id: asset.id }); setDraftIconURL(asset.content_url); }
           updateSettings.reset();
-          setIconPickerOpen(false);
+          setAssetPickerTarget(null);
         }}
       />
 
       <section
-        className="relative hidden min-h-screen justify-center overflow-hidden bg-slate-200 lg:flex"
+        className="relative hidden min-h-screen justify-center overflow-hidden bg-[var(--surface-2)] lg:flex"
         aria-label={__('Site preview')}
       >
+        {controlsHidden && <button type="button" className="absolute bottom-3 left-3 z-20 inline-flex min-h-9 items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--teal-700)] shadow-sm" onClick={() => setControlsHidden(false)}><PanelLeftOpen size={16} aria-hidden="true" />{__('Show controls')}</button>}
+        <form
+          className="absolute left-3 right-3 top-3 z-10 flex h-10 items-center gap-1 border border-[var(--border-strong)] bg-[var(--surface)] px-1 shadow-sm"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const candidate = previewInput.trim();
+            try {
+              const base = new URL(previewURL || sameOriginSiteURL(environment.data.site_url));
+              const next = new URL(candidate || base.href, base.href);
+              if (next.origin !== base.origin) throw new Error('different origin');
+              const sitePath = new URL(environment.data.site_url).pathname.replace(/\/$/u, '');
+              if (sitePath && next.pathname !== sitePath && !next.pathname.startsWith(`${sitePath}/`)) throw new Error('outside Site');
+              setPreviewInput(next.href);
+              setPreviewURL(next.href);
+              setPreviewError(null);
+            } catch {
+              setPreviewError(__('Enter a URL from this Site.'));
+            }
+          }}
+        >
+          <label className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-2 text-xs text-[var(--text-secondary)]">
+            <ExternalLink size={14} aria-hidden="true" />
+            <span className="sr-only">{__('Preview URL')}</span>
+            <input value={previewInput} onChange={(event) => setPreviewInput(event.target.value)} className="min-w-0 flex-1 border-0 bg-transparent outline-none" aria-label={__('Preview URL')} />
+          </label>
+          <Button type="submit" size="sm" variant="outline" className="h-8 min-h-8">{__('Open')}</Button>
+          <a href={previewURL || environment.data.site_url} target="_blank" rel="noreferrer" className="grid size-8 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--teal-700)]" aria-label={__('Open Site in a new tab')}><ExternalLink size={14} aria-hidden="true" /></a>
+        </form>
+        {previewError && <p className="absolute left-5 right-5 top-20 z-10 border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">{previewError}</p>}
         <div
           className={cn(
-            'h-screen w-full bg-white shadow-sm transition-[width] duration-200 motion-reduce:transition-none',
+            'h-screen w-full bg-[var(--surface)] shadow-sm transition-[width] duration-200 motion-reduce:transition-none',
             previewMode === 'tablet' && 'max-w-[768px]',
             previewMode === 'mobile' && 'max-w-[390px]',
           )}
         >
+          <button type="button" aria-pressed={previewEditing} className={cn('absolute right-3 top-16 z-10 flex min-h-9 items-center gap-2 border bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)] shadow-sm', previewEditing ? 'border-[var(--teal-600)]' : 'border-[var(--border-strong)]')} onClick={() => setPreviewEditing((current) => !current)}><span className={cn('size-2 rounded-full', previewEditing ? 'bg-[var(--teal-600)]' : 'bg-[var(--border-strong)]')} aria-hidden="true" />{__(previewEditing ? 'Select an element' : 'Edit preview')}</button>
           <iframe
+            ref={previewFrameRef}
             key={savedPreviewKey}
             title={__('{site} preview', { site: settings.data.site_title })}
-            src={environment.data.site_url}
-            className="size-full border-0 bg-white"
+            src={previewURL || environment.data.site_url}
+            className="size-full border-0 bg-[var(--surface)] ring-2 ring-inset ring-[var(--teal-600)]"
+            onLoad={() => {
+              setPreviewLoaded((current) => current + 1);
+              try {
+                const loadedURL = previewFrameRef.current?.contentWindow?.location.href;
+                if (loadedURL) {
+                  setPreviewURL(loadedURL);
+                  setPreviewInput(loadedURL);
+                }
+              } catch {
+                setPreviewError(__('This page cannot be edited here.'));
+              }
+            }}
           />
         </div>
-        <a
-          href={environment.data.site_url}
-          target="_blank"
-          rel="noreferrer"
-          className="absolute right-4 top-4 inline-flex min-h-9 items-center gap-1.5 border border-[var(--border-strong)] bg-white px-3 text-xs font-medium text-[var(--text-primary)] shadow-sm hover:text-[var(--teal-700)]"
-        >
-          {__('Open Site')} <ExternalLink size={14} aria-hidden="true" />
-        </a>
       </section>
     </main>
   );
@@ -287,8 +382,8 @@ function PreviewModeButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        'grid size-9 place-items-center text-[var(--text-secondary)] hover:bg-slate-100 hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]',
-        active && 'bg-slate-100 text-[var(--teal-700)]',
+        'grid size-9 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]',
+        active && 'bg-[var(--surface-2)] text-[var(--teal-700)]',
       )}
       onClick={onClick}
     >
@@ -297,7 +392,7 @@ function PreviewModeButton({
   );
 }
 
-function toUpdateInput(settings: SiteSettings): UpdateSiteSettingsInput {
+function toUpdateInput(settings: SiteSettings): CustomiserDraft {
   return {
     site_title: settings.site_title,
     tagline: settings.tagline,
@@ -310,6 +405,7 @@ function toUpdateInput(settings: SiteSettings): UpdateSiteSettingsInput {
     date_format: settings.date_format,
     icon_asset_id: settings.icon_asset_id,
     browser_locale_fallback: settings.browser_locale_fallback,
+    design_system: settings.design_system_overrides,
   };
 }
 
@@ -319,4 +415,138 @@ function CustomiserState({ children }: { children: React.ReactNode }) {
       <div className="max-w-2xl">{children}</div>
     </main>
   );
+}
+
+type DesignField = {
+  key: keyof SiteDesignSystem;
+  label: string;
+  group: string;
+  kind: 'color' | 'number' | 'select';
+  options?: readonly string[];
+  min?: number;
+  max?: number;
+  step?: number;
+};
+
+const IDENTITY_SECTIONS = [
+  { key: 'details', label: 'Site details' },
+  { key: 'logo', label: 'Site logo' },
+  { key: 'icon', label: 'Site icon' },
+] as const;
+
+const STYLE_SECTIONS = [
+  { key: 'colors', label: 'Colors' },
+  { key: 'text', label: 'Text' },
+  { key: 'spacing', label: 'Spacing' },
+  { key: 'layout', label: 'Layout' },
+  { key: 'shape', label: 'Corners & borders' },
+  { key: 'controls', label: 'Buttons & fields' },
+  { key: 'components', label: 'Cards & navigation' },
+  { key: 'motion', label: 'Animation' },
+] as const;
+
+const DESIGN_LABELS: Record<string, string> = {
+  primary_color: 'Primary color', secondary_color: 'Secondary color', accent_color: 'Accent color',
+  background_color: 'Page background', surface_color: 'Surface', text_color: 'Text', muted_text_color: 'Muted text',
+  border_color: 'Border', link_color: 'Links', focus_color: 'Focus ring', success_color: 'Success',
+  warning_color: 'Warning', danger_color: 'Danger',
+};
+
+const DESIGN_FIELDS: readonly DesignField[] = [
+  ...['primary_color', 'secondary_color', 'accent_color', 'background_color', 'surface_color', 'text_color', 'muted_text_color', 'border_color', 'link_color', 'focus_color', 'success_color', 'warning_color', 'danger_color'].map((key) => ({ key, label: DESIGN_LABELS[key]!, group: 'colors', kind: 'color' as const })) as DesignField[],
+  { key: 'body_font', label: 'Body font', group: 'text', kind: 'select', options: ['system', 'sans', 'serif', 'mono'] },
+  { key: 'heading_font', label: 'Heading font', group: 'text', kind: 'select', options: ['system', 'sans', 'serif', 'mono'] },
+  { key: 'base_font_size', label: 'Base text size', group: 'text', kind: 'number', min: 14, max: 20 },
+  { key: 'heading_scale', label: 'Heading scale', group: 'text', kind: 'number', min: 1.1, max: 1.5, step: .05 },
+  { key: 'body_line_height', label: 'Line height', group: 'text', kind: 'number', min: 1.2, max: 2.2, step: .1 },
+  { key: 'heading_weight', label: 'Heading weight', group: 'text', kind: 'select', options: ['500', '600', '700', '800'] },
+  { key: 'letter_spacing', label: 'Letter spacing', group: 'text', kind: 'number', min: -.05, max: .1, step: .01 },
+  { key: 'spacing_scale', label: 'Spacing scale', group: 'spacing', kind: 'number', min: .75, max: 1.5, step: .05 },
+  { key: 'page_gutter', label: 'Page gutter', group: 'spacing', kind: 'number', min: 12, max: 64 },
+  { key: 'section_gap', label: 'Section gap', group: 'spacing', kind: 'number', min: 8, max: 96 },
+  { key: 'component_gap', label: 'Component gap', group: 'spacing', kind: 'number', min: 4, max: 48 },
+  { key: 'card_padding', label: 'Card padding', group: 'spacing', kind: 'number', min: 8, max: 48 },
+  { key: 'content_width', label: 'Content width', group: 'layout', kind: 'number', min: 640, max: 1600 },
+  { key: 'wide_content_width', label: 'Wide content width', group: 'layout', kind: 'number', min: 960, max: 2200 },
+  { key: 'header_height', label: 'Header height', group: 'layout', kind: 'number', min: 40, max: 120 },
+  { key: 'navigation_width', label: 'Navigation width', group: 'layout', kind: 'number', min: 180, max: 420 },
+  { key: 'control_radius', label: 'Control corners', group: 'shape', kind: 'number', min: 0, max: 24 },
+  { key: 'card_radius', label: 'Card corners', group: 'shape', kind: 'number', min: 0, max: 32 },
+  { key: 'border_width', label: 'Border width', group: 'shape', kind: 'number', min: 0, max: 4 },
+  { key: 'shadow_preset', label: 'Shadows', group: 'shape', kind: 'select', options: ['none', 'subtle', 'standard'] },
+  { key: 'control_height', label: 'Control height', group: 'controls', kind: 'number', min: 40, max: 64 },
+  { key: 'button_size', label: 'Button size', group: 'controls', kind: 'select', options: ['sm', 'md', 'lg'] },
+  { key: 'icon_size', label: 'Icon size', group: 'controls', kind: 'number', min: 14, max: 32 },
+  { key: 'input_density', label: 'Input density', group: 'controls', kind: 'select', options: ['compact', 'comfortable', 'spacious'] },
+  { key: 'focus_ring_width', label: 'Focus ring width', group: 'controls', kind: 'number', min: 1, max: 4 },
+  { key: 'card_treatment', label: 'Cards', group: 'components', kind: 'select', options: ['flat', 'bordered', 'elevated'] },
+  { key: 'navigation_treatment', label: 'Navigation', group: 'components', kind: 'select', options: ['plain', 'bordered', 'filled'] },
+  { key: 'field_treatment', label: 'Fields', group: 'components', kind: 'select', options: ['outline', 'underline', 'filled'] },
+  { key: 'button_treatment', label: 'Buttons', group: 'components', kind: 'select', options: ['solid', 'soft', 'outline'] },
+  { key: 'motion_preset', label: 'Motion', group: 'motion', kind: 'select', options: ['none', 'reduced', 'standard'] },
+  { key: 'transition_duration', label: 'Transition speed', group: 'motion', kind: 'number', min: 0, max: 400 },
+];
+
+function DesignSystemControls({ group, value, overrides, networkDefault, onChange }: {
+  group: string;
+  value: SiteDesignSystem;
+  overrides: SiteDesignSystemInput;
+  networkDefault: boolean;
+  onChange: (key: keyof SiteDesignSystem, value: SiteDesignSystem[keyof SiteDesignSystem] | null) => void;
+}) {
+  const __ = useAdminTranslations();
+  const fields = DESIGN_FIELDS.filter((field) => field.group === group);
+  return (
+    <div className="space-y-3">
+      {fields.map((field) => {
+        const current = value[field.key];
+        const custom = networkDefault || overrides[field.key] !== null;
+        const change = (raw: string) => onChange(field.key, field.kind === 'number' ? Number(raw) : raw);
+        return (
+          <div key={field.key} className="border-b border-[var(--border)] pb-3 last:border-0">
+            <div className="mb-1 flex items-center justify-between gap-2 text-xs"><label htmlFor={`design-${field.key}`} className="font-medium text-[var(--text-primary)]">{__(field.label)}</label><span className="text-[10px] text-[var(--text-secondary)]">{__(custom ? 'Custom' : 'Default')}</span></div>
+            {field.kind === 'color' ? <input id={`design-${field.key}`} type="color" value={String(current)} onChange={(event) => change(event.target.value)} className="h-10 w-full cursor-pointer border border-[var(--border-strong)] bg-[var(--surface)] p-1" />
+              : field.kind === 'select' ? <select id={`design-${field.key}`} value={String(current)} onChange={(event) => change(event.target.value)} className="h-10 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs">{field.options?.map((option) => <option key={option} value={option}>{__(designOptionLabel(option))}</option>)}</select>
+                : <input id={`design-${field.key}`} type="number" min={field.min} max={field.max} step={field.step ?? 1} value={String(current)} onChange={(event) => change(event.target.value)} className="h-10 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs" />}
+            {!networkDefault && custom && <button type="button" className="mt-1 min-h-8 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => onChange(field.key, null)}>{__('Use default')}</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const DESIGN_OPTION_LABELS: Readonly<Record<string, string>> = {
+  system: 'Default', sans: 'Clean', serif: 'Classic', mono: 'Technical',
+  none: 'None', subtle: 'Light', standard: 'Regular',
+  sm: 'Small', md: 'Medium', lg: 'Large',
+  compact: 'Compact', comfortable: 'Comfortable', spacious: 'Spacious',
+  flat: 'Flat', bordered: 'Outlined', elevated: 'Raised',
+  plain: 'Simple', filled: 'Filled', outline: 'Outlined', underline: 'Underlined',
+  solid: 'Solid', soft: 'Soft', reduced: 'Gentle',
+};
+
+function designOptionLabel(value: string): string {
+  return DESIGN_OPTION_LABELS[value] ?? value;
+}
+
+function effectiveDraftDesignSystem(base: SiteDesignSystem, overrides: SiteDesignSystemInput): SiteDesignSystem {
+  return Object.fromEntries(Object.entries(base).map(([key, value]) => [key, overrides[key as keyof SiteDesignSystemInput] ?? value])) as SiteDesignSystem;
+}
+
+function sameOriginSiteURL(siteURL: string): string {
+  const canonical = new URL(siteURL);
+  const current = new URL(window.location.href);
+  current.pathname = canonical.pathname;
+  current.search = '';
+  current.hash = '';
+  return current.href;
+}
+
+function CustomiserRow({ label, state, onClick }: { label: string; state?: string; onClick: () => void }) {
+  return <button type="button" className="flex min-h-[44px] w-full items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 text-left text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-2)]" onClick={onClick}><span className="min-w-0 flex-1">{label}</span>{state && <span className="text-[10px] font-normal">{state}</span>}<ChevronRight size={18} aria-hidden="true" /></button>;
+}
+
+function CustomiserBack({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="flex min-h-[52px] w-full items-center gap-2 bg-[var(--surface)] px-3 text-left text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-2)]" onClick={onClick}><ChevronLeft size={18} aria-hidden="true" /><span>{label}</span></button>;
 }

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { databasePool } from '../../database/pool.ts';
 import { compiledThemeRegistry } from '../themes/registry.ts';
+import type { SiteDesignSystem } from '@platform/api-client';
 import {
   hasNonURLASCII,
   MAX_SITE_URL_LENGTH,
@@ -21,6 +22,7 @@ export type TenantContext = {
   theme_key?: string;
   primary_locale?: string;
   browser_locale_fallback?: boolean;
+  design_system?: SiteDesignSystem;
   origin: string;
   path_prefix: string;
 };
@@ -38,6 +40,7 @@ type ResolutionRow = {
   icon_url: string | null;
   primary_locale: string;
   browser_locale_fallback: boolean;
+  design_system: SiteDesignSystem;
 };
 
 export { UnknownSiteError } from './routing.ts';
@@ -85,7 +88,8 @@ export class TenantResolver {
                theme_key,
                icon_url::TEXT AS icon_url,
                primary_locale,
-               browser_locale_fallback
+               browser_locale_fallback,
+               design_system
         FROM active_site_resolution
         WHERE origin = $1::TEXT
           AND (
@@ -166,6 +170,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     theme_key: row.theme_key || compiledThemeRegistry().defaultTheme().key,
     primary_locale: row.primary_locale,
     browser_locale_fallback: row.browser_locale_fallback,
+    design_system: row.design_system,
     origin: row.origin,
     path_prefix: row.path_prefix,
   };

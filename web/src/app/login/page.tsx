@@ -9,6 +9,7 @@ import {
   useStartBrowserAuth,
 } from '@platform/api-client';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   LoginErrorState,
   LoginLoadingState,
@@ -32,16 +33,16 @@ type LoginFlow =
 
 export default function LoginPage() {
   const siteHref = useSiteHref();
-	const site = useApiInfo();
-	const siteName = site.data?.site_name || 'this Site';
-  const flow = useRef<LoginFlow | undefined>(undefined);
+  const query = useSearchParams();
+  const site = useApiInfo();
+  const siteName = site.data?.site_name || 'this Site';
+  const flow = useRef<LoginFlow>(parseLoginFlow(query));
   const actionStarted = useRef(false);
-  const [ready, setReady] = useState(false);
-  const [showOtp, setShowOtp] = useState(false);
+  const [showOtp, setShowOtp] = useState(flow.current.kind === 'direct');
   const [flowError, setFlowError] = useState('');
 
   const session = useAuthSession({
-    enabled: ready && flow.current?.kind === 'direct',
+    enabled: flow.current.kind === 'direct',
     retry: false,
   });
   const start = useStartBrowserAuth({
@@ -101,44 +102,13 @@ export default function LoginPage() {
   });
 
   useEffect(() => {
-    const query = new URLSearchParams(window.location.search);
-    const returnPath = safeLocalPath(query.get('next'));
-    const handoff = query.get('handoff');
-    let parsed: LoginFlow;
-
-    if (handoff === 'authorize') {
-      parsed = {
-        kind: 'authorize',
-        targetURL: query.get('target_url') ?? '',
-        state: query.get('state') ?? '',
-        codeChallenge: query.get('code_challenge') ?? '',
-        returnPath,
-      };
-    } else if (handoff === 'exchange') {
-      parsed = {
-        kind: 'exchange',
-        code: query.get('code') ?? '',
-        state: query.get('state') ?? '',
-        returnPath,
-      };
-    } else if (query.get('source_url')) {
-      parsed = {
-        kind: 'start',
-        sourceURL: query.get('source_url') ?? '',
-        returnPath,
-      };
-    } else {
-      parsed = { kind: 'direct', returnPath };
-    }
-
-    flow.current = parsed;
+    const returnPath = flow.current.returnPath;
     const cleanQuery = returnPath === '/' ? '' : `?next=${encodeURIComponent(returnPath)}`;
     window.history.replaceState(window.history.state, '', siteHref(`/login${cleanQuery}`));
-    setReady(true);
   }, [siteHref]);
 
   useEffect(() => {
-    if (!ready || actionStarted.current) return;
+    if (actionStarted.current) return;
     const current = flow.current;
     if (!current) return;
 
@@ -168,7 +138,7 @@ export default function LoginPage() {
       return;
     }
     setShowOtp(true);
-  }, [authorize, exchange, ready, session.data?.authenticated, session.isLoading, siteHref, start]);
+  }, [authorize, exchange, session.data?.authenticated, session.isLoading, siteHref, start]);
 
   function retryFlow() {
     const current = flow.current;
@@ -222,6 +192,36 @@ export default function LoginPage() {
       onRestart={() => window.location.replace(siteHref('/login'))}
     />
   );
+}
+
+function parseLoginFlow(query: Pick<URLSearchParams, 'get'>): LoginFlow {
+  const returnPath = safeLocalPath(query.get('next'));
+  const handoff = query.get('handoff');
+  if (handoff === 'authorize') {
+    return {
+      kind: 'authorize',
+      targetURL: query.get('target_url') ?? '',
+      state: query.get('state') ?? '',
+      codeChallenge: query.get('code_challenge') ?? '',
+      returnPath,
+    };
+  }
+  if (handoff === 'exchange') {
+    return {
+      kind: 'exchange',
+      code: query.get('code') ?? '',
+      state: query.get('state') ?? '',
+      returnPath,
+    };
+  }
+  if (query.get('source_url')) {
+    return {
+      kind: 'start',
+      sourceURL: query.get('source_url') ?? '',
+      returnPath,
+    };
+  }
+  return { kind: 'direct', returnPath };
 }
 
 function authErrorMessage(error: ApiError): string {

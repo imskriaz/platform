@@ -23,3 +23,36 @@ test('preserves settings that the Customiser does not edit', async () => {
   assert.match(source, /status: settings\.status/);
   assert.doesNotMatch(source, /access_mode/);
 });
+
+test('uses a focused section, subsection, and settings stack', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /location\.section === null/);
+  assert.match(source, /location\.subsection === null/);
+  assert.match(source, /IDENTITY_SECTIONS/);
+  assert.match(source, /STYLE_SECTIONS/);
+  assert.match(source, /CustomiserBack/);
+  assert.doesNotMatch(source, /<Accordion/u);
+});
+
+test('keeps navigation and contextual editing compact in the live preview', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /aria-label=\{__\('Preview URL'\)\}/);
+  assert.match(source, /next\.origin !== base\.origin/);
+  assert.match(source, /__\('Open'\)/);
+  assert.match(source, /__\('Hide controls'\)/);
+  assert.match(source, /'Edit preview'/);
+  assert.match(source, /document_\.addEventListener\('click', selectElement, true\)/);
+  assert.match(source, /target\.closest\('button,input,select,textarea,form'\)/);
+});
+
+test('edits the typed Site design system and preserves per-field inheritance', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /design_system: settings\.design_system_overrides/);
+  assert.match(source, /effectiveDraftDesignSystem/);
+  assert.match(source, /design_system_is_network_default/);
+  assert.match(source, /onChange\(field\.key, null\)/);
+  assert.match(source, /siteApplicationURL\(environment\.data\.site_url/);
+});

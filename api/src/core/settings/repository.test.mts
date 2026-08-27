@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SettingsRepository } from './repository.ts';
 import { NetworkSettingsRevisionConflictError } from './errors.ts';
+import { testSiteDesignSystem } from '../../testing/site-design-system.mts';
 
 test('settings repository establishes resolved tenant and authority RLS context', async () => {
   let context: Record<string, unknown> | undefined;
@@ -88,6 +89,15 @@ test('site settings read returns only explicitly configured language directories
           }],
           rowCount: 1,
         };
+      }
+      if (sql.includes('AS primary_id FROM sites')) {
+        return { rows: [{ primary_id: '4' }], rowCount: 1 };
+      }
+      if (sql.includes("setting_key LIKE 'design.%'")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes('effective_site_design_system')) {
+        return { rows: [{ design_system: testSiteDesignSystem }], rowCount: 1 };
       }
       throw new Error(`unexpected query: ${sql}`);
     },

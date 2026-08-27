@@ -11,3 +11,4 @@ export type {
   UpdateSiteSettingsInput,
 } from './types.ts';
 export { InvalidSettingsError, normalizeNetworkSettings, normalizePermalinkSettings, normalizeSiteSettings, permalinkRevision } from './validation.ts';
+export { DESIGN_SYSTEM_KEYS, normalizeDesignSystem } from './design-system.ts';

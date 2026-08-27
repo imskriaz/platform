@@ -3,6 +3,7 @@ import type { TenantContext } from './resolver.ts';
 import { compiledThemeRegistry } from '../themes/registry.ts';
 
 export function tenantInformation(tenant: TenantContext): ApiInfo {
+  if (!tenant.design_system) throw new Error('The Site design system was not resolved.');
   return {
     network_id: tenant.network_id,
     network_name: tenant.network_name,
@@ -15,5 +16,6 @@ export function tenantInformation(tenant: TenantContext): ApiInfo {
     theme_key: tenant.theme_key ?? compiledThemeRegistry().defaultTheme().key,
     primary_locale: tenant.primary_locale ?? 'en',
     browser_locale_fallback: tenant.browser_locale_fallback === true,
+    design_system: tenant.design_system,
   };
 }

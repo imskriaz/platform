@@ -13,6 +13,7 @@ import type {
 } from './types.ts';
 import { normalizePermalinkSettings, permalinkRevision, samePermalinks } from './validation.ts';
 import { NetworkSettingsRevisionConflictError } from './errors.ts';
+import { DESIGN_SYSTEM_KEYS, designValueKind, normalizeDesignSystem, parseDesignValue, sourceMap, type SiteDesignSystem, type SiteDesignSystemInput } from './design-system.ts';
 
 export type TransactionRunner = <T>(
   context: TransactionContext,
@@ -85,6 +86,12 @@ export class SettingsRepository implements SettingsStore {
           `, [input.icon_asset_id, tenant.network_id, tenant.site_id]);
           if (!asset.rows[0]?.valid) throw new Error('The icon asset is invalid.');
         }
+        if (input.design_system?.logo_asset_id !== null && input.design_system?.logo_asset_id !== undefined) {
+          const logo = await client.query<{ valid: boolean }>(`
+            SELECT EXISTS (SELECT 1 FROM assets WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT AND status = 'active' AND mime_type LIKE 'image/%') AS valid
+          `, [input.design_system.logo_asset_id, tenant.network_id, tenant.site_id]);
+          if (!logo.rows[0]?.valid) throw new Error('The logo asset is invalid.');
+        }
         const updated = await client.query(`
           UPDATE sites
           SET name = $3, default_locale = $4, icon_asset_id = $5::BIGINT,
@@ -125,6 +132,10 @@ export class SettingsRepository implements SettingsStore {
             INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text)
             VALUES ($1::BIGINT, $2::BIGINT, $3, 'text', $4)
           `, [tenant.network_id, tenant.site_id, `language_path.${languagePath.locale}`, languagePath.path_segment]);
+        }
+        if (input.design_system) {
+          const primary = await client.query<{ is_primary: boolean }>('SELECT is_primary FROM sites WHERE id = $1::BIGINT AND network_id = $2::BIGINT', [tenant.site_id, tenant.network_id]);
+          await writeDesignSystem(client, tenant, input.design_system, primary.rows[0]?.is_primary === true);
         }
         return readSiteSettings(client, tenant);
       },
@@ -200,10 +211,66 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
     LIMIT 101
   `, [tenant.network_id, tenant.site_id]);
   if (languagePaths.rows.length > 100) throw new Error('Site language paths exceed the supported limit.');
-  return { ...row, language_paths: languagePaths.rows };
+  const designSystem = await readDesignSystem(client, tenant);
+  return { ...row, language_paths: languagePaths.rows, ...designSystem };
 }
 
-type SiteSettingsRow = Omit<SiteSettings, 'language_paths'>;
+type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default'>;
+
+async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Promise<{ design_system: SiteDesignSystem; design_system_overrides: SiteDesignSystemInput; design_system_sources: Record<string, 'default' | 'custom'>; design_system_is_network_default: boolean }> {
+  const sites = await client.query<{ primary_id: string }>('SELECT id::TEXT AS primary_id FROM sites WHERE network_id = $1::BIGINT AND is_primary = TRUE', [tenant.network_id]);
+  const primaryId = sites.rows[0]?.primary_id;
+  if (!primaryId) throw new Error('The Network primary Site was not found.');
+  const rows = await client.query<{ site_id: string; setting_key: string; value_kind: string; value_text: string | null; value_integer: string | null; value_decimal: string | null }>(`
+    SELECT site_id::TEXT, setting_key, value_kind, value_text, value_integer::TEXT, value_decimal::TEXT
+    FROM setting
+    WHERE network_id = $1::BIGINT AND site_id IN ($2::BIGINT, $3::BIGINT)
+      AND setting_key LIKE 'design.%'
+    ORDER BY site_id = $3::BIGINT DESC
+  `, [tenant.network_id, primaryId, tenant.site_id]);
+  const effectiveResult = await client.query<{ design_system: SiteDesignSystem }>('SELECT effective_site_design_system($1::BIGINT, $2::BIGINT) AS design_system', [tenant.network_id, tenant.site_id]);
+  const effective = effectiveResult.rows[0]?.design_system;
+  if (!effective) throw new Error('The Site style was not found.');
+  const local = Object.fromEntries(DESIGN_SYSTEM_KEYS.map((key) => [key, null])) as SiteDesignSystemInput;
+  const overrides = new Set<keyof SiteDesignSystem>();
+  for (const row of rows.rows) {
+    const key = row.setting_key.slice('design.'.length) as keyof SiteDesignSystem;
+    if (!DESIGN_SYSTEM_KEYS.includes(key as typeof DESIGN_SYSTEM_KEYS[number])) continue;
+    const raw = row.value_kind === 'integer' ? row.value_integer : row.value_kind === 'decimal' ? row.value_decimal : row.value_text;
+    if (raw === null) continue;
+    if (tenant.site_id === primaryId || row.site_id === tenant.site_id) {
+      overrides.add(key);
+      local[key] = parseDesignValue(key, raw) as never;
+    }
+  }
+  if (tenant.site_id === primaryId) {
+    for (const key of DESIGN_SYSTEM_KEYS) {
+      if (key === 'logo_asset_id' && !overrides.has(key)) continue;
+      overrides.add(key);
+      local[key] = effective[key] as never;
+    }
+  }
+  return { design_system: effective, design_system_overrides: local, design_system_sources: sourceMap(overrides), design_system_is_network_default: tenant.site_id === primaryId };
+}
+
+async function writeDesignSystem(client: PoolClient, tenant: SettingsTenant, input: SiteDesignSystemInput, primary: boolean): Promise<void> {
+  const normalized = normalizeDesignSystem(input, primary);
+  for (const key of DESIGN_SYSTEM_KEYS) {
+    const value = normalized[key];
+    if (value === null) {
+      await client.query('DELETE FROM setting WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND setting_key = $3', [tenant.network_id, tenant.site_id, `design.${key}`]);
+      continue;
+    }
+    const kind = designValueKind(key);
+    await client.query(`
+      INSERT INTO setting (network_id, site_id, setting_key, value_kind, value_text, value_integer, value_decimal)
+      VALUES ($1::BIGINT, $2::BIGINT, $3, $4::meta_value_kind, $5, $6::BIGINT, $7::NUMERIC)
+      ON CONFLICT (network_id, site_id, setting_key) DO UPDATE SET value_kind = EXCLUDED.value_kind,
+        value_text = EXCLUDED.value_text, value_integer = EXCLUDED.value_integer, value_decimal = EXCLUDED.value_decimal,
+        value_boolean = NULL, value_timestamp = NULL, value_json = NULL
+    `, [tenant.network_id, tenant.site_id, `design.${key}`, kind, kind === 'text' ? String(value) : null, kind === 'integer' ? value : null, kind === 'decimal' ? value : null]);
+  }
+}
 
 async function readPermalinks(client: PoolClient, tenant: SettingsTenant): Promise<SitePermalinkSettings> {
   const result = await client.query<{ structure: string; category_base: string; tag_base: string }>(`

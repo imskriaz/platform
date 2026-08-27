@@ -22,6 +22,60 @@ body {
   color: var(--text-primary);
 }
 
+.site-theme-community {
+  font-family: var(--site-font-body);
+  font-size: var(--site-font-size);
+  line-height: var(--site-line-height);
+  letter-spacing: var(--site-letter-spacing);
+}
+
+.site-theme-community :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--site-font-heading);
+  font-weight: var(--site-heading-weight);
+}
+
+.site-theme-community :is(a, button, input, select, textarea, summary) {
+  transition-duration: var(--site-transition);
+}
+
+.site-theme-community :is(input, select, textarea) {
+  min-height: var(--site-control-height);
+  border-radius: var(--site-control-radius);
+  border-width: var(--site-field-border-width);
+  background: var(--site-field-background);
+  padding-inline: var(--site-input-padding);
+}
+
+.site-theme-community :is(input, select, textarea):focus-visible {
+  outline: var(--site-focus-width) solid var(--site-focus);
+  outline-offset: var(--site-focus-width);
+}
+
+.site-theme-community .site-primary-action {
+  min-height: var(--site-control-height);
+  border-width: var(--site-button-border-width);
+  border-color: var(--site-primary);
+  border-radius: var(--site-control-radius);
+  background: var(--site-button-background);
+  color: var(--site-button-color);
+  padding-inline: var(--site-button-padding);
+  font-size: var(--site-button-font-size);
+}
+
+.site-theme-community .site-card {
+  border-width: var(--site-card-border-width);
+  border-color: var(--site-border);
+  border-radius: var(--site-card-radius);
+  background: var(--site-surface);
+  box-shadow: var(--site-card-shadow);
+}
+
+.site-theme-community .site-navigation {
+  border-width: var(--site-navigation-border-width);
+  border-color: var(--site-border);
+  background: var(--site-navigation-background);
+}
+
 .login-phone-field {
   --iti-border-color: var(--border-strong);
   --iti-dialcode-color: var(--text-secondary);

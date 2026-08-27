@@ -296,10 +296,19 @@ msgstr ""
 msgid "Change Site Icon"
 msgstr ""
 
+msgid "Change Site icon"
+msgstr ""
+
+msgid "Change Site logo"
+msgstr ""
+
 msgid "Change poster"
 msgstr ""
 
 msgid "Change the current filters or add a Language at Platform scope."
+msgstr ""
+
+msgid "Changes could not be saved. Check the values and try again."
 msgstr ""
 
 msgid "Check list"
@@ -317,7 +326,19 @@ msgstr ""
 msgid "Choose Site Icon"
 msgstr ""
 
+msgid "Choose Site icon"
+msgstr ""
+
+msgid "Choose Site logo"
+msgstr ""
+
 msgid "Choose a Site Icon"
+msgstr ""
+
+msgid "Choose a Site icon"
+msgstr ""
+
+msgid "Choose a Site logo"
 msgstr ""
 
 msgid "Choose a city in the same timezone as this Site."
@@ -470,6 +491,9 @@ msgstr ""
 msgid "Current Site icon"
 msgstr ""
 
+msgid "Custom"
+msgstr ""
+
 msgid "Customise"
 msgstr ""
 
@@ -515,10 +539,16 @@ msgstr ""
 msgid "Deactivate"
 msgstr ""
 
+msgid "Default"
+msgstr ""
+
 msgid "Default confirmation"
 msgstr ""
 
 msgid "Default policy for temporary Site access."
+msgstr ""
+
+msgid "Default style"
 msgstr ""
 
 msgid "Delete"
@@ -632,6 +662,9 @@ msgstr ""
 msgid "Edit media details"
 msgstr ""
 
+msgid "Edit preview"
+msgstr ""
+
 msgid "Edit row {number}"
 msgstr ""
 
@@ -648,6 +681,9 @@ msgid "Enabled for Sites"
 msgstr ""
 
 msgid "English"
+msgstr ""
+
+msgid "Enter a URL from this Site."
 msgstr ""
 
 msgid "Enter the directory without slashes."
@@ -795,6 +831,9 @@ msgid "Help"
 msgstr ""
 
 msgid "Help topics"
+msgstr ""
+
+msgid "Hide controls"
 msgstr ""
 
 msgid "Howdy,"
@@ -1397,10 +1436,16 @@ msgstr ""
 msgid "Only roles configurable at this administration level are listed. Higher authority is not disclosed here."
 msgstr ""
 
+msgid "Open"
+msgstr ""
+
 msgid "Open Customiser"
 msgstr ""
 
 msgid "Open Site"
+msgstr ""
+
+msgid "Open Site in a new tab"
 msgstr ""
 
 msgid "Open navigation"
@@ -1569,6 +1614,9 @@ msgid "Preview"
 msgstr ""
 
 msgid "Preview Changes"
+msgstr ""
+
+msgid "Preview URL"
 msgstr ""
 
 msgid "Preview and export PDF"
@@ -1850,6 +1898,9 @@ msgstr ""
 msgid "Select all items on this page"
 msgstr ""
 
+msgid "Select an element"
+msgstr ""
+
 msgid "Select an option"
 msgstr ""
 
@@ -1901,6 +1952,9 @@ msgstr ""
 msgid "Share to Sites in"
 msgstr ""
 
+msgid "Show controls"
+msgstr ""
+
 msgid "Shown after a response is accepted."
 msgstr ""
 
@@ -1937,7 +1991,16 @@ msgstr ""
 msgid "Site administration"
 msgstr ""
 
+msgid "Site icon"
+msgstr ""
+
 msgid "Site icon selected"
+msgstr ""
+
+msgid "Site identity"
+msgstr ""
+
+msgid "Site logo"
 msgstr ""
 
 msgid "Site name"
@@ -1953,6 +2016,9 @@ msgid "Site root"
 msgstr ""
 
 msgid "Site setup"
+msgstr ""
+
+msgid "Site style"
 msgstr ""
 
 msgid "Site unavailable"
@@ -2162,6 +2228,9 @@ msgstr ""
 msgid "This destination does not belong to Site administration."
 msgstr ""
 
+msgid "This page cannot be edited here."
+msgstr ""
+
 msgid "This permanently removes the Site and its configuration. This cannot be undone."
 msgstr ""
 
@@ -2312,6 +2381,12 @@ msgstr ""
 msgid "Use as Site Icon"
 msgstr ""
 
+msgid "Use as Site icon"
+msgstr ""
+
+msgid "Use as Site logo"
+msgstr ""
+
 msgid "Use as poster"
 msgstr ""
 
@@ -2319,6 +2394,9 @@ msgid "Use as primary language"
 msgstr ""
 
 msgid "Use as the default role for signed-in users"
+msgstr ""
+
+msgid "Use default"
 msgstr ""
 
 msgid "Use inherited"
@@ -2544,6 +2622,9 @@ msgid "videos"
 msgstr ""
 
 msgid "will be removed and cannot be restored."
+msgstr ""
+
+msgid "{count} custom"
 msgstr ""
 
 msgid "{count} of {maximum} alternate addresses used."

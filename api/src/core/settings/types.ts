@@ -6,6 +6,7 @@ import type {
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
 } from '@platform/api-client';
+import type { SiteDesignSystem, SiteDesignSystemInput, SiteDesignSystemSources } from './design-system.ts';
 
 export type {
   NetworkSettings,
@@ -14,6 +15,9 @@ export type {
   UpdateSiteSettingsInput,
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
+  SiteDesignSystem,
+  SiteDesignSystemInput,
+  SiteDesignSystemSources,
 };
 
 export type SettingsStore = {

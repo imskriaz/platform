@@ -27,6 +27,7 @@ import {
   siteApplicationURL,
 } from "@/lib/siteApplicationURL";
 import { usePublicLocalization } from "./PublicLocalization";
+import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 
 export function useSitePresentation() {
   const info = useApiInfo();
@@ -41,7 +42,9 @@ export function useSitePresentation() {
     : "public";
   const site: ThemeSite | undefined = info.data
     ? {
-        iconUrl: info.data.site_icon_url ?? undefined,
+        iconUrl: info.data.design_system?.logo_asset_id
+          ? siteApplicationURL(info.data.url, `/api/v1/assets/${info.data.design_system.logo_asset_id}/content`)
+          : info.data.site_icon_url ?? undefined,
         networkName: info.data.network_name,
         siteName: info.data.site_name,
       }
@@ -142,6 +145,7 @@ export function SitePageChrome({
   }
 
   return (
+    <div className="flex min-h-screen flex-col" style={siteDesignSystemStyle(info.data?.design_system)}>
     <theme.Root surface={surface}>
       <SiteFormThemeProvider adapter={theme.formAdapter}>
         {context && (
@@ -239,5 +243,6 @@ export function SitePageChrome({
         )}
       </SiteFormThemeProvider>
     </theme.Root>
+    </div>
   );
 }

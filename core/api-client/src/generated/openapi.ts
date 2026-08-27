@@ -2382,6 +2382,7 @@ export interface components {
             theme_key: string;
             primary_locale: string;
             browser_locale_fallback: boolean;
+            design_system: components["schemas"]["SiteDesignSystem"];
         };
         AuthMethods: {
             /** @constant */
@@ -3860,6 +3861,125 @@ export interface components {
             locale: string;
             path_segment: string;
         };
+        SiteDesignSystem: {
+            logo_asset_id: string | null;
+            primary_color: string;
+            secondary_color: string;
+            accent_color: string;
+            background_color: string;
+            surface_color: string;
+            text_color: string;
+            muted_text_color: string;
+            border_color: string;
+            link_color: string;
+            focus_color: string;
+            success_color: string;
+            warning_color: string;
+            danger_color: string;
+            /** @enum {string} */
+            body_font: "system" | "sans" | "serif" | "mono";
+            /** @enum {string} */
+            heading_font: "system" | "sans" | "serif" | "mono";
+            base_font_size: number;
+            heading_scale: number;
+            body_line_height: number;
+            /** @enum {integer} */
+            heading_weight: 500 | 600 | 700 | 800;
+            letter_spacing: number;
+            spacing_scale: number;
+            page_gutter: number;
+            section_gap: number;
+            component_gap: number;
+            card_padding: number;
+            content_width: number;
+            wide_content_width: number;
+            header_height: number;
+            navigation_width: number;
+            control_radius: number;
+            card_radius: number;
+            border_width: number;
+            /** @enum {string} */
+            shadow_preset: "none" | "subtle" | "standard";
+            control_height: number;
+            /** @enum {string} */
+            button_size: "sm" | "md" | "lg";
+            icon_size: number;
+            /** @enum {string} */
+            input_density: "compact" | "comfortable" | "spacious";
+            focus_ring_width: number;
+            /** @enum {string} */
+            card_treatment: "flat" | "bordered" | "elevated";
+            /** @enum {string} */
+            navigation_treatment: "plain" | "bordered" | "filled";
+            /** @enum {string} */
+            field_treatment: "outline" | "underline" | "filled";
+            /** @enum {string} */
+            button_treatment: "solid" | "soft" | "outline";
+            /** @enum {string} */
+            motion_preset: "none" | "reduced" | "standard";
+            transition_duration: number;
+        };
+        SiteDesignSystemInput: {
+            logo_asset_id: string | null;
+            primary_color: string | null;
+            secondary_color: string | null;
+            accent_color: string | null;
+            background_color: string | null;
+            surface_color: string | null;
+            text_color: string | null;
+            muted_text_color: string | null;
+            border_color: string | null;
+            link_color: string | null;
+            focus_color: string | null;
+            success_color: string | null;
+            warning_color: string | null;
+            danger_color: string | null;
+            /** @enum {string|null} */
+            body_font: "system" | "sans" | "serif" | "mono" | null;
+            /** @enum {string|null} */
+            heading_font: "system" | "sans" | "serif" | "mono" | null;
+            base_font_size: number | null;
+            heading_scale: number | null;
+            body_line_height: number | null;
+            /** @enum {integer|null} */
+            heading_weight: 500 | 600 | 700 | 800 | null;
+            letter_spacing: number | null;
+            spacing_scale: number | null;
+            page_gutter: number | null;
+            section_gap: number | null;
+            component_gap: number | null;
+            card_padding: number | null;
+            content_width: number | null;
+            wide_content_width: number | null;
+            header_height: number | null;
+            navigation_width: number | null;
+            control_radius: number | null;
+            card_radius: number | null;
+            border_width: number | null;
+            /** @enum {string|null} */
+            shadow_preset: "none" | "subtle" | "standard" | null;
+            control_height: number | null;
+            /** @enum {string|null} */
+            button_size: "sm" | "md" | "lg" | null;
+            icon_size: number | null;
+            /** @enum {string|null} */
+            input_density: "compact" | "comfortable" | "spacious" | null;
+            focus_ring_width: number | null;
+            /** @enum {string|null} */
+            card_treatment: "flat" | "bordered" | "elevated" | null;
+            /** @enum {string|null} */
+            navigation_treatment: "plain" | "bordered" | "filled" | null;
+            /** @enum {string|null} */
+            field_treatment: "outline" | "underline" | "filled" | null;
+            /** @enum {string|null} */
+            button_treatment: "solid" | "soft" | "outline" | null;
+            /** @enum {string|null} */
+            motion_preset: "none" | "reduced" | "standard" | null;
+            transition_duration: number | null;
+        };
+        SiteDesignSystemSources: {
+            [key: string]: "default" | "custom";
+        };
         SiteSettings: {
             site_title: string;
             tagline: string;
@@ -3875,6 +3995,10 @@ export interface components {
             icon_url: string | null;
             /** @description Prefer the browser language for public content and UI when that language is active; otherwise use the Site default. */
             browser_locale_fallback: boolean;
+            design_system: components["schemas"]["SiteDesignSystem"];
+            design_system_overrides: components["schemas"]["SiteDesignSystemInput"];
+            design_system_sources: components["schemas"]["SiteDesignSystemSources"];
+            design_system_is_network_default: boolean;
         };
         UpdateSiteSettings: {
             site_title: string;
@@ -3889,6 +4013,7 @@ export interface components {
             date_format: string;
             icon_asset_id: string | null;
             browser_locale_fallback?: boolean;
+            design_system?: components["schemas"]["SiteDesignSystemInput"];
         };
         SitePermalinkSettings: {
             structure: string;

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from '@platform/api-client';
+import { normalizeDesignSystem } from './design-system.ts';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
 const LANGUAGE_PATH_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -56,6 +57,7 @@ export function normalizeSiteSettings(
     date_format: requireText(input.date_format, DATE_FORMAT_MAX),
     icon_asset_id: input.icon_asset_id,
     browser_locale_fallback: input.browser_locale_fallback === true,
+    ...(input.design_system ? { design_system: normalizeDesignSystem(input.design_system, false) } : {}),
   };
 }
 

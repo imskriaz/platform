@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { isAdminOperation, routeApiRequest } from './router.ts';
+import { testSiteDesignSystem } from '../testing/site-design-system.mts';
 
 const tenant = {
   network_id: 'network-1',
@@ -13,6 +14,7 @@ const tenant = {
   status: 'public' as const,
   origin: 'http://platform.localhost:3000',
   path_prefix: '/',
+  design_system: testSiteDesignSystem,
 };
 
 test('serves the OpenAPI info operation from the resolved Site', async () => {
@@ -47,6 +49,7 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
     theme_key: 'twentytwentyfive',
     primary_locale: 'en',
     browser_locale_fallback: false,
+    design_system: testSiteDesignSystem,
   });
 });
 

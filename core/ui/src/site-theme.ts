@@ -140,7 +140,7 @@ export type SiteThemeDefinition = Readonly<{
     previous: ReactNode;
     next: ReactNode;
   }>;
-  Auth: ComponentType<{ siteName: string; children: ReactNode }>;
+  Auth: ComponentType<{ siteName: string; siteIconUrl?: string; children: ReactNode }>;
 }>;
 
 export type SiteThemeManifest = Readonly<{

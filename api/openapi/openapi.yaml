@@ -3285,7 +3285,7 @@ components:
         effective_at: {type: string, format: date-time}
     ApiInfo:
       type: object
-      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key, primary_locale, browser_locale_fallback]
+      required: [network_id, network_name, site_id, site_name, site_icon_url, url, scope, status, theme_key, primary_locale, browser_locale_fallback, design_system]
       properties:
         network_id: {type: string}
         network_name: {type: string}
@@ -3299,6 +3299,7 @@ components:
         theme_key: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$', maxLength: 160}
         primary_locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         browser_locale_fallback: {type: boolean}
+        design_system: {$ref: '#/components/schemas/SiteDesignSystem'}
     AuthMethods:
       type: object
       additionalProperties: false
@@ -5375,9 +5376,114 @@ components:
       properties:
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$', minLength: 2, maxLength: 20}
         path_segment: {type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', minLength: 1, maxLength: 40}
+    SiteDesignSystem:
+      type: object
+      additionalProperties: false
+      required: [logo_asset_id, primary_color, secondary_color, accent_color, background_color, surface_color, text_color, muted_text_color, border_color, link_color, focus_color, success_color, warning_color, danger_color, body_font, heading_font, base_font_size, heading_scale, body_line_height, heading_weight, letter_spacing, spacing_scale, page_gutter, section_gap, component_gap, card_padding, content_width, wide_content_width, header_height, navigation_width, control_radius, card_radius, border_width, shadow_preset, control_height, button_size, icon_size, input_density, focus_ring_width, card_treatment, navigation_treatment, field_treatment, button_treatment, motion_preset, transition_duration]
+      properties:
+        logo_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        primary_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        secondary_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        accent_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        background_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        surface_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        text_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        muted_text_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        border_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        link_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        focus_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        success_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        warning_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        danger_color: {type: string, pattern: '^#[0-9A-Fa-f]{6}$'}
+        body_font: {type: string, enum: [system, sans, serif, mono]}
+        heading_font: {type: string, enum: [system, sans, serif, mono]}
+        base_font_size: {type: integer, minimum: 14, maximum: 20}
+        heading_scale: {type: number, minimum: 1.1, maximum: 1.5}
+        body_line_height: {type: number, minimum: 1.2, maximum: 2.2}
+        heading_weight: {type: integer, enum: [500, 600, 700, 800]}
+        letter_spacing: {type: number, minimum: -0.05, maximum: 0.1}
+        spacing_scale: {type: number, minimum: 0.75, maximum: 1.5}
+        page_gutter: {type: integer, minimum: 12, maximum: 64}
+        section_gap: {type: integer, minimum: 8, maximum: 96}
+        component_gap: {type: integer, minimum: 4, maximum: 48}
+        card_padding: {type: integer, minimum: 8, maximum: 48}
+        content_width: {type: integer, minimum: 640, maximum: 1600}
+        wide_content_width: {type: integer, minimum: 960, maximum: 2200}
+        header_height: {type: integer, minimum: 40, maximum: 120}
+        navigation_width: {type: integer, minimum: 180, maximum: 420}
+        control_radius: {type: integer, minimum: 0, maximum: 24}
+        card_radius: {type: integer, minimum: 0, maximum: 32}
+        border_width: {type: integer, minimum: 0, maximum: 4}
+        shadow_preset: {type: string, enum: [none, subtle, standard]}
+        control_height: {type: integer, minimum: 40, maximum: 64}
+        button_size: {type: string, enum: [sm, md, lg]}
+        icon_size: {type: integer, minimum: 14, maximum: 32}
+        input_density: {type: string, enum: [compact, comfortable, spacious]}
+        focus_ring_width: {type: integer, minimum: 1, maximum: 4}
+        card_treatment: {type: string, enum: [flat, bordered, elevated]}
+        navigation_treatment: {type: string, enum: [plain, bordered, filled]}
+        field_treatment: {type: string, enum: [outline, underline, filled]}
+        button_treatment: {type: string, enum: [solid, soft, outline]}
+        motion_preset: {type: string, enum: [none, reduced, standard]}
+        transition_duration: {type: integer, minimum: 0, maximum: 400}
+    SiteDesignSystemInput:
+      type: object
+      additionalProperties: false
+      required: [logo_asset_id, primary_color, secondary_color, accent_color, background_color, surface_color, text_color, muted_text_color, border_color, link_color, focus_color, success_color, warning_color, danger_color, body_font, heading_font, base_font_size, heading_scale, body_line_height, heading_weight, letter_spacing, spacing_scale, page_gutter, section_gap, component_gap, card_padding, content_width, wide_content_width, header_height, navigation_width, control_radius, card_radius, border_width, shadow_preset, control_height, button_size, icon_size, input_density, focus_ring_width, card_treatment, navigation_treatment, field_treatment, button_treatment, motion_preset, transition_duration]
+      properties:
+        logo_asset_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
+        primary_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        secondary_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        accent_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        background_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        surface_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        text_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        muted_text_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        border_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        link_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        focus_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        success_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        warning_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        danger_color: {type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$'}
+        body_font: {type: [string, 'null'], enum: [system, sans, serif, mono, null]}
+        heading_font: {type: [string, 'null'], enum: [system, sans, serif, mono, null]}
+        base_font_size: {type: [integer, 'null'], minimum: 14, maximum: 20}
+        heading_scale: {type: [number, 'null'], minimum: 1.1, maximum: 1.5}
+        body_line_height: {type: [number, 'null'], minimum: 1.2, maximum: 2.2}
+        heading_weight: {type: [integer, 'null'], enum: [500, 600, 700, 800, null]}
+        letter_spacing: {type: [number, 'null'], minimum: -0.05, maximum: 0.1}
+        spacing_scale: {type: [number, 'null'], minimum: 0.75, maximum: 1.5}
+        page_gutter: {type: [integer, 'null'], minimum: 12, maximum: 64}
+        section_gap: {type: [integer, 'null'], minimum: 8, maximum: 96}
+        component_gap: {type: [integer, 'null'], minimum: 4, maximum: 48}
+        card_padding: {type: [integer, 'null'], minimum: 8, maximum: 48}
+        content_width: {type: [integer, 'null'], minimum: 640, maximum: 1600}
+        wide_content_width: {type: [integer, 'null'], minimum: 960, maximum: 2200}
+        header_height: {type: [integer, 'null'], minimum: 40, maximum: 120}
+        navigation_width: {type: [integer, 'null'], minimum: 180, maximum: 420}
+        control_radius: {type: [integer, 'null'], minimum: 0, maximum: 24}
+        card_radius: {type: [integer, 'null'], minimum: 0, maximum: 32}
+        border_width: {type: [integer, 'null'], minimum: 0, maximum: 4}
+        shadow_preset: {type: [string, 'null'], enum: [none, subtle, standard, null]}
+        control_height: {type: [integer, 'null'], minimum: 40, maximum: 64}
+        button_size: {type: [string, 'null'], enum: [sm, md, lg, null]}
+        icon_size: {type: [integer, 'null'], minimum: 14, maximum: 32}
+        input_density: {type: [string, 'null'], enum: [compact, comfortable, spacious, null]}
+        focus_ring_width: {type: [integer, 'null'], minimum: 1, maximum: 4}
+        card_treatment: {type: [string, 'null'], enum: [flat, bordered, elevated, null]}
+        navigation_treatment: {type: [string, 'null'], enum: [plain, bordered, filled, null]}
+        field_treatment: {type: [string, 'null'], enum: [outline, underline, filled, null]}
+        button_treatment: {type: [string, 'null'], enum: [solid, soft, outline, null]}
+        motion_preset: {type: [string, 'null'], enum: [none, reduced, standard, null]}
+        transition_duration: {type: [integer, 'null'], minimum: 0, maximum: 400}
+    SiteDesignSystemSources:
+      type: object
+      additionalProperties:
+        type: string
+        enum: [default, custom]
     SiteSettings:
       type: object
-      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback]
+      required: [site_title, tagline, administration_email, phone, status, primary_locale, language_paths, timezone, date_format, icon_asset_id, icon_url, browser_locale_fallback, design_system, design_system_overrides, design_system_sources, design_system_is_network_default]
       properties:
         site_title: {type: string, minLength: 1, maxLength: 160}
         tagline: {type: string, maxLength: 240}
@@ -5391,6 +5497,10 @@ components:
         icon_asset_id: {type: [string, 'null']}
         icon_url: {type: [string, 'null']}
         browser_locale_fallback: {type: boolean, description: Prefer the browser language for public content and UI when that language is active; otherwise use the Site default.}
+        design_system: {$ref: '#/components/schemas/SiteDesignSystem'}
+        design_system_overrides: {$ref: '#/components/schemas/SiteDesignSystemInput'}
+        design_system_sources: {$ref: '#/components/schemas/SiteDesignSystemSources'}
+        design_system_is_network_default: {type: boolean}
     UpdateSiteSettings:
       type: object
       additionalProperties: false
@@ -5407,6 +5517,7 @@ components:
         date_format: {type: string, minLength: 1, maxLength: 40}
         icon_asset_id: {type: [string, 'null']}
         browser_locale_fallback: {type: boolean}
+        design_system: {$ref: '#/components/schemas/SiteDesignSystemInput'}
     SitePermalinkSettings:
       type: object
       additionalProperties: false

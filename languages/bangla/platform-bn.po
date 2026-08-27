@@ -2607,3 +2607,84 @@ msgstr "গুরুত্বপূর্ণ"
 
 msgid "Review recent activity"
 msgstr "সাম্প্রতিক কার্যক্রম দেখুন"
+
+msgid "Change Site icon"
+msgstr "সাইট আইকন পরিবর্তন করুন"
+
+msgid "Change Site logo"
+msgstr "সাইট লোগো পরিবর্তন করুন"
+
+msgid "Changes could not be saved. Check the values and try again."
+msgstr "পরিবর্তনগুলো সংরক্ষণ করা যায়নি। মানগুলো দেখে আবার চেষ্টা করুন।"
+
+msgid "Choose Site icon"
+msgstr "সাইট আইকন বেছে নিন"
+
+msgid "Choose Site logo"
+msgstr "সাইট লোগো বেছে নিন"
+
+msgid "Choose a Site icon"
+msgstr "একটি সাইট আইকন বেছে নিন"
+
+msgid "Choose a Site logo"
+msgstr "একটি সাইট লোগো বেছে নিন"
+
+msgid "Default style"
+msgstr "ডিফল্ট স্টাইল"
+
+msgid "Edit preview"
+msgstr "প্রিভিউ সম্পাদনা করুন"
+
+msgid "Enter a URL from this Site."
+msgstr "এই সাইটের একটি URL লিখুন।"
+
+msgid "Hide controls"
+msgstr "কন্ট্রোল লুকান"
+
+msgid "Open"
+msgstr "খুলুন"
+
+msgid "Open Site in a new tab"
+msgstr "নতুন ট্যাবে সাইট খুলুন"
+
+msgid "Preview URL"
+msgstr "প্রিভিউ URL"
+
+msgid "Select an element"
+msgstr "একটি অংশ বেছে নিন"
+
+msgid "Show controls"
+msgstr "কন্ট্রোল দেখান"
+
+msgid "Site icon"
+msgstr "সাইট আইকন"
+
+msgid "Site identity"
+msgstr "সাইট পরিচিতি"
+
+msgid "Site logo"
+msgstr "সাইট লোগো"
+
+msgid "Site style"
+msgstr "সাইট স্টাইল"
+
+msgid "Use as Site icon"
+msgstr "সাইট আইকন হিসেবে ব্যবহার করুন"
+
+msgid "Use as Site logo"
+msgstr "সাইট লোগো হিসেবে ব্যবহার করুন"
+
+msgid "Use default"
+msgstr "ডিফল্ট ব্যবহার করুন"
+
+msgid "{count} custom"
+msgstr "{count}টি কাস্টম"
+
+msgid "This page cannot be edited here."
+msgstr "এই পৃষ্ঠাটি এখানে সম্পাদনা করা যাবে না।"
+
+msgid "Custom"
+msgstr "কাস্টম"
+
+msgid "Default"
+msgstr "ডিফল্ট"

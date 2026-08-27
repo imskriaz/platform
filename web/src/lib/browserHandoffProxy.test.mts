@@ -20,13 +20,15 @@ test('completes successful browser handoffs as server redirects before rendering
   assert.match(source, /AbortSignal\.timeout\(timeoutMs\)/u);
 });
 
-test('keeps automatic client fallback silent and avoids redundant session checks', async () => {
+test('renders direct sign-in immediately while keeping automatic handoffs quiet', async () => {
   const [source, experience] = await Promise.all([
     readFile(loginURL, 'utf8'),
     readFile(loginExperienceURL, 'utf8'),
   ]);
 
-  assert.match(source, /enabled: ready && flow\.current\?\.kind === 'direct'/);
+  assert.match(source, /enabled: flow\.current\.kind === 'direct'/);
+  assert.match(source, /useState\(flow\.current\.kind === 'direct'\)/);
+  assert.ok(source.indexOf('if (showOtp)') < source.indexOf('if (!flowError)'));
   assert.match(source, /if \(current\.kind === 'authorize'\)[\s\S]*authorize\.mutate/);
   assert.match(source, /if \(!flowError\)[\s\S]*LoginLoadingState/);
   assert.match(experience, /Opening your destination/);

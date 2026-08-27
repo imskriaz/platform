@@ -3,6 +3,7 @@
 import {
   ApiError,
   useAuthMethods,
+  useApiInfo,
   useRequestOtp,
   useVerifyOtp,
   useVerifyPassword,
@@ -29,6 +30,8 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 import { OtpCodeInput } from './OtpCodeInput';
 import { useSiteTheme } from '@/themes/useSiteTheme';
+import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
+import { siteApplicationURL } from '@/lib/siteApplicationURL';
 
 type IdentityType = 'phone' | 'email';
 type SignInMode = 'otp' | 'password';
@@ -138,18 +141,6 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
     if (nextType) setSelectedIdentityType(nextType);
     const selectedType = nextType ?? identityType;
     setModePreferences((current) => ({ ...current, [selectedType]: nextMode }));
-  }
-
-  if (authMethods.isPending) {
-    return (
-      <LoginFrame siteName={siteName}>
-        <div aria-live="polite" role="status">
-          <LoaderCircle className="size-6 animate-spin text-[var(--teal-700)]" aria-hidden="true" />
-          <h1 className="mt-4 text-xl font-semibold text-[var(--text-primary)]">Checking sign-in options</h1>
-          <p className="mt-1.5 text-sm leading-5 text-[var(--text-secondary)]">This should only take a moment.</p>
-        </div>
-      </LoginFrame>
-    );
   }
 
   return (
@@ -522,10 +513,13 @@ export function LoginErrorState({ siteName, error, onRetry, onRestart }: {
 
 function LoginFrame({ siteName, children }: { siteName: string; children: ReactNode }) {
   const theme = useSiteTheme();
+  const site = useApiInfo();
   return (
-    <theme.Root surface="public">
-      <theme.Auth siteName={siteName}>{children}</theme.Auth>
-    </theme.Root>
+    <div style={siteDesignSystemStyle(site.data?.design_system)}>
+      <theme.Root surface="public">
+        <theme.Auth siteName={siteName} siteIconUrl={site.data?.design_system?.logo_asset_id ? siteApplicationURL(site.data.url, `/api/v1/assets/${site.data.design_system.logo_asset_id}/content`) : site.data?.site_icon_url ?? undefined}>{children}</theme.Auth>
+      </theme.Root>
+    </div>
   );
 }
 
