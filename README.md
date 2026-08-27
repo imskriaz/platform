@@ -14,3 +14,21 @@ npm run dev
 ```
 
 PostgreSQL and `.env` roles must already exist. See [operations](docs/10-OPERATIONS.md), [remaining work](docs/09-ROADMAP.md), and [UI rules](docs/15-UI_EXPERIENCE_RULESET.md).
+
+## UI development and validation
+
+UI work is built from the shared semantic Site Design System and reusable Core UI primitives. Feature components consume semantic variables; they should not introduce raw colors, typography, spacing, radii, or shadows. The Community Theme provides the member-facing, LinkedIn-inspired presentation while the administration shell follows the WordPress-style rules in the UI guide.
+
+Keep browser checks close to the change:
+
+```powershell
+# Start the managed local stack
+corepack pnpm dev
+
+# Open a route and inspect it with the free Playwright CLI
+npx --yes --package @playwright/cli playwright-cli open http://localhost:3000/
+npx --yes --package @playwright/cli playwright-cli snapshot
+npx --yes --package @playwright/cli playwright-cli screenshot
+```
+
+Take a fresh snapshot after navigation or any menu, dialog, tab, or responsive-state change. Store local captures under `output/playwright/`; do not commit generated browser artifacts. Acceptance covers desktop and mobile hierarchy, 44px touch targets, keyboard focus, overflow, loading/empty/error/success states, console errors, and failed network requests. The in-app browser remains the acceptance surface when it is connected; Playwright is the repeatable local inspection path.

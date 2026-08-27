@@ -14,3 +14,11 @@
 - Reuse admin shell/list primitives. Cover loading, active, empty, permission, conflict, error, success, and applicable degraded states.
 - Accept only after desktop/mobile browser evidence confirms hierarchy, density, accessibility, shortest flow, and clean console/network behavior.
 - Member area linkedin parity, admin area wordpress parity
+
+## Implementation and review loop
+
+1. Start from the typed Site Design System and a shared Core UI primitive before adding feature markup.
+2. Keep one primary action per view, expose the current state beside that action, and make recovery visible when a request fails.
+3. Validate the affected route at desktop and mobile widths with Playwright CLI. Snapshot before using element references, then snapshot again after navigation or any substantial UI change.
+4. Check keyboard focus, touch-target size, overflow, loading/empty/error/success states, console output, and failed network requests. Save temporary captures under `output/playwright/` and exclude them from commits.
+5. Use the connected in-app browser for final rendered acceptance when it is available; source review and automated interaction tests do not replace rendered evidence.
