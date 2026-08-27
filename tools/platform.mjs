@@ -1206,11 +1206,13 @@ async function start(command = 'start') {
     const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
     console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
     console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
-    if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);
     console.log('Infrastructure mode: installed PostgreSQL');
     await startNativeInfrastructure(env);
     requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
     applyDatabaseMigrations(env);
+    // Do not spend time building or launch dependents until the database
+    // schema is reachable and migration history is current.
+    if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);
     const notificationWorker = startNotificationWorker(state, workerLaunch);
     await waitForNotificationWorker(state, notificationWorker);
     await ensureWebRuntime(state, env, webMode, webIdentity);

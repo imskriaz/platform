@@ -234,15 +234,15 @@ test('production compilation uses one short fixed staging directory before immut
   assert.equal(path.basename(stagingRoot).length, 22);
 });
 
-test('production startup builds a replacement before stopping the serving web process', () => {
+test('production startup applies database migrations before building a replacement', () => {
   const source = readFileSync(new URL('./platform.mjs', import.meta.url), 'utf8');
   const buildPosition = source.indexOf("if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);");
-  const migrationPosition = source.indexOf('applyDatabaseMigrations(env);', buildPosition);
+  const migrationPosition = source.indexOf('applyDatabaseMigrations(env);');
   const workerPosition = source.indexOf('await waitForNotificationWorker(state, notificationWorker);', migrationPosition);
   const cutoverPosition = source.indexOf('await ensureWebRuntime(state, env, webMode', workerPosition);
 
   assert.ok(buildPosition >= 0);
-  assert.ok(migrationPosition > buildPosition);
+  assert.ok(migrationPosition < buildPosition);
   assert.ok(workerPosition > migrationPosition);
   assert.ok(cutoverPosition > workerPosition);
 });
