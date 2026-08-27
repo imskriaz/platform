@@ -8,10 +8,13 @@ import test from 'node:test';
 import {
   applyNotificationWorkerHealthEnvironment,
   apiHealthReady,
+  changedRuntimeProcessNames,
   databaseEndpoint,
   databaseMigrationCommand,
   developmentRouteWarmConcurrency,
+  developmentRouteTimeoutMs,
   discoverStaticPageRoutes,
+  monolithReady,
   nodeDevelopmentEnvironment,
   notificationWorkerLaunchConfiguration,
   notificationWorkerStartupTimeoutMs,
@@ -28,6 +31,7 @@ import {
   resetDevelopmentBundlerCache,
   rotateLog,
   runtimeNodeEnvironment,
+  siteApiReady,
   validateRuntimeEnvironment,
   waitForNotificationWorkerReadiness,
 } from './platform.mjs';
@@ -356,6 +360,23 @@ test('development route warming stays bounded for fast startup without flooding 
   assert.equal(developmentRouteWarmConcurrency, 4);
   assert.ok(developmentRouteWarmConcurrency > 0);
   assert.ok(developmentRouteWarmConcurrency <= 8);
+  assert.equal(developmentRouteTimeoutMs, 120_000);
+});
+
+test('failed startup cleanup targets only processes created or replaced by that attempt', () => {
+  const retained = { pid: 10, identity: 'worker:stable', startedAt: '2026-01-01T00:00:00.000Z' };
+  const previous = {
+    'notification-worker': retained,
+    web: { pid: 20, identity: 'web:old', startedAt: '2026-01-01T00:00:00.000Z' },
+  };
+  const state = {
+    processes: {
+      'notification-worker': { ...retained },
+      web: { pid: 30, identity: 'web:new', startedAt: '2026-01-02T00:00:00.000Z' },
+    },
+  };
+  assert.deepEqual(changedRuntimeProcessNames(state, previous), ['web']);
+  assert.deepEqual(changedRuntimeProcessNames({ processes: previous }, previous), []);
 });
 
 test('runtime startup requires one canonical Platform URL and durable authorities', () => {
@@ -403,6 +424,46 @@ test('Node readiness requires the Platform API health contract', async () => {
 
     response = { status: 200, body: { status: 'ok', service: 'another-service' } };
     assert.equal(await apiHealthReady(url), false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('monolith readiness requires both dependency readiness and a routable Site API', async () => {
+  let readyStatus = 200;
+  let infoStatus = 200;
+  let infoBody = { network_id: '3', site_id: '31', url: 'https://platform.example' };
+  const server = createServer((request, result) => {
+    if (request.url === '/ready') {
+      result.writeHead(readyStatus, { 'Content-Type': 'application/json' });
+      result.end(JSON.stringify({ status: readyStatus === 200 ? 'ready' : 'not_ready' }));
+      return;
+    }
+    result.writeHead(infoStatus, { 'Content-Type': 'application/json' });
+    result.end(JSON.stringify(infoBody));
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const applicationURL = `http://127.0.0.1:${address.port}`;
+    assert.equal(await siteApiReady(`${applicationURL}/api/v1/info`), true);
+    assert.equal(await monolithReady(applicationURL), true);
+
+    infoStatus = 404;
+    assert.equal(await monolithReady(applicationURL), false);
+
+    infoStatus = 200;
+    infoBody = { status: 'ready' };
+    assert.equal(await siteApiReady(`${applicationURL}/api/v1/info`), false);
+
+    readyStatus = 503;
+    infoBody = { network_id: '3', site_id: '31', url: 'https://platform.example' };
+    assert.equal(await monolithReady(applicationURL), false);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

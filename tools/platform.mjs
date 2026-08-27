@@ -53,6 +53,7 @@ const runtimeLogRetainedGenerations = 2;
 const notificationWorkerMemoryMB = 128;
 export const notificationWorkerStartupTimeoutMs = 60_000;
 export const nodeDevelopmentStartupTimeoutMs = 180_000;
+export const developmentRouteTimeoutMs = 120_000;
 export const developmentRouteWarmConcurrency = 4;
 
 function ensureStateDirectories() {
@@ -537,6 +538,33 @@ function stopProcess(record) {
   }
 }
 
+export function changedRuntimeProcessNames(state, previousProcesses) {
+  return ['notification-worker', 'web'].filter((name) => {
+    const current = state.processes[name];
+    const previous = previousProcesses[name];
+    if (!current) return false;
+    return !previous
+      || current.pid !== previous.pid
+      || current.identity !== previous.identity
+      || current.startedAt !== previous.startedAt;
+  });
+}
+
+function cleanupFailedRuntimeStart(state, previousProcesses) {
+  const failures = [];
+  for (const name of changedRuntimeProcessNames(state, previousProcesses)) {
+    const record = state.processes[name];
+    try {
+      stopProcess(record);
+    } catch (error) {
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!processMatchesRecord(record)) delete state.processes[name];
+  }
+  saveState(state);
+  if (failures.length > 0) console.warn(`Could not fully clean up failed startup: ${failures.join('; ')}`);
+}
+
 function tcpReady(host, port, timeoutMs = 800) {
   return new Promise((resolve) => {
     const socket = net.createConnection({ host, port: Number(port) });
@@ -558,6 +586,29 @@ async function httpReady(url, acceptedStatuses = [200], timeoutMs = 5000) {
   } catch {
     return false;
   }
+}
+
+export async function siteApiReady(url, timeoutMs = 5000) {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
+    if (response.status !== 200) return false;
+    const payload = await response.json();
+    return payload !== null
+      && typeof payload === 'object'
+      && typeof payload.network_id === 'string'
+      && payload.network_id.length > 0
+      && typeof payload.site_id === 'string'
+      && payload.site_id.length > 0
+      && typeof payload.url === 'string'
+      && payload.url.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function monolithReady(applicationURL, timeoutMs = 5000) {
+  if (!await httpReady(`${applicationURL}/ready`, [200], timeoutMs)) return false;
+  return siteApiReady(`${applicationURL}/api/v1/info`, timeoutMs);
 }
 
 export async function apiHealthReady(url, timeoutMs = 5000) {
@@ -958,7 +1009,7 @@ async function ensureWebRuntime(state, env, mode, identity) {
   const reusable = existing
     && processMatchesRecord(existing)
     && existing.identity === identity
-    && await httpReady(`${applicationURL}/ready`);
+    && await monolithReady(applicationURL);
   if (reusable) return existing;
 
   if (existing && processMatchesRecord(existing)) {
@@ -986,7 +1037,7 @@ async function ensureWebRuntime(state, env, mode, identity) {
   );
   try {
     const timeoutMs = mode === 'dev' ? nodeDevelopmentStartupTimeoutMs : 60_000;
-    await waitFor('Node readiness', () => httpReady(`${applicationURL}/ready`), timeoutMs);
+    await waitFor('Node readiness', () => monolithReady(applicationURL), timeoutMs);
     return record;
   } catch (error) {
     stopProcess(record);
@@ -1011,7 +1062,7 @@ async function warmDevelopmentRoutes(env) {
             path: route,
             method: 'GET',
             headers: { Host: `localhost:${env.WEB_PORT}` },
-            signal: AbortSignal.timeout(30_000),
+            signal: AbortSignal.timeout(developmentRouteTimeoutMs),
           }, (response) => {
             response.resume();
             response.once('end', () => {
@@ -1110,50 +1161,56 @@ async function start(command = 'start') {
   validateRuntimeEnvironment(env);
   installUserCommands(env);
   const state = loadState();
+  const previousProcesses = { ...state.processes };
 
-  if (command === 'dev') {
-    const developmentEnvironment = nodeDevelopmentEnvironment(env);
-    const workerLaunch = notificationWorkerLaunchConfiguration(
-      'dev',
-      developmentEnvironment,
-      webFingerprint(),
-    );
-    applyNotificationWorkerHealthEnvironment(developmentEnvironment, workerLaunch.env);
-    await startNodeDevelopment(
-      state,
-      developmentEnvironment,
-      profile,
-      workerLaunch,
-    );
-    return;
-  }
-
-  env.NEXT_DIST_DIR = path.basename(productionWebBuildDirectory(fingerprint));
-  const workerLaunch = notificationWorkerLaunchConfiguration(webMode, env, fingerprint);
-  applyNotificationWorkerHealthEnvironment(env, workerLaunch.env);
-  const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
-  const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
-  console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
-  console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
-  if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);
-  console.log('Infrastructure mode: installed PostgreSQL');
-  await startNativeInfrastructure(env);
-  requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
-  applyDatabaseMigrations(env);
-  const notificationWorker = startNotificationWorker(state, workerLaunch);
-  await waitForNotificationWorker(state, notificationWorker);
-  await ensureWebRuntime(state, env, webMode, webIdentity);
   try {
-    pruneProductionWebBuilds(productionWebBuildDirectory(fingerprint));
-  } catch (error) {
-    console.warn(`Could not prune old production builds: ${error instanceof Error ? error.message : String(error)}`);
-  }
+    if (command === 'dev') {
+      const developmentEnvironment = nodeDevelopmentEnvironment(env);
+      const workerLaunch = notificationWorkerLaunchConfiguration(
+        'dev',
+        developmentEnvironment,
+        webFingerprint(),
+      );
+      applyNotificationWorkerHealthEnvironment(developmentEnvironment, workerLaunch.env);
+      await startNodeDevelopment(
+        state,
+        developmentEnvironment,
+        profile,
+        workerLaunch,
+      );
+      return;
+    }
 
-  saveState(state);
-  console.log('Platform is ready.');
-  console.log(`Web:   http://${env.WEB_HOST}:${env.WEB_PORT}`);
-  console.log(`API:   http://${env.WEB_HOST}:${env.WEB_PORT}/api/v1`);
-  console.log('Shortcut: platform');
+    env.NEXT_DIST_DIR = path.basename(productionWebBuildDirectory(fingerprint));
+    const workerLaunch = notificationWorkerLaunchConfiguration(webMode, env, fingerprint);
+    applyNotificationWorkerHealthEnvironment(env, workerLaunch.env);
+    const webIdentity = webProcessIdentity(webMode, env, profile, fingerprint);
+    const webMemoryMB = webMode === 'dev' ? profile.webDevelopmentMemoryMB : profile.webRuntimeMemoryMB;
+    console.log(`Resource profile: ${profile.name} (${webMemoryMB} MB web limit, ${profile.webBundler})`);
+    console.log(`Web mode: ${webMode === 'dev' ? 'development' : 'production'}`);
+    if (webMode === 'start') await ensureProductionWebBuild(env, fingerprint);
+    console.log('Infrastructure mode: installed PostgreSQL');
+    await startNativeInfrastructure(env);
+    requireConstrainedDatabaseEnvelope(profile, databaseEnvelopeStatus(env));
+    applyDatabaseMigrations(env);
+    const notificationWorker = startNotificationWorker(state, workerLaunch);
+    await waitForNotificationWorker(state, notificationWorker);
+    await ensureWebRuntime(state, env, webMode, webIdentity);
+    try {
+      pruneProductionWebBuilds(productionWebBuildDirectory(fingerprint));
+    } catch (error) {
+      console.warn(`Could not prune old production builds: ${error instanceof Error ? error.message : String(error)}`);
+    }
+
+    saveState(state);
+    console.log('Platform is ready.');
+    console.log(`Web:   http://${env.WEB_HOST}:${env.WEB_PORT}`);
+    console.log(`API:   http://${env.WEB_HOST}:${env.WEB_PORT}/api/v1`);
+    console.log('Shortcut: platform');
+  } catch (error) {
+    cleanupFailedRuntimeStart(state, previousProcesses);
+    throw error;
+  }
 }
 
 async function startNodeDevelopment(state, env, profile, workerLaunch) {
@@ -1215,12 +1272,12 @@ async function status() {
   const checks = nodeDevelopment
     ? [
         ['PostgreSQL', databaseReady],
-        ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
+        ['Node monolith', await monolithReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`)],
         ['Notification worker', notificationWorkerRunning],
       ]
     : [
         ['PostgreSQL', databaseReady],
-        ['Node monolith', await httpReady(`http://${env.WEB_HOST}:${env.WEB_PORT}/ready`)],
+        ['Node monolith', await monolithReady(`http://${env.WEB_HOST}:${env.WEB_PORT}`)],
         ['Notification worker', notificationWorkerRunning],
       ];
   if (profile.name === 'constrained') {
