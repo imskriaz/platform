@@ -37,7 +37,7 @@ const context = {
   transactionContext: { networkId: '3', siteId: '31', userId: '101' },
 };
 
-test('creates a draft with an empty core schema and bounded default metadata', async () => {
+test('creates a draft with one default page and bounded default metadata', async () => {
   let groups: readonly unknown[] | undefined;
   let metaWrites = 0;
   const store = schemaStore();
@@ -58,7 +58,10 @@ test('creates a draft with an empty core schema and bounded default metadata', a
   });
   const repository = new PostgreSQLFormsRepository(store, runner(client));
   const created = await repository.create(tenant, context, { name: 'Example' });
-  assert.deepEqual(groups, []);
+  assert.deepEqual(groups, [{
+    key: 'page_1', label: 'Page 1', description: '', sort_order: 0, groups: [], fields: [],
+    step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },
+  }]);
   assert.equal(metaWrites, 3);
   assert.equal(created.status, 'draft');
 });

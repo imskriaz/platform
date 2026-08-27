@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { FieldSchemaDefinition } from '@platform/field';
+import { createFieldGroupDefinition, type FieldSchemaDefinition } from '@platform/field';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
@@ -127,7 +127,10 @@ export class PostgreSQLFormsRepository implements FormsRepositoryContract {
         client,
         { networkId: tenant.network_id, siteId: tenant.site_id },
         `form-${randomUUID()}`,
-        [],
+        [{
+          ...createFieldGroupDefinition({ key: 'page_1', label: 'Page 1' }),
+          step: { key: 'page_1_step', label: 'Page 1', sort_order: 0 },
+        }],
       );
       assertStoredFormSchema(stored.schema);
       const result = await client.query<{ id: string }>(`

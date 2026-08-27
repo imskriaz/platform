@@ -189,6 +189,7 @@ export function removeSelection(
       })),
     };
   }
+  if (schema.groups.length === 1 && schema.groups[0]?.key === selection.key) return schema;
   return { ...schema, groups: reindexRootGroups(removeGroup(schema.groups, selection.key)) };
 }
 

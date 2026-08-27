@@ -2688,3 +2688,48 @@ msgstr "কাস্টম"
 
 msgid "Default"
 msgstr "ডিফল্ট"
+
+msgid "An autosave is available from {date}. Review it before making changes."
+msgstr ""
+
+msgid "Default template"
+msgstr ""
+
+msgid "Format"
+msgstr ""
+
+msgid "Full width"
+msgstr ""
+
+msgid "Saving draft…"
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "Template"
+msgstr ""
+
+msgid "An autosave is available from {date}."
+msgstr ""
+
+msgid "Autosave loaded. Review your changes, then save."
+msgstr ""
+
+msgid "No revisions yet."
+msgstr ""
+
+msgid "Review autosave"
+msgstr ""
+
+msgid "Revisions"
+msgstr ""
+
+msgid "Unknown author"
+msgstr ""
+
+msgid "Load"
+msgstr ""
+
+msgid "Revision loaded. Review your changes, then save."
+msgstr ""

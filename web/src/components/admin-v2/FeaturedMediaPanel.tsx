@@ -22,13 +22,18 @@ type DraftItem = FeaturedMediaItemInput & {
 
 type PickerTarget = { kind: 'asset' } | { kind: 'poster'; index: number };
 
-export function FeaturedMediaPanel({ postId }: { postId?: string }) {
+export function FeaturedMediaPanel({ postId, onCreateDraft }: { postId?: string; onCreateDraft?: () => Promise<string> }) {
+  // Save this content as a draft before adding featured media.
   const __ = useAdminTranslations();
-  const query = useAdminPostFeaturedMedia(postId ?? '', { enabled: Boolean(postId) });
+  const [createdPostId, setCreatedPostId] = useState<string>();
+  const resolvedPostId = postId ?? createdPostId;
+  const query = useAdminPostFeaturedMedia(resolvedPostId ?? '', { enabled: Boolean(resolvedPostId) });
   const replace = useReplaceAdminPostFeaturedMedia();
   const remove = useDeleteAdminPostFeaturedMedia();
   const [items, setItems] = useState<DraftItem[]>([]);
   const [picker, setPicker] = useState<PickerTarget>();
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const [createError, setCreateError] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -58,13 +63,22 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
     })));
   }, [query.data]);
 
-  if (!postId) {
-    return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Save this content as a draft before adding featured media.')}</p>;
-  }
-  if (query.isLoading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading featured media…')}</p>;
+  useEffect(() => {
+    if (!postId) return;
+    try {
+      const key = `platform.openFeaturedMedia.${postId}`;
+      if (window.sessionStorage.getItem(key) !== '1') return;
+      window.sessionStorage.removeItem(key);
+      setPicker({ kind: 'asset' });
+    } catch {
+      // The picker remains available through its visible button.
+    }
+  }, [postId]);
+
+  if (resolvedPostId && query.isLoading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading featured media…')}</p>;
   if (query.error) return <p className="p-3 text-sm text-red-800" role="alert">{__('Featured media could not be loaded.')}</p>;
 
-  const pending = replace.isPending || remove.isPending;
+  const pending = creatingDraft || replace.isPending || remove.isPending;
   const presentationMode: FeaturedMedia['presentation_mode'] = items.length > 1 ? 'slideshow' : 'single';
 
   function appendAsset(asset: AdminAsset) {
@@ -91,6 +105,25 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
       appendAsset(asset);
     }
     setPicker(undefined);
+  }
+
+  async function openAssetPicker() {
+    setCreateError(false);
+    if (resolvedPostId) {
+      setPicker({ kind: 'asset' });
+      return;
+    }
+    if (!onCreateDraft) return;
+    setCreatingDraft(true);
+    try {
+      const id = await onCreateDraft();
+      setCreatedPostId(id);
+      setPicker({ kind: 'asset' });
+    } catch {
+      setCreateError(true);
+    } finally {
+      setCreatingDraft(false);
+    }
   }
 
   function move(index: number, direction: -1 | 1) {
@@ -145,22 +178,22 @@ export function FeaturedMediaPanel({ postId }: { postId?: string }) {
         variant="outline"
         className="h-10 w-full rounded-none"
         disabled={pending}
-        onClick={() => setPicker({ kind: 'asset' })}
+        onClick={() => void openAssetPicker()}
       >
         <Images size={17} aria-hidden="true" />
-        {__(items.length > 0 ? 'Add media' : 'Choose featured media')}
+        {__(creatingDraft ? 'Saving draft…' : items.length > 0 ? 'Add media' : 'Choose featured media')}
       </Button>
 
-      {(replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">{__('Featured media could not be saved. Refresh and try again.')}</p>}
+      {(createError || replace.error || remove.error) && <p className="text-sm text-red-800" role="alert">{__('Featured media could not be saved. Refresh and try again.')}</p>}
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-3">
-        {query.data && <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => remove.mutate({ postId, revision: query.data!.revision })}>{__('Remove featured media')}</Button>}
+        {query.data && resolvedPostId && <Button type="button" size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={() => remove.mutate({ postId: resolvedPostId, revision: query.data!.revision })}>{__('Remove featured media')}</Button>}
         <Button
           type="button"
           size="sm"
-          disabled={pending || items.length === 0}
-          onClick={() => replace.mutate({
-            postId,
+          disabled={pending || items.length === 0 || !resolvedPostId}
+          onClick={() => resolvedPostId && replace.mutate({
+            postId: resolvedPostId,
             input: {
               revision: query.data?.revision ?? null,
               presentation_mode: presentationMode,

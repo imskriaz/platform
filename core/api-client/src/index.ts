@@ -27,6 +27,7 @@ export type BrowserAuthExchangeResult = Schemas['BrowserAuthExchangeResult'];
 export type Post = Schemas['Post'];
 export type CreatePostInput = Schemas['CreatePost'];
 export type UpdatePostInput = Schemas['UpdatePost'];
+export type PostRevision = Schemas['PostRevision'];
 export type AdminPostListQuery = operations['listAdminPosts']['parameters']['query'];
 export type PostEditorOptions = Schemas['PostEditorOptions'];
 export type PostEditorOptionsQuery = NonNullable<operations['getAdminPostEditorOptions']['parameters']['query']>;
@@ -434,6 +435,8 @@ export const queryKeys = {
   publicPostBlocks: (postId: string) => ['api', 'posts', postId, 'blocks'] as const,
   adminPostBlocks: (postId: string) => ['api', 'admin', 'posts', postId, 'blocks'] as const,
   adminPostFeaturedMedia: (postId: string) => ['api', 'admin', 'posts', postId, 'featured-media'] as const,
+  adminPostAutosave: (postId: string) => ['api', 'admin', 'posts', postId, 'autosave'] as const,
+  adminPostRevisions: (postId: string, limit = 20, offset = 0) => ['api', 'admin', 'posts', postId, 'revisions', limit, offset] as const,
   postComments: (postId: string, query: PostCommentListQuery = {}) => [
     'api', 'posts', postId, 'comments', query.parent_comment_id ?? '', query.after_id ?? '', query.limit ?? 20,
   ] as const,
@@ -1098,6 +1101,22 @@ export function useAdminPost(
   });
 }
 
+export function useAdminPostRevisions(
+  postId: string,
+  options?: Omit<UseQueryOptions<components['schemas']['PostRevisionPage'], ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const limit = 20;
+  const offset = 0;
+  return useQuery({
+    queryKey: queryKeys.adminPostRevisions(postId, limit, offset),
+    queryFn: () => browserApi.request<components['schemas']['PostRevisionPage']>(
+      `/api/v1/admin/posts/${encodeURIComponent(postId)}/revisions?limit=${limit}&offset=${offset}`,
+    ),
+    enabled: Boolean(postId),
+    ...options,
+  });
+}
+
 export function useAdminPostEditorOptions(
   query: PostEditorOptionsQuery,
   options?: Omit<UseQueryOptions<PostEditorOptions, ApiError>, 'queryKey' | 'queryFn'>,
@@ -1231,10 +1250,25 @@ export function useUpdateAdminPost(
     onSuccess: (data, ...arguments_) => {
       queryClient.setQueryData(queryKeys.adminPost(data.id), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminPosts });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminPostRevisions(data.id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.posts });
       options?.onSuccess?.(data, ...arguments_);
     },
   });
+}
+
+export function useAdminPostAutosave(postId: string, options?: Omit<UseQueryOptions<components['schemas']['PostAutosave'] | null, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery({ queryKey: queryKeys.adminPostAutosave(postId), queryFn: () => browserApi.request<components['schemas']['PostAutosave'] | null>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/autosave`), enabled: Boolean(postId), ...options });
+}
+
+export function useReplaceAdminPostAutosave(options?: UseMutationOptions<components['schemas']['PostAutosave'], ApiError, { postId: string; input: components['schemas']['ReplacePostAutosave'] }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId, input }) => browserApi.request<components['schemas']['PostAutosave']>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/autosave`, { method: 'PUT', body: JSON.stringify(input) }), ...options, onSuccess: (data, variables, ...args) => { queryClient.setQueryData(queryKeys.adminPostAutosave(variables.postId), data); options?.onSuccess?.(data, variables, ...args); } });
+}
+
+export function useDeleteAdminPostAutosave(options?: UseMutationOptions<void, ApiError, { postId: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: ({ postId }) => browserApi.request<void>(`/api/v1/admin/posts/${encodeURIComponent(postId)}/autosave`, { method: 'DELETE' }), ...options, onSuccess: (_data, variables, ...args) => { queryClient.setQueryData(queryKeys.adminPostAutosave(variables.postId), null); options?.onSuccess?.(_data, variables, ...args); } });
 }
 
 export function useDeleteAdminPost(

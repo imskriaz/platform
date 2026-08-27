@@ -16,7 +16,6 @@ export function ContentPublishPanel({
   visibility,
   publishedAt,
   previewURL,
-  dirty,
   pending,
   onStatusChange,
   onVisibilityChange,
@@ -31,7 +30,6 @@ export function ContentPublishPanel({
   visibility: 'public' | 'private';
   publishedAt: string | null;
   previewURL?: string;
-  dirty: boolean;
   pending: boolean;
   onStatusChange: (status: ContentStatus) => void;
   onVisibilityChange: (visibility: 'public' | 'private') => void;
@@ -148,7 +146,6 @@ export function ContentPublishPanel({
             <><span className="font-semibold">{publishedAt ? formatPublishDate(publishedAt) : __('Immediately')}</span>{' '}<button type="button" className="text-[var(--teal-700)] underline" onClick={() => setEditingDate(true)}>{__('Edit')}</button></>
           )}
         </PublishFact>
-        {dirty && <p className="pl-6 text-xs font-medium text-amber-700" role="status">{__('Unsaved changes')}</p>}
       </div>
 
       {details}

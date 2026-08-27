@@ -655,6 +655,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/posts/{postId}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listAdminPostRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/posts/{postId}/autosave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminPostAutosave"];
+        put: operations["replaceAdminPostAutosave"];
+        post?: never;
+        delete: operations["deleteAdminPostAutosave"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/posts/{postId}/blocks": {
         parameters: {
             query?: never;
@@ -2907,6 +2943,8 @@ export interface components {
             site_id: string;
             parent_post_id: string | null;
             menu_order: number;
+            template_key?: components["schemas"]["PostTemplateKey"];
+            post_format?: components["schemas"]["PostFormat"];
             author_user_id: string;
             author_display_name: string;
             /** Format: int64 */
@@ -2934,6 +2972,30 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             revision: string;
+        };
+        PostRevision: {
+            id: string;
+            post_id: string;
+            author_user_id: string;
+            author_display_name: string;
+            snapshot: components["schemas"]["UpdatePost"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        PostRevisionPage: {
+            items: components["schemas"]["PostRevision"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        PostAutosave: {
+            post_id: string;
+            base_revision: string;
+            snapshot: components["schemas"]["UpdatePost"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ReplacePostAutosave: {
+            base_revision: string;
+            snapshot: components["schemas"]["UpdatePost"];
         };
         BlockTypeDefinition: {
             key: string;
@@ -3280,6 +3342,8 @@ export interface components {
             locale: string;
             parent_post_id: string | null;
             menu_order: number;
+            template_key?: components["schemas"]["PostTemplateKey"];
+            post_format?: components["schemas"]["PostFormat"];
             translation_post_id: string | null;
             visibility: components["schemas"]["PostVisibility"];
             title: string;
@@ -3295,6 +3359,8 @@ export interface components {
             locale: string;
             parent_post_id: string | null;
             menu_order: number;
+            template_key?: components["schemas"]["PostTemplateKey"];
+            post_format?: components["schemas"]["PostFormat"];
             translation_post_id: string | null;
             title: string;
             slug: string;
@@ -3313,6 +3379,9 @@ export interface components {
         };
         /** @enum {string} */
         PostVisibility: "public" | "private";
+        PostTemplateKey: string;
+        /** @enum {string} */
+        PostFormat: "standard" | "aside" | "gallery" | "link" | "image" | "quote" | "status" | "video" | "audio" | "chat";
         PostTypeKey: string;
         PostTypeLabels: {
             name: string;
@@ -5706,6 +5775,109 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listAdminPostRevisions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Manual content revisions for this post. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostRevisionPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getAdminPostAutosave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current user's autosave, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostAutosave"] | null;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    replaceAdminPostAutosave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplacePostAutosave"];
+            };
+        };
+        responses: {
+            /** @description Saved autosave, which does not create a revision or update published content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostAutosave"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteAdminPostAutosave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["parameters"]["PostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Autosave removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getAdminPostBlocks: {

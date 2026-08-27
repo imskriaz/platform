@@ -16,6 +16,13 @@ class Roles implements RoleAuthorization {
   constructor(result = true) { this.result = result; }
   async allowed(): Promise<boolean> { return this.result; }
 }
+class CapturingRoles implements RoleAuthorization {
+  readonly capabilities: string[] = [];
+  async allowed(_actor: unknown, _scope: unknown, capability: string): Promise<boolean> {
+    this.capabilities.push(capability);
+    return true;
+  }
+}
 class Posts implements AdminPostRepository {
   async list(): Promise<any> { return { items: [], page: { limit: 50, offset: 0, total: 0 } }; }
   async get(): Promise<any> { return undefined; }
@@ -33,6 +40,15 @@ class PostWithItem extends Posts {
   }
 }
 
+class AutosavePosts extends Posts {
+  autosaveUserId = '';
+  async type(): Promise<string> { return 'event'; }
+  async autosave(_tenant: TenantContext, userId: string): Promise<null> {
+    this.autosaveUserId = userId;
+    return null;
+  }
+}
+
 test('filters post types by read or create capability', async () => {
     const service = new DefaultAdminPostService(new Posts(), new Roles(), { types: () => [definition] }, { list: async () => [] });
     assert.deepEqual(await service.listTypes(tenant, { userId: '12', networkId: '7' }), { items: [definition] });
@@ -47,6 +63,16 @@ test('builds an authoritative post permalink from the Site settings and compiled
   const service = new DefaultAdminPostService(new PostWithItem(), new Roles(), { types: () => [definition] }, { list: async () => [] });
   const page = await service.list(tenant, { userId: '12', networkId: '7' }, { post_type: 'post', limit: 50, offset: 0 });
   assert.equal(page.items[0]?.permalink_path, '/posts/hello/');
+});
+
+test('authorizes autosaves with the registered custom post type capability and editor identity', async () => {
+  const events = { ...definition, key: 'event', capability_key: 'events.manage' } as PostTypeDefinition;
+  const repository = new AutosavePosts();
+  const roles = new CapturingRoles();
+  const service = new DefaultAdminPostService(repository, roles, { types: () => [events] }, { list: async () => [] });
+  assert.equal(await service.autosave(tenant, { userId: '12', networkId: '7' }, '22'), null);
+  assert.equal(repository.autosaveUserId, '12');
+  assert.deepEqual(new Set(roles.capabilities), new Set(['events.manage']));
 });
 
 test('validates editor input and taxonomy authorization', async () => {

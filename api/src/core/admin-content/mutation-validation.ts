@@ -34,12 +34,15 @@ export function normalizeCreatePost(input: CreatePostInput): PostMutationInput {
     distribution_site_ids: canonicalIds(input.distribution_site_ids),
     translation_post_id: normalizeOptionalId(input.translation_post_id),
     parent_post_id: normalizeOptionalId(input.parent_post_id),
+    ...(input.template_key === undefined ? {} : { template_key: input.template_key.trim().toLowerCase() }),
+    ...(input.post_format === undefined ? {} : { post_format: input.post_format.trim().toLowerCase() as CreatePostInput['post_format'] }),
   } satisfies PostMutationInput;
   if (!postTypePattern.test(value.post_type) || value.post_type.length > 60) invalid();
   if (!localePattern.test(value.locale)) invalid();
   if (!['public', 'private'].includes(value.visibility)) invalid();
   validateContent(value.title, value.slug, value.excerpt, value.body_markdown);
   validateMenuOrder(value.menu_order);
+  validatePresentation(value.template_key ?? 'default', value.post_format ?? 'standard');
   return value;
 }
 
@@ -61,12 +64,15 @@ export function normalizeUpdatePost(input: UpdatePostInput): PostUpdateMutationI
     distribution_site_ids: canonicalIds(input.distribution_site_ids),
     translation_post_id: normalizeOptionalId(input.translation_post_id),
     parent_post_id: normalizeOptionalId(input.parent_post_id),
+    ...(input.template_key === undefined ? {} : { template_key: input.template_key.trim().toLowerCase() }),
+    ...(input.post_format === undefined ? {} : { post_format: input.post_format.trim().toLowerCase() as UpdatePostInput['post_format'] }),
   } satisfies PostUpdateMutationInput;
   if (!revisionPattern.test(value.revision) || !localePattern.test(value.locale)) invalid();
   if (!['draft', 'published', 'archived'].includes(value.status)) invalid();
   if (!['public', 'private'].includes(value.visibility)) invalid();
   validateContent(value.title, value.slug, value.excerpt, value.body_markdown);
   validateMenuOrder(value.menu_order);
+  validatePresentation(value.template_key ?? 'default', value.post_format ?? 'standard');
   if (value.published_at !== null) {
     const publishedAt = new Date(value.published_at);
     const latest = Date.now() + 10 * 365 * 24 * 60 * 60 * 1_000;
@@ -131,6 +137,11 @@ function validateContent(title: string, slug: string, excerpt: string, body: str
 
 function validateMenuOrder(value: number): void {
   if (!Number.isSafeInteger(value) || value < 0 || value > 1_000_000) invalid();
+}
+
+function validatePresentation(templateKey: string, postFormat: string): void {
+  if (!/^[a-z][a-z0-9-]{0,99}$/u.test(templateKey)) invalid();
+  if (!['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'].includes(postFormat)) invalid();
 }
 
 function validateTermText(

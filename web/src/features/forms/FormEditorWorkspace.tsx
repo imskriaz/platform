@@ -31,7 +31,7 @@ import { useRouter } from 'next/navigation';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { useUnsavedChanges } from '@/components/admin-v2/useUnsavedChanges';
 import { localizeAdminSchema, useAdminTranslations } from '@/components/admin-v2/adminLocalization';
-import { FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
+import { FIELD_PALETTE_DRAG_TYPE, FieldSchemaBuilder } from '@/components/fields/FieldSchemaBuilder';
 import { addPage } from '@/components/fields/fieldBuilderModel';
 import { FormApiError } from './api';
 import { useAdminForm, useAdminForms, useUpdateForm } from './hooks';
@@ -54,7 +54,12 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
   const [activePageKey, setActivePageKey] = useState<string>();
 
   useEffect(() => {
-    if (query.data && !draft) setDraft(query.data);
+    if (query.data && !draft) {
+      const schema = query.data.schema.groups.length > 0
+        ? query.data.schema
+        : addPage(query.data.schema as FieldSchemaDefinition).schema;
+      setDraft({ ...query.data, schema: schema as FormDefinition['schema'] });
+    }
   }, [draft, query.data]);
 
   useEffect(() => {
@@ -106,7 +111,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
     <main id="admin-main" tabIndex={-1} className={`relative p-2 sm:p-3${pdfPreviewOpen ? ' print:hidden' : ''}`}>
       <Tabs value={section} onValueChange={(next) => setSection(next as EditorSection)}>
         <h1 className="sr-only">{__('Edit form')}</h1>
-        <div className="mb-1 flex min-w-0 flex-wrap items-center gap-1 border border-[var(--border-strong)] bg-white p-1 shadow-sm">
+        <div className="sticky top-0 z-30 mb-1 flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto border border-[var(--border-strong)] bg-white p-1 shadow-sm">
           <FormSwitcher formId={formId} forms={formOptions} onSelect={switchForm} />
           <span className="mx-0.5 hidden h-6 w-px bg-[var(--border)] sm:block" aria-hidden="true" />
           <PageToolbar
@@ -116,7 +121,7 @@ export function FormEditorWorkspace({ formId }: { formId: string }) {
             onAdd={addFormPage}
             onSelect={(pageKey) => { setActivePageKey(pageKey); setSection('edit'); }}
           />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <SettingsMenu section={section} onSelect={setSection} />
             <Link href={`/admin/forms/${formId}/submissions`} className={toolbarItemClass(false)}>{__('Entries')}</Link>
             <Button size="sm" className="min-h-10 rounded-[2px] px-3 sm:min-h-8" disabled={!dirty || update.isPending || (publishing && !publishReady)} onClick={() => publishing ? setReviewOpen(true) : save()}>{__(update.isPending ? 'Saving…' : publishing ? 'Review and publish' : 'Save form')}</Button>
@@ -152,7 +157,7 @@ function PageToolbar({ activePageKey, active, groups, onAdd, onSelect }: { activ
   return (
     <div className="flex min-w-0 max-w-full items-center overflow-x-auto" aria-label={__('Form pages')}>
       {groups.map((group) => (
-        <button key={group.key} type="button" className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onClick={() => onSelect(group.key)}>
+        <button key={group.key} type="button" className={toolbarItemClass(active && group.key === activePageKey)} aria-current={active && group.key === activePageKey ? 'page' : undefined} onDragEnter={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) onSelect(group.key); }} onDragOver={(event) => { if (event.dataTransfer.types.includes(FIELD_PALETTE_DRAG_TYPE)) event.preventDefault(); }} onClick={() => onSelect(group.key)}>
           {group.label || __('Page {number}', { number: group.sort_order + 1 })}
         </button>
       ))}
@@ -174,7 +179,7 @@ function FormSwitcher({ formId, forms, onSelect }: { formId: string; forms: Arra
   return (
     <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setSearch(''); }}>
       <PopoverTrigger asChild>
-        <button type="button" id="form-switcher" className="flex min-h-10 min-w-0 max-w-full basis-full items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[#f0f6fc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2271b1] sm:min-h-8 sm:max-w-[min(26rem,40vw)] sm:basis-auto" aria-label={__('Switch form. Current form: {name}', { name: currentForm?.name ?? __('Untitled form') })}>
+        <button type="button" id="form-switcher" className="flex min-h-10 min-w-36 max-w-[min(20rem,60vw)] shrink-0 items-center gap-2 rounded-[2px] px-2.5 text-left text-[13px] font-semibold hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)] sm:min-h-8 sm:max-w-[min(26rem,40vw)]" aria-label={__('Switch form. Current form: {name}', { name: currentForm?.name ?? __('Untitled form') })}>
           <span className="truncate">{currentForm?.name ?? __('Untitled form')}</span>
           <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
         </button>

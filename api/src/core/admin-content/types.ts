@@ -20,6 +20,9 @@ import type { TenantContext } from '../tenancy/resolver.ts';
 import type { RoleActor, RoleAction, RoleScope } from '../roles/types.ts';
 
 export type AdminPostPage = { items: Post[]; page: PageInfo };
+export type AdminPostRevision = { id: string; post_id: string; author_user_id: string; author_display_name: string; snapshot: UpdatePostInput; created_at: string };
+export type AdminPostRevisionPage = { items: AdminPostRevision[]; page: PageInfo };
+export type AdminPostAutosave = { post_id: string; base_revision: string; snapshot: UpdatePostInput; updated_at: string };
 export type AdminPostListInput = Required<Pick<AdminPostListQuery, 'post_type'>> &
   Omit<AdminPostListQuery, 'post_type'> & { limit: number; offset: number; hierarchical?: boolean };
 
@@ -75,6 +78,10 @@ export interface AdminPostRepository {
     access: AdminPostAccess,
   ): Promise<PostEditorOptions>;
   permalinkSettings(tenant: TenantContext): Promise<{ structure: string; primaryLocale: string }>;
+  revisions?(tenant: TenantContext, postId: string, limit: number, offset: number): Promise<AdminPostRevisionPage>;
+  autosave?(tenant: TenantContext, userId: string, postId: string): Promise<AdminPostAutosave | null>;
+  replaceAutosave?(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput): Promise<AdminPostAutosave>;
+  deleteAutosave?(tenant: TenantContext, userId: string, postId: string): Promise<void>;
 }
 
 export interface AdminPostMutationRepository {
@@ -120,6 +127,10 @@ export interface AdminPostService {
     input: EditorOptionsInput,
   ): Promise<PostEditorOptions>;
   listTypes(tenant: TenantContext, actor: RoleActor): Promise<PostTypeDefinitionPage>;
+  revisions(tenant: TenantContext, actor: RoleActor, postId: string, limit: number, offset: number): Promise<AdminPostRevisionPage>;
+  autosave(tenant: TenantContext, actor: RoleActor, postId: string): Promise<AdminPostAutosave | null>;
+  replaceAutosave(tenant: TenantContext, actor: RoleActor, postId: string, input: { base_revision: string; snapshot: UpdatePostInput }): Promise<AdminPostAutosave>;
+  deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string): Promise<void>;
   create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post>;
   update(tenant: TenantContext, actor: RoleActor, postId: string, input: UpdatePostInput): Promise<Post>;
   delete(tenant: TenantContext, actor: RoleActor, postId: string, expectedRevision: string): Promise<void>;

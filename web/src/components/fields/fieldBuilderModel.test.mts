@@ -17,6 +17,7 @@ import {
   fieldWithType,
   insertionGroupKey,
   moveFieldToGroup,
+  removeSelection,
   resizeField,
   moveSelection,
   storageKindForFieldType,
@@ -148,4 +149,15 @@ test('applies one, two, or three column layouts to the selected container fields
 
   const oneColumn = applyColumnLayout(threeColumns, page.groupKey, 1);
   assert.deepEqual(findGroup(oneColumn, page.groupKey)?.fields.map((field) => field.general.width), [12, 12]);
+});
+
+test('keeps one root page while allowing a page to be removed once another exists', () => {
+  const first = addPage(empty);
+  assert.deepEqual(removeSelection(first.schema, { kind: 'group', key: first.groupKey }), first.schema);
+  const second = addPage(first.schema);
+  const removed = removeSelection(second.schema, { kind: 'group', key: first.groupKey });
+  assert.equal(removed.groups.length, 1);
+  assert.equal(removed.groups[0]?.key, second.groupKey);
+  assert.equal(removed.groups[0]?.sort_order, 0);
+  assert.equal(removed.groups[0]?.step?.sort_order, 0);
 });

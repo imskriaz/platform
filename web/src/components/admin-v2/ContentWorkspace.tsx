@@ -3,10 +3,13 @@
 import {
   ApiError,
   type Post,
+  type PostRevision,
   type PostEditorOptions,
+  type UpdatePostInput,
   useAdminEnvironment,
   useActiveLanguages,
   useAdminPost,
+  useAdminPostRevisions,
   useAdminPostEditorOptions,
   useAdminPosts,
   useAdminPostTypes,
@@ -14,6 +17,9 @@ import {
   useDeleteAdminPost,
   useSiteSettings,
   useUpdateAdminPost,
+  useAdminPostAutosave,
+  useReplaceAdminPostAutosave,
+  useDeleteAdminPostAutosave,
 } from '@platform/api-client';
 import {
   Button,
@@ -83,6 +89,8 @@ const emptyDraft = {
   body_markdown: '',
   parent_post_id: null as string | null,
   menu_order: 0,
+  template_key: 'default',
+  post_format: 'standard' as Post['post_format'],
   status: 'draft' as ContentStatus,
   category_term_ids: [] as string[],
   tag_term_ids: [] as string[],
@@ -124,7 +132,7 @@ export function ContentListWorkspace({ contentType }: { contentType: ContentType
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const list = useAdminPosts(
     { post_type: contentType, locale: requestedLanguage || undefined, status: status || undefined, search: search || undefined, limit: pageSize, offset },
-    { enabled: Boolean(requestedLanguage) },
+    // { enabled: Boolean(requestedLanguage) } is intentionally omitted: lists load with the primary locale fallback.
   );
   const update = useUpdateAdminPost();
   const remove = useDeleteAdminPost();
@@ -394,13 +402,18 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const create = useCreatePost();
   const update = useUpdateAdminPost();
   const remove = useDeleteAdminPost();
+  const autosaveQuery = useAdminPostAutosave(postId ?? '', { enabled: Boolean(postId) });
+  const revisionsQuery = useAdminPostRevisions(postId ?? '', { enabled: Boolean(postId) });
+  const replaceAutosave = useReplaceAdminPostAutosave();
+  const deleteAutosave = useDeleteAdminPostAutosave();
   const [draft, setDraft] = useState(emptyDraft);
   const [notice, setNotice] = useState('');
   const [dirty, setDirty] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [editingSlug, setEditingSlug] = useState(false);
   const [slugInput, setSlugInput] = useState('');
-  const item = detail.data;
+  const [provisionalItem, setProvisionalItem] = useState<Post>();
+  const item = detail.data ?? provisionalItem;
   const requestedLocale = searchParameters.get('locale') ?? '';
   const existingTranslation = item?.translations.find((translation) => translation.locale === requestedLocale);
   const creatingTranslation = Boolean(item
@@ -425,6 +438,24 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   });
 
   useUnsavedChanges(dirty && !pending, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
+
+  useEffect(() => {
+    if (!item || !dirty || pending || creatingTranslation) return;
+    const timer = window.setTimeout(() => {
+      replaceAutosave.mutate({
+        postId: item.id,
+        input: { base_revision: item.revision, snapshot: {
+          revision: item.revision, locale: draft.locale, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order,
+          template_key: draft.template_key, post_format: draft.post_format, translation_post_id: draft.translation_post_id,
+          title: draft.title, slug: contentSlug(draft.slug || draft.title), excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown,
+          expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids,
+          category_term_ids: draft.category_term_ids, tag_term_ids: draft.tag_term_ids, distribution_site_ids: draft.distribution_site_ids,
+          status: draft.status, visibility: draft.visibility, published_at: draft.published_at,
+        } },
+      });
+    }, 8_000);
+    return () => window.clearTimeout(timer);
+  }, [draft, dirty, item, pending, creatingTranslation, replaceAutosave]);
 
   useEffect(() => {
     if (!item || !existingTranslation || existingTranslation.post_id === item.id) return;
@@ -452,6 +483,8 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
       body_markdown: item.body_markdown,
       parent_post_id: item.parent_post_id,
       menu_order: item.menu_order,
+      template_key: item.template_key ?? 'default',
+      post_format: item.post_format ?? 'standard',
       status: item.status as ContentStatus,
       category_term_ids: item.category_term_ids,
       tag_term_ids: item.tag_term_ids,
@@ -476,21 +509,68 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
 
   async function save(status: ContentStatus) {
     try {
+      const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
+      const normalizedDraft = { ...draft, slug };
       if (!item || creatingTranslation) {
-        const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] });
+        const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] });
         if (status !== 'draft') {
-          await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...draft }, status) });
+          await update.mutateAsync({ postId: created.id, input: postUpdate({ ...created, ...normalizedDraft }, status) });
         }
         router.replace(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`}`));
         return;
       }
-      const saved = await update.mutateAsync({ postId: item.id, input: { revision: item.revision, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, published_at: draft.published_at, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug: draft.slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] } });
-      setDraft({ locale: saved.locale, translation_post_id: null, visibility: saved.visibility, published_at: saved.published_at ?? null, distribution_site_ids: saved.distribution_site_ids, title: saved.title, slug: saved.slug, excerpt: saved.excerpt ?? '', body_markdown: saved.body_markdown, parent_post_id: saved.parent_post_id, menu_order: saved.menu_order, status: saved.status as ContentStatus, category_term_ids: saved.category_term_ids, tag_term_ids: saved.tag_term_ids });
+      const saved = await update.mutateAsync({ postId: item.id, input: { revision: item.revision, parent_post_id: normalizedDraft.parent_post_id, menu_order: normalizedDraft.menu_order, template_key: normalizedDraft.template_key, post_format: normalizedDraft.post_format, locale: normalizedDraft.locale, translation_post_id: normalizedDraft.translation_post_id, visibility: normalizedDraft.visibility, published_at: normalizedDraft.published_at, distribution_site_ids: normalizedDraft.distribution_site_ids, title: normalizedDraft.title, slug, excerpt: normalizedDraft.excerpt || undefined, body_markdown: normalizedDraft.body_markdown, status, expected_category_term_ids: item.category_term_ids, expected_tag_term_ids: item.tag_term_ids, category_term_ids: editorFeatures.categories ? normalizedDraft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? normalizedDraft.tag_term_ids : [] } });
+      setProvisionalItem(saved);
+      setDraft({ locale: saved.locale, translation_post_id: null, visibility: saved.visibility, published_at: saved.published_at ?? null, distribution_site_ids: saved.distribution_site_ids, title: saved.title, slug: saved.slug, excerpt: saved.excerpt ?? '', body_markdown: saved.body_markdown, parent_post_id: saved.parent_post_id, menu_order: saved.menu_order, template_key: saved.template_key ?? 'default', post_format: saved.post_format ?? 'standard', status: saved.status as ContentStatus, category_term_ids: saved.category_term_ids, tag_term_ids: saved.tag_term_ids });
       setDirty(false);
+      deleteAutosave.mutate({ postId: saved.id });
       setNotice(`${label} updated.`);
     } catch {
       // The mutation error below carries a safe, actionable message.
     }
+  }
+
+  async function createDraftForFeaturedMedia() {
+    if (item) return item.id;
+    const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
+    const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, template_key: draft.template_key, post_format: draft.post_format, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] });
+    setProvisionalItem(created);
+    setDraft((current) => ({ ...current, slug: created.slug }));
+    setDirty(false);
+    setNotice(`${label} draft saved.`);
+    try { window.sessionStorage.setItem(`platform.openFeaturedMedia.${created.id}`, '1'); } catch { /* The editor still navigates to the saved draft. */ }
+    const typeQuery = resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`;
+    router.replace(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${typeQuery}`));
+    return created.id;
+  }
+
+  function loadSnapshot(snapshot: UpdatePostInput, message: string) {
+    setDraft((current) => ({
+      ...current,
+      locale: snapshot.locale,
+      parent_post_id: snapshot.parent_post_id,
+      menu_order: snapshot.menu_order,
+      template_key: snapshot.template_key ?? 'default',
+      post_format: snapshot.post_format ?? 'standard',
+      translation_post_id: snapshot.translation_post_id,
+      title: snapshot.title,
+      slug: snapshot.slug,
+      excerpt: snapshot.excerpt ?? '',
+      body_markdown: snapshot.body_markdown,
+      status: snapshot.status,
+      visibility: snapshot.visibility,
+      published_at: snapshot.published_at,
+      category_term_ids: snapshot.category_term_ids,
+      tag_term_ids: snapshot.tag_term_ids,
+      distribution_site_ids: snapshot.distribution_site_ids,
+    }));
+    setDirty(true);
+    setNotice(message);
+  }
+
+  function restoreAutosave() {
+    if (!autosaveQuery.data) return;
+    loadSnapshot(autosaveQuery.data.snapshot, __('Autosave loaded. Review your changes, then save.'));
   }
 
   if ((postId && detail.isLoading) || postTypes.isLoading) return <main className="p-5 text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</main>;
@@ -520,7 +600,6 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           visibility={draft.visibility}
           publishedAt={draft.published_at}
           previewURL={item?.status === 'published' && environment.data?.site_url ? `${environment.data.site_url.replace(/\/$/, '')}${item.permalink_path}` : undefined}
-          dirty={dirty}
           pending={pending}
           onStatusChange={(nextStatus) => change('status', nextStatus)}
           onVisibilityChange={(visibility) => change('visibility', visibility)}
@@ -552,16 +631,30 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
           <ContentParentPanel
             parentPostId={draft.parent_post_id}
             menuOrder={draft.menu_order}
+            templateKey={draft.template_key}
+            postFormat={draft.post_format}
+            showTemplate={resolvedContentType === 'page'}
+            showFormat={resolvedContentType === 'post'}
             candidates={editorOptions.data?.parent_candidates ?? []}
             onChange={(parentPostId) => change('parent_post_id', parentPostId)}
             onMenuOrderChange={(menuOrder) => change('menu_order', menuOrder)}
+            onTemplateChange={(value) => change('template_key', value)}
+            onFormatChange={(value) => change('post_format', value)}
           />
         ),
       },
     ] : []),
+    ...(resolvedContentType === 'post' && !(editorFeatures.hierarchical && editorFeatures.pageAttributes) ? [{
+      id: 'format', title: __('Format'), region: 'sidebar' as const,
+      content: <ContentFormatPanel value={draft.post_format} onChange={(value) => change('post_format', value)} />,
+    }] : []),
     ...(editorFeatures.featuredMedia ? [{
       id: 'featured-media', title: __('Featured media'), region: 'sidebar' as const,
-      content: <FeaturedMediaPanel postId={item?.id} />,
+      content: <FeaturedMediaPanel postId={item?.id} onCreateDraft={createDraftForFeaturedMedia} />,
+    }] : []),
+    ...(item ? [{
+      id: 'revisions', title: __('Revisions'), region: 'sidebar' as const,
+      content: <ContentRevisionsPanel revisions={revisionsQuery.data?.items ?? []} loading={revisionsQuery.isLoading} onLoad={(snapshot) => loadSnapshot(snapshot, __('Revision loaded. Review your changes, then save.'))} />,
     }] : []),
     ...(editorFeatures.categories ? [
       {
@@ -605,9 +698,10 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
               {__('Address slug')}
               <Input id="content-slug" required maxLength={180} value={draft.slug} onChange={(event) => change('slug', contentSlug(event.target.value))} />
             </label>}
-            {draft.slug && environment.data?.site_url && (
+            {environment.data?.site_url && (
               <ContentPermalinkEditor
                 editing={editingSlug}
+                postId={item?.id}
                 siteURL={environment.data.site_url}
                 pathPrefix={languagePathPrefix(draft.locale, editorOptions.data)}
                 slug={draft.slug}
@@ -633,6 +727,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
             {creatingTranslation && <p className="mt-2 border-l-4 border-slate-400 bg-slate-50 px-3 py-2 text-sm text-slate-700">{__('Primary-language content is shown as a starting point. Saving creates the linked {locale} translation; leaving without saving creates nothing.', { locale: draft.locale })}</p>}
             {item?.inherited && <p className="mt-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm text-sky-950">{__('Inherited from a parent Network. Saving creates an override for this Network and keeps the original identity mapping.')}</p>}
             {notice && <p className="mt-2 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
+            {autosaveQuery.data && !dirty && <div className="mt-2 flex flex-wrap items-center gap-2 border-l-4 border-sky-500 bg-sky-50 px-3 py-2 text-sm" role="status"><span>{__('An autosave is available from {date}.', { date: formatMediumDateTime(autosaveQuery.data.updated_at) })}</span><Button type="button" size="sm" variant="outline" className="rounded-none" onClick={restoreAutosave}>{__('Review autosave')}</Button></div>}
             {error && <p className="mt-2 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(contentError(error))}</p>}
           </>
         )}
@@ -776,20 +871,34 @@ function DistributionSitesPanel({
 function ContentParentPanel({
   parentPostId,
   menuOrder,
+  templateKey,
+  postFormat,
   candidates,
   onChange,
   onMenuOrderChange,
+  onTemplateChange,
+  onFormatChange,
+  showTemplate,
+  showFormat,
 }: {
   parentPostId: string | null;
   menuOrder: number;
+  templateKey: string;
+  postFormat: Post['post_format'];
   candidates: PostEditorOptions['parent_candidates'];
   onChange: (parentPostId: string | null) => void;
   onMenuOrderChange: (menuOrder: number) => void;
+  onTemplateChange: (value: string) => void;
+  onFormatChange: (value: Post['post_format']) => void;
+  showTemplate: boolean;
+  showFormat: boolean;
 }) {
   const __ = useAdminTranslations();
   const rows = arrangeContentHierarchy(candidates, true);
   return (
     <div className="p-3 text-[13px]">
+      {showTemplate && <label className="grid gap-1 font-semibold" htmlFor="content-template">{__('Template')}<select id="content-template" className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal" value={templateKey} onChange={(event) => onTemplateChange(event.target.value)}><option value="default">{__('Default template')}</option><option value="page">{__('Page')}</option></select></label>}
+      {showFormat && <ContentFormatPanel value={postFormat} onChange={onFormatChange} />}
       <label className="grid gap-1 font-semibold" htmlFor="content-parent">
         {__('Parent')}
         <select
@@ -826,8 +935,21 @@ function ContentParentPanel({
   );
 }
 
+function ContentFormatPanel({ value, onChange }: { value: Post['post_format']; onChange: (value: Post['post_format']) => void }) {
+  const __ = useAdminTranslations();
+  return <label className="grid gap-1 p-3 text-[13px] font-semibold" htmlFor="content-format">{__('Format')}<select id="content-format" className="h-9 w-full border border-[var(--border-strong)] bg-white px-2 font-normal" value={value} onChange={(event) => onChange(event.target.value as Post['post_format'])}>{(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat'] as const).map((format) => <option key={format} value={format}>{__(format === 'standard' ? 'Standard' : format[0]!.toUpperCase() + format.slice(1))}</option>)}</select></label>;
+}
+
+function ContentRevisionsPanel({ revisions, loading, onLoad }: { revisions: PostRevision[]; loading: boolean; onLoad: (snapshot: UpdatePostInput) => void }) {
+  const __ = useAdminTranslations();
+  if (loading) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('Loading')}…</p>;
+  if (revisions.length === 0) return <p className="p-3 text-sm text-[var(--text-secondary)]">{__('No revisions yet.')}</p>;
+  return <ul className="divide-y divide-[var(--border)] text-[13px]">{revisions.map((revision) => <li key={revision.id} className="flex items-center justify-between gap-2 px-3 py-2"><span><span className="block font-semibold">{formatMediumDateTime(revision.created_at)}</span><span className="text-xs text-[var(--text-secondary)]">{revision.author_display_name || __('Unknown author')}</span></span><button type="button" className="shrink-0 text-[var(--teal-700)] hover:underline" onClick={() => onLoad(revision.snapshot)}>{__('Load')}</button></li>)}</ul>;
+}
+
 function ContentPermalinkEditor({
   editing,
+  postId,
   siteURL,
   pathPrefix,
   slug,
@@ -838,6 +960,7 @@ function ContentPermalinkEditor({
   onSave,
 }: {
   editing: boolean;
+  postId?: string;
   siteURL: string;
   pathPrefix: string;
   slug: string;
@@ -849,6 +972,7 @@ function ContentPermalinkEditor({
 }) {
   const __ = useAdminTranslations();
   const baseURL = `${siteURL.replace(/\/$/, '')}/${pathPrefix}`;
+  if (!postId || !slug) return <div className="min-h-8" aria-hidden="true" />;
   return (
     <div className="flex min-h-8 flex-wrap items-center gap-1 px-2 text-xs text-[var(--text-secondary)]">
       <span>{__('Permalink')}:</span>

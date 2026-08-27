@@ -146,6 +146,38 @@ export class DefaultAdminPostService implements AdminPostService {
     return this.hooks ? this.hooks.applyFilters('core.admin.posts.types', postTypes, tenant, actor) : postTypes;
   }
 
+  async revisions(tenant: TenantContext, actor: RoleActor, postId: string, limit: number, offset: number) {
+    const access = await this.accessForPost(tenant, actor, postId, false);
+    const post = await this.repository.get(tenant, postId, access);
+    if (!post) throw new AdminContentNotFoundError();
+    if (!this.repository.revisions) throw new AdminContentNotFoundError();
+    return this.repository.revisions(tenant, postId, limit, offset);
+  }
+
+  async autosave(tenant: TenantContext, actor: RoleActor, postId: string) {
+    const access = await this.accessForPost(tenant, actor, postId, false);
+    if (!this.repository.autosave) throw new AdminContentNotFoundError();
+    return this.repository.autosave(tenant, access.userId, postId);
+  }
+
+  async replaceAutosave(tenant: TenantContext, actor: RoleActor, postId: string, input: { base_revision: string; snapshot: UpdatePostInput }) {
+    const owner = await this.postMutationRepository().owner(tenant, postId);
+    if (!owner) throw new AdminContentNotFoundError();
+    await this.requireOwnerAction(tenant, actor, { author_user_id: owner.authorUserId, post_type: owner.postType }, 'edit_own', 'edit_others');
+    const normalized = normalizeUpdatePost(input.snapshot);
+    if (input.base_revision !== normalized.revision) throw new InvalidAdminContentInputError();
+    if (!this.repository.replaceAutosave) throw new AdminContentNotFoundError();
+    return this.repository.replaceAutosave(tenant, actor.userId, postId, input.base_revision, normalized as UpdatePostInput);
+  }
+
+  async deleteAutosave(tenant: TenantContext, actor: RoleActor, postId: string) {
+    const owner = await this.postMutationRepository().owner(tenant, postId);
+    if (!owner) throw new AdminContentNotFoundError();
+    await this.requireOwnerAction(tenant, actor, { author_user_id: owner.authorUserId, post_type: owner.postType }, 'edit_own', 'edit_others');
+    if (!this.repository.deleteAutosave) throw new AdminContentNotFoundError();
+    return this.repository.deleteAutosave(tenant, actor.userId, postId);
+  }
+
   async create(tenant: TenantContext, actor: RoleActor, input: CreatePostInput): Promise<Post> {
     const normalized = normalizeCreatePost(input);
     const definition = this.definition(normalized.post_type);
@@ -280,6 +312,15 @@ export class DefaultAdminPostService implements AdminPostService {
       includeCreate ? this.roles.allowed(actor, scope, capability, 'create') : Promise.resolve(false),
     ]);
     return { userId: actor.userId, readOwn, readOthers, readPrivate, canCreate };
+  }
+
+  private async accessForPost(tenant: TenantContext, actor: RoleActor, postId: string, includeCreate: boolean) {
+    if (!positiveId(postId)) throw new InvalidAdminContentInputError();
+    const postType = await this.repository.type(tenant, postId);
+    if (!postType) throw new AdminContentNotFoundError();
+    const access = await this.access(tenant, actor, this.definition(postType).capability_key, includeCreate);
+    if (!access.readOwn && !access.readOthers) throw new AdminContentForbiddenError();
+    return access;
   }
 
   private postMutationRepository(): AdminPostMutationRepository {

@@ -7,6 +7,7 @@ import type {
   PostEditorOptions,
   PostTermAssignment,
   ReplacePostTermAssignmentInput,
+  UpdatePostInput,
 } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
@@ -15,6 +16,8 @@ import type {
   AdminPostAccess,
   AdminPostListInput,
   AdminPostPage,
+  AdminPostRevisionPage,
+  AdminPostAutosave,
   AdminPostRepository,
   AdminPostMutationRepository,
   AdminTermListInput,
@@ -38,7 +41,7 @@ import {
 
 type PostRow = {
   id: string; network_id: string; site_id: string; author_user_id: string | null; post_type: string;
-  parent_post_id: string | null; menu_order: number; author_display_name: string; comment_count: string;
+  parent_post_id: string | null; menu_order: number; template_key: string; post_format: Post['post_format']; author_display_name: string; comment_count: string;
   origin_post_id: string;
   locale: string; translation_group_id: string; title: string; slug: string; excerpt: string | null;
   body_markdown: string; translations: Post['translations']; category_term_ids: string[]; category_terms: Post['category_terms'];
@@ -56,6 +59,8 @@ const POST_COLUMNS = `
   post.origin_post_id::TEXT AS origin_post_id,
   post.parent_post_id::TEXT AS parent_post_id,
   post.menu_order,
+  post.template_key,
+  post.post_format,
   post.author_user_id::TEXT AS author_user_id,
   COALESCE((SELECT account.display_name FROM users AS account WHERE account.id=post.author_user_id), '') AS author_display_name,
   (SELECT COUNT(*)::TEXT FROM comment WHERE comment.post_id=post.id AND comment.status='approved') AS comment_count,
@@ -350,6 +355,45 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
     });
   }
 
+  async revisions(tenant: TenantContext, postId: string, limit: number, offset: number): Promise<AdminPostRevisionPage> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id }, async (client) => {
+      const result = await client.query<{ id: string; post_id: string; author_user_id: string; author_display_name: string; snapshot: UpdatePostInput; created_at: Date; total: string }>(`
+        SELECT revision.id::TEXT, revision.post_id::TEXT, revision.author_user_id::TEXT,
+               COALESCE(account.display_name, '') AS author_display_name,
+               revision.snapshot, revision.created_at, COUNT(*) OVER()::TEXT AS total
+        FROM post_revision revision LEFT JOIN users account ON account.id=revision.author_user_id
+        WHERE revision.network_id=$1::BIGINT AND revision.site_id=$2::BIGINT AND revision.post_id=$3::BIGINT
+        ORDER BY revision.created_at DESC, revision.id DESC LIMIT $4 OFFSET $5`, [tenant.network_id, tenant.site_id, postId, limit, offset]);
+      return { items: result.rows.map((row) => ({ id: row.id, post_id: row.post_id, author_user_id: row.author_user_id, author_display_name: row.author_display_name, snapshot: row.snapshot, created_at: row.created_at.toISOString() })), page: { limit, offset, total: parseDatabaseCount(result.rows[0]?.total) } };
+    });
+  }
+
+  async autosave(tenant: TenantContext, userId: string, postId: string): Promise<AdminPostAutosave | null> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+      const row = (await client.query<{ post_id: string; base_revision: string; snapshot: PostUpdateMutationInput; updated_at: Date }>(`SELECT post_id::TEXT, base_revision, snapshot, updated_at FROM post_autosave WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_id=$3::BIGINT AND author_user_id=$4::BIGINT`, [tenant.network_id, tenant.site_id, postId, userId])).rows[0];
+      return row ? { post_id: row.post_id, base_revision: row.base_revision, snapshot: row.snapshot as unknown as UpdatePostInput, updated_at: row.updated_at.toISOString() } : null;
+    });
+  }
+
+  async replaceAutosave(tenant: TenantContext, userId: string, postId: string, baseRevision: string, snapshot: UpdatePostInput): Promise<AdminPostAutosave> {
+    return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+      const result = await client.query<{ post_id: string; base_revision: string; snapshot: PostUpdateMutationInput; updated_at: Date }>(`
+        INSERT INTO post_autosave (post_id, network_id, site_id, author_user_id, base_revision, snapshot)
+        VALUES ($3::BIGINT, $1::BIGINT, $2::BIGINT, $4::BIGINT, $5, $6::JSONB)
+        ON CONFLICT (post_id, author_user_id) DO UPDATE SET base_revision=EXCLUDED.base_revision, snapshot=EXCLUDED.snapshot, updated_at=NOW()
+        RETURNING post_id::TEXT, base_revision, snapshot, updated_at`, [tenant.network_id, tenant.site_id, postId, userId, baseRevision, JSON.stringify(snapshot)]);
+      const row = result.rows[0];
+      if (!row) throw new Error('Post autosave did not persist.');
+      return { post_id: row.post_id, base_revision: row.base_revision, snapshot: row.snapshot as unknown as UpdatePostInput, updated_at: row.updated_at.toISOString() };
+    });
+  }
+
+  async deleteAutosave(tenant: TenantContext, userId: string, postId: string): Promise<void> {
+    await this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
+      await client.query('DELETE FROM post_autosave WHERE network_id=$1::BIGINT AND site_id=$2::BIGINT AND post_id=$3::BIGINT AND author_user_id=$4::BIGINT', [tenant.network_id, tenant.site_id, postId, userId]);
+    });
+  }
+
   async create(tenant: TenantContext, userId: string, input: PostMutationInput): Promise<Post> {
     return this.runTransaction({ networkId: tenant.network_id, siteId: tenant.site_id, userId }, async (client) => {
       const parentPostId = await resolveTranslatedParentPostID(client, tenant, input.post_type, input.locale, input.parent_post_id);
@@ -359,12 +403,12 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
       try {
         inserted = await client.query<{ id: string }>(`
           INSERT INTO post (
-            network_id, site_id, parent_post_id, menu_order, author_user_id, post_type, locale, translation_group_id,
+            network_id, site_id, parent_post_id, menu_order, template_key, post_format, author_user_id, post_type, locale, translation_group_id,
             title, slug, excerpt, body_markdown, status, visibility
-          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7, $8::BIGINT,
-                    $9, $10, NULLIF($11, ''), $12, 'draft', $13)
+          ) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5, $6, $7::BIGINT, $8, $9, $10::BIGINT,
+                    $11, $12, NULLIF($13, ''), $14, 'draft', $15)
           RETURNING id::TEXT AS id
-        `, [tenant.network_id, tenant.site_id, parentPostId, input.menu_order, userId, input.post_type, input.locale, translationGroupId,
+      `, [tenant.network_id, tenant.site_id, parentPostId, input.menu_order, input.template_key ?? 'default', input.post_format ?? 'standard', userId, input.post_type, input.locale, translationGroupId,
           input.title, input.slug, input.excerpt, input.body_markdown, input.visibility]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
@@ -409,6 +453,8 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         if (samePostUpdate(current, input)) return current;
         throw new AdminContentConflictError();
       }
+      if (samePostUpdate(current, input)) return current;
+      await client.query(`INSERT INTO post_revision (network_id, site_id, post_id, author_user_id, snapshot) VALUES ($1::BIGINT, $2::BIGINT, $3::BIGINT, $4::BIGINT, $5::JSONB)`, [tenant.network_id, tenant.site_id, current.id, userId, JSON.stringify(postUpdateSnapshot(current))]);
       const translationGroupId = await resolveTranslationGroup(
         client,
         tenant,
@@ -424,20 +470,22 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
           UPDATE post
           SET parent_post_id = $4::BIGINT,
               menu_order = $5,
-              locale = $6,
-              translation_group_id = $7::BIGINT,
-              title = $8,
-              slug = $9,
-              excerpt = NULLIF($10, ''),
-              body_markdown = $11,
-              status = $12,
-              visibility = $13,
+              template_key = $6,
+              post_format = $7,
+              locale = $8,
+              translation_group_id = $9::BIGINT,
+              title = $10,
+              slug = $11,
+              excerpt = NULLIF($12, ''),
+              body_markdown = $13,
+              status = $14,
+              visibility = $15,
               published_at = CASE
-                WHEN $12 = 'published' THEN COALESCE($14::TIMESTAMPTZ, published_at, NOW())
+                WHEN $14 = 'published' THEN COALESCE($16::TIMESTAMPTZ, published_at, NOW())
                 ELSE published_at
               END
           WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT AND id = $3::BIGINT
-        `, [tenant.network_id, tenant.site_id, current.id, input.parent_post_id, input.menu_order, input.locale, translationGroupId, input.title,
+        `, [tenant.network_id, tenant.site_id, current.id, input.parent_post_id, input.menu_order, input.template_key ?? 'default', input.post_format ?? 'standard', input.locale, translationGroupId, input.title,
           input.slug, input.excerpt, input.body_markdown, input.status, input.visibility, input.published_at]);
       } catch (error) {
         throw mapDatabaseMutationError(error);
@@ -658,7 +706,7 @@ function postFromRow(row: PostRow, tenant?: TenantContext, requestedLocale?: str
     id: row.id, origin_post_id: row.origin_post_id,
     ...(tenant === undefined ? {} : { inherited: row.network_id !== tenant.network_id || row.site_id !== tenant.site_id }),
     ...(requestedLocale && row.locale !== requestedLocale ? { translation_missing: true } : {}),
-    network_id: row.network_id, site_id: row.site_id, parent_post_id: row.parent_post_id, menu_order: row.menu_order,
+    network_id: row.network_id, site_id: row.site_id, parent_post_id: row.parent_post_id, menu_order: row.menu_order, template_key: row.template_key ?? 'default', post_format: row.post_format ?? 'standard',
     author_user_id: row.author_user_id ?? '', author_display_name: row.author_display_name, post_type: row.post_type,
     comment_count: parseDatabaseCount(row.comment_count),
     locale: row.locale, permalink_path: '/', translation_group_id: row.translation_group_id, translations: row.translations ?? [], title: row.title,
@@ -800,19 +848,19 @@ async function createPostOverride(
       INSERT INTO post (
         network_id, site_id, parent_post_id, menu_order, author_user_id, post_type, locale,
         translation_group_id, title, slug, excerpt, body_markdown,
-        status, visibility, published_at, origin_post_id
+        status, visibility, published_at, origin_post_id, template_key, post_format
       ) VALUES (
         $1::BIGINT, $2::BIGINT, $3::BIGINT, $4, $5::BIGINT, $6, $7,
         $8::BIGINT, $9, $10, NULLIF($11, ''), $12,
         $13::VARCHAR, $14::VARCHAR, CASE WHEN $13::TEXT='published'
           THEN COALESCE($15::TIMESTAMPTZ, NOW()) ELSE NULL END,
-        $16::BIGINT
+        $16::BIGINT, $17, $18
       )
       RETURNING id::TEXT AS id
     `, [
       tenant.network_id, tenant.site_id, input.parent_post_id, input.menu_order, userId, source.post_type, input.locale,
       translationGroupId, input.title, input.slug, input.excerpt, input.body_markdown,
-      input.status, input.visibility, input.published_at, source.origin_post_id,
+      input.status, input.visibility, input.published_at, source.origin_post_id, input.template_key ?? 'default', input.post_format ?? 'standard',
     ]);
   } catch (error) {
     throw mapDatabaseMutationError(error);
@@ -1225,6 +1273,30 @@ function sameIDs(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function postUpdateSnapshot(post: Post): UpdatePostInput {
+  return {
+    revision: post.revision,
+    locale: post.locale,
+    parent_post_id: post.parent_post_id,
+    menu_order: post.menu_order,
+    template_key: post.template_key ?? 'default',
+    post_format: post.post_format ?? 'standard',
+    translation_post_id: null,
+    title: post.title,
+    slug: post.slug,
+    excerpt: post.excerpt ?? undefined,
+    body_markdown: post.body_markdown,
+    status: post.status as UpdatePostInput['status'],
+    visibility: post.visibility,
+    published_at: post.published_at ?? null,
+    expected_category_term_ids: post.category_term_ids,
+    expected_tag_term_ids: post.tag_term_ids,
+    category_term_ids: post.category_term_ids,
+    tag_term_ids: post.tag_term_ids,
+    distribution_site_ids: post.distribution_site_ids,
+  };
+}
+
 function samePostUpdate(current: Post, input: PostUpdateMutationInput): boolean {
   const translationGroupUnchanged = input.translation_post_id === null
     ? true
@@ -1235,6 +1307,8 @@ function samePostUpdate(current: Post, input: PostUpdateMutationInput): boolean 
       && input.published_at === current.published_at;
   return current.parent_post_id === input.parent_post_id
     && current.menu_order === input.menu_order
+    && current.template_key === (input.template_key ?? 'default')
+    && current.post_format === (input.post_format ?? 'standard')
     && current.locale === input.locale
     && translationGroupUnchanged
     && current.title === input.title

@@ -219,6 +219,10 @@ export const listAdminTermsOperation = Object.freeze({ operationId: 'listAdminTe
 export const getAdminPostOperation = Object.freeze({ operationId: 'getAdminPost', method: 'GET', path: '/admin/posts/{postId}' } satisfies OperationContract);
 export const updateAdminPostOperation = Object.freeze({ operationId: 'updateAdminPost', method: 'PUT', path: '/admin/posts/{postId}' } satisfies OperationContract);
 export const deleteAdminPostOperation = Object.freeze({ operationId: 'deleteAdminPost', method: 'DELETE', path: '/admin/posts/{postId}' } satisfies OperationContract);
+export const listAdminPostRevisionsOperation = Object.freeze({ operationId: 'listAdminPostRevisions', method: 'GET', path: '/admin/posts/{postId}/revisions' } satisfies OperationContract);
+export const getAdminPostAutosaveOperation = Object.freeze({ operationId: 'getAdminPostAutosave', method: 'GET', path: '/admin/posts/{postId}/autosave' } satisfies OperationContract);
+export const replaceAdminPostAutosaveOperation = Object.freeze({ operationId: 'replaceAdminPostAutosave', method: 'PUT', path: '/admin/posts/{postId}/autosave' } satisfies OperationContract);
+export const deleteAdminPostAutosaveOperation = Object.freeze({ operationId: 'deleteAdminPostAutosave', method: 'DELETE', path: '/admin/posts/{postId}/autosave' } satisfies OperationContract);
 export const getPostTermAssignmentOperation = Object.freeze({ operationId: 'getPostTermAssignment', method: 'GET', path: '/admin/posts/{postId}/terms' } satisfies OperationContract);
 export const getAdminPostBlocksOperation = Object.freeze({ operationId: 'getAdminPostBlocks', method: 'GET', path: '/admin/posts/{postId}/blocks' } satisfies OperationContract);
 export const replaceAdminPostBlocksOperation = Object.freeze({ operationId: 'replaceAdminPostBlocks', method: 'PUT', path: '/admin/posts/{postId}/blocks' } satisfies OperationContract);
@@ -383,6 +387,7 @@ export const implementedOperationContracts = Object.freeze([
   getAdminPostOperation,
   updateAdminPostOperation,
   deleteAdminPostOperation,
+  listAdminPostRevisionsOperation, getAdminPostAutosaveOperation, replaceAdminPostAutosaveOperation, deleteAdminPostAutosaveOperation,
   getPostTermAssignmentOperation,
   getAdminPostBlocksOperation,
   replaceAdminPostBlocksOperation,

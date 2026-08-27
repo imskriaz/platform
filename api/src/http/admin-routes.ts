@@ -118,7 +118,7 @@ type AdminOperation =
   | 'listNetworkUserMembershipPlans' | 'getNetworkUserMembershipPlanOptions' | 'getNetworkUserMembershipPlan' | 'updateNetworkUserMembershipPlan' | 'deleteNetworkUserMembershipPlan'
   | 'listNetworkUserMemberships' | 'getNetworkUserMembership' | 'updateNetworkUserMembershipPlanAssignment' | 'endNetworkUserMembership'
   | 'listAdminForms' | 'createAdminForm' | 'getAdminForm' | 'updateAdminForm' | 'listAdminFormSubmissions'
-  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
+  | 'listAdminPosts' | 'createAdminPost' | 'getAdminPostEditorOptions' | 'listAdminPostTypes' | 'listAdminTerms' | 'createAdminTerm' | 'getAdminPost' | 'updateAdminPost' | 'deleteAdminPost' | 'listAdminPostRevisions' | 'getAdminPostAutosave' | 'replaceAdminPostAutosave' | 'deleteAdminPostAutosave' | 'getPostTermAssignment' | 'replacePostTermAssignment' | 'getAdminPostBlocks' | 'replaceAdminPostBlocks' | 'getAdminTerm' | 'updateAdminTerm' | 'deleteAdminTerm'
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
@@ -503,7 +503,7 @@ export async function routeAdminOperation(
       case 'listAdminPosts':
         return jsonResponse(await runtime.adminPosts.list(tenant, actor, adminPostQuery(request)));
       case 'createAdminPost':
-        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['post_type', 'locale', 'parent_post_id', 'menu_order', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'])), 201);
+        return jsonResponse(await runtime.adminPosts.create(tenant, actor, await readBody<CreatePostInput>(request, ['post_type', 'locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'visibility', 'category_term_ids', 'tag_term_ids', 'distribution_site_ids', 'translation_post_id'])), 201);
       case 'getAdminPostEditorOptions':
         return jsonResponse(await runtime.adminPosts.editorOptions(tenant, actor, editorOptionsQuery(request)));
       case 'listAdminPostTypes':
@@ -550,10 +550,23 @@ export async function routeAdminOperation(
         );
         return new Response(null, { status: 204 });
       case 'updateAdminPost':
-        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
+        return jsonResponse(await runtime.adminPosts.update(tenant, actor, pathParameters.postId ?? '', await readBody<UpdatePostInput>(request, ['locale', 'parent_post_id', 'menu_order', 'template_key', 'post_format', 'title', 'slug', 'excerpt', 'body_markdown', 'status', 'visibility', 'published_at', 'category_term_ids', 'tag_term_ids', 'expected_category_term_ids', 'expected_tag_term_ids', 'distribution_site_ids', 'translation_post_id', 'revision'])));
       case 'deleteAdminPost':
         await runtime.adminPosts.delete(tenant, actor, pathParameters.postId ?? '', requiredRevision(request));
         return new Response(null, { status: 204 });
+      case 'listAdminPostRevisions': {
+        const params = new URL(request.url).searchParams;
+        return jsonResponse(await runtime.adminPosts.revisions(
+          tenant,
+          actor,
+          pathParameters.postId ?? '',
+          integerQuery(params, 'limit', 20, 1, 50),
+          integerQuery(params, 'offset', 0, 0, MAXIMUM_OFFSET),
+        ));
+      }
+      case 'getAdminPostAutosave': return jsonResponse(await runtime.adminPosts.autosave(tenant, actor, pathParameters.postId ?? ''));
+      case 'replaceAdminPostAutosave': return jsonResponse(await runtime.adminPosts.replaceAutosave(tenant, actor, pathParameters.postId ?? '', await readBody(request, ['base_revision', 'snapshot'])));
+      case 'deleteAdminPostAutosave': await runtime.adminPosts.deleteAutosave(tenant, actor, pathParameters.postId ?? ''); return new Response(null, { status: 204 });
       case 'getPostTermAssignment':
         return jsonResponse(await runtime.adminPosts.assignment(tenant, actor, pathParameters.postId ?? '', requiredTaxonomy(request)));
       case 'replacePostTermAssignment':
