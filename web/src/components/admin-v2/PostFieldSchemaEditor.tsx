@@ -29,8 +29,8 @@ export function PostFieldSchemaEditor({ postType, schemaLabel }: { postType: str
   return <div>
     <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
       <div>
-        {update.error && <p role="alert" className="text-[13px] text-red-800">{update.error instanceof ApiError && update.error.status === 409 ? 'These fields changed elsewhere. Reload and compare before publishing.' : 'Post Fields could not be published.'}</p>}
-        {update.isSuccess && !dirty && <p role="status" className="text-[13px] text-emerald-800">Post Fields published.</p>}
+        {update.error && <p role="alert" className="text-[13px] text-[var(--destructive)]">{update.error instanceof ApiError && update.error.status === 409 ? 'These fields changed elsewhere. Reload and compare before publishing.' : 'Post Fields could not be published.'}</p>}
+        {update.isSuccess && !dirty && <p role="status" className="text-[13px] text-[var(--success)]">Post Fields published.</p>}
       </div>
       <Button type="button" size="sm" variant="outline" className="rounded-[2px]" disabled={!dirty || update.isPending} onClick={() => update.mutate({ postType, input: { revision: draft.revision, groups: draft.groups } }, { onSuccess: setDraft })}>
         <Save className="size-4" aria-hidden="true" />{update.isPending ? 'Publishing…' : 'Publish Fields'}

@@ -67,8 +67,8 @@ export function PostTypesWorkspace() {
     {query.error ? <ErrorState title="Post Types unavailable" onRetry={() => query.refetch()} /> : query.isLoading ? (
       <p className="py-6 text-sm text-[var(--text-secondary)]" aria-live="polite">Loading Post Types…</p>
     ) : <div className="grid min-h-[36rem] border border-[var(--border)] bg-[var(--surface)] lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <nav className="border-b border-[var(--border)] lg:border-b-0 lg:border-r" aria-label="Post Types">
-        {query.data?.items.map((item) => <button key={item.definition.key} type="button" className={`flex min-h-12 w-full items-center justify-between gap-2 border-b border-[var(--border)] px-3 text-left text-[13px] ${selectedKey === item.definition.key && !creating ? 'bg-[var(--surface-muted)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]'}`} onClick={() => select(item)}>
+      <nav className="flex overflow-x-auto border-b border-[var(--border)] lg:block lg:overflow-visible lg:border-b-0 lg:border-r" aria-label="Post Types">
+        {query.data?.items.map((item) => <button key={item.definition.key} type="button" className={`flex min-h-12 min-w-40 items-center justify-between gap-2 border-r border-[var(--border)] px-3 text-left text-[13px] lg:w-full lg:border-b lg:border-r-0 ${selectedKey === item.definition.key && !creating ? 'bg-[var(--surface-2)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)]'}`} onClick={() => select(item)}>
           <span className="min-w-0 truncate">{item.definition.labels.name}</span>
           <span className="text-[11px] font-normal">{item.source === 'site' ? 'Site' : item.overridden ? 'Override' : 'Code'}</span>
         </button>)}
@@ -110,7 +110,7 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
       id: 'identity', title: 'Post Type', immovable: true,
       content: <div className="grid grid-cols-12 gap-3 p-3 text-[13px]">
         <Control label="Post Type Name"><Input value={definition.labels.name} maxLength={120} onChange={(event) => changeDefinition({ labels: updatePrimaryLabel(definition.labels, 'name', event.target.value) })} /></Control>
-        <Control label="Singular Name"><Input value={definition.labels.singular_name} maxLength={120} onChange={(event) => changeDefinition({ labels: updatePrimaryLabel(definition.labels, 'singular_name', event.target.value) })} /></Control>
+        <Control label="Singular Name"><Input value={definition.labels.singular_name} maxLength={120} onChange={(event) => { const singular = event.target.value; const generatedKey = creating && !definition.key ? slugKey(singular) : definition.key; changeDefinition({ labels: updatePrimaryLabel(definition.labels, 'singular_name', singular), key: generatedKey, rest_base: definition.rest_base || generatedKey }); }} /></Control>
         <Control label="Key"><Input value={definition.key} disabled={!creating} maxLength={60} onChange={(event) => changeDefinition(keyIdentity(definition, event.target.value))} /></Control>
         <Control label="Description" wide><textarea className="min-h-20 w-full border border-[var(--border-strong)] bg-[var(--surface)] p-2 outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={4000} value={definition.description ?? ''} onChange={(event) => changeDefinition({ description: event.target.value })} /></Control>
         <details className="col-span-12 border-t border-[var(--border)] pt-2">
@@ -159,8 +159,8 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
     {
       id: 'addresses', title: 'Addresses and Menu', region: 'sidebar', initiallyCollapsed: true, immovable: true,
       content: <div className="grid gap-3 p-3 text-[13px]">
-        <SidebarControl label="URL base"><Input value={definition.rewrite_base} maxLength={60} onChange={(event) => changeDefinition({ rewrite_base: slugKey(event.target.value) })} /></SidebarControl>
-        <SidebarControl label="REST base"><Input value={definition.rest_base ?? definition.key} maxLength={120} onChange={(event) => changeDefinition({ rest_base: slugKey(event.target.value) })} /></SidebarControl>
+        <SidebarControl label="URL base"><Input value={definition.rewrite_base} maxLength={60} onChange={(event) => changeDefinition({ rewrite_base: slugBase(event.target.value) })} /></SidebarControl>
+        <SidebarControl label="REST base"><Input value={definition.rest_base ?? definition.key} maxLength={120} onChange={(event) => changeDefinition({ rest_base: slugBase(event.target.value, 120) })} /></SidebarControl>
         <SidebarControl label="Menu order"><Input type="number" min={0} max={1000000} value={definition.menu_order} onChange={(event) => changeDefinition({ menu_order: boundedMenuOrder(event.target.value) })} /></SidebarControl>
         <SidebarControl label="Menu icon"><Input value={definition.menu_icon ?? ''} maxLength={512} onChange={(event) => changeDefinition({ menu_icon: event.target.value || null })} /></SidebarControl>
       </div>,
@@ -175,8 +175,8 @@ function PostTypeEditor({ configuration, creating, dirty, pending, error, succes
         <Button type="button" size="sm" className="rounded-[2px]" disabled={pending || !dirty || !validIdentity(definition)} onClick={onSave}><Save className="size-4" aria-hidden="true" />{pending ? 'Saving…' : 'Save Post Type'}</Button>
       </div>
     </div>
-    {error && <p role="alert" className="mb-3 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900">{error instanceof ApiError && error.status === 409 ? 'This Post Type changed elsewhere. Reload and try again.' : 'The Post Type could not be saved. Check its values and try again.'}</p>}
-    {success && !error && <p role="status" className="mb-3 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-900">Post Type saved.</p>}
+    {error && <p role="alert" className="mb-3 border-l-4 border-[var(--destructive)] bg-[var(--surface-2)] px-3 py-2 text-[13px] text-[var(--text-primary)]">{error instanceof ApiError && error.status === 409 ? 'This Post Type changed elsewhere. Reload and try again.' : 'The Post Type could not be saved. Check its values and try again.'}</p>}
+    {success && !error && <p role="status" className="mb-3 border-l-4 border-[var(--success)] bg-[var(--surface-2)] px-3 py-2 text-[13px] text-[var(--text-primary)]">Post Type saved.</p>}
     <AdminEditor ariaLabel={creating ? 'New Post Type' : definition.labels.name} panels={panels} />
     <Dialog open={confirmReset} onOpenChange={(open) => !pending && setConfirmReset(open)}>
       <DialogContent closeDisabled={pending}>
@@ -211,7 +211,7 @@ function keyIdentity(definition: Definition, value: string): Partial<Definition>
   const previousHuman = humanizeKey(definition.key);
   const nextHuman = humanizeKey(key);
   const namesAreGenerated = !definition.labels.name || (definition.labels.name === pluralize(previousHuman) && definition.labels.singular_name === previousHuman);
-  return { key, rest_base: definition.rest_base && definition.rest_base !== definition.key ? definition.rest_base : key, labels: namesAreGenerated ? generatedLabels(nextHuman, pluralize(nextHuman)) : definition.labels };
+  return { key, rest_base: definition.rest_base && definition.rest_base !== slugBase(definition.key) ? definition.rest_base : slugBase(key), labels: namesAreGenerated ? generatedLabels(nextHuman, pluralize(nextHuman)) : definition.labels };
 }
 function LabelControl({ label, name, labels, change }: { label: string; name: keyof Labels; labels: Labels; change: (patch: Partial<Definition>) => void }) { return <Control label={label}><Input value={labels[name]} maxLength={120} onChange={(event) => change({ labels: { ...labels, [name]: event.target.value } })} /></Control>; }
 function Control({ label, wide = false, children }: { label: string; wide?: boolean; children: React.ReactNode }) { return <label className={`${wide ? 'col-span-12' : 'col-span-12 sm:col-span-6'} grid gap-1`}><span className="font-medium">{label}</span>{children}</label>; }
@@ -219,6 +219,7 @@ function SidebarControl({ label, children }: { label: string; children: React.Re
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) { return <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />{label}</label>; }
 function OptionGrid({ options, values, onToggle, singleColumn = false }: { options: ReadonlyArray<readonly [string, string]>; values: readonly string[]; onToggle: (value: string) => void; singleColumn?: boolean }) { return <div className={`grid gap-x-3 p-3 text-[13px] ${singleColumn ? '' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>{options.map(([value, label]) => <Check key={value} label={label} checked={values.includes(value)} onChange={() => onToggle(value)} />)}</div>; }
 function slugKey(value: string) { return value.toLowerCase().replace(/[^a-z0-9.-]+/gu, '-').replace(/-{2,}/gu, '-').replace(/^[.-]+/u, '').slice(0, 60); }
+function slugBase(value: string, maximum = 60) { return value.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/-{2,}/gu, '-').replace(/^-+|-+$/gu, '').slice(0, maximum); }
 function humanizeKey(value: string) { return value.split(/[.-]/u).filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' '); }
 function pluralize(value: string) { return value ? `${value}s` : ''; }
 function boundedMenuOrder(value: string) { return Math.min(1_000_000, Math.max(0, Number(value) || 0)); }
