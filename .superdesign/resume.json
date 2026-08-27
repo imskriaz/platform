@@ -25,7 +25,7 @@
         "web/src/app/globals.css"
       ],
       "fingerprints": {
-        ".superdesign/design-system.md": "dee8574dfb7977862f166d29ddd311d82c62b5b1bd1c4e853978f5eef6ef028b",
+        ".superdesign/design-system.md": "31266441cfb91912b0d2ae408479bb09dddd84559f44ce86f0013db0c212608",
         "web/src/app/login/page.tsx": "897cf13f9b761ed53f6db10d7c9ec948612814c4d769bdd234e3d7ef3de524fa",
         "web/src/components/auth/LoginExperience.tsx": "48b5c69e30523d7f1bd12ed9d03d36392f22d4caf93bfe6f9bdf83be801eb172",
         "web/src/components/auth/OtpCodeInput.tsx": "22a10061e0a26746e9be2d5b9be48945ed8e45cba5419f979d719228b1ef0825",
@@ -75,7 +75,7 @@
         "web/src/app/globals.css"
       ],
       "fingerprints": {
-        ".superdesign/design-system.md": "dee8574dfb7977862f166d29ddd311d82c62b5b1bd1c4e853978f5eef6ef028b",
+        ".superdesign/design-system.md": "31266441cfb91912b0d2ae408479bb09dddd84559f44ce86f0013db0c212608",
         "web/src/components/admin-v2/CustomiserWorkspace.tsx": "d31b1ef2519dcc690af4ec14633c00ba3e3e0e97e5772090be385ae9ebcaf748",
         "core/ui/src/accordion.tsx": "1e74b8cb7a327914c4314addf8ae28f60e3881597701a2cab3d8895c38c05b2f",
         "web/src/components/admin-v2/AssetPickerDialog.tsx": "ade8e7592d24539c0b4b5eb183e03a9cc50083f28b9e6683b8fcc44ec4dd0d2f",
@@ -94,12 +94,12 @@
       "drafts": {
         "0fd74e3e-e887-4dc1-ac3b-62105e5edf91": {
           "title": "Focused Design System Workspace",
-          "visualDirection": "generic compact category-and-inspector workspace for a comprehensive Site style editor with plain-language controls",
-          "currentVersion": 6,
+          "visualDirection": "generic WordPress-style collapsible Site style editor with any-route preview navigation and contextual element editing",
+          "currentVersion": 8,
           "baselineVersion": 1
         }
       },
-      "updatedAt": "2026-08-27T09:43:00.0000000Z"
+      "updatedAt": "2026-08-27T10:00:00.0000000Z"
     }
   }
 }

@@ -30,6 +30,9 @@ The immediate targets are the Community Theme member sign-in page and the existi
 - Show advanced or technical values only when they help complete the current edit. For example, reveal a hexadecimal color while that color is open, not in every collapsed row.
 - In the editor, use plain labels: `Site style`, `Using defaults`, `Custom`, `Use default`, `Find a setting`, and `All / Defaults / Custom`.
 - Use familiar categories: `Logo & identity`, `Colors`, `Text`, `Spacing`, `Layout`, `Corners & borders`, `Buttons & fields`, `Cards & navigation`, and `Animation`.
+- The Customiser uses a WordPress-style collapsible stack: one row per section, a chevron and concise state indicator, and only the selected section expanded. The live preview stays visible beside the stack on desktop and becomes a single scrollable panel on smaller screens.
+- The preview includes a compact URL field with an explicit `Open` action for any supported Site route. The URL changes preview navigation only; it never becomes a styling or content authority.
+- Visible preview elements are selectable with a clear outline and small edit affordance. Contextual edits reuse the same typed Site settings or supported content editor as the stack; unsupported routes and preview-only values are not editable.
 
 ## Customer-controlled design tokens
 
@@ -53,7 +56,7 @@ Do not expose arbitrary CSS, arbitrary font URLs, per-page exceptions, duplicate
 
 - Preserve the existing full-viewport Customiser: compact settings workspace on the left, responsive live Site preview on the right, top-level Publish and close controls.
 - Keep `Site identity` for title, tagline, and logo. Treat that logo as the design system's brand logo authority; do not create a second logo picker.
-- Make `Site style` a focused workspace with a slim category navigator and one active inspector. Do not place every field in one long accordion.
+- Make `Site style` a focused workspace with a compact collapsible section stack and one active inspector. Keep the live preview visible beside it on desktop; do not place every field in one long always-open form.
 - The primary Site shows a concise `Network default` notice explaining that changes flow to Sites that still inherit the value.
 - Other Sites show an inheritance summary and a source badge for each field. An explicit override control reveals editing; resetting immediately restores the displayed primary-Site value.
 - Category navigation covers Summary, Logo & identity, Colors, Text, Spacing, Layout, Corners & borders, Buttons & fields, Cards & navigation, and Animation. Show concise custom-state indicators without opening every category.

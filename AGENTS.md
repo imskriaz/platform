@@ -26,6 +26,8 @@
 
 - For UI work, follow `docs/15-UI_EXPERIENCE_RULESET.md`. The project's own semantic design system and shared primitives are the only styling authority: do not hardcode raw colors, fonts, sizes, spacing, radii, shadows, or customer-specific presentation in feature UI. Customer-controlled appearance must enter through the typed Site Design System and its semantic mappings.
 - Keep customer-facing language brief, familiar, and outcome-focused. Do not expose implementation terms such as tokens, schemas, inheritance resolution, or internal scope names; reveal genuinely useful advanced detail only on demand.
+- Customiser settings should use a compact collapsible stack with one section open at a time, while keeping the live preview visible on desktop and a single scrollable panel on smaller screens.
+- Customiser previews should allow opening any supported Site URL and selecting visible elements for contextual editing, while preserving one typed Site Design System authority and existing route/content contracts.
 - Ship compact, calm, role-aware, accessible, responsive flows with clear hierarchy, one primary action, safe defaults, progressive disclosure, plain language, material consequences, and complete loading/active/empty/permission/conflict/error/success states.
 - Browser rendering is the acceptance authority. After dependencies are healthy, verify affected desktop/mobile flows, accessibility, overflow, console, and network state with `chrome:control-chrome`; if unavailable use `smart-office-browser` on port 3002, station `Windows PC 190E`. Never substitute generic automation.
 
