@@ -38,7 +38,7 @@ body {
   transition-duration: var(--site-transition);
 }
 
-.site-theme-community :is(input, select, textarea) {
+:where(.site-theme-community) :where(input, select, textarea) {
   min-height: var(--site-control-height);
   border-radius: var(--site-control-radius);
   border-width: var(--site-field-border-width);
@@ -46,9 +46,17 @@ body {
   padding-inline: var(--site-input-padding);
 }
 
-.site-theme-community :is(input, select, textarea):focus-visible {
+:where(.site-theme-community) :where(input, select, textarea):focus-visible {
   outline: var(--site-focus-width) solid var(--site-focus);
   outline-offset: var(--site-focus-width);
+}
+
+.site-theme-community .login-icon-field {
+  padding-inline-start: calc(var(--site-input-padding) + var(--site-icon-size) + var(--site-component-gap));
+}
+
+.site-theme-community .login-password-field {
+  padding-inline-end: calc(var(--site-input-padding) + var(--site-control-height));
 }
 
 .site-theme-community .site-primary-action {

@@ -853,17 +853,32 @@ async function ensureProductionWebBuild(env, fingerprint) {
     targetDirectory: path.basename(nextRoot),
   });
   let cacheRetained = false;
+  let cachePrepared = false;
   try {
     rmSync(stagingRoot, { recursive: true, force: true });
-    prepareProductionBuildCache(stagingRoot);
-    await runPackageManagerWithTimeout(['--filter', 'web', 'build'], {
-      env: {
-        ...env,
-        ...webBuildLockEnvironment(buildLock.token),
-        NEXT_DIST_DIR: path.basename(stagingRoot),
-      },
-      timeoutMs: 15 * 60_000,
-    });
+    cachePrepared = prepareProductionBuildCache(stagingRoot);
+    const buildEnvironment = {
+      ...env,
+      ...webBuildLockEnvironment(buildLock.token),
+      NEXT_DIST_DIR: path.basename(stagingRoot),
+    };
+    const buildArguments = ['--filter', 'web', 'build'];
+    try {
+      await runPackageManagerWithTimeout(buildArguments, {
+        env: buildEnvironment,
+        timeoutMs: 15 * 60_000,
+      });
+    } catch (error) {
+      if (!cachePrepared) throw error;
+      console.warn('The reusable production compiler cache failed; retrying with a clean cache.');
+      rmSync(stagingRoot, { recursive: true, force: true });
+      mkdirSync(stagingRoot, { recursive: true });
+      cachePrepared = false;
+      await runPackageManagerWithTimeout(buildArguments, {
+        env: buildEnvironment,
+        timeoutMs: 15 * 60_000,
+      });
+    }
     if (!productionBuildIntegrity(stagingRoot)) {
       throw new Error('Production web build is incomplete or has invalid manifests.');
     }

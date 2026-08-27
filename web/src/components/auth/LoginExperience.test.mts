@@ -5,6 +5,7 @@ import test from 'node:test';
 const experienceURL = new URL('./LoginExperience.tsx', import.meta.url);
 const codeInputURL = new URL('./OtpCodeInput.tsx', import.meta.url);
 const themeURL = new URL('../../../../themes/community/src/theme.tsx', import.meta.url);
+const globalStylesURL = new URL('../../app/globals.css', import.meta.url);
 
 test('offers only sign-in methods reported as available and falls back safely', async () => {
   const source = await readFile(experienceURL, 'utf8');
@@ -108,6 +109,23 @@ test('uses the official international phone input with E.164 output and compact 
   assert.match(source, /h-11/);
   assert.match(codeInput, /aria-describedby=\{errorMessageId\}/);
   assert.match(codeInput, /aria-invalid=\{Boolean\(errorMessageId\)\}/);
+});
+
+test('keeps icon fields clear at every Site Design System density', async () => {
+  const [source, globalStyles] = await Promise.all([
+    readFile(experienceURL, 'utf8'),
+    readFile(globalStylesURL, 'utf8'),
+  ]);
+
+  assert.match(source, /className="login-icon-field h-11/);
+  assert.match(source, /className="login-icon-field login-password-field h-11/);
+  assert.match(source, /start-\[var\(--site-input-padding\)\]/);
+  assert.match(source, /size-\[var\(--site-icon-size\)\]/);
+  assert.match(globalStyles, /:where\(\.site-theme-community\) :where\(input, select, textarea\) \{/u);
+  assert.match(globalStyles, /:where\(\.site-theme-community\) :where\(input, select, textarea\):focus-visible \{/u);
+  assert.doesNotMatch(globalStyles, /\.site-theme-community :is\(input, select, textarea\)/u);
+  assert.match(globalStyles, /\.site-theme-community \.login-icon-field \{\s*padding-inline-start: calc\(var\(--site-input-padding\) \+ var\(--site-icon-size\) \+ var\(--site-component-gap\)\);/u);
+  assert.match(globalStyles, /\.site-theme-community \.login-password-field \{\s*padding-inline-end: calc\(var\(--site-input-padding\) \+ var\(--site-control-height\)\);/u);
 });
 
 test('validates the phone locally and serializes overlapping authentication actions', async () => {

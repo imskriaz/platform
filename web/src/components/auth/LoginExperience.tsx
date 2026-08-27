@@ -213,14 +213,14 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
             <span className="relative block">
               <LockKeyhole
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--text-muted)]"
+                className="pointer-events-none absolute start-[var(--site-input-padding)] top-1/2 size-[var(--site-icon-size)] -translate-y-1/2 text-[var(--text-muted)]"
               />
               <Input
                 id="sign-in-password"
                 aria-describedby={verifyPassword.error ? 'sign-in-error' : undefined}
                 aria-invalid={Boolean(verifyPassword.error)}
                 autoComplete="current-password"
-                className="h-11 rounded-md border-[var(--border-strong)] bg-[var(--surface)] pl-11 pr-12 text-[15px] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--teal-600)]"
+                className="login-icon-field login-password-field h-11 rounded-md border-[var(--border-strong)] bg-[var(--surface)] text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--teal-600)]"
                 disabled={busy}
                 maxLength={256}
                 placeholder="Enter your password"
@@ -234,7 +234,7 @@ export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedI
               />
               <button
                 aria-label={passwordVisible ? 'Hide password' : 'Show password'}
-                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
+                className="absolute end-0 top-1/2 grid size-[var(--site-control-height)] min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-[var(--site-control-radius)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--teal-600)]"
                 type="button"
                 onClick={() => setPasswordVisible((visible) => !visible)}
               >
@@ -414,13 +414,13 @@ function IdentityField({ disabled, errorMessageId, identityType, invalid, value,
       <label className="sr-only" htmlFor="sign-in-identity">{label}</label>
       {email ? (
         <span className="relative block">
-          <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+          <Mail className="pointer-events-none absolute start-[var(--site-input-padding)] top-1/2 size-[var(--site-icon-size)] -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
           <Input
             id="sign-in-identity"
             aria-describedby={errorMessageId}
             aria-invalid={invalid}
             autoComplete="email"
-            className="h-11 rounded-md border-[var(--border-strong)] bg-[var(--surface)] pl-11 text-[15px] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--teal-600)]"
+            className="login-icon-field h-11 rounded-md border-[var(--border-strong)] bg-[var(--surface)] text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus-visible:border-[var(--teal-600)]"
             disabled={disabled}
             inputMode="email"
             placeholder="you@example.com"
