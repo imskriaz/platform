@@ -205,6 +205,7 @@ function isPublicOperation(operationId: string): operationId is
   | 'getPublicPostBlocks'
   | 'listActiveLanguages'
   | 'getLanguageCatalog'
+  | 'getSitePresentation'
   | 'listNotifications'
   | 'getPublishedForm'
   | 'submitForm'
@@ -225,6 +226,7 @@ function isPublicOperation(operationId: string): operationId is
     'getPublicPostBlocks',
     'listActiveLanguages',
     'getLanguageCatalog',
+    'getSitePresentation',
     'listNotifications',
     'getPublishedForm',
     'submitForm',

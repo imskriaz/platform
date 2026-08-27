@@ -23,6 +23,7 @@ import {
 } from '../core/notifications/validation.ts';
 import type { PublicPostServiceContract } from '../core/posts/service.ts';
 import type { BlockService } from '../core/blocks/types.ts';
+import type { SettingsService } from '../core/settings/service.ts';
 import { BlockNotFoundError } from '../core/blocks/index.ts';
 import { readPublicPostListQuery } from '../core/posts/validation.ts';
 import {
@@ -89,6 +90,7 @@ export type PublicRouteServices = {
   notifications: NotificationServiceContract;
   forms: Pick<FormsService, 'getPublished' | 'submit'>;
   blocks: Pick<BlockService, 'types' | 'getPublic'>;
+  settings: Pick<SettingsService, 'getPresentation'>;
   comments: Pick<CommentsService,
     | 'listApproved'
     | 'listApprovedUpdates'
@@ -215,6 +217,9 @@ export async function routePublicOperation(
       case 'getLanguageCatalog':
         assertNoQuery(request);
         return jsonResponse(await services.languageCatalogs.get(tenant, pathParameters.locale ?? ''));
+      case 'getSitePresentation':
+        assertNoQuery(request);
+        return jsonResponse(await services.settings.getPresentation({ network_id: tenant.network_id, site_id: tenant.site_id }));
       case 'listNotifications': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
         return jsonResponse(await services.notifications.list(

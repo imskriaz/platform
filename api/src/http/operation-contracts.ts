@@ -128,6 +128,12 @@ export const getLanguageCatalogOperation = Object.freeze({
   path: '/languages/{locale}/catalog',
 } satisfies OperationContract);
 
+export const getSitePresentationOperation = Object.freeze({
+  operationId: 'getSitePresentation',
+  method: 'GET',
+  path: '/presentation',
+} satisfies OperationContract);
+
 export const listNotificationsOperation = Object.freeze({
   operationId: 'listNotifications',
   method: 'GET',
@@ -312,6 +318,7 @@ export const implementedOperationContracts = Object.freeze([
   getPublicPostBlocksOperation,
   listActiveLanguagesOperation,
   getLanguageCatalogOperation,
+  getSitePresentationOperation,
   listNotificationsOperation,
   markAllNotificationsReadOperation,
   updateNotificationStateOperation,

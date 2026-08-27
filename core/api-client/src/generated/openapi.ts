@@ -263,6 +263,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/presentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSitePresentation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks/types": {
         parameters: {
             query?: never;
@@ -4049,6 +4065,41 @@ export interface components {
         SiteDesignSystemSources: {
             [key: string]: "default" | "custom";
         };
+        SiteNavigationPlacement: {
+            item_key: string;
+            location_id: string;
+            position: number;
+            visible: boolean;
+        };
+        SiteWidgetPlacement: {
+            widget_key: string;
+            sidebar_id: string;
+            position: number;
+            visible: boolean;
+        };
+        SiteHomepagePost: {
+            id: string;
+            title: string;
+            slug: string;
+            body_markdown: string;
+        };
+        SitePresentation: {
+            /** @enum {string} */
+            homepage_mode: "latest_posts" | "page";
+            homepage_post_id: string | null;
+            homepage_post: components["schemas"]["SiteHomepagePost"] | null;
+            navigation_items: components["schemas"]["SiteNavigationPlacement"][];
+            widgets: components["schemas"]["SiteWidgetPlacement"][];
+            revision: string;
+        };
+        UpdateSitePresentation: {
+            /** @enum {string} */
+            homepage_mode: "latest_posts" | "page";
+            homepage_post_id: string | null;
+            navigation_items: components["schemas"]["SiteNavigationPlacement"][];
+            widgets: components["schemas"]["SiteWidgetPlacement"][];
+            revision: string;
+        };
         SiteSettings: {
             site_title: string;
             tagline: string;
@@ -4068,6 +4119,7 @@ export interface components {
             design_system_overrides: components["schemas"]["SiteDesignSystemInput"];
             design_system_sources: components["schemas"]["SiteDesignSystemSources"];
             design_system_is_network_default: boolean;
+            presentation: components["schemas"]["SitePresentation"];
         };
         UpdateSiteSettings: {
             site_title: string;
@@ -4083,6 +4135,7 @@ export interface components {
             icon_asset_id: string | null;
             browser_locale_fallback?: boolean;
             design_system?: components["schemas"]["SiteDesignSystemInput"];
+            presentation?: components["schemas"]["UpdateSitePresentation"];
         };
         SitePermalinkSettings: {
             structure: string;
@@ -4841,6 +4894,28 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getSitePresentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published presentation choices for the resolved Site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePresentation"];
+                };
+            };
+            401: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

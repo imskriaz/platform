@@ -5,6 +5,8 @@ import type {
   UpdateSiteSettingsInput,
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
+  SitePresentation,
+  UpdateSitePresentation,
 } from '@platform/api-client';
 import type { SiteDesignSystem, SiteDesignSystemInput, SiteDesignSystemSources } from './design-system.ts';
 
@@ -15,6 +17,8 @@ export type {
   UpdateSiteSettingsInput,
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
+  SitePresentation,
+  UpdateSitePresentation,
   SiteDesignSystem,
   SiteDesignSystemInput,
   SiteDesignSystemSources,
@@ -25,6 +29,7 @@ export type SettingsStore = {
   updateNetwork(tenant: SettingsTenant, input: UpdateNetworkSettingsInput): Promise<NetworkSettings>;
   getSite(tenant: SettingsTenant): Promise<SiteSettings>;
   updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<SiteSettings>;
+  getPresentation(tenant: SettingsTenant): Promise<SitePresentation>;
   getPermalinks(tenant: SettingsTenant): Promise<SitePermalinkSettings>;
   updatePermalinks(tenant: SettingsTenant, input: UpdateSitePermalinkSettingsInput): Promise<SitePermalinkSettings>;
 };

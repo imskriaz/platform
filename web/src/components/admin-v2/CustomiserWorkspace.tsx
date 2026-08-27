@@ -2,16 +2,26 @@
 
 import {
   ApiError,
+  type AdminTheme,
+  type Post,
   type SiteSettings,
   type SiteDesignSystem,
   type SiteDesignSystemInput,
+  type SiteNavigationPlacement,
+  type SiteWidgetPlacement,
+  type UpdateSitePresentation,
   type UpdateSiteSettingsInput,
   useAdminEnvironment,
+  useAdminPosts,
+  useAdminThemes,
   useSiteSettings,
+  useUpdateAdminThemeState,
   useUpdateSiteSettings,
 } from '@platform/api-client';
-import { AdminFormControl, Button, cn, ErrorState, LoadingState } from '@platform/ui';
+import { AdminFormControl, Button, cn, composeSiteNavigation, ErrorState, LoadingState, type ThemeNavigationItem } from '@platform/ui';
 import {
+  ArrowDown,
+  ArrowUp,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -34,18 +44,23 @@ import { useUnsavedChanges } from './useUnsavedChanges';
 import { localizeAdminField, useAdminTranslations } from './adminLocalization';
 import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
 import { siteApplicationURL } from '@/lib/siteApplicationURL';
+import { useSiteTheme } from '@/themes/useSiteTheme';
+import { coreSiteNavigation } from '@/core/site-navigation';
+import { siteExtensionRegistry, siteWidgets } from '@/extensions/registry';
 
-type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system'> & { design_system: SiteDesignSystemInput };
+type CustomiserDraft = Omit<UpdateSiteSettingsInput, 'design_system' | 'presentation'> & { design_system: SiteDesignSystemInput; presentation: UpdateSitePresentation };
+type CustomiserSection = 'identity' | 'theme' | 'style' | 'navigation' | 'widgets' | 'homepage';
 
-/**
- * A focused, live customisation surface. Only identity values
- * backed by the canonical Site settings contract are editable here.
- */
+/** A focused, live surface for the Site's canonical presentation settings. */
 export function CustomiserWorkspace() {
   const __ = useAdminTranslations();
   const environment = useAdminEnvironment();
   const settings = useSiteSettings();
   const updateSettings = useUpdateSiteSettings();
+  const activeTheme = useSiteTheme();
+  const themes = useAdminThemes({ scope_type: 'site', limit: 50, offset: 0 });
+  const updateTheme = useUpdateAdminThemeState({ onSuccess: async () => { await themes.refetch(); setSavedPreviewKey((key) => key + 1); } });
+  const pages = useAdminPosts({ post_type: 'page', status: 'published', limit: 200, offset: 0 });
   const [draft, setDraft] = useState<CustomiserDraft | null>(null);
   const [draftIconURL, setDraftIconURL] = useState<string | null>(null);
   const [assetPickerTarget, setAssetPickerTarget] = useState<'logo' | 'icon' | null>(null);
@@ -54,7 +69,7 @@ export function CustomiserWorkspace() {
   const [previewInput, setPreviewInput] = useState('');
   const [previewURL, setPreviewURL] = useState('');
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [location, setLocation] = useState<{ section: 'identity' | 'style' | null; subsection: string | null }>({ section: null, subsection: null });
+  const [location, setLocation] = useState<{ section: CustomiserSection | null; subsection: string | null }>({ section: null, subsection: null });
   const [controlsHidden, setControlsHidden] = useState(false);
   const [previewEditing, setPreviewEditing] = useState(false);
   const [previewLoaded, setPreviewLoaded] = useState(0);
@@ -86,8 +101,13 @@ export function CustomiserWorkspace() {
   );
   const dirty = Boolean(draft && savedInput && JSON.stringify(draft) !== JSON.stringify(savedInput));
   const customStyleCount = draft ? Object.values(draft.design_system).filter((value) => value !== null).length : 0;
+  const navigationItems = useMemo(() => uniqueNavigationItems([
+    ...flattenNavigation(composeSiteNavigation(coreSiteNavigation, siteExtensionRegistry.navigation('public'), 'public')),
+    ...flattenNavigation(composeSiteNavigation(coreSiteNavigation, siteExtensionRegistry.navigation('member'), 'member')),
+  ]), []);
+  const visibleWidgetCount = draft?.presentation?.widgets.filter((widget) => widget.visible).length ?? 0;
 
-  useUnsavedChanges(dirty && !updateSettings.isPending, __('Discard unpublished Site identity changes?'));
+  useUnsavedChanges(dirty && !updateSettings.isPending, __('Discard unpublished Site appearance changes?'));
 
   useEffect(() => {
     if (!previewEditing) return;
@@ -104,8 +124,10 @@ export function CustomiserWorkspace() {
       selected.style.outline = 'var(--site-focus-width) solid var(--site-focus)';
       selected.style.outlineOffset = '-2px';
       if (target.closest('[data-site-brand]')) setLocation({ section: 'identity', subsection: 'logo' });
+      else if (target.closest('[data-widget-area]')) setLocation({ section: 'widgets', subsection: target.closest<HTMLElement>('[data-widget-area]')?.dataset.widgetArea ?? activeTheme.widgetAreas[0]?.id ?? null });
+      else if (target.closest('nav')) setLocation({ section: 'navigation', subsection: activeTheme.menuLocations[0]?.id ?? null });
       else if (target.closest('button,input,select,textarea,form')) setLocation({ section: 'style', subsection: 'controls' });
-      else if (target.closest('nav,header,footer,article')) setLocation({ section: 'style', subsection: 'components' });
+      else if (target.closest('header,footer,article')) setLocation({ section: 'style', subsection: 'components' });
       else if (target.closest('h1,h2,h3,h4,p,span')) setLocation({ section: 'style', subsection: 'text' });
       else setLocation({ section: 'style', subsection: 'layout' });
       setControlsHidden(false);
@@ -115,7 +137,7 @@ export function CustomiserWorkspace() {
       document_.removeEventListener('click', selectElement, true);
       if (selected) selected.style.outline = '';
     };
-  }, [previewEditing, previewLoaded]);
+  }, [activeTheme.menuLocations, activeTheme.widgetAreas, previewEditing, previewLoaded]);
 
   useEffect(() => {
     const document_ = previewFrameRef.current?.contentDocument;
@@ -146,6 +168,9 @@ export function CustomiserWorkspace() {
   const logoURL = effectiveDesignSystem.logo_asset_id
     ? siteApplicationURL(environment.data.site_url, `/api/v1/assets/${effectiveDesignSystem.logo_asset_id}/content`)
     : null;
+  const currentSections = location.section ? customiserSubsections(location.section, activeTheme) : [];
+  const navigationPlacements = effectiveNavigationPlacements(navigationItems, draft.presentation.navigation_items, activeTheme.menuLocations.map((item) => item.id));
+  const widgetPlacements = effectiveWidgetPlacements(draft.presentation.widgets);
 
   return (
     <main
@@ -194,13 +219,17 @@ export function CustomiserWorkspace() {
           {location.section === null ? (
             <div className="border-t border-[var(--border-strong)]">
               <CustomiserRow label={__('Site identity')} onClick={() => setLocation({ section: 'identity', subsection: null })} />
+              <CustomiserRow label={__('Theme')} state={activeTheme.key} onClick={() => setLocation({ section: 'theme', subsection: null })} />
               <CustomiserRow label={__('Site style')} state={settings.data.design_system_is_network_default ? __('Default style') : __('{count} custom', { count: customStyleCount })} onClick={() => setLocation({ section: 'style', subsection: null })} />
+              {activeTheme.menuLocations.length > 0 && <CustomiserRow label={__('Navigation')} state={__('{count} locations', { count: activeTheme.menuLocations.length })} onClick={() => setLocation({ section: 'navigation', subsection: null })} />}
+              {activeTheme.widgetAreas.length > 0 && <CustomiserRow label={__('Widgets')} state={__('{count} active', { count: visibleWidgetCount })} onClick={() => setLocation({ section: 'widgets', subsection: null })} />}
+              <CustomiserRow label={__('Homepage')} state={draft.presentation.homepage_mode === 'page' ? __('A selected Page') : __('Latest posts')} onClick={() => setLocation({ section: 'homepage', subsection: null })} />
             </div>
           ) : location.subsection === null ? (
             <div>
-              <CustomiserBack label={location.section === 'identity' ? __('Site identity') : __('Site style')} onClick={() => setLocation({ section: null, subsection: null })} />
+              <CustomiserBack label={__(CUSTOMISER_SECTION_LABELS[location.section])} onClick={() => setLocation({ section: null, subsection: null })} />
               <div className="border-t border-[var(--border-strong)]">
-                {(location.section === 'identity' ? IDENTITY_SECTIONS : STYLE_SECTIONS).map((section) => (
+                {currentSections.map((section) => (
                   <CustomiserRow key={section.key} label={__(section.label)} onClick={() => setLocation({ ...location, subsection: section.key })} />
                 ))}
               </div>
@@ -208,7 +237,7 @@ export function CustomiserWorkspace() {
           ) : (
             <div>
               <CustomiserBack
-                label={__((location.section === 'identity' ? IDENTITY_SECTIONS : STYLE_SECTIONS).find((section) => section.key === location.subsection)?.label ?? 'Settings')}
+                label={__(currentSections.find((section) => section.key === location.subsection)?.label ?? 'Settings')}
                 onClick={() => setLocation({ ...location, subsection: null })}
               />
               <div className="space-y-4 bg-[var(--surface)] p-4">
@@ -245,6 +274,39 @@ export function CustomiserWorkspace() {
                     onChange={(key, value) => { setDraft({ ...draft, design_system: { ...draft.design_system, [key]: value } }); updateSettings.reset(); }}
                   />
                 )}
+                {location.section === 'theme' && (
+                  <ThemeControls
+                    items={themes.data?.items ?? []}
+                    loading={themes.isLoading}
+                    pending={updateTheme.isPending}
+                    onActivate={(theme) => updateTheme.mutate({ themeKey: theme.theme_key, input: { scope: { scope_type: 'site' }, desired_state: 'enabled', revision: theme.revision } })}
+                  />
+                )}
+                {location.section === 'navigation' && (
+                  <NavigationControls
+                    items={navigationItems}
+                    locationID={location.subsection}
+                    placements={navigationPlacements}
+                    onChange={(navigation_items) => { setDraft({ ...draft, presentation: { ...draft.presentation, navigation_items } }); updateSettings.reset(); }}
+                  />
+                )}
+                {location.section === 'widgets' && (
+                  <WidgetControls
+                    areaID={location.subsection}
+                    placements={widgetPlacements}
+                    onChange={(widgets) => { setDraft({ ...draft, presentation: { ...draft.presentation, widgets } }); updateSettings.reset(); }}
+                  />
+                )}
+                {location.section === 'homepage' && (
+                  <HomepageControls
+                    mode={draft.presentation.homepage_mode}
+                    pageID={draft.presentation.homepage_post_id}
+                    pages={pages.data?.items ?? []}
+                    loading={pages.isLoading}
+                    onChange={(homepage_mode, homepage_post_id) => { setDraft({ ...draft, presentation: { ...draft.presentation, homepage_mode, homepage_post_id } }); updateSettings.reset(); }}
+                  />
+                )}
+                {updateTheme.error && <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">{__('The Theme could not be activated. Try again.')}</p>}
                 {updateSettings.error && <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">{__(permissionDenied ? 'Your access changed before these settings could be saved.' : 'Changes could not be saved. Check the values and try again.')}</p>}
                 {dirty && <button type="button" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(savedInput); setDraftIconURL(settings.data.icon_url); updateSettings.reset(); }}><RotateCcw size={15} aria-hidden="true" />{__('Discard changes')}</button>}
               </div>
@@ -406,6 +468,13 @@ function toUpdateInput(settings: SiteSettings): CustomiserDraft {
     icon_asset_id: settings.icon_asset_id,
     browser_locale_fallback: settings.browser_locale_fallback,
     design_system: settings.design_system_overrides,
+    presentation: {
+      homepage_mode: settings.presentation.homepage_mode,
+      homepage_post_id: settings.presentation.homepage_post_id,
+      navigation_items: settings.presentation.navigation_items,
+      widgets: settings.presentation.widgets,
+      revision: settings.presentation.revision,
+    },
   };
 }
 
@@ -444,6 +513,24 @@ const STYLE_SECTIONS = [
   { key: 'components', label: 'Cards & navigation' },
   { key: 'motion', label: 'Animation' },
 ] as const;
+
+const CUSTOMISER_SECTION_LABELS: Record<CustomiserSection, string> = {
+  identity: 'Site identity',
+  theme: 'Theme',
+  style: 'Site style',
+  navigation: 'Navigation',
+  widgets: 'Widgets',
+  homepage: 'Homepage',
+};
+
+function customiserSubsections(section: CustomiserSection, theme: ReturnType<typeof useSiteTheme>): readonly { key: string; label: string }[] {
+  if (section === 'identity') return IDENTITY_SECTIONS;
+  if (section === 'style') return STYLE_SECTIONS;
+  if (section === 'theme') return [{ key: 'active', label: 'Active Theme' }];
+  if (section === 'navigation') return theme.menuLocations.map((location) => ({ key: location.id, label: location.label }));
+  if (section === 'widgets') return theme.widgetAreas.map((area) => ({ key: area.id, label: area.label }));
+  return [{ key: 'display', label: 'Homepage display' }];
+}
 
 const DESIGN_LABELS: Record<string, string> = {
   primary_color: 'Primary color', secondary_color: 'Secondary color', accent_color: 'Accent color',
@@ -541,6 +628,80 @@ function sameOriginSiteURL(siteURL: string): string {
   current.search = '';
   current.hash = '';
   return current.href;
+}
+
+function ThemeControls({ items, loading, pending, onActivate }: { items: readonly AdminTheme[]; loading: boolean; pending: boolean; onActivate: (theme: AdminTheme) => void }) {
+  const __ = useAdminTranslations();
+  if (loading) return <LoadingState message={__('Loading Themes…')} />;
+  return <div className="space-y-2">{items.map((theme) => { const active = theme.effective_state === 'enabled'; return <div key={theme.theme_key} className="flex items-center justify-between gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3"><div className="min-w-0"><strong className="block truncate text-sm">{theme.name}</strong><span className="text-xs text-[var(--text-secondary)]">{active ? __('Active Theme') : `${__('Version')} ${theme.version}`}</span></div>{active ? <span className="text-xs font-semibold text-[var(--text-secondary)]">{__('Active')}</span> : <Button type="button" size="sm" variant="outline" disabled={pending || !theme.available || theme.blockers.length > 0} onClick={() => onActivate(theme)}>{__('Activate')}</Button>}</div>; })}</div>;
+}
+
+function NavigationControls({ items, locationID, placements, onChange }: { items: readonly ThemeNavigationItem[]; locationID: string; placements: readonly SiteNavigationPlacement[]; onChange: (items: SiteNavigationPlacement[]) => void }) {
+  const __ = useAdminTranslations();
+  const visible = placements.filter((placement) => placement.location_id === locationID && items.some((item) => item.key === placement.item_key)).sort((left, right) => left.position - right.position);
+  if (visible.length === 0) return <p className="border border-dashed border-[var(--border-strong)] p-4 text-sm text-[var(--text-secondary)]">{__('No navigation items are available for this location.')}</p>;
+  return <div className="space-y-2">{visible.map((placement, index) => { const item = items.find((candidate) => candidate.key === placement.item_key); return <div key={placement.item_key} className="flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-2)] p-2"><label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm"><input type="checkbox" checked={placement.visible} onChange={(event) => onChange(placements.map((candidate) => candidate.item_key === placement.item_key ? { ...candidate, visible: event.target.checked } : candidate))} /><span className="truncate">{__(item?.label ?? placement.item_key)}</span></label><OrderButtons index={index} count={visible.length} label={item?.label ?? placement.item_key} onMove={(direction) => onChange(movePlacement(placements, 'item_key', placement.item_key, 'location_id', direction))} /></div>; })}</div>;
+}
+
+function WidgetControls({ areaID, placements, onChange }: { areaID: string; placements: readonly SiteWidgetPlacement[]; onChange: (items: SiteWidgetPlacement[]) => void }) {
+  const __ = useAdminTranslations();
+  const widgets = siteWidgets.filter((widget) => widget.sidebarId === areaID);
+  if (widgets.length === 0) return <p className="border border-dashed border-[var(--border-strong)] p-4 text-sm text-[var(--text-secondary)]">{__('No Widgets are available for this area.')}</p>;
+  const areaPlacements = placements.filter((placement) => placement.sidebar_id === areaID && widgets.some((widget) => widget.key === placement.widget_key)).sort((left, right) => left.position - right.position);
+  return <div className="space-y-2">{widgets.map((widget) => { const placement = areaPlacements.find((candidate) => candidate.widget_key === widget.key) ?? { widget_key: widget.key, sidebar_id: areaID, position: areaPlacements.length, visible: false }; const index = areaPlacements.findIndex((candidate) => candidate.widget_key === widget.key); return <div key={widget.key} className="border border-[var(--border)] bg-[var(--surface-2)] p-3"><div className="flex items-center gap-2"><label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={placement.visible} onChange={(event) => onChange(upsertPlacement(placements, { ...placement, visible: event.target.checked }, 'widget_key'))} /><span className="truncate">{__(widget.label)}</span></label>{index >= 0 && <OrderButtons index={index} count={areaPlacements.length} label={widget.label} onMove={(direction) => onChange(movePlacement(placements, 'widget_key', widget.key, 'sidebar_id', direction))} />}</div><p className="text-xs leading-5 text-[var(--text-secondary)]">{__(widget.description)}</p></div>; })}</div>;
+}
+
+function HomepageControls({ mode, pageID, pages, loading, onChange }: { mode: 'latest_posts' | 'page'; pageID: string | null; pages: readonly Post[]; loading: boolean; onChange: (mode: 'latest_posts' | 'page', pageID: string | null) => void }) {
+  const __ = useAdminTranslations();
+  return <div className="space-y-3"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="homepage-mode" checked={mode === 'latest_posts'} onChange={() => onChange('latest_posts', null)} />{__('Show latest posts')}</label><label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="homepage-mode" checked={mode === 'page'} disabled={loading || pages.length === 0} onChange={() => onChange('page', pageID ?? pages[0]?.id ?? null)} />{__('Show a selected Page')}</label>{mode === 'page' && <label className="grid gap-1 text-xs font-semibold">{__('Homepage')}<select className="h-10 border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-sm font-normal" value={pageID ?? ''} disabled={loading} onChange={(event) => onChange('page', event.target.value || null)}>{pages.map((page) => <option key={page.id} value={page.id}>{page.title || __('Untitled')}</option>)}</select></label>}{!loading && pages.length === 0 && <p className="text-xs leading-5 text-[var(--text-secondary)]">{__('Publish a Page before choosing a static homepage.')}</p>}</div>;
+}
+
+function OrderButtons({ index, count, label, onMove }: { index: number; count: number; label: string; onMove: (direction: -1 | 1) => void }) {
+  const __ = useAdminTranslations();
+  return <div className="flex shrink-0"><button type="button" className="grid size-10 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface)] disabled:opacity-40" aria-label={__('Move {item} up', { item: label })} disabled={index <= 0} onClick={() => onMove(-1)}><ArrowUp size={15} aria-hidden="true" /></button><button type="button" className="grid size-10 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface)] disabled:opacity-40" aria-label={__('Move {item} down', { item: label })} disabled={index < 0 || index >= count - 1} onClick={() => onMove(1)}><ArrowDown size={15} aria-hidden="true" /></button></div>;
+}
+
+function flattenNavigation(items: readonly ThemeNavigationItem[]): ThemeNavigationItem[] {
+  return items.flatMap((item) => [item, ...flattenNavigation(item.children ?? [])]);
+}
+
+function uniqueNavigationItems(items: readonly ThemeNavigationItem[]): ThemeNavigationItem[] {
+  return [...new Map(items.map((item) => [item.key, { ...item, children: undefined }])).values()];
+}
+
+function effectiveNavigationPlacements(items: readonly ThemeNavigationItem[], stored: readonly SiteNavigationPlacement[], locationIDs: readonly string[]): SiteNavigationPlacement[] {
+  if (locationIDs.length === 0) return [...stored];
+  const byKey = new Map(stored.map((item) => [item.item_key, item]));
+  const known = items.map((item, index) => { const saved = byKey.get(item.key); return { item_key: item.key, location_id: saved && locationIDs.includes(saved.location_id) ? saved.location_id : locationIDs.includes(item.slot) ? item.slot : locationIDs[0], position: saved?.position ?? index, visible: saved?.visible ?? true }; });
+  const unknown = stored.filter((item) => !items.some((candidate) => candidate.key === item.item_key)).map((item, index) => ({ ...item, position: items.length + index }));
+  return normalizePlacementPositions([...known, ...unknown], 'location_id');
+}
+
+function effectiveWidgetPlacements(stored: readonly SiteWidgetPlacement[]): SiteWidgetPlacement[] {
+  const byKey = new Map(stored.map((item) => [item.widget_key, item]));
+  const known = siteWidgets.map((widget, index) => byKey.get(widget.key) ?? { widget_key: widget.key, sidebar_id: widget.sidebarId, position: index, visible: false });
+  const unknown = stored.filter((item) => !siteWidgets.some((widget) => widget.key === item.widget_key)).map((item, index) => ({ ...item, position: siteWidgets.length + index }));
+  return normalizePlacementPositions([...known, ...unknown], 'sidebar_id');
+}
+
+function normalizePlacementPositions<T extends { position: number }>(items: readonly T[], locationKey: keyof T): T[] {
+  const locations = new Map<string, T[]>();
+  for (const item of items) { const key = String(item[locationKey]); const list = locations.get(key) ?? []; list.push(item); locations.set(key, list); }
+  return [...locations.values()].flatMap((list) => list.sort((left, right) => left.position - right.position).map((item, position) => ({ ...item, position })));
+}
+
+function upsertPlacement<T>(items: readonly T[], item: T, key: keyof T): T[] {
+  return items.some((candidate) => candidate[key] === item[key]) ? items.map((candidate) => candidate[key] === item[key] ? item : candidate) : [...items, item];
+}
+
+function movePlacement<T extends { position: number }>(items: readonly T[], itemKey: keyof T, value: string, locationKey: keyof T, direction: -1 | 1): T[] {
+  const current = items.find((item) => item[itemKey] === value);
+  if (!current) return [...items];
+  const siblings = items.filter((item) => item[locationKey] === current[locationKey]).sort((left, right) => left.position - right.position);
+  const index = siblings.indexOf(current);
+  const target = siblings[index + direction];
+  if (!target) return [...items];
+  return items.map((item) => item === current ? { ...item, position: target.position } : item === target ? { ...item, position: current.position } : item);
 }
 
 function CustomiserRow({ label, state, onClick }: { label: string; state?: string; onClick: () => void }) {

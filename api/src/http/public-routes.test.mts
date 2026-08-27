@@ -36,6 +36,7 @@ function services(authenticated = true): PublicRouteServices {
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
     languageCatalogs: { get: async (_tenant, locale) => ({ locale, messages: {} }) },
+    settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, navigation_items: [], widgets: [], revision: 'A'.repeat(43) }) },
     notifications: {
       list: async () => ({
         items: [],
@@ -120,6 +121,7 @@ test('routes public resources through generated shapes and strict queries', asyn
     ['listBlockTypes', '/blocks/types', 200],
     ['getPublicPostBlocks', '/posts/12/blocks', 200],
     ['listActiveLanguages', '/languages', 200],
+    ['getSitePresentation', '/presentation', 200],
     ['listNotifications', '/notifications?status=unread&limit=5', 200],
   ] as const;
   for (const [operation, path, status] of resourceCases) {

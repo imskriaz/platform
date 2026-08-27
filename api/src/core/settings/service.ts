@@ -1,4 +1,4 @@
-import type { SettingsStore, NetworkSettings, SiteSettings, SitePermalinkSettings, SettingsTenant, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from './types.ts';
+import type { SettingsStore, NetworkSettings, SiteSettings, SitePermalinkSettings, SitePresentation, SettingsTenant, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from './types.ts';
 import { normalizeNetworkSettings, normalizeSiteSettings } from './validation.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 
@@ -33,6 +33,10 @@ export class SettingsService {
     const result = await this.store.updateSite(tenant, normalized);
     await this.hooks?.doAction('core.settings.site.updated', tenant, normalized, result);
     return result;
+  }
+
+  async getPresentation(tenant: SettingsTenant): Promise<SitePresentation> {
+    return this.store.getPresentation(tenant);
   }
 
   async getPermalinks(tenant: SettingsTenant): Promise<SitePermalinkSettings> {

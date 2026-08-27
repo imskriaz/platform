@@ -10,9 +10,11 @@ import type {
   UpdateSiteSettingsInput,
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
+  SitePresentation,
+  UpdateSitePresentation,
 } from './types.ts';
-import { normalizePermalinkSettings, permalinkRevision, samePermalinks } from './validation.ts';
-import { NetworkSettingsRevisionConflictError } from './errors.ts';
+import { InvalidSettingsError, normalizePermalinkSettings, permalinkRevision, presentationRevision, samePermalinks } from './validation.ts';
+import { NetworkSettingsRevisionConflictError, SitePresentationRevisionConflictError } from './errors.ts';
 import { DESIGN_SYSTEM_KEYS, designValueKind, normalizeDesignSystem, parseDesignValue, sourceMap, type SiteDesignSystem, type SiteDesignSystemInput } from './design-system.ts';
 
 export type TransactionRunner = <T>(
@@ -67,6 +69,10 @@ export class SettingsRepository implements SettingsStore {
       transactionContext(tenant),
       (client) => readSiteSettings(client, tenant),
     );
+  }
+
+  getPresentation(tenant: SettingsTenant): Promise<SitePresentation> {
+    return this.runTransaction(transactionContext(tenant), (client) => readPresentation(client, tenant));
   }
 
   updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
@@ -137,6 +143,7 @@ export class SettingsRepository implements SettingsStore {
           const primary = await client.query<{ is_primary: boolean }>('SELECT is_primary FROM sites WHERE id = $1::BIGINT AND network_id = $2::BIGINT', [tenant.site_id, tenant.network_id]);
           await writeDesignSystem(client, tenant, input.design_system, primary.rows[0]?.is_primary === true);
         }
+        if (input.presentation) await writePresentation(client, tenant, input.presentation);
         return readSiteSettings(client, tenant);
       },
     );
@@ -212,10 +219,11 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
   `, [tenant.network_id, tenant.site_id]);
   if (languagePaths.rows.length > 100) throw new Error('Site language paths exceed the supported limit.');
   const designSystem = await readDesignSystem(client, tenant);
-  return { ...row, language_paths: languagePaths.rows, ...designSystem };
+  const presentation = await readPresentation(client, tenant);
+  return { ...row, language_paths: languagePaths.rows, ...designSystem, presentation };
 }
 
-type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default'>;
+type SiteSettingsRow = Omit<SiteSettings, 'language_paths' | 'design_system' | 'design_system_overrides' | 'design_system_sources' | 'design_system_is_network_default' | 'presentation'>;
 
 async function readDesignSystem(client: PoolClient, tenant: SettingsTenant): Promise<{ design_system: SiteDesignSystem; design_system_overrides: SiteDesignSystemInput; design_system_sources: Record<string, 'default' | 'custom'>; design_system_is_network_default: boolean }> {
   const sites = await client.query<{ primary_id: string }>('SELECT id::TEXT AS primary_id FROM sites WHERE network_id = $1::BIGINT AND is_primary = TRUE', [tenant.network_id]);
@@ -269,6 +277,104 @@ async function writeDesignSystem(client: PoolClient, tenant: SettingsTenant, inp
         value_text = EXCLUDED.value_text, value_integer = EXCLUDED.value_integer, value_decimal = EXCLUDED.value_decimal,
         value_boolean = NULL, value_timestamp = NULL, value_json = NULL
     `, [tenant.network_id, tenant.site_id, `design.${key}`, kind, kind === 'text' ? String(value) : null, kind === 'integer' ? value : null, kind === 'decimal' ? value : null]);
+  }
+}
+
+async function readPresentation(client: PoolClient, tenant: SettingsTenant): Promise<SitePresentation> {
+  const result = await client.query<{ homepage_mode: 'latest_posts' | 'page'; homepage_post_id: string | null; post_id: string | null; title: string | null; slug: string | null; body_markdown: string | null }>(`
+    SELECT COALESCE(presentation.homepage_mode, 'latest_posts') AS homepage_mode,
+           presentation.homepage_post_id::TEXT,
+           post.id::TEXT AS post_id, post.title, post.slug, post.body_markdown
+    FROM sites AS site
+    LEFT JOIN site_presentation AS presentation
+      ON presentation.network_id = site.network_id AND presentation.site_id = site.id
+    LEFT JOIN post
+      ON post.id = presentation.homepage_post_id
+     AND post.network_id = presentation.network_id
+     AND post.site_id = presentation.site_id
+     AND post.post_type = 'page' AND post.status = 'published'
+    WHERE site.network_id = $1::BIGINT AND site.id = $2::BIGINT
+  `, [tenant.network_id, tenant.site_id]);
+  const row = result.rows[0];
+  if (!row) throw new Error('Site presentation settings were not found.');
+  const navigation = await client.query<SitePresentation['navigation_items'][number]>(`
+    SELECT item_key, location_id, position, visible
+    FROM site_navigation_placement
+    WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+    ORDER BY position, item_key
+    LIMIT 201
+  `, [tenant.network_id, tenant.site_id]);
+  const widgets = await client.query<SitePresentation['widgets'][number]>(`
+    SELECT widget_key, sidebar_id, position, visible
+    FROM site_widget_placement
+    WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
+    ORDER BY position, widget_key
+    LIMIT 101
+  `, [tenant.network_id, tenant.site_id]);
+  if (navigation.rows.length > 200 || widgets.rows.length > 100) throw new Error('Site presentation settings exceed the supported limit.');
+  const widgetRows = widgets.rows.length === 0
+    ? [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: true }]
+    : widgets.rows;
+  const value = {
+    homepage_mode: row.homepage_mode,
+    homepage_post_id: row.homepage_post_id,
+    homepage_post: row.post_id ? { id: row.post_id, title: row.title ?? '', slug: row.slug ?? '', body_markdown: row.body_markdown ?? '' } : null,
+    navigation_items: navigation.rows,
+    widgets: widgetRows,
+  };
+  return { ...value, revision: presentationRevision(value) };
+}
+
+async function writePresentation(client: PoolClient, tenant: SettingsTenant, input: UpdateSitePresentation): Promise<void> {
+  const locked = await client.query('SELECT id FROM sites WHERE network_id = $1::BIGINT AND id = $2::BIGINT FOR UPDATE', [tenant.network_id, tenant.site_id]);
+  if (locked.rowCount !== 1) throw new Error('Site presentation settings were not found.');
+  const current = await readPresentation(client, tenant);
+  if (current.revision !== input.revision) throw new SitePresentationRevisionConflictError();
+  if (input.homepage_post_id) {
+    const page = await client.query(`
+      SELECT id FROM post
+      WHERE id = $1::BIGINT AND network_id = $2::BIGINT AND site_id = $3::BIGINT
+        AND post_type = 'page' AND status = 'published'
+    `, [input.homepage_post_id, tenant.network_id, tenant.site_id]);
+    if (page.rowCount !== 1) throw new InvalidSettingsError('Choose a published Page for the homepage.');
+  }
+  await client.query(`
+    INSERT INTO site_presentation (network_id, site_id, homepage_mode, homepage_post_id)
+    VALUES ($1::BIGINT, $2::BIGINT, $3, $4::BIGINT)
+    ON CONFLICT (network_id, site_id) DO UPDATE
+    SET homepage_mode = EXCLUDED.homepage_mode, homepage_post_id = EXCLUDED.homepage_post_id
+  `, [tenant.network_id, tenant.site_id, input.homepage_mode, input.homepage_post_id]);
+  await client.query('DELETE FROM site_navigation_placement WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT', [tenant.network_id, tenant.site_id]);
+  if (input.navigation_items.length > 0) {
+    await client.query(`
+      INSERT INTO site_navigation_placement (network_id, site_id, item_key, location_id, position, visible)
+      SELECT $1::BIGINT, $2::BIGINT, placement.item_key, placement.location_id, placement.position, placement.visible
+      FROM UNNEST($3::TEXT[], $4::TEXT[], $5::SMALLINT[], $6::BOOLEAN[])
+        AS placement(item_key, location_id, position, visible)
+    `, [
+      tenant.network_id,
+      tenant.site_id,
+      input.navigation_items.map((item) => item.item_key),
+      input.navigation_items.map((item) => item.location_id),
+      input.navigation_items.map((item) => item.position),
+      input.navigation_items.map((item) => item.visible),
+    ]);
+  }
+  await client.query('DELETE FROM site_widget_placement WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT', [tenant.network_id, tenant.site_id]);
+  if (input.widgets.length > 0) {
+    await client.query(`
+      INSERT INTO site_widget_placement (network_id, site_id, widget_key, sidebar_id, position, visible)
+      SELECT $1::BIGINT, $2::BIGINT, placement.widget_key, placement.sidebar_id, placement.position, placement.visible
+      FROM UNNEST($3::TEXT[], $4::TEXT[], $5::SMALLINT[], $6::BOOLEAN[])
+        AS placement(widget_key, sidebar_id, position, visible)
+    `, [
+      tenant.network_id,
+      tenant.site_id,
+      input.widgets.map((widget) => widget.widget_key),
+      input.widgets.map((widget) => widget.sidebar_id),
+      input.widgets.map((widget) => widget.position),
+      input.widgets.map((widget) => widget.visible),
+    ]);
   }
 }
 

@@ -2733,3 +2733,54 @@ msgstr ""
 
 msgid "Revision loaded. Review your changes, then save."
 msgstr ""
+
+msgid "A selected Page"
+msgstr "নির্বাচিত একটি পৃষ্ঠা"
+
+msgid "Discard unpublished Site appearance changes?"
+msgstr "অপ্রকাশিত সাইটের রূপ পরিবর্তনগুলো বাতিল করবেন?"
+
+msgid "Homepage"
+msgstr "হোমপেজ"
+
+msgid "Latest posts"
+msgstr "সর্বশেষ পোস্ট"
+
+msgid "Move {item} down"
+msgstr "{item} নিচে নিন"
+
+msgid "Move {item} up"
+msgstr "{item} উপরে নিন"
+
+msgid "Navigation"
+msgstr "নেভিগেশন"
+
+msgid "No Widgets are available for this area."
+msgstr "এই অংশের জন্য কোনো উইজেট নেই।"
+
+msgid "No navigation items are available for this location."
+msgstr "এই স্থানের জন্য কোনো নেভিগেশন আইটেম নেই।"
+
+msgid "Publish a Page before choosing a static homepage."
+msgstr "স্থির হোমপেজ বেছে নেওয়ার আগে একটি পৃষ্ঠা প্রকাশ করুন।"
+
+msgid "Show a selected Page"
+msgstr "নির্বাচিত পৃষ্ঠা দেখান"
+
+msgid "Show latest posts"
+msgstr "সর্বশেষ পোস্ট দেখান"
+
+msgid "The Theme could not be activated. Try again."
+msgstr "থিম সক্রিয় করা যায়নি। আবার চেষ্টা করুন।"
+
+msgid "Theme"
+msgstr "থিম"
+
+msgid "Widgets"
+msgstr "উইজেট"
+
+msgid "{count} active"
+msgstr "{count}টি সক্রিয়"
+
+msgid "{count} locations"
+msgstr "{count}টি স্থান"

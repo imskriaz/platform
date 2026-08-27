@@ -42,7 +42,7 @@ import { authenticatedPrincipal, AuthenticationRequiredError, principalTransacti
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
 import { InvalidAdminContentInputError, AdminContentForbiddenError, AdminContentConflictError, AdminContentNotFoundError, AdminContentInUseError } from '../core/admin-content/index.ts';
-import { InvalidSettingsError, NetworkSettingsRevisionConflictError } from '../core/settings/index.ts';
+import { InvalidSettingsError, NetworkSettingsRevisionConflictError, SitePresentationRevisionConflictError } from '../core/settings/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { readStrictJSONObject, InvalidRequestError } from './input.ts';
 import { assertNoQuery, InvalidQueryError, MAXIMUM_OFFSET } from './query.ts';
@@ -170,7 +170,7 @@ export async function routeAdminOperation(
         await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
         return jsonResponse(await runtime.settings.updateSite(
           settingsTenant(tenant, principal, true),
-          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'language_paths', 'timezone', 'date_format', 'icon_asset_id', 'browser_locale_fallback', 'design_system']),
+          await readBody<UpdateSiteSettingsInput>(request, ['site_title', 'tagline', 'administration_email', 'phone', 'status', 'primary_locale', 'language_paths', 'timezone', 'date_format', 'icon_asset_id', 'browser_locale_fallback', 'design_system', 'presentation']),
         ));
       case 'getSitePermalinkSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
@@ -796,6 +796,7 @@ export async function routeAdminOperation(
     if (error instanceof FeaturedMediaForbiddenError) return apiError(403, 'capability_required', 'You do not have access to featured media.');
     if (error instanceof FeaturedMediaRevisionConflictError) return apiError(409, 'featured_media_changed', 'Featured media changed. Refresh and try again.');
     if (error instanceof NetworkSettingsRevisionConflictError) return apiError(409, 'revision_conflict', 'The Network settings changed. Load the latest settings and try again.');
+    if (error instanceof SitePresentationRevisionConflictError) return apiError(409, 'presentation_revision_conflict', 'The Site presentation changed. Load the latest settings and try again.');
     if (error instanceof AdminContentNotFoundError) return apiError(404, 'not_found', 'The requested item was not found.');
     if (error instanceof AdminContentConflictError || error instanceof AdminContentInUseError) return apiError(409, 'conflict', 'The requested change could not be applied.');
     if (error instanceof AdminContentForbiddenError || error instanceof ForbiddenAdminError || error instanceof AdminPolicyForbiddenError) {

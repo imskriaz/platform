@@ -72,6 +72,11 @@ test('site settings read returns only explicitly configured language directories
       if (sql.includes('SUBSTRING(setting_key FROM 15)')) {
         return { rows: [{ locale: 'bn', path_segment: 'bd' }], rowCount: 1 };
       }
+      if (sql.includes('FROM site_navigation_placement')) return { rows: [], rowCount: 0 };
+      if (sql.includes('FROM site_widget_placement')) return { rows: [], rowCount: 0 };
+      if (sql.includes('LEFT JOIN site_presentation')) {
+        return { rows: [{ homepage_mode: 'latest_posts', homepage_post_id: null, post_id: null, title: null, slug: null, body_markdown: null }], rowCount: 1 };
+      }
       if (sql.includes('FROM sites AS site')) {
         return {
           rows: [{
@@ -112,4 +117,6 @@ test('site settings read returns only explicitly configured language directories
   assert.deepEqual(queries[1]?.values, ['3', '4']);
   assert.match(queries[1]?.sql ?? '', /LEFT\(setting_key, 14\) = 'language_path\.'/u);
   assert.match(queries[1]?.sql ?? '', /LIMIT 101/u);
+  assert.equal(result.presentation.homepage_mode, 'latest_posts');
+  assert.deepEqual(result.presentation.widgets, [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: true }]);
 });

@@ -6,19 +6,17 @@ import {
   RemoteDataContainer,
   ThemeWidgetArea,
 } from "@platform/ui";
-import { Bell } from "lucide-react";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
-import { siteExtensionRegistry } from "@/extensions/registry";
 import { formatMediumDate } from "@/lib/dateFormat";
 
 export default function HomePage() {
   const siteHref = useSiteHref();
-  const { info, session, site, surface, navigation, theme, locale, __ } =
+  const { info, presentation, session, site, surface, navigation, theme, widgetRegistry, locale, __ } =
     useSitePresentation();
   const posts = usePosts({ limit: 6, offset: 0, locale });
 
-  if (info.isLoading) {
+  if (info.isLoading || presentation.isLoading) {
     return (
       <main
         className="grid min-h-screen place-items-center bg-slate-50 px-6"
@@ -33,10 +31,10 @@ export default function HomePage() {
     );
   }
 
-  if (info.error || !info.data || !site) {
+  if (info.error || presentation.error || !info.data || !site) {
     return (
       <div className="min-h-screen bg-slate-50 p-6">
-        <ErrorState title={__('Site unavailable')} onRetry={() => info.refetch()} />
+        <ErrorState title={__('Site unavailable')} onRetry={() => Promise.all([info.refetch(), presentation.refetch()])} />
       </div>
     );
   }
@@ -51,6 +49,16 @@ export default function HomePage() {
     slug: post.slug,
     publishedLabel: post.published_at ? formatMediumDate(post.published_at, "") : "",
   }));
+
+  if (presentation.data?.homepage_mode === 'page' && presentation.data.homepage_post) {
+    return (
+      <SitePageChrome>
+        <theme.Page title={presentation.data.homepage_post.title}>
+          <div className="whitespace-pre-wrap">{presentation.data.homepage_post.body_markdown}</div>
+        </theme.Page>
+      </SitePageChrome>
+    );
+  }
 
   return (
     <SitePageChrome>
@@ -77,13 +85,14 @@ export default function HomePage() {
         rightRail={
           surface === "member" ? (
             <>
-              <CoreImportantRail __={__} />
               {theme.widgetAreas.some(({ id }) => id === "member.right") && (
-                <ThemeWidgetArea
-                  context={{ path: "/", siteHref, site, surface }}
-                  registry={siteExtensionRegistry}
-                  sidebarId="member.right"
-                />
+                <div data-widget-area="member.right">
+                  <ThemeWidgetArea
+                    context={{ path: "/", siteHref, site, surface }}
+                    registry={widgetRegistry}
+                    sidebarId="member.right"
+                  />
+                </div>
               )}
             </>
           ) : undefined
@@ -103,43 +112,5 @@ export default function HomePage() {
         }
       />
     </SitePageChrome>
-  );
-}
-
-function CoreImportantRail({ __ }: { __: (message: string, values?: Record<string, string | number>) => string }) {
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-      <h2 className="text-sm font-bold">{__('Important')}</h2>
-      <div className="mt-2 divide-y divide-slate-100">
-        <ImportantRailLink
-          href="/notifications"
-          label={__('Notifications')}
-          detail={__('Review recent activity')}
-          icon={<Bell />}
-        />
-      </div>
-    </section>
-  );
-}
-
-function ImportantRailLink({
-  href,
-  label,
-  detail,
-  icon,
-}: {
-  href: string;
-  label: string;
-  detail: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <Link href={href} className="flex gap-3 py-3 first:pt-1 last:pb-0">
-      <span className="mt-0.5 size-4 shrink-0 text-[#0a66c2]">{icon}</span>
-      <span>
-        <strong className="block text-sm">{label}</strong>
-        <span className="block text-xs leading-5 text-slate-500">{detail}</span>
-      </span>
-    </Link>
   );
 }

@@ -8,6 +8,9 @@ msgstr ""
 msgid "A focused place for people, stories, and the next chapter of your community."
 msgstr ""
 
+msgid "A selected Page"
+msgstr ""
+
 msgid "A short summary used in lists and search results."
 msgstr ""
 
@@ -617,6 +620,9 @@ msgstr ""
 msgid "Discard changes"
 msgstr ""
 
+msgid "Discard unpublished Site appearance changes?"
+msgstr ""
+
 msgid "Discard unpublished Site identity changes?"
 msgstr ""
 
@@ -854,6 +860,9 @@ msgstr ""
 msgid "Hide controls"
 msgstr ""
 
+msgid "Homepage"
+msgstr ""
+
 msgid "Howdy,"
 msgstr ""
 
@@ -987,6 +996,9 @@ msgid "Languages unavailable"
 msgstr ""
 
 msgid "Last modified"
+msgstr ""
+
+msgid "Latest posts"
 msgstr ""
 
 msgid "Latest updates"
@@ -1241,6 +1253,12 @@ msgstr ""
 msgid "Move to Trash"
 msgstr ""
 
+msgid "Move {item} down"
+msgstr ""
+
+msgid "Move {item} up"
+msgstr ""
+
 msgid "My Networks"
 msgstr ""
 
@@ -1251,6 +1269,9 @@ msgid "Name the form and choose how it will be built."
 msgstr ""
 
 msgid "Name the form now. Fields and settings come next."
+msgstr ""
+
+msgid "Navigation"
 msgstr ""
 
 msgid "Needs activation"
@@ -1346,6 +1367,9 @@ msgstr ""
 msgid "No Themes match your search"
 msgstr ""
 
+msgid "No Widgets are available for this area."
+msgstr ""
+
 msgid "No active Networks."
 msgstr ""
 
@@ -1380,6 +1404,9 @@ msgid "No matching tables."
 msgstr ""
 
 msgid "No media found"
+msgstr ""
+
+msgid "No navigation items are available for this location."
 msgstr ""
 
 msgid "No other Sites are available."
@@ -1706,6 +1733,9 @@ msgstr ""
 msgid "Publish"
 msgstr ""
 
+msgid "Publish a Page before choosing a static homepage."
+msgstr ""
+
 msgid "Publish form"
 msgstr ""
 
@@ -1988,7 +2018,13 @@ msgstr ""
 msgid "Share to Sites in"
 msgstr ""
 
+msgid "Show a selected Page"
+msgstr ""
+
 msgid "Show controls"
+msgstr ""
+
+msgid "Show latest posts"
 msgstr ""
 
 msgid "Shown after a response is accepted."
@@ -2201,6 +2237,9 @@ msgstr ""
 msgid "The Site identity could not be saved. Check the values and try again."
 msgstr ""
 
+msgid "The Theme could not be activated. Try again."
+msgstr ""
+
 msgid "The action label shown to members."
 msgstr ""
 
@@ -2235,6 +2274,9 @@ msgid "The slug is the URL-friendly version of the name."
 msgstr ""
 
 msgid "The subscription could not be updated."
+msgstr ""
+
+msgid "Theme"
 msgstr ""
 
 msgid "Theme status"
@@ -2525,6 +2567,9 @@ msgstr ""
 msgid "Who can take this membership?"
 msgstr ""
 
+msgid "Widgets"
+msgstr ""
+
 msgid "You appear to be offline"
 msgstr ""
 
@@ -2669,7 +2714,13 @@ msgstr ""
 msgid "will be removed and cannot be restored."
 msgstr ""
 
+msgid "{count} active"
+msgstr ""
+
 msgid "{count} custom"
+msgstr ""
+
+msgid "{count} locations"
 msgstr ""
 
 msgid "{count} of {maximum} alternate addresses used."

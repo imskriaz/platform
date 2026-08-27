@@ -31,6 +31,11 @@ test('uses a focused section, subsection, and settings stack', async () => {
   assert.match(source, /location\.subsection === null/);
   assert.match(source, /IDENTITY_SECTIONS/);
   assert.match(source, /STYLE_SECTIONS/);
+  assert.match(source, /CUSTOMISER_SECTION_LABELS/);
+  assert.match(source, /label=\{__\('Theme'\)\}/);
+  assert.match(source, /label=\{__\('Navigation'\)\}/);
+  assert.match(source, /label=\{__\('Widgets'\)\}/);
+  assert.match(source, /label=\{__\('Homepage'\)\}/);
   assert.match(source, /CustomiserBack/);
   assert.doesNotMatch(source, /<Accordion/u);
 });
@@ -55,4 +60,18 @@ test('edits the typed Site design system and preserves per-field inheritance', a
   assert.match(source, /design_system_is_network_default/);
   assert.match(source, /onChange\(field\.key, null\)/);
   assert.match(source, /siteApplicationURL\(environment\.data\.site_url/);
+  assert.match(source, /presentation: \{/);
+});
+
+test('manages Theme, navigation, Widgets, and homepage without leaving the Customiser', async () => {
+  const source = await readFile(sourceURL, 'utf8');
+
+  assert.match(source, /<ThemeControls/u);
+  assert.match(source, /<NavigationControls/u);
+  assert.match(source, /<WidgetControls/u);
+  assert.match(source, /<HomepageControls/u);
+  assert.match(source, /useUpdateAdminThemeState/u);
+  assert.match(source, /presentation: \{ \.\.\.draft\.presentation, widgets \}/u);
+  assert.match(source, /homepage_post_id/u);
+  assert.doesNotMatch(source, /Additional CSS/u);
 });

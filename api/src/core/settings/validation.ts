@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { SitePermalinkSettings, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from '@platform/api-client';
+import type { SitePermalinkSettings, SitePresentation, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSitePresentation, UpdateSiteSettingsInput } from '@platform/api-client';
 import { normalizeDesignSystem } from './design-system.ts';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
@@ -15,6 +15,8 @@ const BASE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const TOKEN_PATTERN = /%[A-Za-z0-9_]+%/gu;
 const LITERAL_PATTERN = /^[A-Za-z0-9._~/-]*$/u;
 const TOKENS = new Set(['%year%', '%monthnum%', '%day%', '%hour%', '%minute%', '%second%', '%post_id%', '%postname%', '%category%', '%author%']);
+const PRESENTATION_KEY_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u;
+const LOCATION_ID_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/u;
 
 export class InvalidSettingsError extends Error {}
 
@@ -58,7 +60,50 @@ export function normalizeSiteSettings(
     icon_asset_id: input.icon_asset_id,
     browser_locale_fallback: input.browser_locale_fallback === true,
     ...(input.design_system ? { design_system: normalizeDesignSystem(input.design_system, false) } : {}),
+    ...(input.presentation ? { presentation: normalizePresentation(input.presentation) } : {}),
   };
+}
+
+export function normalizePresentation(input: UpdateSitePresentation): UpdateSitePresentation {
+  if (!input || (input.homepage_mode !== 'latest_posts' && input.homepage_mode !== 'page')) throw new InvalidSettingsError('The homepage choice is invalid.');
+  const homepagePostID = input.homepage_post_id;
+  if ((homepagePostID !== null && (typeof homepagePostID !== 'string' || !POSITIVE_INTEGER_PATTERN.test(homepagePostID))) || (input.homepage_mode === 'page') !== (homepagePostID !== null)) {
+    throw new InvalidSettingsError('The homepage choice is invalid.');
+  }
+  if (typeof input.revision !== 'string' || !REVISION_PATTERN.test(input.revision)) throw new InvalidSettingsError('The presentation revision is invalid.');
+  return {
+    homepage_mode: input.homepage_mode,
+    homepage_post_id: homepagePostID,
+    navigation_items: normalizePlacements(input.navigation_items, 'item_key', 200),
+    widgets: normalizePlacements(input.widgets, 'widget_key', 100),
+    revision: input.revision,
+  };
+}
+
+function normalizePlacements<T extends { position: number; visible: boolean }>(items: readonly T[], keyField: 'item_key' | 'widget_key', maximum: number): T[] {
+  if (!Array.isArray(items) || items.length > maximum) throw new InvalidSettingsError('The presentation items are invalid.');
+  const keys = new Set<string>();
+  const positions = new Set<string>();
+  return items.map((item) => {
+    const key = (item as T & Record<typeof keyField, unknown>)[keyField];
+    const locationField = keyField === 'item_key' ? 'location_id' : 'sidebar_id';
+    const location = (item as T & Record<typeof locationField, unknown>)[locationField];
+    if (typeof key !== 'string' || key.length > 160 || !PRESENTATION_KEY_PATTERN.test(key) || typeof location !== 'string' || location.length > 100 || !LOCATION_ID_PATTERN.test(location) || !Number.isInteger(item.position) || item.position < 0 || item.position >= maximum || typeof item.visible !== 'boolean' || keys.has(key) || positions.has(`${location}\0${item.position}`)) {
+      throw new InvalidSettingsError('The presentation items are invalid.');
+    }
+    keys.add(key);
+    positions.add(`${location}\0${item.position}`);
+    return { ...item, [keyField]: key, [locationField]: location };
+  }).sort((left, right) => left.position - right.position || String((left as T & Record<typeof keyField, unknown>)[keyField]).localeCompare(String((right as T & Record<typeof keyField, unknown>)[keyField])));
+}
+
+export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'navigation_items' | 'widgets'>): string {
+  return createHash('sha256').update(JSON.stringify({
+    homepage_mode: value.homepage_mode,
+    homepage_post_id: value.homepage_post_id,
+    navigation_items: value.navigation_items,
+    widgets: value.widgets,
+  })).digest('base64url');
 }
 
 function normalizeLanguagePaths(

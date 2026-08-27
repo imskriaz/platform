@@ -5,6 +5,7 @@ import {
   useApiInfo,
   useAuthSession,
   useLogout,
+  usePublicSitePresentation,
 } from "@platform/api-client";
 import {
   SiteFormThemeProvider,
@@ -28,9 +29,11 @@ import {
 } from "@/lib/siteApplicationURL";
 import { usePublicLocalization } from "./PublicLocalization";
 import { siteDesignSystemStyle } from '@/lib/siteDesignSystem';
+import { configuredNavigation, configuredWidgetRegistry } from '@/lib/sitePresentation';
 
 export function useSitePresentation() {
   const info = useApiInfo();
+  const presentation = usePublicSitePresentation();
   const session = useAuthSession();
   const { locale, translate: __ } = usePublicLocalization();
   const accessibleNetworks = useAccessibleNetworks({
@@ -73,13 +76,15 @@ export function useSitePresentation() {
           },
         ]
       : []);
-  const navigation: readonly ThemeNavigationItem[] = composeSiteNavigation(
+  const compiledNavigation: readonly ThemeNavigationItem[] = composeSiteNavigation(
     coreSiteNavigation,
     siteExtensionRegistry.navigation(surface),
     surface,
   );
+  const navigation = configuredNavigation(compiledNavigation, presentation.data?.navigation_items ?? [], theme.menuLocations.map((location) => location.id));
+  const widgetRegistry = configuredWidgetRegistry(siteExtensionRegistry, presentation.data?.widgets ?? []);
 
-  return { info, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, locale, __ };
+  return { info, presentation, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, widgetRegistry, locale, __ };
 }
 
 export function SiteHeader({
@@ -125,7 +130,7 @@ export function SitePageChrome({
   const logout = useLogout();
   const pathname = usePathname() ?? "/";
   const siteHref = useSiteHref();
-  const { info, session, site, sites, surface, navigation, theme } =
+  const { info, session, site, sites, surface, navigation, theme, widgetRegistry } =
     useSitePresentation();
   const user = session.data?.authenticated ? session.data.user : undefined;
   const context = site
@@ -218,11 +223,13 @@ export function SitePageChrome({
             surface={surface}
             widgets={
               context && theme.widgetAreas.some(({ id }) => id === "public.footer") ? (
-                <ThemeWidgetArea
-                  context={context}
-                  registry={siteExtensionRegistry}
-                  sidebarId="public.footer"
-                />
+                <div data-widget-area="public.footer">
+                  <ThemeWidgetArea
+                    context={context}
+                    registry={widgetRegistry}
+                    sidebarId="public.footer"
+                  />
+                </div>
               ) : undefined
             }
           />

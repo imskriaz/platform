@@ -167,6 +167,10 @@ export type UpdateSiteSettingsInput = Schemas['UpdateSiteSettings'];
 export type SiteDesignSystem = Schemas['SiteDesignSystem'];
 export type SiteDesignSystemInput = Schemas['SiteDesignSystemInput'];
 export type SiteDesignSystemSources = Schemas['SiteDesignSystemSources'];
+export type SitePresentation = Schemas['SitePresentation'];
+export type UpdateSitePresentation = Schemas['UpdateSitePresentation'];
+export type SiteNavigationPlacement = Schemas['SiteNavigationPlacement'];
+export type SiteWidgetPlacement = Schemas['SiteWidgetPlacement'];
 export type SitePermalinkSettings = Schemas['SitePermalinkSettings'];
 export type UpdateSitePermalinkSettingsInput = Schemas['UpdateSitePermalinkSettings'];
 export type PageInfo = Schemas['PageInfo'];
@@ -419,6 +423,7 @@ export const queryKeys = {
     'api', 'notifications', 'list', query.status ?? 'inbox', query.before_id ?? '', query.limit ?? 20,
   ] as const,
   activeLanguages: ['api', 'languages'] as const,
+  sitePresentation: ['api', 'presentation'] as const,
   languageCatalog: (locale: string) => ['api', 'languages', locale, 'catalog'] as const,
   adminPosts: ['api', 'admin', 'posts'] as const,
   adminPostTypes: ['api', 'admin', 'post-types'] as const,
@@ -540,6 +545,16 @@ export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, ApiError>, 'q
   return useQuery({
     queryKey: queryKeys.info,
     queryFn: () => browserApi.request<ApiInfo>('/api/v1/info'),
+    ...options,
+  });
+}
+
+export function usePublicSitePresentation(
+  options?: Omit<UseQueryOptions<SitePresentation, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.sitePresentation,
+    queryFn: () => browserApi.request<SitePresentation>('/api/v1/presentation'),
     ...options,
   });
 }
@@ -1538,6 +1553,7 @@ export function useUpdateAdminThemeState(
     onSuccess: (data, variables, ...arguments_) => {
       queryClient.setQueryData(queryKeys.adminTheme(variables.themeKey, scopeToQuery(data.selected_scope)), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminThemes });
+      queryClient.invalidateQueries({ queryKey: queryKeys.info });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       options?.onSuccess?.(data, variables, ...arguments_);
     },
@@ -2146,6 +2162,7 @@ export function useUpdateSiteSettings(
     ...options,
     onSuccess: (data, ...arguments_) => {
       queryClient.setQueryData(queryKeys.siteSettings, data);
+      queryClient.setQueryData(queryKeys.sitePresentation, data.presentation);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminEnvironment });
       queryClient.invalidateQueries({ queryKey: queryKeys.accessibleNetworks });
       options?.onSuccess?.(data, ...arguments_);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeNetworkSettings, normalizePermalinkSettings, normalizeSiteSettings, permalinkRevision } from './validation.ts';
+import { normalizeNetworkSettings, normalizePermalinkSettings, normalizePresentation, normalizeSiteSettings, permalinkRevision, presentationRevision } from './validation.ts';
 
 test('normalizes valid revision-safe network settings', () => {
     assert.deepEqual(normalizeNetworkSettings({ network_name: ' Alumni ', phone: ' +8801712345678 ', locale: 'en', timezone: 'UTC', revision: '12' }), {
@@ -51,4 +51,16 @@ test('normalizes retry-safe permalink settings and computes a stable revision', 
   });
   assert.match(permalinkRevision(input), /^[A-Za-z0-9_-]{43}$/u);
   assert.deepEqual(normalizePermalinkSettings({ structure: '', category_base: '', tag_base: '', revision: 'A'.repeat(43) }).structure, '');
+});
+
+test('normalizes bounded presentation placements and requires a Page for static home', () => {
+  const input = normalizePresentation({
+    homepage_mode: 'page', homepage_post_id: '12', revision: 'A'.repeat(43),
+    navigation_items: [{ item_key: 'core.home', location_id: 'primary', position: 0, visible: true }],
+    widgets: [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: false }],
+  });
+  assert.equal(input.homepage_post_id, '12');
+  assert.match(presentationRevision(input), /^[A-Za-z0-9_-]{43}$/u);
+  assert.throws(() => normalizePresentation({ ...input, homepage_post_id: null }));
+  assert.throws(() => normalizePresentation({ ...input, navigation_items: [...input.navigation_items, input.navigation_items[0]] }));
 });
