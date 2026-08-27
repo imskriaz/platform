@@ -108,6 +108,7 @@ test('site settings read returns only explicitly configured language directories
   });
 
   assert.deepEqual(result.language_paths, [{ locale: 'bn', path_segment: 'bd' }]);
+  assert.match(queries[0]?.sql ?? '', /BOOL_OR\(setting\.value_boolean\)/u);
   assert.deepEqual(queries[1]?.values, ['3', '4']);
   assert.match(queries[1]?.sql ?? '', /LEFT\(setting_key, 14\) = 'language_path\.'/u);
   assert.match(queries[1]?.sql ?? '', /LIMIT 101/u);

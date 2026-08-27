@@ -186,7 +186,7 @@ async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Pro
            site.default_locale AS primary_locale,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'timezone'), network.default_timezone) AS timezone,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'date_format'), 'F j, Y') AS date_format,
-           COALESCE(MAX(setting.value_boolean) FILTER (WHERE setting.setting_key = 'browser_locale_fallback'), FALSE) AS browser_locale_fallback,
+           COALESCE(BOOL_OR(setting.value_boolean) FILTER (WHERE setting.setting_key = 'browser_locale_fallback'), FALSE) AS browser_locale_fallback,
            site.icon_asset_id::TEXT AS icon_asset_id,
            CASE WHEN site.icon_asset_id IS NULL THEN NULL
                 ELSE '/api/v1/assets/' || site.icon_asset_id::TEXT || '/content' END AS icon_url
