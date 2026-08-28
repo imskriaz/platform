@@ -66,4 +66,8 @@ test('rejects incompatible, duplicate, and ambiguous theme registrations', () =>
   }]), /incompatible block renderer contract/u);
   assert.throws(() => createSiteThemeRegistry([registration('default'), registration('default')], 'default'), /registered more than once/u);
   assert.throws(() => createSiteThemeRegistry([registration('one'), registration('two')], 'default'), /default theme/u);
+  assert.throws(() => createSiteThemeRegistry([{
+    manifest: { key: 'broken', slotApiVersion: SITE_THEME_SLOT_API_VERSION },
+    theme: { ...theme('broken'), Header: null },
+  }]), /invalid slot component/u);
 });

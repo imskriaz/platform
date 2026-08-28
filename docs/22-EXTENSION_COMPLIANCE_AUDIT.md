@@ -66,6 +66,17 @@ The previously identified implementation gaps are closed: catalog coverage is no
 
 1. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts are staged for an isolated boundary and are not dynamically evaluated by the API. A feature requiring in-process dynamic loading needs an explicit security and operations decision, not an ad-hoc import.
 
+### Follow-up hardening completed
+
+The cross-family audit also verified and hardened the shared boundaries:
+
+- Plugin manifest types now consume the shared `ExtensionIdentity`; compiled Plugin, Theme, and Language registries use the same canonical dependency graph validator instead of maintaining divergent rules.
+- The Plugin release builder uses the shared Plugin manifest parser, so source builds and Marketplace archives accept the same valid manifest contract regardless of JSON key order.
+- Frontend Theme/Plugin contribution registration validates internal paths, navigation surfaces and slots, admin areas/slugs/capabilities, labels, priorities, render callbacks, and component slots. Returned contribution snapshots are frozen and tie ordering is deterministic.
+- Focused tests cover unsafe normalized paths, invalid slots/surfaces/priorities, frozen snapshots, invalid Theme components, and reordered Plugin manifests.
+
+These checks keep Plugin → Theme → Language composition extensible through Core APIs without introducing cross-family dependency ambiguity or bypassing lifecycle, authorization, or translation authorities.
+
 ## Required remediation for future extensions
 
 - keep one family authority and one canonical key;

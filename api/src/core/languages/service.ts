@@ -7,14 +7,10 @@ import {
   type LanguageLifecycleRow,
 } from './repository.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
-import { parseLanguageManifest, type LanguageManifest } from '@platform/extensions';
+import { parseLanguageManifest, validateExtensionDependencyGraph, type LanguageManifest } from '@platform/extensions';
 import { resolveEffectiveLifecycle } from '../scoped-lifecycle/resolve.ts';
 
 const MAXIMUM_LANGUAGES = 1_000;
-const languageKeyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
-const localePattern = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
-const pathSegmentPattern = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u;
-const versionPattern = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
 
 export type LanguageScope = 'platform' | 'network' | 'site';
 
@@ -94,9 +90,6 @@ export function validateLanguageCatalog(
   const pathSegments = new Set<string>();
   const validated = manifests.map((manifest) => {
     const parsed = parseLanguageManifest(manifest);
-    if (!languageKeyPattern.test(parsed.key) || !localePattern.test(parsed.locale) || !pathSegmentPattern.test(parsed.pathSegment)) {
-      throw new Error(`Language manifest ${JSON.stringify(parsed.key)} is invalid.`);
-    }
     manifest = parsed;
     if (keys.has(manifest.key)) throw new Error(`Language key ${JSON.stringify(manifest.key)} is duplicated.`);
     if (locales.has(manifest.locale)) throw new Error(`Language locale ${JSON.stringify(manifest.locale)} is duplicated.`);
@@ -112,33 +105,13 @@ export function validateLanguageCatalog(
       dependencies: Object.freeze(manifest.dependencies.map((dependency) => Object.freeze({ ...dependency }))),
     });
   });
-  validateLanguageDependencies(validated);
+  validateExtensionDependencyGraph(validated, 'Language');
   validated.sort((left, right) => {
     if (left.key < right.key) return -1;
     if (left.key > right.key) return 1;
     return 0;
   });
   return Object.freeze(validated);
-}
-
-
-function validateLanguageDependencies(manifests: readonly LanguageManifest[]): void {
-  const byKey = new Map(manifests.map((manifest) => [manifest.key, manifest]));
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  const visit = (manifest: LanguageManifest): void => {
-    if (visiting.has(manifest.key)) throw new Error(`Language dependency cycle includes ${manifest.key}.`);
-    if (visited.has(manifest.key)) return;
-    visiting.add(manifest.key);
-    for (const dependency of manifest.dependencies) {
-      const installed = byKey.get(dependency.key);
-      if (!installed || installed.version !== dependency.version) throw new Error(`Language ${manifest.key} requires unavailable dependency ${dependency.key}.`);
-      visit(installed);
-    }
-    visiting.delete(manifest.key);
-    visited.add(manifest.key);
-  };
-  manifests.forEach(visit);
 }
 
 function indexLifecycle(

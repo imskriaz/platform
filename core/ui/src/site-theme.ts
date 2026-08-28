@@ -419,40 +419,47 @@ export function createSiteExtensionRegistry(
       );
     for (const contribution of extension.regions ?? []) {
       assertContributionKey(extension.key, contribution.key);
+      if (!REGIONS.includes(contribution.region) || typeof contribution.render !== 'function')
+        throw new TypeError(`Region ${contribution.key} is invalid.`);
+      assertPriority(contribution.priority, `Region ${contribution.key}`);
       const list = regionMap.get(contribution.region) ?? [];
       if (list.some((item) => item.key === contribution.key))
         throw new Error(
           `Frontend region contribution ${contribution.key} is registered more than once.`,
         );
-      list.push(contribution);
+      list.push(freezeRegionContribution(contribution));
       regionMap.set(contribution.region, list);
     }
     for (const contribution of extension.adminMenus ?? []) {
       assertContributionKey(extension.key, contribution.key);
+      assertAdminMenuContribution(contribution);
       const list = menuMap.get(contribution.area) ?? [];
       if (list.some((item) => item.key === contribution.key))
         throw new Error(
           `Admin menu contribution ${contribution.key} is registered more than once.`,
         );
-      list.push(contribution);
+      list.push(freezeAdminMenuContribution(contribution));
       menuMap.set(contribution.area, list);
     }
     for (const widget of extension.widgets ?? []) {
       assertContributionKey(extension.key, widget.key);
       assertLocationId(widget.sidebarId);
+      if (typeof widget.render !== 'function') throw new TypeError(`Widget ${widget.key} is invalid.`);
+      assertPriority(widget.priority, `Widget ${widget.key}`);
       const list = widgetMap.get(widget.sidebarId) ?? [];
       if (list.some((item) => item.key === widget.key))
         throw new Error(`Widget ${widget.key} is registered more than once.`);
-      list.push(widget);
+      list.push(freezeWidgetContribution(widget));
       widgetMap.set(widget.sidebarId, list);
     }
     for (const contribution of extension.shortcodes ?? []) {
       assertShortcodeTag(extension.key, contribution.tag);
+      if (typeof contribution.render !== 'function') throw new TypeError(`Shortcode ${contribution.tag} is invalid.`);
       if (shortcodeMap.has(contribution.tag))
         throw new Error(
           `Shortcode ${contribution.tag} is registered more than once.`,
         );
-      shortcodeMap.set(contribution.tag, contribution);
+      shortcodeMap.set(contribution.tag, Object.freeze({ ...contribution }));
     }
     for (const contribution of extension.navigation ?? []) {
       assertContributionKey(extension.key, contribution.key);
@@ -461,28 +468,31 @@ export function createSiteExtensionRegistry(
         throw new Error(
           `Frontend navigation contribution ${contribution.key} is registered more than once.`,
         );
-      navigation.push(contribution);
+      navigation.push(freezeNavigationContribution(contribution));
     }
     for (const contribution of extension.connections ?? []) {
       assertContributionKey(extension.key, contribution.key);
       if (!contribution.name.trim() || !contribution.description.trim())
         throw new Error(`Connection ${contribution.key} requires a name and description.`);
+      assertUserText(contribution.name, 160, `Connection ${contribution.key} name`);
+      assertUserText(contribution.description, 500, `Connection ${contribution.key} description`);
+      if (typeof contribution.render !== 'function') throw new TypeError(`Connection ${contribution.key} is invalid.`);
       if (connections.some((item) => item.key === contribution.key))
         throw new Error(`Connection ${contribution.key} is registered more than once.`);
-      connections.push(contribution);
+      connections.push(Object.freeze({ ...contribution }));
     }
   }
 
   for (const list of regionMap.values())
-    list.sort((left, right) => (left.priority ?? 10) - (right.priority ?? 10));
+    list.sort((left, right) => (left.priority ?? 10) - (right.priority ?? 10) || left.key.localeCompare(right.key));
   for (const list of menuMap.values())
     list.sort(
-      (left, right) => (left.position ?? 100) - (right.position ?? 100),
+      (left, right) => (left.position ?? 100) - (right.position ?? 100) || left.key.localeCompare(right.key),
     );
   for (const list of widgetMap.values())
-    list.sort((left, right) => (left.priority ?? 10) - (right.priority ?? 10));
+    list.sort((left, right) => (left.priority ?? 10) - (right.priority ?? 10) || left.key.localeCompare(right.key));
   navigation.sort(
-    (left, right) => (left.priority ?? 100) - (right.priority ?? 100),
+    (left, right) => (left.priority ?? 100) - (right.priority ?? 100) || left.key.localeCompare(right.key),
   );
 
   return Object.freeze({
@@ -558,6 +568,9 @@ export function createSitePlugin(
   register: (registrar: SiteExtensionRegistrar) => void,
   area: AdminExtensionArea = "site",
 ): SitePlugin {
+  assertPluginKey(key);
+  assertAdminArea(key, area);
+  if (typeof register !== 'function') throw new TypeError(`Frontend extension ${key} must provide a registrar.`);
   const regions: ThemeRegionContribution[] = [];
   const adminMenus: AdminMenuContribution[] = [];
   const widgets: ThemeWidgetContribution[] = [];
@@ -726,17 +739,18 @@ function menuContribution(
 }
 
 function assertContributionKey(owner: string, key: string): void {
-  if (!/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9._-]{0,127}$/u.test(key) || !key.startsWith(`${owner}.`))
+  if (typeof owner !== 'string' || typeof key !== 'string'
+    || !/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9._-]{0,127}$/u.test(key) || !key.startsWith(`${owner}.`))
     throw new Error(`Frontend contribution ${key} must be owned by ${owner}.`);
 }
 
 function assertPluginKey(key: string): void {
-  if (!/^[a-z][a-z0-9-]{0,63}$/u.test(key))
+  if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/u.test(key))
     throw new Error(`Frontend extension key ${key} is invalid.`);
 }
 
 function assertLocationId(id: string): void {
-  if (!/^[a-z][a-z0-9._-]{0,127}$/u.test(id))
+  if (typeof id !== 'string' || !/^[a-z][a-z0-9._-]{0,127}$/u.test(id))
     throw new Error(`Theme location ${id} is invalid.`);
 }
 
@@ -747,30 +761,106 @@ function assertNavigationContribution(
     throw new Error(
       `Frontend navigation contribution ${contribution.key} has an invalid Site path.`,
     );
-  if (contribution.label.trim().length === 0 || contribution.label.length > 80)
-    throw new Error(
-      `Frontend navigation contribution ${contribution.key} has an invalid label.`,
-    );
+  assertUserText(contribution.label, 80, `Frontend navigation contribution ${contribution.key} label`);
+  if (!['primary', 'network', 'utility', 'special'].includes(contribution.slot))
+    throw new TypeError(`Frontend navigation contribution ${contribution.key} has an invalid slot.`);
+  if (!Array.isArray(contribution.surfaces) || contribution.surfaces.length === 0
+    || new Set(contribution.surfaces).size !== contribution.surfaces.length
+    || contribution.surfaces.some((surface) => surface !== 'public' && surface !== 'member'))
+    throw new TypeError(`Frontend navigation contribution ${contribution.key} has invalid surfaces.`);
+  assertPriority(contribution.priority, `Navigation ${contribution.key}`);
   if (contribution.parentKey)
     assertContributionReference(contribution.parentKey);
 }
 
+const REGIONS: readonly SiteThemeRegion[] = [
+  'platform_body_open', 'platform_footer', 'header.before', 'header.after',
+  'content.before', 'content.after', 'footer.before', 'footer.after',
+  'dynamic_sidebar_before', 'dynamic_sidebar_after', 'admin.before',
+  'admin.navigation.before', 'admin.navigation.after', 'admin.content.before',
+  'admin.content.after', 'admin.footer',
+];
+
 function assertContributionReference(key: string): void {
-  if (!/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9._-]{0,127}$/u.test(key))
+  if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9._-]{0,127}$/u.test(key))
     throw new Error(`Frontend navigation parent ${key} is invalid.`);
 }
 
 function isSafeSitePath(href: string): boolean {
-  return href.startsWith("/") && !href.startsWith("//") && !href.includes("\\");
+  if (typeof href !== 'string' || href.length > 2_048 || !href.startsWith('/') || href.startsWith('//')
+    || href.includes('\\') || /[\u0000-\u001F\u007F]/u.test(href)
+    || /(?:^|\/)\.{1,2}(?:\/|$)/u.test(href) || /%(?:2e|2f|5c)/iu.test(href)) return false;
+  try {
+    const parsed = new URL(href, 'https://platform.invalid');
+    return parsed.origin === 'https://platform.invalid' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
 }
 
 function assertShortcodeTag(owner: string, tag: string): void {
   if (
+    typeof owner !== 'string' || typeof tag !== 'string' ||
     !/^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63}$/u.test(tag) ||
     !tag.startsWith(`${owner}.`)
   ) {
     throw new Error(`Shortcode ${tag} must use the ${owner}. namespace.`);
   }
+}
+
+function assertPriority(value: number | undefined, label: string): void {
+  if (value === undefined) return;
+  if (!Number.isInteger(value) || value < 0 || value > 10_000)
+    throw new TypeError(`${label} priority must be an integer between 0 and 10000.`);
+}
+
+function assertUserText(value: string, maxLength: number, label: string): void {
+  if (typeof value !== 'string' || value !== value.trim() || value.length === 0 || value.length > maxLength
+    || /[\u0000-\u001F\u007F]/u.test(value))
+    throw new TypeError(`${label} must be non-empty and no longer than ${maxLength} characters.`);
+}
+
+function assertAdminMenuContribution(contribution: AdminMenuContribution): void {
+  assertUserText(contribution.page_title, 160, `Admin menu ${contribution.key} page title`);
+  assertUserText(contribution.menu_title, 80, `Admin menu ${contribution.key} menu title`);
+  assertUserText(contribution.capability, 160, `Admin menu ${contribution.key} capability`);
+  if (!/^[a-z][a-z0-9._:-]{0,159}$/u.test(contribution.capability))
+    throw new TypeError(`Admin menu ${contribution.key} capability is invalid.`);
+  if (!/^[a-z][a-z0-9_-]{0,63}$/u.test(contribution.menu_slug))
+    throw new TypeError(`Admin menu ${contribution.key} menu slug is invalid.`);
+  assertAdminArea(contribution.key, contribution.area);
+  if (!isSafeSitePath(contribution.href))
+    throw new TypeError(`Admin menu ${contribution.key} has an invalid Site path.`);
+  if (contribution.parent_slug !== undefined && !/^[a-z][a-z0-9_-]{0,63}(?:\/[a-z][a-z0-9_-]{0,63})?$/u.test(contribution.parent_slug))
+    throw new TypeError(`Admin menu ${contribution.key} has an invalid parent slug.`);
+  if (contribution.icon_url !== undefined && contribution.icon_url !== '' && !isSafeSitePath(contribution.icon_url))
+    throw new TypeError(`Admin menu ${contribution.key} has an invalid icon path.`);
+  if (contribution.position !== undefined && contribution.position !== null && (!Number.isInteger(contribution.position) || contribution.position < 0 || contribution.position > 10_000))
+    throw new TypeError(`Admin menu ${contribution.key} position must be an integer between 0 and 10000.`);
+}
+
+function assertAdminArea(owner: string, area: unknown): void {
+  if (area !== 'site' && area !== 'network' && area !== 'platform')
+    throw new TypeError(`Frontend contribution ${owner} has an invalid administration area.`);
+}
+
+function freezeRegionContribution(contribution: ThemeRegionContribution): ThemeRegionContribution {
+  return Object.freeze({ ...contribution });
+}
+
+function freezeWidgetContribution(contribution: ThemeWidgetContribution): ThemeWidgetContribution {
+  return Object.freeze({ ...contribution });
+}
+
+function freezeNavigationContribution(contribution: ThemeNavigationContribution): ThemeNavigationContribution {
+  return Object.freeze({
+    ...contribution,
+    surfaces: Object.freeze([...contribution.surfaces]),
+  });
+}
+
+function freezeAdminMenuContribution(contribution: AdminMenuContribution): AdminMenuContribution {
+  return Object.freeze({ ...contribution });
 }
 
 export function createSiteThemeRegistry(
@@ -781,7 +871,13 @@ export function createSiteThemeRegistry(
   let defaultTheme: SiteThemeDefinition | undefined;
 
   for (const registration of registrations) {
+    if (!registration || typeof registration !== 'object' || !registration.manifest || !registration.theme) {
+      throw new TypeError('A compiled Theme registration is invalid.');
+    }
     const { manifest, theme } = registration;
+    assertPluginKey(manifest.key);
+    if (!Number.isSafeInteger(manifest.slotApiVersion))
+      throw new TypeError(`Theme ${manifest.key} has an invalid slot API version.`);
     if (manifest.key !== theme.key) {
       throw new Error(
         `Theme implementation ${theme.key} does not match manifest ${manifest.key}.`,
@@ -794,6 +890,9 @@ export function createSiteThemeRegistry(
       throw new Error(
         `Theme ${manifest.key} has an incompatible block renderer contract (theme=${theme.key}, block=${String(theme.blockTheme.key)}, api=${String(theme.blockTheme.apiVersion)}, expected=${BLOCK_THEME_API_VERSION}).`,
       );
+    }
+    for (const component of [theme.Root, theme.Header, theme.Footer, theme.Home, theme.Page, theme.Collection, theme.Card, theme.Pagination, theme.Auth]) {
+      if (typeof component !== 'function') throw new TypeError(`Theme ${manifest.key} has an invalid slot component.`);
     }
     if (
       manifest.slotApiVersion !== SITE_THEME_SLOT_API_VERSION ||
@@ -842,10 +941,7 @@ function assertThemeLocations(
   const ids = new Set<string>();
   for (const location of locations) {
     assertLocationId(location.id);
-    if (location.label.trim().length === 0 || location.label.length > 80)
-      throw new Error(
-        `Theme ${themeKey} declares an invalid ${kind} location label.`,
-      );
+    assertUserText(location.label, 80, `Theme ${themeKey} ${kind} location label`);
     if (ids.has(location.id))
       throw new Error(
         `Theme ${themeKey} declares ${kind} location ${location.id} more than once.`,

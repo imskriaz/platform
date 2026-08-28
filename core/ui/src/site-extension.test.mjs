@@ -54,6 +54,29 @@ test('rejects unowned contributions, duplicate registrations, and unsupported ve
   assert.throws(() => createSiteExtensionRegistry([{
     key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION + 1,
   }]), /unsupported extension API/u);
+  assert.throws(() => createSiteExtensionRegistry([{
+    key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION,
+    navigation: [{ key: 'forms.bad', href: '/one/../two', label: 'Bad', slot: 'network', surfaces: ['member'] }],
+  }]), /invalid Site path/u);
+  assert.throws(() => createSiteExtensionRegistry([{
+    key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION,
+    navigation: [{ key: 'forms.bad', href: '/bad', label: 'Bad', slot: 'invalid', surfaces: ['member'] }],
+  }]), /invalid slot/u);
+  assert.throws(() => createSiteExtensionRegistry([{
+    key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION,
+    regions: [{ key: 'forms.bad', region: 'content.after', priority: 10_001, render: Component }],
+  }]), /priority/u);
+});
+
+test('uses deterministic tie ordering and freezes contribution snapshots', () => {
+  const navigation = [{ key: 'forms.zed', href: '/zed', label: 'Zed', slot: 'network', surfaces: ['member'], priority: 10 }, { key: 'forms.alpha', href: '/alpha', label: 'Alpha', slot: 'network', surfaces: ['member'], priority: 10 }];
+  const registry = createSiteExtensionRegistry([{ key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION, navigation }]);
+  navigation[0].label = 'Changed';
+  assert.deepEqual(registry.navigation('member').map(({ key, label }) => ({ key, label })), [
+    { key: 'forms.alpha', label: 'Alpha' },
+    { key: 'forms.zed', label: 'Zed' },
+  ]);
+  assert.equal(Object.isFrozen(registry.navigation('member')[0]), true);
 });
 
 test('builds a familiar Plugin registrar for menus, widgets, and shortcodes', () => {

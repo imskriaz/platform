@@ -14,6 +14,12 @@ Themes control presentation. Their manifest declares `style.css`, `theme.json`, 
 
 Languages are data catalogs, not executable code. Each Language directory contains only its workspace package identity, `manifest.json`, locale presentation metadata, and Gettext assets: a POT source template, translator PO source, and compiled MO runtime catalog. Core resolves the declared MO asset directly; there is no Language TypeScript entrypoint, catalog shim, build config, or executable extension code. Core validates and parses MO files with bounded UTF-8 decoding and a safe plural-expression interpreter. The shared generator preserves context and catalog-specific plural rules. No downloaded Language file is executed.
 
+Language coverage has two distinct authorities. Gettext catalogs translate Core, Plugin, Theme, and other system-owned UI strings; resource authorities own user-editable data translations. Every editable object that exposes user-facing fields must have a stable translation identity and a typed set of translatable fields. The administration experience uses one reusable language-switch-and-override contract: select a language, show the primary-language value when the selected variant is missing, mark that fallback clearly, save a locale-specific override, and allow resetting the override back to fallback with revision-safe confirmation. Non-translatable identifiers, authorization facts, structural keys, and opaque technical data remain outside this contract.
+
+The shared catalog contract is also a release gate. Core, Plugins, and Themes must declare every user-facing string through the shared extractor/catalog path, keep source templates and compiled catalogs synchronized, and ship coverage tests that fail on missing, stale, or untranslated required entries. A Plugin or Theme may register labels, navigation, blocks, fields, settings, notices, and accessibility text only through typed Core seams that carry translatable message identifiers; it must not hardcode a second localization mechanism or bypass the active Language registry. Marketplace validation applies the same checks before an extension can be installed.
+
+Plugin and Theme settings use the same per-language editing experience as Core-owned data wherever the extension exposes user-facing content. A language workspace must be able to open the extension's settings or content, switch locale, show the source value as a marked fallback when no variant exists, save a locale-specific override, and reset that override without changing the source value. This applies to setting labels and descriptions, navigation labels, block and pattern text, notices, and extension-owned editable records. It does not translate internal keys, capability identifiers, machine diagnostics, or non-user-facing configuration; those remain canonical so integrations and authorization stay stable.
+
 ## Shared rules
 
 - Keys use lowercase kebab case; versions use semantic `major.minor.patch` form.
@@ -21,4 +27,19 @@ Languages are data catalogs, not executable code. Each Language directory contai
 - Scope support is declared in the manifest and enforced before lifecycle writes.
 - Marketplace archives are content-addressed, checksum-verified, path-confined, and stored under separate physical roots: `installed/plugins`, `installed/themes`, and `installed/languages`.
 - Core owns the framework primitives; family registries and lifecycle tables remain separate.
+- Translation identity and fallback behavior belong to each resource authority, while locale catalogs belong to the Language registry. Do not store editable translations in an opaque global meta blob or duplicate the same message in Core, a Plugin, a Theme, and a Language.
+- A release is compliant only when every user-facing Core/Plugin/Theme string is catalog-addressable and every supported editable object has explicit per-locale coverage states (override, fallback, or unavailable) with safe reset and conflict handling.
 - Plugin and Theme source code may use the single shared Core extension TypeScript config; per-family configs contain only local include globs. Generated `node_modules/` links and `.turbo/` caches are workspace artifacts, ignored by Git, and are never release contents.
+
+## Cross-family compatibility contract
+
+Plugins, Themes, and Languages are intentionally separate authorities: a manifest dependency is resolved only within its own family, and a key collision in another family is not an implicit dependency. Cross-family behavior is composed through published Core contracts:
+
+| Producer | Consumes | Required boundary |
+|---|---|---|
+| Plugin | Core hooks, fields, post types, blocks, notifications, and frontend contribution APIs | Typed registration scope, owner-prefixed keys, declared capabilities, bounded callbacks, and no direct access to another extension's private state |
+| Theme | Core theme slots plus enabled Plugin regions/widgets/navigation/shortcodes | Slot and block API compatibility, safe internal paths, deterministic contribution order, isolated render failures, and presentation-only responsibility |
+| Language | Core, Plugin, and Theme catalog identifiers plus resource-owned translation records | Data-only catalogs, complete release assets, explicit fallback/override/reset state, and no executable language entry point |
+| Core runtime | All three family registries | Separate lifecycle rows and storage roots, exact dependency graphs per family, shared host API validation, and fail-closed activation |
+
+The shared manifest parser is the sole identity/dependency validator. Family registries must call it rather than maintaining a second copy of key, version, scope, or dependency rules. Frontend contribution registries validate all untrusted runtime values (paths, labels, priorities, surfaces, areas, and render callbacks) before returning frozen snapshots. This prevents a valid Plugin-to-Theme-to-Language composition from weakening authorization, localization, or lifecycle isolation.

@@ -1,13 +1,14 @@
+import type { ExtensionIdentity } from '@platform/extensions';
 import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
-import type { LifecycleManifest, LifecycleRow } from '../scoped-lifecycle/resolve.ts';
+import type { LifecycleRow } from '../scoped-lifecycle/resolve.ts';
 import type { LifecycleRepository } from '../scoped-lifecycle/admin.ts';
 
-export type PluginManifest = LifecycleManifest & Readonly<{
-  name: string;
-  summary: string;
-  hostApi: number;
-}>;
+/** The compiled Plugin identity is the same canonical identity used by the
+ * shared extension manifest authority. Artifact-only `serverEntry` metadata
+ * is validated by the Marketplace parser and is intentionally not part of a
+ * trusted in-process registration. */
+export type PluginManifest = ExtensionIdentity;
 
 export type PluginLifecycleRow = LifecycleRow;
 

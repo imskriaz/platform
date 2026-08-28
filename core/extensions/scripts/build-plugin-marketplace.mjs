@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { ZipFile } from 'yazl';
-import { validateExtensionIdentity } from '../src/manifest.ts';
+import { parsePluginManifest } from '../src/manifest.ts';
 
 const fixedTimestamp = new Date('1980-01-01T00:00:00.000Z');
 const releaseEntries = Object.freeze(['manifest.json', 'server.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.txt']);
@@ -34,10 +34,11 @@ export async function buildPluginReleaseArtifact(options) {
 
 async function canonicalManifest(packageRoot) {
   const raw = JSON.parse(await readFile(path.join(packageRoot, 'manifest.json'), 'utf8'));
-  const expectedKeys = ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry'];
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || JSON.stringify(Object.keys(raw)) !== JSON.stringify(expectedKeys) || raw.serverEntry !== 'server.mjs') throw new Error('The Plugin Marketplace manifest is invalid.');
-  validateExtensionIdentity(raw, 'Plugin');
-  return raw;
+  try {
+    return parsePluginManifest(raw);
+  } catch (error) {
+    throw new Error('The Plugin Marketplace manifest is invalid.', { cause: error });
+  }
 }
 
 async function thirdPartyNotices(packageRoot, metafile) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -32,6 +32,23 @@ test('builds the exact deterministic independently installable Marketplace ZIP',
     assert.deepEqual(Object.keys(namespace), ['registration']);
     assert.equal(typeof namespace.registration.registerNotificationDrivers, 'function');
     assert.equal(typeof namespace.registration.registerManagedChannelConnections, 'function');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('accepts valid Plugin manifest properties in any JSON key order', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'platform-plugin-manifest-'));
+  try {
+    const manifestPath = path.join(pluginRoot, 'manifest.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    const reordered = Object.fromEntries(Object.entries(manifest).reverse());
+    const packageRoot = path.join(directory, 'plugin');
+    await mkdir(packageRoot, { recursive: true });
+    await Promise.all([
+      writeFile(path.join(packageRoot, 'manifest.json'), `${JSON.stringify(reordered)}\n`),
+      writeFile(path.join(packageRoot, 'LICENSE'), 'license\n'),
+      writeFile(path.join(packageRoot, 'src.mjs'), 'export const registration = {};\n'),
+    ]);
+    await assert.doesNotReject(buildPluginReleaseArtifact({ packageRoot, entryPoint: 'src.mjs', outputPath: path.join(directory, 'release.zip') }));
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
