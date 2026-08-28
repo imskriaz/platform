@@ -8,7 +8,8 @@ export type TranslationView = TranslationOverride | { object_type: string; objec
 export type TranslationTransaction = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
 
 export class TranslationService {
-  constructor(private readonly run: TranslationTransaction = withTransaction) {}
+  private readonly run: TranslationTransaction;
+  constructor(run: TranslationTransaction = withTransaction) { this.run = run; }
 
   async get(tenant: TenantContext, objectType: string, objectId: string, locale: string, fallback: Record<string, unknown>): Promise<TranslationView> {
     validate(objectType, objectId, locale);
