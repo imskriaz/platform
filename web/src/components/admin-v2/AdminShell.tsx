@@ -37,7 +37,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ThemeRegion } from '@platform/ui';
+import { ThemeRegion, type AdminThemeMenuItem, type AdminThemeRegistry } from '@platform/ui';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -62,6 +62,12 @@ import {
 } from './adminToolbarModel';
 import { NotificationCenter } from '@/components/notifications/NotificationCenter';
 import { siteExtensionRegistry } from '@/extensions/registry';
+import {
+  AdminThemeProvider,
+  coreAdminThemeRegistry,
+  adminThemeStyle,
+  resolveAdminTheme,
+} from '@/extensions/admin-theme';
 import { useAdminLanguageSelection } from './adminLanguageContext';
 import { AdminLocalizationProvider, adminTranslator } from './adminLocalization';
 
@@ -98,6 +104,8 @@ export function AdminShell({
   postType,
   profileEnabled,
   membershipsEnabled,
+  adminThemeRegistry = coreAdminThemeRegistry,
+  adminThemeKey,
 }: {
   children: React.ReactNode;
   destination: AdminDestination;
@@ -106,6 +114,8 @@ export function AdminShell({
   postType?: string;
   profileEnabled: boolean;
   membershipsEnabled: boolean;
+  adminThemeRegistry?: AdminThemeRegistry;
+  adminThemeKey?: string | null;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -185,6 +195,26 @@ export function AdminShell({
   const languageCatalog = useLanguageCatalog(adminLocale, { enabled: adminLocale !== 'en' });
   const catalogMessages = languageCatalog.data?.messages;
   const __ = useMemo(() => adminTranslator(adminLocale, catalogMessages), [adminLocale, catalogMessages]);
+  const adminTheme = resolveAdminTheme(adminThemeRegistry, adminThemeKey).theme;
+  const adminThemeContext = {
+    area,
+    path: pathname,
+    siteName: environment.site_name,
+    networkName: environment.network_name,
+    userDisplayName: environment.user.display_name,
+  } as const;
+  const adminThemeMenus = useMemo<readonly AdminThemeMenuItem[]>(() => navigation.map((item) => ({
+    key: `core.${String(item.destination)}${item.postType ? `.${item.postType}` : ''}`,
+    label: item.label,
+    href: item.href,
+    active: navigationItemIsActive(item, destination, postType),
+    children: item.submenu?.map((child, index) => ({
+      key: `core.${String(item.destination)}.${index}`,
+      label: child.label,
+      href: child.href,
+      active: Boolean(child.destination && child.destination === destination),
+    })),
+  })), [destination, navigation, postType]);
 
   useEffect(() => {
     const previousLanguage = document.documentElement.lang;
@@ -349,7 +379,7 @@ export function AdminShell({
   }, [toolbarMenu]);
 
   const sidebar = (mobile = false) => (
-    <div className="flex h-full flex-col bg-[#1d2327] text-[#f0f0f1]">
+    <div className="flex h-full flex-col bg-[var(--admin-theme-surface-navigation)] text-[var(--admin-theme-text-inverse)]">
       <nav className="flex-1 overflow-y-auto py-2" aria-label={__(`${area === 'platform' ? 'Platform' : area === 'network' ? 'Network' : 'Site'} administration`)}>
         {navigationGroups.map((group, groupIndex) => {
           const groupActive = group.items.some((item) => navigationItemIsActive(item, destination, postType));
@@ -359,7 +389,7 @@ export function AdminShell({
               {group.label && !collapsed && (
                 <button
                   type="button"
-                  className={`flex min-h-8 w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${mobile ? '' : 'hidden lg:flex'} ${groupActive ? 'text-white' : 'text-[#a7aaad] hover:text-white'}`}
+                  className={`flex min-h-8 w-full items-center justify-between px-3 text-[11px] font-semibold uppercase tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${mobile ? '' : 'hidden lg:flex'} ${groupActive ? 'text-[var(--admin-theme-text-inverse)]' : 'text-[var(--admin-theme-text-muted)] hover:text-[var(--admin-theme-text-inverse)]'}`}
                   aria-expanded={groupOpen}
                   onClick={() => setExpandedSections((current) => ({ ...current, [group.label!]: !groupOpen }))}
                 >
@@ -393,7 +423,7 @@ export function AdminShell({
                       } ${
                         active
                           ? 'bg-[var(--teal-700)] text-white'
-                          : 'text-[#f0f0f1] hover:bg-[#2c3338] hover:text-white'
+                          : 'text-[var(--admin-theme-text-inverse)] hover:bg-[var(--admin-theme-surface-panel)] hover:text-[var(--admin-theme-text-inverse)]'
                       }`}
                     >
                       {active && (
@@ -412,7 +442,7 @@ export function AdminShell({
                       </span>
                       {navigationItem.destination === 'comments' && pendingCommentCount > 0 && (!collapsed || mobile) && (
                         <span
-                          className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[#d63638] px-1.5 text-[10px] font-semibold leading-5 text-white"
+                          className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold leading-5 text-white"
                           aria-hidden="true"
                         >
                           {pendingCommentCount > 99 ? '99+' : pendingCommentCount}
@@ -433,7 +463,7 @@ export function AdminShell({
                               prefetch={false}
                               aria-current={childCurrent ? 'page' : undefined}
                               onClick={() => setMobileOpen(false)}
-                              className={`flex min-h-7 items-center bg-[#2c3338] py-1 pl-10 pr-3 text-xs text-white hover:text-[var(--teal-200)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
+                              className={`flex min-h-7 items-center bg-[var(--admin-theme-surface-panel)] py-1 pl-10 pr-3 text-xs text-[var(--admin-theme-text-inverse)] hover:text-[var(--admin-theme-accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${childCurrent ? 'font-semibold' : 'font-normal'}`}
                             >
                               {__(child.label)}
                             </Link>
@@ -451,7 +481,7 @@ export function AdminShell({
       {!mobile && (
         <button
           type="button"
-          className={`hidden min-h-9 w-full shrink-0 items-center gap-2.5 border-t border-white/10 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white lg:flex ${
+          className={`hidden min-h-9 w-full shrink-0 items-center gap-2.5 border-t border-white/10 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-panel)] hover:text-[var(--admin-theme-text-inverse)] lg:flex ${
             collapsed ? 'justify-center px-0' : 'px-3'
           }`}
           onClick={() => setCollapsed((current) => !current)}
@@ -467,7 +497,14 @@ export function AdminShell({
 
   return (
     <AdminLocalizationProvider locale={adminLocale} messages={catalogMessages}>
-    <div lang={adminLocale} className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]">
+    <AdminThemeProvider registry={adminThemeRegistry} themeKey={adminThemeKey}>
+    <adminTheme.shell.Root context={adminThemeContext}>
+    <div
+      lang={adminLocale}
+      className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]"
+      data-admin-theme={adminTheme.key}
+      style={adminThemeStyle(adminTheme.tokens)}
+    >
       <ThemeRegion
         context={{
           area,
@@ -491,7 +528,8 @@ export function AdminShell({
       >
         {__('Skip to toolbar')}
       </a>
-      <header ref={toolbarRef} id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[#1d2327] text-[#f0f0f1] shadow-sm sm:h-8">
+      <adminTheme.shell.Topbar context={adminThemeContext}>
+      <header ref={toolbarRef} id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[var(--admin-theme-surface-topbar)] text-[var(--admin-theme-text-inverse)] shadow-sm sm:h-8">
         <a
           href={siteHref(surfaceHref)}
           className="flex h-11 min-w-0 max-w-56 items-center gap-1.5 px-2 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:max-w-72 sm:px-3"
@@ -841,8 +879,10 @@ export function AdminShell({
           )}
         </div>
       </header>
+      </adminTheme.shell.Topbar>
 
       <div className="flex min-h-0 flex-1">
+        <adminTheme.shell.Navigation context={adminThemeContext} menus={adminThemeMenus}>
         <ThemeRegion
           context={{
             area,
@@ -901,7 +941,9 @@ export function AdminShell({
             </aside>
           </div>
         )}
+        </adminTheme.shell.Navigation>
 
+        <adminTheme.shell.Content context={adminThemeContext}>
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <ThemeRegion
             context={{
@@ -931,6 +973,7 @@ export function AdminShell({
             registry={siteExtensionRegistry}
             region="admin.content.after"
           />
+          <adminTheme.shell.Footer context={adminThemeContext}>
           <footer
             role="contentinfo"
             className="mt-auto px-5 py-3 text-xs text-[var(--text-secondary)]"
@@ -948,9 +991,13 @@ export function AdminShell({
               region="admin.footer"
             />
           </footer>
+          </adminTheme.shell.Footer>
         </div>
+        </adminTheme.shell.Content>
       </div>
     </div>
+    </adminTheme.shell.Root>
+    </AdminThemeProvider>
     </AdminLocalizationProvider>
   );
 }

@@ -59,10 +59,11 @@ const Header: SiteThemeDefinition['Header'] = (props) => {
     <header className="sticky top-0 z-40 border-b border-[var(--site-border)] bg-[var(--site-surface)]/95 backdrop-blur">
       <div className={`${frame} flex min-h-[var(--site-header-height)] items-center gap-[var(--site-component-gap)]`}>
         <Brand site={props.site} Link={props.Link} />
+        <SiteSwitcher site={props.site} sites={props.sites} />
         <nav aria-label={props.surface === 'member' ? 'Member navigation' : 'Site navigation'} className="ml-auto hidden min-w-0 items-stretch self-stretch md:flex">
           {items.map((item) => <NavigationLink key={item.key} item={item} activePath={props.activePath} Link={props.Link} />)}
         </nav>
-        {props.search && <div className="hidden min-w-40 max-w-xs flex-1 lg:block">{props.search}</div>}
+        {props.search && <div className="hidden min-w-[var(--site-navigation-width)] max-w-[var(--site-search-width)] flex-1 lg:block">{props.search}</div>}
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
           {props.notification}
           {props.surface === 'public' && !props.userDisplayName ? (
@@ -71,9 +72,9 @@ const Header: SiteThemeDefinition['Header'] = (props) => {
             <details className="relative">
               <summary className={`${control} flex cursor-pointer list-none items-center gap-2 px-2 text-sm font-semibold hover:bg-[var(--site-background)]`}>
                 <Avatar name={props.userDisplayName ?? props.site.siteName} />
-                <span className="hidden max-w-32 truncate sm:block">{props.userDisplayName ?? 'Account'}</span>
+                <span className="hidden max-w-[var(--site-navigation-width)] truncate sm:block">{props.userDisplayName ?? 'Account'}</span>
               </summary>
-              <div className={`absolute right-0 top-[calc(100%+0.5rem)] w-56 p-2 ${card}`}>
+              <div className={`absolute right-0 top-[calc(100%+0.5rem)] w-[var(--site-menu-width)] p-2 ${card}`}>
                 <strong className="block truncate border-b border-[var(--site-border)] px-3 py-2 text-sm">{props.userDisplayName ?? props.site.siteName}</strong>
                 <button className={`${control} mt-1 w-full px-3 text-left text-sm hover:bg-[var(--site-background)]`} disabled={props.logoutPending} onClick={props.onLogout} type="button">Sign out</button>
               </div>
@@ -81,7 +82,7 @@ const Header: SiteThemeDefinition['Header'] = (props) => {
           )}
           <details className="relative md:hidden">
             <summary aria-label="Open navigation" className={`${control} grid min-w-[var(--site-control-height)] cursor-pointer list-none place-items-center border border-[var(--site-border)] text-lg`}>☰</summary>
-            <nav aria-label="Mobile navigation" className={`absolute right-0 top-[calc(100%+0.5rem)] w-64 p-2 ${card}`}>
+            <nav aria-label="Mobile navigation" className={`absolute right-0 top-[calc(100%+0.5rem)] w-[var(--site-menu-width)] p-2 ${card}`}>
               {items.map((item) => <MobileNavigationItem key={item.key} item={item} Link={props.Link} />)}
             </nav>
           </details>
@@ -95,11 +96,23 @@ const Header: SiteThemeDefinition['Header'] = (props) => {
 
 function Brand({ site, Link }: { site: ThemeSite; Link: ThemeLink }) {
   return (
-    <Link href="/" className="flex min-w-0 items-center gap-3">
+    <Link href="/" className="flex min-w-0 max-w-[var(--site-navigation-width)] items-center gap-3">
       {site.iconUrl ? <img alt="" className="size-10 shrink-0 object-cover" src={site.iconUrl} /> : <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center bg-[var(--site-primary)] text-xs font-bold text-[var(--site-on-primary)]">{initials(site.siteName)}</span>}
-      <span className="min-w-0"><strong className="block max-w-52 truncate text-base leading-5">{site.siteName}</strong><span className="block max-w-52 truncate text-xs text-[var(--site-muted-text)]">{site.networkName}</span></span>
+      <span className="min-w-0"><strong className="block truncate text-base leading-5">{site.siteName}</strong><span className="hidden truncate text-xs text-[var(--site-muted-text)] sm:block">{site.networkName}</span></span>
     </Link>
   );
+}
+
+function SiteSwitcher({ site, sites }: { site: ThemeSite; sites: readonly { id: string; name: string; networkName: string; href: string; active: boolean }[] }) {
+  return <details className="relative shrink-0">
+    <summary aria-label="Switch Site" className="flex min-h-[var(--site-control-height)] cursor-pointer list-none items-center gap-1 rounded-[var(--site-control-radius)] border border-[var(--site-border)] bg-[var(--site-background)] px-3 text-xs font-semibold hover:border-[var(--site-primary)]">
+      <span className="sm:hidden">Sites</span><span className="hidden sm:inline">Switch Site</span><span aria-hidden="true">⌄</span>
+    </summary>
+    <div className={`absolute left-0 top-[calc(100%+0.5rem)] w-[var(--site-menu-width)] p-2 ${card}`}>
+      <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--site-muted-text)]">{site.siteName}</p>
+      {sites.map((option) => <a key={option.id} href={option.href} aria-current={option.active ? 'page' : undefined} className={`block rounded-[var(--site-control-radius)] px-3 py-2 ${option.active ? 'bg-[var(--site-background)] text-[var(--site-link)]' : 'hover:bg-[var(--site-background)]'}`}><strong className="block truncate text-sm">{option.name}</strong><span className="block truncate text-xs text-[var(--site-muted-text)]">{option.networkName}</span></a>)}
+    </div>
+  </details>;
 }
 
 function NavigationLink({ item, activePath, Link }: { item: ThemeNavigationItem; activePath: string; Link: ThemeLink }) {
@@ -136,7 +149,7 @@ function PublicHome({ publicContent, posts, postsState, Link }: ComponentProps<S
   return (
     <main className="flex-1">
       {publicContent.coverUrl && <img data-site-cover alt="" src={publicContent.coverUrl} className="aspect-[16/5] w-full object-cover" />}
-      <section className={`${frame} grid gap-[var(--site-section-gap)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]`}>
+      <section className={`${frame} grid gap-[var(--site-section-gap)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.4fr)_minmax(var(--site-navigation-width),0.6fr)]`}>
         <div className="self-center">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--site-link)]">{publicContent.eyebrow}</p>
           <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-tight tracking-[-0.03em] sm:text-6xl">{publicContent.title}</h1>
@@ -160,7 +173,7 @@ function PublicHome({ publicContent, posts, postsState, Link }: ComponentProps<S
 function MemberHome({ site, viewerDisplayName, navigation, posts, postsState, rightRail, Link, areas }: ComponentProps<SiteThemeDefinition['Home']>) {
   const items = visibleNavigation(navigation, 'member');
   return (
-    <main className={`${frame} grid flex-1 items-start gap-[var(--site-component-gap)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(12rem,var(--site-navigation-width))_minmax(0,1fr)_minmax(14rem,18rem)]`}>
+    <main className={`${frame} grid flex-1 items-start gap-[var(--site-component-gap)] py-[var(--site-section-gap)] lg:grid-cols-[var(--site-navigation-width)_minmax(0,1fr)_var(--site-navigation-width)]`}>
       <aside className="hidden lg:sticky lg:top-[calc(var(--site-header-height)+1rem)] lg:block"><div className={`${card} p-4`}><Avatar name={viewerDisplayName ?? site.siteName} large /><strong className="mt-3 block truncate">{viewerDisplayName ?? 'Member'}</strong><span className="text-sm text-[var(--site-muted-text)]">{site.siteName}</span></div><nav aria-label="Member shortcuts" className={`${card} mt-3 p-2`}>{items.map((item) => <MobileNavigationItem key={item.key} item={item} Link={Link} />)}</nav>{areas?.['sidebar.primary']}</aside>
       <section className="min-w-0" aria-label="Home feed"><header className={`${card} mb-3 p-4`}><h1 className="text-xl font-semibold">Home</h1><p className="mt-1 text-sm text-[var(--site-muted-text)]">Updates from {site.siteName}</p></header>{postsState}<div className="grid gap-3">{posts.map((post) => <PostCard key={post.id} post={post} />)}</div></section>
       <aside className="hidden lg:sticky lg:top-[calc(var(--site-header-height)+1rem)] lg:block" aria-label="Important information">{rightRail}</aside>
@@ -184,9 +197,9 @@ const Card: SiteThemeDefinition['Card'] = ({ eyebrow, title, description, metada
 const Pagination: SiteThemeDefinition['Pagination'] = ({ label, previous, next }) => templates.render('pagination', { slots: { label, previous, next } });
 
 const Auth: SiteThemeDefinition['Auth'] = ({ siteName, siteIconUrl, children }) => (
-  <main className="grid min-h-screen bg-[var(--site-background)] lg:grid-cols-[minmax(20rem,0.8fr)_minmax(28rem,1.2fr)]">
+  <main className="grid min-h-screen bg-[var(--site-background)] lg:grid-cols-[minmax(var(--site-navigation-width),0.8fr)_minmax(0,1.2fr)]">
     <section className="hidden bg-[var(--site-primary)] p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:flex lg:flex-col lg:justify-between"><div className="flex items-center gap-3">{siteIconUrl ? <img alt="" src={siteIconUrl} className="size-12 object-cover" /> : <span className="grid size-12 place-items-center border border-current text-sm font-semibold">{initials(siteName)}</span>}<strong className="text-lg">{siteName}</strong></div><div><p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-75">Member access</p><h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight">Welcome back</h1><p className="mt-4 max-w-md leading-7 opacity-80">Sign in with the account connected to this Site.</p></div><span className="text-sm opacity-70">Secure Site access</span></section>
-    <section className="flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center" aria-label={`Sign in to ${siteName}`}><div className="w-full max-w-[28rem]">{children}</div></section>
+    <section className="flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center" aria-label={`Sign in to ${siteName}`}><div className="w-full max-w-[var(--site-form-width)]">{children}</div></section>
   </main>
 );
 

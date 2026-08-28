@@ -60,6 +60,14 @@ Use `@platform/ui/site-theme` contracts. Contribution keys must start with the P
 
 Shortcodes use a namespaced tag such as `forms.registration`. Render through `do_shortcode`; use `shortcode_exists`, `has_shortcode`, `get_shortcode_tags`, `shortcode_atts`, and `strip_shortcodes` for compatibility with existing content. Treat attributes and enclosed text as untrusted input, cap work and output, and preserve unknown shortcodes verbatim. Do not use a shortcode as an authorization boundary; the surrounding route supplies tenant and viewer context.
 
+## Admin Theme Plugins and WordPress-compatible admin extension points
+
+Admin presentation is a separate extension surface from public/member Themes. A compiled Admin Theme Plugin registers a typed shell (`Root`, `Topbar`, `Navigation`, `Content`, and `Footer`) plus semantic tokens through `@platform/ui/admin-theme`. Core resolves one validated registry entry and supplies the shell context; the Plugin must not load data, authorize requests, or persist settings from a presentation component.
+
+An Admin Theme Plugin may extend the resolved shell with namespaced menus, screens, list-table columns, editor panels, settings sections/fields, and screen-scoped assets. Use `createAdminTheme()` and its registrar methods (`register_menu`, `register_screen`, `register_table`, `register_editor_panel`, `register_settings_section`, `register_settings_field`, `register_asset`). Every contribution is capability-scoped, bounded, immutable after registration, and references an existing screen/section where applicable. Regular Plugins continue to use the existing `SitePlugin` admin-menu and Core-hook contracts until a matching compiled admin-contribution registrar is published.
+
+This mirrors WordPress without copying its PHP runtime: `admin_menu`/`network_admin_menu` map to menu registration, `load-$hook_suffix` and `current_screen` map to screen lifecycle, `admin_enqueue_scripts` maps to screen-scoped assets, `add_meta_box()` maps to editor panels, `add_screen_option()` maps to bounded per-screen options, and the Settings API maps to registered sections/fields with Core validation, authorization, translation, revision, and RLS rules. Existing `core.admin.*` filters/actions remain the data and lifecycle authority; Admin Theme contracts only describe presentation and registration.
+
 ## HTTP and data
 
 All HTTP behavior is defined in `api/openapi/openapi.yaml`; consume generated types from `@platform/api-client`. Keep routes, validation, services, repositories, and tests separate. Use transactions, forced RLS, fail-closed tenant context, bounded pagination/body sizes, optimistic revisions, and idempotency keys for repeated writes. Never trust client-provided identity, role, scope, or capability.

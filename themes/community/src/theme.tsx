@@ -113,7 +113,7 @@ function PublicHeader({
   );
   return (
     <header className="site-navigation sticky top-0 z-40 border-b border-[var(--site-border)] bg-[var(--site-surface)] backdrop-blur">
-      <div className="mx-auto flex min-h-[var(--site-header-height)] max-w-[var(--site-content-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
+      <div className="mx-auto flex min-h-[var(--site-header-height)] w-full max-w-[var(--site-wide-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
         <Brand Link={Link} site={site} tone="public" />
         <nav
           aria-label="Site navigation"
@@ -157,7 +157,7 @@ function PublicHeader({
               <Menu className="size-5" aria-hidden="true" />
             </summary>
             <nav
-              className="absolute right-0 top-12 w-56 rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl"
+              className="absolute right-0 top-12 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl"
               aria-label="Mobile site navigation"
             >
               {items.map((item) => (
@@ -201,10 +201,10 @@ function MemberHeader({
   return (
     <header className="site-navigation sticky top-0 z-40 border-b border-[var(--site-border)] bg-[var(--site-surface)] text-[var(--site-text)] shadow-sm">
       <div className="bg-[var(--site-surface)]">
-        <div className="mx-auto flex min-h-[var(--site-header-height)] max-w-[var(--site-content-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
+        <div className="mx-auto flex min-h-[var(--site-header-height)] w-full max-w-[var(--site-wide-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
           <Brand Link={Link} site={site} tone="member" compact />
           <SiteSwitcher site={site} sites={sites} />
-          <div className="hidden min-w-40 max-w-sm flex-1 md:flex">
+          <div className="hidden min-w-[var(--site-navigation-width)] max-w-[var(--site-search-width)] flex-1 md:flex">
             {search}
           </div>
           <div className="min-w-0 flex-1 md:hidden" />
@@ -238,7 +238,7 @@ function MemberHeader({
                   aria-hidden="true"
                 />
               </summary>
-              <div className="absolute right-0 top-12 w-64 rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 text-[var(--site-text)] shadow-xl">
+              <div className="absolute right-0 top-12 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 text-[var(--site-text)] shadow-xl">
                 <div className="flex items-center gap-3 border-b border-[var(--site-border)] p-2.5">
                   <Avatar name={userDisplayName ?? site.siteName} large />
                   <div className="min-w-0">
@@ -277,7 +277,7 @@ function MemberHeader({
                 <Menu className="size-5 text-[var(--site-text)]" aria-hidden="true" />
               </summary>
               <nav
-                className="absolute right-0 top-12 w-64 rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 text-[var(--site-text)] shadow-xl"
+                className="absolute right-0 top-12 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl"
                 aria-label="Mobile member navigation"
               >
                 {primaryItems.map((item) => (
@@ -290,13 +290,13 @@ function MemberHeader({
       </div>
       {activeNetwork && (
         <div className="border-b border-[var(--site-border)] bg-[var(--site-surface)] text-[var(--site-text)]">
-          <div className="mx-auto flex h-11 max-w-[var(--site-content-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
+          <div className="mx-auto flex h-11 w-full max-w-[var(--site-wide-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
             <details className="relative">
               <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-[var(--site-control-radius)] px-2 text-sm font-bold text-[var(--site-text)] hover:bg-[var(--site-background)]">
                 {activeNetwork.label}
                 <ChevronDown className="size-4" aria-hidden="true" />
               </summary>
-                <div className="absolute left-0 top-10 w-56 rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl">
+                <div className="absolute left-0 top-10 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 shadow-xl">
                 {flattenNetworkItems(items).map((item) => (
                   <Link
                     key={item.key}
@@ -316,7 +316,7 @@ function MemberHeader({
                 ? "People in this Network"
                 : `Browse ${activeNetwork.label.toLowerCase()}`}
             </span>
-            <div className="ml-auto flex min-w-0 max-w-xs flex-1 md:hidden">
+            <div className="ml-auto flex min-w-0 max-w-[var(--site-search-width)] flex-1 md:hidden">
               {search}
             </div>
           </div>
@@ -341,7 +341,7 @@ function Brand({
   return (
     <Link
       href="/"
-      className={`flex min-w-0 items-center gap-2.5 ${compact ? "max-w-44" : "max-w-[19rem]"}`}
+      className={`flex min-w-0 items-center gap-2.5 ${compact ? "max-w-[calc(var(--site-navigation-width)*0.8)] flex-[1_1_auto]" : "max-w-[var(--site-navigation-width)]"}`}
     >
       <span
         className={`grid shrink-0 place-items-center overflow-hidden rounded-[var(--site-control-radius)] font-black ${compact ? "size-9 text-[11px]" : "size-10 text-xs"} bg-[var(--site-primary)] text-[var(--site-on-primary)]`}
@@ -352,7 +352,7 @@ function Brand({
           initials(site.siteName)
         )}
       </span>
-      <span className={`min-w-0 ${compact ? "hidden xl:block" : "block"}`}>
+      <span className={`min-w-0 ${compact ? "block" : "block"}`}>
         <strong className="block truncate text-sm leading-4">
           {site.siteName}
         </strong>
@@ -377,14 +377,15 @@ function SiteSwitcher({
 }) {
   return (
     <details className="relative">
-      <summary className="flex min-h-9 max-w-44 cursor-pointer list-none items-center gap-1 rounded-[var(--site-control-radius)] border border-[var(--site-border)] bg-[var(--site-background)] px-2 text-xs font-semibold text-[var(--site-text)] hover:border-[var(--site-primary)]">
-        <span className="truncate">{site.siteName}</span>
+      <summary aria-label="Switch Site" className="flex min-h-9 max-w-[calc(var(--site-navigation-width)*0.9)] cursor-pointer list-none items-center gap-1 rounded-[var(--site-control-radius)] border border-[var(--site-border)] bg-[var(--site-background)] px-2 text-xs font-semibold text-[var(--site-text)] hover:border-[var(--site-primary)]">
+        <span className="truncate sm:hidden">Sites</span>
+        <span className="hidden truncate sm:inline">Switch Site</span>
         <ChevronDown
           className="size-3.5 shrink-0 text-[var(--site-muted-text)]"
           aria-hidden="true"
         />
       </summary>
-      <div className="absolute left-0 top-11 w-72 rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 text-[var(--site-text)] shadow-xl">
+      <div className="absolute left-0 top-11 w-[var(--site-menu-width)] rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 text-[var(--site-text)] shadow-xl">
         <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--site-muted-text)]">
           Switch Site
         </p>
@@ -533,7 +534,7 @@ function PublicHome({
     <main>
       <section className="border-b border-[var(--site-border)] bg-[var(--site-background)]">
         {publicContent.coverUrl && <img data-site-cover src={publicContent.coverUrl} alt="" className="mx-auto aspect-[16/5] w-full max-w-[var(--site-wide-width)] object-cover" />}
-        <div className="mx-auto grid max-w-[var(--site-content-width)] gap-[var(--site-section-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
+        <div className="mx-auto grid max-w-[var(--site-content-width)] gap-[var(--site-section-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.35fr)_minmax(var(--site-navigation-width),0.65fr)]">
           <div className="self-center">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-[var(--site-secondary)]">
               {publicContent.eyebrow}
@@ -622,7 +623,7 @@ function MemberHome({
 }: Parameters<typeof Home>[0]) {
   const items = visibleNavigation(navigation, "member");
   return (
-    <main className="mx-auto grid w-full max-w-[var(--site-wide-width)] flex-1 items-start gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[var(--site-navigation-width)_minmax(0,1fr)_250px]">
+    <main className="mx-auto grid w-full max-w-[var(--site-wide-width)] flex-1 items-start gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[var(--site-navigation-width)_minmax(0,1fr)_var(--site-navigation-width)]">
       <aside
         className="hidden space-y-3 lg:sticky lg:top-[4.5rem] lg:block"
         aria-label="Member shortcuts"
@@ -826,9 +827,9 @@ function Auth({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-screen bg-[var(--site-primary)] lg:grid-cols-[minmax(0,0.9fr)_minmax(30rem,1.1fr)]">
+    <main className="grid min-h-screen bg-[var(--site-primary)] lg:grid-cols-[minmax(var(--site-navigation-width),0.9fr)_minmax(0,1.1fr)]">
       <section className="hidden place-items-center p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:grid">
-        <div className="max-w-md">
+        <div className="max-w-[var(--site-form-width)]">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--site-secondary)]">Member access</p>
           <h1 className="mt-4 text-4xl font-black tracking-tight">
             Sign in to your community
@@ -843,7 +844,7 @@ function Auth({
         className="flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center"
         aria-label={`Sign in to ${siteName}`}
       >
-        <div className="w-full max-w-[450px]">
+        <div className="w-full max-w-[var(--site-form-width)]">
           <div className="mb-6 flex items-center gap-3 border-b border-[var(--site-border)] pb-5">
             {siteIconUrl ? <img src={siteIconUrl} alt="" className="size-11 shrink-0 rounded-[var(--site-card-radius)] object-contain" /> : <span className="grid size-11 shrink-0 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-primary)] text-sm font-black text-[var(--site-on-primary)]">{initials(siteName)}</span>}
             <div className="min-w-0">

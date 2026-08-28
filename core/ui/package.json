@@ -13,6 +13,7 @@
     "./block-theme": "./src/block-theme.ts",
     "./theme-url": "./src/theme-url.ts",
     "./theme-template": "./src/theme-template.ts",
+    "./admin-theme": "./src/admin-theme.ts",
     "./site-theme": "./src/site-theme.ts",
     "./generate-theme-tokens": "./scripts/generate-theme-tokens.mjs"
   },

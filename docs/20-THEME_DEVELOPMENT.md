@@ -29,6 +29,8 @@ Render `ThemeRegion` and `ThemeWidgetArea` through the registry so Plugin contri
 
 All appearance comes from the typed Site Design System and semantic CSS variables. Do not introduce raw customer colors, fonts, spacing, radii, or shadows in feature components. Light, dark, and system modes use the same resolver. Reuse Core UI primitives and keep equivalent controls visually and behaviorally identical across routes and breakpoints.
 
+Theme geometry and behavior follow the same authority rule: a Theme must consume resolved typed settings and their standard defaults, never inventing structural widths, spacing, or tenant-specific fallbacks in JSX/CSS or data assets. Missing settings resolve once in Core before a Theme renders.
+
 Every interactive element needs an accessible name, keyboard operation, visible focus, correct heading/landmark structure, and a sufficiently large touch target. Preserve readable line length and balanced density at wide desktop, compact tablet, and mobile sizes. Keep customer-facing copy brief and outcome-focused; hide implementation detail behind progressive disclosure.
 
 ## Visual Theme Builder
