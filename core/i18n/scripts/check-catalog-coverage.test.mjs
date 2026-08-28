@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import test from 'node:test';
+
+const run = promisify(execFile);
+
+test('fails on an undeclared literal and passes after catalog coverage is added', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'platform-catalog-'));
+  try {
+    const source = path.join(directory, 'source.ts');
+    const catalog = path.join(directory, 'platform.pot');
+    await writeFile(source, "export const value = __('Hello world');\n", 'utf8');
+    await writeFile(catalog, 'msgid ""\nmsgstr ""\n\nmsgid "Other"\nmsgstr ""\n', 'utf8');
+    const script = path.resolve(import.meta.dirname, 'check-catalog-coverage.mjs');
+    await assert.rejects(run(process.execPath, [script, '--catalog', catalog, '--root', directory]), /missing 1 source message/u);
+    await writeFile(catalog, 'msgid ""\nmsgstr ""\n\nmsgid "Hello world"\nmsgstr ""\n', 'utf8');
+    await run(process.execPath, [script, '--catalog', catalog, '--root', directory]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

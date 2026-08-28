@@ -601,6 +601,9 @@ msgstr "মেয়াদ শেষ"
 msgid "Export selected"
 msgstr "নির্বাচিতগুলো এক্সপোর্ট করুন"
 
+msgid "Extend"
+msgstr "এক্সটেনশন"
+
 msgid "Extended view"
 msgstr "বিস্তারিত ভিউ"
 
@@ -2994,3 +2997,93 @@ msgstr "ট্যাগ যোগ করার আগে একটি সাই�
 
 msgid "No active language"
 msgstr "কোনও সক্রিয় ভাষা নেই"
+
+msgid "{count} comments permanently deleted."
+msgstr ""
+
+msgid "{count} comments updated."
+msgstr ""
+
+msgid "1 comment permanently deleted."
+msgstr ""
+
+msgid "1 comment updated."
+msgstr ""
+
+msgid "Add more"
+msgstr ""
+
+msgid "Approve"
+msgstr ""
+
+msgid "Ask a Site administrator for comment moderation access."
+msgstr ""
+
+msgid "Comment"
+msgstr ""
+
+msgid "Comment by"
+msgstr ""
+
+msgid "Comments are not available to your role"
+msgstr ""
+
+msgid "Comments unavailable"
+msgstr ""
+
+msgid "Edit comment"
+msgstr ""
+
+msgid "Loading Page…"
+msgstr ""
+
+msgid "Mark as spam"
+msgstr ""
+
+msgid "Page unavailable"
+msgstr ""
+
+msgid "Privacy Policy"
+msgstr ""
+
+msgid "Reply"
+msgstr ""
+
+msgid "Spam"
+msgstr ""
+
+msgid "The comment changed or the action could not be completed. Refresh the list and try again."
+msgstr ""
+
+msgid "These comments could not all be deleted. A comment with replies must be kept or restored."
+msgstr ""
+
+msgid "These comments could not all be updated. Refresh the list and try again."
+msgstr ""
+
+msgid "View comment"
+msgstr ""
+
+msgid "Write a reply"
+msgstr ""
+
+msgid "Your comment is awaiting moderation."
+msgstr ""
+
+msgid "This comment changed elsewhere or could not be saved. Copy your draft, refresh, and try again."
+msgstr ""
+
+msgid "This permanently removes {count} selected comments and cannot be undone. Comments with replies must be handled before their parent can be deleted."
+msgstr ""
+
+msgid "This permanently removes the selected comment and cannot be undone. Comments with replies must be handled before their parent can be deleted."
+msgstr ""
+
+msgid "Unapprove"
+msgstr ""
+
+msgid "View attachment"
+msgstr ""
+
+msgid "View content"
+msgstr ""

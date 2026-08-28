@@ -5,7 +5,7 @@
   "type": "module",
   "main": "./src/manifest.ts",
   "types": "./src/manifest.ts",
-  "exports": { ".": "./src/manifest.ts", "./build-plugin-marketplace": "./scripts/build-plugin-marketplace.mjs" },
+  "exports": { ".": "./src/manifest.ts", "./build-plugin-marketplace": "./scripts/build-plugin-marketplace.mjs", "./build-extension-marketplace": "./scripts/build-extension-marketplace.mjs" },
   "scripts": { "check-types": "tsc --noEmit", "test": "node --test src/*.test.mts scripts/*.test.mjs" },
   "devDependencies": { "@types/node": "24.13.3", "esbuild": "0.28.2", "typescript": "catalog:", "yauzl": "3.4.0", "yazl": "3.3.1" }
 }

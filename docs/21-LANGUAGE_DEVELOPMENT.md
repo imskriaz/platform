@@ -21,6 +21,8 @@ Use the shared generator; do not add gettext libraries, runtime shims, or a seco
 pnpm --filter <language> generate:gettext
 pnpm --filter <language> check:gettext
 pnpm --filter <language> check:manifest
+pnpm --filter <language> check:coverage
+pnpm --filter <language> build:marketplace
 pnpm --filter <language> test
 ```
 

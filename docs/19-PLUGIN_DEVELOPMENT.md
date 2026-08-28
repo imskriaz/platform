@@ -36,6 +36,8 @@ Registration is definition-driven and frozen before request execution. Return im
 
 Core hooks are typed and namespaced. Filters return the same contract type; actions are notifications and must not be used to smuggle a replacement result. Priorities are stable integers (lower runs first), `accepted_args` is explicit when fewer arguments are consumed, callbacks are bounded by the registry timeout, and exceptions fail the operation. Hook callbacks must be quick, deterministic, tenant-aware, and safe to run more than once.
 
+The registry exposes argument-free `metrics()` snapshots with per-owner callback/action/filter counts, failure counts, and total duration. Use these for bounded diagnostics or SLO instrumentation; never log callback arguments, request bodies, credentials, or personal data.
+
 Current published Core hook names are:
 
 - Field: `core.field.schema.before_validate`, `core.field.values.before_validate`, `core.field.conditions.evaluate`, `core.field.source.records`, `core.field.state.resolve`, `core.field.default.resolve`, `core.field.autofill.resolve`, `core.field.schema.validated`, `core.field.values.validated`, `core.field.list`, `core.field.listed`.

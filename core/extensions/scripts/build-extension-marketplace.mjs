@@ -1,0 +1,93 @@
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+import { pathToFileURL } from 'node:url';
+import { ZipFile } from 'yazl';
+import { hasLanguageCatalog, parseLanguageManifest, parseThemeManifest } from '../src/manifest.ts';
+
+const fixedTimestamp = new Date('1980-01-01T00:00:00.000Z');
+
+export async function buildThemeReleaseArtifact({ packageRoot, outputPath }) {
+  const root = path.resolve(packageRoot);
+  const manifest = parseThemeManifest(JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8')));
+  const entries = await collectFiles(root, ['manifest.json', 'style.css', 'theme.json'], ['templates', 'parts', 'patterns', 'styles']);
+  return writeArtifact(root, outputPath ?? path.join(root, 'dist', `${manifest.key}-${manifest.version}.zip`), entries, manifest);
+}
+
+export async function buildLanguageReleaseArtifact({ packageRoot, outputPath }) {
+  const root = path.resolve(packageRoot);
+  const manifest = parseLanguageManifest(JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8')));
+  if (!hasLanguageCatalog(manifest)) throw new Error('A Marketplace Language release requires a complete Gettext catalog.');
+  const entries = await collectFiles(root, ['manifest.json', manifest.templateEntry, manifest.sourceEntry, manifest.translationEntry], []);
+  return writeArtifact(root, outputPath ?? path.join(root, 'dist', `${manifest.key}-${manifest.version}.zip`), entries, manifest);
+}
+
+async function writeArtifact(root, outputPath, entries, manifest) {
+  const content = await deterministicZip(entries);
+  await mkdir(path.dirname(path.resolve(outputPath)), { recursive: true });
+  await writeFile(path.resolve(outputPath), content, { flag: 'w', mode: 0o640 });
+  return Object.freeze({ outputPath: path.resolve(outputPath), bytes: content.byteLength, sha256: createHash('sha256').update(content).digest('hex'), manifest, entries: Object.freeze([...entries.keys()]) });
+}
+
+async function collectFiles(root, required, directories) {
+  const rootReal = await realpath(root);
+  const names = new Set(required);
+  for (const directory of directories) {
+    const target = path.join(root, directory);
+    if (!(await lstat(target).catch(() => undefined))?.isDirectory()) continue;
+    for (const file of await walk(root, target)) names.add(file);
+  }
+  const entries = new Map();
+  for (const name of [...names].sort((left, right) => left.localeCompare(right))) {
+    const target = path.resolve(root, name);
+    const targetReal = await realpath(target).catch(() => undefined);
+    const relative = targetReal ? path.relative(rootReal, targetReal) : '';
+    const stat = await lstat(target).catch(() => undefined);
+    if (!targetReal || !stat?.isFile() || stat.isSymbolicLink() || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error(`Extension asset is missing, not a file, or escapes the package root: ${name}`);
+    }
+    entries.set(name.replaceAll(path.sep, '/'), await readFile(target));
+  }
+  return entries;
+}
+
+async function walk(root, directory) {
+  const output = [];
+  for (const name of (await readdir(directory)).sort((left, right) => left.localeCompare(right))) {
+    const target = path.join(directory, name);
+    const stat = await lstat(target);
+    if (stat.isSymbolicLink()) throw new Error(`Theme asset symlink is not allowed: ${path.relative(root, target)}`);
+    if (stat.isDirectory()) output.push(...await walk(root, target));
+    else if (stat.isFile()) output.push(path.relative(root, target));
+    else throw new Error(`Unsupported extension asset type: ${path.relative(root, target)}`);
+  }
+  return output;
+}
+
+function deterministicZip(entries) {
+  return new Promise((resolve, reject) => {
+    const zip = new ZipFile();
+    const chunks = [];
+    zip.outputStream.on('data', (chunk) => chunks.push(chunk));
+    zip.outputStream.on('error', reject);
+    zip.outputStream.on('end', () => resolve(Buffer.concat(chunks)));
+    for (const [name, content] of entries) zip.addBuffer(content, name, { mtime: fixedTimestamp, mode: 0o100644, compress: true });
+    zip.end();
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const values = new Map();
+  for (let index = 2; index < process.argv.length; index += 1) {
+    const key = process.argv[index];
+    const value = process.argv[index + 1];
+    if (!key?.startsWith('--') || !value || value.startsWith('--')) throw new Error('Expected --family, --root, or --output followed by a value.');
+    values.set(key.slice(2), value); index += 1;
+  }
+  const family = values.get('family');
+  if (family !== 'theme' && family !== 'language') throw new Error('--family must be theme or language.');
+  const builder = family === 'theme' ? buildThemeReleaseArtifact : buildLanguageReleaseArtifact;
+  const artifact = await builder({ packageRoot: values.get('root') ?? '.', outputPath: values.get('output') });
+  process.stdout.write(`${JSON.stringify({ ...artifact, manifest: undefined })}\n`);
+}

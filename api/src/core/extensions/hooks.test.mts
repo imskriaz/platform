@@ -4,10 +4,12 @@ import { Hooks } from './hooks.ts';
 
 type TestActions = {
   saved: [identifier: string, revision: number];
+  'forms.saved': readonly [];
 };
 
 type TestFilters = {
   label: { value: string; args: [suffix: string] };
+  'forms.label': { value: string; args: readonly [] };
 };
 
 test('runs actions by priority and then registration order with their arguments', async () => {
@@ -135,6 +137,25 @@ test('supports familiar hook names and accepted argument limits', async () => {
   assert.equal(hooks.did_action('saved'), 1);
   assert.equal(hooks.doing_action(), false);
   assert.equal(hooks.current_action(), undefined);
+});
+
+test('exposes bounded per-owner callback counts, failures, and timings without arguments', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>({ callbackTimeoutMs: 50 });
+  const plugin = hooks.scope({ owner: 'plugin:forms', prefix: 'forms.', names: ['forms.saved', 'forms.label'] });
+  plugin.addAction('forms.saved' as never, () => undefined);
+  plugin.addFilter('forms.label' as never, (value: string) => `${value}!` as never);
+  hooks.addAction('saved', () => { throw new Error('expected'); });
+  hooks.freeze();
+  await plugin.doAction('forms.saved');
+  assert.equal(await plugin.applyFilters('forms.label', 'ok'), 'ok!');
+  await assert.rejects(hooks.doAction('saved', 'post-1', 1), /expected/u);
+  const metrics = hooks.metrics();
+  assert.deepEqual(metrics.map(({ owner }) => owner), ['core', 'plugin:forms']);
+  assert.deepEqual(metrics.find(({ owner }) => owner === 'plugin:forms'), {
+    owner: 'plugin:forms', callbackCount: 2, actionCount: 1, filterCount: 1, failureCount: 0,
+    totalDurationMs: metrics.find(({ owner }) => owner === 'plugin:forms')?.totalDurationMs,
+  });
+  assert.equal(metrics.find(({ owner }) => owner === 'core')?.failureCount, 1);
 });
 
 test('scoped remove-all operations cannot remove another owner\'s callbacks', () => {

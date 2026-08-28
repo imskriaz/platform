@@ -21,6 +21,15 @@ export type HooksOptions = {
   callbackTimeoutMs?: number;
 };
 
+export type HookOwnerMetrics = Readonly<{
+  owner: HookOwner;
+  callbackCount: number;
+  actionCount: number;
+  filterCount: number;
+  failureCount: number;
+  totalDurationMs: number;
+}>;
+
 export type HookOwner = 'core' | `plugin:${string}`;
 
 export type HookScopeOptions = {
@@ -55,6 +64,7 @@ export class Hooks<
   readonly #actionCounts = new Map<string, number>();
   readonly #actionStack: string[] = [];
   readonly #filterStack: string[] = [];
+  readonly #metrics = new Map<HookOwner, { callbackCount: number; actionCount: number; filterCount: number; failureCount: number; totalDurationMs: number }>();
   #callbackCount = 0;
   #nextOrder = 0;
   #frozen = false;
@@ -78,6 +88,18 @@ export class Hooks<
 
   get isFrozen(): boolean {
     return this.#frozen;
+  }
+
+  /** Returns bounded, argument-free diagnostics suitable for health metrics. */
+  metrics(): readonly HookOwnerMetrics[] {
+    return Object.freeze([...this.#metrics.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([owner, value]) => Object.freeze({
+      owner,
+      callbackCount: value.callbackCount,
+      actionCount: value.actionCount,
+      filterCount: value.filterCount,
+      failureCount: value.failureCount,
+      totalDurationMs: Number(value.totalDurationMs.toFixed(3)),
+    })));
   }
 
   addAction<Name extends keyof Actions & string>(
@@ -139,9 +161,18 @@ export class Hooks<
     try {
       for (const registration of callbacks) {
         const callback = registration.callback as ActionCallback<Actions[Name]>;
-        await this.#withTimeout(Promise.resolve(callback(...(registration.acceptedArgs === undefined
-          ? args
-          : args.slice(0, registration.acceptedArgs) as unknown as Actions[Name]))));
+        const started = performance.now();
+        let failed = false;
+        try {
+          await this.#withTimeout(Promise.resolve(callback(...(registration.acceptedArgs === undefined
+            ? args
+            : args.slice(0, registration.acceptedArgs) as unknown as Actions[Name]))));
+        } catch (error) {
+          failed = true;
+          throw error;
+        } finally {
+          this.#recordMetric(registration, 'action', performance.now() - started, failed);
+        }
       }
     } finally {
       this.#actionStack.pop();
@@ -160,11 +191,20 @@ export class Hooks<
     try {
       for (const registration of callbacks) {
         const callback = registration.callback as FilterCallback<Filters[Name]>;
-        filteredValue = await this.#withTimeout(Promise.resolve(callback(filteredValue, ...(
-          registration.acceptedArgs === undefined
-            ? args
-            : args.slice(0, Math.max(0, registration.acceptedArgs - 1)) as unknown as Filters[Name]['args']
-        ))));
+        const started = performance.now();
+        let failed = false;
+        try {
+          filteredValue = await this.#withTimeout(Promise.resolve(callback(filteredValue, ...(
+            registration.acceptedArgs === undefined
+              ? args
+              : args.slice(0, Math.max(0, registration.acceptedArgs - 1)) as unknown as Filters[Name]['args']
+          ))));
+        } catch (error) {
+          failed = true;
+          throw error;
+        } finally {
+          this.#recordMetric(registration, 'filter', performance.now() - started, failed);
+        }
       }
     } finally {
       this.#filterStack.pop();
@@ -409,6 +449,16 @@ export class Hooks<
     }
   }
 
+  #recordMetric(registration: Registration, kind: 'action' | 'filter', durationMs: number, failed: boolean): void {
+    const current = this.#metrics.get(registration.owner) ?? { callbackCount: 0, actionCount: 0, filterCount: 0, failureCount: 0, totalDurationMs: 0 };
+    current.callbackCount += 1;
+    if (kind === 'action') current.actionCount += 1;
+    else current.filterCount += 1;
+    if (failed) current.failureCount += 1;
+    current.totalDurationMs += Math.max(0, durationMs);
+    this.#metrics.set(registration.owner, current);
+  }
+
   async #withTimeout<T>(operation: Promise<T>): Promise<T> {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const expiry = new Promise<never>((_, reject) => {
@@ -495,6 +545,10 @@ export class HookScope<
 
   get isFrozen(): boolean {
     return this.registry.isFrozen;
+  }
+
+  metrics(): readonly HookOwnerMetrics[] {
+    return this.registry.metrics();
   }
 
   addAction<Name extends keyof Actions & string>(

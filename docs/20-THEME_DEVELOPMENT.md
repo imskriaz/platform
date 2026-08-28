@@ -44,6 +44,7 @@ Run:
 pnpm --filter <theme> check:theme-assets
 pnpm --filter <theme> check-types
 pnpm --filter <theme> test
+pnpm --filter <theme> build:marketplace
 pnpm lint && pnpm check-types && pnpm test
 ```
 

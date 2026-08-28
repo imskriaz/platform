@@ -13,6 +13,8 @@
     "generate:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn",
     "check:gettext": "node ../../core/i18n/scripts/generate-gettext.mjs --po platform-bn.po --pot platform.pot --mo platform-bn.mo --locale bn --check",
     "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json",
-    "test": "pnpm check:gettext && pnpm check:manifest"
+    "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family language --root . --output dist/bangla-1.0.0.zip",
+    "check:coverage": "node ../../core/i18n/scripts/check-catalog-coverage.mjs --catalog platform.pot --root ../../web/src --root ../../themes/community/src --root ../../themes/twentytwentyfive/src --root ../../core/ui/src",
+    "test": "pnpm check:gettext && pnpm check:manifest && pnpm check:coverage"
   }
 }

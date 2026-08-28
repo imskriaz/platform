@@ -5,6 +5,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "1 comment permanently deleted."
+msgstr ""
+
+msgid "1 comment updated."
+msgstr ""
+
 msgid "12-hour (3:45 pm)"
 msgstr ""
 
@@ -119,6 +125,9 @@ msgstr ""
 msgid "Add media"
 msgstr ""
 
+msgid "Add more"
+msgstr ""
+
 msgid "Add page"
 msgstr ""
 
@@ -203,10 +212,16 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+msgid "Approve"
+msgstr ""
+
 msgid "Archive"
 msgstr ""
 
 msgid "Archived"
+msgstr ""
+
+msgid "Ask a Site administrator for comment moderation access."
 msgstr ""
 
 msgid "Assign role"
@@ -473,7 +488,19 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
+msgid "Comment"
+msgstr ""
+
+msgid "Comment by"
+msgstr ""
+
 msgid "Comments"
+msgstr ""
+
+msgid "Comments are not available to your role"
+msgstr ""
+
+msgid "Comments unavailable"
 msgstr ""
 
 msgid "Common permalink structures"
@@ -749,6 +776,9 @@ msgstr ""
 msgid "Edit Site"
 msgstr ""
 
+msgid "Edit comment"
+msgstr ""
+
 msgid "Edit file"
 msgstr ""
 
@@ -825,6 +855,9 @@ msgid "Export selected"
 msgstr ""
 
 msgid "Export visible rows as CSV"
+msgstr ""
+
+msgid "Extend"
 msgstr ""
 
 msgid "Extended view"
@@ -1142,6 +1175,9 @@ msgstr ""
 msgid "Loading Networks…"
 msgstr ""
 
+msgid "Loading Page…"
+msgstr ""
+
 msgid "Loading Permalink Settings…"
 msgstr ""
 
@@ -1287,6 +1323,9 @@ msgid "Managed by its owning Network"
 msgstr ""
 
 msgid "Mark all read"
+msgstr ""
+
+msgid "Mark as spam"
 msgstr ""
 
 msgid "Mark read"
@@ -1679,6 +1718,9 @@ msgstr ""
 msgid "Page"
 msgstr ""
 
+msgid "Page unavailable"
+msgstr ""
+
 msgid "Page {number}"
 msgstr ""
 
@@ -1865,6 +1907,9 @@ msgstr ""
 msgid "Privacy"
 msgstr ""
 
+msgid "Privacy Policy"
+msgstr ""
+
 msgid "Privacy Policy Page"
 msgstr ""
 
@@ -1974,6 +2019,9 @@ msgid "Remove link"
 msgstr ""
 
 msgid "Renews {date}"
+msgstr ""
+
+msgid "Reply"
 msgstr ""
 
 msgid "Request timeout (milliseconds)"
@@ -2327,6 +2375,9 @@ msgstr ""
 msgid "Source mode"
 msgstr ""
 
+msgid "Spam"
+msgstr ""
+
 msgid "Standard"
 msgstr ""
 
@@ -2441,6 +2492,9 @@ msgstr ""
 msgid "The active Theme controls the public Site presentation. Preview its details before activation."
 msgstr ""
 
+msgid "The comment changed or the action could not be completed. Refresh the list and try again."
+msgstr ""
+
 msgid "The current Site Icon is also used as this Site’s favicon. A Network’s icon is derived from its root Site Icon. Change it from this Site’s Settings and Media Library."
 msgstr ""
 
@@ -2483,6 +2537,12 @@ msgstr ""
 msgid "Themes unavailable"
 msgstr ""
 
+msgid "These comments could not all be deleted. A comment with replies must be kept or restored."
+msgstr ""
+
+msgid "These comments could not all be updated. Refresh the list and try again."
+msgstr ""
+
 msgid "These defaults apply to the current Network. Individual Sites may provide their own Site settings where supported."
 msgstr ""
 
@@ -2501,6 +2561,9 @@ msgstr ""
 msgid "This changes availability for {scope}."
 msgstr ""
 
+msgid "This comment changed elsewhere or could not be saved. Copy your draft, refresh, and try again."
+msgstr ""
+
 msgid "This destination does not belong to Network administration."
 msgstr ""
 
@@ -2511,6 +2574,12 @@ msgid "This page cannot be edited here."
 msgstr ""
 
 msgid "This permanently removes the Site and its configuration. This cannot be undone."
+msgstr ""
+
+msgid "This permanently removes the selected comment and cannot be undone. Comments with replies must be handled before their parent can be deleted."
+msgstr ""
+
+msgid "This permanently removes {count} selected comments and cannot be undone. Comments with replies must be handled before their parent can be deleted."
 msgstr ""
 
 msgid "This places the Network in the hierarchy. Leave blank for a top-level Network."
@@ -2571,6 +2640,9 @@ msgid "URL alias {number}"
 msgstr ""
 
 msgid "URL aliases"
+msgstr ""
+
+msgid "Unapprove"
 msgstr ""
 
 msgid "Unavailable"
@@ -2747,6 +2819,15 @@ msgstr ""
 msgid "View all notifications"
 msgstr ""
 
+msgid "View attachment"
+msgstr ""
+
+msgid "View comment"
+msgstr ""
+
+msgid "View content"
+msgstr ""
+
 msgid "View details"
 msgstr ""
 
@@ -2777,6 +2858,9 @@ msgstr ""
 msgid "Widgets"
 msgstr ""
 
+msgid "Write a reply"
+msgstr ""
+
 msgid "Writing defaults"
 msgstr ""
 
@@ -2796,6 +2880,9 @@ msgid "Your account cannot manage Profile settings for this {scope}."
 msgstr ""
 
 msgid "Your account cannot manage membership settings for this {scope}."
+msgstr ""
+
+msgid "Your comment is awaiting moderation."
 msgstr ""
 
 msgid "You’re all caught up."
@@ -2925,6 +3012,12 @@ msgid "will be removed and cannot be restored."
 msgstr ""
 
 msgid "{count} active"
+msgstr ""
+
+msgid "{count} comments permanently deleted."
+msgstr ""
+
+msgid "{count} comments updated."
 msgstr ""
 
 msgid "{count} custom"

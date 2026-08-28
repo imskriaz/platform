@@ -62,10 +62,9 @@ Use the committed Playwright CLI for affected UI routes and the migration/readin
 
 ### Open compliance gaps
 
-1. **Catalog extraction/release gate is procedural (high).** `core/i18n/scripts/generate-gettext.mjs` validates PO/POT/MO consistency, but the repository has no extractor that proves every Plugin/Theme source string is declared. Until such a gate exists, reviewers must run a source-string inventory and catalog diff; do not claim automated coverage.
-2. **Marketplace archive policy is Plugin-specific (medium).** The deterministic archive builder currently targets Plugin releases. Theme and Language Marketplace archives rely on their family validators and storage paths but have no equivalent deterministic packager. Add family-specific packagers only when a Marketplace product requirement exists; do not reuse the Plugin archive format.
-3. **Runtime hook observability is minimal (low).** Hook failures propagate as safe operation errors, but there is no structured per-owner timing/count metric. Add bounded, redacted metrics through the Core diagnostics authority if operations need SLOs; never log callback arguments or secrets.
-4. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts are staged for an isolated boundary and are not dynamically evaluated by the API. A feature requiring in-process dynamic loading needs an explicit security and operations decision, not an ad-hoc import.
+The previously identified implementation gaps are closed: catalog coverage is now an executable gate, Theme/Language archives have deterministic packagers, and hook execution exposes bounded per-owner metrics without arguments or secrets.
+
+1. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts are staged for an isolated boundary and are not dynamically evaluated by the API. A feature requiring in-process dynamic loading needs an explicit security and operations decision, not an ad-hoc import.
 
 ## Required remediation for future extensions
 
