@@ -12,8 +12,8 @@ const migrationOptions = {
 };
 
 async function migrate() {
-  const connectionString = process.env.MIGRATION_DATABASE_URL;
-  if (!connectionString) throw new Error('MIGRATION_DATABASE_URL is required; runtime DATABASE_URL is not accepted.');
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error('DATABASE_URL is required.');
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 60_000 });
   await client.connect();
   try {

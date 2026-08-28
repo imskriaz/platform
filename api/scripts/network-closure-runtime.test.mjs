@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import pg from 'pg';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 test('Network closure matches authoritative recursion beyond 64 levels and after reparent', {
-  skip: connectionString ? false : 'MIGRATION_DATABASE_URL is not configured for PostgreSQL integration testing.',
+  skip: connectionString ? false : 'DATABASE_URL is not configured for PostgreSQL integration testing.',
 }, async () => {
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 30_000 });
   await client.connect();

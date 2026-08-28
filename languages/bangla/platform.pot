@@ -2687,6 +2687,9 @@ msgstr ""
 msgid "Untitled form"
 msgstr ""
 
+msgid "Up to date"
+msgstr ""
+
 msgid "Update"
 msgstr ""
 

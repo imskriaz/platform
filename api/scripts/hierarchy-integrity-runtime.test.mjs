@@ -6,10 +6,10 @@ import pg from 'pg';
 import { PostgreSQLUserMembershipRepository } from '../src/plugins/memberships/repository.ts';
 import { PostgreSQLProfileEligibilityReader } from '../src/plugins/profile/eligibility.ts';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  test('hierarchy integrity runtime coverage', { skip: 'MIGRATION_DATABASE_URL is not configured.' }, () => {});
+  test('hierarchy integrity runtime coverage', { skip: 'DATABASE_URL is not configured.' }, () => {});
 } else {
   const pool = new pg.Pool({
     connectionString,

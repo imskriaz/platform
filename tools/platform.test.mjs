@@ -382,7 +382,6 @@ test('failed startup cleanup targets only processes created or replaced by that 
 test('runtime startup requires one canonical Platform URL and durable authorities', () => {
   const environment = {
     DATABASE_URL: 'postgres://runtime@localhost/platform',
-    MIGRATION_DATABASE_URL: 'postgres://migrator@localhost/platform',
     PLATFORM_URL: 'http://platform.localhost:3000',
     MARKETPLACE_URL: 'https://market.platform.com',
     MARKETPLACE_PORT: '3010',

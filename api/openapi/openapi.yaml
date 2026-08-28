@@ -3102,17 +3102,17 @@ components:
         summary: {type: string}
         description: {type: string}
         status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
-        stable_version: {type: string}
-        stable_release_id: {type: string}
-        beta_version: {type: string}
-        beta_release_id: {type: string}
+        stable_version: {oneOf: [{type: string}, {type: 'null'}]}
+        stable_release_id: {oneOf: [{type: string}, {type: 'null'}]}
+        beta_version: {oneOf: [{type: string}, {type: 'null'}]}
+        beta_release_id: {oneOf: [{type: string}, {type: 'null'}]}
         installed_version: {oneOf: [{type: string}, {type: 'null'}]}
         update_available: {type: boolean}
         auto_update: {type: boolean}
         update_channel: {type: string, enum: [stable, beta]}
         installation_revision: {oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]}
-        review_release_id: {type: string}
-        review_release_version: {type: string}
+        review_release_id: {oneOf: [{type: string}, {type: 'null'}]}
+        review_release_version: {oneOf: [{type: string}, {type: 'null'}]}
         updated_at: {type: string, format: date-time}
     MarketplacePluginPage:
       type: object
@@ -3151,17 +3151,17 @@ components:
         summary: {type: string}
         description: {type: string}
         status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
-        stable_version: {type: string}
-        stable_release_id: {type: string}
-        beta_version: {type: string}
-        beta_release_id: {type: string}
+        stable_version: {oneOf: [{type: string}, {type: 'null'}]}
+        stable_release_id: {oneOf: [{type: string}, {type: 'null'}]}
+        beta_version: {oneOf: [{type: string}, {type: 'null'}]}
+        beta_release_id: {oneOf: [{type: string}, {type: 'null'}]}
         installed_version: {oneOf: [{type: string}, {type: 'null'}]}
         update_available: {type: boolean}
         auto_update: {type: boolean}
         update_channel: {type: string, enum: [stable, beta]}
         installation_revision: {oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]}
-        review_release_id: {type: string}
-        review_release_version: {type: string}
+        review_release_id: {oneOf: [{type: string}, {type: 'null'}]}
+        review_release_version: {oneOf: [{type: string}, {type: 'null'}]}
         updated_at: {type: string, format: date-time}
     MarketplaceThemePage:
       type: object
@@ -3202,17 +3202,17 @@ components:
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         flag_emoji: {type: string, minLength: 2, maxLength: 8}
         status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
-        stable_version: {type: string}
-        stable_release_id: {type: string}
-        beta_version: {type: string}
-        beta_release_id: {type: string}
+        stable_version: {oneOf: [{type: string}, {type: 'null'}]}
+        stable_release_id: {oneOf: [{type: string}, {type: 'null'}]}
+        beta_version: {oneOf: [{type: string}, {type: 'null'}]}
+        beta_release_id: {oneOf: [{type: string}, {type: 'null'}]}
         installed_version: {oneOf: [{type: string}, {type: 'null'}]}
         update_available: {type: boolean}
         auto_update: {type: boolean}
         update_channel: {type: string, enum: [stable, beta]}
         installation_revision: {oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]}
-        review_release_id: {type: string}
-        review_release_version: {type: string}
+        review_release_id: {oneOf: [{type: string}, {type: 'null'}]}
+        review_release_version: {oneOf: [{type: string}, {type: 'null'}]}
         updated_at: {type: string, format: date-time}
     MarketplaceLanguagePage:
       type: object

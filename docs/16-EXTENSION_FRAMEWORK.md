@@ -22,7 +22,7 @@ Plugin and Theme settings use the same per-language editing experience as Core-o
 
 ## Shared rules
 
-- Keys use lowercase kebab case; versions use semantic `major.minor.patch` form.
+- Keys use lowercase kebab case; versions use semantic `major.minor.patch` with an optional valid prerelease identifier. Build metadata is excluded because stored release identity must remain one canonical value.
 - Dependencies are exact key/version pairs, validated for duplicates, availability, and cycles before registration.
 - Scope support is declared in the manifest and enforced before lifecycle writes.
 - Marketplace archives are content-addressed, checksum-verified, path-confined, and stored under separate physical roots: `installed/plugins`, `installed/themes`, and `installed/languages`.

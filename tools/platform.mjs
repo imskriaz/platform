@@ -308,7 +308,7 @@ function stopSpawnedProcessTree(pid) {
 }
 
 export function validateRuntimeEnvironment(env) {
-  for (const name of ['DATABASE_URL', 'MIGRATION_DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL', 'ASSET_STORAGE_ROOT', 'MARKETPLACE_STORAGE_ROOT']) {
+  for (const name of ['DATABASE_URL', 'PLATFORM_URL', 'MARKETPLACE_URL', 'ASSET_STORAGE_ROOT', 'MARKETPLACE_STORAGE_ROOT']) {
     if (!env[name]) throw new Error(`${name} is required.`);
   }
   let platformURL;
@@ -324,7 +324,7 @@ export function validateRuntimeEnvironment(env) {
   if (marketplaceURL.protocol !== 'https:' || marketplaceURL.port || marketplaceURL.username || marketplaceURL.password || marketplaceURL.pathname !== '/' || marketplaceURL.search || marketplaceURL.hash || marketplaceURL.origin !== env.MARKETPLACE_URL) {
     throw new Error('MARKETPLACE_URL must be a canonical HTTPS origin without a public port.');
   }
-  for (const [name, value] of [['DATABASE_URL', env.DATABASE_URL], ['MIGRATION_DATABASE_URL', env.MIGRATION_DATABASE_URL]]) {
+  for (const [name, value] of [['DATABASE_URL', env.DATABASE_URL]]) {
     let databaseURL;
     try {
       databaseURL = new URL(value);
@@ -363,7 +363,7 @@ function applyDatabaseMigrations(env, mode = 'start') {
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Database migration failed. Check MIGRATION_DATABASE_URL, migration checksums, and database locks. ${detail}`);
+    throw new Error(`Database migration failed. Check DATABASE_URL, migration checksums, and database locks. ${detail}`);
   }
 }
 

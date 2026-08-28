@@ -3105,3 +3105,6 @@ msgstr "রিলিজ চ্যানেল"
 
 msgid "Stable"
 msgstr "স্থিতিশীল"
+
+msgid "Up to date"
+msgstr "হালনাগাদ"

@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-const sourceURL = process.env.MIGRATION_DATABASE_URL;
-if (!sourceURL) throw new Error('MIGRATION_DATABASE_URL is required.');
+const sourceURL = process.env.DATABASE_URL;
+if (!sourceURL) throw new Error('DATABASE_URL is required.');
 const databaseName = `platform_migration_smoke_${randomUUID().replaceAll('-', '')}`;
 const maintenanceURL = new URL(sourceURL);
 maintenanceURL.pathname = '/postgres';
@@ -32,7 +32,7 @@ function runMigration(command) {
   const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'migrate.mjs');
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, command], {
-      env: { ...process.env, MIGRATION_DATABASE_URL: targetURL.toString(), DEVELOPMENT_RESET_DATABASE: databaseName },
+      env: { ...process.env, DATABASE_URL: targetURL.toString(), DEVELOPMENT_RESET_DATABASE: databaseName },
       stdio: 'inherit',
       windowsHide: true,
     });

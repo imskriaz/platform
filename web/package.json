@@ -14,6 +14,7 @@
   "dependencies": {
     "@platform/api-client": "workspace:*",
     "@platform/api": "workspace:*",
+    "@platform/extensions": "workspace:*",
     "@platform/field": "workspace:*",
     "@platform/theme-community": "workspace:*",
     "@platform/theme-twentytwentyfive": "workspace:*",

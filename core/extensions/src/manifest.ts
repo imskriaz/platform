@@ -37,7 +37,7 @@ export type LanguageManifest = ExtensionIdentity & Readonly<{
 }>);
 
 const KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
-const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
+const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:(?:0|[1-9][0-9]*)|(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))(?:\.(?:(?:0|[1-9][0-9]*)|(?:[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)))*)?$/u;
 const LOCALE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
 const PATH_SEGMENT = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u;
 const TEXT_DOMAIN = /^[a-z][a-z0-9-]{0,63}$/u;
@@ -107,7 +107,7 @@ export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(ma
 }
 
 export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && KEY.test(value); }
-export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && VERSION.test(value); }
+export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && value.length <= 50 && VERSION.test(value); }
 export type ExtensionUpdateChannel = 'stable' | 'beta';
 export function extensionVersionChannel(version: string): ExtensionUpdateChannel {
   if (!validExtensionVersion(version)) throw new Error(`Extension version ${JSON.stringify(version)} is invalid.`);
@@ -146,6 +146,15 @@ export function compareExtensionVersions(left: string, right: string): number {
   return 0;
 }
 
+export function newestExtensionRelease<T extends Readonly<{ version: string }>>(
+  candidates: readonly (T | undefined)[],
+): T | undefined {
+  return candidates.reduce<T | undefined>((latest, candidate) => {
+    if (!candidate || !validExtensionVersion(candidate.version)) return latest;
+    return !latest || compareExtensionVersions(candidate.version, latest.version) > 0 ? candidate : latest;
+  }, undefined);
+}
+
 function validateIdentityValue(value: unknown, family: string): Record<string, unknown> {
   const input = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
   const key = input?.key;
@@ -153,14 +162,13 @@ function validateIdentityValue(value: unknown, family: string): Record<string, u
   const allowedScopes = input?.allowedScopes;
   if (!KEY.test(typeof key === 'string' ? key : '') || (key as string).length > 160
     || !safeText(input?.name, 160) || !safeText(input?.summary, 500) || !safeText(input?.author, 160)
-    || typeof input?.version !== 'string' || !VERSION.test(input.version)
+    || !validExtensionVersion(input?.version)
     || input?.hostApi !== 1 || !Array.isArray(allowedScopes) || !validScopes(allowedScopes)
     || !Array.isArray(dependencies) || dependencies.length > 50
     || dependencies.some((dependency) => !dependency || typeof dependency !== 'object' || Array.isArray(dependency)
       || typeof (dependency as Record<string, unknown>).key !== 'string'
       || !KEY.test((dependency as Record<string, unknown>).key as string)
-      || typeof (dependency as Record<string, unknown>).version !== 'string'
-      || !VERSION.test((dependency as Record<string, unknown>).version as string))) {
+      || !validExtensionVersion((dependency as Record<string, unknown>).version))) {
     throw new Error(`${family} manifest ${JSON.stringify(key)} is invalid.`);
   }
   if (new Set((dependencies as readonly ExtensionDependency[]).map((dependency) => dependency.key)).size !== dependencies.length) {

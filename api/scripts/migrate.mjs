@@ -35,8 +35,8 @@ async function main() {
   if (!['up', 'dev-up', 'status', 'version', 'reset'].includes(command)) {
     throw new Error('Usage: node api/scripts/migrate.mjs <up|dev-up|status|version|reset>.');
   }
-  const connectionString = process.env.MIGRATION_DATABASE_URL;
-  if (!connectionString) throw new Error('MIGRATION_DATABASE_URL is required; runtime DATABASE_URL is not accepted.');
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error('DATABASE_URL is required.');
   const directories = process.env.MIGRATIONS_DIR
     ? [path.resolve(process.env.MIGRATIONS_DIR)]
     : defaultMigrationsDirectories;

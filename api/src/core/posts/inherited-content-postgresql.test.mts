@@ -4,10 +4,10 @@ import { Client, type PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import { PostgresAdminPostRepository } from '../admin-content/repository.ts';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 
 test('a descendant can edit inherited post taxonomy and translations without changing the ancestor', {
-  skip: connectionString ? false : 'MIGRATION_DATABASE_URL is not configured for PostgreSQL integration testing.',
+  skip: connectionString ? false : 'DATABASE_URL is not configured for PostgreSQL integration testing.',
   timeout: 30_000,
 }, async () => {
   const client = new Client({ connectionString, connectionTimeoutMillis: 10_000, statement_timeout: 20_000 });

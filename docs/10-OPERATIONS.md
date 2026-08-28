@@ -1,6 +1,8 @@
 # Operations
 
-Requires Node.js 24, Corepack, PostgreSQL 18, and untracked `.env`. Use separate bootstrap/runtime database roles; runtime is non-superuser, in `app_runtime`, without `BYPASSRLS`.
+Requires Node.js 24, Corepack, PostgreSQL 18, and untracked `.env`. `DATABASE_URL` is the single canonical PostgreSQL endpoint (including host and port) for runtime, migrations, smoke tests, and integration tests. Use a non-superuser runtime role in `app_runtime` without `BYPASSRLS`; grant migration privileges through the deployment role or an explicitly authorized disposable database.
+
+Live PostgreSQL integration tests require `DATABASE_URL` to target an explicitly disposable database with the fixture/setup privileges required by the test. A production-style RLS-restricted runtime role is expected to fail those setup operations; never grant it broader access just to make tests pass.
 
 Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use `platform status|logs|stop`. `db:reset` is only for an exactly confirmed disposable database.
 
@@ -8,4 +10,4 @@ Back up PostgreSQL, `ASSET_STORAGE_ROOT`, and `MARKETPLACE_STORAGE_ROOT` togethe
 
 Repository delivery should use available sub-agents when work has independent, non-overlapping ownership and parallel execution materially reduces completion time. The primary agent reconciles every contribution and remains responsible for architecture, reliability, security, code/work quality, complete verification, and the final commit; parallelism never relaxes an acceptance gate.
 
-Set `PLATFORM_UPDATE_USER_ID` to an existing Platform administrator account to enable the bounded automatic extension update check (every 15 minutes, at most 10 staged updates per run). Stable releases are the default; beta updates require the extension's explicit `update_channel = beta` policy.
+Set `PLATFORM_UPDATE_USER_ID` to an existing Platform administrator account to enable the bounded automatic extension update check (every 15 minutes, at most 10 staged updates per run). Stable releases are the default; beta updates require the extension's explicit `update_channel = beta` policy. Checks never overlap within the worker, rotate across Plugin/Theme/Language families and installation keys, reject downgrades, and validate all database identifiers before remote or SQL work.

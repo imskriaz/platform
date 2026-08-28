@@ -9,7 +9,7 @@ export type MarketplaceActor = { user_id: string; network_id: string; site_id: s
 export type MarketplaceStatus = 'draft' | 'pending_review' | 'published' | 'rejected' | 'suspended';
 export type MarketplaceReleaseStatus = 'submitted' | 'approved' | 'rejected' | 'quarantined';
 
-type MarketplaceReleaseChannels = { stable_version?: string; stable_release_id?: string; beta_version?: string; beta_release_id?: string; review_release_id?: string; review_release_version?: string };
+type MarketplaceReleaseChannels = { stable_version?: string | null; stable_release_id?: string | null; beta_version?: string | null; beta_release_id?: string | null; review_release_id?: string | null; review_release_version?: string | null };
 export type PluginMarketplaceEntry = { id: string; plugin_key: string; slug: string; owner_user_id: string; owner_name: string; name: string; summary: string; description: string; status: MarketplaceStatus; updated_at: string } & MarketplaceReleaseChannels;
 export type ThemeMarketplaceEntry = { id: string; theme_key: string; slug: string; owner_user_id: string; owner_name: string; name: string; summary: string; description: string; status: MarketplaceStatus; updated_at: string } & MarketplaceReleaseChannels;
 export type LanguageMarketplaceEntry = { id: string; language_key: string; slug: string; owner_user_id: string; owner_name: string; name: string; summary: string; description: string; locale: string; flag_emoji: string; status: MarketplaceStatus; updated_at: string } & MarketplaceReleaseChannels;

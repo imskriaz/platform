@@ -66,9 +66,18 @@ export async function runNotificationDeliveryWorkerProcess(
     heartbeat.unref();
     const updateUserId = environment.PLATFORM_UPDATE_USER_ID;
     if (updateUserId) {
-      const check = () => runAutomaticExtensionUpdates(updateUserId, environment).catch((error: unknown) => {
-        console.error('Automatic extension update check failed.', error);
-      });
+      let updateCheckRunning = false;
+      const check = async () => {
+        if (updateCheckRunning || controller.signal.aborted) return;
+        updateCheckRunning = true;
+        try {
+          await runAutomaticExtensionUpdates(updateUserId, environment);
+        } catch (error) {
+          console.error('Automatic extension update check failed.', error);
+        } finally {
+          updateCheckRunning = false;
+        }
+      };
       void check();
       extensionUpdateTimer = setInterval(check, EXTENSION_UPDATE_INTERVAL_MS);
       extensionUpdateTimer.unref();

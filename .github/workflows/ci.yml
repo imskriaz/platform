@@ -23,7 +23,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      MIGRATION_DATABASE_URL: postgres://platform_bootstrap:ci-bootstrap-password@localhost:5432/platform_platform?sslmode=disable
       DATABASE_URL: postgres://platform_bootstrap:ci-bootstrap-password@localhost:5432/platform_platform?sslmode=disable
       PLATFORM_URL: https://new.platform.com
       MARKETPLACE_URL: https://market.platform.com

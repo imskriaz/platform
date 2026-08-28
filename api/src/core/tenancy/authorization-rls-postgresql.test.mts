@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Client } from 'pg';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
-const postgresUnavailable = 'MIGRATION_DATABASE_URL is not configured for PostgreSQL integration testing.';
+const connectionString = process.env.DATABASE_URL;
+const postgresUnavailable = 'DATABASE_URL is not configured for PostgreSQL integration testing.';
 
 test('Network Admin can update only the resolved Network and cannot insert or delete Networks', {
   skip: connectionString ? false : postgresUnavailable,

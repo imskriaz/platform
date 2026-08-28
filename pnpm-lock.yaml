@@ -339,6 +339,9 @@ importers:
       '@platform/api-client':
         specifier: workspace:*
         version: link:../core/api-client
+      '@platform/extensions':
+        specifier: workspace:*
+        version: link:../core/extensions
       '@platform/field':
         specifier: workspace:*
         version: link:../core/field

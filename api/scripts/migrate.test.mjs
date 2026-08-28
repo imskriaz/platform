@@ -111,7 +111,7 @@ test('development drift recovery rebuilds only an explicitly authorized disposab
     await applyDevelopmentMigrations(client, [migrations], seed, {
       DEVELOPMENT_MIGRATION_RECOVERY: 'reset',
       DEVELOPMENT_RESET_DATABASE: 'test_database',
-      MIGRATION_DATABASE_URL: 'postgres://migrator@localhost/test_database',
+      DATABASE_URL: 'postgres://migrator@localhost/test_database',
       NODE_ENV: 'development',
     });
     assert.ok(queries.some((query) => query.startsWith('DROP SCHEMA public')));
@@ -137,7 +137,7 @@ test('automatic reset recovery cannot be enabled outside development', () => {
   assert.throws(
     () => developmentMigrationRecovery({
       DEVELOPMENT_MIGRATION_RECOVERY: 'reset',
-      MIGRATION_DATABASE_URL: 'postgres://migrator@database.example/test_database',
+      DATABASE_URL: 'postgres://migrator@database.example/test_database',
       NODE_ENV: 'development',
     }),
     /limited to a loopback PostgreSQL server/u,

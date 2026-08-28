@@ -210,8 +210,8 @@ export function developmentMigrationRecovery(environment) {
     throw new Error('Automatic migration recovery is allowed only when NODE_ENV=development.');
   }
   if (recovery === 'reset') {
-    if (!environment.MIGRATION_DATABASE_URL) throw new Error('MIGRATION_DATABASE_URL is required for automatic migration recovery.');
-    const databaseURL = new URL(environment.MIGRATION_DATABASE_URL);
+    if (!environment.DATABASE_URL) throw new Error('DATABASE_URL is required for automatic migration recovery.');
+    const databaseURL = new URL(environment.DATABASE_URL);
     const host = databaseURL.hostname.replace(/^\[|\]$/gu, '').toLowerCase();
     if (!['localhost', '127.0.0.1', '::1'].includes(host)) {
       throw new Error('Automatic migration recovery is limited to a loopback PostgreSQL server.');

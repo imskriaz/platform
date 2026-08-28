@@ -2208,18 +2208,18 @@ export interface components {
             description: string;
             /** @enum {string} */
             status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
-            stable_version?: string;
-            stable_release_id?: string;
-            beta_version?: string;
-            beta_release_id?: string;
+            stable_version?: string | null;
+            stable_release_id?: string | null;
+            beta_version?: string | null;
+            beta_release_id?: string | null;
             installed_version: string | null;
             update_available: boolean;
             auto_update: boolean;
             /** @enum {string} */
             update_channel: "stable" | "beta";
             installation_revision: string | null;
-            review_release_id?: string;
-            review_release_version?: string;
+            review_release_id?: string | null;
+            review_release_version?: string | null;
             /** Format: date-time */
             updated_at: string;
         };
@@ -2249,18 +2249,18 @@ export interface components {
             description: string;
             /** @enum {string} */
             status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
-            stable_version?: string;
-            stable_release_id?: string;
-            beta_version?: string;
-            beta_release_id?: string;
+            stable_version?: string | null;
+            stable_release_id?: string | null;
+            beta_version?: string | null;
+            beta_release_id?: string | null;
             installed_version: string | null;
             update_available: boolean;
             auto_update: boolean;
             /** @enum {string} */
             update_channel: "stable" | "beta";
             installation_revision: string | null;
-            review_release_id?: string;
-            review_release_version?: string;
+            review_release_id?: string | null;
+            review_release_version?: string | null;
             /** Format: date-time */
             updated_at: string;
         };
@@ -2292,18 +2292,18 @@ export interface components {
             flag_emoji: string;
             /** @enum {string} */
             status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
-            stable_version?: string;
-            stable_release_id?: string;
-            beta_version?: string;
-            beta_release_id?: string;
+            stable_version?: string | null;
+            stable_release_id?: string | null;
+            beta_version?: string | null;
+            beta_release_id?: string | null;
             installed_version: string | null;
             update_available: boolean;
             auto_update: boolean;
             /** @enum {string} */
             update_channel: "stable" | "beta";
             installation_revision: string | null;
-            review_release_id?: string;
-            review_release_version?: string;
+            review_release_id?: string | null;
+            review_release_version?: string | null;
             /** Format: date-time */
             updated_at: string;
         };

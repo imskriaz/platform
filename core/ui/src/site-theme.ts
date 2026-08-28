@@ -833,7 +833,8 @@ function assertAdminMenuContribution(contribution: AdminMenuContribution): void 
     throw new TypeError(`Admin menu ${contribution.key} has an invalid Site path.`);
   if (contribution.parent_slug !== undefined && !/^[a-z][a-z0-9_-]{0,63}(?:\/[a-z][a-z0-9_-]{0,63})?$/u.test(contribution.parent_slug))
     throw new TypeError(`Admin menu ${contribution.key} has an invalid parent slug.`);
-  if (contribution.icon_url !== undefined && contribution.icon_url !== '' && !isSafeSitePath(contribution.icon_url))
+  if (contribution.icon_url !== undefined && contribution.icon_url !== '' && !isSafeSitePath(contribution.icon_url)
+    && !/^(?:dashicons-)?[a-z][a-z0-9-]{0,63}$/u.test(contribution.icon_url))
     throw new TypeError(`Admin menu ${contribution.key} has an invalid icon path.`);
   if (contribution.position !== undefined && contribution.position !== null && (!Number.isInteger(contribution.position) || contribution.position < 0 || contribution.position > 10_000))
     throw new TypeError(`Admin menu ${contribution.key} position must be an integer between 0 and 10000.`);

@@ -81,7 +81,7 @@ test('uses deterministic tie ordering and freezes contribution snapshots', () =>
 
 test('builds a familiar Plugin registrar for menus, widgets, and shortcodes', () => {
   const extension = createSitePlugin('forms', (api) => {
-    api.add_menu_page('Forms', 'Forms', 'forms.definitions', 'forms');
+    api.add_menu_page('Forms', 'Forms', 'forms.definitions', 'forms', undefined, 'forms');
     api.platform_register_sidebar_widget({ key: 'forms.widget', sidebarId: 'member.right', render: Component });
     api.add_shortcode({ tag: 'forms.registration', render: Component });
     api.add_navigation_item({ key: 'forms.forms', href: '/forms', label: 'Forms', slot: 'network', surfaces: ['member'] });
@@ -92,10 +92,18 @@ test('builds a familiar Plugin registrar for menus, widgets, and shortcodes', ()
   });
   const registry = createSiteExtensionRegistry([extension]);
   assert.equal(registry.adminMenus('site')[0].key, 'forms.forms');
+  assert.equal(registry.adminMenus('site')[0].icon_url, 'forms');
   assert.equal(registry.widgets('member.right')[0].key, 'forms.widget');
   assert.equal(registry.shortcode('forms.registration')?.tag, 'forms.registration');
   assert.equal(registry.navigation('member')[0].key, 'forms.forms');
   assert.equal(registry.connections()[0].key, 'forms.external');
+});
+
+test('accepts symbolic admin menu icons and rejects unsafe icon URLs', () => {
+  assert.throws(() => createSiteExtensionRegistry([{
+    key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION,
+    adminMenus: [{ key: 'forms.forms', area: 'site', page_title: 'Forms', menu_title: 'Forms', capability: 'forms.definitions', menu_slug: 'forms', href: '/admin/forms', icon_url: 'https://outside.test/icon.svg' }],
+  }]), /invalid icon path/u);
 });
 
 test('composes Plugin destinations below Core parents without exposing every destination at the top level', () => {

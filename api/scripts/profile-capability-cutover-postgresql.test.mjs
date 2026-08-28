@@ -4,7 +4,7 @@ import test from 'node:test';
 import pg from 'pg';
 import { migrationSQL } from './migrate.mjs';
 
-const connectionString = process.env.MIGRATION_DATABASE_URL;
+const connectionString = process.env.DATABASE_URL;
 const source = await readFile(
   new URL('../db/migrations/00033_profile_capability_cutover.sql', import.meta.url),
   'utf8',
@@ -12,7 +12,7 @@ const source = await readFile(
 const cutover = migrationSQL(source);
 
 test('Profile capability cutover deterministically merges matching rows and rejects conflicts', {
-  skip: connectionString ? false : 'MIGRATION_DATABASE_URL is not configured.',
+  skip: connectionString ? false : 'DATABASE_URL is not configured.',
   timeout: 30_000,
 }, async () => {
   const client = new pg.Client({
