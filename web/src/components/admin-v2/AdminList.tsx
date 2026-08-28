@@ -198,7 +198,7 @@ export function AdminListTable<Item, Context = undefined>({
       <table
         className={cn(
           'w-full border-collapse text-left text-sm sm:text-[13px]',
-          variant === 'grid' ? 'table-auto' : 'table-fixed',
+          'table-auto',
           className,
         )}
       >
@@ -239,7 +239,13 @@ export function AdminListTable<Item, Context = undefined>({
                     data-primary={column.primary ? '' : undefined}
                     data-selection={column.selection ? '' : undefined}
                   >
-                    {activeView === 'extended' && column.renderList
+                    {column.primary ? (
+                      <div className="admin-list-primary-content">
+                        {activeView === 'extended' && column.renderList
+                          ? column.renderList(item)
+                          : column.render(item)}
+                      </div>
+                    ) : activeView === 'extended' && column.renderList
                       ? column.renderList(item)
                       : column.render(item)}
                   </td>

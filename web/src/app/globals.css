@@ -126,6 +126,12 @@ body {
     Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 }
 
+/* Administration workspaces use the available canvas. A centered content cap
+   creates a dead gutter beside lists and forces data columns into less space. */
+.admin-shell #admin-main {
+  max-width: none;
+}
+
 .admin-page-header-action > :is(a, button) {
   min-height: 44px;
   border: 1px solid var(--teal-600);
@@ -314,6 +320,10 @@ body {
   line-height: 20px;
   overflow-wrap: anywhere;
   text-align: left;
+}
+
+.admin-list-primary-content {
+  min-width: 0;
 }
 
 .admin-list-primary-line {
@@ -745,9 +755,48 @@ body {
   }
 }
 
+/* Keep the record name and its immediate actions on one balanced row on
+   narrow screens. Secondary metadata continues below the name instead of
+   forcing every card to grow vertically. */
+@media (max-width: 767px) {
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody {
+    gap: 6px;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr {
+    gap: 6px 12px;
+    padding: 10px;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 2px;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) > .admin-list-primary-action {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) .admin-list-primary-content:has(> .admin-list-row-actions) > .admin-list-row-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 479px) {
   .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 360px) and (max-width: 479px) {
+  .admin-list-table:is([data-view='compact'], [data-view='extended']) tbody > tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

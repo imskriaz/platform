@@ -52,6 +52,7 @@ test('keeps primary record actions and row actions in one shared layout contract
   assert.match(source, /export function AdminListPrimaryButton/);
   assert.match(source, /export function AdminListPrimaryLine/);
   assert.match(source, /admin-list-primary-action/);
+  assert.match(source, /admin-list-primary-content/);
   assert.match(source, /admin-list-row-actions/);
   assert.match(source, /ComponentPropsWithoutRef<'div'>/);
   assert.match(styles, /\.admin-list-primary-action\s*\{/);
@@ -59,6 +60,7 @@ test('keeps primary record actions and row actions in one shared layout contract
   assert.match(styles, /\.admin-list-primary-line \.admin-list-primary-action\s*\{[\s\S]*text-overflow: ellipsis;[\s\S]*white-space: nowrap/);
   assert.match(styles, /\.admin-list-primary-line \.admin-list-meta\s*\{[\s\S]*display: inline/);
   assert.match(styles, /\.admin-list-row-actions\s*\{[\s\S]*min-height: 20px/);
+  assert.match(styles, /\.admin-list-primary-content:has\(> \.admin-list-row-actions\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) auto/);
   assert.match(styles, /tbody > tr:hover \.admin-list-row-actions/);
   assert.match(styles, /tbody > tr:focus-within \.admin-list-row-actions/);
   assert.match(styles, /\.admin-list-primary-action:focus-visible,[\s\S]*\.admin-list-row-actions > :is\(a, button\):focus-visible/);
@@ -204,6 +206,8 @@ test('renders list modes compactly and reserves spreadsheet styling for grids', 
   assert.match(styles, /@media \(max-width: 767px\)[\s\S]*data-view='compact'[\s\S]*display: grid/);
   assert.match(styles, /admin-list-table\[data-view='grid'\] table[\s\S]*min-width: 760px !important/);
   assert.match(styles, /data-view='compact'[\s\S]*\.admin-list-row-actions[\s\S]*opacity: 0/);
+  assert.match(styles, /\.admin-shell #admin-main\s*\{[\s\S]*max-width: none/);
+  assert.match(styles, /@media \(min-width: 360px\) and \(max-width: 479px\)[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
 });
 
 test('declares responsive labels and primary fields in the canonical column contract', async () => {
@@ -222,7 +226,8 @@ test('keeps semantic table structure and reusable bottom controls', async () => 
   assert.match(source, /<table\b/);
   assert.match(source, /<thead\b/);
   assert.match(source, /<tfoot\b/);
-  assert.match(source, /variant === 'grid' \? 'table-auto' : 'table-fixed'/);
+  assert.match(source, /'table-auto'/);
+  assert.doesNotMatch(source, /variant === 'grid' \? 'table-auto' : 'table-fixed'/);
   assert.match(source, /border-strong/);
   assert.match(styles, /data-view='compact'[\s\S]*tbody > tr:nth-child\(even\)/);
   assert.match(source, /AdminListBottomControls[\s\S]*items-start justify-between/);
