@@ -1,0 +1,78 @@
+# Extension compliance audit
+
+Audit date: 2026-08-28. Scope: Core extension contracts, compiled Plugins, Themes, Languages, frontend contribution APIs, HTTP/OpenAPI surfaces, release tooling, and repository rules. Evidence was taken from the files named below; an item is marked open when the repository does not currently enforce it.
+
+## Inventory
+
+| Family | Current entries | Authority and entry point |
+|---|---|---|
+| Plugins | `forms`, `profile`, `memberships` (compiled); `whatsapp-baileys` (Marketplace artifact) | `api/src/core/plugins/registry.ts`, each Plugin `manifest.ts`, `plugins/*/manifest.json` |
+| Themes | `twentytwentyfive` (safe default), `community` | `api/src/core/themes/registry.ts`, `web/src/themes/registry.ts` |
+| Languages | `english`, `bangla` | `api/src/core/languages/registry.ts`, `languages/*/manifest.json` |
+
+The three families have separate manifests, registries, lifecycle authorities, storage roots, and Marketplace validation. No Language executable entry point is present. Generated workspace links and `.turbo` files are development artifacts.
+
+## Hook inventory
+
+Core exposes typed filters and actions through `api/src/core/extensions/core-hooks.ts`; execution is implemented by `api/src/core/extensions/hooks.ts` and is frozen before runtime use. The complete current name list is maintained in [Plugin development](19-PLUGIN_DEVELOPMENT.md). Built-in Plugin-owned hooks are:
+
+| Owner | Filters | Actions |
+|---|---|---|
+| Forms | `forms.submission.beforeValidate` | `forms.submission.created` |
+| Profile | `profile.fields.platform.get`, `profile.fields.network.get` | `profile.fields.platform.updated`, `profile.fields.network.updated` |
+
+Core action/filter callbacks are priority ordered, duplicate checked, owner scoped, bounded by a timeout, and limited by callback count. Public aliases (`add_action`, `do_action`, `add_filter`, `apply_filters`, `accepted_args`, `*_ref_array`, `has_*`, `did_action`, `doing_*`, `current_*`, and remove-all methods) are covered by tests. There is no server-side shortcode hook; shortcodes are a frontend contribution.
+
+## Frontend contribution inventory
+
+`SiteThemeDefinition` and `SiteExtensionRegistry` in `core/ui/src/site-theme.ts` provide typed `Root`, `Header`, `Footer`, `Home`, `Page`, `Collection`, `Card`, `Pagination`, and `Auth` slots plus Plugin regions, widgets, admin menus, navigation, connections, and shortcodes. Contribution keys are owner-prefixed and bounded. Navigation is constrained to internal Site paths, two levels, and deterministic priority/order. `ThemeRegion` and `ThemeWidgetArea` isolate rendering failures with an error boundary.
+
+Shortcode helpers in `core/ui/src/site-extension-renderer.tsx` are `do_shortcode`, `shortcode_exists`, `has_shortcode`, `get_shortcode_tags`, `shortcode_atts`, and `strip_shortcodes`. Unknown tags remain verbatim; registered self-closing tags are now detected and stripped consistently.
+
+## HTTP and tools
+
+OpenAPI is the HTTP authority. Current extension and lifecycle paths include:
+
+- public language/catalog: `/languages`, `/languages/{locale}/catalog`;
+- Plugin administration: `/admin/plugins`, `/admin/plugins/{pluginKey}`, `/admin/plugins/{pluginKey}/state`;
+- Theme administration: `/admin/themes`, `/admin/themes/{themeKey}`, `/admin/themes/{themeKey}/state`;
+- Language administration: `/admin/languages`, `/admin/languages/{languageKey}`, `/admin/languages/{languageKey}/state`;
+- Marketplace installation: `/admin/platform/plugins/marketplace`, `/admin/platform/plugins/marketplace/{slug}/install`, and equivalent Theme/Language paths;
+- Plugin-owned Forms: `/forms/{formId}`, `/forms/{formId}/submissions`, `/admin/forms`, `/admin/forms/{formId}`, `/admin/forms/{formId}/submissions`.
+
+Generated contracts are in `core/api-client/src/generated/openapi.ts`. Release and verification tools are:
+
+```text
+pnpm --filter <plugin> check:manifest check-types test
+pnpm --filter <plugin> build:marketplace
+pnpm --filter <theme> check:theme-assets check-types test
+pnpm --filter <language> check:gettext check:manifest test
+pnpm lint && pnpm check-types && pnpm test && pnpm build
+```
+
+Use the committed Playwright CLI for affected UI routes and the migration/readiness tools for API work. Do not use a separate API listener or stale `API_INTERNAL_URL`/`API_UPSTREAM` variable.
+
+## Findings and disposition
+
+### Fixed in this audit
+
+1. **Manifest asset confinement (high).** `core/extensions/scripts/check-manifest.mjs` previously used `stat` plus a lexical prefix check. A symlink could point a required asset outside the extension root. The checker now resolves the real root and target, rejects outside paths and symlinks, and reports a safe validation error.
+2. **Self-closing shortcode parity (medium).** `has_shortcode` did not recognize `[owner.tag/]`, and `strip_shortcodes` only removed paired forms. Both now handle self-closing tags while retaining unknown or unpaired content.
+3. **Plugin source check was impossible (medium).** The Plugin manifest checker required generated `server.mjs` in the source package, but the deterministic builder emits that file directly into the release ZIP. Source validation now parses the manifest; the artifact builder remains the authority that proves and packages `server.mjs`, the manifest, license, and third-party notices.
+
+### Open compliance gaps
+
+1. **Catalog extraction/release gate is procedural (high).** `core/i18n/scripts/generate-gettext.mjs` validates PO/POT/MO consistency, but the repository has no extractor that proves every Plugin/Theme source string is declared. Until such a gate exists, reviewers must run a source-string inventory and catalog diff; do not claim automated coverage.
+2. **Marketplace archive policy is Plugin-specific (medium).** The deterministic archive builder currently targets Plugin releases. Theme and Language Marketplace archives rely on their family validators and storage paths but have no equivalent deterministic packager. Add family-specific packagers only when a Marketplace product requirement exists; do not reuse the Plugin archive format.
+3. **Runtime hook observability is minimal (low).** Hook failures propagate as safe operation errors, but there is no structured per-owner timing/count metric. Add bounded, redacted metrics through the Core diagnostics authority if operations need SLOs; never log callback arguments or secrets.
+4. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts are staged for an isolated boundary and are not dynamically evaluated by the API. A feature requiring in-process dynamic loading needs an explicit security and operations decision, not an ad-hoc import.
+
+## Required remediation for future extensions
+
+- keep one family authority and one canonical key;
+- declare capabilities, scopes, hooks, routes, catalog messages, and data translation identities before implementation;
+- update migration, OpenAPI, generated types, registries, tests, docs, and release checks together;
+- test malformed input, authorization, tenancy/RLS, replay/idempotency, expiry, concurrency, dependency failure, partial failure, and recovery;
+- verify all four Playwright viewports and keyboard/accessibility behavior for UI changes;
+- record unresolved browser/dependency/database blockers with evidence instead of substituting an unapproved tool;
+- never ship secrets, personal data, raw logs, caches, `node_modules`, or customer-specific production exceptions.

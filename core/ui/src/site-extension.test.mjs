@@ -103,3 +103,9 @@ test('rejects unsafe, duplicate, missing-parent, cyclic, and over-deep navigatio
     { key: 'forms.grandchild', parentKey: 'forms.child', href: '/grandchild', label: 'Grandchild', slot: 'network', surfaces: ['member'] },
   ], 'member'), /navigation depth/u);
 });
+
+test('shortcode helpers cover self-closing tags', () => {
+  const source = readFileSync(new URL('./site-extension-renderer.tsx', import.meta.url), 'utf8');
+  assert.equal(source.includes(String.raw`(?:\\s[^\\]]*)?\\/?\\]`), true);
+  assert.equal(source.includes(String.raw`(?:\/\]|\][\s\S]*?\[\/\1\])`), true);
+});

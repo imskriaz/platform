@@ -129,7 +129,7 @@ export function shortcode_exists(
 
 export function has_shortcode(content: string, tag: string): boolean {
   if (content.length > 20_000) return false;
-  return new RegExp(`\\[${escapeRegExp(tag)}(?:\\s|\\])`, "u").test(content);
+  return new RegExp(`\\[${escapeRegExp(tag)}(?:\\s[^\\]]*)?\\/?\\]`, "u").test(content);
 }
 
 export function get_shortcode_tags(
@@ -157,9 +157,8 @@ export function strip_shortcodes(
   if (content.length > 20_000) return content;
   const allowed = tags ? new Set(tags) : undefined;
   return content.replace(
-    /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})(?:\s[^\]]*)?\][\s\S]*?\[\/\1\]/gu,
-    (full, tag: string) =>
-      registry.shortcode(tag) && (!allowed || allowed.has(tag)) ? "" : full,
+    /\[([a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9-]{0,63})(?:\s[^\]]*)?(?:\/\]|\][\s\S]*?\[\/\1\])/gu,
+    (full, tag: string) => registry.shortcode(tag) && (!allowed || allowed.has(tag)) ? "" : full,
   );
 }
 
