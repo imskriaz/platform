@@ -50,6 +50,12 @@ test('starts on the only available code identity without overriding an explicit 
   assert.match(source, /setSelectedIdentityType\(nextType\)/);
 });
 
+test('prefills the development administrator identity without shipping it to production', async () => {
+  const source = await readFile(experienceURL, 'utf8');
+  assert.match(source, /process\.env\.NODE_ENV === 'development' \? 'email' : null/);
+  assert.match(source, /email: process\.env\.NODE_ENV === 'development' \? 'admin@domain\.com' : ''/);
+});
+
 test('provides an accessible six-place OTP input with paste and keyboard navigation', async () => {
   const source = await readFile(codeInputURL, 'utf8');
   const experienceSource = await readFile(experienceURL, 'utf8');

@@ -76,17 +76,18 @@ export function LanguageGeneralDialog({ open, onClose }: { open: boolean; onClos
  * before a user edits content. Only registered translation authorities are
  * shown, so an unavailable editor is never presented as a working control.
  */
-export function LanguageManagementDialog({ language, scopeType, siteID, onClose }: {
+export function LanguageManagementDialog({ language, scopeType, siteID, primaryLocale, onClose }: {
   language?: AdminLanguage;
   scopeType: 'site' | 'network' | 'platform';
   siteID?: string;
+  primaryLocale?: string;
   onClose: () => void;
 }) {
   const __ = useAdminTranslations();
   const [tab, setTab] = useState<'settings' | 'editor'>('settings');
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsPending, setSettingsPending] = useState(false);
-  const canTranslate = scopeType === 'site' && language?.effective_state === 'enabled';
+  const canTranslate = scopeType === 'site' && language?.effective_state === 'enabled' && language.locale !== primaryLocale;
   const discardMessage = __('Discard your unsaved language settings?');
   useEffect(() => {
     setTab('settings');

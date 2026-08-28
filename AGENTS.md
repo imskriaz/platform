@@ -43,6 +43,7 @@
 - Authenticate Playwright once per audit and reuse that browser context for post-login routes. Temporary restart state may exist only under ignored `output/playwright/.auth/`; never commit, publish, log, or paste cookie or storage-state contents, and remove them with the audit evidence.
 
 ## Delivery
+- When an in-scope dependency, runtime, data, or acceptance gate blocks delivery, treat the blocker as work: diagnose it, repair its shared cause through the safest authorized path, and rerun the gate. Report a blocker only after those recovery paths are exhausted or the remaining action requires explicit destructive or external authorization; never weaken or silently skip a required gate.
 
 - Sub-agents require independent non-overlapping ownership; the primary agent retains reconciliation, rule interpretation, destructive decisions, secrets, and final browser acceptance.
 - Verify in proportion to risk: format, lint, types, tests, build, smoke, migration/OpenAPI drift, clean database behavior, query plans, browser evidence, and the 1–2 GiB runtime envelope where relevant. Warnings, drift, missing states, dependency failures, or authority conflicts mean unfinished work.

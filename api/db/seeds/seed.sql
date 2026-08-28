@@ -114,7 +114,7 @@ WHERE (setting.value_kind, setting.value_text)
 INSERT INTO users
     (id, email, phone, password_hash, display_name, status, is_platform_admin, email_verified_at, phone_verified_at)
 VALUES
-(101, 'skriaz@live.com', '+8801700000101', 'scrypt$16384$8$1$ZWVlZWVlZWVlZWVlZWVlZQ$aOMpjPiMWPGVHTbfjN7FR0XO9Tt6HlQ_FOSS06IdhcQ', 'Platform Admin', 'active', TRUE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
+(101, 'admin@domain.com', '+8801700000101', 'scrypt$16384$8$1$ZWVlZWVlZWVlZWVlZWVlZQ$aOMpjPiMWPGVHTbfjN7FR0XO9Tt6HlQ_FOSS06IdhcQ', 'Platform Admin', 'active', TRUE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (111, 'info@tecnaa.org', '+8801700000111', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAbw$S3E9a6wMWXRWi6j_-oRshdX41mO45ntp0BtnGl5RCpI', 'TECNAA Admin', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (112, 'member@tecnaa.org', '+8801700000112', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAcA$Whqu-Nsm8ym_WbX7blg95o_hCFbdg25zS-p4Kpq_8gI', 'TECNAA Member', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),
 (121, 'info@atebd.com', '+8801700000121', 'scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAeQ$EcYX3JsOoc2vCAjVLmArQ4vdOnU-tcPrzOetKB-y7KY', 'ATEB Admin', 'active', FALSE, TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2026-01-01 00:00:00+00'),

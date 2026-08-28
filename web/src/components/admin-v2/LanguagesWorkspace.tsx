@@ -1,6 +1,6 @@
 'use client';
 
-import { type AdminLanguage, useAdminEnvironment, useAdminLanguages, useInstallLanguageMarketplaceRelease, useLanguageMarketplace, useUpdateAdminLanguageState, useUpdateLanguageUpdatePolicy } from '@platform/api-client';
+import { type AdminLanguage, useAdminEnvironment, useAdminLanguages, useInstallLanguageMarketplaceRelease, useLanguageMarketplace, useSiteSettings, useUpdateAdminLanguageState, useUpdateLanguageUpdatePolicy } from '@platform/api-client';
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@platform/ui';
 import { Download, Settings2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -17,6 +17,7 @@ type Scope = 'site' | 'network' | 'platform';
 export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
   const __ = useAdminTranslations();
   const environment = useAdminEnvironment();
+  const siteSettings = useSiteSettings({ retry: false });
   const [filter, setFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
@@ -47,7 +48,7 @@ export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
     {languages.isLoading ? <LoadingState message={__('Loading Languages…')} /> : languages.error ? <ErrorState title={__('Languages unavailable')} onRetry={() => languages.refetch()} /> : languages.data?.items.length === 0 ? <AdminListEmpty title={search ? __('No Languages match your search') : __('No Languages installed')} description={__('Change the current filters or add a Language at Platform scope.')} /> : <AdminListTable listId={`${scopeType}-languages`} caption={__('Languages and activation state for {scope}', { scope: scopeLabel })} items={languages.data?.items ?? []} getRowKey={(language) => language.language_key} columns={columns} className="min-w-[620px]" />}
     <LifecycleConfirmation resource={pending?.resource ?? null} desiredState={pending?.desiredState ?? null} scopeLabel={scopeLabel} pending={update.isPending} onCancel={() => setPending(null)} onConfirm={() => void apply()} />
     {generalOpen && <LanguageGeneralDialog open onClose={() => setGeneralOpen(false)} />}
-    <LanguageManagementDialog language={selectedLanguage} scopeType={scopeType} siteID={environment.data?.site_id} onClose={() => setSelectedLanguage(undefined)} />
+    <LanguageManagementDialog language={selectedLanguage} scopeType={scopeType} siteID={environment.data?.site_id} primaryLocale={scopeType === 'site' ? siteSettings.data?.primary_locale : undefined} onClose={() => setSelectedLanguage(undefined)} />
     <LanguageMarketplaceDialog open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} onInstalled={(name) => { setMarketplaceOpen(false); setNotice(`${name} installed.`); void languages.refetch(); }} />
   </AdminWorkspace>;
 }

@@ -16,6 +16,7 @@ const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): T
   styleEntry: 'style.css',
   themeConfigEntry: 'theme.json',
   templatesDirectory: 'templates',
+  translation: { textDomain: key, sourceRoots: ['src'] },
 });
 
 test('compiled Theme registry rejects malformed and unavailable dependencies', () => {

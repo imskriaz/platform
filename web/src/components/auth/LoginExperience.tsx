@@ -38,8 +38,15 @@ type SignInMode = 'otp' | 'password';
 type SignInModePreferences = Record<IdentityType, SignInMode | null>;
 
 export function OtpLogin({ siteName, onSignedIn }: { siteName: string; onSignedIn: () => void }) {
-  const [selectedIdentityType, setSelectedIdentityType] = useState<IdentityType | null>(null);
-  const [identities, setIdentities] = useState<Record<IdentityType, string>>({ phone: '', email: '' });
+  const [selectedIdentityType, setSelectedIdentityType] = useState<IdentityType | null>(
+    process.env.NODE_ENV === 'development' ? 'email' : null,
+  );
+  const [identities, setIdentities] = useState<Record<IdentityType, string>>({
+    phone: '',
+    // Keep local development friction-free without ever shipping a fixture
+    // identity into production builds.
+    email: process.env.NODE_ENV === 'development' ? 'admin@domain.com' : '',
+  });
   const [modePreferences, setModePreferences] = useState<SignInModePreferences>({ phone: null, email: null });
   const [passwords, setPasswords] = useState<Record<IdentityType, string>>({ phone: '', email: '' });
   const [passwordVisible, setPasswordVisible] = useState(false);
