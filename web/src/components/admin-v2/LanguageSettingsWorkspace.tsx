@@ -133,7 +133,7 @@ function LanguageManagementSettings({ language, scopeType, onDirtyChange, onPend
   return <div className="grid gap-4 lg:grid-cols-2">
     <section className="border border-[var(--border)] bg-[var(--surface)] p-4">
       <h2 className="text-sm font-semibold">{__('Language level')}</h2>
-      <p className="mt-1 text-sm leading-5 text-[var(--text-secondary)]">{__('Choose the primary language and public address directories for active languages.')}</p>
+      <p className="mt-1 text-sm leading-5 text-[var(--text-secondary)]">{scopeType === 'site' && language.effective_state === 'enabled' ? __('Choose the primary language and public address directories for active languages.') : __('Language Settings')}</p>
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
         <Info label={__('Status')} value={state} />
         <Info label={__('Language level')} value={scopeLabel(scopeType, __)} />
