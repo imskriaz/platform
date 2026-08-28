@@ -12,12 +12,19 @@ export type ExtensionIdentity = Readonly<{
   dependencies: readonly ExtensionDependency[];
 }>;
 
-export type PluginManifest = ExtensionIdentity & Readonly<{ serverEntry: 'server.mjs' }>;
+export type TranslationDeclaration = Readonly<{
+  /** Stable gettext domain owned by this extension. */
+  textDomain: string;
+  /** Source roots scanned by the release coverage check. */
+  sourceRoots: readonly string[];
+}>;
+export type PluginManifest = ExtensionIdentity & Readonly<{ serverEntry: 'server.mjs'; translation?: TranslationDeclaration }>;
 export type ThemeManifest = ExtensionIdentity & Readonly<{
   slotApiVersion: number;
   styleEntry: 'style.css';
   themeConfigEntry: 'theme.json';
   templatesDirectory: 'templates';
+  translation?: TranslationDeclaration;
 }>;
 type LanguageCatalogEntries = Readonly<{
   textDomain: string;
@@ -49,18 +56,20 @@ export function validateExtensionIdentity<T extends ExtensionIdentity>(identity:
 
 export function parsePluginManifest(value: unknown): PluginManifest {
   const input = validateIdentityValue(value, 'Plugin');
-  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry'], 'Plugin');
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry', 'translation'], 'Plugin');
   if (input.serverEntry !== 'server.mjs') invalid('Plugin', input.key);
+  validateTranslationDeclaration(input.translation, 'Plugin', input.key);
   return freezeManifest(input as unknown as PluginManifest);
 }
 
 export function parseThemeManifest(value: unknown): ThemeManifest {
   const input = validateIdentityValue(value, 'Theme');
-  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'slotApiVersion', 'styleEntry', 'themeConfigEntry', 'templatesDirectory'], 'Theme');
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'slotApiVersion', 'styleEntry', 'themeConfigEntry', 'templatesDirectory', 'translation'], 'Theme');
   if (!Number.isSafeInteger(input.slotApiVersion) || (input.slotApiVersion as number) < 1
     || input.styleEntry !== 'style.css'
     || input.themeConfigEntry !== 'theme.json'
     || input.templatesDirectory !== 'templates') invalid('Theme', input.key);
+  validateTranslationDeclaration(input.translation, 'Theme', input.key);
   return freezeManifest(input as unknown as ThemeManifest);
 }
 
@@ -179,6 +188,14 @@ function validateIdentityValue(value: unknown, family: string): Record<string, u
 
 function assertKeys(input: Record<string, unknown>, allowed: readonly string[], family: string): void {
   if (Object.keys(input).some((key) => !allowed.includes(key))) invalid(family, input.key);
+}
+
+function validateTranslationDeclaration(value: unknown, family: string, key: unknown): void {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(family, key);
+  const declaration = value as Record<string, unknown>;
+  if (typeof declaration.textDomain !== 'string' || !TEXT_DOMAIN.test(declaration.textDomain)
+    || !Array.isArray(declaration.sourceRoots) || declaration.sourceRoots.length > 20
+    || declaration.sourceRoots.some((root) => typeof root !== 'string' || !root.trim() || root.startsWith('/') || root.includes('..') || /[\u0000-\u001F\u007F]/u.test(root))) invalid(family, key);
 }
 
 function freezeManifest<T extends ExtensionIdentity>(manifest: T): T {

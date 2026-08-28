@@ -10,6 +10,7 @@ export const profileManifest = Object.freeze({
   hostApi: 1,
   allowedScopes: Object.freeze(['platform', 'network'] as const),
   dependencies: Object.freeze([]),
+  translation: Object.freeze({ textDomain: 'profile', sourceRoots: Object.freeze(['src']) }),
 } satisfies PluginManifest);
 
 export const profileRoleContribution = Object.freeze({

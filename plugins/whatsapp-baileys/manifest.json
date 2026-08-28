@@ -7,5 +7,6 @@
   "hostApi": 1,
   "allowedScopes": ["platform", "network"],
   "dependencies": [],
-  "serverEntry": "server.mjs"
+  "serverEntry": "server.mjs",
+  "translation": { "textDomain": "whatsapp-baileys", "sourceRoots": ["src"] }
 }

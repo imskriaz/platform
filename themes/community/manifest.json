@@ -10,5 +10,6 @@
   "slotApiVersion": 4,
   "styleEntry": "style.css",
   "themeConfigEntry": "theme.json",
-  "templatesDirectory": "templates"
+  "templatesDirectory": "templates",
+  "translation": { "textDomain": "community", "sourceRoots": ["src", "templates", "patterns", "parts"] }
 }

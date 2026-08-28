@@ -10,6 +10,7 @@ export const membershipsManifest = Object.freeze({
   hostApi: 1,
   allowedScopes: Object.freeze(['network'] as const),
   dependencies: Object.freeze([]),
+  translation: Object.freeze({ textDomain: 'memberships', sourceRoots: Object.freeze(['src']) }),
 } satisfies PluginManifest);
 
 export const membershipsRoleContribution = Object.freeze({

@@ -10,6 +10,7 @@ export const formsManifest = Object.freeze({
   hostApi: 1,
   allowedScopes: Object.freeze(['network', 'site'] as const),
   dependencies: Object.freeze([]),
+  translation: Object.freeze({ textDomain: 'forms', sourceRoots: Object.freeze(['src']) }),
 } satisfies PluginManifest);
 
 export const formsRoleContribution = Object.freeze({
