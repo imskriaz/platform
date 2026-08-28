@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http';
 const listener = process.env.SMOKE_LISTENER_URL ?? 'http://127.0.0.1:3000';
 const sourceAuthority = process.env.SMOKE_SOURCE_AUTHORITY ?? 'my.ateb.localhost:3000';
 const targetAuthority = process.env.SMOKE_TARGET_AUTHORITY ?? 'platform.localhost:3000';
-const email = process.env.SMOKE_AUTH_EMAIL ?? 'skriaz@live.com';
+const email = process.env.SMOKE_AUTH_EMAIL ?? 'admin@domain.com';
 const password = process.env.SMOKE_AUTH_PASSWORD ?? '123';
 const listenerURL = new URL(listener);
 if (listenerURL.protocol !== 'http:') throw new Error('SMOKE_LISTENER_URL must use http://.');
