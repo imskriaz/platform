@@ -16,6 +16,7 @@ import {
   type ThemeSite,
   type ThemeSiteOption,
   type ThemeSurface,
+  type ThemeAreaNodes,
 } from "@platform/ui";
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
@@ -40,6 +41,8 @@ export function useSitePresentation() {
     enabled: session.data?.authenticated === true,
   });
   const theme = useSiteTheme();
+  const pathname = usePathname() ?? "/";
+  const siteHref = useSiteHref();
   const surface: ThemeSurface = session.data?.authenticated
     ? "member"
     : "public";
@@ -84,8 +87,20 @@ export function useSitePresentation() {
   );
   const navigation = configuredNavigation(compiledNavigation, presentation.data?.navigation_items ?? [], theme.menuLocations.map((location) => location.id));
   const widgetRegistry = configuredWidgetRegistry(siteExtensionRegistry, presentation.data?.widgets ?? []);
+  const layoutAreas: ThemeAreaNodes = site
+    ? Object.freeze(Object.fromEntries(theme.widgetAreas.map((area) => [
+        area.id,
+        <div key={area.id} data-widget-area={area.id}>
+          <ThemeWidgetArea
+            context={{ path: pathname, siteHref, site, surface }}
+            registry={widgetRegistry}
+            sidebarId={area.id}
+          />
+        </div>,
+      ])))
+    : Object.freeze({});
 
-  return { info, presentation, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, widgetRegistry, locale, __ };
+  return { info, presentation, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, widgetRegistry, layoutAreas, locale, __ };
 }
 
 export function SiteHeader({
@@ -96,6 +111,7 @@ export function SiteHeader({
   userDisplayName,
   logoutPending,
   onLogout,
+  areas,
 }: {
   site: ThemeSite;
   sites: readonly ThemeSiteOption[];
@@ -104,6 +120,7 @@ export function SiteHeader({
   userDisplayName?: string;
   logoutPending: boolean;
   onLogout: () => void;
+  areas?: ThemeAreaNodes;
 }) {
   const theme = useSiteTheme();
   const activePath = usePathname() ?? "/";
@@ -119,6 +136,7 @@ export function SiteHeader({
       surface={surface}
       userDisplayName={userDisplayName}
       onLogout={onLogout}
+      areas={areas}
     />
   );
 }
@@ -131,7 +149,7 @@ export function SitePageChrome({
   const logout = useLogout();
   const pathname = usePathname() ?? "/";
   const siteHref = useSiteHref();
-  const { info, presentation, session, site, sites, surface, navigation, theme, widgetRegistry, __ } =
+  const { info, presentation, session, site, sites, surface, navigation, theme, layoutAreas, __ } =
     useSitePresentation();
   const user = session.data?.authenticated ? session.data.user : undefined;
   const context = site
@@ -178,6 +196,7 @@ export function SitePageChrome({
               userDisplayName={user?.display_name}
               logoutPending={logout.isPending}
               onLogout={() => logout.mutate()}
+              areas={layoutAreas}
             />
             {context && (
               <ThemeRegion
@@ -223,17 +242,8 @@ export function SitePageChrome({
             site={site}
             surface={surface}
             privacyLink={presentation.data?.privacy_policy_post ? <Link href={`/${presentation.data.privacy_policy_post.slug}`}>{__('Privacy Policy')}</Link> : undefined}
-            widgets={
-              context && theme.widgetAreas.some(({ id }) => id === "public.footer") ? (
-                <div data-widget-area="public.footer">
-                  <ThemeWidgetArea
-                    context={context}
-                    registry={widgetRegistry}
-                    sidebarId="public.footer"
-                  />
-                </div>
-              ) : undefined
-            }
+            widgets={layoutAreas['public.footer']}
+            areas={layoutAreas}
           />
         )}
         {context && (

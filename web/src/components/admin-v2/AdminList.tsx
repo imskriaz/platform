@@ -193,7 +193,7 @@ export function AdminListTable<Item, Context = undefined>({
       data-view={activeView}
       data-variant={variant}
       aria-busy={loading || undefined}
-      className="admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-white"
+      className="admin-list-table overflow-x-auto border border-[var(--border-strong)] bg-[var(--surface)]"
     >
       <table
         className={cn(
@@ -203,7 +203,7 @@ export function AdminListTable<Item, Context = undefined>({
         )}
       >
         <caption className="sr-only">{typeof caption === 'string' ? __(caption) : caption}</caption>
-        <thead className="border-b border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+        <thead className="border-b border-[var(--border-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)]">
           {renderHeader(true)}
         </thead>
         <tbody>
@@ -255,7 +255,7 @@ export function AdminListTable<Item, Context = undefined>({
           )}
         </tbody>
         {variant === 'collection' && (
-          <tfoot className="border-t border-[var(--border-strong)] bg-white text-xs font-semibold text-[var(--text-secondary)]">
+          <tfoot className="border-t border-[var(--border-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--text-secondary)]">
             {renderHeader(false)}
           </tfoot>
         )}
@@ -642,7 +642,9 @@ export function AdminListToolbar({
   const __ = useAdminTranslations();
   return (
     <div className="admin-list-toolbar mb-1.5 flex min-h-11 flex-wrap items-start justify-between gap-2 sm:min-h-8 sm:items-center">
-      {actions ?? <span />}
+      <div className="min-w-0 max-w-full flex-1 [&>div]:min-w-0 [&>div]:max-w-full [&>div]:flex-wrap">
+        {actions ?? <span />}
+      </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <p
           className="text-right text-xs text-[var(--text-secondary)]"
@@ -724,7 +726,7 @@ export function AdminListPagination({
       </span>
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
         disabled={safeOffset === 0}
         onClick={() => onOffsetChange(Math.max(0, safeOffset - safeLimit))}
       >
@@ -732,7 +734,7 @@ export function AdminListPagination({
       </button>
       <button
         type="button"
-        className="min-h-11 border border-[var(--border-strong)] bg-white px-3 hover:border-[var(--teal-600)] hover:text-[var(--teal-700)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
+        className="min-h-11 border border-[var(--border-strong)] bg-[var(--surface)] px-3 hover:border-[var(--accent)] hover:text-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-8"
         disabled={safeOffset + safeLimit >= safeTotal}
         onClick={() => onOffsetChange(safeOffset + safeLimit)}
       >
@@ -751,7 +753,7 @@ export function AdminListBottomControls({
 }) {
   return (
     <div className="admin-list-bottom-controls mt-1.5 flex flex-wrap items-start justify-between gap-2">
-      <div>{actions}</div>
+      <div className="min-w-0 max-w-full [&>div]:min-w-0 [&>div]:max-w-full [&>div]:flex-wrap">{actions}</div>
       <div>{children}</div>
     </div>
   );
@@ -768,7 +770,7 @@ export function AdminListEmpty({
 }) {
   const __ = useAdminTranslations();
   return (
-    <div className="border border-dashed border-slate-300 bg-white px-4 py-5 text-center">
+    <div className="border border-dashed border-[var(--border-strong)] bg-[var(--surface)] px-4 py-5 text-center">
       <h2 className="text-sm font-semibold text-[var(--text-primary)]">{__(title)}</h2>
       <p className="mt-1 text-sm text-[var(--text-secondary)]">{__(description)}</p>
       {action && (

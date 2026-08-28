@@ -5,7 +5,7 @@ import {
   Menu,
   Network as NetworkIcon,
 } from "lucide-react";
-import { publicFormAdapter } from "@platform/ui";
+import { createTemplateRegistry, publicFormAdapter } from "@platform/ui";
 import {
   SITE_THEME_SLOT_API_VERSION,
   type SiteThemeDefinition,
@@ -16,6 +16,7 @@ import {
   type ThemeSite,
   type ThemeSiteOption,
   type ThemeSurface,
+  type ThemeAreaNodes,
 } from "@platform/ui/site-theme";
 import communityThemeManifest from "../manifest.json" with { type: "json" };
 import { communityBlockTheme } from "./block-theme.tsx";
@@ -27,9 +28,38 @@ const menuLocations = Object.freeze([
   { id: "special", label: "Highlighted member action" },
 ]);
 const widgetAreas = Object.freeze([
+  { id: "header.primary", label: "Header" },
+  { id: "header.secondary", label: "Header second row" },
+  { id: "sidebar.primary", label: "Primary sidebar" },
   { id: "member.right", label: "Member right rail" },
   { id: "public.footer", label: "Public footer" },
+  { id: "footer.column.1", label: "Footer column 1" },
+  { id: "footer.column.2", label: "Footer column 2" },
+  { id: "footer.column.3", label: "Footer column 3" },
+  { id: "footer.column.4", label: "Footer column 4" },
 ]);
+const templates = createTemplateRegistry({
+  templates: {
+    card: `<article class="site-card p-[var(--site-card-padding)]">
+      @if(hasEyebrow)<div class="text-[11px] font-bold uppercase tracking-[0.13em] text-[var(--site-link)]">@slot('eyebrow')</div>@endif
+      <h2 class="mt-2 text-base font-bold text-[var(--site-text)]">@slot('title')</h2>
+      @if(hasDescription)<div class="mt-2 line-clamp-5 text-sm leading-6 text-[var(--site-muted-text)]">@slot('description')</div>@endif
+      @if(hasMetadata)<div class="mt-3 border-t border-[var(--site-border)] pt-3 text-xs text-[var(--site-muted-text)]">@slot('metadata')</div>@endif
+    </article>`,
+    pagination: `<nav aria-label="Pagination" class="site-card mt-[var(--site-component-gap)] flex flex-wrap items-center justify-between gap-[var(--site-component-gap)] p-[var(--site-card-padding)] text-sm text-[var(--site-muted-text)]">
+      <span class="mr-auto">@slot('label')</span>@slot('previous')@slot('next')
+    </nav>`,
+  },
+  slots: {
+    eyebrow: 'optional',
+    title: 'optional',
+    description: 'optional',
+    metadata: 'optional',
+    label: 'optional',
+    previous: 'optional',
+    next: 'optional',
+  },
+});
 
 function Root({
   children,
@@ -61,6 +91,7 @@ function Header(props: {
   logoutPending: boolean;
   onLogout: () => void;
   Link: ThemeLink;
+  areas?: ThemeAreaNodes;
 }) {
   return props.surface === "member" ? (
     <MemberHeader {...props} />
@@ -75,6 +106,7 @@ function PublicHeader({
   navigation,
   userDisplayName,
   Link,
+  areas,
 }: Parameters<typeof Header>[0]) {
   const items = visibleNavigation(navigation, "public").filter(
     (item) => item.slot === "primary",
@@ -110,20 +142,12 @@ function PublicHeader({
               <span className="hidden sm:inline">Member area</span>
             </Link>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-[var(--site-text)]"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/login"
-                className="site-primary-action hidden items-center font-bold shadow-sm sm:inline-flex"
-              >
-                Sign in to participate
-              </Link>
-            </>
+            <Link
+              href="/login"
+              className="inline-flex min-h-10 items-center whitespace-nowrap px-2 text-sm font-semibold text-[var(--site-text)]"
+            >
+              Sign in
+            </Link>
           )}
           <details className="relative md:hidden">
             <summary
@@ -149,6 +173,8 @@ function PublicHeader({
           </details>
         </div>
       </div>
+      {areas?.['header.primary']}
+      {areas?.['header.secondary']}
     </header>
   );
 }
@@ -164,6 +190,7 @@ function MemberHeader({
   logoutPending,
   onLogout,
   Link,
+  areas,
 }: Parameters<typeof Header>[0]) {
   const items = visibleNavigation(navigation, "member");
   const primaryItems = items.filter(
@@ -295,6 +322,7 @@ function MemberHeader({
           </div>
         </div>
       )}
+      {areas?.['header.secondary']}
     </header>
   );
 }
@@ -330,7 +358,7 @@ function Brand({
         </strong>
         {!compact && (
           <span
-            className={`mt-0.5 block truncate text-[10px] font-semibold uppercase tracking-[0.16em] ${tone === "member" ? "text-[var(--site-muted-text)]" : "text-[var(--site-secondary)]"}`}
+            className={`mt-0.5 hidden truncate text-[10px] font-semibold uppercase tracking-[0.16em] sm:block ${tone === "member" ? "text-[var(--site-muted-text)]" : "text-[var(--site-secondary)]"}`}
           >
             {site.networkName}
           </span>
@@ -445,27 +473,35 @@ function Footer({
   surface,
   widgets,
   privacyLink,
+  areas,
 }: {
   site: ThemeSite;
   surface: ThemeSurface;
   widgets?: ReactNode;
   privacyLink?: ReactNode;
+  areas?: ThemeAreaNodes;
 }) {
   if (surface === "member")
     return (
       <footer className="mt-auto border-t border-[var(--site-border)] bg-[var(--site-surface)] px-4 py-5 text-center text-xs text-[var(--site-muted-text)]">
         {widgets}
+        <FooterAreaGrid areas={areas} />
         {site.siteName} · Powered by Platform{privacyLink && <> · {privacyLink}</>}
       </footer>
     );
   return (
     <footer className="mt-auto bg-[var(--site-primary)] px-4 py-10 text-center text-sm text-[var(--site-on-primary)]/70">
       {widgets}
+      <FooterAreaGrid areas={areas} />
       <strong className="block text-[var(--site-on-primary)]">{site.siteName}</strong>
       <span className="mt-1 block">Connected through {site.networkName}</span>
       {privacyLink && <span className="mt-2 block underline">{privacyLink}</span>}
     </footer>
   );
+}
+
+function FooterAreaGrid({ areas }: { areas?: ThemeAreaNodes }) {
+  return <div className="mx-auto grid w-full max-w-[var(--site-content-width)] grid-cols-1 gap-[var(--site-component-gap)] px-[var(--site-page-gutter)] sm:grid-cols-2 lg:grid-cols-4">{['footer.column.1', 'footer.column.2', 'footer.column.3', 'footer.column.4'].map((area) => <div key={area}>{areas?.[area]}</div>)}</div>;
 }
 
 function Home(props: {
@@ -478,6 +514,7 @@ function Home(props: {
   publicContent: ThemePublicHomeContent;
   Link: ThemeLink;
   rightRail?: ReactNode;
+  areas?: ThemeAreaNodes;
 }) {
   return props.surface === "member" ? (
     <MemberHome {...props} />
@@ -495,7 +532,7 @@ function PublicHome({
   return (
     <main>
       <section className="border-b border-[var(--site-border)] bg-[var(--site-background)]">
-        {publicContent.coverUrl && <img data-site-cover src={publicContent.coverUrl} alt="" className="mx-auto aspect-[16/5] w-full max-w-[var(--site-wide-content-width)] object-cover" />}
+        {publicContent.coverUrl && <img data-site-cover src={publicContent.coverUrl} alt="" className="mx-auto aspect-[16/5] w-full max-w-[var(--site-wide-width)] object-cover" />}
         <div className="mx-auto grid max-w-[var(--site-content-width)] gap-[var(--site-section-gap)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
           <div className="self-center">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-[var(--site-secondary)]">
@@ -514,12 +551,14 @@ function PublicHome({
               >
                 {publicContent.primaryAction.label}
               </Link>
-              <Link
-                href={publicContent.secondaryAction.href}
-                className="inline-flex min-h-11 items-center rounded-[var(--site-control-radius)] border border-[var(--site-link)] bg-[var(--site-surface)] px-5 text-sm font-bold text-[var(--site-link)]"
-              >
-                {publicContent.secondaryAction.label}
-              </Link>
+              {publicContent.secondaryAction.href !== publicContent.primaryAction.href && (
+                <Link
+                  href={publicContent.secondaryAction.href}
+                  className="inline-flex min-h-11 items-center rounded-[var(--site-control-radius)] border border-[var(--site-link)] bg-[var(--site-surface)] px-5 text-sm font-bold text-[var(--site-link)]"
+                >
+                  {publicContent.secondaryAction.label}
+                </Link>
+              )}
             </div>
           </div>
           <div className="site-card !bg-[var(--site-primary)] !text-[var(--site-on-primary)] p-[var(--site-card-padding)]">
@@ -579,6 +618,7 @@ function MemberHome({
   postsState,
   Link,
   rightRail,
+  areas,
 }: Parameters<typeof Home>[0]) {
   const items = visibleNavigation(navigation, "member");
   return (
@@ -639,6 +679,7 @@ function MemberHome({
             ),
           )}
         </nav>
+        {areas?.['sidebar.primary']}
       </aside>
       <section className="min-w-0" aria-label="Home feed">
         <details className="site-card mb-3 lg:hidden">
@@ -757,26 +798,10 @@ function Card({
   description?: ReactNode;
   metadata?: ReactNode;
 }) {
-  return (
-    <article className="site-card p-[var(--site-card-padding)]">
-      {eyebrow && (
-        <div className="text-[11px] font-bold uppercase tracking-[0.13em] text-[var(--site-link)]">
-          {eyebrow}
-        </div>
-      )}
-      <h2 className="mt-2 text-base font-bold text-[var(--site-text)]">{title}</h2>
-      {description && (
-        <div className="mt-2 line-clamp-5 text-sm leading-6 text-[var(--site-muted-text)]">
-          {description}
-        </div>
-      )}
-      {metadata && (
-        <div className="mt-3 border-t border-[var(--site-border)] pt-3 text-xs text-[var(--site-muted-text)]">
-          {metadata}
-        </div>
-      )}
-    </article>
-  );
+  return templates.render("card", {
+    data: { hasEyebrow: Boolean(eyebrow), hasDescription: Boolean(description), hasMetadata: Boolean(metadata) },
+    slots: { eyebrow, title, description, metadata },
+  });
 }
 
 function Pagination({
@@ -788,16 +813,7 @@ function Pagination({
   previous: ReactNode;
   next: ReactNode;
 }) {
-  return (
-    <nav
-      aria-label="Pagination"
-      className="site-card mt-[var(--site-component-gap)] flex flex-wrap items-center justify-between gap-[var(--site-component-gap)] p-[var(--site-card-padding)] text-sm text-[var(--site-muted-text)]"
-    >
-      <span className="mr-auto">{label}</span>
-      {previous}
-      {next}
-    </nav>
-  );
+  return templates.render("pagination", { slots: { label, previous, next } });
 }
 
 function Auth({

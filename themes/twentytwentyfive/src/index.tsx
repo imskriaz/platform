@@ -1,8 +1,16 @@
 import type { ComponentProps } from 'react';
 import { parseThemeManifest } from '@platform/extensions';
-import { publicFormAdapter } from '@platform/ui';
+import { createTemplateRegistry, publicFormAdapter } from '@platform/ui';
 import { createBlockTheme, type BlockRendererProps } from '@platform/ui/block-theme';
-import type { RegisteredSiteTheme, SiteThemeDefinition } from '@platform/ui/site-theme';
+import type {
+  RegisteredSiteTheme,
+  SiteThemeDefinition,
+  ThemeLink,
+  ThemeNavigationItem,
+  ThemePostSummary,
+  ThemeSite,
+  ThemeSurface,
+} from '@platform/ui/site-theme';
 import manifestJSON from '../manifest.json' with { type: 'json' };
 
 const manifest = parseThemeManifest(manifestJSON);
@@ -12,17 +20,219 @@ const blockTheme = createBlockTheme(manifest.key, (registrar) => {
     registrar.register_block_renderer(`core.${type}`, Passthrough);
   }
 });
-const LinkList = ({ navigation, Link }: Pick<ComponentProps<SiteThemeDefinition['Header']>, 'navigation' | 'Link'>) => <nav>{navigation.map((item) => <Link key={item.key} href={item.href}>{item.label}</Link>)}</nav>;
-const Root: SiteThemeDefinition['Root'] = ({ children }) => <div data-site-theme={manifest.key}>{children}</div>;
-const Header: SiteThemeDefinition['Header'] = ({ site, navigation, Link }) => <header><strong>{site.siteName}</strong><LinkList navigation={navigation} Link={Link} /></header>;
-const Footer: SiteThemeDefinition['Footer'] = ({ site, widgets, privacyLink }) => <footer>{widgets}{site.siteName}{privacyLink}</footer>;
-const Home: SiteThemeDefinition['Home'] = ({ publicContent, posts, postsState, rightRail, Link }) => <main>{publicContent.coverUrl && <img data-site-cover src={publicContent.coverUrl} alt="" />}<h1>{publicContent.title}</h1><p>{publicContent.description}</p><Link href={publicContent.primaryAction.href}>{publicContent.primaryAction.label}</Link>{postsState}{posts.map((post) => <article key={post.id}><h2>{post.title}</h2><p>{post.body}</p></article>)}{rightRail}</main>;
-const Page: SiteThemeDefinition['Page'] = ({ title, description, action, children }) => <main><h1>{title}</h1>{description && <p>{description}</p>}{action}{children}</main>;
-const Collection: SiteThemeDefinition['Collection'] = ({ children }) => <div>{children}</div>;
-const Card: SiteThemeDefinition['Card'] = ({ eyebrow, title, description, metadata }) => <article>{eyebrow && <small>{eyebrow}</small>}<h2>{title}</h2>{description && <p>{description}</p>}{metadata && <small>{metadata}</small>}</article>;
-const Pagination: SiteThemeDefinition['Pagination'] = ({ label, previous, next }) => <nav aria-label="Pagination"><span>{label}</span>{previous}{next}</nav>;
-const Auth: SiteThemeDefinition['Auth'] = ({ siteName, children }) => <main><h1>{siteName}</h1>{children}</main>;
 
-export const defaultSiteTheme: SiteThemeDefinition = Object.freeze({ key: manifest.key, slotApiVersion: manifest.slotApiVersion, blockTheme, formAdapter: publicFormAdapter, menuLocations: [{ id: 'primary', label: 'Primary navigation' }], widgetAreas: [{ id: 'member.right', label: 'Member right rail' }, { id: 'public.footer', label: 'Public footer' }], Root, Header, Footer, Home, Page, Collection, Card, Pagination, Auth });
+const frame = 'mx-auto w-full max-w-[var(--site-wide-width)] px-[var(--site-page-gutter)]';
+const card = 'border border-[var(--site-border)] bg-[var(--site-surface)] shadow-[var(--site-card-shadow)]';
+const control = 'min-h-[var(--site-control-height)] rounded-[var(--site-control-radius)]';
+const templates = createTemplateRegistry({
+  templates: {
+    card: `<article class="border border-[var(--site-border)] bg-[var(--site-surface)] p-[var(--site-card-padding)] shadow-[var(--site-card-shadow)]">
+      @if(hasEyebrow)<div class="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--site-link)]">@slot('eyebrow')</div>@endif
+      <h2 class="mt-2 text-lg font-semibold">@slot('title')</h2>
+      @if(hasDescription)<div class="mt-2 line-clamp-6 text-sm leading-6 text-[var(--site-muted-text)]">@slot('description')</div>@endif
+      @if(hasMetadata)<div class="mt-4 border-t border-[var(--site-border)] pt-3 text-xs text-[var(--site-muted-text)]">@slot('metadata')</div>@endif
+    </article>`,
+    pagination: `<nav aria-label="Pagination" class="mt-4 flex flex-wrap items-center justify-end gap-3 border border-[var(--site-border)] bg-[var(--site-surface)] p-4 text-sm shadow-[var(--site-card-shadow)]">
+      <span class="mr-auto text-[var(--site-muted-text)]">@slot('label')</span>@slot('previous')@slot('next')
+    </nav>`,
+  },
+  slots: {
+    eyebrow: 'optional',
+    title: 'optional',
+    description: 'optional',
+    metadata: 'optional',
+    label: 'optional',
+    previous: 'optional',
+    next: 'optional',
+  },
+});
+
+const Root: SiteThemeDefinition['Root'] = ({ children, surface }) => (
+  <div className="site-theme-twentytwentyfive flex min-h-screen flex-col bg-[var(--site-background)] text-[var(--site-text)]" data-site-surface={surface} data-site-theme={manifest.key}>
+    {children}
+  </div>
+);
+
+const Header: SiteThemeDefinition['Header'] = (props) => {
+  const items = visibleNavigation(props.navigation, props.surface);
+  return (
+    <header className="sticky top-0 z-40 border-b border-[var(--site-border)] bg-[var(--site-surface)]/95 backdrop-blur">
+      <div className={`${frame} flex min-h-[var(--site-header-height)] items-center gap-[var(--site-component-gap)]`}>
+        <Brand site={props.site} Link={props.Link} />
+        <nav aria-label={props.surface === 'member' ? 'Member navigation' : 'Site navigation'} className="ml-auto hidden min-w-0 items-stretch self-stretch md:flex">
+          {items.map((item) => <NavigationLink key={item.key} item={item} activePath={props.activePath} Link={props.Link} />)}
+        </nav>
+        {props.search && <div className="hidden min-w-40 max-w-xs flex-1 lg:block">{props.search}</div>}
+        <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+          {props.notification}
+          {props.surface === 'public' && !props.userDisplayName ? (
+            <props.Link href="/login" className={`${control} inline-flex items-center border border-[var(--site-border)] px-4 text-sm font-semibold hover:bg-[var(--site-background)]`}>Sign in</props.Link>
+          ) : (
+            <details className="relative">
+              <summary className={`${control} flex cursor-pointer list-none items-center gap-2 px-2 text-sm font-semibold hover:bg-[var(--site-background)]`}>
+                <Avatar name={props.userDisplayName ?? props.site.siteName} />
+                <span className="hidden max-w-32 truncate sm:block">{props.userDisplayName ?? 'Account'}</span>
+              </summary>
+              <div className={`absolute right-0 top-[calc(100%+0.5rem)] w-56 p-2 ${card}`}>
+                <strong className="block truncate border-b border-[var(--site-border)] px-3 py-2 text-sm">{props.userDisplayName ?? props.site.siteName}</strong>
+                <button className={`${control} mt-1 w-full px-3 text-left text-sm hover:bg-[var(--site-background)]`} disabled={props.logoutPending} onClick={props.onLogout} type="button">Sign out</button>
+              </div>
+            </details>
+          )}
+          <details className="relative md:hidden">
+            <summary aria-label="Open navigation" className={`${control} grid min-w-[var(--site-control-height)] cursor-pointer list-none place-items-center border border-[var(--site-border)] text-lg`}>☰</summary>
+            <nav aria-label="Mobile navigation" className={`absolute right-0 top-[calc(100%+0.5rem)] w-64 p-2 ${card}`}>
+              {items.map((item) => <MobileNavigationItem key={item.key} item={item} Link={props.Link} />)}
+            </nav>
+          </details>
+        </div>
+      </div>
+      {props.areas?.['header.primary']}
+      {props.areas?.['header.secondary']}
+    </header>
+  );
+};
+
+function Brand({ site, Link }: { site: ThemeSite; Link: ThemeLink }) {
+  return (
+    <Link href="/" className="flex min-w-0 items-center gap-3">
+      {site.iconUrl ? <img alt="" className="size-10 shrink-0 object-cover" src={site.iconUrl} /> : <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center bg-[var(--site-primary)] text-xs font-bold text-[var(--site-on-primary)]">{initials(site.siteName)}</span>}
+      <span className="min-w-0"><strong className="block max-w-52 truncate text-base leading-5">{site.siteName}</strong><span className="block max-w-52 truncate text-xs text-[var(--site-muted-text)]">{site.networkName}</span></span>
+    </Link>
+  );
+}
+
+function NavigationLink({ item, activePath, Link }: { item: ThemeNavigationItem; activePath: string; Link: ThemeLink }) {
+  const active = pathIsActive(activePath, item.href) || item.children?.some((child) => pathIsActive(activePath, child.href));
+  return <Link href={item.href} aria-current={active ? 'page' : undefined} className={`inline-flex min-w-20 items-center justify-center border-b-2 px-3 text-sm font-semibold ${active ? 'border-[var(--site-primary)] text-[var(--site-link)]' : 'border-transparent text-[var(--site-muted-text)] hover:text-[var(--site-text)]'}`}>{item.label}</Link>;
+}
+
+function MobileNavigationItem({ item, Link }: { item: ThemeNavigationItem; Link: ThemeLink }) {
+  if (!item.children?.length) return <Link href={item.href} className={`${control} flex items-center px-3 text-sm font-semibold hover:bg-[var(--site-background)]`}>{item.label}</Link>;
+  return (
+    <details>
+      <summary className={`${control} flex cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold hover:bg-[var(--site-background)]`}>{item.label}<span aria-hidden="true">⌄</span></summary>
+      <div className="ml-3 border-l border-[var(--site-border)] pl-2">{item.children.map((child) => <Link key={child.key} href={child.href} className="block px-3 py-2 text-sm text-[var(--site-muted-text)] hover:text-[var(--site-link)]">{child.label}</Link>)}</div>
+    </details>
+  );
+}
+
+const Footer: SiteThemeDefinition['Footer'] = ({ site, surface, widgets, privacyLink, areas }) => (
+  <footer className="mt-auto border-t border-[var(--site-border)] bg-[var(--site-surface)]">
+    {widgets}
+    <div className={`${frame} grid grid-cols-1 gap-[var(--site-component-gap)] py-7 sm:grid-cols-2 lg:grid-cols-4`}>
+      {['footer.column.1', 'footer.column.2', 'footer.column.3', 'footer.column.4'].map((area) => <div key={area}>{areas?.[area]}</div>)}
+    </div>
+    <div className={`${frame} flex flex-col gap-3 border-t border-[var(--site-border)] py-5 text-sm text-[var(--site-muted-text)] sm:flex-row sm:items-center sm:justify-between`}>
+      <div><strong className="text-[var(--site-text)]">{site.siteName}</strong><span> · {site.networkName}</span></div>
+      <div>{surface === 'member' ? 'Member area' : 'Public Site'}{privacyLink && <> · {privacyLink}</>}</div>
+    </div>
+  </footer>
+);
+
+const Home: SiteThemeDefinition['Home'] = (props) => props.surface === 'member' ? <MemberHome {...props} /> : <PublicHome {...props} />;
+
+function PublicHome({ publicContent, posts, postsState, Link }: ComponentProps<SiteThemeDefinition['Home']>) {
+  return (
+    <main className="flex-1">
+      {publicContent.coverUrl && <img data-site-cover alt="" src={publicContent.coverUrl} className="aspect-[16/5] w-full object-cover" />}
+      <section className={`${frame} grid gap-[var(--site-section-gap)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]`}>
+        <div className="self-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--site-link)]">{publicContent.eyebrow}</p>
+          <h1 className="mt-4 max-w-4xl text-4xl font-semibold leading-tight tracking-[-0.03em] sm:text-6xl">{publicContent.title}</h1>
+          <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--site-muted-text)]">{publicContent.description}</p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href={publicContent.primaryAction.href} className={`${control} inline-flex items-center bg-[var(--site-primary)] px-5 text-sm font-semibold text-[var(--site-on-primary)]`}>{publicContent.primaryAction.label}</Link>
+            <Link href={publicContent.secondaryAction.href} className={`${control} inline-flex items-center border border-[var(--site-border)] bg-[var(--site-surface)] px-5 text-sm font-semibold`}>{publicContent.secondaryAction.label}</Link>
+          </div>
+        </div>
+        <aside className={`${card} self-start p-[var(--site-card-padding)]`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--site-link)]">{publicContent.featureEyebrow}</p><h2 className="mt-3 text-2xl font-semibold">{publicContent.featureTitle}</h2><p className="mt-4 text-sm leading-6 text-[var(--site-muted-text)]">{publicContent.featureDescription}</p></aside>
+      </section>
+      <section className={`${frame} pb-[var(--site-section-gap)]`}>
+        <header className="mb-5 flex items-end justify-between gap-4 border-b border-[var(--site-border)] pb-4"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--site-link)]">{publicContent.updatesEyebrow}</p><h2 className="mt-1 text-2xl font-semibold">{publicContent.updatesTitle}</h2></div><Link href={publicContent.updatesAction.href} className="text-sm font-semibold text-[var(--site-link)] hover:underline">{publicContent.updatesAction.label}</Link></header>
+        {postsState}
+        {posts.length > 0 && <Collection>{posts.map((post) => <PostCard key={post.id} post={post} />)}</Collection>}
+      </section>
+    </main>
+  );
+}
+
+function MemberHome({ site, viewerDisplayName, navigation, posts, postsState, rightRail, Link, areas }: ComponentProps<SiteThemeDefinition['Home']>) {
+  const items = visibleNavigation(navigation, 'member');
+  return (
+    <main className={`${frame} grid flex-1 items-start gap-[var(--site-component-gap)] py-[var(--site-section-gap)] lg:grid-cols-[minmax(12rem,var(--site-navigation-width))_minmax(0,1fr)_minmax(14rem,18rem)]`}>
+      <aside className="hidden lg:sticky lg:top-[calc(var(--site-header-height)+1rem)] lg:block"><div className={`${card} p-4`}><Avatar name={viewerDisplayName ?? site.siteName} large /><strong className="mt-3 block truncate">{viewerDisplayName ?? 'Member'}</strong><span className="text-sm text-[var(--site-muted-text)]">{site.siteName}</span></div><nav aria-label="Member shortcuts" className={`${card} mt-3 p-2`}>{items.map((item) => <MobileNavigationItem key={item.key} item={item} Link={Link} />)}</nav>{areas?.['sidebar.primary']}</aside>
+      <section className="min-w-0" aria-label="Home feed"><header className={`${card} mb-3 p-4`}><h1 className="text-xl font-semibold">Home</h1><p className="mt-1 text-sm text-[var(--site-muted-text)]">Updates from {site.siteName}</p></header>{postsState}<div className="grid gap-3">{posts.map((post) => <PostCard key={post.id} post={post} />)}</div></section>
+      <aside className="hidden lg:sticky lg:top-[calc(var(--site-header-height)+1rem)] lg:block" aria-label="Important information">{rightRail}</aside>
+    </main>
+  );
+}
+
+function PostCard({ post }: { post: ThemePostSummary }) {
+  return <Card eyebrow={post.type} title={post.title} description={post.body} metadata={post.publishedLabel || post.status} />;
+}
+
+const Page: SiteThemeDefinition['Page'] = ({ title, description, action, children }) => <main className={`${frame} flex-1 py-[var(--site-section-gap)]`}><header className="mb-[var(--site-component-gap)] flex flex-wrap items-end justify-between gap-4 border-b border-[var(--site-border)] pb-5"><div><h1 className="text-3xl font-semibold tracking-tight">{title}</h1>{description && <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--site-muted-text)]">{description}</p>}</div>{action}</header>{children}</main>;
+
+const Collection: SiteThemeDefinition['Collection'] = ({ children }) => <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>;
+
+const Card: SiteThemeDefinition['Card'] = ({ eyebrow, title, description, metadata }) => templates.render('card', {
+  data: { hasEyebrow: Boolean(eyebrow), hasDescription: Boolean(description), hasMetadata: Boolean(metadata) },
+  slots: { eyebrow, title, description, metadata },
+});
+
+const Pagination: SiteThemeDefinition['Pagination'] = ({ label, previous, next }) => templates.render('pagination', { slots: { label, previous, next } });
+
+const Auth: SiteThemeDefinition['Auth'] = ({ siteName, siteIconUrl, children }) => (
+  <main className="grid min-h-screen bg-[var(--site-background)] lg:grid-cols-[minmax(20rem,0.8fr)_minmax(28rem,1.2fr)]">
+    <section className="hidden bg-[var(--site-primary)] p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:flex lg:flex-col lg:justify-between"><div className="flex items-center gap-3">{siteIconUrl ? <img alt="" src={siteIconUrl} className="size-12 object-cover" /> : <span className="grid size-12 place-items-center border border-current text-sm font-semibold">{initials(siteName)}</span>}<strong className="text-lg">{siteName}</strong></div><div><p className="text-xs font-semibold uppercase tracking-[0.18em] opacity-75">Member access</p><h1 className="mt-4 max-w-md text-4xl font-semibold leading-tight">Welcome back</h1><p className="mt-4 max-w-md leading-7 opacity-80">Sign in with the account connected to this Site.</p></div><span className="text-sm opacity-70">Secure Site access</span></section>
+    <section className="flex min-h-screen items-start justify-center bg-[var(--site-surface)] px-[var(--site-page-gutter)] py-[var(--site-section-gap)] lg:items-center" aria-label={`Sign in to ${siteName}`}><div className="w-full max-w-[28rem]">{children}</div></section>
+  </main>
+);
+
+function Avatar({ name, large = false }: { name: string; large?: boolean }) {
+  return <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full bg-[var(--site-primary)] font-semibold text-[var(--site-on-primary)] ${large ? 'size-12 text-sm' : 'size-8 text-xs'}`}>{initials(name)}</span>;
+}
+
+function visibleNavigation(items: readonly ThemeNavigationItem[], surface: ThemeSurface) {
+  return items.filter((item) => item.surfaces.includes(surface));
+}
+
+function pathIsActive(activePath: string, href: string) {
+  return href === '/' ? activePath === '/' : activePath === href || activePath.startsWith(`${href}/`);
+}
+
+function initials(value: string) {
+  return value.split(/\s+/u).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') || 'S';
+}
+
+export const defaultSiteTheme: SiteThemeDefinition = Object.freeze({
+  key: manifest.key,
+  slotApiVersion: manifest.slotApiVersion,
+  blockTheme,
+  formAdapter: publicFormAdapter,
+  menuLocations: [{ id: 'primary', label: 'Primary navigation' }, { id: 'network', label: 'Network navigation' }, { id: 'utility', label: 'Utility navigation' }, { id: 'special', label: 'Highlighted member action' }],
+  widgetAreas: [
+    { id: 'header.primary', label: 'Header' },
+    { id: 'header.secondary', label: 'Header second row' },
+    { id: 'sidebar.primary', label: 'Primary sidebar' },
+    { id: 'member.right', label: 'Member right rail' },
+    { id: 'public.footer', label: 'Public footer' },
+    { id: 'footer.column.1', label: 'Footer column 1' },
+    { id: 'footer.column.2', label: 'Footer column 2' },
+    { id: 'footer.column.3', label: 'Footer column 3' },
+    { id: 'footer.column.4', label: 'Footer column 4' },
+  ],
+  Root,
+  Header,
+  Footer,
+  Home,
+  Page,
+  Collection,
+  Card,
+  Pagination,
+  Auth,
+});
+
 export const twentytwentyfiveTheme: RegisteredSiteTheme<typeof manifest> = Object.freeze({ manifest, theme: defaultSiteTheme });
 export default twentytwentyfiveTheme;

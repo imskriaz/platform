@@ -14,7 +14,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-[80] bg-slate-950/45 backdrop-blur-[1px]',
+      'fixed inset-0 z-[80] bg-[color-mix(in_srgb,var(--text-primary,#1d2327)_45%,transparent)] backdrop-blur-[1px]',
       className,
     )}
     {...props}
@@ -48,7 +48,7 @@ export const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'fixed z-[81] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl outline-none',
+          'fixed z-[81] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-2xl outline-none',
           className,
         )}
         style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)', ...style }}
@@ -67,7 +67,7 @@ export const DialogContent = React.forwardRef<
           <button
             type="button"
             aria-label="Close"
-            className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
+            className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-md text-[var(--text-secondary,#646970)] transition-colors hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
             disabled={closeDisabled}
           >
             <X aria-hidden="true" size={18} />
@@ -86,7 +86,7 @@ export function DialogHeader({
   return (
     <div
       className={cn(
-        'shrink-0 border-b border-slate-200 bg-white px-5 py-3.5 pr-14',
+        'shrink-0 border-b border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] px-5 py-3.5 pr-14',
         className,
       )}
       {...props}
@@ -100,7 +100,7 @@ export const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-base font-semibold text-slate-950', className)}
+    className={cn('text-base font-semibold text-[var(--text-primary,#1d2327)]', className)}
     {...props}
   />
 ));
@@ -112,7 +112,7 @@ export const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('mt-1 text-sm leading-5 text-slate-600', className)}
+    className={cn('mt-1 text-sm leading-5 text-[var(--text-secondary,#646970)]', className)}
     {...props}
   />
 ));
@@ -134,7 +134,7 @@ export function DialogFooter({
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50/80 px-5 py-3 sm:flex-row sm:justify-end',
+        'flex shrink-0 flex-col-reverse gap-2 border-t border-[var(--border,#dcdcde)] bg-[var(--surface-2,#f0f0f1)] px-5 py-3 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}

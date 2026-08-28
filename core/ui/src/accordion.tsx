@@ -16,7 +16,7 @@ export const AccordionItem = React.forwardRef<
   HTMLDetailsElement,
   React.DetailsHTMLAttributes<HTMLDetailsElement>
 >(({ className, ...properties }, reference) => (
-  <details ref={reference} className={cn('group bg-white', className)} {...properties} />
+  <details ref={reference} className={cn('group bg-[var(--surface,#fff)]', className)} {...properties} />
 ));
 AccordionItem.displayName = 'AccordionItem';
 
@@ -27,7 +27,7 @@ export const AccordionTrigger = React.forwardRef<
   <summary
     ref={reference}
     className={cn(
-      'flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-semibold text-[var(--text-primary,#1d2327)] hover:bg-[var(--surface-2,#f6f7f7)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600,#0d9488)] [&::-webkit-details-marker]:hidden',
+      'flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-semibold text-[var(--text-primary,#1d2327)] hover:bg-[var(--surface-2,#f6f7f7)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus,#2271b1)] [&::-webkit-details-marker]:hidden',
       className,
     )}
     {...properties}

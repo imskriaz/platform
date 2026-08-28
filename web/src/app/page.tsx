@@ -1,18 +1,13 @@
 "use client";
 
 import { usePosts } from "@platform/api-client";
-import {
-  ErrorState,
-  RemoteDataContainer,
-  ThemeWidgetArea,
-} from "@platform/ui";
+import { ErrorState, RemoteDataContainer } from "@platform/ui";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
-import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
+import { SiteLink as Link } from "@/components/SitePathProvider";
 import { formatMediumDate } from "@/lib/dateFormat";
 
 export default function HomePage() {
-  const siteHref = useSiteHref();
-  const { info, presentation, session, site, surface, navigation, theme, widgetRegistry, locale, __ } =
+  const { info, presentation, session, site, surface, navigation, theme, layoutAreas, locale, __ } =
     useSitePresentation();
   const posts = usePosts({ limit: presentation.data?.posts_per_page ?? 10, offset: 0, locale });
 
@@ -82,22 +77,9 @@ export default function HomePage() {
         }}
         site={site}
         surface={surface}
+        areas={layoutAreas}
         viewerDisplayName={user?.display_name}
-        rightRail={
-          surface === "member" ? (
-            <>
-              {theme.widgetAreas.some(({ id }) => id === "member.right") && (
-                <div data-widget-area="member.right">
-                  <ThemeWidgetArea
-                    context={{ path: "/", siteHref, site, surface }}
-                    registry={widgetRegistry}
-                    sidebarId="member.right"
-                  />
-                </div>
-              )}
-            </>
-          ) : undefined
-        }
+        rightRail={surface === "member" ? layoutAreas['member.right'] : undefined}
         postsState={
           <RemoteDataContainer
             data={posts.data}

@@ -66,6 +66,14 @@ The renderer receives an immutable block, its validated children, and a bounded 
 
 Template files use the `platform:*` block namespace. They are declarative assets and are never evaluated as server code. React Theme components may provide richer UI, but authorization, data fetching, and mutation remain in Core/application code.
 
+### Visual Theme Builder boundary
+
+The planned Elementor-like builder is a visual authoring view over the same Theme and block contracts. It may select rendered elements, rearrange registered template parts or block nodes, set typed responsive presentation values, and preview the resulting draft. Its durable output is a validated, versioned Theme asset or typed Site Design System setting; it does not store an alternative DOM, arbitrary inline CSS, executable markup, or a private block format.
+
+Content and presentation remain separate. Editing a heading, image, post body, or other user-owned value opens the canonical Page/Post/block control and preserves that resource's authorization, revision, localization, tenancy, and publication rules. Editing spacing, color roles, layout, template composition, or a reusable part changes the presentation contract. Preview state stays draft-only until the normal validated publish action succeeds.
+
+Theme layout areas are first-class presentation targets in the same builder surface: header, optional second header row, primary/sidebar rails, member right rail, public footer, and four footer columns. A Theme declares the supported area IDs and responsive composition; Core supplies registered widget/block nodes for those IDs. The builder can rearrange or configure those nodes, but page copy, media, and post fields always open the canonical localized Page/Post/block editor.
+
 ## Theme handbook parity matrix
 
 The reference handbook separates a Theme into a small required foundation, standard block-theme folders, and optional authoring/build files. Platform keeps that mental model while making the executable boundary explicit:

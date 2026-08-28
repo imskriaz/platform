@@ -68,9 +68,9 @@ export function PostTypesWorkspace() {
       <p className="py-6 text-sm text-[var(--text-secondary)]" aria-live="polite">Loading Post Types…</p>
     ) : <div className="grid min-h-[36rem] border border-[var(--border)] bg-[var(--surface)] lg:grid-cols-[15rem_minmax(0,1fr)]">
       <nav className="flex overflow-x-auto border-b border-[var(--border)] lg:block lg:overflow-visible lg:border-b-0 lg:border-r" aria-label="Post Types">
-        {query.data?.items.map((item) => <button key={item.definition.key} type="button" className={`flex min-h-12 min-w-40 items-center justify-between gap-2 border-r border-[var(--border)] px-3 text-left text-[13px] lg:w-full lg:border-b lg:border-r-0 ${selectedKey === item.definition.key && !creating ? 'bg-[var(--surface-2)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)]'}`} onClick={() => select(item)}>
+        {query.data?.items.map((item) => <button key={item.definition.key} type="button" className={`flex min-h-12 min-w-40 flex-col items-start justify-center gap-0.5 border-r border-[var(--border)] px-3 text-left text-[13px] lg:w-full lg:border-b lg:border-r-0 ${selectedKey === item.definition.key && !creating ? 'bg-[var(--surface-2)] font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-2)]'}`} onClick={() => select(item)}>
           <span className="min-w-0 truncate">{item.definition.labels.name}</span>
-          <span className="text-[11px] font-normal">{item.source === 'site' ? 'Site' : item.overridden ? 'Override' : 'Code'}</span>
+          <span className="text-[11px] font-normal text-[var(--text-secondary)]">{item.source === 'site' ? 'Site' : item.overridden ? 'Override' : 'Default'}</span>
         </button>)}
       </nav>
       <section className="min-w-0 p-4">

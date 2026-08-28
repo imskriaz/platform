@@ -21,6 +21,8 @@ Declare `menuLocations` and `widgetAreas` as stable IDs. Core composes navigatio
 
 The shared registry exposes these reusable regions: `platform_body_open`, `platform_footer`, `header.before`, `header.after`, `content.before`, `content.after`, `footer.before`, `footer.after`, `dynamic_sidebar_before`, `dynamic_sidebar_after`, `admin.before`, `admin.navigation.before`, `admin.navigation.after`, `admin.content.before`, `admin.content.after`, and `admin.footer`.
 
+Themes may also declare typed layout areas for the Customiser and live preview. The reference areas are `header.primary`, optional `header.secondary`, `sidebar.primary`, `member.right`, `public.footer`, and four responsive `footer.column.1`–`footer.column.4` slots. Core passes these areas as named React nodes; Themes decide their composition while keeping the area IDs stable. Fluid layout changes use bounded, typed responsive settings from the Site Design System. They never create a second content or markup authority.
+
 Render `ThemeRegion` and `ThemeWidgetArea` through the registry so Plugin contributions receive `ThemeExtensionContext` (`surface`, optional admin `area`, Site identity, path, and safe `siteHref`). Error boundaries isolate a broken contribution. Never call a Plugin's private component or repository directly.
 
 ## Design system and accessibility
@@ -28,6 +30,17 @@ Render `ThemeRegion` and `ThemeWidgetArea` through the registry so Plugin contri
 All appearance comes from the typed Site Design System and semantic CSS variables. Do not introduce raw customer colors, fonts, spacing, radii, or shadows in feature components. Light, dark, and system modes use the same resolver. Reuse Core UI primitives and keep equivalent controls visually and behaviorally identical across routes and breakpoints.
 
 Every interactive element needs an accessible name, keyboard operation, visible focus, correct heading/landmark structure, and a sufficiently large touch target. Preserve readable line length and balanced density at wide desktop, compact tablet, and mobile sizes. Keep customer-facing copy brief and outcome-focused; hide implementation detail behind progressive disclosure.
+
+## Visual Theme Builder
+
+An Elementor-like visual builder may sit above the Customiser, Core template engine, block editor, and typed Theme slots. It is not a separate Theme format or content store. Element selection, drag/resize, responsive editing, template/part composition, and live preview must resolve to one of these canonical outputs:
+
+- typed Site Design System values and named responsive overrides;
+- validated Blade-like layouts, partials, sections, and explicit slots;
+- registered Theme parts, patterns, or block-tree operations; or
+- typed slot/component configuration already published by Core.
+
+The builder must reject arbitrary executable markup, event attributes, scripts, unbounded inline CSS, unknown blocks, unsupported routes, and edits that bypass revisions or capabilities. User content remains owned by its Page/Post/block authority and is edited through that authority's normal localized, revision-safe workflow. Preview changes remain isolated drafts until validation and publication complete, and exported Theme artifacts must be deterministic, portable, reviewable, and usable without the visual editor.
 
 ## Localization and content
 

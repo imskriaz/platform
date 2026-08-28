@@ -61,6 +61,9 @@ export type ThemeLocationDefinition = Readonly<{
   label: string;
 }>;
 
+/** Rendered Theme-owned widget/layout areas supplied by Core. */
+export type ThemeAreaNodes = Readonly<Record<string, ReactNode>>;
+
 export type ThemePostSummary = {
   id: string;
   title: string;
@@ -106,12 +109,14 @@ export type SiteThemeDefinition = Readonly<{
     logoutPending: boolean;
     onLogout: () => void;
     Link: ThemeLink;
+    areas?: ThemeAreaNodes;
   }>;
   Footer: ComponentType<{
     site: ThemeSite;
     surface: ThemeSurface;
     widgets?: ReactNode;
     privacyLink?: ReactNode;
+    areas?: ThemeAreaNodes;
   }>;
   Home: ComponentType<{
     site: ThemeSite;
@@ -123,6 +128,7 @@ export type SiteThemeDefinition = Readonly<{
     publicContent: ThemePublicHomeContent;
     Link: ThemeLink;
     rightRail?: ReactNode;
+    areas?: ThemeAreaNodes;
   }>;
   Page: ComponentType<{
     title: string;

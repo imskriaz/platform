@@ -5,16 +5,16 @@ import { cn } from './utils';
 
 // --- Button Primitive & Wrapper ---
 const buttonVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-teal-600 text-white hover:bg-teal-700 shadow',
-        destructive: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
-        outline: 'border border-slate-300 bg-white hover:bg-slate-100 hover:text-slate-900',
-        secondary: 'bg-slate-200 text-slate-900 hover:bg-slate-300',
-        ghost: 'hover:bg-slate-100 hover:text-slate-900',
-        link: 'text-teal-600 underline-offset-4 hover:underline',
+        default: 'bg-[var(--accent,#2271b1)] text-[var(--on-accent,#fff)] hover:bg-[var(--accent-hover,#135e96)] shadow',
+        destructive: 'bg-[var(--danger,#b32d2e)] text-[var(--on-danger,#fff)] hover:bg-[var(--danger-hover,#8a2424)] shadow-sm',
+        outline: 'border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)]',
+        secondary: 'bg-[var(--surface-2,#f0f0f1)] text-[var(--text-primary,#1d2327)] hover:bg-[var(--border,#dcdcde)]',
+        ghost: 'hover:bg-[var(--surface-2,#f0f0f1)] hover:text-[var(--text-primary,#1d2327)]',
+        link: 'text-[var(--accent,#2271b1)] underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-11 px-4 py-2 sm:h-10',
@@ -58,7 +58,7 @@ export const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      'rounded-xl border border-slate-200 bg-white text-slate-950 shadow-sm transition-shadow hover:shadow-md',
+      'rounded-xl border border-[var(--border,#dcdcde)] bg-[var(--surface,#fff)] text-[var(--text-primary,#1d2327)] shadow-sm transition-shadow hover:shadow-md',
       className
     )}
     {...props}
@@ -80,7 +80,7 @@ export const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={cn('text-lg font-semibold leading-none tracking-tight text-slate-900', className)}
+    className={cn('text-lg font-semibold leading-none tracking-tight text-[var(--text-primary,#1d2327)]', className)}
     {...props}
   />
 ));
@@ -90,7 +90,7 @@ export const CardDescription = React.forwardRef<
   HTMLParagraphElement,
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, ...props }, ref) => (
-  <p ref={ref} className={cn('text-sm text-slate-500', className)} {...props} />
+  <p ref={ref} className={cn('text-sm text-[var(--text-secondary,#646970)]', className)} {...props} />
 ));
 CardDescription.displayName = 'CardDescription';
 
@@ -111,7 +111,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          'flex h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10',
+          'flex h-11 w-full rounded-md border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] px-3 py-2 text-sm text-[var(--text-primary,#1d2327)] ring-offset-[var(--surface,#fff)] file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--text-muted,#8c8f94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus,#2271b1)] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10',
           className
         )}
         ref={ref}
@@ -124,14 +124,14 @@ Input.displayName = 'Input';
 
 // --- Badge Component ---
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2',
+  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--focus,#2271b1)] focus:ring-offset-2',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-teal-600 text-white hover:bg-teal-700',
-        secondary: 'border-transparent bg-slate-100 text-slate-900 hover:bg-slate-200',
-        destructive: 'border-transparent bg-red-600 text-white hover:bg-red-700',
-        outline: 'text-slate-950 border-slate-300',
+        default: 'border-transparent bg-[var(--accent,#2271b1)] text-[var(--on-accent,#fff)] hover:bg-[var(--accent-hover,#135e96)]',
+        secondary: 'border-transparent bg-[var(--surface-2,#f0f0f1)] text-[var(--text-primary,#1d2327)] hover:bg-[var(--border,#dcdcde)]',
+        destructive: 'border-transparent bg-[var(--danger,#b32d2e)] text-[var(--on-danger,#fff)] hover:bg-[var(--danger-hover,#8a2424)]',
+        outline: 'border-[var(--border-strong,#c3c4c7)] text-[var(--text-primary,#1d2327)]',
       },
     },
     defaultVariants: {

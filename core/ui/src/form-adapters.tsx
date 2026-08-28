@@ -186,24 +186,24 @@ export const publicFormAdapter = createFormAdapter({
   actions: `${sharedClasses.actions} border-t border-[var(--form-border,#e2e8f0)] pt-4`,
 }, false);
 
-// Administration does not participate in Site theme switching. Admin entry points
-// use this immutable adapter directly; SiteFormThemeProvider does not affect it.
+// Administration uses its compact composition while resolving appearance from
+// the same semantic Site Design System variables as every other surface.
 export const adminFormAdapter = createFormAdapter({
   ...sharedClasses,
   root: 'grid gap-4 text-[13px]',
-  step: 'grid gap-3 border border-[var(--border-strong,#c3c4c7)] bg-white p-4',
+  step: 'grid gap-3 border border-[var(--border-strong,#c3c4c7)] bg-[var(--surface,#fff)] p-4',
   stepHeading: 'text-lg font-semibold text-[var(--text-primary,#1d2327)]',
   groupHeading: 'mb-1 text-sm font-semibold text-[var(--text-primary,#1d2327)]',
   groupDescription: 'mb-3 text-[13px] text-[var(--text-secondary,#646970)]',
   fields: 'grid grid-cols-12 gap-x-3 gap-y-3',
   label: 'mb-1 block text-[13px] font-medium text-[var(--text-primary,#1d2327)]',
   description: 'mt-1 text-xs leading-5 text-[var(--text-secondary,#646970)]',
-  error: 'mt-1 text-[13px] text-red-700',
+  error: 'mt-1 text-[13px] text-[var(--danger,#b32d2e)]',
   readValue: 'min-h-9 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)]',
   redacted: 'min-h-9 py-1.5 text-[13px] italic text-[var(--text-secondary,#646970)]',
-  unsupported: 'border-l-4 border-red-600 bg-red-50 px-3 py-2 text-[13px] text-red-900',
+  unsupported: 'border-l-4 border-[var(--danger,#b32d2e)] bg-[var(--danger-surface,#fcf0f1)] px-3 py-2 text-[13px] text-[var(--danger,#b32d2e)]',
   actions: 'flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border,#dcdcde)] pt-3',
-  control: 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong,#8c8f94)] bg-white px-2 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)] outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1] disabled:bg-[#f0f0f1] disabled:text-[#646970]',
+  control: 'min-h-10 w-full rounded-[2px] border border-[var(--border-strong,#8c8f94)] bg-[var(--surface,#fff)] px-2 py-1.5 text-[13px] text-[var(--text-primary,#1d2327)] outline-none focus:border-[var(--focus,#2271b1)] focus:ring-1 focus:ring-[var(--focus,#2271b1)] disabled:bg-[var(--surface-2,#f0f0f1)] disabled:text-[var(--text-secondary,#646970)]',
   choiceGroup: 'grid gap-1.5',
   choice: 'flex min-h-9 items-center gap-2 text-[13px] text-[var(--text-primary,#1d2327)]',
 }, true);

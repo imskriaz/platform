@@ -21,6 +21,43 @@
   --site-link: var(--appearance-resolved-link, var(--appearance-link));
   --site-focus: var(--appearance-resolved-focus, var(--appearance-focus));
   --site-on-primary: var(--appearance-resolved-on-primary, var(--appearance-surface));
+  --site-success: #16803c;
+  --site-warning: #996800;
+  --site-danger: #b32d2e;
+  --background: var(--site-background);
+  --surface: var(--site-surface);
+  --surface-2: color-mix(in srgb, var(--site-background) 72%, var(--site-surface) 28%);
+  --text-primary: var(--site-text);
+  --text-secondary: var(--site-muted-text);
+  --text-muted: color-mix(in srgb, var(--site-muted-text) 72%, var(--site-surface) 28%);
+  --border: var(--site-border);
+  --border-strong: color-mix(in srgb, var(--site-border) 72%, var(--site-text) 28%);
+  --accent: var(--appearance-resolved-accent, var(--site-primary));
+  --accent-hover: var(--site-link);
+  --accent-subtle: color-mix(in srgb, var(--site-background) 82%, var(--site-primary) 18%);
+  --focus: var(--site-focus);
+  --on-accent: var(--site-on-primary);
+  --success: var(--appearance-resolved-success, var(--site-success));
+  --success-surface: color-mix(in srgb, var(--success) 12%, var(--site-surface) 88%);
+  --success-border: color-mix(in srgb, var(--success) 42%, var(--site-border) 58%);
+  --warning: var(--appearance-resolved-warning, var(--site-warning));
+  --warning-surface: color-mix(in srgb, var(--warning) 12%, var(--site-surface) 88%);
+  --warning-border: color-mix(in srgb, var(--warning) 42%, var(--site-border) 58%);
+  --danger: var(--appearance-resolved-danger, var(--site-danger));
+  --danger-hover: color-mix(in srgb, var(--danger) 82%, var(--site-text) 18%);
+  --danger-surface: color-mix(in srgb, var(--danger) 10%, var(--site-surface) 90%);
+  --danger-border: color-mix(in srgb, var(--danger) 42%, var(--site-border) 58%);
+  --on-danger: var(--site-on-primary);
+  --destructive: var(--danger);
+  --link: var(--accent-hover);
+  --platform-blue: var(--accent);
+  --teal-50: var(--accent-subtle);
+  --teal-100: color-mix(in srgb, var(--accent) 18%, var(--surface) 82%);
+  --teal-200: color-mix(in srgb, var(--accent) 32%, var(--surface) 68%);
+  --teal-500: var(--focus);
+  --teal-600: var(--site-focus);
+  --teal-700: var(--site-link);
+  --teal-800: color-mix(in srgb, var(--site-link) 82%, var(--text-primary) 18%);
 }
 
 html[data-appearance-mode='dark'] {
@@ -34,19 +71,9 @@ html[data-appearance-mode='dark'] {
   --appearance-resolved-focus: color-mix(in srgb, var(--appearance-surface) 52%, var(--appearance-focus) 48%);
   --appearance-resolved-on-primary: color-mix(in srgb, var(--appearance-surface) 96%, var(--appearance-text) 4%);
   --appearance-resolved-accent: var(--appearance-resolved-link);
-  --background: var(--site-background);
-  --surface: var(--site-surface);
-  --surface-2: color-mix(in srgb, var(--site-background) 72%, var(--site-surface) 28%);
-  --text-primary: var(--site-text);
-  --text-secondary: var(--site-muted-text);
-  --text-muted: color-mix(in srgb, var(--site-muted-text) 72%, var(--site-surface) 28%);
-  --border: var(--site-border);
-  --border-strong: color-mix(in srgb, var(--site-border) 72%, var(--site-text) 28%);
-  --accent: var(--site-link);
-  --accent-hover: color-mix(in srgb, var(--site-link) 76%, var(--site-text) 24%);
-  --accent-subtle: color-mix(in srgb, var(--site-background) 70%, var(--site-primary) 30%);
-  --teal-600: var(--site-link);
-  --teal-700: var(--site-link);
+  --appearance-resolved-success: color-mix(in srgb, var(--appearance-surface) 48%, var(--site-success) 52%);
+  --appearance-resolved-warning: color-mix(in srgb, var(--appearance-surface) 52%, var(--site-warning) 48%);
+  --appearance-resolved-danger: color-mix(in srgb, var(--appearance-surface) 48%, var(--site-danger) 52%);
 }
 
 html[data-appearance-mode='dark'] .admin-shell {
@@ -59,32 +86,32 @@ html[data-appearance-mode='dark'] .admin-shell {
   --accent-subtle: color-mix(in srgb, var(--site-background) 70%, var(--site-primary) 30%);
 }
 
-html[data-appearance-mode='dark'] .admin-shell .bg-white,
-html[data-appearance-mode='dark'] .admin-shell .bg-white\/95 {
+.admin-shell .bg-white,
+.admin-shell .bg-white\/95 {
   background-color: var(--surface);
 }
 
-html[data-appearance-mode='dark'] .admin-shell .bg-slate-50,
-html[data-appearance-mode='dark'] .admin-shell .bg-slate-100 {
+.admin-shell .bg-slate-50,
+.admin-shell .bg-slate-100 {
   background-color: var(--surface-2);
 }
 
-html[data-appearance-mode='dark'] .admin-shell .text-slate-950,
-html[data-appearance-mode='dark'] .admin-shell .text-slate-900,
-html[data-appearance-mode='dark'] .admin-shell .text-slate-800,
-html[data-appearance-mode='dark'] .admin-shell .text-slate-700 {
+.admin-shell .text-slate-950,
+.admin-shell .text-slate-900,
+.admin-shell .text-slate-800,
+.admin-shell .text-slate-700 {
   color: var(--text-primary);
 }
 
-html[data-appearance-mode='dark'] .admin-shell .text-slate-600,
-html[data-appearance-mode='dark'] .admin-shell .text-slate-500,
-html[data-appearance-mode='dark'] .admin-shell .text-slate-400 {
+.admin-shell .text-slate-600,
+.admin-shell .text-slate-500,
+.admin-shell .text-slate-400 {
   color: var(--text-secondary);
 }
 
-html[data-appearance-mode='dark'] .admin-shell .border-slate-100,
-html[data-appearance-mode='dark'] .admin-shell .border-slate-200,
-html[data-appearance-mode='dark'] .admin-shell .border-slate-300 {
+.admin-shell .border-slate-100,
+.admin-shell .border-slate-200,
+.admin-shell .border-slate-300 {
   border-color: var(--border);
 }
 

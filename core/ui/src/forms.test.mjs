@@ -119,5 +119,6 @@ test('schema renderer exposes fixed admin entry points and safe unsupported stat
   assert.match(source, /requestAnimationFrame/);
   assert.match(adapters, /role="alert"/);
   assert.match(adapters, /tabIndex=\{-1\}/);
-  assert.match(adapters, /Administration does not participate in Site theme switching/);
+  assert.match(adapters, /same semantic Site Design System variables/);
+  assert.doesNotMatch(adapters, /\b(?:bg|text|border)-(?:white|red|slate|teal)-/u);
 });

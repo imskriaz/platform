@@ -15,7 +15,7 @@ export type BlockInspectorProps = Readonly<{
 
 export function BlockInspector({ definition, block, disabled = false, onChange }: BlockInspectorProps) {
   const schema = blockEditorFieldSchema(definition);
-  if (!schema) return <p className="text-sm text-slate-600">This block has no editable settings.</p>;
+  if (!schema) return <p className="text-sm text-[var(--text-secondary,#646970)]">This block has no editable settings.</p>;
   return (
     <SchemaForm
       disabled={disabled}

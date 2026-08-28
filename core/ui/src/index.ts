@@ -16,3 +16,4 @@ export * from './block-editor';
 export * from './block-editor-model';
 export * from './block-inspector';
 export * from './site-extension-renderer';
+export * from './theme-template';

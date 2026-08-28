@@ -514,7 +514,7 @@ export function AdminShell({
         >
           <Menu size={20} />
         </button>
-        <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('networks')}>
+        <div className="relative hidden h-11 sm:block sm:h-8" {...toolbarMenuEvents('networks')}>
           <button
             type="button"
             aria-label={__('My Networks')}
@@ -680,7 +680,7 @@ export function AdminShell({
             </div>
           )}
         </div>
-        <div className="relative h-11 sm:h-8" {...toolbarMenuEvents('search')}>
+        <div className="relative hidden h-11 sm:block sm:h-8" {...toolbarMenuEvents('search')}>
           <button
             type="button"
             aria-label={__('Search administration')}
@@ -732,7 +732,7 @@ export function AdminShell({
             aria-label={pendingCommentCount > 0
               ? `${__('Comments')} (${pendingCommentCount})`
               : __('Comments')}
-            className="relative grid h-11 min-w-11 place-items-center px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:min-w-8"
+            className="relative hidden h-11 min-w-11 place-items-center px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:grid sm:h-8 sm:min-w-8"
           >
             <MessageSquareText size={16} aria-hidden="true" />
             {pendingCommentCount > 0 && (

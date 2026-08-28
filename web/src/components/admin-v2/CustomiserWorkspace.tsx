@@ -122,15 +122,18 @@ export function CustomiserWorkspace() {
     const document_ = previewFrameRef.current?.contentDocument;
     if (!document_) return;
     let selected: HTMLElement | null = null;
+    const selectionStyle = document_.createElement('style');
+    selectionStyle.dataset.customiserSelection = 'true';
+    selectionStyle.textContent = '[data-customiser-selected="true"]{outline:var(--site-focus-width) solid var(--site-focus);outline-offset:-2px;}';
+    document_.head?.append(selectionStyle);
     const selectElement = (event: MouseEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (!target) return;
       event.preventDefault();
       event.stopPropagation();
-      if (selected) selected.style.outline = '';
+      if (selected) delete selected.dataset.customiserSelected;
       selected = target;
-      selected.style.outline = 'var(--site-focus-width) solid var(--site-focus)';
-      selected.style.outlineOffset = '-2px';
+      selected.dataset.customiserSelected = 'true';
       if (target.closest('[data-site-brand]')) setLocation({ section: 'identity', subsection: 'logo' });
       else if (target.closest('[data-widget-area]')) setLocation({ section: 'widgets', subsection: target.closest<HTMLElement>('[data-widget-area]')?.dataset.widgetArea ?? activeTheme.widgetAreas[0]?.id ?? null });
       else if (target.closest('nav')) setLocation({ section: 'navigation', subsection: activeTheme.menuLocations[0]?.id ?? null });
@@ -143,7 +146,8 @@ export function CustomiserWorkspace() {
     document_.addEventListener('click', selectElement, true);
     return () => {
       document_.removeEventListener('click', selectElement, true);
-      if (selected) selected.style.outline = '';
+      if (selected) delete selected.dataset.customiserSelected;
+      selectionStyle.remove();
     };
   }, [activeTheme.menuLocations, activeTheme.widgetAreas, previewEditing, previewLoaded]);
 
@@ -196,7 +200,7 @@ export function CustomiserWorkspace() {
     <main
       id="admin-main"
       tabIndex={-1}
-      className={cn('grid min-h-screen bg-[var(--surface)]', controlsHidden ? 'lg:grid-cols-[0_minmax(0,1fr)]' : 'lg:grid-cols-[300px_minmax(0,1fr)]')}
+      className={cn('grid h-[100dvh] min-h-0 overflow-hidden bg-[var(--surface)]', controlsHidden ? 'lg:grid-cols-[0_minmax(0,1fr)]' : 'lg:grid-cols-[300px_minmax(0,1fr)]')}
     >
       <form
         className={cn('flex min-h-0 flex-col overflow-hidden border-r border-[var(--border-strong)] bg-[var(--surface-2)]', controlsHidden && 'lg:hidden')}
@@ -216,7 +220,7 @@ export function CustomiserWorkspace() {
         <header className="flex h-[46px] items-center border-b border-[var(--border-strong)] bg-[var(--surface)]">
           <Link
             href="/admin"
-            className="grid h-[45px] w-12 shrink-0 place-items-center border-r border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]"
+            className="grid h-[45px] w-12 shrink-0 place-items-center border-r border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus)]"
             aria-label={__('Close Customiser')}
           >
             <X size={18} aria-hidden="true" />
@@ -273,7 +277,7 @@ export function CustomiserWorkspace() {
                     <h2 id="customiser-site-icon" className="text-sm font-medium text-[var(--text-primary)]">{__('Site icon')}</h2>
                     <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
                       {draftIconURL ? <Image className="size-12 object-cover" src={draftIconURL} alt="" width={48} height={48} unoptimized /> : <span className="grid size-12 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
-                      <button ref={iconButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => setAssetPickerTarget('icon')}>{__(draft.icon_asset_id ? 'Change Site icon' : 'Choose Site icon')}</button>
+                      <button ref={iconButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => setAssetPickerTarget('icon')}>{__(draft.icon_asset_id ? 'Change Site icon' : 'Choose Site icon')}</button>
                     </div>
                   </section>
                 )}
@@ -282,7 +286,7 @@ export function CustomiserWorkspace() {
                     <h2 id="customiser-site-logo" className="text-sm font-medium text-[var(--text-primary)]">{__('Site logo')}</h2>
                     <div className="mt-1.5 flex items-center gap-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
                       {logoURL ? <Image className="size-14 object-contain" src={logoURL} alt="" width={56} height={56} unoptimized /> : <span className="grid size-14 place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={20} aria-hidden="true" /></span>}
-                      <div><button ref={logoButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => setAssetPickerTarget('logo')}>{logoURL ? __('Change Site logo') : __('Choose Site logo')}</button>{!settings.data.design_system_is_network_default && draft.design_system.logo_asset_id !== null && <button type="button" className="block min-h-8 text-xs text-[var(--teal-700)] hover:underline" onClick={() => setDraft({ ...draft, design_system: { ...draft.design_system, logo_asset_id: null } })}>{__('Use default')}</button>}</div>
+                      <div><button ref={logoButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => setAssetPickerTarget('logo')}>{logoURL ? __('Change Site logo') : __('Choose Site logo')}</button>{!settings.data.design_system_is_network_default && draft.design_system.logo_asset_id !== null && <button type="button" className="block min-h-8 text-xs text-[var(--accent-hover)] hover:underline" onClick={() => setDraft({ ...draft, design_system: { ...draft.design_system, logo_asset_id: null } })}>{__('Use default')}</button>}</div>
                     </div>
                   </section>
                 )}
@@ -291,7 +295,7 @@ export function CustomiserWorkspace() {
                     <h2 id="customiser-site-cover" className="text-sm font-medium text-[var(--text-primary)]">{__('Cover image')}</h2>
                     <div className="mt-1.5 space-y-3 border border-[var(--border)] bg-[var(--surface-2)] p-3">
                       {coverURL ? <Image className="aspect-[16/7] w-full object-cover" src={coverURL} alt="" width={640} height={280} unoptimized /> : <span className="grid aspect-[16/7] w-full place-items-center border border-dashed border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-secondary)]"><ImageIcon size={24} aria-hidden="true" /></span>}
-                      <div className="flex flex-wrap gap-3"><button ref={coverButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => setAssetPickerTarget('cover')}>{__(coverURL ? 'Change cover image' : 'Choose cover image')}</button>{coverURL && <button type="button" className="min-h-10 text-xs text-red-700 hover:underline" onClick={() => { setDraft({ ...draft, presentation: { ...draft.presentation, cover_asset_id: null } }); updateSettings.reset(); }}>{__('Remove cover image')}</button>}</div>
+                      <div className="flex flex-wrap gap-3"><button ref={coverButtonRef} type="button" className="min-h-10 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => setAssetPickerTarget('cover')}>{__(coverURL ? 'Change cover image' : 'Choose cover image')}</button>{coverURL && <button type="button" className="min-h-10 text-xs text-[var(--danger)] hover:underline" onClick={() => { setDraft({ ...draft, presentation: { ...draft.presentation, cover_asset_id: null } }); updateSettings.reset(); }}>{__('Remove cover image')}</button>}</div>
                     </div>
                   </section>
                 )}
@@ -354,9 +358,9 @@ export function CustomiserWorkspace() {
                     onChange={(change) => { setDraft({ ...draft, presentation: { ...draft.presentation, ...change } }); updateSettings.reset(); }}
                   />
                 )}
-                {updateTheme.error && <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">{__('The Theme could not be activated. Try again.')}</p>}
-                {updateSettings.error && <p className="border-l-4 border-red-600 bg-red-50 p-3 text-sm text-red-800" role="alert">{__(permissionDenied ? 'Your access changed before these settings could be saved.' : 'Changes could not be saved. Check the values and try again.')}</p>}
-                {dirty && <button type="button" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--teal-700)] hover:underline" onClick={() => { setDraft(savedInput); setDraftIconURL(settings.data.icon_url); updateSettings.reset(); }}><RotateCcw size={15} aria-hidden="true" />{__('Discard changes')}</button>}
+                {updateTheme.error && <p className="border-l-4 border-[var(--danger)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]" role="alert">{__('The Theme could not be activated. Try again.')}</p>}
+                {updateSettings.error && <p className="border-l-4 border-[var(--danger)] bg-[var(--danger-surface)] p-3 text-sm text-[var(--danger)]" role="alert">{__(permissionDenied ? 'Your access changed before these settings could be saved.' : 'Changes could not be saved. Check the values and try again.')}</p>}
+                {dirty && <button type="button" className="inline-flex min-h-10 items-center gap-1.5 text-sm text-[var(--accent-hover)] hover:underline" onClick={() => { setDraft(savedInput); setDraftIconURL(settings.data.icon_url); updateSettings.reset(); }}><RotateCcw size={15} aria-hidden="true" />{__('Discard changes')}</button>}
               </div>
             </div>
           )}
@@ -366,7 +370,7 @@ export function CustomiserWorkspace() {
           className="flex h-[45px] items-center gap-1 border-t border-[var(--border-strong)] bg-[var(--surface)] px-2"
           aria-label={__('Preview size')}
         >
-          <button type="button" className="mr-auto hidden min-h-9 items-center gap-1.5 px-2 text-xs text-[var(--teal-700)] hover:bg-[var(--surface-2)] lg:inline-flex" onClick={() => setControlsHidden(true)}><PanelLeftClose size={16} aria-hidden="true" />{__('Hide controls')}</button>
+          <button type="button" className="mr-auto hidden min-h-9 items-center gap-1.5 px-2 text-xs text-[var(--accent-hover)] hover:bg-[var(--surface-2)] lg:inline-flex" onClick={() => setControlsHidden(true)}><PanelLeftClose size={16} aria-hidden="true" />{__('Hide controls')}</button>
           <PreviewModeButton
             active={previewMode === 'desktop'}
             label={__('Desktop preview')}
@@ -410,10 +414,10 @@ export function CustomiserWorkspace() {
       />
 
       <section
-        className="relative hidden min-h-screen justify-center overflow-hidden bg-[var(--surface-2)] lg:flex"
+        className="relative hidden h-full min-h-0 justify-center overflow-hidden bg-[var(--surface-2)] lg:flex"
         aria-label={__('Site preview')}
       >
-        {controlsHidden && <button type="button" className="absolute bottom-3 left-3 z-20 inline-flex min-h-9 items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--teal-700)] shadow-sm" onClick={() => setControlsHidden(false)}><PanelLeftOpen size={16} aria-hidden="true" />{__('Show controls')}</button>}
+        {controlsHidden && <button type="button" className="absolute bottom-3 left-3 z-20 inline-flex min-h-9 items-center gap-1.5 border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--accent-hover)] shadow-sm" onClick={() => setControlsHidden(false)}><PanelLeftOpen size={16} aria-hidden="true" />{__('Show controls')}</button>}
         <form
           className="absolute left-3 right-3 top-3 z-10 flex h-10 items-center gap-1 border border-[var(--border-strong)] bg-[var(--surface)] px-1 shadow-sm"
           onSubmit={(event) => {
@@ -439,23 +443,23 @@ export function CustomiserWorkspace() {
             <input value={previewInput} onChange={(event) => setPreviewInput(event.target.value)} className="min-w-0 flex-1 border-0 bg-transparent outline-none" aria-label={__('Preview URL')} />
           </label>
           <Button type="submit" size="sm" variant="outline" className="h-8 min-h-8">{__('Open')}</Button>
-          <a href={previewURL || environment.data.site_url} target="_blank" rel="noreferrer" className="grid size-8 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--teal-700)]" aria-label={__('Open Site in a new tab')}><ExternalLink size={14} aria-hidden="true" /></a>
+          <a href={previewURL || environment.data.site_url} target="_blank" rel="noreferrer" className="grid size-8 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--accent-hover)]" aria-label={__('Open Site in a new tab')}><ExternalLink size={14} aria-hidden="true" /></a>
         </form>
-        {previewError && <p className="absolute left-5 right-5 top-20 z-10 border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">{previewError}</p>}
+        {previewError && <p className="absolute left-5 right-5 top-20 z-10 border border-[var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-xs text-[var(--danger)]" role="alert">{previewError}</p>}
         <div
           className={cn(
-            'h-screen w-full bg-[var(--surface)] shadow-sm transition-[width] duration-200 motion-reduce:transition-none',
+            'h-[calc(100dvh-45px)] w-full bg-[var(--surface)] shadow-sm transition-[width] duration-200 motion-reduce:transition-none',
             previewMode === 'tablet' && 'max-w-[768px]',
             previewMode === 'mobile' && 'max-w-[390px]',
           )}
         >
-          <button type="button" aria-pressed={previewEditing} className={cn('absolute right-3 top-16 z-10 flex min-h-9 items-center gap-2 border bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)] shadow-sm', previewEditing ? 'border-[var(--teal-600)]' : 'border-[var(--border-strong)]')} onClick={() => setPreviewEditing((current) => !current)}><span className={cn('size-2 rounded-full', previewEditing ? 'bg-[var(--teal-600)]' : 'bg-[var(--border-strong)]')} aria-hidden="true" />{__(previewEditing ? 'Select an element' : 'Edit preview')}</button>
+          <button type="button" aria-pressed={previewEditing} className={cn('absolute right-3 top-16 z-10 flex min-h-9 items-center gap-2 border bg-[var(--surface)] px-2 text-xs text-[var(--text-primary)] shadow-sm', previewEditing ? 'border-[var(--focus)]' : 'border-[var(--border-strong)]')} onClick={() => setPreviewEditing((current) => !current)}><span className={cn('size-2 rounded-full', previewEditing ? 'bg-[var(--focus)]' : 'bg-[var(--border-strong)]')} aria-hidden="true" />{__(previewEditing ? 'Select an element' : 'Edit preview')}</button>
           <iframe
             ref={previewFrameRef}
             key={savedPreviewKey}
             title={__('{site} preview', { site: settings.data.site_title })}
             src={previewURL || environment.data.site_url}
-            className="size-full border-0 bg-[var(--surface)] ring-2 ring-inset ring-[var(--teal-600)]"
+            className="size-full border-0 bg-[var(--surface)] ring-2 ring-inset ring-[var(--focus)]"
             onLoad={() => {
               setPreviewLoaded((current) => current + 1);
               try {
@@ -493,8 +497,8 @@ function PreviewModeButton({
       aria-label={label}
       aria-pressed={active}
       className={cn(
-        'grid size-9 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--teal-600)]',
-        active && 'bg-[var(--surface-2)] text-[var(--teal-700)]',
+        'grid size-9 place-items-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--focus)]',
+        active && 'bg-[var(--surface-2)] text-[var(--accent-hover)]',
       )}
       onClick={onClick}
     >
@@ -533,7 +537,7 @@ function toUpdateInput(settings: SiteSettings): CustomiserDraft {
 function CustomiserState({ children }: { children: React.ReactNode }) {
   return (
     <main id="admin-main" tabIndex={-1} className="p-4 sm:p-5">
-      <div className="max-w-2xl">{children}</div>
+      <div className="w-full">{children}</div>
     </main>
   );
 }
@@ -650,7 +654,7 @@ function DesignSystemControls({ group, value, overrides, networkDefault, onChang
             {field.kind === 'color' ? <input id={`design-${field.key}`} type="color" value={String(current)} onChange={(event) => change(event.target.value)} className="h-10 w-full cursor-pointer border border-[var(--border-strong)] bg-[var(--surface)] p-1" />
               : field.kind === 'select' ? <select id={`design-${field.key}`} value={String(current)} onChange={(event) => change(event.target.value)} className="h-10 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs">{field.options?.map((option) => <option key={option} value={option}>{__(designOptionLabel(option))}</option>)}</select>
                 : <input id={`design-${field.key}`} type="number" min={field.min} max={field.max} step={field.step ?? 1} value={String(current)} onChange={(event) => change(event.target.value)} className="h-10 w-full border border-[var(--border-strong)] bg-[var(--surface)] px-2 text-xs" />}
-            {!networkDefault && custom && <button type="button" className="mt-1 min-h-8 text-xs font-medium text-[var(--teal-700)] hover:underline" onClick={() => onChange(field.key, null)}>{__('Use default')}</button>}
+            {!networkDefault && custom && <button type="button" className="mt-1 min-h-8 text-xs font-medium text-[var(--accent-hover)] hover:underline" onClick={() => onChange(field.key, null)}>{__('Use default')}</button>}
           </div>
         );
       })}
