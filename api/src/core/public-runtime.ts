@@ -44,6 +44,7 @@ import { createLanguageMarketplaceClientService, createPluginMarketplaceClientSe
 import { CommentsService, PostgreSQLCommentRepository } from './comments/index.ts';
 import { DefaultFeaturedMediaService, PostgresFeaturedMediaRepository } from './featured-media/index.ts';
 import { PostFieldValuesService, SitePostTypeService } from './post-type/index.ts';
+import { TranslationService } from './languages/translation-service.ts';
 
 export type PublicRuntime = Awaited<ReturnType<typeof createPublicRuntime>>;
 
@@ -100,6 +101,7 @@ async function createPublicRuntime() {
     profileFields: profile.profileFields,
     profileActivation: profile.activation,
     languages,
+    translations: new TranslationService(),
     languageCatalogs: new LanguageCatalogService(languages, languageRegistry),
     posts: new PublicPostService(new PublishedPostRepository(), plugins, languages, hooks, sitePostTypes),
     comments: new CommentsService(
