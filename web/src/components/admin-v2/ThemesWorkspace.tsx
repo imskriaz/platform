@@ -1,8 +1,8 @@
 'use client';
 
-import { type AdminTheme, useAdminEnvironment, useAdminThemes, useInstallThemeMarketplaceRelease, useThemeMarketplace, useUpdateAdminThemeState, useUpdateThemeUpdatePolicy } from '@platform/api-client';
+import { type AdminTheme, useAdminEnvironment, useAdminTheme, useAdminThemes, useInstallThemeMarketplaceRelease, useThemeMarketplace, useUpdateAdminThemeState, useUpdateThemeUpdatePolicy } from '@platform/api-client';
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@platform/ui';
-import { Download, Palette } from 'lucide-react';
+import { Download, Palette, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { SiteLink } from '@/components/SitePathProvider';
 import { AdminListEmpty, AdminListFilters, AdminListSearch } from './AdminList';
@@ -11,6 +11,7 @@ import { lifecycleRequiresConfirmation, LifecycleActions, LifecycleConfirmation,
 import { ExtensionReleaseChannelSelect, ExtensionUpdateControls } from './ExtensionMarketplaceControls';
 import { useAdminTranslations } from './adminLocalization';
 import { extensionMarketplaceRelease } from './extensionMarketplace';
+import { ExtensionSettingsDialog } from './ExtensionSettingsDialog';
 
 type Scope = 'site' | 'network' | 'platform';
 
@@ -22,8 +23,10 @@ export function ThemesWorkspace({ scopeType }: { scopeType: Scope }) {
   const [search, setSearch] = useState('');
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [detailsKey, setDetailsKey] = useState('');
   const [pending, setPending] = useLifecycleSelection<AdminTheme>();
   const themes = useAdminThemes({ scope_type: scopeType, state: filter === 'all' ? undefined : filter, search: search || undefined, limit: 50, offset: 0 });
+  const details = useAdminTheme(detailsKey, { scope_type: scopeType }, { enabled: Boolean(detailsKey) });
   const update = useUpdateAdminThemeState({ onSuccess: async (theme) => { await themes.refetch(); setPending(null); setNotice(`${theme.name} updated.`); } });
   const scopeLabel = scopeType === 'platform' ? environment.data?.site_name || 'Platform' : scopeType === 'network' ? environment.data?.network_name || 'Current Network' : environment.data?.site_name || 'Current Site';
   const apply = async () => {
@@ -37,8 +40,9 @@ export function ThemesWorkspace({ scopeType }: { scopeType: Scope }) {
 
   return <AdminWorkspace title={`${__(scopeType === 'platform' ? 'Platform' : scopeType === 'network' ? 'Network' : 'Site')} ${__('Themes')}`} description={__('Choose the presentation available to {scope}.', { scope: scopeLabel })} help={__('The active Theme controls the public Site presentation. Preview its details before activation.')} action={scopeType === 'platform' ? <Button size="sm" onClick={() => setMarketplaceOpen(true)}><Download size={15} /> {__('Add Theme')}</Button> : scopeType === 'site' ? <Button asChild size="sm" variant="outline"><SiteLink href="/admin/customiser">{__('Customise')}</SiteLink></Button> : undefined} searchControls={<AdminListSearch label="Themes" value={input} onChange={setInput} onSearch={() => setSearch(input.trim())} />} filterControls={<AdminListFilters label={__('Theme status')}>{(['all', 'enabled', 'disabled'] as const).map((value) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? 'font-semibold' : 'text-[var(--teal-700)] hover:underline'} onClick={() => setFilter(value)}>{__(value === 'all' ? 'All' : value === 'enabled' ? 'Active' : 'Inactive')}</button>)}</AdminListFilters>}>
     {notice && <p className="mb-3 border-l-4 border-emerald-600 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
-    {themes.isLoading ? <LoadingState message={__('Loading Themes…')} /> : themes.error ? <ErrorState title={__('Themes unavailable')} onRetry={() => themes.refetch()} /> : themes.data?.items.length === 0 ? <AdminListEmpty title={search ? __('No Themes match your search') : __('No Themes installed')} description={__('Install a Theme from the Marketplace or change the current filters.')} /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{themes.data?.items.map((theme) => { const active = themeIsActive(theme, scopeType); const enabled = themeIsEnabled(theme, scopeType); return <article key={theme.theme_key} className={`overflow-hidden border bg-white ${active ? 'border-[var(--teal-600)] ring-1 ring-[var(--teal-600)]' : 'border-[var(--border-strong)]'}`}><div className="grid aspect-[16/10] place-items-center bg-[linear-gradient(135deg,#e6fffb,#dbeafe)] text-[var(--teal-700)]"><Palette size={48} strokeWidth={1.4} /></div><div className="flex min-h-16 items-center justify-between gap-3 border-t border-[var(--border)] px-3 py-2"><div className="min-w-0"><h2 className="truncate text-sm font-semibold">{theme.name}</h2><p className="text-xs text-[var(--text-secondary)]">{active ? __('Active Theme') : enabled ? __('Enabled for Sites') : `${__('Version')} ${theme.version}`}</p></div><div className="flex shrink-0 gap-2 text-sm text-[var(--teal-700)]">{active && <SiteLink href="/admin/customiser">{__('Customise')}</SiteLink>}<LifecycleActions resource={theme} scopeType={scopeType} onChange={(desiredState) => requestChange(theme, desiredState)} /></div></div></article>; })}</div>}
+    {themes.isLoading ? <LoadingState message={__('Loading Themes…')} /> : themes.error ? <ErrorState title={__('Themes unavailable')} onRetry={() => themes.refetch()} /> : themes.data?.items.length === 0 ? <AdminListEmpty title={search ? __('No Themes match your search') : __('No Themes installed')} description={__('Install a Theme from the Marketplace or change the current filters.')} /> : <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{themes.data?.items.map((theme) => { const active = themeIsActive(theme, scopeType); const enabled = themeIsEnabled(theme, scopeType); return <article key={theme.theme_key} className={`overflow-hidden border bg-white ${active ? 'border-[var(--teal-600)] ring-1 ring-[var(--teal-600)]' : 'border-[var(--border-strong)]'}`}><div className="grid aspect-[16/10] place-items-center bg-[linear-gradient(135deg,#e6fffb,#dbeafe)] text-[var(--teal-700)]"><Palette size={48} strokeWidth={1.4} /></div><div className="flex min-h-16 items-center justify-between gap-3 border-t border-[var(--border)] px-3 py-2"><div className="min-w-0"><h2 className="truncate text-sm font-semibold">{theme.name}</h2><p className="text-xs text-[var(--text-secondary)]">{active ? __('Active Theme') : enabled ? __('Enabled for Sites') : `${__('Version')} ${theme.version}`}</p></div><div className="flex shrink-0 gap-2 text-sm text-[var(--teal-700)]">{active && <SiteLink href="/admin/customiser">{__('Customise')}</SiteLink>}<Button size="sm" variant="ghost" aria-label={`${__('Settings')}: ${theme.name}`} onClick={() => setDetailsKey(theme.theme_key)}><Settings2 size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{__('Settings')}</span></Button><LifecycleActions resource={theme} scopeType={scopeType} onChange={(desiredState) => requestChange(theme, desiredState)} /></div></div></article>; })}</div>}
     <LifecycleConfirmation resource={pending?.resource ?? null} desiredState={pending?.desiredState ?? null} scopeLabel={scopeLabel} pending={update.isPending} onCancel={() => setPending(null)} onConfirm={() => void apply()} />
+    <ExtensionSettingsDialog family="theme" resource={details.data} loading={details.isLoading} error={Boolean(details.error)} onRetry={() => void details.refetch()} onClose={() => setDetailsKey('')} />
     <ThemeMarketplaceDialog open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} onInstalled={(name) => { setMarketplaceOpen(false); setNotice(`${name} installed.`); void themes.refetch(); }} />
   </AdminWorkspace>;
 }

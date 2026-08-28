@@ -15,6 +15,8 @@ test('Plugins use a familiar list with lifecycle and Marketplace installation', 
   assert.match(plugins, /Install Now/u);
   assert.match(plugins, /plugin_key/u);
   assert.match(plugins, /slug: plugin\.slug/u);
+  assert.match(plugins, /ExtensionSettingsDialog/u);
+  assert.match(plugins, /Settings2/u);
 });
 
 test('Themes use a visual gallery with active treatment, installation, and Site customisation', () => {
@@ -25,6 +27,8 @@ test('Themes use a visual gallery with active treatment, installation, and Site 
   assert.match(themes, /\/admin\/customiser/u);
   assert.match(themes, /theme_key/u);
   assert.match(themes, /slug: theme\.slug/u);
+  assert.match(themes, /ExtensionSettingsDialog/u);
+  assert.match(themes, /Settings2/u);
 });
 
 test('Languages have their own list, activation, and General settings entry', () => {
@@ -35,6 +39,7 @@ test('Languages have their own list, activation, and General settings entry', ()
   assert.match(languages, /General settings/u);
   assert.match(languages, /language_key/u);
   assert.match(languages, /slug: language\.slug/u);
+  assert.match(languages, /LanguageManagementDialog/u);
 });
 
 test('none of the independent surfaces selects a lifecycle kind through the URL', () => {
