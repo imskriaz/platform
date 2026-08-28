@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { validateExtensionDependencyGraph, validateExtensionIdentity, validateThemeManifest } from './manifest.ts';
-const manifest = (key: string, dependencies: readonly { key: string; version: string }[] = []) => ({ key, name: key, summary: 'Extension', version: '1.0.0', hostApi: 1, allowedScopes: ['site'] as const, dependencies });
+import { compareExtensionVersions, extensionVersionChannel, validateExtensionDependencyGraph, validateExtensionIdentity, validateThemeManifest } from './manifest.ts';
+const manifest = (key: string, dependencies: readonly { key: string; version: string }[] = []) => ({ key, name: key, summary: 'Extension', author: 'Platform Core Team', version: '1.0.0', hostApi: 1, allowedScopes: ['site'] as const, dependencies });
 test('validates framework identity and dependency graphs', () => { const one = validateExtensionIdentity(manifest('one'), 'Plugin'); const two = validateExtensionIdentity(manifest('two', [{ key: 'one', version: '1.0.0' }]), 'Plugin'); validateExtensionDependencyGraph([one, two], 'Plugin'); assert.throws(() => validateExtensionDependencyGraph([manifest('one', [{ key: 'one', version: '1.0.0' }])], 'Theme'), /cycle/u); });
 test('fails closed for malformed runtime identity objects', () => {
   assert.throws(() => validateExtensionIdentity({ ...manifest('broken'), dependencies: null } as never, 'Plugin'), /invalid/u);
@@ -11,4 +11,13 @@ test('validates the Core-owned Theme manifest contract', () => {
   const theme = { ...manifest('community'), slotApiVersion: 1, styleEntry: 'style.css', themeConfigEntry: 'theme.json', templatesDirectory: 'templates' };
   assert.equal(validateThemeManifest(theme), theme);
   assert.throws(() => validateThemeManifest({ ...theme, slotApiVersion: 0 }), /invalid/u);
+});
+test('orders stable and prerelease versions with semantic version precedence', () => {
+  assert.equal(compareExtensionVersions('1.0.0', '1.0.0-beta.2'), 1);
+  assert.equal(compareExtensionVersions('1.0.0-beta.10', '1.0.0-beta.2'), 1);
+  assert.equal(compareExtensionVersions('2.0.0-beta.1', '1.9.9'), 1);
+  assert.equal(compareExtensionVersions('1.0.0-beta', '1.0.0-beta'), 0);
+  assert.equal(extensionVersionChannel('1.0.0'), 'stable');
+  assert.equal(extensionVersionChannel('1.0.0-beta.1'), 'beta');
+  assert.throws(() => compareExtensionVersions('latest', '1.0.0'), /invalid/u);
 });

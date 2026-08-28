@@ -206,10 +206,13 @@ export const updateNetworkUserMembershipPlanAssignmentOperation = Object.freeze(
 export const endNetworkUserMembershipOperation = Object.freeze({ operationId: 'endNetworkUserMembership', method: 'PUT', path: '/admin/network/users/{userId}/user-membership/end' } satisfies OperationContract);
 export const searchPluginMarketplaceOperation = Object.freeze({ operationId: 'searchPluginMarketplace', method: 'GET', path: '/admin/platform/plugins/marketplace' } satisfies OperationContract);
 export const installPluginMarketplaceReleaseOperation = Object.freeze({ operationId: 'installPluginMarketplaceRelease', method: 'PUT', path: '/admin/platform/plugins/marketplace/{slug}/install' } satisfies OperationContract);
+export const updatePluginUpdatePolicyOperation = Object.freeze({ operationId: 'updatePluginUpdatePolicy', method: 'PUT', path: '/admin/platform/plugins/{pluginKey}/update-policy' } satisfies OperationContract);
 export const searchThemeMarketplaceOperation = Object.freeze({ operationId: 'searchThemeMarketplace', method: 'GET', path: '/admin/platform/themes/marketplace' } satisfies OperationContract);
 export const installThemeMarketplaceReleaseOperation = Object.freeze({ operationId: 'installThemeMarketplaceRelease', method: 'PUT', path: '/admin/platform/themes/marketplace/{slug}/install' } satisfies OperationContract);
+export const updateThemeUpdatePolicyOperation = Object.freeze({ operationId: 'updateThemeUpdatePolicy', method: 'PUT', path: '/admin/platform/themes/{themeKey}/update-policy' } satisfies OperationContract);
 export const searchLanguageMarketplaceOperation = Object.freeze({ operationId: 'searchLanguageMarketplace', method: 'GET', path: '/admin/platform/languages/marketplace' } satisfies OperationContract);
 export const installLanguageMarketplaceReleaseOperation = Object.freeze({ operationId: 'installLanguageMarketplaceRelease', method: 'PUT', path: '/admin/platform/languages/marketplace/{slug}/install' } satisfies OperationContract);
+export const updateLanguageUpdatePolicyOperation = Object.freeze({ operationId: 'updateLanguageUpdatePolicy', method: 'PUT', path: '/admin/platform/languages/{languageKey}/update-policy' } satisfies OperationContract);
 export const listAdminPostsOperation = Object.freeze({ operationId: 'listAdminPosts', method: 'GET', path: '/admin/posts' } satisfies OperationContract);
 export const listAdminCommentsOperation = Object.freeze({ operationId: 'listAdminComments', method: 'GET', path: '/admin/comments' } satisfies OperationContract);
 export const getAdminCommentOperation = Object.freeze({ operationId: 'getAdminComment', method: 'GET', path: '/admin/comments/{commentId}' } satisfies OperationContract);
@@ -382,10 +385,13 @@ export const implementedOperationContracts = Object.freeze([
   endNetworkUserMembershipOperation,
   searchPluginMarketplaceOperation,
   installPluginMarketplaceReleaseOperation,
+  updatePluginUpdatePolicyOperation,
   searchThemeMarketplaceOperation,
   installThemeMarketplaceReleaseOperation,
+  updateThemeUpdatePolicyOperation,
   searchLanguageMarketplaceOperation,
   installLanguageMarketplaceReleaseOperation,
+  updateLanguageUpdatePolicyOperation,
   listAdminPostsOperation,
   listAdminCommentsOperation,
   getAdminCommentOperation,

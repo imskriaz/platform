@@ -7,6 +7,7 @@ const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): T
   key,
   name: key,
   summary: `${key} Theme.`,
+  author: 'Platform Core Team',
   version: '1.0.0',
   hostApi: 1,
   allowedScopes: ['platform', 'network', 'site'],

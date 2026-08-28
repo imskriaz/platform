@@ -23,6 +23,7 @@ export type LifecycleQuery = Readonly<{
 export type LifecycleDefinition = LifecycleManifest & Readonly<{
   name: string;
   summary: string;
+  author: string;
   hostApi: number;
 }>;
 
@@ -36,6 +37,7 @@ export type AdminLifecycleItem = Readonly<{
   key: string;
   name: string;
   summary: string;
+  author: string;
   version: string;
   hostApi: number;
   allowedScopes: readonly ('platform' | 'network' | 'site')[];
@@ -201,6 +203,7 @@ function lifecycleItem(
     key,
     name: manifest?.name ?? `Unavailable ${resourceName}`,
     summary: manifest?.summary ?? `This ${resourceName} is not installed.`,
+    author: manifest?.author ?? '',
     version: manifest?.version ?? '',
     hostApi: manifest?.hostApi ?? 0,
     allowedScopes: manifest?.allowedScopes ?? [],

@@ -154,6 +154,7 @@ function manifest(
     key,
     name: 'Test Plugin',
     summary: 'Test Plugin.',
+    author: 'Platform Test Team',
     version: '1.0.0',
     hostApi: 1,
     allowedScopes,

@@ -2696,6 +2696,15 @@ paths:
                 release_id: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
         '200': {description: Exact approved Plugin release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/PluginMarketplaceInstallation'}}}}
+  /admin/platform/plugins/{pluginKey}/update-policy:
+    put:
+      operationId: updatePluginUpdatePolicy
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: pluginKey, in: path, required: true, schema: {$ref: '#/components/schemas/PluginKey'}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionUpdatePolicyInput'}}}}
+      responses:
+        '200': {description: Plugin update policy saved., content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionUpdatePolicy'}}}}
   /admin/platform/themes/marketplace:
     get:
       operationId: searchThemeMarketplace
@@ -2724,6 +2733,15 @@ paths:
                 release_id: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
         '200': {description: Exact approved Theme release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/ThemeMarketplaceInstallation'}}}}
+  /admin/platform/themes/{themeKey}/update-policy:
+    put:
+      operationId: updateThemeUpdatePolicy
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: themeKey, in: path, required: true, schema: {$ref: '#/components/schemas/ThemeKey'}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionUpdatePolicyInput'}}}}
+      responses:
+        '200': {description: Theme update policy saved., content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionUpdatePolicy'}}}}
   /admin/platform/languages/marketplace:
     get:
       operationId: searchLanguageMarketplace
@@ -2752,6 +2770,15 @@ paths:
                 release_id: {type: string, pattern: '^[1-9][0-9]*$'}
       responses:
         '200': {description: Exact approved Language release is installed or staged locally., content: {application/json: {schema: {$ref: '#/components/schemas/LanguageInstallation'}}}}
+  /admin/platform/languages/{languageKey}/update-policy:
+    put:
+      operationId: updateLanguageUpdatePolicy
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: languageKey, in: path, required: true, schema: {$ref: '#/components/schemas/LanguageKey'}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionUpdatePolicyInput'}}}}
+      responses:
+        '200': {description: Language update policy saved., content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionUpdatePolicy'}}}}
   /admin/network/member-types:
     get:
       operationId: listNetworkMemberTypes
@@ -3045,10 +3072,26 @@ components:
           properties:
             code: {type: string}
             message: {type: string}
+    ExtensionUpdatePolicyInput:
+      type: object
+      additionalProperties: false
+      required: [auto_update, update_channel, revision]
+      properties:
+        auto_update: {type: boolean}
+        update_channel: {type: string, enum: [stable, beta]}
+        revision: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+    ExtensionUpdatePolicy:
+      type: object
+      additionalProperties: false
+      required: [auto_update, update_channel, revision]
+      properties:
+        auto_update: {type: boolean}
+        update_channel: {type: string, enum: [stable, beta]}
+        revision: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
     MarketplacePlugin:
       type: object
       additionalProperties: false
-      required: [id, plugin_key, slug, owner_user_id, owner_name, name, summary, description, status, updated_at]
+      required: [id, plugin_key, slug, owner_user_id, owner_name, name, summary, description, status, installed_version, update_available, auto_update, update_channel, installation_revision, updated_at]
       properties:
         id: {type: string}
         plugin_key: {$ref: '#/components/schemas/PluginKey'}
@@ -3059,8 +3102,15 @@ components:
         summary: {type: string}
         description: {type: string}
         status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
-        latest_version: {type: string}
-        latest_release_id: {type: string}
+        stable_version: {type: string}
+        stable_release_id: {type: string}
+        beta_version: {type: string}
+        beta_release_id: {type: string}
+        installed_version: {oneOf: [{type: string}, {type: 'null'}]}
+        update_available: {type: boolean}
+        auto_update: {type: boolean}
+        update_channel: {type: string, enum: [stable, beta]}
+        installation_revision: {oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]}
         review_release_id: {type: string}
         review_release_version: {type: string}
         updated_at: {type: string, format: date-time}
@@ -3090,7 +3140,7 @@ components:
     MarketplaceTheme:
       type: object
       additionalProperties: false
-      required: [id, theme_key, slug, owner_user_id, owner_name, name, summary, description, status, updated_at]
+      required: [id, theme_key, slug, owner_user_id, owner_name, name, summary, description, status, installed_version, update_available, auto_update, update_channel, installation_revision, updated_at]
       properties:
         id: {type: string}
         theme_key: {$ref: '#/components/schemas/ThemeKey'}
@@ -3101,8 +3151,15 @@ components:
         summary: {type: string}
         description: {type: string}
         status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
-        latest_version: {type: string}
-        latest_release_id: {type: string}
+        stable_version: {type: string}
+        stable_release_id: {type: string}
+        beta_version: {type: string}
+        beta_release_id: {type: string}
+        installed_version: {oneOf: [{type: string}, {type: 'null'}]}
+        update_available: {type: boolean}
+        auto_update: {type: boolean}
+        update_channel: {type: string, enum: [stable, beta]}
+        installation_revision: {oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]}
         review_release_id: {type: string}
         review_release_version: {type: string}
         updated_at: {type: string, format: date-time}
@@ -3132,7 +3189,7 @@ components:
     MarketplaceLanguage:
       type: object
       additionalProperties: false
-      required: [id, language_key, slug, owner_user_id, owner_name, name, summary, description, locale, flag_emoji, status, updated_at]
+      required: [id, language_key, slug, owner_user_id, owner_name, name, summary, description, locale, flag_emoji, status, installed_version, update_available, auto_update, update_channel, installation_revision, updated_at]
       properties:
         id: {type: string}
         language_key: {$ref: '#/components/schemas/LanguageKey'}
@@ -3145,8 +3202,15 @@ components:
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         flag_emoji: {type: string, minLength: 2, maxLength: 8}
         status: {type: string, enum: [draft, pending_review, published, rejected, suspended]}
-        latest_version: {type: string}
-        latest_release_id: {type: string}
+        stable_version: {type: string}
+        stable_release_id: {type: string}
+        beta_version: {type: string}
+        beta_release_id: {type: string}
+        installed_version: {oneOf: [{type: string}, {type: 'null'}]}
+        update_available: {type: boolean}
+        auto_update: {type: boolean}
+        update_channel: {type: string, enum: [stable, beta]}
+        installation_revision: {oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]}
         review_release_id: {type: string}
         review_release_version: {type: string}
         updated_at: {type: string, format: date-time}
@@ -5153,7 +5217,7 @@ components:
     AdminPlugin:
       type: object
       additionalProperties: false
-      required: [plugin_key, name, summary, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
+      required: [plugin_key, name, summary, author, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
       allOf:
         - if:
             required: [available]
@@ -5177,6 +5241,7 @@ components:
         plugin_key: {$ref: '#/components/schemas/PluginKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         summary: {type: string, minLength: 1, maxLength: 500}
+        author: {type: string, maxLength: 160, description: Public author or publisher label from the Plugin manifest; empty only when compiled Plugin code is unavailable.}
         version: {type: string, maxLength: 64, description: Empty only when compiled Plugin code is unavailable.}
         host_api: {type: integer, minimum: 0, maximum: 65535, description: Zero only when compiled Plugin code is unavailable.}
         allowed_scopes:
@@ -5222,11 +5287,12 @@ components:
     AdminTheme:
       type: object
       additionalProperties: false
-      required: [theme_key, name, summary, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
+      required: [theme_key, name, summary, author, version, host_api, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
       properties:
         theme_key: {$ref: '#/components/schemas/ThemeKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         summary: {type: string, minLength: 1, maxLength: 500}
+        author: {type: string, maxLength: 160, description: Public author or publisher label from the Theme manifest; empty only when Theme code is unavailable.}
         version: {type: string, maxLength: 64}
         host_api: {type: integer, minimum: 0, maximum: 65535}
         allowed_scopes: {type: array, maxItems: 3, uniqueItems: true, items: {$ref: '#/components/schemas/AdminScopeType'}}
@@ -5256,11 +5322,12 @@ components:
     AdminLanguage:
       type: object
       additionalProperties: false
-      required: [language_key, name, summary, version, host_api, locale, flag_emoji, path_segment, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
+      required: [language_key, name, summary, author, version, host_api, locale, flag_emoji, path_segment, allowed_scopes, dependencies, available, selected_scope, exact_state, effective_state, effective_source_scope, revision, blockers]
       properties:
         language_key: {$ref: '#/components/schemas/LanguageKey'}
         name: {type: string, minLength: 1, maxLength: 120}
         summary: {type: string, minLength: 1, maxLength: 500}
+        author: {type: string, maxLength: 160, description: Public author or publisher label from the Language manifest; empty only when Language code is unavailable.}
         version: {type: string, maxLength: 64}
         host_api: {type: integer, minimum: 0, maximum: 65535}
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}

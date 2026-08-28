@@ -132,6 +132,8 @@ export type AdminThemeListQuery = operations['listAdminThemes']['parameters']['q
 export type AdminThemeScopeQuery = operations['getAdminTheme']['parameters']['query'];
 export type LanguageKey = Schemas['LanguageKey'];
 export type AdminLanguage = Schemas['AdminLanguage'];
+export type ExtensionUpdatePolicy = Schemas['ExtensionUpdatePolicy'];
+export type ExtensionUpdatePolicyInput = Schemas['ExtensionUpdatePolicyInput'];
 export type AdminLanguagePage = Schemas['AdminLanguagePage'];
 export type UpdateAdminLanguageStateInput = Schemas['UpdateAdminLanguageState'];
 export type AdminLanguageListQuery = operations['listAdminLanguages']['parameters']['query'];
@@ -2705,6 +2707,14 @@ export function useInstallPluginMarketplaceRelease() {
   });
 }
 
+export function useUpdatePluginUpdatePolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pluginKey, input }: { pluginKey: string; input: ExtensionUpdatePolicyInput }) => browserApi.request<ExtensionUpdatePolicy>(`/api/v1/admin/platform/plugins/${encodeURIComponent(pluginKey)}/update-policy`, { method: 'PUT', body: JSON.stringify(input) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.pluginMarketplace }); queryClient.invalidateQueries({ queryKey: queryKeys.adminPlugins }); },
+  });
+}
+
 export function useThemeMarketplace(
   query: ThemeMarketplaceListQuery = {},
   options?: Omit<UseQueryOptions<MarketplaceThemePage, ApiError>, 'queryKey' | 'queryFn'>,
@@ -2730,6 +2740,14 @@ export function useInstallThemeMarketplaceRelease() {
   });
 }
 
+export function useUpdateThemeUpdatePolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ themeKey, input }: { themeKey: string; input: ExtensionUpdatePolicyInput }) => browserApi.request<ExtensionUpdatePolicy>(`/api/v1/admin/platform/themes/${encodeURIComponent(themeKey)}/update-policy`, { method: 'PUT', body: JSON.stringify(input) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.themeMarketplace }); queryClient.invalidateQueries({ queryKey: queryKeys.adminThemes }); },
+  });
+}
+
 export function useLanguageMarketplace(
   query: LanguageMarketplaceListQuery = {},
   options?: Omit<UseQueryOptions<MarketplaceLanguagePage, ApiError>, 'queryKey' | 'queryFn'>,
@@ -2752,6 +2770,14 @@ export function useInstallLanguageMarketplaceRelease() {
       queryClient.invalidateQueries({ queryKey: queryKeys.languageMarketplace });
       queryClient.invalidateQueries({ queryKey: queryKeys.adminLanguages });
     },
+  });
+}
+
+export function useUpdateLanguageUpdatePolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ languageKey, input }: { languageKey: string; input: ExtensionUpdatePolicyInput }) => browserApi.request<ExtensionUpdatePolicy>(`/api/v1/admin/platform/languages/${encodeURIComponent(languageKey)}/update-policy`, { method: 'PUT', body: JSON.stringify(input) }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: queryKeys.languageMarketplace }); queryClient.invalidateQueries({ queryKey: queryKeys.adminLanguages }); },
   });
 }
 

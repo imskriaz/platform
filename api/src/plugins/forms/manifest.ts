@@ -5,6 +5,7 @@ export const formsManifest = Object.freeze({
   key: 'forms',
   name: 'Forms',
   summary: 'Create structured forms and collect immutable submissions.',
+  author: 'Platform Core Team',
   version: '1.0.0',
   hostApi: 1,
   allowedScopes: Object.freeze(['network', 'site'] as const),

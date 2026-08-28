@@ -16,9 +16,11 @@ import {
   notificationWorkerConfiguration,
   runNotificationDeliveryWorker,
 } from './notification-delivery.ts';
+import { runAutomaticExtensionUpdates } from '../core/extension-installation/runtime.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
+const EXTENSION_UPDATE_INTERVAL_MS = 15 * 60_000;
 
 export async function runNotificationDeliveryWorkerProcess(
   environment: NodeJS.ProcessEnv = process.env,
@@ -34,6 +36,7 @@ export async function runNotificationDeliveryWorkerProcess(
   let heartbeat: NodeJS.Timeout | undefined;
   let heartbeatFailure: unknown;
   let pool: ReturnType<typeof databasePool> | undefined;
+  let extensionUpdateTimer: NodeJS.Timeout | undefined;
 
   try {
     const catalog = compiledPluginRegistry();
@@ -61,6 +64,15 @@ export async function runNotificationDeliveryWorkerProcess(
       }
     }, configuration.heartbeatMs);
     heartbeat.unref();
+    const updateUserId = environment.PLATFORM_UPDATE_USER_ID;
+    if (updateUserId) {
+      const check = () => runAutomaticExtensionUpdates(updateUserId, environment).catch((error: unknown) => {
+        console.error('Automatic extension update check failed.', error);
+      });
+      void check();
+      extensionUpdateTimer = setInterval(check, EXTENSION_UPDATE_INTERVAL_MS);
+      extensionUpdateTimer.unref();
+    }
     console.log(
       `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
     );
@@ -90,6 +102,7 @@ export async function runNotificationDeliveryWorkerProcess(
   } finally {
     clearInterval(shutdownWatcher);
     if (heartbeat) clearInterval(heartbeat);
+    if (extensionUpdateTimer) clearInterval(extensionUpdateTimer);
     process.removeListener('SIGINT', stop);
     process.removeListener('SIGTERM', stop);
     removeOwnedNotificationWorkerHeartbeat(environment);

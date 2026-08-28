@@ -2,6 +2,7 @@
   "key": "whatsapp-baileys",
   "name": "WhatsApp Web",
   "summary": "Community-maintained linked-device WhatsApp delivery.",
+  "author": "Platform Community",
   "version": "1.0.0",
   "hostApi": 1,
   "allowedScopes": ["platform", "network"],

@@ -2,6 +2,7 @@
   "key": "community",
   "name": "Community",
   "summary": "A community-focused Platform presentation.",
+  "author": "Platform Core Team",
   "version": "1.0.0",
   "hostApi": 1,
   "allowedScopes": ["platform", "network", "site"],

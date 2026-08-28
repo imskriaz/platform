@@ -22,7 +22,7 @@ test('builds the exact deterministic independently installable Marketplace ZIP',
     const entries = await readZip(firstPath);
     assert.deepEqual([...entries.keys()], ['manifest.json', 'server.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.txt']);
     const manifest = JSON.parse(entries.get('manifest.json').toString('utf8'));
-    assert.deepEqual(manifest, { key: 'whatsapp-baileys', name: 'WhatsApp Web', summary: 'Community-maintained linked-device WhatsApp delivery.', version: '1.0.0', hostApi: 1, allowedScopes: ['platform', 'network'], dependencies: [], serverEntry: 'server.mjs' });
+    assert.deepEqual(manifest, { key: 'whatsapp-baileys', name: 'WhatsApp Web', summary: 'Community-maintained linked-device WhatsApp delivery.', author: 'Platform Community', version: '1.0.0', hostApi: 1, allowedScopes: ['platform', 'network'], dependencies: [], serverEntry: 'server.mjs' });
     assert.match(entries.get('THIRD_PARTY_NOTICES.txt').toString('utf8'), /@whiskeysockets\/baileys@7\.0\.0-rc\.?14/u);
     assert.match(entries.get('LICENSE').toString('utf8'), /Copyright \(c\) 2025 Rajeh Taher\/WhiskeySockets/u);
     assert.equal([...entries.keys()].some((name) => /\.tsx?$|\.map$/u.test(name)), false);

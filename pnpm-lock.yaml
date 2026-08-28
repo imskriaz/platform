@@ -239,6 +239,9 @@ importers:
 
   marketplace/server:
     dependencies:
+      '@platform/extensions':
+        specifier: workspace:*
+        version: link:../../core/extensions
       '@platform/marketplace-client':
         specifier: workspace:*
         version: link:../client

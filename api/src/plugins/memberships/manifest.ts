@@ -5,6 +5,7 @@ export const membershipsManifest = Object.freeze({
   key: 'memberships',
   name: 'Memberships',
   summary: 'Manage Network member plans, eligibility, roles, and feature entitlements.',
+  author: 'Platform Core Team',
   version: '1.0.0',
   hostApi: 1,
   allowedScopes: Object.freeze(['network'] as const),

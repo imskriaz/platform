@@ -260,6 +260,9 @@ msgstr ""
 msgid "Bangla"
 msgstr ""
 
+msgid "Beta"
+msgstr ""
+
 msgid "Block type"
 msgstr ""
 
@@ -812,6 +815,9 @@ msgstr ""
 msgid "Enable a Site language before choosing categories."
 msgstr ""
 
+msgid "Enable auto-updates"
+msgstr ""
+
 msgid "Enabled for Sites"
 msgstr ""
 
@@ -1062,6 +1068,9 @@ msgid "Install a Theme from the Marketplace or change the current filters."
 msgstr ""
 
 msgid "Install release"
+msgstr ""
+
+msgid "Installed"
 msgstr ""
 
 msgid "Installing…"
@@ -1622,6 +1631,9 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+msgid "Not installed"
+msgstr ""
+
 msgid "Not linked"
 msgstr ""
 
@@ -1995,6 +2007,9 @@ msgid "Refresh selected table"
 msgstr ""
 
 msgid "Refresh {table}"
+msgstr ""
+
+msgid "Release channel"
 msgstr ""
 
 msgid "Remove"
@@ -2376,6 +2391,9 @@ msgid "Source mode"
 msgstr ""
 
 msgid "Spam"
+msgstr ""
+
+msgid "Stable"
 msgstr ""
 
 msgid "Standard"

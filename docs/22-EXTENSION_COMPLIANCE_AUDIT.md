@@ -74,6 +74,7 @@ The cross-family audit also verified and hardened the shared boundaries:
 - The Plugin release builder uses the shared Plugin manifest parser, so source builds and Marketplace archives accept the same valid manifest contract regardless of JSON key order.
 - Frontend Theme/Plugin contribution registration validates internal paths, navigation surfaces and slots, admin areas/slugs/capabilities, labels, priorities, render callbacks, and component slots. Returned contribution snapshots are frozen and tie ordering is deterministic.
 - Focused tests cover unsafe normalized paths, invalid slots/surfaces/priorities, frozen snapshots, invalid Theme components, and reordered Plugin manifests.
+- Every Plugin, Theme, and Language manifest now carries validated public `author` and semver `version` metadata. Lifecycle/admin API responses and Marketplace release manifests preserve both fields, with an empty author only for an unavailable compiled entry.
 
 These checks keep Plugin → Theme → Language composition extensible through Core APIs without introducing cross-family dependency ambiguity or bypassing lifecycle, authorization, or translation authorities.
 

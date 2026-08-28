@@ -8,6 +8,7 @@ const definition: LifecycleDefinition = {
   key: 'network-plugin',
   name: 'Network Plugin',
   summary: 'Available only at Network scope.',
+  author: 'Platform Test Team',
   version: '1.0.0',
   hostApi: 1,
   allowedScopes: ['network'],

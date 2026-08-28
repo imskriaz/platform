@@ -2,6 +2,7 @@
   "key": "english",
   "name": "English",
   "summary": "English translations.",
+  "author": "Platform Core Team",
   "version": "1.0.0",
   "hostApi": 1,
   "dependencies": [],

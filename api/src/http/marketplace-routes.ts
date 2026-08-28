@@ -35,9 +35,15 @@ export async function routeMarketplaceOperation(
     const principal = await authenticatedPrincipal(request, tenant, runtime.authentication);
     if (!principal.platform_admin) return apiError(403, 'capability_required', 'You do not have access to this extension action.');
     const query = searchQuery(request);
-    if (operationId === 'searchPluginMarketplace') return jsonResponse(await runtime.pluginMarketplace.search(query));
-    if (operationId === 'searchThemeMarketplace') return jsonResponse(await runtime.themeMarketplace.search(query));
-    if (operationId === 'searchLanguageMarketplace') return jsonResponse(await runtime.languageMarketplace.search(query));
+    if (operationId === 'searchPluginMarketplace') return jsonResponse(await runtime.pluginMarketplace.search(principal.id, query));
+    if (operationId === 'searchThemeMarketplace') return jsonResponse(await runtime.themeMarketplace.search(principal.id, query));
+    if (operationId === 'searchLanguageMarketplace') return jsonResponse(await runtime.languageMarketplace.search(principal.id, query));
+    if (operationId.endsWith('UpdatePolicy')) {
+      const input = await readStrictJSONObject(request, ['auto_update', 'update_channel', 'revision'], ['auto_update', 'update_channel', 'revision']) as import('@platform/api-client').ExtensionUpdatePolicyInput;
+      if (operationId === 'updatePluginUpdatePolicy') return jsonResponse(await runtime.pluginMarketplace.updatePolicy(principal.id, pathParameters.pluginKey ?? '', input));
+      if (operationId === 'updateThemeUpdatePolicy') return jsonResponse(await runtime.themeMarketplace.updatePolicy(principal.id, pathParameters.themeKey ?? '', input));
+      if (operationId === 'updateLanguageUpdatePolicy') return jsonResponse(await runtime.languageMarketplace.updatePolicy(principal.id, pathParameters.languageKey ?? '', input));
+    }
     const input = await readStrictJSONObject(request, ['release_id'], ['release_id']) as { release_id: string };
     const slug = pathParameters.slug ?? '';
     if (operationId === 'installPluginMarketplaceRelease') return jsonResponse(await runtime.pluginMarketplace.install(principal.id, slug, input.release_id));

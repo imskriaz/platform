@@ -1838,6 +1838,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/plugins/{pluginKey}/update-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePluginUpdatePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/themes/marketplace": {
         parameters: {
             query?: never;
@@ -1870,6 +1886,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/themes/{themeKey}/update-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateThemeUpdatePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/languages/marketplace": {
         parameters: {
             query?: never;
@@ -1895,6 +1927,22 @@ export interface paths {
         };
         get?: never;
         put: operations["installLanguageMarketplaceRelease"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/languages/{languageKey}/update-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateLanguageUpdatePolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2137,6 +2185,18 @@ export interface components {
                 message: string;
             };
         };
+        ExtensionUpdatePolicyInput: {
+            auto_update: boolean;
+            /** @enum {string} */
+            update_channel: "stable" | "beta";
+            revision: string;
+        };
+        ExtensionUpdatePolicy: {
+            auto_update: boolean;
+            /** @enum {string} */
+            update_channel: "stable" | "beta";
+            revision: string;
+        };
         MarketplacePlugin: {
             id: string;
             plugin_key: components["schemas"]["PluginKey"];
@@ -2148,8 +2208,16 @@ export interface components {
             description: string;
             /** @enum {string} */
             status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
-            latest_version?: string;
-            latest_release_id?: string;
+            stable_version?: string;
+            stable_release_id?: string;
+            beta_version?: string;
+            beta_release_id?: string;
+            installed_version: string | null;
+            update_available: boolean;
+            auto_update: boolean;
+            /** @enum {string} */
+            update_channel: "stable" | "beta";
+            installation_revision: string | null;
             review_release_id?: string;
             review_release_version?: string;
             /** Format: date-time */
@@ -2181,8 +2249,16 @@ export interface components {
             description: string;
             /** @enum {string} */
             status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
-            latest_version?: string;
-            latest_release_id?: string;
+            stable_version?: string;
+            stable_release_id?: string;
+            beta_version?: string;
+            beta_release_id?: string;
+            installed_version: string | null;
+            update_available: boolean;
+            auto_update: boolean;
+            /** @enum {string} */
+            update_channel: "stable" | "beta";
+            installation_revision: string | null;
             review_release_id?: string;
             review_release_version?: string;
             /** Format: date-time */
@@ -2216,8 +2292,16 @@ export interface components {
             flag_emoji: string;
             /** @enum {string} */
             status: "draft" | "pending_review" | "published" | "rejected" | "suspended";
-            latest_version?: string;
-            latest_release_id?: string;
+            stable_version?: string;
+            stable_release_id?: string;
+            beta_version?: string;
+            beta_release_id?: string;
+            installed_version: string | null;
+            update_available: boolean;
+            auto_update: boolean;
+            /** @enum {string} */
+            update_channel: "stable" | "beta";
+            installation_revision: string | null;
             review_release_id?: string;
             review_release_version?: string;
             /** Format: date-time */
@@ -3671,6 +3755,8 @@ export interface components {
             plugin_key: components["schemas"]["PluginKey"];
             name: string;
             summary: string;
+            /** @description Public author or publisher label from the Plugin manifest; empty only when compiled Plugin code is unavailable. */
+            author: string;
             /** @description Empty only when compiled Plugin code is unavailable. */
             version: string;
             /** @description Zero only when compiled Plugin code is unavailable. */
@@ -3698,6 +3784,8 @@ export interface components {
             theme_key: components["schemas"]["ThemeKey"];
             name: string;
             summary: string;
+            /** @description Public author or publisher label from the Theme manifest; empty only when Theme code is unavailable. */
+            author: string;
             version: string;
             host_api: number;
             allowed_scopes: components["schemas"]["AdminScopeType"][];
@@ -3723,6 +3811,8 @@ export interface components {
             language_key: components["schemas"]["LanguageKey"];
             name: string;
             summary: string;
+            /** @description Public author or publisher label from the Language manifest; empty only when Language code is unavailable. */
+            author: string;
             version: string;
             host_api: number;
             locale: string;
@@ -8858,6 +8948,32 @@ export interface operations {
             };
         };
     };
+    updatePluginUpdatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginKey: components["schemas"]["PluginKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionUpdatePolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Plugin update policy saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionUpdatePolicy"];
+                };
+            };
+        };
+    };
     searchThemeMarketplace: {
         parameters: {
             query?: {
@@ -8910,6 +9026,32 @@ export interface operations {
             };
         };
     };
+    updateThemeUpdatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                themeKey: components["schemas"]["ThemeKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionUpdatePolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Theme update policy saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionUpdatePolicy"];
+                };
+            };
+        };
+    };
     searchLanguageMarketplace: {
         parameters: {
             query?: {
@@ -8958,6 +9100,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LanguageInstallation"];
+                };
+            };
+        };
+    };
+    updateLanguageUpdatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                languageKey: components["schemas"]["LanguageKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionUpdatePolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Language update policy saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionUpdatePolicy"];
                 };
             };
         };

@@ -4,7 +4,8 @@ A Theme owns presentation only. Core remains authoritative for routing, authoriz
 
 ## Package and manifest
 
-`manifest.json` is the authority and must contain the shared identity fields plus `slotApiVersion`, `styleEntry: "style.css"`, `themeConfigEntry: "theme.json"`, and `templatesDirectory: "templates"`. Required assets are `style.css`, `theme.json`, and `templates/index.html`; standard templates include index, single, page, archive, category, tag, author, search, singular, and 404. Optional `parts/`, `patterns/`, and `styles/` remain data assets.
+`manifest.json` is the authority and must contain the shared identity fields (`key`, `name`, `summary`, public `author`, and semver `version`) plus `slotApiVersion`, `styleEntry: "style.css"`, `themeConfigEntry: "theme.json"`, and `templatesDirectory: "templates"`. `author` and `version` provide WordPress `Author`/`Version` header parity. Required assets are `style.css`, `theme.json`, and `templates/index.html`; standard templates include index, single, page, archive, category, tag, author, search, singular, and 404. Optional `parts/`, `patterns/`, and `styles/` remain data assets.
+Marketplace updates use the same stable/beta channel and monotonic semver rules as Plugins. A Theme update is staged and requires the normal managed restart boundary; no update replaces active presentation data in place.
 
 Use lowercase kebab-case keys and semver. Dependencies are exact and validated before activation. Themes are Site presentation: activation is Site-scoped even when a manifest advertises the shared scope shape. The safe fallback is Core's compiled `twentytwentyfive` Theme; unknown or incompatible keys must resolve to it without losing the user's content or permissions.
 

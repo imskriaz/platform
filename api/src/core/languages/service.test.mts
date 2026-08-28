@@ -11,9 +11,9 @@ import {
 } from './service.ts';
 
 const manifests: LanguageManifest[] = [
-  { key: 'language-two', name: 'Language Two', summary: 'Language Two.', version: '1.0.0', hostApi: 1, dependencies: [], locale: 'bb', flagEmoji: '🇧🇩', pathSegment: 'bb',
+  { key: 'language-two', name: 'Language Two', summary: 'Language Two.', author: 'Platform Test Team', version: '1.0.0', hostApi: 1, dependencies: [], locale: 'bb', flagEmoji: '🇧🇩', pathSegment: 'bb',
     allowedScopes: ['platform', 'network', 'site'] },
-  { key: 'language-one', name: 'Language One', summary: 'Language One.', version: '1.0.0', hostApi: 1, dependencies: [], locale: 'aa', flagEmoji: '🇬🇧', pathSegment: 'aa',
+  { key: 'language-one', name: 'Language One', summary: 'Language One.', author: 'Platform Test Team', version: '1.0.0', hostApi: 1, dependencies: [], locale: 'aa', flagEmoji: '🇬🇧', pathSegment: 'aa',
     allowedScopes: ['platform', 'network', 'site'] },
 ];
 

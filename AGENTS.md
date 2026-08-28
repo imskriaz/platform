@@ -46,4 +46,5 @@
 
 - Sub-agents require independent non-overlapping ownership; the primary agent retains reconciliation, rule interpretation, destructive decisions, secrets, and final browser acceptance.
 - Verify in proportion to risk: format, lint, types, tests, build, smoke, migration/OpenAPI drift, clean database behavior, query plans, browser evidence, and the 1–2 GiB runtime envelope where relevant. Warnings, drift, missing states, dependency failures, or authority conflicts mean unfinished work.
+- Use available sub-agents whenever a task can be split into independent, non-overlapping ownership and parallel work will materially shorten completion. Delegate only bounded work with explicit file/hunk ownership; the primary agent must reconcile every result and remains accountable for architecture, reliability, security, code quality, work quality, complete verification, and the final commit. Speed never lowers an acceptance gate.
 - Update the log, then commit and push each complete change. Never commit secrets, local environment files, runtime/build artifacts, or unrelated work.

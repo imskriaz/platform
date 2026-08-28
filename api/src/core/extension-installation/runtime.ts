@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { compareExtensionVersions, type ExtensionUpdateChannel } from '@platform/extensions';
 import {
   MAX_MARKETPLACE_ARTIFACT_BYTES,
   FileLanguageArtifactStore,
@@ -19,6 +20,8 @@ import type {
   LanguageInstallation,
   MarketplacePluginPage,
   MarketplaceThemePage,
+  ExtensionUpdatePolicy,
+  ExtensionUpdatePolicyInput,
   PluginMarketplaceInstallation,
   ThemeMarketplaceInstallation,
 } from '@platform/api-client';
@@ -46,12 +49,23 @@ type InstallationState = 'staged' | 'installed';
 type InstallationRow = {
   id: string;
   key: string;
+  marketplace_slug: string;
   marketplace_release_id: string;
   version: string;
   artifact_object_key: string;
   artifact_sha256: string;
   status: InstallationState | 'quarantined';
   revision: string;
+  auto_update: boolean;
+  update_channel: ExtensionUpdateChannel;
+  installed_by_user_id: string;
+};
+
+type MarketplaceReleaseChannels = {
+  stable_version?: string;
+  stable_release_id?: string;
+  beta_version?: string;
+  beta_release_id?: string;
 };
 
 /** Shared HTTP transport only. Resource validation and persistence stay in each authority below. */
@@ -117,8 +131,16 @@ export class PluginMarketplaceClientService {
     this.#runTransaction = runTransaction;
   }
 
-  search(query: MarketplaceListQuery = {}): Promise<MarketplacePluginPage> {
-    return this.#transport.json<MarketplacePluginPage>('/api/v1/marketplace/plugins', query);
+  async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplacePluginPage> {
+    const page = await this.#transport.json<MarketplacePluginPage>('/api/v1/marketplace/plugins', query);
+    return enrichMarketplacePage(this.#runTransaction, userId, page, 'plugin', 'plugin_key');
+  }
+
+  updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> {
+    return saveUpdatePolicy(this.#runTransaction, userId, 'plugin', key, input);
+  }
+  async updateCandidate(userId: string, slug: string, channel: ExtensionUpdateChannel): Promise<{ releaseId: string; version: string } | undefined> {
+    return selectMarketplaceRelease(await this.#transport.json<unknown>(`/api/v1/marketplace/plugins/${encodeURIComponent(slug)}`), channel);
   }
 
   async install(userId: string, slug: string, releaseId: string): Promise<PluginMarketplaceInstallation> {
@@ -135,7 +157,7 @@ export class PluginMarketplaceClientService {
     const stored = await this.#artifacts.put(content);
     const candidate: PluginInstallCandidate = { ...release, artifact_object_key: stored.object_key };
     await this.#artifacts.prepareInstallation(candidate);
-    const state = await this.#stage(userId, candidate, expected);
+    const state = await this.#stage(userId, candidate, expected, slug);
     return { plugin_key: candidate.plugin_key, version: candidate.version, status: state, restart_required: state === 'staged' };
   }
 
@@ -159,7 +181,7 @@ export class PluginMarketplaceClientService {
     });
   }
 
-  #stage(userId: string, candidate: PluginInstallCandidate, expected: InstallationRow | undefined): Promise<InstallationState> {
+  #stage(userId: string, candidate: PluginInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {
     return this.#runTransaction({ userId, platformAdmin: true }, async (client) => {
       await installationLock(client, 'plugin', candidate.plugin_key);
       const result = await client.query<InstallationRow>(`${pluginInstallationSelect} WHERE installation.plugin_key = $1 FOR UPDATE`, [candidate.plugin_key]);
@@ -167,11 +189,11 @@ export class PluginMarketplaceClientService {
       if (current && current.status !== 'quarantined' && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) return current.status;
       if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError();
       if (current) {
-        const updated = await client.query(`UPDATE plugin_installations SET marketplace_release_id = $2, version = $3, artifact_object_key = $4, artifact_sha256 = $5, manifest = $6::JSONB, status = 'staged', restart_required = TRUE, installed_by_user_id = $7::BIGINT, installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL WHERE plugin_key = $1 AND revision = $8::BIGINT`, [candidate.plugin_key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId, current.revision]);
+        const updated = await client.query(`UPDATE plugin_installations SET marketplace_slug = $2, marketplace_release_id = $3, version = $4, artifact_object_key = $5, artifact_sha256 = $6, manifest = $7::JSONB, status = 'staged', restart_required = TRUE, installed_by_user_id = $8::BIGINT, installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL WHERE plugin_key = $1 AND revision = $9::BIGINT`, [candidate.plugin_key, slug, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId, current.revision]);
         if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError();
         return 'staged';
       }
-      const inserted = await client.query(`INSERT INTO plugin_installations (plugin_key, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, status, restart_required, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6::JSONB, 'staged', TRUE, $7::BIGINT) ON CONFLICT (plugin_key) DO NOTHING`, [candidate.plugin_key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId]);
+      const inserted = await client.query(`INSERT INTO plugin_installations (plugin_key, marketplace_slug, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, status, restart_required, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB, 'staged', TRUE, $8::BIGINT) ON CONFLICT (plugin_key) DO NOTHING`, [candidate.plugin_key, slug, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId]);
       if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError();
       return 'staged';
     });
@@ -188,7 +210,9 @@ export class ThemeMarketplaceClientService {
   constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: ThemeArtifactStore = new FileThemeArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction) {
     this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction;
   }
-  search(query: MarketplaceListQuery = {}): Promise<MarketplaceThemePage> { return this.#transport.json<MarketplaceThemePage>('/api/v1/marketplace/themes', query); }
+  async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplaceThemePage> { const page = await this.#transport.json<MarketplaceThemePage>('/api/v1/marketplace/themes', query); return enrichMarketplacePage(this.#runTransaction, userId, page, 'theme', 'theme_key'); }
+  updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> { return saveUpdatePolicy(this.#runTransaction, userId, 'theme', key, input); }
+  async updateCandidate(userId: string, slug: string, channel: ExtensionUpdateChannel): Promise<{ releaseId: string; version: string } | undefined> { return selectMarketplaceRelease(await this.#transport.json<unknown>(`/api/v1/marketplace/themes/${encodeURIComponent(slug)}`), channel); }
   async install(userId: string, slug: string, releaseId: string): Promise<ThemeMarketplaceInstallation> {
     if (!EXTENSION_KEY.test(slug) || !RELEASE_ID.test(releaseId)) throw new MarketplaceClientInputError();
     const existing = this.#inFlight.get(slug); if (existing) { if (existing.releaseId === releaseId) return existing.promise; throw new MarketplaceInstallBusyError(); }
@@ -201,10 +225,10 @@ export class ThemeMarketplaceClientService {
     const release = approvedThemeRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.theme_key);
     const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
     const stored = await this.#artifacts.put(content); const candidate: ThemeInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate);
-    const state = await this.#stage(userId, candidate, expected); return { theme_key: candidate.theme_key, version: candidate.version, status: state, restart_required: state === 'staged' };
+    const state = await this.#stage(userId, candidate, expected, slug); return { theme_key: candidate.theme_key, version: candidate.version, status: state, restart_required: state === 'staged' };
   }
   #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${themeInstallationSelect} WHERE installation.theme_key = $1`, [key])).rows[0]); }
-  #stage(userId: string, candidate: ThemeInstallCandidate, expected: InstallationRow | undefined): Promise<InstallationState> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => { await installationLock(client, 'theme', candidate.theme_key); const current = (await client.query<InstallationRow>(`${themeInstallationSelect} WHERE installation.theme_key = $1 FOR UPDATE`, [candidate.theme_key])).rows[0]; if (current && current.status !== 'quarantined' && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) return current.status; if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError(); if (current) { const updated = await client.query(`UPDATE theme_installations SET marketplace_release_id = $2, version = $3, artifact_object_key = $4, artifact_sha256 = $5, manifest = $6::JSONB, status = 'staged', restart_required = TRUE, installed_by_user_id = $7::BIGINT, installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL WHERE theme_key = $1 AND revision = $8::BIGINT`, [candidate.theme_key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId, current.revision]); if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; } const inserted = await client.query(`INSERT INTO theme_installations (theme_key, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, status, restart_required, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6::JSONB, 'staged', TRUE, $7::BIGINT) ON CONFLICT (theme_key) DO NOTHING`, [candidate.theme_key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId]); if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; }); }
+  #stage(userId: string, candidate: ThemeInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => { await installationLock(client, 'theme', candidate.theme_key); const current = (await client.query<InstallationRow>(`${themeInstallationSelect} WHERE installation.theme_key = $1 FOR UPDATE`, [candidate.theme_key])).rows[0]; if (current && current.status !== 'quarantined' && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) return current.status; if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError(); if (current) { const updated = await client.query(`UPDATE theme_installations SET marketplace_slug = $2, marketplace_release_id = $3, version = $4, artifact_object_key = $5, artifact_sha256 = $6, manifest = $7::JSONB, status = 'staged', restart_required = TRUE, installed_by_user_id = $8::BIGINT, installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL WHERE theme_key = $1 AND revision = $9::BIGINT`, [candidate.theme_key, slug, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId, current.revision]); if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; } const inserted = await client.query(`INSERT INTO theme_installations (theme_key, marketplace_slug, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, status, restart_required, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB, 'staged', TRUE, $8::BIGINT) ON CONFLICT (theme_key) DO NOTHING`, [candidate.theme_key, slug, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId]); if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; }); }
 }
 
 export class LanguageMarketplaceClientService {
@@ -214,20 +238,126 @@ export class LanguageMarketplaceClientService {
   readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<LanguageInstallation> }>();
   #activeInstallations = 0;
   constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: LanguageArtifactStore = new FileLanguageArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction) { this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; }
-  search(query: MarketplaceListQuery = {}): Promise<MarketplaceLanguagePage> { return this.#transport.json<MarketplaceLanguagePage>('/api/v1/marketplace/languages', query); }
+  async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplaceLanguagePage> { const page = await this.#transport.json<MarketplaceLanguagePage>('/api/v1/marketplace/languages', query); return enrichMarketplacePage(this.#runTransaction, userId, page, 'language', 'language_key'); }
+  updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> { return saveUpdatePolicy(this.#runTransaction, userId, 'language', key, input); }
+  async updateCandidate(userId: string, slug: string, channel: ExtensionUpdateChannel): Promise<{ releaseId: string; version: string } | undefined> { return selectMarketplaceRelease(await this.#transport.json<unknown>(`/api/v1/marketplace/languages/${encodeURIComponent(slug)}`), channel); }
   async install(userId: string, slug: string, releaseId: string): Promise<LanguageInstallation> {
     if (!EXTENSION_KEY.test(slug) || !RELEASE_ID.test(releaseId)) throw new MarketplaceClientInputError(); const existing = this.#inFlight.get(slug); if (existing) { if (existing.releaseId === releaseId) return existing.promise; throw new MarketplaceInstallBusyError(); } if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError(); this.#activeInstallations += 1; const promise = this.#install(userId, slug, releaseId); this.#inFlight.set(slug, { releaseId, promise }); try { return await promise; } finally { this.#inFlight.delete(slug); this.#activeInstallations -= 1; }
   }
   async #install(userId: string, slug: string, releaseId: string): Promise<LanguageInstallation> {
-    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.language_key); const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); const state = await this.#stage(userId, candidate, expected); return { language_key: candidate.language_key, version: candidate.version, status: state, restart_required: state === 'staged' };
+    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.language_key); const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); const state = await this.#stage(userId, candidate, expected, slug); return { language_key: candidate.language_key, version: candidate.version, status: state, restart_required: state === 'staged' };
   }
   #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1`, [key])).rows[0]); }
-  #stage(userId: string, candidate: LanguageInstallCandidate, expected: InstallationRow | undefined): Promise<InstallationState> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => { await installationLock(client, 'language', candidate.language_key); const current = (await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1 FOR UPDATE`, [candidate.language_key])).rows[0]; if (current && current.status !== 'quarantined' && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) return current.status; if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError(); if (current) { const updated = await client.query(`UPDATE language_installations SET marketplace_release_id = $2, version = $3, artifact_object_key = $4, artifact_sha256 = $5, manifest = $6::JSONB, status = 'staged', restart_required = TRUE, installed_by_user_id = $7::BIGINT, installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL WHERE language_key = $1 AND revision = $8::BIGINT`, [candidate.language_key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId, current.revision]); if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; } const inserted = await client.query(`INSERT INTO language_installations (language_key, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, status, restart_required, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6::JSONB, 'staged', TRUE, $7::BIGINT) ON CONFLICT (language_key) DO NOTHING`, [candidate.language_key, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId]); if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; }); }
+  #stage(userId: string, candidate: LanguageInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => { await installationLock(client, 'language', candidate.language_key); const current = (await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1 FOR UPDATE`, [candidate.language_key])).rows[0]; if (current && current.status !== 'quarantined' && sameRelease(current, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256)) return current.status; if (!sameSnapshot(current, expected)) throw new MarketplaceInstallationConflictError(); if (current) { const updated = await client.query(`UPDATE language_installations SET marketplace_slug = $2, marketplace_release_id = $3, version = $4, artifact_object_key = $5, artifact_sha256 = $6, manifest = $7::JSONB, status = 'staged', restart_required = TRUE, installed_by_user_id = $8::BIGINT, installed_at = NOW(), loaded_at = NULL, diagnostic_code = NULL WHERE language_key = $1 AND revision = $9::BIGINT`, [candidate.language_key, slug, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId, current.revision]); if (updated.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; } const inserted = await client.query(`INSERT INTO language_installations (language_key, marketplace_slug, marketplace_release_id, version, artifact_object_key, artifact_sha256, manifest, status, restart_required, installed_by_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB, 'staged', TRUE, $8::BIGINT) ON CONFLICT (language_key) DO NOTHING`, [candidate.language_key, slug, candidate.release_id, candidate.version, candidate.artifact_object_key, candidate.artifact_sha256, JSON.stringify(candidate.manifest), userId]); if (inserted.rowCount !== 1) throw new MarketplaceInstallationConflictError(); return 'staged'; }); }
+}
+
+type MarketplacePage = {
+  items: readonly (MarketplaceReleaseChannels & Record<string, unknown>)[];
+  page: { limit: number; offset: number; total: number };
+};
+
+async function enrichMarketplacePage<T extends MarketplacePage>(
+  runTransaction: InstallationTransactionRunner,
+  userId: string,
+  page: T,
+  authority: 'plugin' | 'theme' | 'language',
+  keyName: 'plugin_key' | 'theme_key' | 'language_key',
+): Promise<T> {
+  const keys = page.items.map((item) => item[keyName]).filter((key): key is string => typeof key === 'string' && EXTENSION_KEY.test(key));
+  const rows = keys.length === 0 ? [] : await runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(
+    `${installationSelect(authority)} WHERE installation.${keyName} = ANY($1::TEXT[])`,
+    [keys],
+  )).rows);
+  const installed = new Map(rows.map((row) => [row.key, row]));
+  const items = page.items.map((item) => {
+    const row = installed.get(item[keyName] as string);
+    const release = row ? releaseForChannel(item, row.update_channel) : undefined;
+    return {
+      ...item,
+      installed_version: row?.version ?? null,
+      update_available: Boolean(row && release && compareExtensionVersions(release.version, row.version) > 0),
+      auto_update: row?.auto_update ?? false,
+      update_channel: row?.update_channel ?? 'stable',
+      installation_revision: row?.revision ?? null,
+    };
+  });
+  return { ...page, items } as T;
+}
+
+function saveUpdatePolicy(
+  runTransaction: InstallationTransactionRunner,
+  userId: string,
+  authority: 'plugin' | 'theme' | 'language',
+  key: string,
+  input: ExtensionUpdatePolicyInput,
+): Promise<ExtensionUpdatePolicy> {
+  if (!EXTENSION_KEY.test(key) || !/^[1-9][0-9]{0,18}$/u.test(input.revision)
+    || typeof input.auto_update !== 'boolean' || !['stable', 'beta'].includes(input.update_channel)) throw new MarketplaceClientInputError();
+  const keyName = `${authority}_key`;
+  return runTransaction({ userId, platformAdmin: true }, async (client) => {
+    const result = await client.query<{ auto_update: boolean; update_channel: ExtensionUpdateChannel; revision: string }>(
+      `UPDATE ${authority}_installations SET auto_update = $2, update_channel = $3 WHERE ${keyName} = $1 AND revision = $4::BIGINT RETURNING auto_update, update_channel, revision::TEXT`,
+      [key, input.auto_update, input.update_channel, input.revision],
+    );
+    const saved = result.rows[0];
+    if (!saved) throw new MarketplaceInstallationConflictError();
+    return saved;
+  });
+}
+
+function releaseForChannel(item: MarketplaceReleaseChannels, channel: ExtensionUpdateChannel): { version: string; releaseId: string } | undefined {
+  const candidates = [item.stable_version && item.stable_release_id ? { version: item.stable_version, releaseId: item.stable_release_id } : undefined,
+    channel === 'beta' && item.beta_version && item.beta_release_id ? { version: item.beta_version, releaseId: item.beta_release_id } : undefined].filter((entry): entry is { version: string; releaseId: string } => Boolean(entry));
+  return candidates.reduce<{ version: string; releaseId: string } | undefined>((latest, candidate) => !latest || compareExtensionVersions(candidate.version, latest.version) > 0 ? candidate : latest, undefined);
+}
+
+function selectMarketplaceRelease(value: unknown, channel: ExtensionUpdateChannel): { releaseId: string; version: string } | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new MarketplaceClientIntegrityError();
+  const raw = value as MarketplaceReleaseChannels & Record<string, unknown>;
+  const selected = releaseForChannel(raw, channel);
+  if (!selected) return undefined;
+  return selected;
 }
 
 export function createPluginMarketplaceClientService(): PluginMarketplaceClientService { return new PluginMarketplaceClientService(); }
 export function createThemeMarketplaceClientService(): ThemeMarketplaceClientService { return new ThemeMarketplaceClientService(); }
 export function createLanguageMarketplaceClientService(): LanguageMarketplaceClientService { return new LanguageMarketplaceClientService(); }
+
+/** Checks opted-in installations and stages at most `limit` verified updates per run. */
+export async function runAutomaticExtensionUpdates(
+  userId: string,
+  environment: NodeJS.ProcessEnv = process.env,
+  limit = 10,
+): Promise<number> {
+  if (!/^[1-9][0-9]{0,18}$/u.test(userId) || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) throw new MarketplaceClientInputError();
+  const plugin = new PluginMarketplaceClientService(environment);
+  const theme = new ThemeMarketplaceClientService(environment);
+  const language = new LanguageMarketplaceClientService(environment);
+  let completed = 0;
+  for (const [authority, service] of [['plugin', plugin], ['theme', theme], ['language', language]] as const) {
+    if (completed >= limit) break;
+    const rows = await runAutomaticRows(userId, authority, limit - completed);
+    for (const row of rows) {
+      if (completed >= limit) break;
+      try {
+        const candidate = await service.updateCandidate(userId, row.marketplace_slug, row.update_channel);
+        if (!candidate || compareExtensionVersions(candidate.version, row.version) <= 0) continue;
+        await service.install(userId, row.marketplace_slug, candidate.releaseId);
+        completed += 1;
+      } catch (error) {
+        if (error instanceof MarketplaceInstallBusyError || error instanceof MarketplaceClientUnavailableError) continue;
+        console.error(`Automatic ${authority} update failed for ${row.key}.`, error);
+      }
+    }
+  }
+  return completed;
+}
+
+async function runAutomaticRows(userId: string, authority: 'plugin' | 'theme' | 'language', limit: number): Promise<InstallationRow[]> {
+  return withTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(
+    `${installationSelect(authority)} WHERE installation.auto_update AND installation.status <> 'quarantined' ORDER BY installation.updated_at ASC, installation.id ASC LIMIT $1`, [limit],
+  )).rows);
+}
 
 export class MarketplaceClientInputError extends Error {}
 export class MarketplaceClientUnavailableError extends Error {}
@@ -258,9 +388,10 @@ function releaseObject(value: unknown, expectedReleaseId: string, keyName: 'plug
 function sameRelease(row: InstallationRow, releaseId: string, version: string, objectKey: string, checksum: string): boolean { return row.marketplace_release_id === releaseId && row.version === version && row.artifact_object_key === objectKey && row.artifact_sha256 === checksum; }
 function sameSnapshot(current: InstallationRow | undefined, expected: InstallationRow | undefined): boolean { if (!current || !expected) return current === expected; return current.id === expected.id && current.revision === expected.revision; }
 function installationLock(client: PoolClient, authority: 'plugin' | 'theme' | 'language', key: string): Promise<unknown> { return client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))`, [`${authority}-installation`, key]); }
-const pluginInstallationSelect = `SELECT installation.id::TEXT, installation.plugin_key AS key, installation.marketplace_release_id, installation.version, installation.artifact_object_key, installation.artifact_sha256, installation.status, installation.revision::TEXT FROM plugin_installations AS installation`;
-const themeInstallationSelect = `SELECT installation.id::TEXT, installation.theme_key AS key, installation.marketplace_release_id, installation.version, installation.artifact_object_key, installation.artifact_sha256, installation.status, installation.revision::TEXT FROM theme_installations AS installation`;
-const languageInstallationSelect = `SELECT installation.id::TEXT, installation.language_key AS key, installation.marketplace_release_id, installation.version, installation.artifact_object_key, installation.artifact_sha256, installation.status, installation.revision::TEXT FROM language_installations AS installation`;
+const pluginInstallationSelect = `SELECT installation.id::TEXT, installation.plugin_key AS key, installation.marketplace_slug, installation.marketplace_release_id, installation.version, installation.artifact_object_key, installation.artifact_sha256, installation.status, installation.revision::TEXT, installation.auto_update, installation.update_channel, installation.installed_by_user_id::TEXT FROM plugin_installations AS installation`;
+const themeInstallationSelect = `SELECT installation.id::TEXT, installation.theme_key AS key, installation.marketplace_slug, installation.marketplace_release_id, installation.version, installation.artifact_object_key, installation.artifact_sha256, installation.status, installation.revision::TEXT, installation.auto_update, installation.update_channel, installation.installed_by_user_id::TEXT FROM theme_installations AS installation`;
+const languageInstallationSelect = `SELECT installation.id::TEXT, installation.language_key AS key, installation.marketplace_slug, installation.marketplace_release_id, installation.version, installation.artifact_object_key, installation.artifact_sha256, installation.status, installation.revision::TEXT, installation.auto_update, installation.update_channel, installation.installed_by_user_id::TEXT FROM language_installations AS installation`;
+function installationSelect(authority: 'plugin' | 'theme' | 'language'): string { return authority === 'plugin' ? pluginInstallationSelect : authority === 'theme' ? themeInstallationSelect : languageInstallationSelect; }
 async function boundedBody(response: Response, maximumBytes: number, invalid: () => Error): Promise<Buffer> { const reader = response.body?.getReader(); if (!reader) throw invalid(); const chunks: Uint8Array[] = []; let total = 0; try { while (true) { const next = await reader.read(); if (next.done) break; if (!next.value) continue; total += next.value.byteLength; if (total > maximumBytes) { try { await reader.cancel(); } catch {} throw invalid(); } chunks.push(next.value); } } finally { reader.releaseLock(); } return Buffer.concat(chunks, total); }
 async function validateDeclaredLength(response: Response, maximumBytes: number, invalid: () => Error): Promise<void> { const raw = response.headers.get('content-length'); if (raw === null) return; const value = Number(raw); if (Number.isSafeInteger(value) && value >= 0 && value <= maximumBytes) return; try { await response.body?.cancel(); } catch {} throw invalid(); }
 function marketplaceURL(raw: string | undefined): URL { if (!raw) throw new Error('MARKETPLACE_URL is required.'); const result = new URL(raw); if (result.protocol !== 'https:' || result.port || result.username || result.password || result.pathname !== '/' || result.search || result.hash || result.origin !== raw) throw new Error('MARKETPLACE_URL must be a canonical HTTPS origin without a public port.'); return result; }

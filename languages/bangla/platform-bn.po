@@ -3087,3 +3087,21 @@ msgstr ""
 
 msgid "View content"
 msgstr ""
+
+msgid "Beta"
+msgstr "বিটা"
+
+msgid "Enable auto-updates"
+msgstr "স্বয়ংক্রিয় আপডেট চালু করুন"
+
+msgid "Installed"
+msgstr "ইনস্টল করা হয়েছে"
+
+msgid "Not installed"
+msgstr "ইনস্টল করা নেই"
+
+msgid "Release channel"
+msgstr "রিলিজ চ্যানেল"
+
+msgid "Stable"
+msgstr "স্থিতিশীল"

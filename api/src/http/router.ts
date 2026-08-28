@@ -130,10 +130,13 @@ export function isMarketplaceOperation(operationId: string): boolean {
   return [
     'searchPluginMarketplace',
     'installPluginMarketplaceRelease',
+    'updatePluginUpdatePolicy',
     'searchThemeMarketplace',
     'installThemeMarketplaceRelease',
+    'updateThemeUpdatePolicy',
     'searchLanguageMarketplace',
     'installLanguageMarketplaceRelease',
+    'updateLanguageUpdatePolicy',
   ].includes(operationId);
 }
 

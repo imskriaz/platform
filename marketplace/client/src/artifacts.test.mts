@@ -81,6 +81,7 @@ function baseManifest() {
     key: 'sample',
     name: 'Sample',
     summary: 'Sample Theme.',
+    author: 'Platform Test Team',
     version: '1.0.0',
     hostApi: 1,
     allowedScopes: ['platform', 'network', 'site'] as const,

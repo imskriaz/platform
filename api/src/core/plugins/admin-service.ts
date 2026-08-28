@@ -34,6 +34,7 @@ function toAdminPlugin(item: AdminLifecycleItem): AdminPlugin {
     plugin_key: item.key,
     name: item.name,
     summary: item.summary,
+    author: item.author,
     version: item.version,
     host_api: item.hostApi,
     allowed_scopes: [...item.allowedScopes],

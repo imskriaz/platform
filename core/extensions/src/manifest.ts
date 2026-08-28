@@ -4,6 +4,8 @@ export type ExtensionIdentity = Readonly<{
   key: string;
   name: string;
   summary: string;
+  /** Public publisher/author label, equivalent to WordPress's Author header. */
+  author: string;
   version: string;
   hostApi: number;
   allowedScopes: readonly ExtensionScope[];
@@ -47,14 +49,14 @@ export function validateExtensionIdentity<T extends ExtensionIdentity>(identity:
 
 export function parsePluginManifest(value: unknown): PluginManifest {
   const input = validateIdentityValue(value, 'Plugin');
-  assertKeys(input, ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry'], 'Plugin');
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'serverEntry'], 'Plugin');
   if (input.serverEntry !== 'server.mjs') invalid('Plugin', input.key);
   return freezeManifest(input as unknown as PluginManifest);
 }
 
 export function parseThemeManifest(value: unknown): ThemeManifest {
   const input = validateIdentityValue(value, 'Theme');
-  assertKeys(input, ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'slotApiVersion', 'styleEntry', 'themeConfigEntry', 'templatesDirectory'], 'Theme');
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'slotApiVersion', 'styleEntry', 'themeConfigEntry', 'templatesDirectory'], 'Theme');
   if (!Number.isSafeInteger(input.slotApiVersion) || (input.slotApiVersion as number) < 1
     || input.styleEntry !== 'style.css'
     || input.themeConfigEntry !== 'theme.json'
@@ -64,7 +66,7 @@ export function parseThemeManifest(value: unknown): ThemeManifest {
 
 export function parseLanguageManifest(value: unknown): LanguageManifest {
   const input = validateIdentityValue(value, 'Language');
-  assertKeys(input, ['key', 'name', 'summary', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'locale', 'flagEmoji', 'pathSegment', 'textDomain', 'templateEntry', 'sourceEntry', 'translationEntry'], 'Language');
+  assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'locale', 'flagEmoji', 'pathSegment', 'textDomain', 'templateEntry', 'sourceEntry', 'translationEntry'], 'Language');
   const catalogValues = [input.textDomain, input.templateEntry, input.sourceEntry, input.translationEntry];
   const hasCatalog = catalogValues.some((entry) => entry !== undefined);
   if (typeof input.locale !== 'string' || !LOCALE.test(input.locale)
@@ -106,6 +108,43 @@ export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(ma
 
 export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && KEY.test(value); }
 export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && VERSION.test(value); }
+export type ExtensionUpdateChannel = 'stable' | 'beta';
+export function extensionVersionChannel(version: string): ExtensionUpdateChannel {
+  if (!validExtensionVersion(version)) throw new Error(`Extension version ${JSON.stringify(version)} is invalid.`);
+  return version.includes('-') ? 'beta' : 'stable';
+}
+export function compareExtensionVersions(left: string, right: string): number {
+  if (!validExtensionVersion(left) || !validExtensionVersion(right)) throw new Error('Extension version is invalid.');
+  const [leftCore, leftPrerelease] = left.split('-', 2) as [string, string?];
+  const [rightCore, rightPrerelease] = right.split('-', 2) as [string, string?];
+  const leftParts = leftCore.split('.').map(BigInt);
+  const rightParts = rightCore.split('.').map(BigInt);
+  for (let index = 0; index < 3; index += 1) {
+    if (leftParts[index]! !== rightParts[index]!) return leftParts[index]! < rightParts[index]! ? -1 : 1;
+  }
+  if (leftPrerelease === undefined || rightPrerelease === undefined) {
+    return leftPrerelease === rightPrerelease ? 0 : leftPrerelease === undefined ? 1 : -1;
+  }
+  const leftIdentifiers = leftPrerelease.split('.');
+  const rightIdentifiers = rightPrerelease.split('.');
+  for (let index = 0; index < Math.max(leftIdentifiers.length, rightIdentifiers.length); index += 1) {
+    const leftIdentifier = leftIdentifiers[index];
+    const rightIdentifier = rightIdentifiers[index];
+    if (leftIdentifier === undefined || rightIdentifier === undefined) return leftIdentifier === rightIdentifier ? 0 : leftIdentifier === undefined ? -1 : 1;
+    if (leftIdentifier === rightIdentifier) continue;
+    const leftNumeric = /^[0-9]+$/u.test(leftIdentifier);
+    const rightNumeric = /^[0-9]+$/u.test(rightIdentifier);
+    if (leftNumeric && rightNumeric) {
+      const leftNumber = BigInt(leftIdentifier);
+      const rightNumber = BigInt(rightIdentifier);
+      if (leftNumber === rightNumber) continue;
+      return leftNumber < rightNumber ? -1 : 1;
+    }
+    if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
+    return leftIdentifier < rightIdentifier ? -1 : 1;
+  }
+  return 0;
+}
 
 function validateIdentityValue(value: unknown, family: string): Record<string, unknown> {
   const input = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
@@ -113,7 +152,7 @@ function validateIdentityValue(value: unknown, family: string): Record<string, u
   const dependencies = input?.dependencies;
   const allowedScopes = input?.allowedScopes;
   if (!KEY.test(typeof key === 'string' ? key : '') || (key as string).length > 160
-    || !safeText(input?.name, 160) || !safeText(input?.summary, 500)
+    || !safeText(input?.name, 160) || !safeText(input?.summary, 500) || !safeText(input?.author, 160)
     || typeof input?.version !== 'string' || !VERSION.test(input.version)
     || input?.hostApi !== 1 || !Array.isArray(allowedScopes) || !validScopes(allowedScopes)
     || !Array.isArray(dependencies) || dependencies.length > 50
