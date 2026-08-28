@@ -3,6 +3,7 @@
 import {
   ApiError,
   type AdminTerm,
+  useActiveLanguages,
   useAdminTerms,
   useCreateAdminTerm,
   useDeleteAdminTerm,
@@ -38,6 +39,9 @@ const emptyTermDraft = {
 export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   const __ = useAdminTranslations();
   const locale = useAdminLocale();
+  const activeLanguages = useActiveLanguages({ retry: false });
+  const localeAvailable = activeLanguages.data?.some((language) => language.locale === locale) ?? false;
+  const languagesLoading = activeLanguages.isLoading;
   const label = taxonomy === 'category' ? 'Categories' : 'Tags';
   const singular = taxonomy === 'category' ? 'Category' : 'Tag';
   const [offset, setOffset] = useState(0);
@@ -49,8 +53,8 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   const [editing, setEditing] = useState<AdminTerm | null>(null);
   const [draft, setDraft] = useState(emptyTermDraft);
   const [notice, setNotice] = useState('');
-  const list = useAdminTerms({ taxonomy, locale, search: search || undefined, limit: pageSize, offset });
-  const availableParents = useAdminTerms({ taxonomy: 'category', locale, limit: 100, offset: 0 });
+  const list = useAdminTerms({ taxonomy, locale, search: search || undefined, limit: pageSize, offset }, { enabled: Boolean(locale) && localeAvailable });
+  const availableParents = useAdminTerms({ taxonomy: 'category', locale, limit: 100, offset: 0 }, { enabled: Boolean(locale) && localeAvailable });
   const create = useCreateAdminTerm();
   const update = useUpdateAdminTerm();
   const remove = useDeleteAdminTerm();
@@ -74,6 +78,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
   }
 
   async function saveTerm() {
+    if (!localeAvailable) return;
     const name = draft.name.trim();
     const slug = contentSlug(draft.slug || name);
     if (!name || !slug) return;
@@ -152,7 +157,7 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
         id={`${taxonomy}-bulk-action`}
         className="h-11 min-w-40 rounded-none border border-[var(--border-strong)] bg-white px-2 text-sm sm:h-8"
         value={bulkAction}
-        disabled={pending}
+        disabled={pending || !localeAvailable}
         onChange={(event) => setBulkAction(event.target.value)}
       >
         <option value="">{__('Bulk actions')}</option>
@@ -213,6 +218,9 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
     >
       {notice && <p className="mb-3 border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2 text-sm" role="status">{notice}</p>}
       {error && <p className="mb-3 border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">{__(taxonomyError(error))}</p>}
+      {languagesLoading && <p className="border border-[var(--border-strong)] bg-white py-8 text-center text-sm text-[var(--text-secondary)]">{__('Checking available languages')}…</p>}
+      {!languagesLoading && activeLanguages.error && <ErrorState title={__('Languages unavailable')} onRetry={() => activeLanguages.refetch()} />}
+      {!languagesLoading && !activeLanguages.error && !localeAvailable && <AdminListEmpty title={__('No active language')} description={__('Enable a Site language before adding categories or tags.')} />}
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(18rem,30rem)_minmax(0,1fr)] xl:items-start">
         <TermForm
           taxonomy={taxonomy}
@@ -223,10 +231,11 @@ export function TaxonomyWorkspace({ taxonomy }: { taxonomy: Taxonomy }) {
           onCancel={resetForm}
           onChange={setDraft}
           onSave={saveTerm}
+          disabled={!localeAvailable}
         />
         <section className="min-w-0" aria-label={`${label} list`}>
           <AdminListToolbar actions={bulkControls} label={label} total={list.data?.page.total} />
-          {list.isLoading && <p className="border border-[var(--border-strong)] bg-white py-8 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
+          {localeAvailable && list.isLoading && <p className="border border-[var(--border-strong)] bg-white py-8 text-center text-sm text-[var(--text-secondary)]">{__('Loading')} {__(label)}…</p>}
           {list.error && <ErrorState title={`${__(label)} ${__('unavailable')}`} onRetry={() => list.refetch()} />}
           {list.data?.items.length === 0 && <AdminListEmpty title={`No ${label.toLowerCase()} found`} description={`Add the first ${singular.toLowerCase()} or change the current search.`} />}
           {list.data && list.data.items.length > 0 && (
@@ -252,6 +261,7 @@ function TermForm({
   onCancel,
   onChange,
   onSave,
+  disabled,
 }: {
   taxonomy: Taxonomy;
   editing: AdminTerm | null;
@@ -261,6 +271,7 @@ function TermForm({
   onCancel: () => void;
   onChange: (draft: typeof emptyTermDraft) => void;
   onSave: () => void;
+  disabled: boolean;
 }) {
   const __ = useAdminTranslations();
   const singular = taxonomy === 'category' ? 'Category' : 'Tag';
@@ -270,18 +281,18 @@ function TermForm({
       <div className="space-y-4">
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-name">
           {__('Name')}
-          <Input id="term-name" className="h-10 rounded-none bg-white font-normal" maxLength={160} required value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
+          <Input id="term-name" className="h-10 rounded-none bg-white font-normal" maxLength={160} required disabled={disabled} value={draft.name} onChange={(event) => onChange({ ...draft, name: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The name is how it appears on your Site.')}</span>
         </label>
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-slug">
           {__('Slug')}
-          <Input id="term-slug" className="h-10 rounded-none bg-white font-mono font-normal" maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={draft.slug} onChange={(event) => onChange({ ...draft, slug: contentSlug(event.target.value) })} />
+          <Input id="term-slug" className="h-10 rounded-none bg-white font-mono font-normal" maxLength={120} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" disabled={disabled} value={draft.slug} onChange={(event) => onChange({ ...draft, slug: contentSlug(event.target.value) })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The slug is the URL-friendly version of the name.')}</span>
         </label>
         {taxonomy === 'category' && (
           <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-parent">
             {__('Parent Category')}
-            <select id="term-parent" className="h-10 max-w-56 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal" value={draft.parentTermID} onChange={(event) => onChange({ ...draft, parentTermID: event.target.value })}>
+            <select id="term-parent" className="h-10 max-w-56 rounded-none border border-[var(--border-strong)] bg-white px-2 font-normal" disabled={disabled} value={draft.parentTermID} onChange={(event) => onChange({ ...draft, parentTermID: event.target.value })}>
               <option value="">{__('None')}</option>
               {parents.filter((term) => term.id !== editing?.id).map((term) => <option key={term.id} value={term.id}>{term.name}</option>)}
             </select>
@@ -290,11 +301,11 @@ function TermForm({
         )}
         <label className="grid gap-1 text-[13px] font-semibold" htmlFor="term-description">
           {__('Description')}
-          <textarea id="term-description" className="min-h-28 resize-y rounded-none border border-[var(--border-strong)] bg-white p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" maxLength={2000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
+          <textarea id="term-description" className="min-h-28 resize-y rounded-none border border-[var(--border-strong)] bg-white p-2 font-normal outline-none focus:ring-2 focus:ring-[var(--teal-600)]" disabled={disabled} maxLength={2000} value={draft.description} onChange={(event) => onChange({ ...draft, description: event.target.value })} />
           <span className="text-xs font-normal leading-5 text-[var(--text-secondary)]">{__('The description is optional and may be shown by the active theme.')}</span>
         </label>
         <div className="flex items-center gap-2">
-          <Button type="button" className="rounded-none" disabled={pending || !draft.name.trim()} onClick={onSave}>{__(editing ? 'Update {item}' : 'Add {item}', { item: __(singular) })}</Button>
+          <Button type="button" className="rounded-none" disabled={disabled || pending || !draft.name.trim()} onClick={onSave}>{__(editing ? 'Update {item}' : 'Add {item}', { item: __(singular) })}</Button>
           {editing && <Button type="button" variant="outline" className="rounded-none" disabled={pending} onClick={onCancel}>{__('Cancel')}</Button>}
         </div>
       </div>

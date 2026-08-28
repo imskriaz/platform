@@ -23,13 +23,27 @@ export function useAppearanceMode(): AppearanceModeContextValue {
 
 export function AppearanceModeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<AppearanceMode>('system');
+  const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'system' || stored === 'light' || stored === 'dark') setMode(stored);
+    setStorageReady(true);
   }, []);
 
   useEffect(() => {
+    const syncStoredMode = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) return;
+      if (event.newValue === 'system' || event.newValue === 'light' || event.newValue === 'dark') {
+        setMode(event.newValue);
+      }
+    };
+    window.addEventListener('storage', syncStoredMode);
+    return () => window.removeEventListener('storage', syncStoredMode);
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const resolved = mode === 'dark' || (mode === 'system' && media.matches) ? 'dark' : 'light';
@@ -42,7 +56,7 @@ export function AppearanceModeProvider({ children }: { children: React.ReactNode
       media.addEventListener?.('change', apply);
       return () => media.removeEventListener?.('change', apply);
     }
-  }, [mode]);
+  }, [mode, storageReady]);
 
   return (
     <AppearanceContext.Provider value={{ mode, setMode }}>

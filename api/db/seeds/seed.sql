@@ -357,6 +357,19 @@ ON CONFLICT (network_id, site_id, language_key) DO UPDATE SET
     updated_at = NOW()
 WHERE languages.status IS DISTINCT FROM EXCLUDED.status;
 
+-- Platform scope makes compiled Languages available; each Network chooses its
+-- active Languages independently. Enable both built-ins for every seeded
+-- Network so locale-backed content and taxonomy flows are usable on all Sites.
+INSERT INTO languages
+    (network_id, site_id, language_key, status)
+SELECT network.id, NULL, language.language_key, 'enabled'
+FROM networks AS network
+CROSS JOIN (VALUES ('english'), ('bangla')) AS language(language_key)
+ON CONFLICT (network_id, site_id, language_key) DO UPDATE SET
+    status = EXCLUDED.status,
+    updated_at = NOW()
+WHERE languages.status IS DISTINCT FROM EXCLUDED.status;
+
 INSERT INTO themes (theme_key, status)
 VALUES ('community', 'enabled')
 ON CONFLICT (network_id, site_id, theme_key) DO UPDATE SET

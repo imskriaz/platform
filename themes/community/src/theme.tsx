@@ -94,7 +94,7 @@ function PublicHeader({
               aria-current={
                 pathIsActive(activePath, item.href) ? "page" : undefined
               }
-              className={`inline-flex min-w-20 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors ${pathIsActive(activePath, item.href) ? "border-[var(--site-secondary)] text-[var(--site-primary)]" : "border-transparent text-[var(--site-muted-text)] hover:text-[var(--site-primary)]"}`}
+              className={`inline-flex min-w-20 items-center justify-center border-b-2 px-3 text-sm font-semibold transition-colors ${pathIsActive(activePath, item.href) ? "border-[var(--site-secondary)] text-[var(--site-link)]" : "border-transparent text-[var(--site-muted-text)] hover:text-[var(--site-text)]"}`}
             >
               {item.label}
             </Link>
@@ -104,7 +104,7 @@ function PublicHeader({
           {userDisplayName ? (
             <Link
               href="/"
-              className="inline-flex min-h-10 items-center gap-2 rounded-[var(--site-control-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] px-3 text-sm font-semibold text-[var(--site-primary)]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-[var(--site-control-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] px-3 text-sm font-semibold text-[var(--site-text)]"
             >
               <Avatar name={userDisplayName} />
               <span className="hidden sm:inline">Member area</span>
@@ -113,7 +113,7 @@ function PublicHeader({
             <>
               <Link
                 href="/login"
-                className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-[var(--site-primary)]"
+                className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-[var(--site-text)]"
               >
                 Sign in
               </Link>
@@ -127,7 +127,7 @@ function PublicHeader({
           )}
           <details className="relative md:hidden">
             <summary
-              className="grid size-10 cursor-pointer list-none place-items-center rounded-[var(--site-control-radius)] border border-[var(--site-border)] text-[var(--site-primary)]"
+              className="grid size-10 cursor-pointer list-none place-items-center rounded-[var(--site-control-radius)] border border-[var(--site-border)] text-[var(--site-text)]"
               aria-label="Open site menu"
             >
               <Menu className="size-5" aria-hidden="true" />
@@ -247,7 +247,7 @@ function MemberHeader({
                 className="grid size-10 cursor-pointer list-none place-items-center rounded-[var(--site-control-radius)] hover:bg-[var(--site-background)]"
                 aria-label="Open member menu"
               >
-                <Menu className="size-5 text-[var(--site-primary)]" aria-hidden="true" />
+                <Menu className="size-5 text-[var(--site-text)]" aria-hidden="true" />
               </summary>
               <nav
                 className="absolute right-0 top-12 w-64 rounded-[var(--site-card-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] p-2 text-[var(--site-text)] shadow-xl"
@@ -265,7 +265,7 @@ function MemberHeader({
         <div className="border-b border-[var(--site-border)] bg-[var(--site-surface)] text-[var(--site-text)]">
           <div className="mx-auto flex h-11 max-w-[var(--site-content-width)] items-center gap-[var(--site-component-gap)] px-[var(--site-page-gutter)]">
             <details className="relative">
-              <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-[var(--site-control-radius)] px-2 text-sm font-bold text-[var(--site-primary)] hover:bg-[var(--site-background)]">
+              <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-[var(--site-control-radius)] px-2 text-sm font-bold text-[var(--site-text)] hover:bg-[var(--site-background)]">
                 {activeNetwork.label}
                 <ChevronDown className="size-4" aria-hidden="true" />
               </summary>
@@ -316,7 +316,7 @@ function Brand({
       className={`flex min-w-0 items-center gap-2.5 ${compact ? "max-w-44" : "max-w-[19rem]"}`}
     >
       <span
-        className={`grid shrink-0 place-items-center overflow-hidden rounded-[var(--site-control-radius)] font-black ${compact ? "size-9 text-[11px]" : "size-10 text-xs"} bg-[var(--site-primary)] text-[var(--site-surface)]`}
+        className={`grid shrink-0 place-items-center overflow-hidden rounded-[var(--site-control-radius)] font-black ${compact ? "size-9 text-[11px]" : "size-10 text-xs"} bg-[var(--site-primary)] text-[var(--site-on-primary)]`}
       >
         {site.iconUrl ? (
           <img alt="" className="size-full object-cover" src={site.iconUrl} />
@@ -395,7 +395,7 @@ function MemberNavLink({
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`flex min-w-20 flex-col items-center justify-center border-b-2 px-2 text-[11px] font-semibold ${active ? "border-[var(--site-primary)] text-[var(--site-primary)]" : "border-transparent text-[var(--site-muted-text)] hover:text-[var(--site-primary)]"}`}
+      className={`flex min-w-20 flex-col items-center justify-center border-b-2 px-2 text-[11px] font-semibold ${active ? "border-[var(--site-link)] text-[var(--site-link)]" : "border-transparent text-[var(--site-muted-text)] hover:text-[var(--site-text)]"}`}
     >
       <Icon className="mb-0.5 size-[19px]" aria-hidden="true" />
       {item.label}
@@ -459,9 +459,9 @@ function Footer({
       </footer>
     );
   return (
-    <footer className="mt-auto bg-[var(--site-primary)] px-4 py-10 text-center text-sm text-[var(--site-surface)]/70">
+    <footer className="mt-auto bg-[var(--site-primary)] px-4 py-10 text-center text-sm text-[var(--site-on-primary)]/70">
       {widgets}
-      <strong className="block text-[var(--site-surface)]">{site.siteName}</strong>
+      <strong className="block text-[var(--site-on-primary)]">{site.siteName}</strong>
       <span className="mt-1 block">Connected through {site.networkName}</span>
       {privacyLink && <span className="mt-2 block underline">{privacyLink}</span>}
     </footer>
@@ -501,7 +501,7 @@ function PublicHome({
             <p className="text-xs font-black uppercase tracking-[0.2em] text-[var(--site-secondary)]">
               {publicContent.eyebrow}
             </p>
-            <h1 className="mt-4 max-w-3xl text-4xl font-black tracking-[-0.035em] text-[var(--site-primary)] sm:text-5xl">
+            <h1 className="mt-4 max-w-3xl text-4xl font-black tracking-[-0.035em] text-[var(--site-text)] sm:text-5xl">
               {publicContent.title}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--site-muted-text)]">
@@ -516,20 +516,20 @@ function PublicHome({
               </Link>
               <Link
                 href={publicContent.secondaryAction.href}
-                className="inline-flex min-h-11 items-center rounded-[var(--site-control-radius)] border border-[var(--site-primary)] bg-[var(--site-surface)] px-5 text-sm font-bold text-[var(--site-primary)]"
+                className="inline-flex min-h-11 items-center rounded-[var(--site-control-radius)] border border-[var(--site-link)] bg-[var(--site-surface)] px-5 text-sm font-bold text-[var(--site-link)]"
               >
                 {publicContent.secondaryAction.label}
               </Link>
             </div>
           </div>
-          <div className="site-card !bg-[var(--site-primary)] !text-[var(--site-surface)] p-[var(--site-card-padding)]">
+          <div className="site-card !bg-[var(--site-primary)] !text-[var(--site-on-primary)] p-[var(--site-card-padding)]">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--site-secondary)]">
               {publicContent.featureEyebrow}
             </p>
             <h2 className="mt-3 text-2xl font-bold">
               {publicContent.featureTitle}
             </h2>
-            <p className="mt-8 border-t border-[var(--site-surface)]/15 pt-4 text-sm leading-6 text-[var(--site-surface)]/70">
+            <p className="mt-8 border-t border-[var(--site-on-primary)]/15 pt-4 text-sm leading-6 text-[var(--site-on-primary)]/70">
               {publicContent.featureDescription}
             </p>
           </div>
@@ -541,7 +541,7 @@ function PublicHome({
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[var(--site-secondary)]">
               {publicContent.updatesEyebrow}
             </p>
-            <h2 className="mt-1 text-2xl font-black text-[var(--site-primary)]">
+            <h2 className="mt-1 text-2xl font-black text-[var(--site-text)]">
               {publicContent.updatesTitle}
             </h2>
           </div>
@@ -674,7 +674,7 @@ function MemberHome({
               className="site-card overflow-hidden transition-shadow hover:shadow-[var(--site-card-shadow)]"
             >
               <div className="flex items-start gap-3 px-4 pt-4">
-                <span className="grid size-10 shrink-0 place-items-center rounded-[var(--site-control-radius)] bg-[var(--site-primary)] text-xs font-black text-[var(--site-surface)]">
+                <span className="grid size-10 shrink-0 place-items-center rounded-[var(--site-control-radius)] bg-[var(--site-primary)] text-xs font-black text-[var(--site-on-primary)]">
                   {initials(site.siteName)}
                 </span>
                 <div className="min-w-0">
@@ -726,7 +726,7 @@ function Page({
     <main className="mx-auto w-full max-w-[var(--site-content-width)] flex-1 px-[var(--site-page-gutter)] py-[var(--site-section-gap)]">
       <header className="site-card mb-[var(--site-component-gap)] flex flex-wrap items-end justify-between gap-[var(--site-component-gap)] p-[var(--site-card-padding)]">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-[var(--site-primary)]">
+          <h1 className="text-2xl font-black tracking-tight text-[var(--site-text)]">
             {title}
           </h1>
           {description && (
@@ -811,16 +811,16 @@ function Auth({
 }) {
   return (
     <main className="grid min-h-screen bg-[var(--site-primary)] lg:grid-cols-[minmax(0,0.9fr)_minmax(30rem,1.1fr)]">
-      <section className="hidden place-items-center p-[var(--site-section-gap)] text-[var(--site-surface)] lg:grid">
+      <section className="hidden place-items-center p-[var(--site-section-gap)] text-[var(--site-on-primary)] lg:grid">
         <div className="max-w-md">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--site-secondary)]">Member access</p>
           <h1 className="mt-4 text-4xl font-black tracking-tight">
             Sign in to your community
           </h1>
-          <p className="mt-5 leading-7 text-[var(--site-surface)]/70">
+          <p className="mt-5 leading-7 text-[var(--site-on-primary)]/70">
             Use the phone number or email connected to your member account.
           </p>
-          <ol className="mt-8 space-y-4 text-sm text-[var(--site-surface)]/85"><li>1. Choose phone or email</li><li>2. Enter your account detail</li><li>3. Use your password or one-time code</li></ol>
+          <ol className="mt-8 space-y-4 text-sm text-[var(--site-on-primary)]/85"><li>1. Choose phone or email</li><li>2. Enter your account detail</li><li>3. Use your password or one-time code</li></ol>
         </div>
       </section>
       <section
@@ -829,7 +829,7 @@ function Auth({
       >
         <div className="w-full max-w-[450px]">
           <div className="mb-6 flex items-center gap-3 border-b border-[var(--site-border)] pb-5">
-            {siteIconUrl ? <img src={siteIconUrl} alt="" className="size-11 shrink-0 rounded-[var(--site-card-radius)] object-contain" /> : <span className="grid size-11 shrink-0 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-primary)] text-sm font-black text-[var(--site-surface)]">{initials(siteName)}</span>}
+            {siteIconUrl ? <img src={siteIconUrl} alt="" className="size-11 shrink-0 rounded-[var(--site-card-radius)] object-contain" /> : <span className="grid size-11 shrink-0 place-items-center rounded-[var(--site-card-radius)] bg-[var(--site-primary)] text-sm font-black text-[var(--site-on-primary)]">{initials(siteName)}</span>}
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--site-muted-text)]">
                 Member sign in
@@ -862,7 +862,7 @@ function Avatar({
       : "size-8 text-[10px]";
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full bg-[var(--site-background)] font-black text-[var(--site-primary)] ${size}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-[var(--site-background)] font-black text-[var(--site-text)] ${size}`}
       aria-hidden="true"
     >
       {initials(name)}

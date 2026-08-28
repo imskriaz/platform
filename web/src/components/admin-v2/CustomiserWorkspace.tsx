@@ -152,9 +152,18 @@ export function CustomiserWorkspace() {
     if (!document_ || !effectiveDesignSystem) return;
     const styles = siteDesignSystemStyle(effectiveDesignSystem);
     if (!styles) return;
-    for (const [property, value] of Object.entries(styles)) {
-      document_.documentElement.style.setProperty(property, String(value));
-    }
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        for (const [property, value] of Object.entries(styles)) {
+          document_.documentElement.style.setProperty(property, String(value));
+        }
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      if (secondFrame) window.cancelAnimationFrame(secondFrame);
+    };
   }, [effectiveDesignSystem, previewLoaded]);
 
   if (settings.isLoading || environment.isLoading) {

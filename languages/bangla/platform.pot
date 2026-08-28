@@ -197,6 +197,9 @@ msgstr ""
 msgid "Anchor text"
 msgstr ""
 
+msgid "Appearance"
+msgstr ""
+
 msgid "Apply"
 msgstr ""
 
@@ -353,6 +356,9 @@ msgstr ""
 msgid "Check the settings and try again."
 msgstr ""
 
+msgid "Checking available languages"
+msgstr ""
+
 msgid "Choose"
 msgstr ""
 
@@ -396,6 +402,9 @@ msgid "Choose featured media"
 msgstr ""
 
 msgid "Choose from the most used tags"
+msgstr ""
+
+msgid "Choose how this Site looks in this browser. System follows your device preference."
 msgstr ""
 
 msgid "Choose how to link"
@@ -456,6 +465,9 @@ msgid "Collapse menu"
 msgstr ""
 
 msgid "Collapse navigation"
+msgstr ""
+
+msgid "Color mode"
 msgstr ""
 
 msgid "Columns"
@@ -564,6 +576,9 @@ msgid "Customiser"
 msgstr ""
 
 msgid "Customiser unavailable"
+msgstr ""
+
+msgid "Dark"
 msgstr ""
 
 msgid "Dashboard"
@@ -756,6 +771,15 @@ msgid "Eligibility fact"
 msgstr ""
 
 msgid "Email"
+msgstr ""
+
+msgid "Enable a Site language before adding categories or tags."
+msgstr ""
+
+msgid "Enable a Site language before adding tags."
+msgstr ""
+
+msgid "Enable a Site language before choosing categories."
 msgstr ""
 
 msgid "Enabled for Sites"
@@ -1074,6 +1098,9 @@ msgid "Latest posts"
 msgstr ""
 
 msgid "Latest updates"
+msgstr ""
+
+msgid "Light"
 msgstr ""
 
 msgid "Link title"
@@ -1473,6 +1500,9 @@ msgid "No active Networks."
 msgstr ""
 
 msgid "No active Sites."
+msgstr ""
+
+msgid "No active language"
 msgstr ""
 
 msgid "No active languages. Add a Language to get started."
@@ -2334,6 +2364,9 @@ msgid "Suspended"
 msgstr ""
 
 msgid "Switch form. Current form: {name}"
+msgstr ""
+
+msgid "System"
 msgstr ""
 
 msgid "Table"

@@ -2979,3 +2979,18 @@ msgstr "গাঢ়"
 
 msgid "Choose how this Site looks in this browser. System follows your device preference."
 msgstr "এই ব্রাউজারে সাইটটি কেমন দেখাবে তা বেছে নিন। সিস্টেম আপনার ডিভাইসের পছন্দ অনুসরণ করে।"
+
+msgid "Checking available languages"
+msgstr "উপলভ্য ভাষা পরীক্ষা করা হচ্ছে"
+
+msgid "Enable a Site language before adding categories or tags."
+msgstr "ক্যাটাগরি বা ট্যাগ যোগ করার আগে একটি সাইট ভাষা সক্রিয় করুন।"
+
+msgid "Enable a Site language before choosing categories."
+msgstr "ক্যাটাগরি বেছে নেওয়ার আগে একটি সাইট ভাষা সক্রিয় করুন।"
+
+msgid "Enable a Site language before adding tags."
+msgstr "ট্যাগ যোগ করার আগে একটি সাইট ভাষা সক্রিয় করুন।"
+
+msgid "No active language"
+msgstr "কোনও সক্রিয় ভাষা নেই"

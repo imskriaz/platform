@@ -79,6 +79,18 @@ test('admin post list keeps the snapshot total when the selected page is empty',
   assert.deepEqual(result, { items: [], page: { limit: 10, offset: 40, total: 37 } });
 });
 
+test('empty post revision history returns a zero-item page', async () => {
+  const client = { query: async () => ({ rows: [] }) } as unknown as PoolClient;
+  const repository = new PostgresAdminPostRepository(async (context, operation) => {
+    assert.deepEqual(context, { networkId: '2', siteId: '21' });
+    return operation(client);
+  });
+
+  const result = await repository.revisions(tenant, '42', 20, 0);
+
+  assert.deepEqual(result, { items: [], page: { limit: 20, offset: 0, total: 0 } });
+});
+
 test('admin term repository maps counted rows under Network RLS', async () => {
   let call = 0;
   const queries: Array<{ text: string; values?: readonly unknown[] }> = [];

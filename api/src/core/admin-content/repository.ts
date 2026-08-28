@@ -364,7 +364,7 @@ export class PostgresAdminPostRepository implements AdminPostRepository, AdminPo
         FROM post_revision revision LEFT JOIN users account ON account.id=revision.author_user_id
         WHERE revision.network_id=$1::BIGINT AND revision.site_id=$2::BIGINT AND revision.post_id=$3::BIGINT
         ORDER BY revision.created_at DESC, revision.id DESC LIMIT $4 OFFSET $5`, [tenant.network_id, tenant.site_id, postId, limit, offset]);
-      return { items: result.rows.map((row) => ({ id: row.id, post_id: row.post_id, author_user_id: row.author_user_id, author_display_name: row.author_display_name, snapshot: row.snapshot, created_at: row.created_at.toISOString() })), page: { limit, offset, total: parseDatabaseCount(result.rows[0]?.total) } };
+      return { items: result.rows.map((row) => ({ id: row.id, post_id: row.post_id, author_user_id: row.author_user_id, author_display_name: row.author_display_name, snapshot: row.snapshot, created_at: row.created_at.toISOString() })), page: { limit, offset, total: parseDatabaseCount(result.rows[0]?.total ?? '0') } };
     });
   }
 

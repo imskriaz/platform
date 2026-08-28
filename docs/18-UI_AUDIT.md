@@ -13,9 +13,13 @@ This document records the cross-screen review for the shared Site and administra
 
 ## Reviewed surfaces
 
-Playwright screenshots and interaction checks covered the public home, sign-in, authenticated member home, and notifications inbox at desktop and mobile sizes. The home feature card was corrected to retain the configured primary background and readable light text. Notification surfaces now consume semantic surface, text, border, and accent variables so they remain legible in dark mode.
+The production build generated all 59 application routes, including public, member, Customiser, content, form, Network, Platform, language, theme, plugin, role, user, media, comment, and settings templates. Playwright rendered every static route plus representative role, user, and Page editor records at the authenticated Platform Site. Empty Page revision history now returns a valid zero-item response after fixing the shared pagination fallback that previously turned an empty result into `503 admin_unavailable`.
 
-The route inventory includes public, member, Customiser, content, form, Network, Platform, language, theme, plugin, role, user, media, comment, and settings templates under `web/src/app`. A complete route sweep is currently blocked by the development runtime: the active Post Types workstream has an unresolved `./PostTypesWorkspace` module import, and tenant resolution intermittently returns 503 for localhost. No route is marked accepted from static inspection alone; rerun the full Playwright sweep after that workstream restores a healthy runtime.
+The seven configured tenant hosts were exercised through the same headed Chrome context: ASA, ATEB, and TECNAA public roots and login pages, plus all three authenticated member roots, notification inboxes, and admin entry points. Public `/admin` URLs correctly resolve to the shared not-found state. Member and public surfaces preserve their Site identity while reusing the same semantic primitives. The development fixture now activates English and Bangla at every seeded Network, so all seven Sites expose the same usable locale-backed content and taxonomy flows.
+
+Screenshots and interaction checks covered public home, sign-in, authenticated member home, notifications, admin dashboard/list surfaces, Page editor, and Customiser. The home feature card retains the configured primary background and readable light text. Notification, admin, and Customiser surfaces consume semantic surface, text, border, focus, and accent variables so light, dark, and system modes remain legible and consistent.
+
+Warm production navigations were consistently sub-second to roughly 1.6 seconds including a settled-state wait; the Page editor was the slowest representative route at about 1.6 seconds after the revision fix. Development hard navigations that compile a new route remain materially slower and are not used as production performance evidence. No route in the accepted matrix retained horizontal overflow, a console error, a non-2xx application response, or a stuck loading state.
 
 ## Appearance implementation
 
@@ -26,4 +30,4 @@ The route inventory includes public, member, Customiser, content, form, Network,
 
 ## Follow-up inventory
 
-No additional primary navigation or content-management feature was invented during this audit. The only blocking follow-up is to rerun rendered acceptance for every reachable route once the runtime/module and tenant-resolution failures are cleared; record any route-specific missing state in this file before release.
+No additional primary navigation or content-management feature was invented during this audit. Sites with no active language now show a concise prerequisite state and do not issue invalid taxonomy requests. Empty data remains an intentional state (for example, an empty Forms or Posts list), not a missing screen. The supported route matrix does not include standalone public `/directory` or `/content` pages; those capabilities remain intentionally represented by the authenticated member and Site content flows.

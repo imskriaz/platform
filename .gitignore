@@ -80,6 +80,10 @@ yarn-error.log*
 coverage/
 .nyc_output/
 *.lcov
+.playwright-cli/
+.playwright/*
+!.playwright/cli.config.json
+output/playwright/
 
 # ──────────────────────────────────────────────
 # Databases

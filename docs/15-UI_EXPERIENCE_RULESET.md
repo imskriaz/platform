@@ -1,5 +1,7 @@
 # UI rules
 
+Durable user direction that materially changes future UI or UX work belongs in this ruleset and the repository rules as part of the same complete change. Keep one-off audit details and literal prompt transcripts in the task record rather than turning them into permanent design policy.
+
 - Use semantic tokens and shared primitives, layered primitive → composed UI → feature view.
 - Treat the project's own design system as the single presentation authority. Feature UI must not contain raw colors, fonts, font sizes, spacing, radii, shadows, or customer-specific visual exceptions. Map typed Site Design System values into semantic tokens once, then consume only those tokens and shared primitives.
 - Keep customer-facing copy brief, familiar, and outcome-focused. Do not show implementation language such as token, schema, resolver, inheritance source, or internal Network/Site scope when a plain label communicates the task. Put useful advanced detail behind progressive disclosure.
@@ -17,8 +19,25 @@
 
 ## Implementation and review loop
 
+Appearance fixes belong in the shared semantic resolver or reusable primitive, never in route-, screen-, tenant-, Site-, Network-, user-, customer-, or component-specific exceptions. Light, dark, and system modes must derive from the same customer-configurable Site Design System values. A feature may consume semantic roles, but it may not create a second palette or bypass the Customiser authority.
+
+Reuse semantic CSS, shared UI primitives, and accessible HTML compositions wherever the same visual or interaction contract recurs. Pages should supply content, state, and authorized actions to shared cards, lists, forms, navigation, dialogs, notices, and layout compositions instead of copying their markup or presentation classes.
+
+Extend an existing abstraction before adding a new one. Keep one reusable implementation for each visual or interaction contract and expose deliberate inputs for variants; do not fork or repeat its CSS, semantic HTML, state handling, or behavior in feature code.
+
+The same semantic element must keep visual and behavioral parity across routes, roles, UI states, breakpoints, and light, dark, or system appearance. Equivalent buttons, links, fields, cards, tables, tabs, notices, dialogs, navigation items, and status treatments must come from the same shared primitive and semantic roles. Permit differences only through a named reusable variant with a documented purpose; treat unintentional page-specific drift as a design defect.
+
+Review every label, instruction, status, and action as a normal working user. Remove redundant instructions, duplicate actions, implementation commentary, decorative labels, and explanations of obvious controls. Add short labels, consequences, requirements, empty-state guidance, or recovery text only when the next safe action would otherwise be unclear. Keep advanced detail available on demand instead of permanently increasing screen density.
+
+Do not stop at identifying a reproducible UI or flow defect. Trace it to the shared design authority, primitive, composition, state contract, or data-flow cause; fix it generically; then repeat the failing route, role, state, breakpoint, and equivalent parity checks. Record a genuinely missing feature or external ownership blocker with evidence and user impact only when it cannot be safely completed in the current scope.
+
+Treat resource efficiency as UI correctness. Measure cold and warm navigation, bound request and polling lifetimes, avoid duplicate fetches and subscriptions, lazy-load heavy workspaces, release temporary resources, and stay within the declared runtime envelope. If a supported route matrix makes the page or monolith unresponsive, trace and fix the shared cause before calling the audit complete.
+
+For authenticated Playwright audits, sign in once and reuse the same browser context across member and administration routes. If restart recovery is needed, keep storage state only under the ignored `output/playwright/.auth/` directory, load it into the test browser, and delete it with the temporary evidence. Never commit, publish, log, or paste session cookies or storage-state contents.
+
 1. Start from the typed Site Design System and a shared Core UI primitive before adding feature markup.
 2. Keep one primary action per view, expose the current state beside that action, and make recovery visible when a request fails.
 3. Validate the affected route at desktop and mobile widths with Playwright CLI. Snapshot before using element references, then snapshot again after navigation or any substantial UI change.
-4. Check keyboard focus, touch-target size, overflow, loading/empty/error/success states, console output, and failed network requests. Save temporary captures under `output/playwright/` and exclude them from commits.
-5. Use Playwright CLI evidence for final rendered acceptance. Source review and automated interaction tests do not replace it, and another browser-control tool must not substitute for a blocked Playwright check.
+4. Start with the repository `.playwright/cli.config.json`, which opens headed Chrome with an OS-maximize request and a repeatable 1920×1080 full-HD layout viewport. Then resize explicitly and check 1440×900 standard desktop, 1024×768 compact/tablet, and 390×844 mobile too; a single maximized screenshot is not responsive acceptance.
+5. Check cross-route component parity, keyboard focus, touch-target size, horizontal and nested overflow, loading/empty/error/success states, console output, failed network requests, and warm repeat-load performance. Save temporary captures under `output/playwright/` and exclude them from commits.
+6. Use Playwright CLI evidence for final rendered acceptance. Source review and automated interaction tests do not replace it, and another browser-control tool must not substitute for a blocked Playwright check.

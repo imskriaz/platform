@@ -13,24 +13,27 @@
   --site-primary: var(--appearance-primary);
   --site-secondary: var(--appearance-secondary);
   --site-accent: var(--appearance-accent);
-  --site-background: var(--appearance-background);
-  --site-surface: var(--appearance-surface);
-  --site-text: var(--appearance-text);
-  --site-muted-text: var(--appearance-muted-text);
-  --site-border: var(--appearance-border);
-  --site-link: var(--appearance-link);
-  --site-focus: var(--appearance-focus);
+  --site-background: var(--appearance-resolved-background, var(--appearance-background));
+  --site-surface: var(--appearance-resolved-surface, var(--appearance-surface));
+  --site-text: var(--appearance-resolved-text, var(--appearance-text));
+  --site-muted-text: var(--appearance-resolved-muted-text, var(--appearance-muted-text));
+  --site-border: var(--appearance-resolved-border, var(--appearance-border));
+  --site-link: var(--appearance-resolved-link, var(--appearance-link));
+  --site-focus: var(--appearance-resolved-focus, var(--appearance-focus));
+  --site-on-primary: var(--appearance-resolved-on-primary, var(--appearance-surface));
 }
 
 html[data-appearance-mode='dark'] {
   color-scheme: dark;
-  --site-background: color-mix(in srgb, var(--appearance-background) 18%, var(--appearance-text) 82%);
-  --site-surface: color-mix(in srgb, var(--appearance-surface) 14%, var(--appearance-text) 86%);
-  --site-text: color-mix(in srgb, var(--appearance-surface) 94%, var(--appearance-text) 6%);
-  --site-muted-text: color-mix(in srgb, var(--appearance-surface) 64%, var(--appearance-muted-text) 36%);
-  --site-border: color-mix(in srgb, var(--appearance-surface) 42%, var(--appearance-text) 58%);
-  --site-link: color-mix(in srgb, var(--appearance-surface) 58%, var(--appearance-link) 42%);
-  --site-focus: color-mix(in srgb, var(--appearance-surface) 52%, var(--appearance-focus) 48%);
+  --appearance-resolved-background: color-mix(in srgb, var(--appearance-background) 18%, var(--appearance-text) 82%);
+  --appearance-resolved-surface: color-mix(in srgb, var(--appearance-surface) 14%, var(--appearance-text) 86%);
+  --appearance-resolved-text: color-mix(in srgb, var(--appearance-surface) 94%, var(--appearance-text) 6%);
+  --appearance-resolved-muted-text: color-mix(in srgb, var(--appearance-surface) 64%, var(--appearance-muted-text) 36%);
+  --appearance-resolved-border: color-mix(in srgb, var(--appearance-surface) 42%, var(--appearance-text) 58%);
+  --appearance-resolved-link: color-mix(in srgb, var(--appearance-surface) 58%, var(--appearance-link) 42%);
+  --appearance-resolved-focus: color-mix(in srgb, var(--appearance-surface) 52%, var(--appearance-focus) 48%);
+  --appearance-resolved-on-primary: color-mix(in srgb, var(--appearance-surface) 96%, var(--appearance-text) 4%);
+  --appearance-resolved-accent: var(--appearance-resolved-link);
   --background: var(--site-background);
   --surface: var(--site-surface);
   --surface-2: color-mix(in srgb, var(--site-background) 72%, var(--site-surface) 28%);
@@ -46,33 +49,6 @@ html[data-appearance-mode='dark'] {
   --teal-700: var(--site-link);
 }
 
-/* Site design values are supplied on the page root as inline custom properties.
- * Re-resolve their semantic surfaces for dark mode at every descendant so the
- * browser preference can override those values without changing the persisted
- * Site design system. */
-html[data-appearance-mode='dark'] * {
-  --site-background: color-mix(in srgb, var(--appearance-background) 18%, var(--appearance-text) 82%) !important;
-  --site-surface: color-mix(in srgb, var(--appearance-surface) 14%, var(--appearance-text) 86%) !important;
-  --site-text: color-mix(in srgb, var(--appearance-surface) 94%, var(--appearance-text) 6%) !important;
-  --site-muted-text: color-mix(in srgb, var(--appearance-surface) 64%, var(--appearance-muted-text) 36%) !important;
-  --site-border: color-mix(in srgb, var(--appearance-surface) 42%, var(--appearance-text) 58%) !important;
-  --site-link: color-mix(in srgb, var(--appearance-surface) 58%, var(--appearance-link) 42%) !important;
-  --site-focus: color-mix(in srgb, var(--appearance-surface) 52%, var(--appearance-focus) 48%) !important;
-  --background: var(--site-background) !important;
-  --surface: var(--site-surface) !important;
-  --surface-2: color-mix(in srgb, var(--site-background) 72%, var(--site-surface) 28%) !important;
-  --text-primary: var(--site-text) !important;
-  --text-secondary: var(--site-muted-text) !important;
-  --text-muted: color-mix(in srgb, var(--site-muted-text) 72%, var(--site-surface) 28%) !important;
-  --border: var(--site-border) !important;
-  --border-strong: color-mix(in srgb, var(--site-border) 72%, var(--site-text) 28%) !important;
-  --accent: var(--site-link) !important;
-  --accent-hover: color-mix(in srgb, var(--site-link) 76%, var(--site-text) 24%) !important;
-  --accent-subtle: color-mix(in srgb, var(--site-background) 70%, var(--site-primary) 30%) !important;
-  --teal-600: var(--site-link) !important;
-  --teal-700: var(--site-link) !important;
-}
-
 html[data-appearance-mode='dark'] .admin-shell {
   --surface-2: color-mix(in srgb, var(--appearance-background) 18%, var(--appearance-text) 82%);
   --border: var(--site-border);
@@ -81,6 +57,35 @@ html[data-appearance-mode='dark'] .admin-shell {
   --teal-600: var(--site-link);
   --teal-500: var(--site-focus);
   --accent-subtle: color-mix(in srgb, var(--site-background) 70%, var(--site-primary) 30%);
+}
+
+html[data-appearance-mode='dark'] .admin-shell .bg-white,
+html[data-appearance-mode='dark'] .admin-shell .bg-white\/95 {
+  background-color: var(--surface);
+}
+
+html[data-appearance-mode='dark'] .admin-shell .bg-slate-50,
+html[data-appearance-mode='dark'] .admin-shell .bg-slate-100 {
+  background-color: var(--surface-2);
+}
+
+html[data-appearance-mode='dark'] .admin-shell .text-slate-950,
+html[data-appearance-mode='dark'] .admin-shell .text-slate-900,
+html[data-appearance-mode='dark'] .admin-shell .text-slate-800,
+html[data-appearance-mode='dark'] .admin-shell .text-slate-700 {
+  color: var(--text-primary);
+}
+
+html[data-appearance-mode='dark'] .admin-shell .text-slate-600,
+html[data-appearance-mode='dark'] .admin-shell .text-slate-500,
+html[data-appearance-mode='dark'] .admin-shell .text-slate-400 {
+  color: var(--text-secondary);
+}
+
+html[data-appearance-mode='dark'] .admin-shell .border-slate-100,
+html[data-appearance-mode='dark'] .admin-shell .border-slate-200,
+html[data-appearance-mode='dark'] .admin-shell .border-slate-300 {
+  border-color: var(--border);
 }
 
 html[data-appearance-mode='dark'] body {

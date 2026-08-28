@@ -73,7 +73,7 @@ test('delegates the authentication frame to the Site theme and keeps a focused O
   assert.match(source, /if \(!code\) event\.preventDefault\(\)/);
   assert.match(theme, /aria-label=\{`Sign in to \$\{siteName\}`\}/);
   assert.match(theme, /lg:grid-cols-\[minmax\(0,0\.9fr\)_minmax\(30rem,1\.1fr\)\]/);
-  assert.match(theme, /hidden place-items-center p-\[var\(--site-section-gap\)\] text-\[var\(--site-surface\)\] lg:grid/);
+  assert.match(theme, /hidden place-items-center p-\[var\(--site-section-gap\)\] text-\[var\(--site-on-primary\)\] lg:grid/);
   assert.match(theme, /lg:items-center/);
   assert.match(theme, /max-w-\[450px\]/);
   assert.match(theme, /\{initials\(siteName\)\}/);
