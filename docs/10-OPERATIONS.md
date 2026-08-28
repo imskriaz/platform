@@ -6,8 +6,8 @@ Live PostgreSQL integration tests require `DATABASE_URL` to target an explicitly
 
 Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use `platform status|logs|stop`. `db:reset` is only for an exactly confirmed disposable database.
 
-
 An in-scope runtime, dependency, data, or verification failure is a recovery task: diagnose and repair its shared cause through the safest authorized path, then rerun the affected gate. Escalate only when recovery is exhausted or explicit destructive/external authorization is required; do not weaken or skip acceptance checks.
+
 Back up PostgreSQL, `ASSET_STORAGE_ROOT`, and `MARKETPLACE_STORAGE_ROOT` together. Never commit secrets, dumps, stored files, logs, caches, or builds. Keep secrets/key rotation and runtime resources bounded; follow `AGENTS.md` delivery gates.
 
 Repository delivery should use available sub-agents when work has independent, non-overlapping ownership and parallel execution materially reduces completion time. The primary agent reconciles every contribution and remains responsible for architecture, reliability, security, code/work quality, complete verification, and the final commit; parallelism never relaxes an acceptance gate.
