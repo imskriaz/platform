@@ -94,6 +94,12 @@ export type FeaturedMediaItemInput = Schemas['FeaturedMediaItemInput'];
 export type ReplaceFeaturedMediaInput = Schemas['ReplaceFeaturedMedia'];
 export type ActiveLanguage = Schemas['ActiveLanguage'];
 export type LanguageMessageCatalog = Schemas['LanguageMessageCatalog'];
+export type TranslationFields = Schemas['TranslationFields'];
+export type TranslationOverride = Schemas['TranslationOverride'];
+export type TranslationFallback = Schemas['TranslationFallback'];
+export type TranslationView = Schemas['TranslationView'];
+export type PutTranslationInput = Schemas['PutTranslation'];
+export type AdminTranslationQuery = NonNullable<operations['getAdminTranslation']['parameters']['query']>;
 export type Notification = Schemas['Notification'];
 export type NotificationPage = Schemas['NotificationPage'];
 export type NotificationStateInput = Schemas['NotificationStateInput'];
@@ -436,6 +442,7 @@ export const queryKeys = {
   activeLanguages: ['api', 'languages'] as const,
   sitePresentation: ['api', 'presentation'] as const,
   languageCatalog: (locale: string) => ['api', 'languages', locale, 'catalog'] as const,
+  adminTranslation: (objectType: string, objectId: string, locale: string) => ['api', 'admin', 'translations', objectType, objectId, locale] as const,
   adminPosts: ['api', 'admin', 'posts'] as const,
   adminPostTypes: ['api', 'admin', 'post-types'] as const,
   sitePostTypes: ['api', 'admin', 'site', 'post-types'] as const,
@@ -968,6 +975,56 @@ export function useLanguageCatalog(
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
     ...options,
+  });
+}
+
+export function useAdminTranslation(
+  objectType: string,
+  objectId: string,
+  locale: string,
+  options?: Omit<UseQueryOptions<TranslationView, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const parameters = new URLSearchParams({ locale });
+  return useQuery({
+    queryKey: queryKeys.adminTranslation(objectType, objectId, locale),
+    queryFn: () => browserApi.request<TranslationView>(`/api/v1/admin/translations/${encodeURIComponent(objectType)}/${encodeURIComponent(objectId)}?${parameters}`),
+    enabled: Boolean(objectType && objectId && locale) && options?.enabled !== false,
+    retry: false,
+    ...options,
+  });
+}
+
+export function usePutAdminTranslation(
+  options?: UseMutationOptions<TranslationOverride, ApiError, { objectType: string; objectId: string; input: PutTranslationInput }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ objectType, objectId, input }) => browserApi.request<TranslationOverride>(
+      `/api/v1/admin/translations/${encodeURIComponent(objectType)}/${encodeURIComponent(objectId)}`,
+      { method: 'PUT', body: JSON.stringify(input) },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.setQueryData(queryKeys.adminTranslation(variables.objectType, variables.objectId, data.locale), data);
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
+  });
+}
+
+export function useDeleteAdminTranslation(
+  options?: UseMutationOptions<void, ApiError, { objectType: string; objectId: string; locale: string; revision: string }>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ objectType, objectId, locale, revision }) => browserApi.request<void>(
+      `/api/v1/admin/translations/${encodeURIComponent(objectType)}/${encodeURIComponent(objectId)}?locale=${encodeURIComponent(locale)}&revision=${encodeURIComponent(revision)}`,
+      { method: 'DELETE' },
+    ),
+    ...options,
+    onSuccess: (data, variables, ...arguments_) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminTranslation(variables.objectType, variables.objectId, variables.locale) });
+      options?.onSuccess?.(data, variables, ...arguments_);
+    },
   });
 }
 
