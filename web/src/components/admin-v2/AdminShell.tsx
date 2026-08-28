@@ -385,7 +385,7 @@ export function AdminShell({
           const groupActive = group.items.some((item) => navigationItemIsActive(item, destination, postType));
           const groupOpen = !group.label || collapsed || expandedSections[group.label] !== false || groupActive;
           return (
-            <div key={group.label ?? `ungrouped-${groupIndex}`} className={groupIndex === 0 ? '' : 'mt-1 border-t border-white/10 pt-1'}>
+            <div key={group.label ?? `ungrouped-${groupIndex}`} className={groupIndex === 0 ? '' : 'mt-1 border-t border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] pt-1'}>
               {group.label && !collapsed && (
                 <button
                   type="button"
@@ -412,7 +412,7 @@ export function AdminShell({
                         : undefined}
                       title={!mobile && collapsed ? __(label) : undefined}
                       onClick={() => setMobileOpen(false)}
-                      className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] ${
+                      className={`relative flex items-center gap-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] ${
                         mobile ? 'min-h-11' : 'min-h-9'
                       } ${
                         !mobile && collapsed
@@ -422,7 +422,7 @@ export function AdminShell({
                             : 'justify-center px-0 lg:justify-start lg:px-3'
                       } ${
                         active
-                          ? 'bg-[var(--teal-700)] text-white'
+                          ? 'bg-[var(--admin-theme-accent-strong)] text-[var(--admin-theme-text-inverse)]'
                           : 'text-[var(--admin-theme-text-inverse)] hover:bg-[var(--admin-theme-surface-panel)] hover:text-[var(--admin-theme-text-inverse)]'
                       }`}
                     >
@@ -442,7 +442,7 @@ export function AdminShell({
                       </span>
                       {navigationItem.destination === 'comments' && pendingCommentCount > 0 && (!collapsed || mobile) && (
                         <span
-                          className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold leading-5 text-white"
+                          className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--danger)] px-1.5 text-[10px] font-semibold leading-5 text-[var(--admin-theme-text-inverse)]"
                           aria-hidden="true"
                         >
                           {pendingCommentCount > 99 ? '99+' : pendingCommentCount}
@@ -481,7 +481,7 @@ export function AdminShell({
       {!mobile && (
         <button
           type="button"
-          className={`hidden min-h-9 w-full shrink-0 items-center gap-2.5 border-t border-white/10 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-panel)] hover:text-[var(--admin-theme-text-inverse)] lg:flex ${
+          className={`hidden min-h-9 w-full shrink-0 items-center gap-2.5 border-t border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-panel)] hover:text-[var(--admin-theme-text-inverse)] lg:flex ${
             collapsed ? 'justify-center px-0' : 'px-3'
           }`}
           onClick={() => setCollapsed((current) => !current)}
@@ -499,8 +499,7 @@ export function AdminShell({
     <AdminLocalizationProvider locale={adminLocale} messages={catalogMessages}>
     <AdminThemeProvider registry={adminThemeRegistry} themeKey={adminThemeKey}>
     <adminTheme.shell.Root context={adminThemeContext}>
-    <div
-      lang={adminLocale}
+    <div lang={adminLocale}
       className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]"
       data-admin-theme={adminTheme.key}
       style={adminThemeStyle(adminTheme.tokens)}
@@ -518,13 +517,13 @@ export function AdminShell({
       />
       <a
         href="#admin-main"
-        className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+        className="sr-only z-[60] bg-[var(--admin-theme-surface-panel)] px-3 py-2 text-sm text-[var(--admin-theme-accent-primary)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
       >
         {__('Skip to main content')}
       </a>
       <a
         href="#admin-toolbar"
-        className="sr-only z-[60] bg-white px-3 py-2 text-sm text-[var(--teal-700)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
+        className="sr-only z-[60] bg-[var(--admin-theme-surface-panel)] px-3 py-2 text-sm text-[var(--admin-theme-accent-primary)] focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
       >
         {__('Skip to toolbar')}
       </a>
@@ -570,10 +569,10 @@ export function AdminShell({
               <p className="px-3 py-2 text-xs text-[var(--admin-theme-text-muted)]" role="status">{__('Loading Networks…')}</p>
             ) : accessibleNetworks.error ? (
               <div className="px-3 py-2">
-                <p className="text-xs text-red-300">{__('Networks unavailable.')}</p>
+                <p className="text-xs text-[var(--danger)]">{__('Networks unavailable.')}</p>
                 <button
                   type="button"
-                  className="mt-1 text-xs text-[var(--teal-200)] hover:underline"
+                  className="mt-1 text-xs text-[var(--admin-theme-accent-primary)] hover:underline"
                   onClick={() => accessibleNetworks.refetch()}
                 >
                   {__('Try again')}
@@ -640,7 +639,7 @@ export function AdminShell({
                             <a
                               role="menuitem"
                               href={adminSiteTarget(networkAdminSite, environment.site_url, '/admin/network')}
-                              className="mt-1 flex h-8 items-center gap-2 border-t border-white/10 px-3 pt-1 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-topbar)] hover:text-[var(--admin-theme-text-inverse)] focus:bg-[var(--admin-theme-surface-topbar)] focus:text-[var(--admin-theme-text-inverse)] focus:outline-none"
+                              className="mt-1 flex h-8 items-center gap-2 border-t border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] px-3 pt-1 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-topbar)] hover:text-[var(--admin-theme-text-inverse)] focus:bg-[var(--admin-theme-surface-topbar)] focus:text-[var(--admin-theme-text-inverse)] focus:outline-none"
                               onClick={closeToolbarMenu}
                             >
                               <SettingsIcon size={16} className="shrink-0 text-[var(--admin-theme-text-muted)]" aria-hidden="true" />
@@ -692,10 +691,10 @@ export function AdminShell({
                 <p className="px-3 py-2 text-xs text-[var(--admin-theme-text-muted)]" role="status">{__('Loading content types…')}</p>
               ) : postTypes.error ? (
                 <div className="px-3 py-2">
-                  <p className="text-xs text-red-300">{__('Content types unavailable.')}</p>
+                  <p className="text-xs text-[var(--danger)]">{__('Content types unavailable.')}</p>
                   <button
                     type="button"
-                    className="mt-1 text-xs text-[var(--teal-200)] hover:underline"
+                    className="mt-1 text-xs text-[var(--admin-theme-accent-primary)] hover:underline"
                     onClick={() => postTypes.refetch()}
                   >
                     {__('Try again')}
@@ -774,7 +773,7 @@ export function AdminShell({
           >
             <MessageSquareText size={16} aria-hidden="true" />
             {pendingCommentCount > 0 && (
-              <span aria-hidden="true" className="absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[9px] font-semibold leading-4 text-white sm:-right-1 sm:-top-1">
+              <span aria-hidden="true" className="absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[9px] font-semibold leading-4 text-[var(--admin-theme-text-inverse)] sm:-right-1 sm:-top-1">
                 {pendingCommentCount > 99 ? '99+' : pendingCommentCount}
               </span>
             )}
@@ -797,7 +796,7 @@ export function AdminShell({
             </button>
             {toolbarMenu === 'languages' && (
               <div role="menu" aria-label={__('Content language')} className="fixed left-2 right-2 top-11 z-50 border border-[var(--admin-theme-border-default)] bg-[var(--admin-theme-surface-navigation)] py-1 text-[var(--admin-theme-text-inverse)] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-48">
-                <p className="border-b border-white/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--admin-theme-text-muted)]">{__('Manage content in')}</p>
+                <p className="border-b border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--admin-theme-text-muted)]">{__('Manage content in')}</p>
                 {toolbarLanguages.map((language) => (
                   <button
                     key={language.language_key}
@@ -858,7 +857,7 @@ export function AdminShell({
                 <p className="truncate text-xs text-[var(--admin-theme-text-muted)]">{environment.user.email}</p>
               </div>
             </div>
-            <div className="mt-3 border-t border-white/10 pt-2">
+            <div className="mt-3 border-t border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_14%,transparent)] pt-2">
               <button
                 type="button"
                 role="menuitem"
@@ -870,7 +869,7 @@ export function AdminShell({
                 {__(logout.isPending ? 'Signing out…' : 'Sign out')}
               </button>
               {logout.error && (
-                <p className="px-2 pb-1 text-xs text-red-300" role="alert">
+                <p className="px-2 pb-1 text-xs text-[var(--danger)]" role="alert">
                   {__('Sign out failed. Try again.')}
                 </p>
               )}
@@ -896,7 +895,7 @@ export function AdminShell({
         />
         <aside
           className={`hidden shrink-0 transition-[width] duration-150 md:block ${
-            collapsed ? 'w-9' : 'w-9 lg:w-40'
+            collapsed ? 'w-[var(--admin-theme-layout-navigation-collapsed)]' : 'w-[var(--admin-theme-layout-navigation-collapsed)] lg:w-[var(--admin-theme-layout-navigation)]'
           }`}
         >
           {sidebar()}
@@ -917,7 +916,7 @@ export function AdminShell({
           <div className="fixed inset-x-0 bottom-0 top-11 z-50 md:hidden">
             <button
               aria-label={__('Close navigation')}
-              className="absolute inset-0 bg-slate-950/60"
+              className="absolute inset-0 bg-[color-mix(in_srgb,var(--admin-theme-surface-navigation)_60%,transparent)]"
               type="button"
               onClick={() => setMobileOpen(false)}
             />
@@ -927,7 +926,7 @@ export function AdminShell({
               aria-label={__('Mobile administration')}
               aria-modal="true"
               role="dialog"
-              className="relative h-full w-64 shadow-2xl"
+              className="relative h-full w-[var(--admin-theme-layout-navigation)] shadow-2xl"
             >
               <button
                 type="button"
@@ -1005,7 +1004,7 @@ export function AdminShell({
 function LanguageFlag({ emoji }: { emoji?: string }) {
   if (!emoji) return null;
   return (
-    <span className="relative inline-grid h-3.5 w-[18px] shrink-0 place-items-center overflow-hidden border border-white/20 bg-white/10" aria-hidden="true">
+    <span className="relative inline-grid h-3.5 w-[18px] shrink-0 place-items-center overflow-hidden border border-[color-mix(in_srgb,var(--admin-theme-text-inverse)_20%,transparent)] bg-[color-mix(in_srgb,var(--admin-theme-text-inverse)_10%,transparent)]" aria-hidden="true">
       <span className="text-[13px] leading-none">{emoji}</span>
       <img
         alt=""
@@ -1032,7 +1031,7 @@ function UserAvatar({ name, large = false }: { name: string; large?: boolean }) 
   const value = initials(name);
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-sm bg-[var(--teal-600)] font-bold text-white ${
+              className={`grid shrink-0 place-items-center rounded-sm bg-[var(--admin-theme-accent-primary)] font-bold text-[var(--admin-theme-text-inverse)] ${
         large ? 'size-12 text-sm' : 'size-5 text-[9px]'
       }`}
       aria-label={`${name} avatar`}

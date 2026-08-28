@@ -54,6 +54,14 @@ test('registers an immutable Admin Theme with shell, menus, screens, tables, edi
   assert.equal(registry.resolve('missing').fallbackReason, 'unknown');
   assert.equal(registry.resolve(undefined).fallbackReason, 'missing');
   assert.equal(registry.resolve('missing').theme, theme);
+  assert.equal(registry.menus('classic-admin', 'site').length, 1);
+  assert.equal(registry.screens('classic-admin', 'site').length, 2);
+  assert.equal(registry.screen('classic-admin', 'classic-admin.settings')?.title, 'Settings');
+  assert.equal(registry.table('classic-admin', 'classic-admin.dashboard-table')?.label, 'Items');
+  assert.equal(registry.editorPanels('classic-admin', 'classic-admin.dashboard').length, 1);
+  assert.equal(registry.settingsSections('classic-admin', 'classic-admin.settings').length, 1);
+  assert.equal(registry.settingsFields('classic-admin', 'classic-admin.general-section').length, 1);
+  assert.equal(registry.assets('classic-admin', 'classic-admin.dashboard').length, 1);
 });
 
 test('rejects invalid contribution ownership and cross-screen references', () => {

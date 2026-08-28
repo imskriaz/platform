@@ -254,6 +254,14 @@ export type AdminThemeRegistry = Readonly<{
     fallbackReason: 'missing' | 'unknown' | null;
   }>;
   keys(): readonly string[];
+  menus(themeKey: string | null | undefined, area: AdminThemeArea): readonly AdminMenuDefinition[];
+  screens(themeKey: string | null | undefined, area?: AdminThemeArea): readonly AdminScreenDefinition[];
+  screen(themeKey: string | null | undefined, key: string): AdminScreenDefinition | undefined;
+  table(themeKey: string | null | undefined, key: string): AdminTableDefinition | undefined;
+  editorPanels(themeKey: string | null | undefined, screenKey: string): readonly AdminEditorPanelDefinition[];
+  settingsSections(themeKey: string | null | undefined, screenKey: string): readonly AdminSettingsSectionDefinition[];
+  settingsFields(themeKey: string | null | undefined, sectionKey: string): readonly AdminSettingsFieldDefinition[];
+  assets(themeKey: string | null | undefined, screenKey?: string): readonly AdminAssetDefinition[];
 }>;
 
 export function createAdminTheme(
@@ -324,12 +332,21 @@ export function createAdminThemeRegistry(
   }
   const defaultTheme = themes.get(defaultKey);
   if (!defaultTheme) throw new Error(`The Admin Theme registry does not contain default theme ${defaultKey}.`);
+  const resolveTheme = (key: string | null | undefined) => themes.get(key ?? '') ?? defaultTheme;
   return Object.freeze({
     resolve(key) {
       const theme = themes.get(key ?? '');
       return Object.freeze({ theme: theme ?? defaultTheme, fallbackReason: theme ? null : key ? 'unknown' : 'missing' });
     },
     keys: () => Object.freeze([...themes.keys()]),
+    menus: (key, area) => Object.freeze(resolveTheme(key).menus.filter((menu) => menu.area === area)),
+    screens: (key, area) => Object.freeze(resolveTheme(key).screens.filter((screen) => area === undefined || screen.area === area)),
+    screen: (key, screenKey) => resolveTheme(key).screens.find((screen) => screen.key === screenKey),
+    table: (key, tableKey) => resolveTheme(key).tables.find((table) => table.key === tableKey),
+    editorPanels: (key, screenKey) => Object.freeze(resolveTheme(key).editorPanels.filter((panel) => panel.screen_key === screenKey)),
+    settingsSections: (key, screenKey) => Object.freeze(resolveTheme(key).settingsSections.filter((section) => section.screen_key === screenKey)),
+    settingsFields: (key, sectionKey) => Object.freeze(resolveTheme(key).settingsFields.filter((field) => field.section_key === sectionKey)),
+    assets: (key, screenKey) => Object.freeze(resolveTheme(key).assets.filter((asset) => asset.screen_key === undefined || asset.screen_key === screenKey)),
   });
 }
 
