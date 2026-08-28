@@ -1,6 +1,6 @@
 # Operations
 
-Requires Node.js 24, Corepack, PostgreSQL 18, and untracked `.env`. `DATABASE_URL` is the single canonical PostgreSQL endpoint (including host and port) for runtime, migrations, smoke tests, and integration tests. Use a non-superuser runtime role in `app_runtime` without `BYPASSRLS`; grant migration privileges through the deployment role or an explicitly authorized disposable database.
+Requires Node.js 24, Corepack, PostgreSQL 18, and untracked `.env`. `DATABASE_URL` is the canonical PostgreSQL runtime endpoint (including host and port). Schema-changing commands prefer `MIGRATION_DATABASE_URL`, when configured, for the dedicated deployment role; both URLs must target the same database. Use a non-superuser runtime role in `app_runtime` without `BYPASSRLS`; never grant it migration privileges just to apply schema changes.
 
 Live PostgreSQL integration tests require `DATABASE_URL` to target an explicitly disposable database with the fixture/setup privileges required by the test. A production-style RLS-restricted runtime role is expected to fail those setup operations; never grant it broader access just to make tests pass.
 

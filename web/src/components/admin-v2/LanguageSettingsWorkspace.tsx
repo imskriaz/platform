@@ -10,7 +10,7 @@ import {
   useUpdateSiteSettings,
 } from '@platform/api-client';
 import { AdminFormControl, Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Input, Tabs, TabsContent, TabsList, TabsTrigger } from '@platform/ui';
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
 import { createFieldDefinition } from '@platform/field';
 import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
@@ -76,11 +76,12 @@ export function LanguageGeneralDialog({ open, onClose }: { open: boolean; onClos
  * before a user edits content. Only registered translation authorities are
  * shown, so an unavailable editor is never presented as a working control.
  */
-export function LanguageManagementDialog({ language, scopeType, siteID, primaryLocale, onClose }: {
+export function LanguageManagementDialog({ language, scopeType, siteID, primaryLocale, returnFocusRef, onClose }: {
   language?: AdminLanguage;
   scopeType: 'site' | 'network' | 'platform';
   siteID?: string;
   primaryLocale?: string;
+  returnFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const __ = useAdminTranslations();
@@ -106,7 +107,12 @@ export function LanguageManagementDialog({ language, scopeType, siteID, primaryL
   };
   return (
     <Dialog open={Boolean(language)} onOpenChange={(open) => !open && requestClose()}>
-      <DialogContent className="h-[min(760px,calc(100dvh-2rem))] max-w-[min(1180px,calc(100%-2rem))]" closeDisabled={settingsPending}>
+      <DialogContent className="h-[min(760px,calc(100dvh-2rem))] max-w-[min(1180px,calc(100%-2rem))]" closeDisabled={settingsPending} onCloseAutoFocus={(event) => {
+        const target = returnFocusRef.current;
+        if (!target?.isConnected) return;
+        event.preventDefault();
+        target.focus();
+      }}>
         {language && <Tabs value={tab} onValueChange={selectTab} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader>
             <DialogTitle><span className="mr-2" aria-hidden="true">{language.flag_emoji}</span>{language.name} <span className="text-sm font-normal text-[var(--text-secondary)]">({language.locale})</span></DialogTitle>

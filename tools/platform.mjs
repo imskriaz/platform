@@ -363,7 +363,7 @@ function applyDatabaseMigrations(env, mode = 'start') {
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Database migration failed. Check DATABASE_URL, migration checksums, and database locks. ${detail}`);
+    throw new Error(`Database migration failed. Check MIGRATION_DATABASE_URL/DATABASE_URL, migration checksums, and database locks. ${detail}`);
   }
 }
 

@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-const sourceURL = process.env.DATABASE_URL;
-if (!sourceURL) throw new Error('DATABASE_URL is required.');
+const sourceURL = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
+if (!sourceURL) throw new Error('MIGRATION_DATABASE_URL or DATABASE_URL is required.');
 const databaseName = `platform_migration_smoke_${randomUUID().replaceAll('-', '')}`;
 const maintenanceURL = new URL(sourceURL);
 maintenanceURL.pathname = '/postgres';
@@ -16,23 +16,33 @@ const maintenance = new pg.Client({ connectionString: maintenanceURL.toString(),
 const migrationsDirectories = [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../db/migrations')];
 
 async function authoritativeTableCount() {
-  let count = 0;
+  const tables = new Set();
   for (const directory of migrationsDirectories) {
     const migrationNames = (await readdir(directory)).filter((name) => /^\d+_.*\.sql$/u.test(name)).sort();
     for (const name of migrationNames) {
       const source = await readFile(path.join(directory, name), 'utf8');
       const up = source.split('-- +migrate Down', 1)[0] ?? '';
-      count += [...up.matchAll(/^CREATE TABLE\s+/gmu)].length;
+      for (const match of up.matchAll(/^CREATE TABLE\s+(?:IF NOT EXISTS\s+)?(?:public\.)?([a-z][a-z0-9_]*)/gimu)) {
+        tables.add(match[1]);
+      }
+      for (const match of up.matchAll(/^DROP TABLE\s+(?:IF EXISTS\s+)?(?:public\.)?([a-z][a-z0-9_]*)/gimu)) {
+        tables.delete(match[1]);
+      }
     }
   }
-  return count;
+  return tables.size;
 }
 
 function runMigration(command) {
   const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'migrate.mjs');
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [script, command], {
-      env: { ...process.env, DATABASE_URL: targetURL.toString(), DEVELOPMENT_RESET_DATABASE: databaseName },
+      env: {
+        ...process.env,
+        DATABASE_URL: targetURL.toString(),
+        MIGRATION_DATABASE_URL: targetURL.toString(),
+        DEVELOPMENT_RESET_DATABASE: databaseName,
+      },
       stdio: 'inherit',
       windowsHide: true,
     });

@@ -1306,69 +1306,6 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
-  /admin/translations/{objectType}/{objectId}:
-    parameters:
-      - name: objectType
-        in: path
-        required: true
-        schema: {type: string, pattern: '^[a-z][a-z0-9_.-]{0,79}$'}
-      - name: objectId
-        in: path
-        required: true
-        schema: {type: string, minLength: 1, maxLength: 200}
-    get:
-      operationId: getAdminTranslation
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      parameters:
-        - name: locale
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$'}
-      responses:
-        '200':
-          description: Translation override or explicit primary-language fallback.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TranslationView'}
-        '400': {$ref: '#/components/responses/Error'}
-        '401': {$ref: '#/components/responses/Error'}
-        '403': {$ref: '#/components/responses/Error'}
-    put:
-      operationId: putAdminTranslation
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/PutTranslation'}
-      responses:
-        '200':
-          description: Saved locale override.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/TranslationOverride'}
-        '400': {$ref: '#/components/responses/Error'}
-        '401': {$ref: '#/components/responses/Error'}
-        '403': {$ref: '#/components/responses/Error'}
-        '409': {$ref: '#/components/responses/Error'}
-    delete:
-      operationId: deleteAdminTranslation
-      security: [{sessionCookie: []}, {bearerAuth: []}]
-      parameters:
-        - name: locale
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$'}
-        - name: revision
-          in: query
-          required: true
-          schema: {type: string, pattern: '^[1-9][0-9]*$'}
-      responses:
-        '204': {description: Locale override reset to the primary-language fallback.}
-        '400': {$ref: '#/components/responses/Error'}
-        '401': {$ref: '#/components/responses/Error'}
-        '403': {$ref: '#/components/responses/Error'}
-        '409': {$ref: '#/components/responses/Error'}
   /admin/environment:
     get:
       operationId: getAdminEnvironment
@@ -5098,43 +5035,6 @@ components:
         locale: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
         title: {type: string, maxLength: 300}
         status: {type: string, enum: [draft, published, archived]}
-    TranslationFields:
-      type: object
-      maxProperties: 500
-      additionalProperties: {}
-    PutTranslation:
-      type: object
-      additionalProperties: false
-      required: [locale, fields]
-      properties:
-        locale: {type: string, pattern: '^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$'}
-        fields: {$ref: '#/components/schemas/TranslationFields'}
-        revision: {type: string, pattern: '^[1-9][0-9]*$'}
-    TranslationOverride:
-      type: object
-      additionalProperties: false
-      required: [object_type, object_id, locale, fields, revision, state]
-      properties:
-        object_type: {type: string, pattern: '^[a-z][a-z0-9_.-]{0,79}$'}
-        object_id: {type: string, minLength: 1, maxLength: 200}
-        locale: {type: string, pattern: '^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$'}
-        fields: {$ref: '#/components/schemas/TranslationFields'}
-        revision: {type: string, pattern: '^[1-9][0-9]*$'}
-        state: {type: string, const: override}
-    TranslationFallback:
-      type: object
-      additionalProperties: false
-      required: [object_type, object_id, locale, fields, state]
-      properties:
-        object_type: {type: string, pattern: '^[a-z][a-z0-9_.-]{0,79}$'}
-        object_id: {type: string, minLength: 1, maxLength: 200}
-        locale: {type: string, pattern: '^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$'}
-        fields: {$ref: '#/components/schemas/TranslationFields'}
-        state: {type: string, const: fallback}
-    TranslationView:
-      oneOf:
-        - {$ref: '#/components/schemas/TranslationOverride'}
-        - {$ref: '#/components/schemas/TranslationFallback'}
     PostLanguageOption:
       type: object
       additionalProperties: false

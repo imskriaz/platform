@@ -2,26 +2,32 @@
 
 import type { AdminPlugin, AdminTheme } from '@platform/api-client';
 import { Button, Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, LoadingState } from '@platform/ui';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { SiteLink } from '@/components/SitePathProvider';
 import { useAdminTranslations } from './adminLocalization';
 
 type Scope = 'site' | 'network' | 'platform';
 type Extension = AdminPlugin | AdminTheme;
 
-export function ExtensionSettingsDialog({ family, resource, loading, error, action, onRetry, onClose }: {
+export function ExtensionSettingsDialog({ family, resource, loading, error, action, returnFocusRef, onRetry, onClose }: {
   family: 'plugin' | 'theme';
   resource?: Extension;
   loading: boolean;
   error: boolean;
   action?: ReactNode;
+  returnFocusRef: RefObject<HTMLElement | null>;
   onRetry: () => void;
   onClose: () => void;
 }) {
   const __ = useAdminTranslations();
   const key = resource && (family === 'plugin' ? (resource as AdminPlugin).plugin_key : (resource as AdminTheme).theme_key);
   return <Dialog open={loading || error || Boolean(resource)} onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="h-[min(700px,calc(100dvh-2rem))] max-w-[min(960px,calc(100%-2rem))]">
+    <DialogContent className="h-[min(700px,calc(100dvh-2rem))] max-w-[min(960px,calc(100%-2rem))]" onCloseAutoFocus={(event) => {
+      const target = returnFocusRef.current;
+      if (!target?.isConnected) return;
+      event.preventDefault();
+      target.focus();
+    }}>
       <DialogHeader>
         <DialogTitle>{resource ? `${resource.name} ${__('Settings')}` : __('Settings')}</DialogTitle>
         <DialogDescription>{resource ? __(resource.summary) : __(family === 'plugin' ? 'Plugin details' : 'Theme')}</DialogDescription>

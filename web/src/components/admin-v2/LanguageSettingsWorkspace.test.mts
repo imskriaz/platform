@@ -18,6 +18,8 @@ test('provides tabbed language settings and active-language configuration', asyn
   assert.match(source, /required: !primary/);
   assert.match(source, /LanguageConfigDialog/);
   assert.match(source, /LanguageManagementDialog/);
+  assert.match(source, /onCloseAutoFocus/);
+  assert.match(source, /returnFocusRef\.current/);
   assert.match(source, /Translate/);
   assert.match(source, /scopeType === 'site' && language\?\.effective_state === 'enabled'/);
   assert.match(source, /rememberAdminLanguage\(window\.localStorage, siteID, locale\)/);
@@ -45,6 +47,7 @@ test('opens the shared language management modal from each registry row', async 
   const source = await readFile(languagesURL, 'utf8');
 
   assert.match(source, /setSelectedLanguage\(language\)/);
+  assert.match(source, /settingsTriggerRef\.current = event\.currentTarget/);
   assert.match(source, /LanguageManagementDialog/);
   assert.match(source, /Settings2/);
   assert.match(source, /aria-label=\{`\$\{__\('Settings'\)\}: \$\{language\.name\}`\}/);

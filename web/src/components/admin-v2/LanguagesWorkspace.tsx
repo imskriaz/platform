@@ -23,6 +23,7 @@ export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
   const [search, setSearch] = useState('');
   const [generalOpen, setGeneralOpen] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState<AdminLanguage>();
+  const settingsTriggerRef = useRef<HTMLElement | null>(null);
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [pending, setPending] = useLifecycleSelection<AdminLanguage>();
   const [notice, setNotice] = useState('');
@@ -30,7 +31,7 @@ export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
   const update = useUpdateAdminLanguageState({ onSuccess: async (language) => { await languages.refetch(); setPending(null); setNotice(`${language.name} updated.`); } });
   const scopeLabel = scopeType === 'platform' ? environment.data?.site_name || 'Platform' : scopeType === 'network' ? environment.data?.network_name || 'Current Network' : environment.data?.site_name || 'Current Site';
   const columns: Array<AdminListColumn<AdminLanguage>> = [
-    { key: 'language', header: 'Language', primary: true, render: (language) => <><AdminListPrimaryAction><span>{language.flag_emoji} {language.name}</span></AdminListPrimaryAction><AdminListRowActions><Button size="sm" variant="ghost" aria-label={`${__('Settings')}: ${language.name}`} onClick={() => setSelectedLanguage(language)}><Settings2 size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{__('Settings')}</span></Button><LifecycleActions resource={language} scopeType={scopeType} onChange={(desiredState) => requestChange(language, desiredState)} /></AdminListRowActions></> },
+    { key: 'language', header: 'Language', primary: true, render: (language) => <><AdminListPrimaryAction><span>{language.flag_emoji} {language.name}</span></AdminListPrimaryAction><AdminListRowActions><Button size="sm" variant="ghost" aria-label={`${__('Settings')}: ${language.name}`} onClick={(event) => { settingsTriggerRef.current = event.currentTarget; setSelectedLanguage(language); }}><Settings2 size={15} aria-hidden="true" /> <span className="sr-only sm:not-sr-only">{__('Settings')}</span></Button><LifecycleActions resource={language} scopeType={scopeType} onChange={(desiredState) => requestChange(language, desiredState)} /></AdminListRowActions></> },
     { key: 'locale', header: 'Locale', render: (language) => <code>{language.locale}</code> },
     { key: 'state', header: 'Status', render: (language) => __(languageStatus(language, scopeType)) },
   ];
@@ -48,7 +49,7 @@ export function LanguagesWorkspace({ scopeType }: { scopeType: Scope }) {
     {languages.isLoading ? <LoadingState message={__('Loading Languages…')} /> : languages.error ? <ErrorState title={__('Languages unavailable')} onRetry={() => languages.refetch()} /> : languages.data?.items.length === 0 ? <AdminListEmpty title={search ? __('No Languages match your search') : __('No Languages installed')} description={__('Change the current filters or add a Language at Platform scope.')} /> : <AdminListTable listId={`${scopeType}-languages`} caption={__('Languages and activation state for {scope}', { scope: scopeLabel })} items={languages.data?.items ?? []} getRowKey={(language) => language.language_key} columns={columns} className="min-w-[620px]" />}
     <LifecycleConfirmation resource={pending?.resource ?? null} desiredState={pending?.desiredState ?? null} scopeLabel={scopeLabel} pending={update.isPending} onCancel={() => setPending(null)} onConfirm={() => void apply()} />
     {generalOpen && <LanguageGeneralDialog open onClose={() => setGeneralOpen(false)} />}
-    <LanguageManagementDialog language={selectedLanguage} scopeType={scopeType} siteID={environment.data?.site_id} primaryLocale={scopeType === 'site' ? siteSettings.data?.primary_locale : undefined} onClose={() => setSelectedLanguage(undefined)} />
+    <LanguageManagementDialog language={selectedLanguage} scopeType={scopeType} siteID={environment.data?.site_id} primaryLocale={scopeType === 'site' ? siteSettings.data?.primary_locale : undefined} returnFocusRef={settingsTriggerRef} onClose={() => setSelectedLanguage(undefined)} />
     <LanguageMarketplaceDialog open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)} onInstalled={(name) => { setMarketplaceOpen(false); setNotice(`${name} installed.`); void languages.refetch(); }} />
   </AdminWorkspace>;
 }

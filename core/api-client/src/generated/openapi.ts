@@ -865,25 +865,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/translations/{objectType}/{objectId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                objectType: string;
-                objectId: string;
-            };
-            cookie?: never;
-        };
-        get: operations["getAdminTranslation"];
-        put: operations["putAdminTranslation"];
-        post?: never;
-        delete: operations["deleteAdminTranslation"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/environment": {
         parameters: {
             query?: never;
@@ -3667,32 +3648,6 @@ export interface components {
             /** @enum {string} */
             status: "draft" | "published" | "archived";
         };
-        TranslationFields: {
-            [key: string]: unknown;
-        };
-        PutTranslation: {
-            locale: string;
-            fields: components["schemas"]["TranslationFields"];
-            revision?: string;
-        };
-        TranslationOverride: {
-            object_type: string;
-            object_id: string;
-            locale: string;
-            fields: components["schemas"]["TranslationFields"];
-            revision: string;
-            /** @constant */
-            state: "override";
-        };
-        TranslationFallback: {
-            object_type: string;
-            object_id: string;
-            locale: string;
-            fields: components["schemas"]["TranslationFields"];
-            /** @constant */
-            state: "fallback";
-        };
-        TranslationView: components["schemas"]["TranslationOverride"] | components["schemas"]["TranslationFallback"];
         PostLanguageOption: {
             language_key: components["schemas"]["LanguageKey"];
             name: string;
@@ -6763,93 +6718,6 @@ export interface operations {
             400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    getAdminTranslation: {
-        parameters: {
-            query: {
-                locale: string;
-            };
-            header?: never;
-            path: {
-                objectType: string;
-                objectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Translation override or explicit primary-language fallback. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TranslationView"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    putAdminTranslation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                objectType: string;
-                objectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PutTranslation"];
-            };
-        };
-        responses: {
-            /** @description Saved locale override. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TranslationOverride"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    deleteAdminTranslation: {
-        parameters: {
-            query: {
-                locale: string;
-                revision: string;
-            };
-            header?: never;
-            path: {
-                objectType: string;
-                objectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Locale override reset to the primary-language fallback. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };

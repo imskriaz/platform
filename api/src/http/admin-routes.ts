@@ -135,7 +135,6 @@ type AdminOperation =
   | 'listAdminComments' | 'getAdminComment' | 'editAdminComment' | 'deleteAdminComment' | 'moderateAdminComment' | 'setAdminCommentMeta' | 'deleteAdminCommentMeta'
   | 'getAdminPostFeaturedMedia' | 'replaceAdminPostFeaturedMedia' | 'deleteAdminPostFeaturedMedia'
   | 'getPlatformDashboard' | 'listAdminAssets' | 'uploadAdminAsset' | 'updateAdminAssetState' | 'updateAdminAsset' | 'deleteAdminAsset' | 'getAssetContent'
-  | 'getAdminTranslation' | 'putAdminTranslation' | 'deleteAdminTranslation'
   | 'listPlatformNetworks' | 'listPlatformSites' | 'listNetworkSites'
   | 'listAdminRoles' | 'getAdminRole' | 'createAdminRole' | 'updateAdminRole' | 'deleteAdminRole' | 'bulkDeleteAdminRoles' | 'bulkAssignAdminRole'
   | 'listAdminPlugins' | 'getAdminPlugin' | 'updateAdminPluginState'
@@ -177,40 +176,6 @@ export async function routeAdminOperation(
           platformUrl: principal.platform_admin ? (process.env.PLATFORM_URL ?? null) : null,
           siteAdmin: await runtime.authorization.allowed(actor, siteScope(tenant), 'core.settings', 'view', principalTransactionContext(tenant, principal)),
         }));
-      case 'getAdminTranslation': {
-        await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
-        const query = translationQuery(request, false);
-        return jsonResponse(await runtime.translations.get(
-          tenant,
-          pathParameters.objectType ?? '',
-          pathParameters.objectId ?? '',
-          query.locale,
-          {},
-        ));
-      }
-      case 'putAdminTranslation': {
-        await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
-        assertNoQuery(request);
-        const input = await readBody<{ locale: string; fields: Record<string, unknown>; revision?: string }>(request, ['locale', 'fields', 'revision']);
-        if (!isTranslationLocale(input.locale) || !input.fields || Array.isArray(input.fields) || typeof input.fields !== 'object') {
-          throw new InvalidRequestError('The translation input is invalid.');
-        }
-        if (input.revision !== undefined && !isTranslationRevision(input.revision)) throw new InvalidRequestError('The translation revision is invalid.');
-        return jsonResponse(await runtime.translations.save(
-          tenant,
-          pathParameters.objectType ?? '',
-          pathParameters.objectId ?? '',
-          input.locale,
-          input.fields,
-          input.revision,
-        ));
-      }
-      case 'deleteAdminTranslation': {
-        await requireCapability(runtime, actor, tenant, 'site', 'manage', principal);
-        const query = translationQuery(request, true) as { locale: string; revision: string };
-        await runtime.translations.reset(tenant, pathParameters.objectType ?? '', pathParameters.objectId ?? '', query.locale, query.revision);
-        return new Response(null, { status: 204 });
-      }
       case 'getSiteSettings':
         await requireCapability(runtime, actor, tenant, 'site', 'view', principal);
         return jsonResponse(await runtime.settings.getSite(settingsTenant(tenant, principal, true)));
@@ -871,8 +836,6 @@ export async function routeAdminOperation(
     }
   } catch (error) {
     if (error instanceof AuthenticationRequiredError) return apiError(401, 'authentication_required', 'Sign in to continue.');
-    if (error instanceof Error && error.message === 'Translation revision conflict.') return apiError(409, 'revision_conflict', 'This translation changed. Reload it and try again.');
-    if (error instanceof Error && (error.message === 'Invalid translation target.' || error.message === 'Translation fields must be an object.')) return apiError(400, 'invalid_request', 'Check the translation and try again.');
     if (error instanceof InvalidRequestError || error instanceof InvalidQueryError || error instanceof InvalidSettingsError || error instanceof InvalidAdminContentInputError || error instanceof InvalidCommentInputError || error instanceof InvalidFeaturedMediaInputError || error instanceof FeaturedMediaAssetError || error instanceof InvalidSitePostTypeInputError) {
       return apiError(400, 'invalid_request', 'Check the request and try again.');
     }
@@ -1307,26 +1270,6 @@ function requiredTaxonomy(request: Request): 'category' | 'tag' {
   const value = query.get('taxonomy');
   if (value !== 'category' && value !== 'tag') throw new InvalidQueryError('taxonomy is invalid.');
   return value;
-}
-
-function translationQuery(request: Request, requireRevision: true): { locale: string; revision: string };
-function translationQuery(request: Request, requireRevision: false): { locale: string };
-function translationQuery(request: Request, requireRevision: boolean): { locale: string; revision?: string } {
-  const query = readKnownQuery(request, requireRevision ? ['locale', 'revision'] : ['locale']);
-  const locale = query.get('locale') ?? '';
-  if (!isTranslationLocale(locale)) throw new InvalidQueryError('locale is invalid.');
-  if (!requireRevision) return { locale };
-  const revision = query.get('revision') ?? '';
-  if (!isTranslationRevision(revision)) throw new InvalidQueryError('revision is invalid.');
-  return { locale, revision };
-}
-
-function isTranslationLocale(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$/u.test(value);
-}
-
-function isTranslationRevision(value: unknown): value is string {
-  return typeof value === 'string' && /^[1-9][0-9]*$/u.test(value);
 }
 
 function channelConfigurationScope(

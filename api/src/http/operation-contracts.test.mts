@@ -49,18 +49,3 @@ test('keeps Plugin, Theme, and Language administration as independent route fami
     'installLanguageMarketplaceRelease',
   );
 });
-
-test('matches generic translation override operations by object identity', () => {
-  assert.equal(
-    matchImplementedOperation('GET', ['admin', 'translations', 'site.setting', 'title'])?.contract.operationId,
-    'getAdminTranslation',
-  );
-  assert.equal(
-    matchImplementedOperation('PUT', ['admin', 'translations', 'post', '42'])?.contract.operationId,
-    'putAdminTranslation',
-  );
-  assert.equal(
-    matchImplementedOperation('DELETE', ['admin', 'translations', 'plugin', 'community'])?.contract.operationId,
-    'deleteAdminTranslation',
-  );
-});

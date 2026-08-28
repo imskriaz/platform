@@ -302,9 +302,6 @@ export const deletePlatformSiteOperation = Object.freeze({ operationId: 'deleteP
 export const createNetworkSiteOperation = Object.freeze({ operationId: 'createNetworkSite', method: 'POST', path: '/admin/network/sites' } satisfies OperationContract);
 export const updateNetworkSiteOperation = Object.freeze({ operationId: 'updateNetworkSite', method: 'PATCH', path: '/admin/network/sites/{siteId}' } satisfies OperationContract);
 export const deleteNetworkSiteOperation = Object.freeze({ operationId: 'deleteNetworkSite', method: 'DELETE', path: '/admin/network/sites/{siteId}' } satisfies OperationContract);
-export const getAdminTranslationOperation = Object.freeze({ operationId: 'getAdminTranslation', method: 'GET', path: '/admin/translations/{objectType}/{objectId}' } satisfies OperationContract);
-export const putAdminTranslationOperation = Object.freeze({ operationId: 'putAdminTranslation', method: 'PUT', path: '/admin/translations/{objectType}/{objectId}' } satisfies OperationContract);
-export const deleteAdminTranslationOperation = Object.freeze({ operationId: 'deleteAdminTranslation', method: 'DELETE', path: '/admin/translations/{objectType}/{objectId}' } satisfies OperationContract);
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
@@ -481,9 +478,6 @@ export const implementedOperationContracts = Object.freeze([
   createNetworkSiteOperation,
   updateNetworkSiteOperation,
   deleteNetworkSiteOperation,
-  getAdminTranslationOperation,
-  putAdminTranslationOperation,
-  deleteAdminTranslationOperation,
 ]);
 
 export function matchImplementedOperation(
