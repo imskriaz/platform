@@ -532,12 +532,12 @@ export function AdminShell({
       <header ref={toolbarRef} id="admin-toolbar" tabIndex={-1} className="z-40 flex h-11 shrink-0 items-center bg-[var(--admin-theme-surface-topbar)] text-[var(--admin-theme-text-inverse)] shadow-sm sm:h-8">
         <a
           href={siteHref(surfaceHref)}
-          className="flex h-11 min-w-0 max-w-56 items-center gap-1.5 px-2 text-xs text-[#f0f0f1] hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:max-w-72 sm:px-3"
+          className="flex h-11 min-w-0 max-w-56 items-center gap-1.5 px-2 text-xs text-[var(--admin-theme-text-inverse)] hover:bg-[var(--admin-theme-surface-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] sm:h-8 sm:max-w-72 sm:px-3"
         >
           {siteIconURL ? (
             <img src={siteIconURL} alt="" className="size-4 shrink-0 object-cover" />
           ) : (
-            <Building2 size={16} className="shrink-0 text-[#a7aaad]" aria-hidden="true" />
+            <Building2 size={16} className="shrink-0 text-[var(--admin-theme-text-muted)]" aria-hidden="true" />
           )}
           <span className="truncate max-sm:sr-only">{toolbarSurfaceName}</span>
         </a>
@@ -547,7 +547,7 @@ export function AdminShell({
           aria-label={__('Open navigation')}
           aria-controls="mobile-admin-navigation"
           aria-expanded={mobileOpen}
-          className="grid h-11 w-11 shrink-0 place-items-center hover:bg-[#2c3338] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 md:hidden"
+          className="grid h-11 w-11 shrink-0 place-items-center hover:bg-[var(--admin-theme-surface-panel)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] sm:h-8 md:hidden"
           onClick={() => setMobileOpen(true)}
         >
           <Menu size={20} />
@@ -558,16 +558,16 @@ export function AdminShell({
             aria-label={__('My Networks')}
             aria-haspopup="menu"
             aria-expanded={toolbarMenu === 'networks'}
-            className="flex h-11 items-center gap-1.5 px-2 text-xs text-[#c3c4c7] hover:bg-[#2c3338] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--teal-500)] sm:h-8 sm:px-3"
+            className="flex h-11 items-center gap-1.5 px-2 text-xs text-[var(--admin-theme-text-muted)] hover:bg-[var(--admin-theme-surface-panel)] hover:text-[var(--admin-theme-text-inverse)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--admin-theme-focus-ring)] sm:h-8 sm:px-3"
             onClick={() => toggleToolbarMenu('networks')}
           >
             <Network size={16} aria-hidden="true" />
             <span className="hidden sm:inline">{__('My Networks')}</span>
           </button>
           {toolbarMenu === 'networks' && (
-          <div role="menu" aria-label={__('My Networks')} className="fixed left-2 right-2 top-11 z-50 border border-[#3c434a] bg-[#2c3338] py-1 text-[#f0f0f1] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
+          <div role="menu" aria-label={__('My Networks')} className="fixed left-2 right-2 top-11 z-50 border border-[var(--admin-theme-border-default)] bg-[var(--admin-theme-surface-navigation)] py-1 text-[var(--admin-theme-text-inverse)] shadow-[0_3px_5px_rgba(0,0,0,0.2)] sm:absolute sm:left-0 sm:right-auto sm:top-8 sm:w-72">
             {accessibleNetworks.isLoading ? (
-              <p className="px-3 py-2 text-xs text-[#c3c4c7]" role="status">{__('Loading Networks…')}</p>
+              <p className="px-3 py-2 text-xs text-[var(--admin-theme-text-muted)]" role="status">{__('Loading Networks…')}</p>
             ) : accessibleNetworks.error ? (
               <div className="px-3 py-2">
                 <p className="text-xs text-red-300">{__('Networks unavailable.')}</p>
@@ -580,7 +580,7 @@ export function AdminShell({
                 </button>
               </div>
             ) : accessibleNetworks.data?.items.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-[#c3c4c7]">{__('No active Networks.')}</p>
+              <p className="px-3 py-2 text-xs text-[var(--admin-theme-text-muted)]">{__('No active Networks.')}</p>
             ) : (
               <div className="py-1">
                 {toolbarNetworks?.map((network) => {
