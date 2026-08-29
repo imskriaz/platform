@@ -20,7 +20,7 @@ import { NotificationChannelDriverRegistry } from './registry.ts';
 import type {
   DeliveryClaim, MailInput, NotificationDeliveryContract,
   NotificationDeliveryRepositoryContract, OutboxBatchResult,
-  SendNotificationInput, SendNotificationResult, SmsInput, UnboundNotificationInput,
+  PushInput, SendNotificationInput, SendNotificationResult, SmsInput, UnboundNotificationInput,
   UnboundPreparedQueuedNotification, WhatsAppInput,
 } from './types.ts';
 import { bindNotificationRecipientUser, normalizeNotification } from './validation.ts';
@@ -327,6 +327,10 @@ export function platform_sms(tenant: TenantContext, input: SmsInput) {
 
 export function platform_whatsapp(tenant: TenantContext, input: WhatsAppInput) {
   return send_notification(tenant, { ...input, type: 'whatsapp' });
+}
+
+export function platform_push(tenant: TenantContext, input: PushInput) {
+  return send_notification(tenant, { ...input, type: 'push' });
 }
 
 type NotificationDeliveryState = typeof globalThis & {

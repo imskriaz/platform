@@ -41,6 +41,28 @@ test('uses a bounded JSON request without exposing provider credentials in the p
   assert.doesNotMatch(await request?.text() ?? '', /secret-token/u);
 });
 
+test('delivers push title, action path, and device token through the shared provider boundary', async () => {
+  let payload: unknown;
+  const driver = new HttpJsonNotificationDriver(async (_input, init) => {
+    payload = JSON.parse(String(init?.body));
+    return new Response(null, { status: 202, headers: { 'x-message-id': 'push-1' } });
+  }, credentialEnvironment);
+  const channel = {
+    id: '4', networkId: '3', channelKey: 'core.push', type: 'push' as const,
+    driverKey: 'core.http-json', metadata: {} as Record<string, string | number | boolean>,
+  };
+  channel.metadata.credential_ciphertext = new ChannelCredentialVault(credentialEnvironment).seal(channel, 'secret-token');
+  channel.metadata.endpoint_url = 'https://provider.example/send';
+  assert.deepEqual(await driver.send(channel, {
+    idempotencyKey: 'test.push.1', type: 'push', to: 'device-token',
+    subject: 'New reply', body: 'Someone replied to your comment.', actionPath: '/posts/12',
+  }), { providerMessageId: 'push-1' });
+  assert.deepEqual(payload, {
+    type: 'push', to: 'device-token', subject: 'New reply',
+    action_path: '/posts/12', body: 'Someone replied to your comment.',
+  });
+});
+
 test('classifies provider overload as retryable and rejects insecure public endpoints', async () => {
   const overloaded = new HttpJsonNotificationDriver(
     async () => new Response(null, { status: 503 }),

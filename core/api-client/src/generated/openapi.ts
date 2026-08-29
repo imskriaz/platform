@@ -4287,7 +4287,7 @@ export interface components {
         ChannelConfiguration: {
             channel_id: string;
             /** @enum {string} */
-            channel_type: "mail" | "sms" | "whatsapp";
+            channel_type: "mail" | "sms" | "whatsapp" | "push";
             /** @enum {string} */
             source: "platform" | "network";
             source_network_id?: string;
@@ -4988,7 +4988,7 @@ export interface components {
         MembershipId: string;
         PlanKey: string;
         MemberTypeKey: string;
-        ChannelType: "mail" | "sms" | "whatsapp";
+        ChannelType: "mail" | "sms" | "whatsapp" | "push";
         ChannelId: string;
         ConnectionProviderKey: string;
         /** @description Exact managed channel revision observed by the administrator. */

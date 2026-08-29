@@ -98,6 +98,13 @@ function validatePayload(value: unknown, binding: DeliveryPayloadBinding): Deliv
     || Buffer.byteLength(message.body, 'utf8') > 16_384
     || (message.from !== undefined && (typeof message.from !== 'string' || Buffer.byteLength(message.from, 'utf8') > 255))
     || (message.subject !== undefined && (typeof message.subject !== 'string' || Buffer.byteLength(message.subject, 'utf8') > 240))
+    || (message.actionPath !== undefined && (
+      typeof message.actionPath !== 'string'
+      || !message.actionPath.startsWith('/')
+      || message.actionPath.startsWith('//')
+      || message.actionPath.length > 500
+      || /[ #\\\u0000-\u001f\u007f]/u.test(message.actionPath)
+    ))
   ) throw invalid();
   return value as DeliveryPayload;
 }

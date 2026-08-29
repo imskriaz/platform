@@ -1333,7 +1333,7 @@ async function channelConfigurationInput(
 }
 
 function notificationTransport(value: string | undefined): CoreNotificationTransport {
-  if (value !== 'mail' && value !== 'sms' && value !== 'whatsapp') {
+  if (value !== 'mail' && value !== 'sms' && value !== 'whatsapp' && value !== 'push') {
     throw new InvalidRequestError('The channel type is invalid.');
   }
   return value;

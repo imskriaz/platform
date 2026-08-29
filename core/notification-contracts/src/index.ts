@@ -24,6 +24,7 @@ export type DriverMessage = {
   from?: string;
   subject?: string;
   body: string;
+  actionPath?: string;
 };
 
 export type DriverResult = { providerMessageId?: string };

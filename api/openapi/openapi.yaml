@@ -3112,7 +3112,7 @@ components:
       name: channelType
       in: path
       required: true
-      schema: {type: string, enum: [mail, sms, whatsapp]}
+      schema: {type: string, enum: [mail, sms, whatsapp, push]}
     ChannelId:
       name: channelId
       in: path
@@ -5931,7 +5931,7 @@ components:
       required: [channel_id, channel_type, source, status, driver_key, name, credential_configured, available, timeout_ms, revision, connection_providers]
       properties:
         channel_id: {type: string, pattern: '^[1-9][0-9]{0,38}$'}
-        channel_type: {type: string, enum: [mail, sms, whatsapp]}
+        channel_type: {type: string, enum: [mail, sms, whatsapp, push]}
         source: {type: string, enum: [platform, network]}
         source_network_id: {type: string, pattern: '^[1-9][0-9]*$'}
         source_network_name: {type: string, minLength: 1, maxLength: 160}

@@ -6,9 +6,9 @@ import type {
 } from '@platform/notification-contracts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
-export const CORE_NOTIFICATION_TRANSPORTS = ['mail', 'sms', 'whatsapp'] as const;
+export const CORE_NOTIFICATION_TRANSPORTS = ['mail', 'sms', 'whatsapp', 'push'] as const;
 export type CoreNotificationTransport = typeof CORE_NOTIFICATION_TRANSPORTS[number];
-export const BUILTIN_NOTIFICATION_TRANSPORTS = [...CORE_NOTIFICATION_TRANSPORTS, 'push', 'in_app'] as const;
+export const BUILTIN_NOTIFICATION_TRANSPORTS = [...CORE_NOTIFICATION_TRANSPORTS, 'in_app'] as const;
 
 export type SendNotificationInput = {
   type: NotificationTransport;
@@ -38,6 +38,7 @@ export type MailInput = Omit<SendNotificationInput, 'type' | 'subject'> & {
 };
 export type SmsInput = Omit<SendNotificationInput, 'type' | 'subject'>;
 export type WhatsAppInput = Omit<SendNotificationInput, 'type' | 'subject'>;
+export type PushInput = Omit<SendNotificationInput, 'type'>;
 
 export type NormalizedNotification = {
   type: NotificationTransport;

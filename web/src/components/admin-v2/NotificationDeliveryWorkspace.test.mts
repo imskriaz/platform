@@ -22,9 +22,9 @@ test('exposes generic notification delivery only at Platform and Network setting
   assert.match(entry, /NotificationDeliveryWorkspace area="network"/u);
 });
 
-test('renders mail, SMS, and WhatsApp with nearest-scope status and write-only credentials', async () => {
+test('renders mail, SMS, WhatsApp, and push with nearest-scope status and write-only credentials', async () => {
   const source = await sources();
-  assert.match(source, /\['mail', 'sms', 'whatsapp'\]/u);
+  assert.match(source, /\['mail', 'sms', 'whatsapp', 'push'\]/u);
   assert.match(source, /Inherits Platform/u);
   assert.match(source, /This Network override blocks inherited delivery/u);
   assert.match(source, /credentialAction === 'replace' \? \{ credential \} : \{\}/u);

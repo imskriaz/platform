@@ -291,7 +291,7 @@ async function listConfigurations(
           LEFT JOIN ancestors AS ancestor ON ancestor.network_id=channel.network_id
           LEFT JOIN networks AS source_network ON source_network.id=channel.network_id
           WHERE channel.site_id IS NULL
-            AND channel.channel_type IN ('mail', 'sms', 'whatsapp')
+            AND channel.channel_type IN ('mail', 'sms', 'whatsapp', 'push')
             AND channel.channel_key = 'core.' || channel.channel_type
             AND (
               ($1::BIGINT IS NULL AND channel.network_id IS NULL)

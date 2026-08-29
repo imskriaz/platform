@@ -115,7 +115,8 @@ export class NotificationDeliveryRepository implements NotificationDeliveryRepos
               message: {
                 type: notification.type, to: notification.recipient,
                 ...(channel.senderIdentity === undefined ? {} : { from: channel.senderIdentity }),
-                ...(notification.type === 'mail' ? { subject: notification.subject } : {}),
+                ...((notification.type === 'mail' || notification.type === 'push') ? { subject: notification.subject } : {}),
+                ...(notification.actionPath === undefined ? {} : { actionPath: notification.actionPath }),
                 body: notification.deliveryBody,
               },
             });

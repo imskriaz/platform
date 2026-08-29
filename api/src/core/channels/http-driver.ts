@@ -33,7 +33,7 @@ type DnsResolver = {
 
 export class HttpJsonNotificationDriver implements NotificationChannelDriver {
   readonly key = 'core.http-json';
-  readonly supportedTypes = ['mail', 'sms', 'whatsapp'] as const;
+  readonly supportedTypes = ['mail', 'sms', 'whatsapp', 'push'] as const;
   readonly configurationMode = 'manual' as const;
   private readonly environment: NodeJS.ProcessEnv;
   private readonly credentialVault: ChannelCredentialVault;
@@ -81,7 +81,9 @@ export class HttpJsonNotificationDriver implements NotificationChannelDriver {
       const body = JSON.stringify({
         type: message.type, to: message.to,
         ...(message.from === undefined ? {} : { from: message.from }),
-        ...(message.subject === undefined ? {} : { subject: message.subject }), body: message.body,
+        ...(message.subject === undefined ? {} : { subject: message.subject }),
+        ...(message.actionPath === undefined ? {} : { action_path: message.actionPath }),
+        body: message.body,
       });
       const signal = AbortSignal.any([context.signal, AbortSignal.timeout(configuration.timeout)]);
       response = responseAdapter(await this.outbound.request(configuration.endpoint, {

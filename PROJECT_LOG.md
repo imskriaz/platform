@@ -39,6 +39,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-core-admission` | Owns the reusable Core admission and graceful-drain controller under `api/src/core/runtime/`; it is runtime-agnostic and does not alter the monolith router or worker orchestration claims. |
 | `root-core-cache` | Owns revision-aware HTTP cache primitives under `api/src/core/http/cache.ts` and focused tests; route integration remains with the owning HTTP/API claims. |
 | `root-core-cache-integration` | Owns conditional ETag/cache-policy adoption for canonical-revision public reads in `api/src/http/public-routes.ts`, their focused tests, and matching OpenAPI/generated-client response contracts. Public Sites permit bounded shared validation; private Sites remain private and immediately stale. |
+| `root-core-push-delivery` | Owns built-in Push adoption through the existing encrypted notification channel/outbox authority: migration `00053_push_delivery_channel.sql`, notification driver/message/payload contracts, Channel configuration/OpenAPI/generated-client/Admin UI support, and focused delivery tests. No second queue or provider runtime is introduced. |
 
 ## Recent handoff
 
