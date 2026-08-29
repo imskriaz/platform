@@ -4983,6 +4983,8 @@ export interface components {
         PostId: string;
         CommentId: string;
         IfMatch: string;
+        /** @description One or more validators previously returned by this representation. */
+        IfNoneMatch: string;
         MembershipId: string;
         PlanKey: string;
         MemberTypeKey: string;
@@ -5004,7 +5006,12 @@ export interface components {
         AdminScopeType: components["schemas"]["AdminScopeType"];
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Opaque validator derived from the canonical representation revision. */
+        ETag: string;
+        /** @description Revision-validation and bounded browser/shared-cache policy. */
+        CacheControl: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -5396,7 +5403,10 @@ export interface operations {
     getSitePresentation: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description One or more validators previously returned by this representation. */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -5405,11 +5415,22 @@ export interface operations {
             /** @description Published presentation choices for the resolved Site. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SitePresentation"];
                 };
+            };
+            /** @description The Site presentation revision has not changed. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -5439,7 +5460,10 @@ export interface operations {
     getPublicPostBlocks: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description One or more validators previously returned by this representation. */
+                "If-None-Match"?: components["parameters"]["IfNoneMatch"];
+            };
             path: {
                 postId: string;
             };
@@ -5450,11 +5474,22 @@ export interface operations {
             /** @description Blocks for a published public post on the resolved Site. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["BlockTree"];
                 };
+            };
+            /** @description The published block revision has not changed. */
+            304: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];

@@ -38,6 +38,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-queue-control-plane` | Owns queue health plus the protected Platform task HTTP/OpenAPI/generated-client/Admin workspace surface in `api/{openapi/openapi.yaml,src/http/{operation-contracts,router,task-management-routes}.ts,src/core/task-management/*}`, `core/api-client/src/{index,generated/openapi}.ts`, `web/src/{app/admin/platform/tasks,components/admin-v2/{AdminEntry,AdminShell,TaskQueueWorkspace,adminNavigation}*}`, the bounded heartbeat/shutdown hunks in `api/src/{core/platform/notification-worker-health,workers/notification-delivery-worker}.ts`, and the corresponding tests, Bangla catalog entries, and ignored Playwright evidence. |
 | `root-core-admission` | Owns the reusable Core admission and graceful-drain controller under `api/src/core/runtime/`; it is runtime-agnostic and does not alter the monolith router or worker orchestration claims. |
 | `root-core-cache` | Owns revision-aware HTTP cache primitives under `api/src/core/http/cache.ts` and focused tests; route integration remains with the owning HTTP/API claims. |
+| `root-core-cache-integration` | Owns conditional ETag/cache-policy adoption for canonical-revision public reads in `api/src/http/public-routes.ts`, their focused tests, and matching OpenAPI/generated-client response contracts. Public Sites permit bounded shared validation; private Sites remain private and immediately stale. |
 
 ## Recent handoff
 

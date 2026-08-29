@@ -239,12 +239,22 @@ paths:
     get:
       operationId: getSitePresentation
       security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/IfNoneMatch'}
       responses:
         '200':
           description: Published presentation choices for the resolved Site.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/CacheControl'}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SitePresentation'}
+        '304':
+          description: The Site presentation revision has not changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/CacheControl'}
         '401': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /blocks/types:
@@ -266,12 +276,22 @@ paths:
     get:
       operationId: getPublicPostBlocks
       security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/IfNoneMatch'}
       responses:
         '200':
           description: Blocks for a published public post on the resolved Site.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/CacheControl'}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/BlockTree'}
+        '304':
+          description: The published block revision has not changed.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+            Cache-Control: {$ref: '#/components/headers/CacheControl'}
         '401': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
@@ -3067,6 +3087,12 @@ components:
       in: header
       required: true
       schema: {type: string, pattern: '^(?:"[A-Za-z0-9_-]{43}"|[A-Za-z0-9_-]{43})$'}
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: One or more validators previously returned by this representation.
+      schema: {type: string, minLength: 1, maxLength: 512}
     MembershipId:
       name: membershipId
       in: path
@@ -3151,6 +3177,13 @@ components:
       required: true
       description: Administration level within the resolved request domain; tenant identifiers are never accepted from the client.
       schema: {$ref: '#/components/schemas/AdminScopeType'}
+  headers:
+    ETag:
+      description: Opaque validator derived from the canonical representation revision.
+      schema: {type: string, pattern: '^"[A-Za-z0-9_-]{43}"$'}
+    CacheControl:
+      description: Revision-validation and bounded browser/shared-cache policy.
+      schema: {type: string, maxLength: 160}
   responses:
     Error:
       description: Structured API error.

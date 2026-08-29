@@ -60,6 +60,7 @@ import {
   readKnownQuery,
   readPageQuery,
 } from './query.ts';
+import { conditionalResponse } from '../core/http/cache.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
@@ -208,18 +209,22 @@ export async function routePublicOperation(
       case 'listBlockTypes':
         assertNoQuery(request);
         return jsonResponse(await services.blocks.types());
-      case 'getPublicPostBlocks':
+      case 'getPublicPostBlocks': {
         assertNoQuery(request);
-        return jsonResponse(await services.blocks.getPublic(tenant, pathParameters.postId ?? ''));
+        const tree = await services.blocks.getPublic(tenant, pathParameters.postId ?? '');
+        return revisionResponse(request, tree, tree.revision, tenant);
+      }
       case 'listActiveLanguages':
         assertNoQuery(request);
         return jsonResponse(await services.languages.list(tenant));
       case 'getLanguageCatalog':
         assertNoQuery(request);
         return jsonResponse(await services.languageCatalogs.get(tenant, pathParameters.locale ?? ''));
-      case 'getSitePresentation':
+      case 'getSitePresentation': {
         assertNoQuery(request);
-        return jsonResponse(await services.settings.getPresentation({ network_id: tenant.network_id, site_id: tenant.site_id }));
+        const presentation = await services.settings.getPresentation({ network_id: tenant.network_id, site_id: tenant.site_id });
+        return revisionResponse(request, presentation, presentation.revision, tenant);
+      }
       case 'listNotifications': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
         return jsonResponse(await services.notifications.list(
@@ -319,6 +324,14 @@ export async function routePublicOperation(
     console.error(`Public API operation ${operationId} failed.`, error);
     return unavailable(operationId);
   }
+}
+
+function revisionResponse(request: Request, value: unknown, revision: string, tenant: TenantContext): Response {
+  return conditionalResponse(request, jsonResponse(value), revision, {
+    maxAgeSeconds: tenant.status === 'public' ? 60 : 0,
+    shared: tenant.status === 'public',
+    ...(tenant.status === 'public' ? { staleWhileRevalidateSeconds: 300 } : {}),
+  });
 }
 
 async function optionalPrincipal(

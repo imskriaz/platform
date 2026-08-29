@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
+import { revisionEtag } from '../core/http/cache.ts';
 
 const tenant = {
   network_id: '1',
@@ -140,6 +141,37 @@ test('routes public resources through generated shapes and strict queries', asyn
     services(),
   );
   assert.equal(invalid.status, 400);
+});
+
+test('uses canonical revisions for public conditional presentation and block reads', async () => {
+  for (const [operation, path, pathParameters] of [
+    ['getSitePresentation', '/presentation', {}],
+    ['getPublicPostBlocks', '/posts/12/blocks', { postId: '12' }],
+  ] as const) {
+    const revision = 'A'.repeat(43);
+    const response = await routePublicOperation(
+      operation,
+      new Request(`http://site.localhost${path}`, { headers: { 'If-None-Match': revisionEtag(revision) } }),
+      tenant,
+      services(),
+      pathParameters,
+    );
+    assert.equal(response.status, 304, operation);
+    assert.equal(response.headers.get('etag'), revisionEtag(revision));
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=60, must-revalidate, stale-while-revalidate=300');
+    assert.equal(response.headers.get('vary'), 'Accept-Encoding');
+  }
+});
+
+test('keeps revision validation private and immediately stale on private Sites', async () => {
+  const response = await routePublicOperation(
+    'getSitePresentation',
+    new Request('http://site.localhost/presentation'),
+    { ...tenant, status: 'private' as const },
+    services(),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, max-age=0, must-revalidate');
 });
 
 test('routes authenticated published Forms and keeps idempotency outside the JSON body', async () => {
