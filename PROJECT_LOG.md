@@ -37,6 +37,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-public-discussion` | Owns the public post detail/discussion surface in `web/src/app/[...sitePath]/page.tsx` and the new `web/src/components/public/PublicPostDiscussion.tsx`; consumes the existing published-post and comments contracts without changing API, schema, or shared styling authorities. |
 | `root-queue-management-service` | Owns the isolated queue-management read/retry/replay service under `api/src/core/task-management/`; it consumes the existing PostgreSQL background task schema and `TransactionContext` without editing the central task queue authority or HTTP/OpenAPI files. |
 | `root-core-admission` | Owns the reusable Core admission and graceful-drain controller under `api/src/core/runtime/`; it is runtime-agnostic and does not alter the monolith router or worker orchestration claims. |
+| `root-core-cache` | Owns revision-aware HTTP cache primitives under `api/src/core/http/cache.ts` and focused tests; route integration remains with the owning HTTP/API claims. |
 
 ## Recent handoff
 
