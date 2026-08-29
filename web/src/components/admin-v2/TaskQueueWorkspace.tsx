@@ -98,4 +98,3 @@ function TaskDetailDialog({ taskId, onClose, onRetry, onReplay, pending }: { tas
 function Fact({ label, value }: { label: string; value: React.ReactNode }) { return <div className="border border-[var(--border)] p-3"><p className="text-xs text-[var(--text-secondary)]">{label}</p><div className="mt-1 text-sm font-medium">{value}</div></div>; }
 function TaskStatus({ status }: { status: BackgroundTaskStatus }) { return <Badge variant={status === 'failed' ? 'destructive' : status === 'running' ? 'default' : status === 'pending' ? 'secondary' : 'outline'}>{status}</Badge>; }
 function formatTimestamp(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
-

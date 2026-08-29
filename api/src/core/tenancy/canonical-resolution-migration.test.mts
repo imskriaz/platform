@@ -8,4 +8,3 @@ test('keeps alias routing exact while projecting canonical Site identity', async
   assert.match(source, /site\.url AS canonical_url/u);
   assert.match(source, /site_url_origin\(alias\.value_text\) AS origin/u);
 });
-
