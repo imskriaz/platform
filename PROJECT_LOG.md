@@ -28,6 +28,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-admin-theme-web-registry` | Owns new web Admin Theme registry/provider files under `web/src/extensions/admin-theme.tsx` and focused tests only; no AdminShell, SitePlugin, API, CSS, or feature workspace edits. |
 | `root-wordpress-admin-docs` | Owns the new Admin Theme Plugin/WordPress compatibility section in `docs/19-PLUGIN_DEVELOPMENT.md` only; no implementation files or other documentation hunks. |
 | `root-visual-theme-authoring` | Owns the visual-authoring boundary rules in `AGENTS.md`, `docs/15-UI_EXPERIENCE_RULESET.md`, `docs/17-BLOCK_EDITOR_PROJECT.md`, `docs/20-THEME_DEVELOPMENT.md`, and `docs/10-OPERATIONS.md`, plus evaluation of the locally installed Visual Truth/Superdesign Codex tooling. Visual Truth remains an optional MIT-licensed development aid rather than a private machine-path application dependency; the product builder may author validated presentation/template/block settings, never content, authorization, routing, or persisted business data. |
+| `root-core-request-metrics` | Owns bounded in-memory API request metrics in `api/src/core/observability/metrics.ts` and its focused test, plus the narrow operation/status recording hook in `api/src/http/router.ts` and the API barrel export in `api/src/index.ts`. Metrics are low-cardinality, argument-free, bounded, and diagnostic only; no route, response, OpenAPI, database, or UI contract changes. |
 
 ## Recent handoff
 

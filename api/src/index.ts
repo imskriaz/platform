@@ -21,6 +21,7 @@ export {
 export { apiError, jsonResponse } from './http/response.ts';
 export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
 export { routeApiRequest } from './http/router.ts';
+export { apiRequestMetrics, ApiRequestMetrics, type ApiRequestMetric } from './core/observability/metrics.ts';
 export {
   AuthenticationService,
   authenticationService,

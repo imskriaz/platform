@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { routeMarketplaceOperation } from './marketplace-routes.ts';
 import { routeManagedChannelConnectionOperation } from './managed-channel-routes.ts';
 import { requestCookie, SESSION_COOKIE } from '../core/auth/credentials.ts';
+import { apiRequestMetrics } from '../core/observability/metrics.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -31,12 +32,15 @@ export async function routeApiRequest(
 ): Promise<Response> {
   const requestId = randomUUID();
   const started = performance.now();
+  let operationId: string | undefined;
   try {
-    const response = await routeRequest(request, route, dependencies);
+    const response = await routeRequest(request, route, dependencies, (value) => { operationId = value; });
     response.headers.set('X-Request-Id', requestId);
+    apiRequestMetrics().record(operationId, response.status, performance.now() - started);
     if (response.status >= 500) logRequestFailure(requestId, request, route, response.status, started);
     return response;
   } catch (error) {
+    apiRequestMetrics().record(operationId, 503, performance.now() - started);
     logRequestFailure(requestId, request, route, 503, started, error);
     const response = apiError(503, 'api_unavailable', 'The service is temporarily unavailable.');
     response.headers.set('X-Request-Id', requestId);
@@ -48,12 +52,14 @@ async function routeRequest(
   request: Request,
   route: readonly string[],
   dependencies: RouteDependencies | ResolveTenant,
+  onOperation?: (operationId: string) => void,
 ): Promise<Response> {
   const resolvedDependencies = typeof dependencies === 'function'
     ? { resolveTenant: dependencies }
     : dependencies;
   const operation = matchImplementedOperation(request.method, route);
   if (!operation) return apiError(404, 'resource_not_found', 'The requested resource was not found.');
+  onOperation?.(operation.contract.operationId);
 
   const resolved = await resolveRequestTenant(request, resolvedDependencies.resolveTenant ?? defaultTenantResolver);
   if (resolved instanceof Response) return resolved;
