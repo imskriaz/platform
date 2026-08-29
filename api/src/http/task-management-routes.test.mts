@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { AuthSession } from '@platform/api-client';
+import type { TenantContext } from '../core/tenancy/resolver.ts';
+import { QueueTaskForbiddenError, QueueTaskMutationRejectedError, type QueueTaskActor, type QueueTaskListInput } from '../core/task-management/service.ts';
+import { routeTaskManagementOperation } from './task-management-routes.ts';
+
+const tenant: TenantContext = {
+  network_id: '7', network_name: 'Network', site_id: '9', site_name: 'Site', site_icon_url: null,
+  url: 'http://platform.localhost:3000', scope: 'site', status: 'public', origin: 'http://platform.localhost:3000', path_prefix: '/',
+};
+
+const session: AuthSession = {
+  authenticated: true, expires_at: '2026-08-30T00:00:00.000Z',
+  user: { id: '1', email: 'admin@example.test', display_name: 'Admin', platform_admin: true, network_role: 'network_admin', network_member: true },
+};
+
+const summary = {
+  id: '5', taskType: 'notifications.deliver', queueKey: 'server', priority: 5, status: 'failed' as const,
+  attemptCount: 2, maxAttempts: 3, availableAt: '2026-08-29T00:00:00.000Z',
+  createdAt: '2026-08-28T00:00:00.000Z', updatedAt: '2026-08-29T00:00:00.000Z',
+};
+
+test('lists the protected task ledger using bounded filters and API field names', async () => {
+  let received: unknown;
+  const response = await routeTaskManagementOperation('listAdminTasks', new Request('http://platform.localhost:3000/api/v1/admin/platform/tasks?status=failed&limit=10'), tenant, {}, {
+    authentication: { session: async () => session },
+    tasks: { list: async (_actor: QueueTaskActor, input: QueueTaskListInput) => { received = input; return { items: [summary], page: { limit: 10, offset: 0, total: 1, hasMore: false } }; } } as never,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(received, { queueKey: undefined, taskType: undefined, status: 'failed', limit: 10, offset: 0 });
+  assert.deepEqual(await response.json(), { items: [{ id: '5', task_type: 'notifications.deliver', queue_key: 'server', priority: 5, status: 'failed', attempt_count: 2, max_attempts: 3, available_at: '2026-08-29T00:00:00.000Z', created_at: '2026-08-28T00:00:00.000Z', updated_at: '2026-08-29T00:00:00.000Z' }], page: { limit: 10, offset: 0, total: 1, has_more: false } });
+});
+
+test('fails closed for authenticated non-Platform administrators', async () => {
+  const nonPlatform = { ...session, user: { ...session.user!, platform_admin: false } };
+  const response = await routeTaskManagementOperation('getAdminTask', new Request('http://platform.localhost:3000/api/v1/admin/platform/tasks/5'), tenant, { taskId: '5' }, {
+    authentication: { session: async () => nonPlatform },
+    tasks: { get: async () => { throw new QueueTaskForbiddenError(); } } as never,
+  });
+  assert.equal(response.status, 403);
+});
+
+test('maps retry state races to a conflict response', async () => {
+  const response = await routeTaskManagementOperation('retryAdminTask', new Request('http://platform.localhost:3000/api/v1/admin/platform/tasks/5/retry', { method: 'POST' }), tenant, { taskId: '5' }, {
+    authentication: { session: async () => session },
+    tasks: { retry: async () => { throw new QueueTaskMutationRejectedError('Only failed tasks can be retried.'); } } as never,
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error.code, 'task_state_conflict');
+});

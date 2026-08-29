@@ -52,6 +52,9 @@ export type QueueTaskListResult = {
 
 export class QueueTaskNotFoundError extends Error {}
 export class QueueTaskMutationRejectedError extends Error {}
+export class QueueTaskForbiddenError extends Error {}
+
+export type QueueTaskActor = { userId: string; platformAdmin: boolean };
 
 type TransactionRunner = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
 
@@ -74,13 +77,14 @@ export class QueueManagementService {
     this.writeTransaction = writeTransaction;
   }
 
-  async list(input: QueueTaskListInput = {}): Promise<QueueTaskListResult> {
+  async list(actor: QueueTaskActor, input: QueueTaskListInput = {}): Promise<QueueTaskListResult> {
+    const context = taskAdminContext(actor);
     const limit = boundedInteger(input.limit, 50, 1, 100);
     const offset = boundedInteger(input.offset, 0, 0, 1_000_000);
     const queueKey = optionalToken(input.queueKey, 80);
     const taskType = optionalToken(input.taskType, 120);
     const status = input.status;
-    return this.readTransaction({ platformAdmin: true }, async (client) => {
+    return this.readTransaction(context, async (client) => {
       const args: unknown[] = [];
       const predicates: string[] = [];
       if (queueKey) { args.push(queueKey); predicates.push(`queue_key = $${args.length}`); }
@@ -104,9 +108,10 @@ export class QueueManagementService {
     });
   }
 
-  async get(taskId: string): Promise<QueueTaskDetail> {
+  async get(actor: QueueTaskActor, taskId: string): Promise<QueueTaskDetail> {
+    const context = taskAdminContext(actor);
     const id = requiredId(taskId);
-    return this.readTransaction({ platformAdmin: true }, async (client) => {
+    return this.readTransaction(context, async (client) => {
       const task = await client.query<Record<string, unknown>>(`SELECT * FROM background_tasks WHERE id = $1`, [id]);
       const row = task.rows[0];
       if (!row) throw new QueueTaskNotFoundError();
@@ -118,9 +123,10 @@ export class QueueManagementService {
     });
   }
 
-  async retry(taskId: string): Promise<QueueTaskSummary> {
+  async retry(actor: QueueTaskActor, taskId: string): Promise<QueueTaskSummary> {
+    const context = { ...taskAdminContext(actor), taskWorker: true };
     const id = requiredId(taskId);
-    return this.writeTransaction({ platformAdmin: true, taskWorker: true }, async (client) => {
+    return this.writeTransaction(context, async (client) => {
       const result = await client.query<Record<string, unknown>>(`
         UPDATE background_tasks
         SET status = 'pending', available_at = NOW(), lease_token = NULL,
@@ -138,9 +144,10 @@ export class QueueManagementService {
     });
   }
 
-  async replay(taskId: string): Promise<QueueTaskSummary> {
+  async replay(actor: QueueTaskActor, taskId: string): Promise<QueueTaskSummary> {
+    const context = { ...taskAdminContext(actor), taskWorker: true };
     const id = requiredId(taskId);
-    return this.writeTransaction({ platformAdmin: true, taskWorker: true }, async (client) => {
+    return this.writeTransaction(context, async (client) => {
       const source = await client.query<Record<string, unknown>>(`
         SELECT task_type, queue_key, payload, network_id, site_id, priority, max_attempts
         FROM background_tasks WHERE id = $1
@@ -206,4 +213,9 @@ function optionalString(value: unknown): string | undefined {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function taskAdminContext(actor: QueueTaskActor): TransactionContext {
+  if (!actor.userId || !actor.platformAdmin) throw new QueueTaskForbiddenError();
+  return { userId: actor.userId, platformAdmin: true };
 }

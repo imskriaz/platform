@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { QueueManagementService, QueueTaskMutationRejectedError, QueueTaskNotFoundError } from './service.ts';
+import { QueueManagementService, QueueTaskForbiddenError, QueueTaskMutationRejectedError, QueueTaskNotFoundError } from './service.ts';
+
+const actor = { userId: '1', platformAdmin: true };
 
 function transaction(readRows: readonly Record<string, unknown>[], attemptRows: readonly Record<string, unknown>[] = []) {
   return async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
@@ -24,7 +26,7 @@ const task = {
 
 test('lists bounded task summaries without exposing payloads', async () => {
   const service = new QueueManagementService(transaction([task]) as any, transaction([]) as any);
-  const result = await service.list({ limit: 1 });
+  const result = await service.list(actor, { limit: 1 });
   assert.equal(result.items[0]?.id, '7');
   assert.equal('payload' in (result.items[0] ?? {}), false);
   assert.equal(result.page.hasMore, false);
@@ -33,7 +35,7 @@ test('lists bounded task summaries without exposing payloads', async () => {
 test('returns task detail with ordered attempts', async () => {
   const attempts = [{ id: '9', task_id: '7', attempt_number: 1, outcome: 'failed', error_code: 'timeout', duration_ms: 42, created_at: '2026-08-29T00:00:01.000Z' }];
   const service = new QueueManagementService(transaction([task], attempts) as any, transaction([]) as any);
-  const result = await service.get('7');
+  const result = await service.get(actor, '7');
   assert.deepEqual(result.payload, { notificationId: 'n1' });
   assert.equal(result.attempts[0]?.durationMs, 42);
 });
@@ -41,11 +43,16 @@ test('returns task detail with ordered attempts', async () => {
 test('rejects malformed ids before opening a database transaction', async () => {
   let opened = false;
   const service = new QueueManagementService(async () => { opened = true; throw new Error('unexpected'); }, async () => { throw new Error('unexpected'); });
-  await assert.rejects(() => service.get('not-an-id'), QueueTaskNotFoundError);
+  await assert.rejects(() => service.get(actor, 'not-an-id'), QueueTaskNotFoundError);
   assert.equal(opened, false);
 });
 
 test('enforces bounded list filters', async () => {
   const service = new QueueManagementService(transaction([]) as any, transaction([]) as any);
-  await assert.rejects(() => service.list({ limit: 101 }), QueueTaskMutationRejectedError);
+  await assert.rejects(() => service.list(actor, { limit: 101 }), QueueTaskMutationRejectedError);
+});
+
+test('refuses to elevate non-Platform actors', async () => {
+  const service = new QueueManagementService(transaction([]) as any, transaction([]) as any);
+  await assert.rejects(() => service.list({ userId: '2', platformAdmin: false }), QueueTaskForbiddenError);
 });

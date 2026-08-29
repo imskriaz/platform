@@ -178,6 +178,10 @@ export const disconnectPlatformManagedChannelConnectionOperation = Object.freeze
 export const getNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'getNetworkManagedChannelConnection', method: 'GET', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const startNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'startNetworkManagedChannelConnection', method: 'POST', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const disconnectNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'disconnectNetworkManagedChannelConnection', method: 'DELETE', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
+export const listAdminTasksOperation = Object.freeze({ operationId: 'listAdminTasks', method: 'GET', path: '/admin/platform/tasks' } satisfies OperationContract);
+export const getAdminTaskOperation = Object.freeze({ operationId: 'getAdminTask', method: 'GET', path: '/admin/platform/tasks/{taskId}' } satisfies OperationContract);
+export const retryAdminTaskOperation = Object.freeze({ operationId: 'retryAdminTask', method: 'POST', path: '/admin/platform/tasks/{taskId}/retry' } satisfies OperationContract);
+export const replayAdminTaskOperation = Object.freeze({ operationId: 'replayAdminTask', method: 'POST', path: '/admin/platform/tasks/{taskId}/replay' } satisfies OperationContract);
 export const getPlatformProfileFieldsOperation = Object.freeze({ operationId: 'getPlatformProfileFields', method: 'GET', path: '/admin/platform/profile-fields' } satisfies OperationContract);
 export const updatePlatformProfileFieldsOperation = Object.freeze({ operationId: 'updatePlatformProfileFields', method: 'PUT', path: '/admin/platform/profile-fields' } satisfies OperationContract);
 export const getNetworkProfileFieldsOperation = Object.freeze({ operationId: 'getNetworkProfileFields', method: 'GET', path: '/admin/network/profile-fields' } satisfies OperationContract);
@@ -357,6 +361,10 @@ export const implementedOperationContracts = Object.freeze([
   getNetworkManagedChannelConnectionOperation,
   startNetworkManagedChannelConnectionOperation,
   disconnectNetworkManagedChannelConnectionOperation,
+  listAdminTasksOperation,
+  getAdminTaskOperation,
+  retryAdminTaskOperation,
+  replayAdminTaskOperation,
   getPlatformProfileFieldsOperation,
   updatePlatformProfileFieldsOperation,
   getNetworkProfileFieldsOperation,

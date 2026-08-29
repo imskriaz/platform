@@ -2585,6 +2585,63 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DatabaseTableData'}
+  /admin/platform/tasks:
+    get:
+      operationId: listAdminTasks
+      description: Returns a bounded newest-first page from the durable PostgreSQL task ledger. Payloads are excluded from list results.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {name: queue_key, in: query, schema: {type: string, maxLength: 80}}
+        - {name: task_type, in: query, schema: {type: string, maxLength: 120}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/BackgroundTaskStatus'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, maximum: 1000000, default: 0}}
+      responses:
+        '200': {description: Bounded task page., content: {application/json: {schema: {$ref: '#/components/schemas/BackgroundTaskPage'}}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/tasks/{taskId}:
+    parameters:
+      - {name: taskId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    get:
+      operationId: getAdminTask
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Task payload and attempt history., content: {application/json: {schema: {$ref: '#/components/schemas/BackgroundTaskDetail'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/tasks/{taskId}/retry:
+    parameters:
+      - {name: taskId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    post:
+      operationId: retryAdminTask
+      description: Makes one failed task immediately eligible for its next bounded attempt.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200': {description: Retried task., content: {application/json: {schema: {$ref: '#/components/schemas/BackgroundTaskSummary'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/tasks/{taskId}/replay:
+    parameters:
+      - {name: taskId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+    post:
+      operationId: replayAdminTask
+      description: Creates a new pending task from the selected immutable task input without reusing its deduplication key.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '201': {description: Replayed task., content: {application/json: {schema: {$ref: '#/components/schemas/BackgroundTaskSummary'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/profile-fields:
     get:
       operationId: getPlatformProfileFields
@@ -3060,6 +3117,65 @@ components:
     Id:
       type: string
       pattern: '^[1-9][0-9]*$'
+    BackgroundTaskStatus:
+      type: string
+      enum: [pending, running, completed, failed]
+    BackgroundTaskSummary:
+      type: object
+      additionalProperties: false
+      required: [id, task_type, queue_key, priority, status, attempt_count, max_attempts, available_at, created_at, updated_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        task_type: {type: string, maxLength: 120}
+        queue_key: {type: string, maxLength: 80}
+        network_id: {$ref: '#/components/schemas/Id'}
+        site_id: {$ref: '#/components/schemas/Id'}
+        priority: {type: integer, minimum: 1, maximum: 10}
+        status: {$ref: '#/components/schemas/BackgroundTaskStatus'}
+        attempt_count: {type: integer, minimum: 0, maximum: 20}
+        max_attempts: {type: integer, minimum: 1, maximum: 20}
+        available_at: {type: string, format: date-time}
+        lease_expires_at: {type: string, format: date-time}
+        last_error_code: {type: string, maxLength: 80}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        completed_at: {type: string, format: date-time}
+    BackgroundTaskAttempt:
+      type: object
+      additionalProperties: false
+      required: [id, task_id, attempt_number, outcome, duration_ms, created_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        task_id: {$ref: '#/components/schemas/Id'}
+        attempt_number: {type: integer, minimum: 1, maximum: 20}
+        outcome: {type: string, enum: [completed, retry, failed]}
+        error_code: {type: string, maxLength: 80}
+        duration_ms: {type: integer, minimum: 0, maximum: 600000}
+        created_at: {type: string, format: date-time}
+    BackgroundTaskDetail:
+      allOf:
+        - {$ref: '#/components/schemas/BackgroundTaskSummary'}
+        - type: object
+          required: [payload, attempts]
+          properties:
+            payload: {type: object, additionalProperties: true}
+            deduplication_key: {type: string, maxLength: 200}
+            attempts: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/BackgroundTaskAttempt'}}
+    BackgroundTaskPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/BackgroundTaskSummary'}}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, offset, total, has_more]
+          properties:
+            limit: {type: integer, minimum: 1, maximum: 100}
+            offset: {type: integer, minimum: 0, maximum: 1000000}
+            total: {type: integer, format: int64, minimum: 0}
+            has_more: {type: boolean}
     ErrorResponse:
       type: object
       additionalProperties: false

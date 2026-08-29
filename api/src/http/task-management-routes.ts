@@ -1,0 +1,94 @@
+import type { AuthenticationServiceContract } from '../core/auth/service.ts';
+import { authenticatedPrincipal, AuthenticationRequiredError } from '../core/auth/principal.ts';
+import {
+  QueueManagementService,
+  QueueTaskForbiddenError,
+  QueueTaskMutationRejectedError,
+  QueueTaskNotFoundError,
+  type QueueTaskDetail,
+  type QueueTaskListResult,
+  type QueueTaskStatus,
+  type QueueTaskSummary,
+} from '../core/task-management/service.ts';
+import type { TenantContext } from '../core/tenancy/resolver.ts';
+import { apiError, jsonResponse } from './response.ts';
+import { assertNoQuery, InvalidQueryError, readIntegerQuery, readKnownQuery } from './query.ts';
+
+export type TaskManagementOperation = 'listAdminTasks' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
+
+type TaskManagementServices = {
+  authentication: Pick<AuthenticationServiceContract, 'session'>;
+  tasks?: Pick<QueueManagementService, 'list' | 'get' | 'retry' | 'replay'>;
+};
+
+export async function routeTaskManagementOperation(
+  operationId: TaskManagementOperation,
+  request: Request,
+  tenant: TenantContext,
+  pathParameters: Readonly<Record<string, string>>,
+  services: TaskManagementServices,
+): Promise<Response> {
+  try {
+    const principal = await authenticatedPrincipal(request, tenant, services.authentication);
+    const actor = { userId: principal.id, platformAdmin: principal.platform_admin };
+    const tasks = services.tasks ?? new QueueManagementService();
+    switch (operationId) {
+      case 'listAdminTasks': {
+        const query = readKnownQuery(request, ['queue_key', 'task_type', 'status', 'limit', 'offset']);
+        const status = queueStatus(query.get('status'));
+        return jsonResponse(taskPage(await tasks.list(actor, {
+          queueKey: query.get('queue_key') ?? undefined,
+          taskType: query.get('task_type') ?? undefined,
+          status,
+          limit: readIntegerQuery(query, 'limit', 50, 1, 100),
+          offset: readIntegerQuery(query, 'offset', 0, 0, 1_000_000),
+        })));
+      }
+      case 'getAdminTask':
+        assertNoQuery(request);
+        return jsonResponse(taskDetail(await tasks.get(actor, pathParameters.taskId ?? '')));
+      case 'retryAdminTask':
+        assertNoQuery(request);
+        return jsonResponse(taskSummary(await tasks.retry(actor, pathParameters.taskId ?? '')));
+      case 'replayAdminTask':
+        assertNoQuery(request);
+        return jsonResponse(taskSummary(await tasks.replay(actor, pathParameters.taskId ?? '')), 201);
+    }
+  } catch (error) {
+    if (error instanceof AuthenticationRequiredError) return apiError(401, 'authentication_required', 'Sign in to continue.');
+    if (error instanceof QueueTaskForbiddenError) return apiError(403, 'platform_admin_required', 'Platform administration access is required.');
+    if (error instanceof QueueTaskNotFoundError) return apiError(404, 'task_not_found', 'The task was not found.');
+    if (error instanceof InvalidQueryError) return apiError(400, 'invalid_request', 'Check the task filters and try again.');
+    if (error instanceof QueueTaskMutationRejectedError) {
+      const status = operationId === 'listAdminTasks' ? 400 : 409;
+      return apiError(status, status === 400 ? 'invalid_request' : 'task_state_conflict', error.message || 'The task state changed.');
+    }
+    throw error;
+  }
+}
+
+function queueStatus(value: string | null): QueueTaskStatus | undefined {
+  if (value === null || value === '') return undefined;
+  if (value === 'pending' || value === 'running' || value === 'completed' || value === 'failed') return value;
+  throw new InvalidQueryError();
+}
+
+function taskPage(value: QueueTaskListResult) {
+  return { items: value.items.map(taskSummary), page: { limit: value.page.limit, offset: value.page.offset, total: value.page.total, has_more: value.page.hasMore } };
+}
+
+function taskDetail(value: QueueTaskDetail) {
+  return {
+    ...taskSummary(value), payload: value.payload, deduplication_key: value.deduplicationKey,
+    attempts: value.attempts.map((attempt) => ({ id: attempt.id, task_id: attempt.taskId, attempt_number: attempt.attemptNumber, outcome: attempt.outcome, error_code: attempt.errorCode, duration_ms: attempt.durationMs, created_at: attempt.createdAt })),
+  };
+}
+
+function taskSummary(value: QueueTaskSummary) {
+  return {
+    id: value.id, task_type: value.taskType, queue_key: value.queueKey, network_id: value.networkId,
+    site_id: value.siteId, priority: value.priority, status: value.status, attempt_count: value.attemptCount,
+    max_attempts: value.maxAttempts, available_at: value.availableAt, lease_expires_at: value.leaseExpiresAt,
+    last_error_code: value.lastErrorCode, created_at: value.createdAt, updated_at: value.updatedAt, completed_at: value.completedAt,
+  };
+}

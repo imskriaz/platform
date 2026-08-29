@@ -17,6 +17,7 @@ import { routeMarketplaceOperation } from './marketplace-routes.ts';
 import { routeManagedChannelConnectionOperation } from './managed-channel-routes.ts';
 import { requestCookie, SESSION_COOKIE } from '../core/auth/credentials.ts';
 import { apiRequestMetrics } from '../core/observability/metrics.ts';
+import { routeTaskManagementOperation, type TaskManagementOperation } from './task-management-routes.ts';
 
 type ResolveTenant = (origin: string, path: string) => Promise<TenantContext>;
 type RouteDependencies = {
@@ -100,6 +101,17 @@ async function routeRequest(
       { ...defaultRuntime, authentication },
     );
   }
+  if (isTaskManagementOperation(operation.contract.operationId)) {
+    const defaultRuntime = await publicRuntime();
+    const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;
+    return routeTaskManagementOperation(
+      operation.contract.operationId,
+      request,
+      resolved.tenant,
+      operation.pathParameters,
+      { authentication },
+    );
+  }
   if (isAdminOperation(operation.contract.operationId)) {
     const defaultRuntime = await publicRuntime();
     const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;
@@ -119,6 +131,10 @@ async function routeRequest(
     resolved.secure,
     authentication,
   );
+}
+
+function isTaskManagementOperation(operationId: string): operationId is TaskManagementOperation {
+  return ['listAdminTasks', 'getAdminTask', 'retryAdminTask', 'replayAdminTask'].includes(operationId);
 }
 
 function validCookieRequestOrigin(request: Request, tenant: TenantContext): boolean {

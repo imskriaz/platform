@@ -1742,6 +1742,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a bounded newest-first page from the durable PostgreSQL task ledger. Payloads are excluded from list results. */
+        get: operations["listAdminTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["getAdminTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/tasks/{taskId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Makes one failed task immediately eligible for its next bounded attempt. */
+        post: operations["retryAdminTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/platform/tasks/{taskId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Creates a new pending task from the selected immutable task input without reusing its deduplication key. */
+        post: operations["replayAdminTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/profile-fields": {
         parameters: {
             query?: never;
@@ -2179,6 +2252,58 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Id: string;
+        /** @enum {string} */
+        BackgroundTaskStatus: "pending" | "running" | "completed" | "failed";
+        BackgroundTaskSummary: {
+            id: components["schemas"]["Id"];
+            task_type: string;
+            queue_key: string;
+            network_id?: components["schemas"]["Id"];
+            site_id?: components["schemas"]["Id"];
+            priority: number;
+            status: components["schemas"]["BackgroundTaskStatus"];
+            attempt_count: number;
+            max_attempts: number;
+            /** Format: date-time */
+            available_at: string;
+            /** Format: date-time */
+            lease_expires_at?: string;
+            last_error_code?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            completed_at?: string;
+        };
+        BackgroundTaskAttempt: {
+            id: components["schemas"]["Id"];
+            task_id: components["schemas"]["Id"];
+            attempt_number: number;
+            /** @enum {string} */
+            outcome: "completed" | "retry" | "failed";
+            error_code?: string;
+            duration_ms: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        BackgroundTaskDetail: components["schemas"]["BackgroundTaskSummary"] & {
+            payload: {
+                [key: string]: unknown;
+            };
+            deduplication_key?: string;
+            attempts: components["schemas"]["BackgroundTaskAttempt"][];
+        };
+        BackgroundTaskPage: {
+            items: components["schemas"]["BackgroundTaskSummary"][];
+            page: {
+                limit: number;
+                offset: number;
+                /** Format: int64 */
+                total: number;
+                has_more: boolean;
+            };
+        };
         ErrorResponse: {
             error: {
                 code: string;
@@ -8726,6 +8851,116 @@ export interface operations {
                     "application/json": components["schemas"]["DatabaseTableData"];
                 };
             };
+        };
+    };
+    listAdminTasks: {
+        parameters: {
+            query?: {
+                queue_key?: string;
+                task_type?: string;
+                status?: components["schemas"]["BackgroundTaskStatus"];
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded task page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTaskPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Task payload and attempt history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTaskDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    retryAdminTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retried task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTaskSummary"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    replayAdminTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Replayed task. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundTaskSummary"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getPlatformProfileFields: {

@@ -160,6 +160,11 @@ export type UpdateAdminAssetStateInput = Schemas['UpdateAdminAssetState'];
 export type AdminAssetListQuery = NonNullable<operations['listAdminAssets']['parameters']['query']>;
 export type AdminAssetKindFilter = NonNullable<AdminAssetListQuery['kind']>;
 export type AdminEnvironment = Schemas['AdminEnvironment'];
+export type BackgroundTaskStatus = Schemas['BackgroundTaskStatus'];
+export type BackgroundTaskSummary = Schemas['BackgroundTaskSummary'];
+export type BackgroundTaskDetail = Schemas['BackgroundTaskDetail'];
+export type BackgroundTaskPage = Schemas['BackgroundTaskPage'];
+export type AdminTaskListQuery = NonNullable<operations['listAdminTasks']['parameters']['query']>;
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type NetworkSettings = Schemas['NetworkSettings'];
 export type UpdateNetworkSettingsInput = Schemas['UpdateNetworkSettings'];
@@ -521,6 +526,9 @@ export const queryKeys = {
   networkAdminUsers: ['api', 'admin', 'network', 'users'] as const,
   networkAdminUser: (userId: string) => ['api', 'admin', 'network', 'users', userId] as const,
   database: ['api', 'admin', 'database'] as const,
+  adminTasks: ['api', 'admin', 'platform', 'tasks'] as const,
+  adminTaskList: (query: AdminTaskListQuery) => ['api', 'admin', 'platform', 'tasks', query.queue_key ?? '', query.task_type ?? '', query.status ?? '', query.limit ?? 50, query.offset ?? 0] as const,
+  adminTask: (taskId: string) => ['api', 'admin', 'platform', 'tasks', taskId] as const,
   databaseTable: (table: string, limit: number, offset: number) =>
     ['api', 'admin', 'database', table, limit, offset] as const,
   platformMemberTypes: ['api', 'admin', 'platform', 'member-types'] as const,
@@ -2663,6 +2671,54 @@ export function usePlatformDatabaseReport() {
   return useQuery({
     queryKey: queryKeys.database,
     queryFn: () => browserApi.request<PlatformDatabaseReport>('/api/v1/admin/platform/database'),
+  });
+}
+
+export function useAdminTasks(
+  query: AdminTaskListQuery = {},
+  options?: Omit<UseQueryOptions<BackgroundTaskPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const parameters = new URLSearchParams();
+  if (query.queue_key) parameters.set('queue_key', query.queue_key);
+  if (query.task_type) parameters.set('task_type', query.task_type);
+  if (query.status) parameters.set('status', query.status);
+  parameters.set('limit', String(query.limit ?? 50));
+  parameters.set('offset', String(query.offset ?? 0));
+  return useQuery({
+    queryKey: queryKeys.adminTaskList(query),
+    queryFn: () => browserApi.request<BackgroundTaskPage>(`/api/v1/admin/platform/tasks?${parameters}`),
+    ...options,
+  });
+}
+
+export function useAdminTask(
+  taskId: string,
+  options?: Omit<UseQueryOptions<BackgroundTaskDetail, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminTask(taskId),
+    queryFn: () => browserApi.request<BackgroundTaskDetail>(`/api/v1/admin/platform/tasks/${encodeURIComponent(taskId)}`),
+    enabled: Boolean(taskId),
+    ...options,
+  });
+}
+
+export function useRetryAdminTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => browserApi.request<BackgroundTaskSummary>(`/api/v1/admin/platform/tasks/${encodeURIComponent(taskId)}/retry`, { method: 'POST' }),
+    onSuccess: (task) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminTasks });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminTask(task.id) });
+    },
+  });
+}
+
+export function useReplayAdminTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => browserApi.request<BackgroundTaskSummary>(`/api/v1/admin/platform/tasks/${encodeURIComponent(taskId)}/replay`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.adminTasks }),
   });
 }
 
