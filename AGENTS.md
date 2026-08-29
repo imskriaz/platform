@@ -31,7 +31,7 @@
 - Store each business fact once. Use typed relational columns for queryable, sortable, constrained, authorized, reported, or retained facts; use JSON/meta only for opaque extensions. Reuse existing primitives; new authorities require evidence and user approval.
 - Enforce constraints, forced RLS, fail-closed tenant context, and transactions. Client-provided identity, role, or scope is never authorization evidence. Persist no raw session/challenge secrets; expose safe user errors and protected technical diagnostics.
 - Design bounded, deterministic queries from access patterns: select required columns, avoid N+1 work, paginate predictably, add only proven indexes, and verify critical paths with `EXPLAIN (ANALYZE, BUFFERS)`. Unexplained scans, spills, lock waits, bad estimates, or excess round trips are unfinished.
-- Treat resource use as correctness: measure cold/warm navigation, bound request/polling lifetimes, avoid duplicate fetches/subscriptions, lazy-load heavy workspaces, release temporary resources, and keep the monolith within its 1–2 GiB production envelope. Local builds, typechecks, tests, and browser audits may use safe parallelism; stateful operations remain serialized.
+- Treat resource use as correctness: measure cold/warm navigation, bound request/polling lifetimes, avoid duplicate fetches/subscriptions, lazy-load heavy workspaces, and release temporary resources. Local builds, typechecks, tests, and browser audits may use the machine's available CPU and memory with safe parallelism; stateful operations remain serialized.
 
 ## UI and design
 
@@ -49,6 +49,6 @@
 ## Delivery
 
 - Use available sub-agents for independent, non-overlapping work when it materially shortens completion. Give bounded ownership; the primary agent reconciles results and remains accountable for architecture, security, quality, verification, and final browser acceptance. Speed never lowers a gate.
-- Verify in proportion to risk: formatting, lint, types, tests, builds, smoke, migration/OpenAPI drift, clean database behavior, query plans, browser evidence, and runtime resource envelope. Warnings, drift, missing states, dependency failures, or authority conflicts mean unfinished work.
+- Verify in proportion to risk: formatting, lint, types, tests, builds, smoke, migration/OpenAPI drift, clean database behavior, query plans, browser evidence, and bounded resource behavior. Warnings, drift, missing states, dependency failures, or authority conflicts mean unfinished work.
 - Required development/design tooling must be free/open-source, locally reproducible, and documented. Proprietary or machine-local tools may be optional aids only, never build, verification, authoring, or release authorities without approval and a portable fallback.
 - Update `PROJECT_LOG.md`, then commit and push each complete change. Never commit secrets, local environment files, runtime/build artifacts, or unrelated work.

@@ -12,7 +12,7 @@ Session feedback that changes how work should be done is a durable project prefe
 
 An in-scope runtime, dependency, data, or verification failure is a recovery task: diagnose and repair its shared cause through the safest authorized path, then rerun the affected gate. Escalate only when recovery is exhausted or explicit destructive/external authorization is required; do not weaken or skip acceptance checks.
 
-Back up PostgreSQL, `ASSET_STORAGE_ROOT`, and `MARKETPLACE_STORAGE_ROOT` together. Never commit secrets, dumps, stored files, logs, caches, or builds. Keep secrets/key rotation and runtime resources bounded; follow `AGENTS.md` delivery gates. Local builds, typechecks, tests, and browser audits may use available PC CPU/RAM and safe parallelism for throughput, but stateful migrations, runtime cutovers, and browser contexts remain serialized and the production monolith must stay within its declared envelope.
+Back up PostgreSQL, `ASSET_STORAGE_ROOT`, and `MARKETPLACE_STORAGE_ROOT` together. Never commit secrets, dumps, stored files, logs, caches, or builds. Keep secrets and key rotation bounded; follow `AGENTS.md` delivery gates. Local builds, typechecks, tests, browser audits, and runtime profiles may use available PC CPU/RAM and safe parallelism for throughput, while stateful migrations, runtime cutovers, and browser contexts remain serialized.
 
 Repository delivery should use available sub-agents when work has independent, non-overlapping ownership and parallel execution materially reduces completion time. The primary agent reconciles every contribution and remains responsible for architecture, reliability, security, code/work quality, complete verification, and the final commit; parallelism never relaxes an acceptance gate.
 

@@ -10,16 +10,30 @@ export class TaskRepository {
   async enqueue(input: EnqueueTaskInput): Promise<string | null> {
     const task = validateTaskInput(input);
     return withTransaction({ networkId: task.networkId, siteId: task.siteId, taskProducer: true }, async (client) => {
-      const result = await client.query<{ id: string }>(`
-        INSERT INTO background_tasks
-          (task_type, queue_key, payload, network_id, site_id, priority, max_attempts, available_at, deduplication_key)
-        VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, COALESCE($8, NOW()), $9)
-        ON CONFLICT (deduplication_key) WHERE deduplication_key IS NOT NULL
-        DO NOTHING
-        RETURNING id::text
-      `, [task.taskType, task.queueKey, JSON.stringify(task.payload), task.networkId ?? null, task.siteId ?? null,
-        task.priority, task.maxAttempts, task.availableAt ?? null, task.deduplicationKey ?? null]);
-      return result.rows[0]?.id ?? null;
+      await client.query('SAVEPOINT enqueue_background_task');
+      try {
+        await client.query(`
+          INSERT INTO background_tasks
+            (task_type, queue_key, payload, network_id, site_id, priority, max_attempts, available_at, deduplication_key)
+          VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, COALESCE($8, NOW()), $9)
+        `, [task.taskType, task.queueKey, JSON.stringify(task.payload), task.networkId ?? null, task.siteId ?? null,
+          task.priority, task.maxAttempts, task.availableAt ?? null, task.deduplicationKey ?? null]);
+        await client.query('RELEASE SAVEPOINT enqueue_background_task');
+      } catch (error) {
+        await client.query('ROLLBACK TO SAVEPOINT enqueue_background_task');
+        await client.query('RELEASE SAVEPOINT enqueue_background_task');
+        if (isTaskDeduplicationConflict(error)) return null;
+        throw error;
+      }
+
+      // RETURNING and ON CONFLICT both require row visibility under forced
+      // RLS. Producers stay write-only; the savepoint above handles the
+      // deduplication race and this client-local sequence value identifies a
+      // successful insert without broadening queue reads.
+      const identity = await client.query<{ id: string }>(
+        "SELECT currval('background_tasks_id_seq'::regclass)::text AS id",
+      );
+      return identity.rows[0]?.id ?? null;
     });
   }
 
@@ -109,6 +123,13 @@ export class TaskRepository {
       return { queueKey, pending: Number(row?.pending ?? 0), running: Number(row?.running ?? 0), failed: Number(row?.failed ?? 0), completedLastHour: Number(row?.completed_last_hour ?? 0), ...(row?.oldest_pending_at ? { oldestPendingAt: new Date(row.oldest_pending_at) } : {}) };
     });
   }
+}
+
+function isTaskDeduplicationConflict(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const postgresError = error as { code?: unknown; constraint?: unknown };
+  return postgresError.code === '23505'
+    && postgresError.constraint === 'background_tasks_active_dedup_idx';
 }
 
 function toTask(row: Record<string, unknown>): BackgroundTask {
