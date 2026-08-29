@@ -5,6 +5,7 @@ import { ErrorState, LoadingState, RemoteDataContainer } from '@platform/ui';
 import { notFound, useParams } from 'next/navigation';
 import { SitePageChrome, useSitePresentation } from '@/components/SiteChrome';
 import { formatMediumDate } from '@/lib/dateFormat';
+import { PublicPostDiscussion } from '@/components/public/PublicPostDiscussion';
 
 export default function SelectedSitePage() {
   const parameters = useParams<{ sitePath?: string[] }>();
@@ -13,8 +14,9 @@ export default function SelectedSitePage() {
   const postsPage = presentation.data?.posts_post;
   const privacyPage = presentation.data?.privacy_policy_post;
   const showsPosts = Boolean(postsPage && path === postsPage.slug);
+  const postsPerPage = presentation.data?.posts_per_page ?? 10;
   const posts = usePosts(
-    { limit: presentation.data?.posts_per_page ?? 10, offset: 0, locale },
+    { limit: showsPosts ? postsPerPage : 200, offset: 0, locale },
   );
 
   if (info.isLoading || presentation.isLoading) return <SitePageChrome><LoadingState message={__('Loading Page…')} /></SitePageChrome>;
@@ -22,6 +24,26 @@ export default function SelectedSitePage() {
 
   if (privacyPage && path === privacyPage.slug) {
     return <SitePageChrome><theme.Page title={privacyPage.title}><div className="whitespace-pre-wrap">{privacyPage.body_markdown}</div></theme.Page></SitePageChrome>;
+  }
+  const post = posts.data?.items.find((candidate) => {
+    const permalink = candidate.permalink_path.replace(/^\/+|\/+$/gu, '');
+    const slug = candidate.slug.replace(/^\/+|\/+$/gu, '');
+    return path === permalink || path === slug;
+  });
+  if (post) {
+    return (
+      <SitePageChrome>
+        <theme.Page title={post.title}>
+          <article className="space-y-4">
+            <p className="text-sm text-[var(--text-secondary,#646970)]">
+              {post.published_at ? formatMediumDate(post.published_at, '') : post.status}
+            </p>
+            <div className="whitespace-pre-wrap leading-7">{post.body_markdown}</div>
+          </article>
+          <PublicPostDiscussion post={post} postsPath={postsPage?.slug ? `/${postsPage.slug}` : '/'} />
+        </theme.Page>
+      </SitePageChrome>
+    );
   }
   if (!postsPage || !showsPosts) notFound();
 
