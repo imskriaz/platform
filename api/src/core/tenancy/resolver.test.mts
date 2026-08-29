@@ -12,6 +12,7 @@ test('resolves a local alias while preserving the canonical Site URL', async () 
       return {
       rows: [{
         url: 'https://myn.atebd.com',
+        canonical_url: 'https://myn.atebd.com',
         origin: 'http://my.ateb.localhost:3000',
         path_prefix: '/',
         network_id: '2',
@@ -48,6 +49,7 @@ test('asks PostgreSQL for only the longest route matching each requested path', 
       const pathPrefix = path.startsWith('/site-17') ? '/site-17' : '/';
       return { rows: [{
         url: `https://example.com${pathPrefix === '/' ? '' : pathPrefix}`,
+        canonical_url: `https://example.com${pathPrefix === '/' ? '' : pathPrefix}`,
         origin: 'https://example.com',
         path_prefix: pathPrefix,
         network_id: '2',
@@ -73,6 +75,7 @@ test('rechecks mutable Site access state on every sequential request', async () 
       queryCount += 1;
       return { rows: [{
         url: 'https://example.com',
+        canonical_url: 'https://example.com',
         origin: 'https://example.com',
         path_prefix: '/',
         network_id: '2',

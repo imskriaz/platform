@@ -30,6 +30,7 @@ export type TenantContext = {
 
 type ResolutionRow = {
   url: string;
+  canonical_url: string;
   origin: string;
   path_prefix: string;
   network_id: string;
@@ -80,6 +81,7 @@ export class TenantResolver {
     try {
       const result = await this.pool.query<ResolutionRow>(`
         SELECT url,
+               canonical_url,
                origin,
                path_prefix,
                network_id,
@@ -139,7 +141,7 @@ function normalizeOrigin(raw: string): string {
 function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext {
   let canonical: URL;
   try {
-    canonical = new URL(row.url);
+    canonical = new URL(row.canonical_url);
   } catch (error) {
     throw new TenantRegistryUnavailableError('A stored Site URL is invalid.', { cause: error });
   }
@@ -167,7 +169,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     site_id: row.site_id,
     site_name: row.site_name,
     site_icon_url: row.icon_url || null,
-    url: row.url,
+    url: row.canonical_url,
     scope: 'site',
     status: row.status as TenantContext['status'],
     theme_key: row.theme_key || compiledThemeRegistry().defaultTheme().key,
