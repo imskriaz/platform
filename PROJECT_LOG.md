@@ -36,6 +36,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `reliability-core` | Owns the new bounded shared outbound HTTP resilience client in `api/src/core/http/outbound.ts`, its focused tests in `api/src/core/http/outbound.test.mts`, and the API barrel export hunk in `api/src/index.ts`; implements deadline/cancellation, idempotent retries, circuit breaker, and fail-fast bulkhead without changing route/OpenAPI contracts. |
 | `root-public-discussion` | Owns the public post detail/discussion surface in `web/src/app/[...sitePath]/page.tsx` and the new `web/src/components/public/PublicPostDiscussion.tsx`; consumes the existing published-post and comments contracts without changing API, schema, or shared styling authorities. |
 | `root-queue-management-service` | Owns the isolated queue-management read/retry/replay service under `api/src/core/task-management/`; it consumes the existing PostgreSQL background task schema and `TransactionContext` without editing the central task queue authority or HTTP/OpenAPI files. |
+| `root-core-admission` | Owns the reusable Core admission and graceful-drain controller under `api/src/core/runtime/`; it is runtime-agnostic and does not alter the monolith router or worker orchestration claims. |
 
 ## Recent handoff
 
