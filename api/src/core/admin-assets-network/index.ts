@@ -3,6 +3,7 @@ export {
   AdminAssetMutationService,
   AdminAssetRepository,
   AssetContentUnavailableError,
+  AssetRangeNotSatisfiableError,
   AssetNotFoundError,
   AssetRevisionConflictError,
   AssetStateConflictError,

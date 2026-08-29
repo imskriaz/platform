@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { AdminAssetMutationService, AdminAssetReadService, AdminAssetRepository, AssetContentUnavailableError, AssetNotFoundError, FileAssetObjectStore } from './assets.ts';
 import type { AssetMutationObjectStore, AssetMutationRepository } from './types.ts';
@@ -35,6 +38,22 @@ test('asset content requires active metadata and verifies object size', async ()
 test('file object store rejects path traversal before touching disk', async () => {
   const store = new FileAssetObjectStore('C:\\tmp\\alumni-assets');
   await assert.rejects(() => store.open('../outside'), AssetContentUnavailableError);
+});
+
+test('file object store streams bounded ranges without materializing the asset', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'platform-assets-'));
+  try {
+    await writeFile(path.join(root, 'asset.bin'), Buffer.from('0123456789'));
+    const store = new FileAssetObjectStore(root);
+    const info = await store.stat('asset.bin');
+    assert.deepEqual(info, { size: 10 });
+    const stream = await store.openStream('asset.bin', { start: 2, end: 5 });
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk));
+    assert.equal(Buffer.concat(chunks).toString(), '2345');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test('network and site reads enforce scope authority and network binding', async () => {

@@ -1801,9 +1801,12 @@ paths:
   /assets/{assetId}/content:
     get:
       operationId: getAssetContent
-      description: Returns one active Site asset using its validated stored media type.
+      description: Streams one active Site asset using its validated stored media type. Bounded byte ranges are supported.
       parameters:
         - {$ref: '#/components/parameters/AssetId'}
+        - name: Range
+          in: header
+          schema: {type: string, pattern: '^bytes=[0-9]+-[0-9]+$'}
       responses:
         '200':
           description: Active asset bytes for the resolved Site.
@@ -1813,6 +1816,16 @@ paths:
           content:
             application/octet-stream:
               schema: {type: string, format: binary}
+        '206':
+          description: Partial active asset bytes for the resolved Site.
+          headers:
+            Content-Range: {schema: {type: string}}
+            Accept-Ranges: {schema: {type: string, enum: [bytes]}}
+            Content-Length: {schema: {type: integer, minimum: 1}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '416': {description: Requested range cannot be satisfied.}
         '404': {description: Asset not found.}
         '503': {description: Asset content temporarily unavailable.}
   /admin/roles/{roleKey}:

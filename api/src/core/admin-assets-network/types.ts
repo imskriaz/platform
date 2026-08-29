@@ -73,6 +73,8 @@ export type AssetMetadata = AdminAsset & {
 
 export type AssetObjectStore = {
   open(objectKey: string): Promise<Buffer>;
+  openStream?: (objectKey: string, range?: { start: number; end: number }) => Promise<NodeJS.ReadableStream>;
+  stat?: (objectKey: string) => Promise<{ size: number }>;
 };
 
 export type AssetMutationObjectStore = AssetObjectStore & {

@@ -1151,7 +1151,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Returns one active Site asset using its validated stored media type. */
+        /** @description Streams one active Site asset using its validated stored media type. Bounded byte ranges are supported. */
         get: operations["getAssetContent"];
         put?: never;
         post?: never;
@@ -7686,7 +7686,9 @@ export interface operations {
     getAssetContent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                Range?: string;
+            };
             path: {
                 assetId: components["parameters"]["AssetId"];
             };
@@ -7705,8 +7707,27 @@ export interface operations {
                     "application/octet-stream": string;
                 };
             };
+            /** @description Partial active asset bytes for the resolved Site. */
+            206: {
+                headers: {
+                    "Content-Range"?: string;
+                    "Accept-Ranges"?: "bytes";
+                    "Content-Length"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
             /** @description Asset not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Requested range cannot be satisfied. */
+            416: {
                 headers: {
                     [name: string]: unknown;
                 };

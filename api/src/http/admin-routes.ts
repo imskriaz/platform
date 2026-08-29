@@ -41,6 +41,7 @@ import type {
   UpdatePostFieldSchemaInput,
   UpdatePostFieldValuesInput,
 } from '@platform/api-client';
+import { Readable } from 'node:stream';
 import { authenticatedPrincipal, AuthenticationRequiredError, principalTransactionContext } from '../core/auth/principal.ts';
 import type { PublicRuntime } from '../core/public-runtime.ts';
 import type { AuthenticationServiceContract } from '../core/auth/service.ts';
@@ -53,7 +54,7 @@ import { readKnownQuery } from './query.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { adminEnvironment } from '../core/settings/environment.ts';
 import { configuredPlatformURL } from '../core/platform/readiness.ts';
-import { AssetContentUnavailableError, AssetNotFoundError, AssetRevisionConflictError, AssetStateConflictError, AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError, MAX_ASSET_BYTES, contentDisposition, publicAsset } from '../core/admin-assets-network/index.ts';
+import { AssetContentUnavailableError, AssetNotFoundError, AssetRangeNotSatisfiableError, AssetRevisionConflictError, AssetStateConflictError, AssetTooLargeError, InvalidAssetInputError, UnsupportedAssetError, MAX_ASSET_BYTES, contentDisposition, publicAsset } from '../core/admin-assets-network/index.ts';
 import { AdminPolicyConflictError, AdminPolicyDependencyError, AdminPolicyForbiddenError, AdminPolicyInputError, AdminPolicyNotFoundError } from '../core/admin-control/index.ts';
 import { DatabaseReportForbiddenError, DatabaseReportInputError, DatabaseTableNotFoundError } from '../core/admin-platform/database-report.ts';
 import { NetworkHierarchyConflictError, NetworkManagementForbiddenError, NetworkManagementInputError, NetworkManagementNotFoundError, NetworkManagementRevisionConflictError, NetworkReparentBlockedError } from '../core/admin-platform/network-management.ts';
@@ -163,7 +164,7 @@ export async function routeAdminOperation(
       if (tenant.status === 'private') {
         await authenticatedPrincipal(request, tenant, runtime.authentication);
       }
-      return assetResponse(await runtime.assets.content(tenant, pathParameters.assetId ?? ''));
+      return assetResponse(await runtime.assets.streamContent(tenant, pathParameters.assetId ?? '', parseAssetRange(request.headers.get('range'))));
     }
     const principal = await authenticatedPrincipal(request, tenant, runtime.authentication);
     const actor = actorFor(principal, tenant);
@@ -892,6 +893,7 @@ export async function routeAdminOperation(
     if (error instanceof NotificationRevisionConflictError) return apiError(409, 'revision_conflict', 'The channel settings changed. Refresh and try again.');
     if (error instanceof InvalidNotificationError) return apiError(400, 'invalid_channel_configuration', 'Check the channel settings and try again.');
     if (error instanceof AssetNotFoundError) return apiError(404, 'not_found', 'The requested asset was not found.');
+    if (error instanceof AssetRangeNotSatisfiableError) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */*', 'Cache-Control': 'no-store' } });
     if (error instanceof AssetContentUnavailableError) return apiError(503, 'asset_unavailable', 'The asset is temporarily unavailable.');
     if (error instanceof AssetTooLargeError) return apiError(413, 'file_too_large', 'The uploaded file is too large.');
     if (error instanceof UnsupportedAssetError) return apiError(400, 'unsupported_file', 'This file type is not supported.');
@@ -1377,14 +1379,29 @@ function channelConfiguration(configuration: ChannelConfiguration): ApiChannelCo
   };
 }
 
-async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['content']>>): Promise<Response> {
+async function assetResponse(value: Awaited<ReturnType<PublicRuntime['assets']['streamContent']>>): Promise<Response> {
+  const range = value.range;
+  const contentLength = range ? range.end - range.start + 1 : value.size;
   const headers = new Headers({
     'Content-Type': value.asset.mime_type,
     'Content-Disposition': contentDisposition(value.asset),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
+    'Accept-Ranges': 'bytes',
+    'Content-Length': String(contentLength),
+    ...(range ? { 'Content-Range': `bytes ${range.start}-${range.end}/${value.size}` } : {}),
   });
-  return new Response(new Uint8Array(value.body), { status: 200, headers });
+  return new Response(Readable.toWeb(value.stream as import('node:stream').Readable) as unknown as ReadableStream<Uint8Array>, { status: range ? 206 : 200, headers });
+}
+
+function parseAssetRange(header: string | null): { start: number; end: number } | undefined {
+  if (header === null) return undefined;
+  const match = /^bytes=(\d+)-(\d+)$/u.exec(header.trim());
+  if (!match) throw new AssetRangeNotSatisfiableError('Asset range is unavailable.');
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) throw new AssetRangeNotSatisfiableError('Asset range is unavailable.');
+  return { start, end };
 }
 
 async function readBody<T>(

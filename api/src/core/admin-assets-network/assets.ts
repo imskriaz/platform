@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import type { PoolClient } from 'pg';
 import { withTransaction } from '../../database/pool.ts';
@@ -32,6 +33,7 @@ export const MAX_ASSET_BYTES = MAX_VIDEO_ASSET_BYTES;
 
 export class AssetNotFoundError extends Error {}
 export class AssetContentUnavailableError extends Error {}
+export class AssetRangeNotSatisfiableError extends Error {}
 export class InvalidAssetInputError extends Error {}
 export class UnsupportedAssetError extends Error {}
 export class AssetTooLargeError extends Error {}
@@ -202,6 +204,29 @@ export class FileAssetObjectStore implements AssetObjectStore {
     }
   }
 
+  async openStream(objectKey: string, range?: { start: number; end: number }): Promise<NodeJS.ReadableStream> {
+    const resolved = safeObjectPath(this.root, objectKey);
+    try {
+      const info = await fs.stat(resolved);
+      if (!info.isFile() || info.size > MAX_ASSET_BYTES) throw new Error('Asset content is unavailable.');
+      if (range && (range.start < 0 || range.end < range.start || range.end >= info.size)) throw new Error('Asset range is unavailable.');
+      return createReadStream(resolved, range ? { start: range.start, end: range.end } : undefined);
+    } catch (error) {
+      throw new AssetContentUnavailableError('Asset content is unavailable.', { cause: error });
+    }
+  }
+
+  async stat(objectKey: string): Promise<{ size: number }> {
+    const resolved = safeObjectPath(this.root, objectKey);
+    try {
+      const info = await fs.stat(resolved);
+      if (!info.isFile() || info.size > MAX_ASSET_BYTES) throw new Error('Asset content is unavailable.');
+      return { size: info.size };
+    } catch (error) {
+      throw new AssetContentUnavailableError('Asset content is unavailable.', { cause: error });
+    }
+  }
+
   async put(networkId: string, siteId: string, content: Buffer): Promise<{ object_key: string; size_bytes: number; checksum_sha256: string }> {
     if (!/^[1-9][0-9]*$/u.test(networkId) || !/^[1-9][0-9]*$/u.test(siteId)) throw new InvalidAssetInputError('Asset scope is invalid.');
     if (content.byteLength === 0) throw new InvalidAssetInputError('The file is empty.');
@@ -263,6 +288,32 @@ export class AdminAssetReadService {
     }
     return { asset, body };
   }
+
+  async streamContent(
+    tenant: TenantContext,
+    assetId: string,
+    range?: { start: number; end: number },
+  ): Promise<{ asset: AssetMetadata; stream: NodeJS.ReadableStream; size: number; range?: { start: number; end: number } }> {
+    if (!/^[1-9][0-9]*$/u.test(assetId)) throw new AssetNotFoundError('Asset was not found.');
+    const asset = await this.runTransaction(transactionContext(tenant), (client) => this.repository.active(client, tenant, assetId));
+    if (!asset) throw new AssetNotFoundError('Asset was not found.');
+    if (range && (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end) || range.start < 0 || range.end < range.start || range.end >= asset.size_bytes)) {
+      throw new AssetRangeNotSatisfiableError('Asset range is unavailable.');
+    }
+    if (this.objectStore.openStream) {
+      if (this.objectStore.stat) {
+        const info = await this.objectStore.stat(asset.object_key);
+        if (info.size !== asset.size_bytes) throw new AssetContentUnavailableError('Asset content is unavailable.');
+      }
+      return { asset, stream: await this.objectStore.openStream(asset.object_key, range), size: asset.size_bytes, ...(range ? { range } : {}) };
+    }
+    const body = await this.content(tenant, assetId);
+    const start = range?.start ?? 0;
+    const end = range?.end ?? body.body.byteLength - 1;
+    const chunk = new Uint8Array(body.body.subarray(start, end + 1));
+    const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(chunk); controller.close(); } });
+    return { asset: body.asset, stream: stream as unknown as NodeJS.ReadableStream, size: body.body.byteLength, ...(range ? { range } : {}) };
+  }
 }
 
 export class AdminAssetMutationService {
@@ -280,6 +331,10 @@ export class AdminAssetMutationService {
 
   content(tenant: TenantContext, assetId: string): Promise<{ asset: AssetMetadata; body: Buffer }> {
     return new AdminAssetReadService(this.repository, this.objectStore, this.runTransaction).content(tenant, assetId);
+  }
+
+  streamContent(tenant: TenantContext, assetId: string, range?: { start: number; end: number }) {
+    return new AdminAssetReadService(this.repository, this.objectStore, this.runTransaction).streamContent(tenant, assetId, range);
   }
 
   async upload(tenant: TenantContext, actor: AssetActor, input: AssetUploadInput): Promise<AssetMetadata> {
