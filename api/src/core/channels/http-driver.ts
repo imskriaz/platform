@@ -13,6 +13,7 @@ import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { ChannelCredentialVault } from './credential-vault.ts';
 import { boundedInteger } from './validation.ts';
+import { OutboundBulkheadError, OutboundCircuitOpenError, OutboundHttpClient, OutboundTimeoutError } from '../http/outbound.ts';
 
 const DEFAULT_TIMEOUT_MS = 4_000;
 const MAXIMUM_RESPONSE_BYTES = 8_192;
@@ -34,20 +35,22 @@ export class HttpJsonNotificationDriver implements NotificationChannelDriver {
   readonly key = 'core.http-json';
   readonly supportedTypes = ['mail', 'sms', 'whatsapp'] as const;
   readonly configurationMode = 'manual' as const;
-  private readonly fetch?: Fetch;
   private readonly environment: NodeJS.ProcessEnv;
   private readonly credentialVault: ChannelCredentialVault;
-  private readonly resolver: DnsResolver;
+  private readonly outbound: OutboundHttpClient;
 
   constructor(
     fetchImplementation: Fetch | undefined = undefined,
     environment: NodeJS.ProcessEnv = process.env,
     resolver: DnsResolver = { resolve4, resolve6 },
+    outboundClient?: OutboundHttpClient,
   ) {
-    this.fetch = fetchImplementation;
     this.environment = environment;
     this.credentialVault = new ChannelCredentialVault(environment);
-    this.resolver = resolver;
+    this.outbound = outboundClient ?? new OutboundHttpClient({
+      timeoutMs: 5_000,
+      fetchImpl: fetchImplementation ?? ((input, init) => pinnedFetch(input, init, resolver)),
+    });
   }
 
   ready(channel: ConfiguredChannel): boolean {
@@ -80,19 +83,17 @@ export class HttpJsonNotificationDriver implements NotificationChannelDriver {
         ...(message.from === undefined ? {} : { from: message.from }),
         ...(message.subject === undefined ? {} : { subject: message.subject }), body: message.body,
       });
-      const signal = AbortSignal.any([
-        context.signal,
-        AbortSignal.timeout(configuration.timeout),
-      ]);
-      response = this.fetch
-        ? responseAdapter(await this.fetch(configuration.endpoint, {
-            method: 'POST', headers, body, redirect: 'error',
-            signal,
-          }))
-        : await pinnedPost(configuration.endpoint, headers, body, signal, this.resolver);
+      const signal = AbortSignal.any([context.signal, AbortSignal.timeout(configuration.timeout)]);
+      response = responseAdapter(await this.outbound.request(configuration.endpoint, {
+        method: 'POST', headers, body, redirect: 'error', signal,
+      }));
     } catch (error) {
       if (error instanceof NotificationSendFailedError) throw error;
-      const retryable = error instanceof TypeError || isRetryableProviderNetworkError(error);
+      const retryable = error instanceof TypeError
+        || isRetryableProviderNetworkError(error)
+        || error instanceof OutboundBulkheadError
+        || error instanceof OutboundCircuitOpenError
+        || error instanceof OutboundTimeoutError;
       throw new NotificationSendFailedError('The notification provider could not be reached.', retryable);
     }
 
@@ -119,6 +120,15 @@ async function discardBody(response: Response): Promise<void> {
     // Provider acceptance is authoritative once bounded response headers have
     // arrived; disposal failure must not turn an accepted send into a retry.
   }
+}
+
+async function pinnedFetch(input: RequestInfo | URL, init: RequestInit | undefined, resolver: DnsResolver): Promise<Response> {
+  const endpoint = input instanceof Request ? input.url : String(input);
+  const headers = new Headers(init?.headers);
+  const body = typeof init?.body === 'string' ? init.body : '';
+  const pinned = await pinnedPost(endpoint, headers, body, init?.signal ?? new AbortController().signal, resolver);
+  await pinned.discard();
+  return new Response(null, { status: pinned.status, headers: pinned.headers });
 }
 
 function responseAdapter(response: Response) {

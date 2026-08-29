@@ -27,6 +27,7 @@ import type {
 } from '@platform/api-client';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
+import { OutboundHttpClient } from '../http/outbound.ts';
 
 const EXTENSION_KEY = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
 const RELEASE_ID = /^[1-9][0-9]{0,38}$/u;
@@ -75,11 +76,11 @@ type MarketplaceReleaseChannels = {
 /** Shared HTTP transport only. Resource validation and persistence stay in each authority below. */
 class MarketplaceTransport {
   readonly #baseURL: URL;
-  readonly #fetch: typeof fetch;
+  readonly #outbound: OutboundHttpClient;
 
-  constructor(environment: NodeJS.ProcessEnv = process.env, fetchImplementation: typeof fetch = fetch) {
+  constructor(environment: NodeJS.ProcessEnv = process.env, fetchImplementation: typeof fetch = fetch, outboundClient?: OutboundHttpClient) {
     this.#baseURL = marketplaceURL(environment.MARKETPLACE_URL);
-    this.#fetch = fetchImplementation;
+    this.#outbound = outboundClient ?? new OutboundHttpClient({ timeoutMs: 30_000, fetchImpl: fetchImplementation });
   }
 
   async json<T>(pathname: string, query: MarketplaceListQuery = {}): Promise<T> {
@@ -87,7 +88,7 @@ class MarketplaceTransport {
     if (query.search) target.searchParams.set('search', query.search);
     target.searchParams.set('limit', String(query.limit ?? 20));
     target.searchParams.set('offset', String(query.offset ?? 0));
-    const response = await this.#fetch(target, {
+    const response = await this.#outbound.request(target.toString(), {
       headers: { Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(5_000),
@@ -104,7 +105,7 @@ class MarketplaceTransport {
 
   async download(pathname: string): Promise<Buffer> {
     const target = new URL(pathname, this.#baseURL);
-    const response = await this.#fetch(target, {
+    const response = await this.#outbound.request(target.toString(), {
       headers: { Accept: 'application/zip' },
       redirect: 'error',
       signal: AbortSignal.timeout(30_000),
