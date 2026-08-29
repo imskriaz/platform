@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
+import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 
 const SITE_WINDOW_MS = 60_000;
 const SITE_ATTEMPTS = 120;
@@ -16,7 +18,7 @@ export type PasswordAttemptAdmission = {
 };
 
 export interface PasswordAttemptLimiterContract {
-  consume(siteId: string, clientKey: string): PasswordAttemptAdmission;
+  consume(siteId: string, clientKey: string): PasswordAttemptAdmission | Promise<PasswordAttemptAdmission>;
 }
 
 export class PasswordAttemptLimiter implements PasswordAttemptLimiterContract {
@@ -69,6 +71,56 @@ export class PasswordAttemptLimiter implements PasswordAttemptLimiterContract {
   }
 }
 
+type RateLimitClock = { now(): number };
+type RateLimitTransactionRunner = <T>(context: TransactionContext, operation: (client: import('pg').PoolClient) => Promise<T>) => Promise<T>;
+
+/**
+ * Uses one atomic PostgreSQL row per site/window partition so every monolith
+ * process shares the same password admission decision without Redis.
+ */
+export class PostgresPasswordAttemptLimiter implements PasswordAttemptLimiterContract {
+  readonly #runTransaction: RateLimitTransactionRunner;
+  readonly #clock: RateLimitClock;
+  readonly #siteLimit: number;
+  readonly #siteWindowMs: number;
+  readonly #clientLimit: number;
+  readonly #clientWindowMs: number;
+
+  constructor(
+    runTransaction: RateLimitTransactionRunner = withTransaction,
+    siteLimit = SITE_ATTEMPTS,
+    siteWindowMs = SITE_WINDOW_MS,
+    clientLimit = CLIENT_ATTEMPTS,
+    clientWindowMs = CLIENT_WINDOW_MS,
+    clock: RateLimitClock = { now: Date.now },
+  ) {
+    for (const value of [siteLimit, siteWindowMs, clientLimit, clientWindowMs]) {
+      if (!Number.isSafeInteger(value) || value < 1) throw new Error('Password attempt limits are invalid.');
+    }
+    this.#runTransaction = runTransaction;
+    this.#siteLimit = siteLimit;
+    this.#siteWindowMs = siteWindowMs;
+    this.#clientLimit = clientLimit;
+    this.#clientWindowMs = clientWindowMs;
+    this.#clock = clock;
+  }
+
+  async consume(siteId: string, clientKey: string): Promise<PasswordAttemptAdmission> {
+    if (!/^\d+$/u.test(siteId) || !Number.isSafeInteger(Number(siteId))) {
+      return { allowed: false, retryAfterSeconds: 60 };
+    }
+    const now = new Date(this.#clock.now());
+    return this.#runTransaction(
+      { siteId, authentication: true },
+      async (client) => {
+        const site = await consumePostgresBucket(client, siteId, digest('site'), now, this.#siteLimit, this.#siteWindowMs);
+        if (!site.allowed) return site;
+        return consumePostgresBucket(client, siteId, digest(`client:${boundedKey(clientKey)}`), now, this.#clientLimit, this.#clientWindowMs);
+      },
+    );
+  }
+}
+
 export function passwordRequestClientKey(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded && forwarded.length <= 256) {
@@ -82,12 +134,56 @@ export function passwordRequestClientKey(request: Request): string {
 
 type PasswordAttemptRateLimitState = typeof globalThis & {
   platformPasswordAttemptLimiter?: PasswordAttemptLimiter;
+  platformPostgresPasswordAttemptLimiter?: PostgresPasswordAttemptLimiter;
 };
 
-export function passwordAttemptLimiter(): PasswordAttemptLimiter {
+export function passwordAttemptLimiter(environment: NodeJS.ProcessEnv = process.env): PasswordAttemptLimiterContract {
   const state = globalThis as PasswordAttemptRateLimitState;
+  if (environment.DATABASE_URL) {
+    state.platformPostgresPasswordAttemptLimiter ??= new PostgresPasswordAttemptLimiter();
+    return state.platformPostgresPasswordAttemptLimiter;
+  }
   state.platformPasswordAttemptLimiter ??= new PasswordAttemptLimiter();
   return state.platformPasswordAttemptLimiter;
+}
+
+async function consumePostgresBucket(
+  client: import('pg').PoolClient,
+  siteId: string,
+  bucketKey: string,
+  now: Date,
+  limit: number,
+  windowMs: number,
+): Promise<PasswordAttemptAdmission> {
+  const result = await client.query<{ window_started_at: Date; request_count: number }>(`
+    INSERT INTO runtime_rate_limit_buckets (site_id, bucket_key, window_started_at, request_count)
+    VALUES ($1::BIGINT, $2, $3::TIMESTAMPTZ, 1)
+    ON CONFLICT (site_id, bucket_key) DO UPDATE
+    SET window_started_at = CASE
+          WHEN runtime_rate_limit_buckets.window_started_at <= $3::TIMESTAMPTZ - ($4::BIGINT * INTERVAL '1 millisecond')
+            THEN $3::TIMESTAMPTZ
+          ELSE runtime_rate_limit_buckets.window_started_at
+        END,
+        request_count = CASE
+          WHEN runtime_rate_limit_buckets.window_started_at <= $3::TIMESTAMPTZ - ($4::BIGINT * INTERVAL '1 millisecond')
+            THEN 1
+          WHEN runtime_rate_limit_buckets.request_count < $5::INTEGER
+            THEN runtime_rate_limit_buckets.request_count + 1
+          ELSE runtime_rate_limit_buckets.request_count
+        END
+    RETURNING window_started_at, request_count
+  `, [siteId, bucketKey, now.toISOString(), windowMs, limit]);
+  const row = result.rows[0];
+  if (!row) throw new Error('Rate-limit bucket update returned no row.');
+  const allowed = Number(row.request_count) <= limit;
+  return {
+    allowed,
+    retryAfterSeconds: allowed ? 0 : Math.max(1, Math.ceil((new Date(row.window_started_at).getTime() + windowMs - now.getTime()) / 1_000)),
+  };
+}
+
+function digest(value: string): string {
+  return createHash('sha256').update(`platform-rate-limit:${value}`, 'utf8').digest('hex');
 }
 
 function consumeBucket(

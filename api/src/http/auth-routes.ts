@@ -92,7 +92,7 @@ async function verifyPassword(
   service: AuthenticationServiceContract,
   passwordLimiter: PasswordAttemptLimiterContract,
 ): Promise<Response> {
-  const admission = passwordLimiter.consume(tenant.site_id, passwordRequestClientKey(request));
+  const admission = await passwordLimiter.consume(tenant.site_id, passwordRequestClientKey(request));
   if (!admission.allowed) {
     return apiError(429, 'password_request_limited', 'Please wait before trying to sign in again.', {
       ...authHeaders(),
