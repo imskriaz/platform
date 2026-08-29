@@ -1776,6 +1776,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns protected bounded platform health, worker state, queue indicators, and low-cardinality in-process request metrics. */
+        get: operations["getAdminPlatformHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/tasks/worker/shutdown": {
         parameters: {
             query?: never;
@@ -2376,6 +2393,38 @@ export interface components {
         BackgroundQueueWorkerControl: {
             settings: components["schemas"]["BackgroundQueueSettings"];
             worker: components["schemas"]["BackgroundQueueWorker"];
+        };
+        PlatformOperationalHealth: {
+            /** Format: date-time */
+            generated_at: string;
+            settings: components["schemas"]["BackgroundQueueSettings"];
+            worker: components["schemas"]["BackgroundQueueWorker"];
+            queues: {
+                queue_key: string;
+                /** Format: int64 */
+                pending: number;
+                /** Format: int64 */
+                running: number;
+                /** Format: int64 */
+                failed: number;
+                /** Format: int64 */
+                completed_last_hour: number;
+                /** Format: date-time */
+                oldest_pending_at?: string;
+            }[];
+            request_metrics: {
+                operation_id: string;
+                requests: number;
+                failures: number;
+                total_duration_ms: number;
+                max_duration_ms: number;
+                statuses: {
+                    "2xx": number;
+                    "3xx": number;
+                    "4xx": number;
+                    "5xx": number;
+                };
+            }[];
         };
         ErrorResponse: {
             error: {
@@ -8993,6 +9042,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackgroundQueueHealth"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminPlatformHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current platform operational health. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOperationalHealth"];
                 };
             };
             401: components["responses"]["Error"];

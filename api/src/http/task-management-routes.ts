@@ -18,8 +18,9 @@ import {
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { assertNoQuery, InvalidQueryError, readIntegerQuery, readKnownQuery } from './query.ts';
+import { apiRequestMetrics } from '../core/observability/metrics.ts';
 
-export type TaskManagementOperation = 'listAdminTasks' | 'getAdminQueueHealth' | 'shutdownAdminTaskWorker' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
+export type TaskManagementOperation = 'listAdminTasks' | 'getAdminQueueHealth' | 'getAdminPlatformHealth' | 'shutdownAdminTaskWorker' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
 
 type TaskManagementServices = {
   authentication: Pick<AuthenticationServiceContract, 'session'>;
@@ -55,6 +56,23 @@ export async function routeTaskManagementOperation(
         assertNoQuery(request);
         const health = await tasks.health(actor);
         return jsonResponse({ generated_at: health.generatedAt, queues: health.queues.map((queue) => ({ queue_key: queue.queueKey, pending: queue.pending, running: queue.running, failed: queue.failed, completed_last_hour: queue.completedLastHour, oldest_pending_at: queue.oldestPendingAt })), ...workerControlResponse(workerControl.inspect(actor)) });
+      }
+      case 'getAdminPlatformHealth': {
+        assertNoQuery(request);
+        const health = await tasks.health(actor);
+        return jsonResponse({
+          generated_at: health.generatedAt,
+          queues: health.queues.map((queue) => ({ queue_key: queue.queueKey, pending: queue.pending, running: queue.running, failed: queue.failed, completed_last_hour: queue.completedLastHour, oldest_pending_at: queue.oldestPendingAt })),
+          ...workerControlResponse(workerControl.inspect(actor)),
+          request_metrics: apiRequestMetrics().snapshot().map((metric) => ({
+            operation_id: metric.operationId,
+            requests: metric.requests,
+            failures: metric.failures,
+            total_duration_ms: metric.totalDurationMs,
+            max_duration_ms: metric.maxDurationMs,
+            statuses: metric.statuses,
+          })),
+        });
       }
       case 'shutdownAdminTaskWorker':
         assertNoQuery(request);

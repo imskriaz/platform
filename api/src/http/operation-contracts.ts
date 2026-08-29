@@ -180,6 +180,7 @@ export const startNetworkManagedChannelConnectionOperation = Object.freeze({ ope
 export const disconnectNetworkManagedChannelConnectionOperation = Object.freeze({ operationId: 'disconnectNetworkManagedChannelConnection', method: 'DELETE', path: '/admin/network/channels/{channelId}/connections/{providerKey}' } satisfies OperationContract);
 export const listAdminTasksOperation = Object.freeze({ operationId: 'listAdminTasks', method: 'GET', path: '/admin/platform/tasks' } satisfies OperationContract);
 export const getAdminQueueHealthOperation = Object.freeze({ operationId: 'getAdminQueueHealth', method: 'GET', path: '/admin/platform/tasks/health' } satisfies OperationContract);
+export const getAdminPlatformHealthOperation = Object.freeze({ operationId: 'getAdminPlatformHealth', method: 'GET', path: '/admin/platform/health' } satisfies OperationContract);
 export const shutdownAdminTaskWorkerOperation = Object.freeze({ operationId: 'shutdownAdminTaskWorker', method: 'POST', path: '/admin/platform/tasks/worker/shutdown' } satisfies OperationContract);
 export const getAdminTaskOperation = Object.freeze({ operationId: 'getAdminTask', method: 'GET', path: '/admin/platform/tasks/{taskId}' } satisfies OperationContract);
 export const retryAdminTaskOperation = Object.freeze({ operationId: 'retryAdminTask', method: 'POST', path: '/admin/platform/tasks/{taskId}/retry' } satisfies OperationContract);
@@ -365,6 +366,7 @@ export const implementedOperationContracts = Object.freeze([
   disconnectNetworkManagedChannelConnectionOperation,
   listAdminTasksOperation,
   getAdminQueueHealthOperation,
+  getAdminPlatformHealthOperation,
   shutdownAdminTaskWorkerOperation,
   getAdminTaskOperation,
   retryAdminTaskOperation,

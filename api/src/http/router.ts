@@ -134,7 +134,7 @@ async function routeRequest(
 }
 
 function isTaskManagementOperation(operationId: string): operationId is TaskManagementOperation {
-  return ['listAdminTasks', 'getAdminQueueHealth', 'shutdownAdminTaskWorker', 'getAdminTask', 'retryAdminTask', 'replayAdminTask'].includes(operationId);
+  return ['listAdminTasks', 'getAdminQueueHealth', 'getAdminPlatformHealth', 'shutdownAdminTaskWorker', 'getAdminTask', 'retryAdminTask', 'replayAdminTask'].includes(operationId);
 }
 
 function validCookieRequestOrigin(request: Request, tenant: TenantContext): boolean {

@@ -5,6 +5,7 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { QueueTaskForbiddenError, QueueTaskMutationRejectedError, type QueueTaskActor, type QueueTaskListInput } from '../core/task-management/service.ts';
 import { NotificationWorkerUnavailableError } from '../core/task-management/worker-control.ts';
 import { routeTaskManagementOperation } from './task-management-routes.ts';
+import { apiRequestMetrics } from '../core/observability/metrics.ts';
 
 const tenant: TenantContext = {
   network_id: '7', network_name: 'Network', site_id: '9', site_name: 'Site', site_icon_url: null,
@@ -57,6 +58,22 @@ test('reports bounded queue health without accepting query input', async () => {
     tasks: { health: async () => { throw new Error('must not run'); } } as never,
   });
   assert.equal(rejected.status, 400);
+});
+
+test('reports protected platform health with low-cardinality request metrics', async () => {
+  const metrics = apiRequestMetrics();
+  metrics.reset();
+  metrics.record('getApiInfo', 200, 3);
+  const response = await routeTaskManagementOperation('getAdminPlatformHealth', new Request('http://platform.localhost:3000/api/v1/admin/platform/health'), tenant, {}, {
+    authentication: { session: async () => session },
+    tasks: { health: async () => ({ generatedAt: '2026-08-29T00:00:00.000Z', queues: [] }) } as never,
+    workerControl: { inspect: () => workerControl } as never,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).request_metrics, [{
+    operation_id: 'getApiInfo', requests: 1, failures: 0, total_duration_ms: 3, max_duration_ms: 3,
+    statuses: { '2xx': 1, '3xx': 0, '4xx': 0, '5xx': 0 },
+  }]);
 });
 
 test('accepts a graceful worker shutdown and maps an unavailable worker to conflict', async () => {
