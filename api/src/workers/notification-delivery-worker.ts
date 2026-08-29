@@ -14,13 +14,14 @@ import {
 } from '../core/platform/notification-worker-health.ts';
 import {
   notificationWorkerConfiguration,
-  runNotificationDeliveryWorker,
 } from './notification-delivery.ts';
 import { runAutomaticExtensionUpdates } from '../core/extension-installation/runtime.ts';
+import { TaskRegistry, TaskScheduler, TaskWorker } from '../core/tasks/index.ts';
+import { withTransaction } from '../database/pool.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
 const MEMBERSHIP_EXPIRY_BATCH_SIZE = 100;
-const EXTENSION_UPDATE_INTERVAL_MS = 15 * 60_000;
+const TASK_QUEUE_KEY = 'server';
 
 export async function runNotificationDeliveryWorkerProcess(
   environment: NodeJS.ProcessEnv = process.env,
@@ -36,7 +37,6 @@ export async function runNotificationDeliveryWorkerProcess(
   let heartbeat: NodeJS.Timeout | undefined;
   let heartbeatFailure: unknown;
   let pool: ReturnType<typeof databasePool> | undefined;
-  let extensionUpdateTimer: NodeJS.Timeout | undefined;
 
   try {
     const catalog = compiledPluginRegistry();
@@ -65,53 +65,56 @@ export async function runNotificationDeliveryWorkerProcess(
     }, configuration.heartbeatMs);
     heartbeat.unref();
     const updateUserId = environment.PLATFORM_UPDATE_USER_ID;
+    const registry = new TaskRegistry();
+    registry.register({
+      taskType: 'notifications.deliver',
+      handle: async () => { await delivery.processOutboxBatch(configuration.batchSize); },
+    });
+    registry.register({
+      taskType: 'memberships.expire',
+      handle: async () => {
+        await withTransaction({ taskWorker: true }, async (client) => {
+          await client.query('SELECT expire_due_user_memberships($1::INTEGER) AS expired_count', [MEMBERSHIP_EXPIRY_BATCH_SIZE]);
+        });
+      },
+    });
     if (updateUserId) {
-      let updateCheckRunning = false;
-      const check = async () => {
-        if (updateCheckRunning || controller.signal.aborted) return;
-        updateCheckRunning = true;
-        try {
-          await runAutomaticExtensionUpdates(updateUserId, environment);
-        } catch (error) {
-          console.error('Automatic extension update check failed.', error);
-        } finally {
-          updateCheckRunning = false;
-        }
-      };
-      void check();
-      extensionUpdateTimer = setInterval(check, EXTENSION_UPDATE_INTERVAL_MS);
-      extensionUpdateTimer.unref();
+      registry.register({
+        taskType: 'extensions.update_scan',
+        handle: async () => { await runAutomaticExtensionUpdates(updateUserId, environment); },
+      });
     }
+    registry.seal();
+    const schedules = [
+      { key: 'notifications.delivery', taskType: 'notifications.deliver', queueKey: TASK_QUEUE_KEY, intervalMs: configuration.pollMs, maxAttempts: 5 },
+      { key: 'memberships.expiry', taskType: 'memberships.expire', queueKey: TASK_QUEUE_KEY, intervalMs: MEMBERSHIP_MAINTENANCE_INTERVAL_MS, maxAttempts: 5 },
+      ...(updateUserId ? [{ key: 'extensions.update_scan', taskType: 'extensions.update_scan', queueKey: TASK_QUEUE_KEY, intervalMs: 15 * 60_000, maxAttempts: 2 }] : []),
+    ] as const;
+    const scheduler = new TaskScheduler(schedules);
+    const taskWorker = new TaskWorker({ queueKey: TASK_QUEUE_KEY, batchSize: configuration.batchSize, registry });
     console.log(
       `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
     );
-    let nextMembershipMaintenanceAt = 0;
-    const processor = {
-      async processOutboxBatch(limit: number) {
-        const now = Date.now();
-        if (now >= nextMembershipMaintenanceAt) {
-          nextMembershipMaintenanceAt = now + MEMBERSHIP_MAINTENANCE_INTERVAL_MS;
-          const maintenance = await pool!.query<{ expired_count: number }>(
-            'SELECT expire_due_user_memberships($1::INTEGER) AS expired_count',
-            [MEMBERSHIP_EXPIRY_BATCH_SIZE],
-          );
-          if (Number(maintenance.rows[0]?.expired_count ?? 0) === MEMBERSHIP_EXPIRY_BATCH_SIZE) {
-            nextMembershipMaintenanceAt = 0;
-          }
-        }
-        return delivery.processOutboxBatch(limit);
-      },
-    };
-    await runNotificationDeliveryWorker(processor, {
-      signal: controller.signal,
-      configuration,
-      onHealthy: reportHealthy,
-    });
+    let consecutiveFailures = 0;
+    while (!controller.signal.aborted) {
+      try {
+        await scheduler.scheduleDue(Date.now());
+        const result = await taskWorker.runBatch(controller.signal);
+        reportHealthy();
+        consecutiveFailures = 0;
+        await abortableWait(result.claimed === configuration.batchSize ? 0 : configuration.pollMs, controller.signal);
+      } catch (error) {
+        if (controller.signal.aborted) break;
+        consecutiveFailures += 1;
+        console.error('Background task worker batch failed.', error);
+        const delay = Math.min(30_000, 1_000 * (2 ** Math.min(5, consecutiveFailures - 1)));
+        await abortableWait(delay, controller.signal);
+      }
+    }
     if (heartbeatFailure) throw heartbeatFailure;
   } finally {
     clearInterval(shutdownWatcher);
     if (heartbeat) clearInterval(heartbeat);
-    if (extensionUpdateTimer) clearInterval(extensionUpdateTimer);
     process.removeListener('SIGINT', stop);
     process.removeListener('SIGTERM', stop);
     removeOwnedNotificationWorkerHeartbeat(environment);
@@ -119,6 +122,15 @@ export async function runNotificationDeliveryWorkerProcess(
     if (pool) await pool.end();
     console.log('Notification delivery worker stopped.');
   }
+}
+
+async function abortableWait(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted || milliseconds <= 0) return;
+  await new Promise<void>((resolve) => {
+    const finish = () => { clearTimeout(timeout); signal.removeEventListener('abort', finish); resolve(); };
+    const timeout = setTimeout(finish, milliseconds);
+    signal.addEventListener('abort', finish, { once: true });
+  });
 }
 
 function shutdownRequested(environment: NodeJS.ProcessEnv): boolean {

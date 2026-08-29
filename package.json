@@ -13,6 +13,7 @@
     "lint": "turbo lint",
     "check-types": "turbo check-types",
     "test": "node --test tools/*.test.mjs",
+    "test:performance": "node tools/performance-gate.mjs",
     "db:migrate": "corepack pnpm --filter @platform/api db:migrate",
     "db:migrate:development": "corepack pnpm --filter @platform/api db:migrate:development",
     "db:status": "corepack pnpm --filter @platform/api db:status",

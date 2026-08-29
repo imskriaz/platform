@@ -27,6 +27,8 @@ export type TransactionContext = {
   authentication?: boolean;
   notificationDelivery?: boolean;
   notificationWorker?: boolean;
+  taskProducer?: boolean;
+  taskWorker?: boolean;
   sessionTokenHash?: string;
 };
 
@@ -161,7 +163,9 @@ async function setTransactionContext(
            set_config('app.is_authentication', $7, true),
            set_config('app.notification_delivery', $8, true),
            set_config('app.notification_worker', $9, true),
-           set_config('app.session_token_hash', $10, true)
+           set_config('app.task_producer', $10, true),
+           set_config('app.task_worker', $11, true),
+           set_config('app.session_token_hash', $12, true)
   `, [
     context.networkId ?? '',
     context.siteId ?? '',
@@ -172,6 +176,8 @@ async function setTransactionContext(
     String(context.authentication ?? false),
     String(context.notificationDelivery ?? false),
     String(context.notificationWorker ?? false),
+    String(context.taskProducer ?? false),
+    String(context.taskWorker ?? false),
     context.sessionTokenHash ?? '',
   ]);
 }

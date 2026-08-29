@@ -6,6 +6,9 @@ Coordination only. Claim exact ownership, preserve unrelated work, record exclus
 
 Preserve these claims and unrelated worktree edits. Root owns final reconciliation and explicitly claimed verification artifacts.
 
+| `root-central-task-queue` | Owns the central durable background task queue authority: `api/db/migrations/00049_background_tasks.sql`, new `api/src/core/tasks/*` files and tests, the `TransactionContext` task-worker/producer flags in `api/src/database/pool.ts`, the API barrel task exports in `api/src/index.ts`, and queue architecture/operations documentation. This queue is the single orchestration authority for handlers and interval cron schedules; the notification outbox remains the delivery ledger. |
+| `root-central-task-runtime` | Owns the exact orchestration hunk in `api/src/workers/notification-delivery-worker.ts` that replaces independent maintenance/update timers and outbox polling with central task handlers and schedules. The launcher filename and worker health/shutdown contract remain stable. |
+
 | Session | Ownership / status |
 |---|---|
 | `language-management-modal` | Owns `web/src/components/admin-v2/{LanguagesWorkspace,LanguageSettingsWorkspace,PluginsWorkspace,ThemesWorkspace,ExtensionSettingsDialog}.tsx`, `extensionWorkspaces.test.mts`, the focused Language settings test, the translation-policy hunks already added to `AGENTS.md` and `docs/16-EXTENSION_FRAMEWORK.md`, and this session's log rows. Adding shared per-Language, Plugin, and Theme settings modals without touching active content, form, extension-authority, shared CSS/layout, or browser-evidence ownership. |
@@ -29,6 +32,8 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-wordpress-admin-docs` | Owns the new Admin Theme Plugin/WordPress compatibility section in `docs/19-PLUGIN_DEVELOPMENT.md` only; no implementation files or other documentation hunks. |
 | `root-visual-theme-authoring` | Owns the visual-authoring boundary rules in `AGENTS.md`, `docs/15-UI_EXPERIENCE_RULESET.md`, `docs/17-BLOCK_EDITOR_PROJECT.md`, `docs/20-THEME_DEVELOPMENT.md`, and `docs/10-OPERATIONS.md`, plus evaluation of the locally installed Visual Truth/Superdesign Codex tooling. Visual Truth remains an optional MIT-licensed development aid rather than a private machine-path application dependency; the product builder may author validated presentation/template/block settings, never content, authorization, routing, or persisted business data. |
 | `root-core-request-metrics` | Owns bounded in-memory API request metrics in `api/src/core/observability/metrics.ts` and its focused test, plus the narrow operation/status recording hook in `api/src/http/router.ts` and the API barrel export in `api/src/index.ts`. Metrics are low-cardinality, argument-free, bounded, and diagnostic only; no route, response, OpenAPI, database, or UI contract changes. |
+| `root-performance-gate` | Owns the loopback-only mixed read-route performance gate in `tools/performance-gate.mjs`, its test, and the root `test:performance` script. The gate composes the existing bounded load harness, enforces status/p95 budgets, and makes no production runtime or contract changes. |
+| `reliability-core` | Owns the new bounded shared outbound HTTP resilience client in `api/src/core/http/outbound.ts`, its focused tests in `api/src/core/http/outbound.test.mts`, and the API barrel export hunk in `api/src/index.ts`; implements deadline/cancellation, idempotent retries, circuit breaker, and fail-fast bulkhead without changing route/OpenAPI contracts. |
 
 ## Recent handoff
 

@@ -23,6 +23,34 @@ export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationEr
 export { routeApiRequest } from './http/router.ts';
 export { apiRequestMetrics, ApiRequestMetrics, type ApiRequestMetric } from './core/observability/metrics.ts';
 export {
+  OutboundBulkheadError,
+  OutboundCircuitOpenError,
+  OutboundHttpClient,
+  OutboundTimeoutError,
+  type OutboundHttpClientOptions,
+  type OutboundHttpSnapshot,
+} from './core/http/outbound.ts';
+export {
+  MAX_TASK_ATTEMPTS,
+  MAX_TASK_PAYLOAD_BYTES,
+  TaskRegistry,
+  TaskRepository,
+  TaskScheduler,
+  TaskWorker,
+  taskPayload,
+  validateTaskInput,
+  type BackgroundTask,
+  type EnqueueTaskInput,
+  type TaskAttemptLog,
+  type TaskHandler,
+  type TaskHandlerDefinition,
+  type TaskQueueSnapshot,
+  type TaskSchedule,
+  type TaskScope,
+  type TaskStatus,
+  type TaskWorkerOptions,
+} from './core/tasks/index.ts';
+export {
   AuthenticationService,
   authenticationService,
   type AuthenticationServiceContract,
