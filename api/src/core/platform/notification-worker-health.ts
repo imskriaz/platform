@@ -18,6 +18,17 @@ type NotificationWorkerMarker = {
   heartbeatAt: number;
 };
 
+export type NotificationWorkerStatus = Readonly<{
+  configured: boolean;
+  healthy: boolean;
+  pid?: number;
+  heartbeatAt?: number;
+  ageMs?: number;
+  staleAfterMs?: number;
+}>;
+
+export class NotificationWorkerUnavailableError extends Error {}
+
 export function writeNotificationWorkerHeartbeat(
   environment: NodeJS.ProcessEnv = process.env,
   now = Date.now(),
@@ -37,26 +48,7 @@ export function writeNotificationWorkerHeartbeat(
   const temporaryPath = `${readyPath}.${pid}.tmp`;
   writeFileSync(temporaryPath, `${JSON.stringify(marker)}\n`, { encoding: 'utf8', mode: 0o600 });
   try {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        renameSync(temporaryPath, readyPath);
-        return;
-      } catch (error) {
-        const retryable = process.platform === 'win32'
-          && error instanceof Error
-          && 'code' in error
-          && ['EACCES', 'EBUSY', 'EPERM'].includes(String(error.code));
-        if (!retryable) throw error;
-        try {
-          if (existsSync(readyPath)) unlinkSync(readyPath);
-          renameSync(temporaryPath, readyPath);
-          return;
-        } catch (replacementError) {
-          if (attempt === 2) throw replacementError;
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
-        }
-      }
-    }
+    replaceFile(temporaryPath, readyPath);
   } finally {
     try {
       if (existsSync(temporaryPath)) unlinkSync(temporaryPath);
@@ -71,27 +63,90 @@ export function notificationWorkerHealthy(
   now = Date.now(),
   expectedPid?: number,
 ): boolean {
+  const status = notificationWorkerStatus(environment, now);
+  return status.healthy && (expectedPid === undefined || status.pid === expectedPid);
+}
+
+export function notificationWorkerStatus(
+  environment: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): NotificationWorkerStatus {
   const readyPath = environment.NOTIFICATION_WORKER_READY_PATH;
   const identity = environment.NOTIFICATION_WORKER_IDENTITY;
   const rawStaleMs = environment.NOTIFICATION_WORKER_HEARTBEAT_STALE_MS;
-  if (!readyPath || !identity || !rawStaleMs || !existsSync(readyPath)) return false;
+  if (!readyPath || !identity || !rawStaleMs) return { configured: false, healthy: false };
   const staleMs = Number(rawStaleMs);
-  if (!Number.isSafeInteger(staleMs) || staleMs < 1) return false;
+  if (!Number.isSafeInteger(staleMs) || staleMs < 1) return { configured: false, healthy: false };
+  if (!existsSync(readyPath)) return { configured: true, healthy: false, staleAfterMs: staleMs };
 
   try {
-    if (statSync(readyPath).size > MAXIMUM_MARKER_BYTES) return false;
+    if (statSync(readyPath).size > MAXIMUM_MARKER_BYTES) return { configured: true, healthy: false, staleAfterMs: staleMs };
     const marker = JSON.parse(readFileSync(readyPath, 'utf8')) as Partial<NotificationWorkerMarker>;
     const age = now - Number(marker.heartbeatAt);
-    return marker.version === MARKER_VERSION
+    const valid = marker.version === MARKER_VERSION
       && Number.isSafeInteger(marker.pid)
       && Number(marker.pid) > 0
-      && (expectedPid === undefined || marker.pid === expectedPid)
       && marker.identity === identity
       && Number.isSafeInteger(marker.heartbeatAt)
-      && age >= 0
-      && age <= staleMs;
+      && age >= 0;
+    if (!valid) return { configured: true, healthy: false, staleAfterMs: staleMs };
+    return {
+      configured: true,
+      healthy: age <= staleMs,
+      pid: Number(marker.pid),
+      heartbeatAt: Number(marker.heartbeatAt),
+      ageMs: age,
+      staleAfterMs: staleMs,
+    };
   } catch {
-    return false;
+    return { configured: true, healthy: false, staleAfterMs: staleMs };
+  }
+}
+
+export function requestNotificationWorkerShutdown(
+  environment: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): NotificationWorkerStatus {
+  const shutdownPath = environment.NOTIFICATION_WORKER_SHUTDOWN_PATH;
+  const identity = environment.NOTIFICATION_WORKER_IDENTITY;
+  const status = notificationWorkerStatus(environment, now);
+  if (!shutdownPath || !identity || identity.length > 256 || !status.healthy) {
+    throw new NotificationWorkerUnavailableError('No healthy background worker can accept a shutdown request.');
+  }
+  const temporaryPath = `${shutdownPath}.${process.pid}.tmp`;
+  writeFileSync(temporaryPath, `${identity}\n`, { encoding: 'utf8', mode: 0o600 });
+  try {
+    replaceFile(temporaryPath, shutdownPath);
+  } finally {
+    try {
+      if (existsSync(temporaryPath)) unlinkSync(temporaryPath);
+    } catch {
+      // A later request can clean up an owned temporary marker.
+    }
+  }
+  return status;
+}
+
+function replaceFile(temporaryPath: string, targetPath: string): void {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      renameSync(temporaryPath, targetPath);
+      return;
+    } catch (error) {
+      const retryable = process.platform === 'win32'
+        && error instanceof Error
+        && 'code' in error
+        && ['EACCES', 'EBUSY', 'EPERM'].includes(String(error.code));
+      if (!retryable) throw error;
+      try {
+        if (existsSync(targetPath)) unlinkSync(targetPath);
+        renameSync(temporaryPath, targetPath);
+        return;
+      } catch (replacementError) {
+        if (attempt === 2) throw replacementError;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+      }
+    }
   }
 }
 

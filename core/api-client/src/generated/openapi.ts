@@ -1776,6 +1776,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/tasks/worker/shutdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requests a healthy worker to stop claiming work, finish its current bounded batch, and exit. */
+        post: operations["shutdownAdminTaskWorker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -2324,6 +2341,8 @@ export interface components {
         BackgroundQueueHealth: {
             /** Format: date-time */
             generated_at: string;
+            settings: components["schemas"]["BackgroundQueueSettings"];
+            worker: components["schemas"]["BackgroundQueueWorker"];
             queues: {
                 queue_key: string;
                 /** Format: int64 */
@@ -2337,6 +2356,26 @@ export interface components {
                 /** Format: date-time */
                 oldest_pending_at?: string;
             }[];
+        };
+        BackgroundQueueSettings: {
+            queue_key: string;
+            batch_size: number;
+            poll_ms: number;
+            heartbeat_ms: number;
+            heartbeat_stale_ms: number;
+        };
+        BackgroundQueueWorker: {
+            /** @enum {string} */
+            state: "running" | "stale" | "stopped" | "unconfigured";
+            healthy: boolean;
+            process_id?: number;
+            /** Format: date-time */
+            heartbeat_at?: string;
+            heartbeat_age_ms?: number;
+        };
+        BackgroundQueueWorkerControl: {
+            settings: components["schemas"]["BackgroundQueueSettings"];
+            worker: components["schemas"]["BackgroundQueueWorker"];
         };
         ErrorResponse: {
             error: {
@@ -8937,6 +8976,30 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    shutdownAdminTaskWorker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Graceful worker shutdown accepted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundQueueWorkerControl"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

@@ -10,15 +10,21 @@ import {
   type QueueTaskStatus,
   type QueueTaskSummary,
 } from '../core/task-management/service.ts';
+import {
+  NotificationWorkerUnavailableError,
+  QueueWorkerControlService,
+  type QueueWorkerControlSnapshot,
+} from '../core/task-management/worker-control.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { assertNoQuery, InvalidQueryError, readIntegerQuery, readKnownQuery } from './query.ts';
 
-export type TaskManagementOperation = 'listAdminTasks' | 'getAdminQueueHealth' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
+export type TaskManagementOperation = 'listAdminTasks' | 'getAdminQueueHealth' | 'shutdownAdminTaskWorker' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
 
 type TaskManagementServices = {
   authentication: Pick<AuthenticationServiceContract, 'session'>;
   tasks?: Pick<QueueManagementService, 'list' | 'health' | 'get' | 'retry' | 'replay'>;
+  workerControl?: Pick<QueueWorkerControlService, 'inspect' | 'requestShutdown'>;
 };
 
 export async function routeTaskManagementOperation(
@@ -32,6 +38,7 @@ export async function routeTaskManagementOperation(
     const principal = await authenticatedPrincipal(request, tenant, services.authentication);
     const actor = { userId: principal.id, platformAdmin: principal.platform_admin };
     const tasks = services.tasks ?? new QueueManagementService();
+    const workerControl = services.workerControl ?? new QueueWorkerControlService();
     switch (operationId) {
       case 'listAdminTasks': {
         const query = readKnownQuery(request, ['queue_key', 'task_type', 'status', 'limit', 'offset']);
@@ -47,8 +54,11 @@ export async function routeTaskManagementOperation(
       case 'getAdminQueueHealth': {
         assertNoQuery(request);
         const health = await tasks.health(actor);
-        return jsonResponse({ generated_at: health.generatedAt, queues: health.queues.map((queue) => ({ queue_key: queue.queueKey, pending: queue.pending, running: queue.running, failed: queue.failed, completed_last_hour: queue.completedLastHour, oldest_pending_at: queue.oldestPendingAt })) });
+        return jsonResponse({ generated_at: health.generatedAt, queues: health.queues.map((queue) => ({ queue_key: queue.queueKey, pending: queue.pending, running: queue.running, failed: queue.failed, completed_last_hour: queue.completedLastHour, oldest_pending_at: queue.oldestPendingAt })), ...workerControlResponse(workerControl.inspect(actor)) });
       }
+      case 'shutdownAdminTaskWorker':
+        assertNoQuery(request);
+        return jsonResponse(workerControlResponse(workerControl.requestShutdown(actor)), 202);
       case 'getAdminTask':
         assertNoQuery(request);
         return jsonResponse(taskDetail(await tasks.get(actor, pathParameters.taskId ?? '')));
@@ -63,6 +73,7 @@ export async function routeTaskManagementOperation(
     if (error instanceof AuthenticationRequiredError) return apiError(401, 'authentication_required', 'Sign in to continue.');
     if (error instanceof QueueTaskForbiddenError) return apiError(403, 'platform_admin_required', 'Platform administration access is required.');
     if (error instanceof QueueTaskNotFoundError) return apiError(404, 'task_not_found', 'The task was not found.');
+    if (error instanceof NotificationWorkerUnavailableError) return apiError(409, 'task_worker_unavailable', 'No healthy background worker can accept a shutdown request.');
     if (error instanceof InvalidQueryError) return apiError(400, 'invalid_request', 'Check the task filters and try again.');
     if (error instanceof QueueTaskMutationRejectedError) {
       const status = operationId === 'listAdminTasks' ? 400 : 409;
@@ -70,6 +81,25 @@ export async function routeTaskManagementOperation(
     }
     throw error;
   }
+}
+
+function workerControlResponse(value: QueueWorkerControlSnapshot) {
+  return {
+    settings: {
+      queue_key: value.settings.queueKey,
+      batch_size: value.settings.batchSize,
+      poll_ms: value.settings.pollMs,
+      heartbeat_ms: value.settings.heartbeatMs,
+      heartbeat_stale_ms: value.settings.heartbeatStaleMs,
+    },
+    worker: {
+      state: value.worker.state,
+      healthy: value.worker.healthy,
+      process_id: value.worker.processId,
+      heartbeat_at: value.worker.heartbeatAt,
+      heartbeat_age_ms: value.worker.heartbeatAgeMs,
+    },
+  };
 }
 
 function queueStatus(value: string | null): QueueTaskStatus | undefined {

@@ -3231,3 +3231,42 @@ msgstr "একটি চিন্তাশীল মন্তব্য লিখ
 
 msgid "Your comment will be reviewed before it appears publicly."
 msgstr "সবার সামনে দেখানোর আগে আপনার মন্তব্য পর্যালোচনা করা হবে।"
+
+msgid "Background worker"
+msgstr "পটভূমি কর্মী"
+
+msgid "Worker status"
+msgstr "কর্মীর অবস্থা"
+
+msgid "Last heartbeat"
+msgstr "সর্বশেষ হার্টবিট"
+
+msgid "No active heartbeat."
+msgstr "কোনো সক্রিয় হার্টবিট নেই।"
+
+msgid "tasks per batch"
+msgstr "প্রতি ব্যাচে কাজ"
+
+msgid "poll"
+msgstr "পোল"
+
+msgid "Stop this worker after its current task batch finishes?"
+msgstr "বর্তমান কাজের ব্যাচ শেষ হলে এই কর্মীটি বন্ধ করবেন?"
+
+msgid "Stopping…"
+msgstr "বন্ধ করা হচ্ছে…"
+
+msgid "Graceful shutdown"
+msgstr "নিরাপদভাবে বন্ধ করুন"
+
+msgid "running"
+msgstr "চলমান"
+
+msgid "stale"
+msgstr "অচল"
+
+msgid "stopped"
+msgstr "বন্ধ"
+
+msgid "unconfigured"
+msgstr "কনফিগার করা নেই"

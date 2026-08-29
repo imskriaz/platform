@@ -27,11 +27,16 @@ export async function runNotificationDeliveryWorkerProcess(
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   const controller = new AbortController();
+  const drainController = new AbortController();
+  let drainRequested = false;
   const stop = () => controller.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   const shutdownWatcher = setInterval(() => {
-    if (shutdownRequested(environment)) stop();
+    if (shutdownRequested(environment)) {
+      drainRequested = true;
+      drainController.abort();
+    }
   }, 250);
   shutdownWatcher.unref();
   let heartbeat: NodeJS.Timeout | undefined;
@@ -96,19 +101,22 @@ export async function runNotificationDeliveryWorkerProcess(
       `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
     );
     let consecutiveFailures = 0;
-    while (!controller.signal.aborted) {
+    while (!controller.signal.aborted && !drainRequested) {
       try {
         await scheduler.scheduleDue(Date.now());
         const result = await taskWorker.runBatch(controller.signal);
         reportHealthy();
         consecutiveFailures = 0;
-        await abortableWait(result.claimed === configuration.batchSize ? 0 : configuration.pollMs, controller.signal);
+        await abortableWait(
+          result.claimed === configuration.batchSize ? 0 : configuration.pollMs,
+          AbortSignal.any([controller.signal, drainController.signal]),
+        );
       } catch (error) {
         if (controller.signal.aborted) break;
         consecutiveFailures += 1;
         console.error('Background task worker batch failed.', error);
         const delay = Math.min(30_000, 1_000 * (2 ** Math.min(5, consecutiveFailures - 1)));
-        await abortableWait(delay, controller.signal);
+        await abortableWait(delay, AbortSignal.any([controller.signal, drainController.signal]));
       }
     }
     if (heartbeatFailure) throw heartbeatFailure;

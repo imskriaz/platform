@@ -8,6 +8,7 @@ import {
   useAdminTasks,
   useReplayAdminTask,
   useRetryAdminTask,
+  useShutdownAdminTaskWorker,
 } from '@platform/api-client';
 import {
   Badge,
@@ -21,7 +22,7 @@ import {
   DialogTitle,
   ErrorState,
 } from '@platform/ui';
-import { RefreshCw } from 'lucide-react';
+import { Power, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { AdminListFilters, AdminListPagination, AdminListTable, AdminListToolbar, type AdminListColumn } from './AdminList';
 import { AdminWorkspace } from './AdminWorkspace';
@@ -39,7 +40,8 @@ export function TaskQueueWorkspace() {
   const health = useAdminQueueHealth();
   const retry = useRetryAdminTask();
   const replay = useReplayAdminTask();
-  const mutationError = retry.error ?? replay.error;
+  const shutdown = useShutdownAdminTaskWorker();
+  const mutationError = retry.error ?? replay.error ?? shutdown.error;
 
   const refresh = () => Promise.all([tasks.refetch(), health.refetch()]);
   const columns: readonly AdminListColumn<BackgroundTaskSummary>[] = [
@@ -67,6 +69,13 @@ export function TaskQueueWorkspace() {
       listControls={<AdminListToolbar label="tasks" total={tasks.data?.page.total} />}
     >
       <QueueHealthCards health={health.data} />
+      <QueueWorkerPanel
+        health={health.data}
+        pending={shutdown.isPending}
+        onShutdown={() => {
+          if (globalThis.confirm(__('Stop this worker after its current task batch finishes?'))) shutdown.mutate();
+        }}
+      />
       {mutationError && <p className="mb-2 text-sm text-[var(--danger)]" role="alert">{mutationError.message}</p>}
       {tasks.error ? <ErrorState title={__('Task queue unavailable')} onRetry={() => tasks.refetch()} /> : (
         <>
@@ -77,6 +86,13 @@ export function TaskQueueWorkspace() {
       <TaskDetailDialog taskId={selectedId} onClose={() => setSelectedId('')} onRetry={(taskId) => retry.mutate(taskId)} onReplay={(taskId) => replay.mutate(taskId)} pending={retry.isPending || replay.isPending} />
     </AdminWorkspace>
   );
+}
+
+function QueueWorkerPanel({ health, pending, onShutdown }: { health: ReturnType<typeof useAdminQueueHealth>['data']; pending: boolean; onShutdown: () => void }) {
+  const __ = useAdminTranslations();
+  const worker = health?.worker;
+  const settings = health?.settings;
+  return <section className="mb-3 flex flex-wrap items-center justify-between gap-3 border border-[var(--border-strong)] bg-[var(--surface)] p-3" aria-label={__('Worker status')}><div><p className="font-semibold text-[var(--text-primary)]">{__('Background worker')} · {__(worker?.state ?? 'stopped')}</p><p className="text-sm text-[var(--text-secondary)]">{worker?.heartbeat_at ? `${__('Last heartbeat')} ${formatTimestamp(worker.heartbeat_at)}` : __('No active heartbeat.')}{settings ? ` · ${settings.batch_size} ${__('tasks per batch')} · ${settings.poll_ms} ms ${__('poll')}` : ''}</p></div><Button type="button" size="sm" variant="outline" disabled={!worker?.healthy || pending} onClick={onShutdown}><Power size={14} />{pending ? __('Stopping…') : __('Graceful shutdown')}</Button></section>;
 }
 
 function QueueHealthCards({ health }: { health: ReturnType<typeof useAdminQueueHealth>['data'] }) {

@@ -275,6 +275,9 @@ msgstr ""
 msgid "Background tasks"
 msgstr ""
 
+msgid "Background worker"
+msgstr ""
+
 msgid "Bangla"
 msgstr ""
 
@@ -998,6 +1001,9 @@ msgstr ""
 msgid "General settings"
 msgstr ""
 
+msgid "Graceful shutdown"
+msgstr ""
+
 msgid "Guest"
 msgstr ""
 
@@ -1167,6 +1173,9 @@ msgid "Languages and activation state for {scope}"
 msgstr ""
 
 msgid "Languages unavailable"
+msgstr ""
+
+msgid "Last heartbeat"
 msgstr ""
 
 msgid "Last modified"
@@ -1590,6 +1599,9 @@ msgid "No active Networks."
 msgstr ""
 
 msgid "No active Sites."
+msgstr ""
+
+msgid "No active heartbeat."
 msgstr ""
 
 msgid "No active language"
@@ -2498,6 +2510,12 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+msgid "Stop this worker after its current task batch finishes?"
+msgstr ""
+
+msgid "Stopping…"
+msgstr ""
+
 msgid "Submit button"
 msgstr ""
 
@@ -2993,6 +3011,9 @@ msgstr ""
 msgid "Widgets"
 msgstr ""
 
+msgid "Worker status"
+msgstr ""
+
 msgid "Write a reply"
 msgstr ""
 
@@ -3110,6 +3131,9 @@ msgstr ""
 msgid "policies"
 msgstr ""
 
+msgid "poll"
+msgstr ""
+
 msgid "primary language fallback"
 msgstr ""
 
@@ -3117,6 +3141,9 @@ msgid "role"
 msgstr ""
 
 msgid "row {number}"
+msgstr ""
+
+msgid "running"
 msgstr ""
 
 msgid "section"
@@ -3131,6 +3158,15 @@ msgstr ""
 msgid "source"
 msgstr ""
 
+msgid "stale"
+msgstr ""
+
+msgid "stopped"
+msgstr ""
+
+msgid "tasks per batch"
+msgstr ""
+
 msgid "this Network"
 msgstr ""
 
@@ -3141,6 +3177,9 @@ msgid "title"
 msgstr ""
 
 msgid "unavailable"
+msgstr ""
+
+msgid "unconfigured"
 msgstr ""
 
 msgid "video"

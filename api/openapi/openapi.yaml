@@ -2612,6 +2612,17 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /admin/platform/tasks/worker/shutdown:
+    post:
+      operationId: shutdownAdminTaskWorker
+      description: Requests a healthy worker to stop claiming work, finish its current bounded batch, and exit.
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '202': {description: Graceful worker shutdown accepted., content: {application/json: {schema: {$ref: '#/components/schemas/BackgroundQueueWorkerControl'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /admin/platform/tasks/{taskId}:
     parameters:
       - {name: taskId, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
@@ -3189,9 +3200,11 @@ components:
     BackgroundQueueHealth:
       type: object
       additionalProperties: false
-      required: [generated_at, queues]
+      required: [generated_at, queues, settings, worker]
       properties:
         generated_at: {type: string, format: date-time}
+        settings: {$ref: '#/components/schemas/BackgroundQueueSettings'}
+        worker: {$ref: '#/components/schemas/BackgroundQueueWorker'}
         queues:
           type: array
           maxItems: 100
@@ -3206,6 +3219,33 @@ components:
               failed: {type: integer, format: int64, minimum: 0}
               completed_last_hour: {type: integer, format: int64, minimum: 0}
               oldest_pending_at: {type: string, format: date-time}
+    BackgroundQueueSettings:
+      type: object
+      additionalProperties: false
+      required: [queue_key, batch_size, poll_ms, heartbeat_ms, heartbeat_stale_ms]
+      properties:
+        queue_key: {type: string, maxLength: 80}
+        batch_size: {type: integer, minimum: 1, maximum: 64}
+        poll_ms: {type: integer, minimum: 250, maximum: 60000}
+        heartbeat_ms: {type: integer, minimum: 500, maximum: 10000}
+        heartbeat_stale_ms: {type: integer, minimum: 1500, maximum: 60000}
+    BackgroundQueueWorker:
+      type: object
+      additionalProperties: false
+      required: [state, healthy]
+      properties:
+        state: {type: string, enum: [running, stale, stopped, unconfigured]}
+        healthy: {type: boolean}
+        process_id: {type: integer, minimum: 1}
+        heartbeat_at: {type: string, format: date-time}
+        heartbeat_age_ms: {type: integer, minimum: 0, maximum: 60000}
+    BackgroundQueueWorkerControl:
+      type: object
+      additionalProperties: false
+      required: [settings, worker]
+      properties:
+        settings: {$ref: '#/components/schemas/BackgroundQueueSettings'}
+        worker: {$ref: '#/components/schemas/BackgroundQueueWorker'}
     ErrorResponse:
       type: object
       additionalProperties: false

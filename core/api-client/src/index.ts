@@ -165,6 +165,7 @@ export type BackgroundTaskSummary = Schemas['BackgroundTaskSummary'];
 export type BackgroundTaskDetail = Schemas['BackgroundTaskDetail'];
 export type BackgroundTaskPage = Schemas['BackgroundTaskPage'];
 export type BackgroundQueueHealth = Schemas['BackgroundQueueHealth'];
+export type BackgroundQueueWorkerControl = Schemas['BackgroundQueueWorkerControl'];
 export type AdminTaskListQuery = NonNullable<operations['listAdminTasks']['parameters']['query']>;
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type NetworkSettings = Schemas['NetworkSettings'];
@@ -2701,6 +2702,14 @@ export function useAdminQueueHealth(
     queryFn: () => browserApi.request<BackgroundQueueHealth>('/api/v1/admin/platform/tasks/health'),
     refetchInterval: 15_000,
     ...options,
+  });
+}
+
+export function useShutdownAdminTaskWorker() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => browserApi.request<BackgroundQueueWorkerControl>('/api/v1/admin/platform/tasks/worker/shutdown', { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.adminQueueHealth }),
   });
 }
 

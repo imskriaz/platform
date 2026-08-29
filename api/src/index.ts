@@ -38,6 +38,17 @@ export {
   TaskScheduler,
   TaskWorker,
   taskPayload,
+  taskWorkerConfiguration,
+  TASK_WORKER_DEFAULT_BATCH_SIZE,
+  TASK_WORKER_MAX_BATCH_SIZE,
+  TASK_WORKER_DEFAULT_POLL_MS,
+  TASK_WORKER_MIN_POLL_MS,
+  TASK_WORKER_MAX_POLL_MS,
+  TASK_WORKER_DEFAULT_HEARTBEAT_MS,
+  TASK_WORKER_MIN_HEARTBEAT_MS,
+  TASK_WORKER_MAX_HEARTBEAT_MS,
+  TASK_WORKER_DEFAULT_HEARTBEAT_STALE_MS,
+  TASK_WORKER_MAX_HEARTBEAT_STALE_MS,
   validateTaskInput,
   type BackgroundTask,
   type EnqueueTaskInput,
@@ -49,7 +60,19 @@ export {
   type TaskScope,
   type TaskStatus,
   type TaskWorkerOptions,
+  type TaskWorkerConfiguration,
 } from './core/tasks/index.ts';
+export {
+  NotificationWorkerUnavailableError,
+  notificationWorkerHealthy,
+  notificationWorkerStatus,
+  requestNotificationWorkerShutdown,
+  type NotificationWorkerStatus,
+} from './core/platform/notification-worker-health.ts';
+export {
+  QueueWorkerControlService,
+  type QueueWorkerControlSnapshot,
+} from './core/task-management/worker-control.ts';
 export {
   AuthenticationService,
   authenticationService,

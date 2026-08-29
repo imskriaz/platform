@@ -26,6 +26,9 @@ test('keeps inspection bounded and separates retry from replay', async () => {
   assert.match(source, /task\.status === 'failed'/u);
   assert.match(source, /useRetryAdminTask/u);
   assert.match(source, /useReplayAdminTask/u);
+  assert.match(source, /useShutdownAdminTaskWorker/u);
+  assert.match(source, /Stop this worker after its current task batch finishes/u);
+  assert.match(source, /disabled=\{!worker\?\.healthy \|\| pending\}/u);
   assert.match(source, /Attempt history/u);
   assert.match(source, /JSON\.stringify\(task\.data\.payload, null, 2\)/u);
 });
