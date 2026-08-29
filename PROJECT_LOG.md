@@ -35,6 +35,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-performance-gate` | Owns the loopback-only mixed read-route performance gate in `tools/performance-gate.mjs`, its test, and the root `test:performance` script. The gate composes the existing bounded load harness, enforces status/p95 budgets, and makes no production runtime or contract changes. |
 | `reliability-core` | Owns the new bounded shared outbound HTTP resilience client in `api/src/core/http/outbound.ts`, its focused tests in `api/src/core/http/outbound.test.mts`, and the API barrel export hunk in `api/src/index.ts`; implements deadline/cancellation, idempotent retries, circuit breaker, and fail-fast bulkhead without changing route/OpenAPI contracts. |
 | `root-public-discussion` | Owns the public post detail/discussion surface in `web/src/app/[...sitePath]/page.tsx` and the new `web/src/components/public/PublicPostDiscussion.tsx`; consumes the existing published-post and comments contracts without changing API, schema, or shared styling authorities. |
+| `root-queue-management-service` | Owns the isolated queue-management read/retry/replay service under `api/src/core/task-management/`; it consumes the existing PostgreSQL background task schema and `TransactionContext` without editing the central task queue authority or HTTP/OpenAPI files. |
 
 ## Recent handoff
 

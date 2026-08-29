@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { QueueManagementService, QueueTaskMutationRejectedError, QueueTaskNotFoundError } from './service.ts';
+
+function transaction(readRows: readonly Record<string, unknown>[], attemptRows: readonly Record<string, unknown>[] = []) {
+  return async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async (sql: string) => {
+      if (sql.includes('COUNT(*)')) return { rows: [{ total: String(readRows.length) }] };
+      if (sql.includes('background_task_attempts')) return { rows: attemptRows };
+      if (sql.includes('SELECT * FROM background_tasks')) return { rows: readRows };
+      if (sql.includes('ORDER BY created_at')) return { rows: readRows };
+      return { rows: [] };
+    },
+  });
+}
+
+const task = {
+  id: '7', task_type: 'notifications.deliver', queue_key: 'server', network_id: '2', site_id: '3',
+  priority: 5, status: 'failed', attempt_count: 2, max_attempts: 3,
+  available_at: '2026-08-29T00:00:00.000Z', lease_expires_at: null, last_error_code: 'timeout',
+  created_at: '2026-08-28T00:00:00.000Z', updated_at: '2026-08-29T00:00:00.000Z', completed_at: null,
+  payload: { notificationId: 'n1' }, deduplication_key: 'n1',
+};
+
+test('lists bounded task summaries without exposing payloads', async () => {
+  const service = new QueueManagementService(transaction([task]) as any, transaction([]) as any);
+  const result = await service.list({ limit: 1 });
+  assert.equal(result.items[0]?.id, '7');
+  assert.equal('payload' in (result.items[0] ?? {}), false);
+  assert.equal(result.page.hasMore, false);
+});
+
+test('returns task detail with ordered attempts', async () => {
+  const attempts = [{ id: '9', task_id: '7', attempt_number: 1, outcome: 'failed', error_code: 'timeout', duration_ms: 42, created_at: '2026-08-29T00:00:01.000Z' }];
+  const service = new QueueManagementService(transaction([task], attempts) as any, transaction([]) as any);
+  const result = await service.get('7');
+  assert.deepEqual(result.payload, { notificationId: 'n1' });
+  assert.equal(result.attempts[0]?.durationMs, 42);
+});
+
+test('rejects malformed ids before opening a database transaction', async () => {
+  let opened = false;
+  const service = new QueueManagementService(async () => { opened = true; throw new Error('unexpected'); }, async () => { throw new Error('unexpected'); });
+  await assert.rejects(() => service.get('not-an-id'), QueueTaskNotFoundError);
+  assert.equal(opened, false);
+});
+
+test('enforces bounded list filters', async () => {
+  const service = new QueueManagementService(transaction([]) as any, transaction([]) as any);
+  await assert.rejects(() => service.list({ limit: 101 }), QueueTaskMutationRejectedError);
+});

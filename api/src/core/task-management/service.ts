@@ -1,0 +1,209 @@
+import { withReadOnlyTransaction, withTransaction, type TransactionContext } from '../../database/pool.ts';
+import type { PoolClient } from 'pg';
+
+export type QueueTaskStatus = 'pending' | 'running' | 'completed' | 'failed';
+
+export type QueueTaskSummary = {
+  id: string;
+  taskType: string;
+  queueKey: string;
+  networkId?: string;
+  siteId?: string;
+  priority: number;
+  status: QueueTaskStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  availableAt: string;
+  leaseExpiresAt?: string;
+  lastErrorCode?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+};
+
+export type QueueTaskDetail = QueueTaskSummary & {
+  payload: Record<string, unknown>;
+  deduplicationKey?: string;
+  attempts: readonly QueueTaskAttempt[];
+};
+
+export type QueueTaskAttempt = {
+  id: string;
+  taskId: string;
+  attemptNumber: number;
+  outcome: 'completed' | 'retry' | 'failed';
+  errorCode?: string;
+  durationMs: number;
+  createdAt: string;
+};
+
+export type QueueTaskListInput = {
+  queueKey?: string;
+  status?: QueueTaskStatus;
+  taskType?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type QueueTaskListResult = {
+  items: readonly QueueTaskSummary[];
+  page: { limit: number; offset: number; total: number; hasMore: boolean };
+};
+
+export class QueueTaskNotFoundError extends Error {}
+export class QueueTaskMutationRejectedError extends Error {}
+
+type TransactionRunner = <T>(context: TransactionContext, operation: (client: PoolClient) => Promise<T>) => Promise<T>;
+
+/**
+ * Administrative operations over the durable PostgreSQL task ledger.
+ *
+ * This service deliberately does not claim tasks or run handlers. The central
+ * task repository remains the sole worker/scheduler authority; this layer is
+ * limited to bounded inspection and explicit operator controls.
+ */
+export class QueueManagementService {
+  private readonly readTransaction: TransactionRunner;
+  private readonly writeTransaction: TransactionRunner;
+
+  constructor(
+    readTransaction: TransactionRunner = withReadOnlyTransaction,
+    writeTransaction: TransactionRunner = withTransaction,
+  ) {
+    this.readTransaction = readTransaction;
+    this.writeTransaction = writeTransaction;
+  }
+
+  async list(input: QueueTaskListInput = {}): Promise<QueueTaskListResult> {
+    const limit = boundedInteger(input.limit, 50, 1, 100);
+    const offset = boundedInteger(input.offset, 0, 0, 1_000_000);
+    const queueKey = optionalToken(input.queueKey, 80);
+    const taskType = optionalToken(input.taskType, 120);
+    const status = input.status;
+    return this.readTransaction({ platformAdmin: true }, async (client) => {
+      const args: unknown[] = [];
+      const predicates: string[] = [];
+      if (queueKey) { args.push(queueKey); predicates.push(`queue_key = $${args.length}`); }
+      if (taskType) { args.push(taskType); predicates.push(`task_type = $${args.length}`); }
+      if (status) { args.push(status); predicates.push(`status = $${args.length}`); }
+      const where = predicates.length ? `WHERE ${predicates.join(' AND ')}` : '';
+      const count = await client.query<{ total: string }>(`SELECT COUNT(*)::text AS total FROM background_tasks ${where}`, args);
+      args.push(limit, offset);
+      const rows = await client.query<Record<string, unknown>>(`
+        SELECT id, task_type, queue_key, network_id, site_id, priority, status,
+          attempt_count, max_attempts, available_at, lease_expires_at,
+          last_error_code, created_at, updated_at, completed_at
+        FROM background_tasks ${where}
+        ORDER BY created_at DESC, id DESC
+        LIMIT $${args.length - 1} OFFSET $${args.length}
+      `, args);
+      return {
+        items: rows.rows.map(toSummary),
+        page: { limit, offset, total: Number(count.rows[0]?.total ?? 0), hasMore: offset + rows.rows.length < Number(count.rows[0]?.total ?? 0) },
+      };
+    });
+  }
+
+  async get(taskId: string): Promise<QueueTaskDetail> {
+    const id = requiredId(taskId);
+    return this.readTransaction({ platformAdmin: true }, async (client) => {
+      const task = await client.query<Record<string, unknown>>(`SELECT * FROM background_tasks WHERE id = $1`, [id]);
+      const row = task.rows[0];
+      if (!row) throw new QueueTaskNotFoundError();
+      const attempts = await client.query<Record<string, unknown>>(`
+        SELECT id, task_id, attempt_number, outcome, error_code, duration_ms, created_at
+        FROM background_task_attempts WHERE task_id = $1 ORDER BY attempt_number
+      `, [id]);
+      return { ...toSummary(row), payload: isObject(row.payload) ? row.payload : {}, deduplicationKey: optionalString(row.deduplication_key), attempts: attempts.rows.map(toAttempt) };
+    });
+  }
+
+  async retry(taskId: string): Promise<QueueTaskSummary> {
+    const id = requiredId(taskId);
+    return this.writeTransaction({ platformAdmin: true, taskWorker: true }, async (client) => {
+      const result = await client.query<Record<string, unknown>>(`
+        UPDATE background_tasks
+        SET status = 'pending', available_at = NOW(), lease_token = NULL,
+          lease_expires_at = NULL, last_error_code = NULL, updated_at = NOW()
+        WHERE id = $1 AND status = 'failed'
+        RETURNING *
+      `, [id]);
+      const row = result.rows[0];
+      if (!row) {
+        const exists = await client.query('SELECT 1 FROM background_tasks WHERE id = $1', [id]);
+        if (exists.rowCount === 0) throw new QueueTaskNotFoundError();
+        throw new QueueTaskMutationRejectedError('Only failed tasks can be retried.');
+      }
+      return toSummary(row);
+    });
+  }
+
+  async replay(taskId: string): Promise<QueueTaskSummary> {
+    const id = requiredId(taskId);
+    return this.writeTransaction({ platformAdmin: true, taskWorker: true }, async (client) => {
+      const source = await client.query<Record<string, unknown>>(`
+        SELECT task_type, queue_key, payload, network_id, site_id, priority, max_attempts
+        FROM background_tasks WHERE id = $1
+      `, [id]);
+      const row = source.rows[0];
+      if (!row) throw new QueueTaskNotFoundError();
+      await client.query(`
+        INSERT INTO background_tasks (task_type, queue_key, payload, network_id, site_id, priority, max_attempts, available_at, deduplication_key)
+        VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, NOW(), NULL)
+      `, [row.task_type, row.queue_key, JSON.stringify(row.payload ?? {}), row.network_id ?? null, row.site_id ?? null, row.priority, row.max_attempts]);
+      const identity = await client.query<{ id: string }>("SELECT currval('background_tasks_id_seq'::regclass)::text AS id");
+      const created = await client.query<Record<string, unknown>>(`SELECT * FROM background_tasks WHERE id = $1`, [identity.rows[0]?.id]);
+      if (!created.rows[0]) throw new QueueTaskMutationRejectedError('The replay could not be read back.');
+      return toSummary(created.rows[0]);
+    });
+  }
+}
+
+function toSummary(row: Record<string, unknown>): QueueTaskSummary {
+  return {
+    id: String(row.id), taskType: String(row.task_type), queueKey: String(row.queue_key),
+    ...(row.network_id == null ? {} : { networkId: String(row.network_id) }),
+    ...(row.site_id == null ? {} : { siteId: String(row.site_id) }),
+    priority: Number(row.priority), status: row.status as QueueTaskStatus,
+    attemptCount: Number(row.attempt_count), maxAttempts: Number(row.max_attempts),
+    availableAt: new Date(String(row.available_at)).toISOString(),
+    ...(row.lease_expires_at == null ? {} : { leaseExpiresAt: new Date(String(row.lease_expires_at)).toISOString() }),
+    ...(row.last_error_code == null ? {} : { lastErrorCode: String(row.last_error_code) }),
+    createdAt: new Date(String(row.created_at)).toISOString(), updatedAt: new Date(String(row.updated_at)).toISOString(),
+    ...(row.completed_at == null ? {} : { completedAt: new Date(String(row.completed_at)).toISOString() }),
+  };
+}
+
+function toAttempt(row: Record<string, unknown>): QueueTaskAttempt {
+  return {
+    id: String(row.id), taskId: String(row.task_id), attemptNumber: Number(row.attempt_number),
+    outcome: row.outcome as QueueTaskAttempt['outcome'], ...(row.error_code == null ? {} : { errorCode: String(row.error_code) }),
+    durationMs: Number(row.duration_ms), createdAt: new Date(String(row.created_at)).toISOString(),
+  };
+}
+
+function requiredId(value: string): string {
+  if (!/^\d{1,20}$/u.test(value)) throw new QueueTaskNotFoundError();
+  return value;
+}
+
+function optionalToken(value: string | undefined, maximum: number): string | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  const token = value.trim();
+  if (token.length > maximum) throw new QueueTaskMutationRejectedError('The queue filter is too long.');
+  return token;
+}
+
+function boundedInteger(value: number | undefined, fallback: number, minimum: number, maximum: number): number {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || value < minimum || value > maximum) throw new QueueTaskMutationRejectedError('The queue page is out of bounds.');
+  return value;
+}
+
+function optionalString(value: unknown): string | undefined {
+  return value == null ? undefined : String(value);
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
