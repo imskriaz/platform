@@ -75,7 +75,8 @@ const expectedPlatformNavigation = [
   ['Roles', '/admin/platform/roles', []],
   ['Types', '/admin/platform/member-types', []],
   ['Fields', '/admin/platform/profile-fields', []],
-    ['Subscription', '/admin/platform/network-subscriptions', []],
+  ['Subscription', '/admin/platform/network-subscriptions', []],
+  ['Task Queue', '/admin/platform/tasks', []],
   ['Database', '/admin/platform/database', []],
   ['Settings', '/admin/platform/settings', [
     ['Notification delivery', '/admin/platform/settings/notifications'],

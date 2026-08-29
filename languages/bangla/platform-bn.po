@@ -3108,3 +3108,126 @@ msgstr "স্থিতিশীল"
 
 msgid "Up to date"
 msgstr "হালনাগাদ"
+
+msgid "Actions"
+msgstr "কাজ"
+
+msgid "Attempt history"
+msgstr "চেষ্টার ইতিহাস"
+
+msgid "Attempts"
+msgstr "চেষ্টা"
+
+msgid "Available"
+msgstr "উপলভ্য"
+
+msgid "Completed in one hour"
+msgstr "এক ঘণ্টায় সম্পন্ন"
+
+msgid "Details"
+msgstr "বিস্তারিত"
+
+msgid "Failed"
+msgstr "ব্যর্থ"
+
+msgid "Loading task and attempt history…"
+msgstr "কাজ ও চেষ্টার ইতিহাস লোড হচ্ছে…"
+
+msgid "No attempts recorded."
+msgstr "কোনো চেষ্টা রেকর্ড করা হয়নি।"
+
+msgid "No tasks match this filter."
+msgstr "এই ফিল্টারের সাথে কোনো কাজ মেলেনি।"
+
+msgid "Payload"
+msgstr "পেলোড"
+
+msgid "Pending"
+msgstr "অপেক্ষমাণ"
+
+msgid "Queue"
+msgstr "সারি"
+
+msgid "Queue health"
+msgstr "সারির অবস্থা"
+
+msgid "Refresh"
+msgstr "রিফ্রেশ"
+
+msgid "Replay"
+msgstr "পুনরায় চালান"
+
+msgid "Retry"
+msgstr "আবার চেষ্টা করুন"
+
+msgid "Running"
+msgstr "চলমান"
+
+msgid "Task"
+msgstr "কাজ"
+
+msgid "Task details"
+msgstr "কাজের বিস্তারিত"
+
+msgid "Task details unavailable"
+msgstr "কাজের বিস্তারিত পাওয়া যাচ্ছে না"
+
+msgid "Task queue unavailable"
+msgstr "কাজের সারি পাওয়া যাচ্ছে না"
+
+msgid "Task Queue"
+msgstr "কাজের সারি"
+
+msgid "Task queue"
+msgstr "কাজের সারি"
+
+msgid "Inspect durable background work, attempt history, failures, and recent throughput."
+msgstr "স্থায়ী পটভূমির কাজ, চেষ্টার ইতিহাস, ব্যর্থতা এবং সাম্প্রতিক কার্যপ্রবাহ দেখুন।"
+
+msgid "Retry continues a failed task. Replay creates a new task from the original input."
+msgstr "আবার চেষ্টা ব্যর্থ কাজটি চালিয়ে যায়। পুনরায় চালান মূল ইনপুট থেকে নতুন কাজ তৈরি করে।"
+
+msgid "Task status"
+msgstr "কাজের অবস্থা"
+
+msgid "Background tasks"
+msgstr "পটভূমির কাজ"
+
+msgid "Tasks"
+msgstr "কাজসমূহ"
+
+msgid "{count} replies"
+msgstr "{count}টি উত্তর"
+
+msgid "Back to posts"
+msgstr "পোস্টসমূহে ফিরে যান"
+
+msgid "Discussion unavailable"
+msgstr "আলোচনা পাওয়া যাচ্ছে না"
+
+msgid "Join the conversation"
+msgstr "আলোচনায় যোগ দিন"
+
+msgid "Loading discussion…"
+msgstr "আলোচনা লোড হচ্ছে…"
+
+msgid "No comments yet. Start the conversation."
+msgstr "এখনও কোনো মন্তব্য নেই। আলোচনা শুরু করুন।"
+
+msgid "Post comment"
+msgstr "মন্তব্য প্রকাশ করুন"
+
+msgid "Posting…"
+msgstr "প্রকাশ করা হচ্ছে…"
+
+msgid "Sign in"
+msgstr "সাইন ইন করুন"
+
+msgid "Sign in to join the discussion."
+msgstr "আলোচনায় যোগ দিতে সাইন ইন করুন।"
+
+msgid "Write a thoughtful comment…"
+msgstr "একটি চিন্তাশীল মন্তব্য লিখুন…"
+
+msgid "Your comment will be reviewed before it appears publicly."
+msgstr "সবার সামনে দেখানোর আগে আপনার মন্তব্য পর্যালোচনা করা হবে।"

@@ -14,11 +14,11 @@ import type { TenantContext } from '../core/tenancy/resolver.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { assertNoQuery, InvalidQueryError, readIntegerQuery, readKnownQuery } from './query.ts';
 
-export type TaskManagementOperation = 'listAdminTasks' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
+export type TaskManagementOperation = 'listAdminTasks' | 'getAdminQueueHealth' | 'getAdminTask' | 'retryAdminTask' | 'replayAdminTask';
 
 type TaskManagementServices = {
   authentication: Pick<AuthenticationServiceContract, 'session'>;
-  tasks?: Pick<QueueManagementService, 'list' | 'get' | 'retry' | 'replay'>;
+  tasks?: Pick<QueueManagementService, 'list' | 'health' | 'get' | 'retry' | 'replay'>;
 };
 
 export async function routeTaskManagementOperation(
@@ -43,6 +43,11 @@ export async function routeTaskManagementOperation(
           limit: readIntegerQuery(query, 'limit', 50, 1, 100),
           offset: readIntegerQuery(query, 'offset', 0, 0, 1_000_000),
         })));
+      }
+      case 'getAdminQueueHealth': {
+        assertNoQuery(request);
+        const health = await tasks.health(actor);
+        return jsonResponse({ generated_at: health.generatedAt, queues: health.queues.map((queue) => ({ queue_key: queue.queueKey, pending: queue.pending, running: queue.running, failed: queue.failed, completed_last_hour: queue.completedLastHour, oldest_pending_at: queue.oldestPendingAt })) });
       }
       case 'getAdminTask':
         assertNoQuery(request);

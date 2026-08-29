@@ -1759,6 +1759,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/platform/tasks/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns bounded per-queue backlog, lease, failure, and recent throughput indicators from PostgreSQL. */
+        get: operations["getAdminQueueHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/platform/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -2303,6 +2320,23 @@ export interface components {
                 total: number;
                 has_more: boolean;
             };
+        };
+        BackgroundQueueHealth: {
+            /** Format: date-time */
+            generated_at: string;
+            queues: {
+                queue_key: string;
+                /** Format: int64 */
+                pending: number;
+                /** Format: int64 */
+                running: number;
+                /** Format: int64 */
+                failed: number;
+                /** Format: int64 */
+                completed_last_hour: number;
+                /** Format: date-time */
+                oldest_pending_at?: string;
+            }[];
         };
         ErrorResponse: {
             error: {
@@ -8878,6 +8912,29 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAdminQueueHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current durable queue health. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundQueueHealth"];
+                };
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];

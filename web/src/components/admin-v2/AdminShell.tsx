@@ -14,6 +14,7 @@ import {
   useSiteSettings,
 } from '@platform/api-client';
 import {
+  Activity,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -89,6 +90,7 @@ const navigationIcons = {
   themes: Palette,
   languages: Languages,
   roles: ShieldCheck,
+  tasks: Activity,
   database: Database,
 };
 

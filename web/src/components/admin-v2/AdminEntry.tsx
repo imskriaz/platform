@@ -26,6 +26,7 @@ const ContentListWorkspace = dynamic(() => import('./ContentWorkspace').then((lo
 const CommentsWorkspace = dynamic(() => import('@/comments/CommentsWorkspace').then((loaded) => loaded.CommentsWorkspace), { loading: WorkspaceLoading });
 const CustomiserWorkspace = dynamic(() => import('./CustomiserWorkspace').then((loaded) => loaded.CustomiserWorkspace), { loading: WorkspaceLoading });
 const DatabaseWorkspace = dynamic(() => import('./DatabaseWorkspace').then((loaded) => loaded.DatabaseWorkspace), { loading: WorkspaceLoading });
+const TaskQueueWorkspace = dynamic(() => import('./TaskQueueWorkspace').then((loaded) => loaded.TaskQueueWorkspace), { loading: WorkspaceLoading });
 const FormEditorWorkspace = dynamic(() => import('@/features/forms/FormEditorWorkspace').then((loaded) => loaded.FormEditorWorkspace), { loading: WorkspaceLoading });
 const FormsWorkspace = dynamic(() => import('@/features/forms/FormsWorkspace').then((loaded) => loaded.FormsWorkspace), { loading: WorkspaceLoading });
 const FormSubmissionsWorkspace = dynamic(() => import('@/features/forms/FormSubmissionsWorkspace').then((loaded) => loaded.FormSubmissionsWorkspace), { loading: WorkspaceLoading });
@@ -333,6 +334,7 @@ function platformContent(destination: AdminDestination, roleKey: string | undefi
     'profile-fields': <ProfileFieldsWorkspace area="platform" />,
     'network-subscriptions': <PlatformNetworkSubscriptionsWorkspace access={adminAccess} service={networkSubscriptionAdminService} />,
     database: <DatabaseWorkspace />,
+    tasks: <TaskQueueWorkspace />,
     settings: settingsSection === 'notifications'
         ? <NotificationDeliveryWorkspace area="platform" />
         : <PlatformSettingsWorkspace />,

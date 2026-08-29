@@ -47,6 +47,7 @@ export type PlatformAdminDestination =
   | 'themes'
   | 'languages'
   | 'roles'
+  | 'tasks'
   | 'database'
   | 'settings';
 
@@ -76,6 +77,7 @@ export type AdminNavigationItem = {
     | 'networks'
     | 'sites'
     | 'roles'
+    | 'tasks'
     | 'database';
   section?: string;
   submenu?: ReadonlyArray<{
@@ -288,6 +290,7 @@ const platformAdminCoreNavigation: AdminNavigationItem[] = [
   { destination: 'member-types', label: 'Types', href: '/admin/platform/member-types', icon: 'member-types', section: 'Profiles' },
   { destination: 'profile-fields', label: 'Fields', href: '/admin/platform/profile-fields', icon: 'users', section: 'Profiles' },
   { destination: 'network-subscriptions', label: 'Subscription', href: '/admin/platform/network-subscriptions', icon: 'memberships', section: 'Operations' },
+  { destination: 'tasks', label: 'Task Queue', href: '/admin/platform/tasks', icon: 'tasks', section: 'Operations' },
   { destination: 'database', label: 'Database', href: '/admin/platform/database', icon: 'database', section: 'Operations' },
   {
     destination: 'settings',

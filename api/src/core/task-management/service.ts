@@ -50,6 +50,18 @@ export type QueueTaskListResult = {
   page: { limit: number; offset: number; total: number; hasMore: boolean };
 };
 
+export type QueueHealthSnapshot = {
+  generatedAt: string;
+  queues: readonly {
+    queueKey: string;
+    pending: number;
+    running: number;
+    failed: number;
+    completedLastHour: number;
+    oldestPendingAt?: string;
+  }[];
+};
+
 export class QueueTaskNotFoundError extends Error {}
 export class QueueTaskMutationRejectedError extends Error {}
 export class QueueTaskForbiddenError extends Error {}
@@ -104,6 +116,29 @@ export class QueueManagementService {
       return {
         items: rows.rows.map(toSummary),
         page: { limit, offset, total: Number(count.rows[0]?.total ?? 0), hasMore: offset + rows.rows.length < Number(count.rows[0]?.total ?? 0) },
+      };
+    });
+  }
+
+  async health(actor: QueueTaskActor): Promise<QueueHealthSnapshot> {
+    const context = taskAdminContext(actor);
+    return this.readTransaction(context, async (client) => {
+      const result = await client.query<Record<string, unknown>>(`
+        SELECT queue_key,
+          COUNT(*) FILTER (WHERE status = 'pending')::text AS pending,
+          COUNT(*) FILTER (WHERE status = 'running')::text AS running,
+          COUNT(*) FILTER (WHERE status = 'failed')::text AS failed,
+          COUNT(*) FILTER (WHERE status = 'completed' AND completed_at >= NOW() - INTERVAL '1 hour')::text AS completed_last_hour,
+          MIN(available_at) FILTER (WHERE status = 'pending') AS oldest_pending_at
+        FROM background_tasks GROUP BY queue_key ORDER BY queue_key LIMIT 100
+      `);
+      return {
+        generatedAt: new Date().toISOString(),
+        queues: result.rows.map((row) => ({
+          queueKey: String(row.queue_key), pending: Number(row.pending), running: Number(row.running),
+          failed: Number(row.failed), completedLastHour: Number(row.completed_last_hour),
+          ...(row.oldest_pending_at == null ? {} : { oldestPendingAt: new Date(String(row.oldest_pending_at)).toISOString() }),
+        })),
       };
     });
   }

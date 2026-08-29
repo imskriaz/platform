@@ -164,6 +164,7 @@ export type BackgroundTaskStatus = Schemas['BackgroundTaskStatus'];
 export type BackgroundTaskSummary = Schemas['BackgroundTaskSummary'];
 export type BackgroundTaskDetail = Schemas['BackgroundTaskDetail'];
 export type BackgroundTaskPage = Schemas['BackgroundTaskPage'];
+export type BackgroundQueueHealth = Schemas['BackgroundQueueHealth'];
 export type AdminTaskListQuery = NonNullable<operations['listAdminTasks']['parameters']['query']>;
 export type PlatformDashboard = Schemas['PlatformDashboard'];
 export type NetworkSettings = Schemas['NetworkSettings'];
@@ -527,6 +528,7 @@ export const queryKeys = {
   networkAdminUser: (userId: string) => ['api', 'admin', 'network', 'users', userId] as const,
   database: ['api', 'admin', 'database'] as const,
   adminTasks: ['api', 'admin', 'platform', 'tasks'] as const,
+  adminQueueHealth: ['api', 'admin', 'platform', 'tasks', 'health'] as const,
   adminTaskList: (query: AdminTaskListQuery) => ['api', 'admin', 'platform', 'tasks', query.queue_key ?? '', query.task_type ?? '', query.status ?? '', query.limit ?? 50, query.offset ?? 0] as const,
   adminTask: (taskId: string) => ['api', 'admin', 'platform', 'tasks', taskId] as const,
   databaseTable: (table: string, limit: number, offset: number) =>
@@ -2687,6 +2689,17 @@ export function useAdminTasks(
   return useQuery({
     queryKey: queryKeys.adminTaskList(query),
     queryFn: () => browserApi.request<BackgroundTaskPage>(`/api/v1/admin/platform/tasks?${parameters}`),
+    ...options,
+  });
+}
+
+export function useAdminQueueHealth(
+  options?: Omit<UseQueryOptions<BackgroundQueueHealth, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.adminQueueHealth,
+    queryFn: () => browserApi.request<BackgroundQueueHealth>('/api/v1/admin/platform/tasks/health'),
+    refetchInterval: 15_000,
     ...options,
   });
 }

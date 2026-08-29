@@ -32,6 +32,24 @@ test('lists the protected task ledger using bounded filters and API field names'
   assert.deepEqual(await response.json(), { items: [{ id: '5', task_type: 'notifications.deliver', queue_key: 'server', priority: 5, status: 'failed', attempt_count: 2, max_attempts: 3, available_at: '2026-08-29T00:00:00.000Z', created_at: '2026-08-28T00:00:00.000Z', updated_at: '2026-08-29T00:00:00.000Z' }], page: { limit: 10, offset: 0, total: 1, has_more: false } });
 });
 
+test('reports bounded queue health without accepting query input', async () => {
+  const response = await routeTaskManagementOperation('getAdminQueueHealth', new Request('http://platform.localhost:3000/api/v1/admin/platform/tasks/health'), tenant, {}, {
+    authentication: { session: async () => session },
+    tasks: { health: async () => ({ generatedAt: '2026-08-29T00:00:00.000Z', queues: [{ queueKey: 'server', pending: 2, running: 1, failed: 3, completedLastHour: 8, oldestPendingAt: '2026-08-28T23:59:00.000Z' }] }) } as never,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    generated_at: '2026-08-29T00:00:00.000Z',
+    queues: [{ queue_key: 'server', pending: 2, running: 1, failed: 3, completed_last_hour: 8, oldest_pending_at: '2026-08-28T23:59:00.000Z' }],
+  });
+
+  const rejected = await routeTaskManagementOperation('getAdminQueueHealth', new Request('http://platform.localhost:3000/api/v1/admin/platform/tasks/health?verbose=true'), tenant, {}, {
+    authentication: { session: async () => session },
+    tasks: { health: async () => { throw new Error('must not run'); } } as never,
+  });
+  assert.equal(rejected.status, 400);
+});
+
 test('fails closed for authenticated non-Platform administrators', async () => {
   const nonPlatform = { ...session, user: { ...session.user!, platform_admin: false } };
   const response = await routeTaskManagementOperation('getAdminTask', new Request('http://platform.localhost:3000/api/v1/admin/platform/tasks/5'), tenant, { taskId: '5' }, {

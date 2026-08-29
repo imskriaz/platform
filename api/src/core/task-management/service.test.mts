@@ -56,3 +56,12 @@ test('refuses to elevate non-Platform actors', async () => {
   const service = new QueueManagementService(transaction([]) as any, transaction([]) as any);
   await assert.rejects(() => service.list({ userId: '2', platformAdmin: false }), QueueTaskForbiddenError);
 });
+
+test('reports bounded per-queue health from the durable ledger', async () => {
+  const read = async (_context: unknown, operation: (client: any) => Promise<unknown>) => operation({
+    query: async () => ({ rows: [{ queue_key: 'server', pending: '3', running: '1', failed: '2', completed_last_hour: '9', oldest_pending_at: '2026-08-29T00:00:00.000Z' }] }),
+  });
+  const service = new QueueManagementService(read as any, transaction([]) as any);
+  const result = await service.health(actor);
+  assert.deepEqual(result.queues, [{ queueKey: 'server', pending: 3, running: 1, failed: 2, completedLastHour: 9, oldestPendingAt: '2026-08-29T00:00:00.000Z' }]);
+});

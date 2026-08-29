@@ -16,7 +16,7 @@ export default function SelectedSitePage() {
   const showsPosts = Boolean(postsPage && path === postsPage.slug);
   const postsPerPage = presentation.data?.posts_per_page ?? 10;
   const posts = usePosts(
-    { limit: showsPosts ? postsPerPage : 200, offset: 0, locale },
+    { limit: showsPosts ? postsPerPage : 100, offset: 0, locale },
   );
 
   if (info.isLoading || presentation.isLoading) return <SitePageChrome><LoadingState message={__('Loading Page…')} /></SitePageChrome>;

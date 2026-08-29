@@ -47,6 +47,9 @@ msgstr ""
 msgid "Account status"
 msgstr ""
 
+msgid "Actions"
+msgstr ""
+
 msgid "Activate"
 msgstr ""
 
@@ -230,6 +233,12 @@ msgstr ""
 msgid "At a glance"
 msgstr ""
 
+msgid "Attempt history"
+msgstr ""
+
+msgid "Attempts"
+msgstr ""
+
 msgid "Attributes"
 msgstr ""
 
@@ -245,6 +254,9 @@ msgstr ""
 msgid "Availability comes from built-in code and exact releases installed from the central Marketplace."
 msgstr ""
 
+msgid "Available"
+msgstr ""
+
 msgid "Available permalink tokens"
 msgstr ""
 
@@ -255,6 +267,12 @@ msgid "Back"
 msgstr ""
 
 msgid "Back to builder"
+msgstr ""
+
+msgid "Back to posts"
+msgstr ""
+
+msgid "Background tasks"
 msgstr ""
 
 msgid "Bangla"
@@ -515,6 +533,9 @@ msgstr ""
 msgid "Comparison"
 msgstr ""
 
+msgid "Completed in one hour"
+msgstr ""
+
 msgid "Configure"
 msgstr ""
 
@@ -713,6 +734,9 @@ msgstr ""
 msgid "Desktop preview"
 msgstr ""
 
+msgid "Details"
+msgstr ""
+
 msgid "Details unavailable"
 msgstr ""
 
@@ -744,6 +768,9 @@ msgid "Discard your unsaved permalink settings?"
 msgstr ""
 
 msgid "Discussion"
+msgstr ""
+
+msgid "Discussion unavailable"
 msgstr ""
 
 msgid "Dismiss"
@@ -867,6 +894,9 @@ msgid "Extend"
 msgstr ""
 
 msgid "Extended view"
+msgstr ""
+
+msgid "Failed"
 msgstr ""
 
 msgid "False"
@@ -1055,6 +1085,9 @@ msgstr ""
 msgid "Insert thematic break"
 msgstr ""
 
+msgid "Inspect durable background work, attempt history, failures, and recent throughput."
+msgstr ""
+
 msgid "Install"
 msgstr ""
 
@@ -1089,6 +1122,9 @@ msgid "Items moved to Trash appear here."
 msgstr ""
 
 msgid "Items per page"
+msgstr ""
+
+msgid "Join the conversation"
 msgstr ""
 
 msgid "Joined"
@@ -1223,6 +1259,9 @@ msgstr ""
 msgid "Loading details…"
 msgstr ""
 
+msgid "Loading discussion…"
+msgstr ""
+
 msgid "Loading featured media…"
 msgstr ""
 
@@ -1242,6 +1281,9 @@ msgid "Loading rich content editor"
 msgstr ""
 
 msgid "Loading roles…"
+msgstr ""
+
+msgid "Loading task and attempt history…"
 msgstr ""
 
 msgid "Loading users…"
@@ -1559,7 +1601,13 @@ msgstr ""
 msgid "No alternate addresses."
 msgstr ""
 
+msgid "No attempts recorded."
+msgstr ""
+
 msgid "No categories yet."
+msgstr ""
+
+msgid "No comments yet. Start the conversation."
 msgstr ""
 
 msgid "No connection providers"
@@ -1611,6 +1659,9 @@ msgid "No subscriptions yet"
 msgstr ""
 
 msgid "No tags yet."
+msgstr ""
+
+msgid "No tasks match this filter."
 msgstr ""
 
 msgid "No users found"
@@ -1757,7 +1808,13 @@ msgstr ""
 msgid "Paste the provider credential. It will not be shown again after saving."
 msgstr ""
 
+msgid "Payload"
+msgstr ""
+
 msgid "Payment due"
+msgstr ""
+
+msgid "Pending"
 msgstr ""
 
 msgid "People"
@@ -1859,7 +1916,13 @@ msgstr ""
 msgid "Post Types unavailable"
 msgstr ""
 
+msgid "Post comment"
+msgstr ""
+
 msgid "Post name"
+msgstr ""
+
+msgid "Posting…"
 msgstr ""
 
 msgid "Posts"
@@ -1982,6 +2045,12 @@ msgstr ""
 msgid "Publishing…"
 msgstr ""
 
+msgid "Queue"
+msgstr ""
+
+msgid "Queue health"
+msgstr ""
+
 msgid "Quick actions"
 msgstr ""
 
@@ -1998,6 +2067,9 @@ msgid "Reconnect, then try loading this workspace again."
 msgstr ""
 
 msgid "Redo {shortcut}"
+msgstr ""
+
+msgid "Refresh"
 msgstr ""
 
 msgid "Refresh database diagnostics"
@@ -2036,6 +2108,9 @@ msgstr ""
 msgid "Renews {date}"
 msgstr ""
 
+msgid "Replay"
+msgstr ""
+
 msgid "Reply"
 msgstr ""
 
@@ -2058,6 +2133,12 @@ msgid "Responses unavailable"
 msgstr ""
 
 msgid "Restore"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+msgid "Retry continues a failed task. Replay creates a new task from the original input."
 msgstr ""
 
 msgid "Review and publish"
@@ -2106,6 +2187,9 @@ msgid "Rows"
 msgstr ""
 
 msgid "Rows per page"
+msgstr ""
+
+msgid "Running"
 msgstr ""
 
 msgid "Save"
@@ -2271,6 +2355,12 @@ msgid "Show latest posts"
 msgstr ""
 
 msgid "Shown after a response is accepted."
+msgstr ""
+
+msgid "Sign in"
+msgstr ""
+
+msgid "Sign in to join the discussion."
 msgstr ""
 
 msgid "Sign in to participate"
@@ -2469,6 +2559,30 @@ msgid "Tags"
 msgstr ""
 
 msgid "Tags could not be loaded."
+msgstr ""
+
+msgid "Task"
+msgstr ""
+
+msgid "Task Queue"
+msgstr ""
+
+msgid "Task details"
+msgstr ""
+
+msgid "Task details unavailable"
+msgstr ""
+
+msgid "Task queue"
+msgstr ""
+
+msgid "Task queue unavailable"
+msgstr ""
+
+msgid "Task status"
+msgstr ""
+
+msgid "Tasks"
 msgstr ""
 
 msgid "Technical Plugin details are available from each row."
@@ -2882,6 +2996,9 @@ msgstr ""
 msgid "Write a reply"
 msgstr ""
 
+msgid "Write a thoughtful comment…"
+msgstr ""
+
 msgid "Writing defaults"
 msgstr ""
 
@@ -2904,6 +3021,9 @@ msgid "Your account cannot manage membership settings for this {scope}."
 msgstr ""
 
 msgid "Your comment is awaiting moderation."
+msgstr ""
+
+msgid "Your comment will be reviewed before it appears publicly."
 msgstr ""
 
 msgid "You’re all caught up."
@@ -3051,6 +3171,9 @@ msgid "{count} of {maximum} alternate addresses used."
 msgstr ""
 
 msgid "{count} per page"
+msgstr ""
+
+msgid "{count} replies"
 msgstr ""
 
 msgid "{count} roles"
