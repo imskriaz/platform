@@ -40,6 +40,7 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 | `root-core-cache` | Owns revision-aware HTTP cache primitives under `api/src/core/http/cache.ts` and focused tests; route integration remains with the owning HTTP/API claims. |
 | `root-core-cache-integration` | Owns conditional ETag/cache-policy adoption for canonical-revision public reads in `api/src/http/public-routes.ts`, their focused tests, and matching OpenAPI/generated-client response contracts. Public Sites permit bounded shared validation; private Sites remain private and immediately stale. |
 | `root-core-push-delivery` | Owns built-in Push adoption through the existing encrypted notification channel/outbox authority: migration `00053_push_delivery_channel.sql`, notification driver/message/payload contracts, Channel configuration/OpenAPI/generated-client/Admin UI support, and focused delivery tests. No second queue or provider runtime is introduced. |
+| `root-core-mobile-client` | Owns the framework-neutral transport extraction and explicit mobile session client under `core/api-client/src/transport.ts` and `mobile.ts`, the canonical mobile token shape in OpenAPI/generated types, package subpath exports, focused token/session tests, and matching shared-contract documentation. It must not duplicate OpenAPI types or introduce another HTTP contract. |
 
 ## Recent handoff
 

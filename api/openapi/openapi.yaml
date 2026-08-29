@@ -3929,7 +3929,7 @@ components:
       required: [authenticated]
       properties:
         authenticated: {type: boolean}
-        access_token: {type: string, description: Returned only to mobile clients.}
+        access_token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: Returned only to mobile clients.}
         user: {$ref: '#/components/schemas/AuthUser'}
         expires_at: {type: string, format: date-time}
     User:
