@@ -1,6 +1,6 @@
 # Extension compliance audit
 
-Audit date: 2026-08-31. Scope: Core extension contracts, compiled Plugins, Themes, Languages, frontend contribution APIs, HTTP/OpenAPI surfaces, release tooling, and repository rules. Evidence was taken from the files named below; an item is marked open when the repository does not currently enforce it.
+Audit date: 2026-09-01. Scope: Core extension contracts, compiled Plugins, Themes, Languages, frontend contribution APIs, HTTP/OpenAPI surfaces, release tooling, and repository rules. Evidence was taken from the files named below; an item is marked open when the repository does not currently enforce it.
 
 ## Inventory
 
@@ -62,12 +62,13 @@ Use the committed Playwright CLI for affected UI routes and the migration/readin
 4. **Manifest integrity depended on JSON object order (high).** Installation compared serialized manifests even though Marketplace persistence uses PostgreSQL `JSONB`, which does not preserve object-key order. Installation now compares parsed manifest structures and has reordered nested-object regression coverage.
 5. **Hook invocation context was process-global (high).** Awaited concurrent action and filter callbacks shared mutable stacks. Hook context now uses asynchronous invocation-local storage, including nested and late-completing callbacks, with deterministic concurrency tests.
 6. **Release approval accepted unresolved dependency graphs (high).** Approval now resolves the complete same-family exact-version dependency graph and rejects unavailable releases, cycles, incompatible exact versions, more than 64 levels, more than 512 extension keys, or more than 4,096 edges before mutation.
+7. **Staging overwrote the installed artifact (critical).** Plugin, Theme, and Language installation rows previously mixed update policy with one mutable artifact snapshot, so staging an upgrade destroyed the last-known-good identity before activation. Policy and release history are now separate authorities with forced RLS, one active and one staged release per key, retained quarantine/retirement history, serialized staging, and a clean irreversible schema cutover. A PostgreSQL 18 upgrade test from the pre-cutover schema preserved installed, staged, and quarantined records and removed the superseded artifact columns.
 
 ### Open compliance gaps
 
 Catalog coverage is an executable gate, Theme/Language archives have deterministic packagers, and hook execution exposes bounded per-owner metrics without arguments or secrets. The following runtime gaps remain open:
 
-1. **Marketplace installations stop at staged (critical).** Downloaded Plugin, Theme, and Language artifacts are verified and extracted, but no startup/deployment reconciler promotes them to `installed`, supplies them to runtime registries, quarantines a failed load, or retains a last-known-good release for rollback.
+1. **Marketplace installations stop at staged (critical).** Downloaded Plugin, Theme, and Language artifacts are verified, extracted, and recorded without replacing the active release, but no startup/deployment reconciler promotes a staged release to active, supplies it to runtime registries, quarantines a failed load, or restores the retained last-known-good release after a failed activation.
 2. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts must cross a separately designed isolated worker/deployment boundary and must never be dynamically evaluated inside the API process.
 3. **Hook timeout is not cancellation (high).** A timed-out callback continues executing. A future versioned callback contract must provide cooperative cancellation for trusted callbacks, while isolated extension workers require enforced process termination, restart bounds, and quarantine.
 4. **Declared Theme assets are not yet the rendering authority (high).** Marketplace archives declare `style.css`, `theme.json`, and templates, while browser rendering still selects compiled React Theme definitions. Runtime-loadable declarative Themes need one validated asset snapshot shared by API, editor, preview, and public rendering.

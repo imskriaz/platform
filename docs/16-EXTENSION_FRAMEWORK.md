@@ -32,6 +32,7 @@ Plugin and Theme settings use the same per-language editing experience as Core-o
 - Dependencies are exact key/version pairs, validated for duplicates, availability, and cycles before registration.
 - Scope support is declared in the manifest and enforced before lifecycle writes.
 - Marketplace archives are content-addressed, checksum-verified, path-confined, and stored under separate physical roots: `installed/plugins`, `installed/themes`, and `installed/languages`.
+- Each family installation row owns only Marketplace/update policy. Separate immutable release rows own artifact identity and lifecycle state (`staged`, `active`, `quarantined`, or `retired`), permit at most one active and one staged release per key, and retain the active release while a replacement is prepared. Activation or quarantine must be one serialized transaction; staging never overwrites the last-known-good release.
 - Core owns the framework primitives; family registries and lifecycle tables remain separate.
 - Translation identity and fallback behavior belong to each resource authority, while locale catalogs belong to the Language registry. Do not store editable translations in an opaque global meta blob or duplicate the same message in Core, a Plugin, a Theme, and a Language.
 - A release is compliant only when every user-facing Core/Plugin/Theme string is catalog-addressable and every supported editable object has explicit per-locale coverage states (override, fallback, or unavailable) with safe reset and conflict handling.

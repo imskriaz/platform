@@ -10,6 +10,8 @@ Run `platform doctor`, `pnpm db:migrate`, then `npm run dev` or `npm start`; use
 
 Session feedback that changes how work should be done is a durable project preference, not a one-off note. Record the preference in `AGENTS.md`, name its generic target (rule, workflow, or authority), and apply it consistently across future sessions; keep task-specific details in the log or issue context.
 
+All repository work targets one clean current state. Remove superseded code and data paths in the same change; do not retain compatibility aliases, bridges, dual reads/writes, deprecated routes, fallback variables, wrappers, or parallel old/new behavior. A compatibility exception exists only when the user explicitly approves its owner, expiry, and measurable removal criteria.
+
 An in-scope runtime, dependency, data, or verification failure is a recovery task: diagnose and repair its shared cause through the safest authorized path, then rerun the affected gate. Escalate only when recovery is exhausted or explicit destructive/external authorization is required; do not weaken or skip acceptance checks.
 
 Back up PostgreSQL, `ASSET_STORAGE_ROOT`, and `MARKETPLACE_STORAGE_ROOT` together. Never commit secrets, dumps, stored files, logs, caches, or builds. Keep secrets and key rotation bounded; follow `AGENTS.md` delivery gates. Local builds, typechecks, tests, browser audits, and runtime profiles may use available PC CPU/RAM and safe parallelism for throughput, while stateful migrations, runtime cutovers, and browser contexts remain serialized.

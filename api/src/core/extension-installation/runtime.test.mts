@@ -21,6 +21,7 @@ test('rejects an approved release that would downgrade an installed Plugin', asy
   const current = {
     id: '1', key: 'sample', marketplace_slug: 'sample', marketplace_release_id: '3', version: '2.0.0',
     artifact_object_key: `aa/${'a'.repeat(62)}`, artifact_sha256: 'a'.repeat(64), status: 'installed', revision: '4',
+    active_version: '2.0.0',
     auto_update: false, update_channel: 'stable', installed_by_user_id: '1',
   } as const;
   const fetchImplementation: typeof fetch = async (input) => {
@@ -45,6 +46,51 @@ test('rejects an approved release that would downgrade an installed Plugin', asy
   });
   const service = new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never);
   await assert.rejects(service.install('1', 'sample', '2'), MarketplaceInstallationConflictError);
+});
+
+test('stages an upgrade as a separate release without overwriting the active release', async () => {
+  const content = Buffer.from('PK\u0003\u0004');
+  const checksum = createHash('sha256').update(content).digest('hex');
+  const current = {
+    id: '1', key: 'sample', marketplace_slug: 'sample', marketplace_release_id: '3', version: '1.0.0',
+    artifact_object_key: `aa/${'a'.repeat(62)}`, artifact_sha256: 'a'.repeat(64), status: 'installed', revision: '4',
+    active_version: '1.0.0', auto_update: false, update_channel: 'stable', installed_by_user_id: '1',
+  } as const;
+  const fetchImplementation: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/download')) return new Response(content, { status: 200, headers: { 'content-length': String(content.length) } });
+    return Response.json({
+      release_id: '4', plugin_id: '1', plugin_key: 'sample', version: '2.0.0', artifact_sha256: checksum,
+      manifest: { key: 'sample', name: 'Sample', summary: 'Sample Plugin', author: 'Publisher', version: '2.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [], serverEntry: 'server.mjs' },
+    });
+  };
+  const artifacts: PluginArtifactStore = {
+    async put() { return { object_key: `bb/${'b'.repeat(62)}`, sha256: checksum, size: content.length, created: true }; },
+    async read() { throw new Error('not used'); }, async remove() {},
+    async prepareInstallation() { return { release_path: 'releases/sample/2.0.0' }; },
+  };
+  const statements: string[] = [];
+  const runTransaction = async <T,>(_context: unknown, operation: (client: { query: (sql: string) => Promise<{ rows: unknown[]; rowCount: number }> }) => Promise<T>): Promise<T> => operation({
+    async query(sql) {
+      const normalized = sql.replace(/\s+/gu, ' ').trim();
+      statements.push(normalized);
+      if (normalized.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
+      if (normalized.includes('FROM plugin_installations')) return { rows: [current], rowCount: 1 };
+      if (normalized.startsWith('UPDATE plugin_installations SET marketplace_slug')) return { rows: [], rowCount: 1 };
+      if (normalized.startsWith("UPDATE plugin_installation_releases SET state = 'retired'")) return { rows: [], rowCount: 0 };
+      if (normalized.startsWith('INSERT INTO plugin_installation_releases')) return { rows: [], rowCount: 1 };
+      throw new Error(`Unexpected query: ${normalized}`);
+    },
+  });
+
+  const result = await new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never)
+    .install('1', 'sample', '4');
+
+  assert.deepEqual(result, { plugin_key: 'sample', version: '2.0.0', status: 'staged', restart_required: true });
+  assert.equal(statements.some((sql) => /UPDATE plugin_installations SET[^;]*marketplace_release_id/u.test(sql)), false);
+  assert.equal(statements.some((sql) => sql.startsWith('INSERT INTO plugin_installation_releases')), true);
+  assert.equal(statements.some((sql) => sql.includes("WHERE plugin_key = $1 AND state = 'staged'")), true);
+  assert.equal(statements.some((sql) => sql.includes("state = 'active'") && sql.startsWith('UPDATE plugin_installation_releases')), false);
 });
 
 function unusedArtifacts(): PluginArtifactStore {
