@@ -17,6 +17,10 @@ test('uses the permalink flow directly beneath the content title', async () => {
   assert.match(source, /className="h-7 min-w-48 flex-1/u);
   assert.match(source, /className="h-7 rounded-none px-2" onClick=\{onEdit\}/u);
   assert.match(source, /<RichContentEditor value=\{draft\.body_markdown\}/);
+  assert.match(source, /<BlockEditorPanel ref=\{blockEditorRef\}/);
+  assert.match(source, /resolvedContentType === 'page'/);
+  assert.match(source, /await blockEditorRef\.current\?\.save\(\)/);
+  assert.match(source, /dirty \|\| blockDirty/u);
   assert.match(source, /<PostCategoriesPanel locale=\{draft\.locale\} value=\{draft\.category_term_ids\}/);
   assert.match(source, /<PostTagsPanel locale=\{draft\.locale\} value=\{draft\.tag_term_ids\}/);
   assert.match(source, /expected_category_term_ids/);
@@ -29,7 +33,7 @@ test('uses the permalink flow directly beneath the content title', async () => {
 test('protects unsaved work and confirms only permanent content deletion', async () => {
   const source = await readFile(sourceURL, 'utf8');
 
-  assert.match(source, /useUnsavedChanges\(dirty && !pending/);
+  assert.match(source, /useUnsavedChanges\(\(dirty \|\| blockDirty\) && !pending/);
   assert.match(source, /__\('Delete permanently'\)/);
   assert.match(source, /__\('This removes the selected content and cannot be undone\.'\)/);
   assert.match(source, /onTrash=\{\(\) => save\('archived'\)\}/);

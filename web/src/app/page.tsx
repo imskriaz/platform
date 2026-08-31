@@ -5,6 +5,7 @@ import { ErrorState, RemoteDataContainer } from "@platform/ui";
 import { SitePageChrome, useSitePresentation } from "@/components/SiteChrome";
 import { SiteLink as Link } from "@/components/SitePathProvider";
 import { formatMediumDate } from "@/lib/dateFormat";
+import { PublicPostBlocks } from "@/components/public/PublicPostBlocks";
 
 export default function HomePage() {
   const { info, presentation, session, site, surface, navigation, theme, layoutAreas, locale, __ } =
@@ -49,7 +50,7 @@ export default function HomePage() {
     return (
       <SitePageChrome>
         <theme.Page title={presentation.data.homepage_post.title}>
-          <div className="whitespace-pre-wrap">{presentation.data.homepage_post.body_markdown}</div>
+          <PublicPostBlocks post={presentation.data.homepage_post} path="/" />
         </theme.Page>
       </SitePageChrome>
     );

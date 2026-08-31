@@ -39,3 +39,22 @@ test('applies a bounded command sequence and fails on unknown references', () =>
   assert.equal(result.blocks.find(({ client_id }) => client_id === 'one')?.content.text, 'Updated');
   assert.throws(() => applyBlockCommand(tree, { type: 'delete', client_id: 'missing' }), /does not exist/u);
 });
+
+test('duplicates a complete subtree and transforms only the selected block', () => {
+  const duplicated = applyBlockCommand(tree, {
+    type: 'duplicate', client_id: 'one', client_ids: { one: 'one-copy', nested: 'nested-copy' },
+  });
+  assert.deepEqual(blockChildren(duplicated, 'root').map(({ client_id }) => client_id), ['one', 'one-copy', 'two']);
+  assert.equal(duplicated.blocks.find(({ client_id }) => client_id === 'nested-copy')?.parent_client_id, 'one-copy');
+  const transformed = applyBlockCommand(duplicated, {
+    type: 'transform', client_id: 'one-copy', block_type: 'core.text', content: { text: 'Transformed' },
+  });
+  assert.deepEqual(
+    transformed.blocks.find(({ client_id }) => client_id === 'one-copy'),
+    { client_id: 'one-copy', block_type: 'core.text', parent_client_id: 'root', sort_order: 1, content: { text: 'Transformed' } },
+  );
+  assert.throws(
+    () => applyBlockCommand(tree, { type: 'duplicate', client_id: 'one', client_ids: { one: 'two', nested: 'nested-copy' } }),
+    /not unique/u,
+  );
+});

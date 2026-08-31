@@ -33,7 +33,7 @@ import {
   Input,
 } from '@platform/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Languages } from 'lucide-react';
 import { SiteLink as Link, useSiteHref } from '@/components/SitePathProvider';
 import { formatMediumDateTime } from '@/lib/dateFormat';
@@ -54,6 +54,7 @@ import { AdminPageHeader } from './AdminPageHeader';
 import { AdminScreenMeta } from './AdminScreenMeta';
 import { AdminWorkspace } from './AdminWorkspace';
 import { RichContentEditor } from './RichContentEditor';
+import { BlockEditorPanel, type BlockEditorHandle } from './BlockEditorPanel';
 import { PostCategoriesPanel, PostTagsPanel } from './PostTaxonomyPanels';
 import { ContentPublishPanel } from './ContentPublishPanel';
 import { FeaturedMediaPanel } from './FeaturedMediaPanel';
@@ -414,6 +415,9 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const [editingSlug, setEditingSlug] = useState(false);
   const [slugInput, setSlugInput] = useState('');
   const [provisionalItem, setProvisionalItem] = useState<Post>();
+  const [blockDirty, setBlockDirty] = useState(false);
+  const [savingBlocks, setSavingBlocks] = useState(false);
+  const blockEditorRef = useRef<BlockEditorHandle>(null);
   const item = detail.data ?? provisionalItem;
   const requestedLocale = searchParameters.get('locale') ?? '';
   const existingTranslation = item?.translations.find((translation) => translation.locale === requestedLocale);
@@ -431,14 +435,14 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
     exclude_post_id: postId,
     limit: 50,
   });
-  const pending = create.isPending || update.isPending || remove.isPending;
+  const pending = create.isPending || update.isPending || remove.isPending || savingBlocks;
   const { language: selectedLanguage } = useAdminLanguageSelection({
     languages: editorOptions.data?.languages ?? [],
     primaryLocale: editorOptions.data?.primary_locale ?? null,
     siteID: environment.data?.site_id ?? null,
   });
 
-  useUnsavedChanges(dirty && !pending, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
+  useUnsavedChanges((dirty || blockDirty) && !pending, __(`Discard your unsaved ${label.toLowerCase()} changes?`));
 
   useEffect(() => {
     if (!item || !dirty || pending || creatingTranslation) return;
@@ -510,6 +514,12 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
 
   async function save(status: ContentStatus) {
     try {
+      if (resolvedContentType === 'page' && item && !creatingTranslation && blockDirty) {
+        setSavingBlocks(true);
+        const blocksSaved = await blockEditorRef.current?.save();
+        setSavingBlocks(false);
+        if (blocksSaved === false) return;
+      }
       const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
       const normalizedDraft = { ...draft, slug };
       if (!item || creatingTranslation) {
@@ -528,21 +538,29 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
       setNotice(`${label} updated.`);
     } catch {
       // The mutation error below carries a safe, actionable message.
+    } finally {
+      setSavingBlocks(false);
     }
   }
 
-  async function createDraftForFeaturedMedia() {
-    if (item) return item.id;
+  async function createEditorDraft(openFeaturedMedia: boolean) {
+    if (item && !creatingTranslation) return item.id;
     const slug = contentSlug(draft.slug || draft.title) || `draft-${Date.now().toString(36)}`;
     const created = await create.mutateAsync({ post_type: resolvedContentType, parent_post_id: draft.parent_post_id, menu_order: draft.menu_order, template_key: draft.template_key, post_format: draft.post_format, locale: draft.locale, translation_post_id: draft.translation_post_id, visibility: draft.visibility, distribution_site_ids: draft.distribution_site_ids, title: draft.title, slug, excerpt: draft.excerpt || undefined, body_markdown: draft.body_markdown, category_term_ids: editorFeatures.categories ? draft.category_term_ids : [], tag_term_ids: editorFeatures.tags ? draft.tag_term_ids : [] });
     setProvisionalItem(created);
     setDraft((current) => ({ ...current, slug: created.slug }));
     setDirty(false);
     setNotice(`${label} draft saved.`);
-    try { window.sessionStorage.setItem(`platform.openFeaturedMedia.${created.id}`, '1'); } catch { /* The editor still navigates to the saved draft. */ }
+    if (openFeaturedMedia) {
+      try { window.sessionStorage.setItem(`platform.openFeaturedMedia.${created.id}`, '1'); } catch { /* The editor still navigates to the saved draft. */ }
+    }
     const typeQuery = resolvedContentType === 'post' ? '' : `?post_type=${encodeURIComponent(resolvedContentType)}`;
     router.replace(siteHref(`/admin/${resolvedContentType === 'page' ? 'pages' : 'posts'}/${created.id}${typeQuery}`));
     return created.id;
+  }
+
+  function createDraftForFeaturedMedia() {
+    return createEditorDraft(true);
   }
 
   function loadSnapshot(snapshot: UpdatePostInput, message: string) {
@@ -586,7 +604,7 @@ export function ContentEditorWorkspace({ contentType, postId }: { contentType: C
   const panels = [
     ...(editorFeatures.editor ? [{
       id: 'content', title: `${__(label)} ${__('content')}`, immovable: true,
-      content: <div className="p-3"><RichContentEditor value={draft.body_markdown} onChange={(value) => change('body_markdown', value)} /></div>,
+      content: <div className="p-3">{resolvedContentType === 'page' ? <BlockEditorPanel ref={blockEditorRef} postId={item && !creatingTranslation ? item.id : undefined} markdown={draft.body_markdown} disabled={pending} onCreateDraft={() => createEditorDraft(false)} onDirtyChange={setBlockDirty} /> : <RichContentEditor value={draft.body_markdown} onChange={(value) => change('body_markdown', value)} />}</div>,
     }] : []),
     ...(editorFeatures.excerpt ? [{
       id: 'excerpt', title: __('Excerpt'), description: __('A short summary used in lists and search results.'),

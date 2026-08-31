@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
 import { parseThemeManifest } from '@platform/extensions';
 import { createTemplateRegistry, publicFormAdapter } from '@platform/ui';
-import { createBlockTheme, type BlockRendererProps } from '@platform/ui/block-theme';
+import { createBlockTheme, type Block, type BlockRendererProps } from '@platform/ui/block-theme';
+import { isSafeThemeUrl } from '@platform/ui/theme-url';
 import type {
   RegisteredSiteTheme,
   SiteThemeDefinition,
@@ -14,12 +15,77 @@ import type {
 import manifestJSON from '../manifest.json' with { type: 'json' };
 
 const manifest = parseThemeManifest(manifestJSON);
-const Passthrough = ({ children }: BlockRendererProps) => <>{children}</>;
 const blockTheme = createBlockTheme(manifest.key, (registrar) => {
-  for (const type of ['container', 'section', 'columns', 'heading', 'text', 'rich-text', 'image', 'button', 'query', 'post-card', 'form', 'input']) {
-    registrar.register_block_renderer(`core.${type}`, Passthrough);
-  }
+  registrar.register_block_renderer('core.container', BlockContainer);
+  registrar.register_block_renderer('core.section', BlockSection);
+  registrar.register_block_renderer('core.columns', BlockColumns);
+  registrar.register_block_renderer('core.heading', BlockHeading);
+  registrar.register_block_renderer('core.text', BlockText);
+  registrar.register_block_renderer('core.rich-text', BlockRichText);
+  registrar.register_block_renderer('core.image', BlockImage);
+  registrar.register_block_renderer('core.button', BlockButton);
+  for (const type of ['query', 'post-card', 'form', 'input']) registrar.register_block_renderer(`core.${type}`, BlockPassthrough);
 });
+
+function BlockContainer({ children }: BlockRendererProps) {
+  return <div className="mx-auto w-full max-w-[var(--site-wide-width)]">{children}</div>;
+}
+
+function BlockSection({ children }: BlockRendererProps) {
+  return <section className="py-[var(--site-section-gap)]">{children}</section>;
+}
+
+function BlockColumns({ children }: BlockRendererProps) {
+  return <div className="grid gap-[var(--site-component-gap)] md:grid-cols-2">{children}</div>;
+}
+
+function BlockHeading({ block, children }: BlockRendererProps) {
+  const level = blockHeadingLevel(block);
+  const value = blockText(block, 'text') || 'Heading';
+  const props = { className: 'text-2xl font-semibold tracking-tight text-[var(--site-text)] sm:text-3xl' };
+  if (level === 1) return <h1 {...props}>{value}{children}</h1>;
+  if (level === 3) return <h3 {...props}>{value}{children}</h3>;
+  if (level === 4) return <h4 {...props}>{value}{children}</h4>;
+  if (level === 5) return <h5 {...props}>{value}{children}</h5>;
+  if (level === 6) return <h6 {...props}>{value}{children}</h6>;
+  return <h2 {...props}>{value}{children}</h2>;
+}
+
+function BlockText({ block, children }: BlockRendererProps) {
+  return <p className="whitespace-pre-wrap text-base leading-7 text-[var(--site-muted-text)]">{blockText(block, 'text')}{children}</p>;
+}
+
+function BlockRichText({ block, children }: BlockRendererProps) {
+  return <div className="whitespace-pre-wrap text-base leading-7 text-[var(--site-muted-text)]">{blockText(block, 'markdown') || blockText(block, 'text')}{children}</div>;
+}
+
+function BlockImage({ block }: BlockRendererProps) {
+  const source = blockText(block, 'src') || blockText(block, 'url');
+  const decorative = block.content.decorative === true;
+  const alternative = blockText(block, 'alt').trim();
+  if (!isSafeThemeUrl(source) || (!decorative && !alternative)) return null;
+  return <img className="h-auto w-full rounded-[var(--site-card-radius)]" src={source} alt={decorative ? '' : alternative} loading="lazy" />;
+}
+
+function BlockButton({ block, children }: BlockRendererProps) {
+  const href = blockText(block, 'href');
+  if (!isSafeThemeUrl(href)) return null;
+  return <a className="inline-flex min-h-[var(--site-control-height)] items-center rounded-[var(--site-control-radius)] bg-[var(--site-primary)] px-[var(--site-button-padding)] py-2 text-sm font-semibold text-[var(--site-on-primary)] hover:bg-[var(--site-link)]" href={href}>{blockText(block, 'text') || 'Learn more'}{children}</a>;
+}
+
+function BlockPassthrough({ children }: BlockRendererProps) {
+  return <>{children}</>;
+}
+
+function blockText(block: Block, key: string): string {
+  const value = block.content[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function blockHeadingLevel(block: Block): 1 | 2 | 3 | 4 | 5 | 6 {
+  const value = block.content.level;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6 ? value as 1 | 2 | 3 | 4 | 5 | 6 : 2;
+}
 
 const frame = 'mx-auto w-full max-w-[var(--site-wide-width)] px-[var(--site-page-gutter)]';
 const card = 'border border-[var(--site-border)] bg-[var(--site-surface)] shadow-[var(--site-card-shadow)]';

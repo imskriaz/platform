@@ -6,6 +6,7 @@ import { notFound, useParams } from 'next/navigation';
 import { SitePageChrome, useSitePresentation } from '@/components/SiteChrome';
 import { formatMediumDate } from '@/lib/dateFormat';
 import { PublicPostDiscussion } from '@/components/public/PublicPostDiscussion';
+import { PublicPostBlocks } from '@/components/public/PublicPostBlocks';
 
 export default function SelectedSitePage() {
   const parameters = useParams<{ sitePath?: string[] }>();
@@ -23,7 +24,7 @@ export default function SelectedSitePage() {
   if (info.error || presentation.error) return <SitePageChrome><ErrorState title={__('Page unavailable')} onRetry={() => Promise.all([info.refetch(), presentation.refetch()])} /></SitePageChrome>;
 
   if (privacyPage && path === privacyPage.slug) {
-    return <SitePageChrome><theme.Page title={privacyPage.title}><div className="whitespace-pre-wrap">{privacyPage.body_markdown}</div></theme.Page></SitePageChrome>;
+    return <SitePageChrome><theme.Page title={privacyPage.title}><PublicPostBlocks post={privacyPage} path={`/${path}`} /></theme.Page></SitePageChrome>;
   }
   const post = posts.data?.items.find((candidate) => {
     const permalink = candidate.permalink_path.replace(/^\/+|\/+$/gu, '');
@@ -38,7 +39,7 @@ export default function SelectedSitePage() {
             <p className="text-sm text-[var(--text-secondary,#646970)]">
               {post.published_at ? formatMediumDate(post.published_at, '') : post.status}
             </p>
-            <div className="whitespace-pre-wrap leading-7">{post.body_markdown}</div>
+            <PublicPostBlocks post={post} path={`/${path}`} />
           </article>
           <PublicPostDiscussion post={post} postsPath={postsPage?.slug ? `/${postsPage.slug}` : '/'} />
         </theme.Page>
