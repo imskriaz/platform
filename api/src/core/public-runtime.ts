@@ -1,7 +1,7 @@
 import { FieldGroupsService, FieldRuntime } from './field/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AdminLanguageService } from './languages/admin-service.ts';
-import { compiledLanguageRegistry } from './languages/registry.ts';
+import { reconciledLanguageRegistry } from './languages/registry.ts';
 import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
 import { compiledPluginRegistry } from './plugins/registry.ts';
@@ -60,7 +60,7 @@ export function publicRuntime(): Promise<PublicRuntime> {
 async function createPublicRuntime() {
   const plugins = compiledPluginRegistry();
   const themes = compiledThemeRegistry();
-  const languageRegistry = compiledLanguageRegistry();
+  const languageRegistry = await reconciledLanguageRegistry();
   const hooks = createCoreHooks(plugins.coreHookRegistrations());
   const field = new FieldRuntime(hooks);
   const languages = new ActiveLanguagesService(languageRegistry.manifests(), undefined, undefined, hooks);

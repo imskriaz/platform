@@ -9,4 +9,4 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 
 | Session | Ownership / status |
 |---|---|
-| root-extension-hardening | Active goal. Manifest/dependency/hook hardening is pushed at `97a37a8`; the clean release-authority cutover is complete and verified. Next owns `PROJECT_LOG.md`, extension reconciliation/registry files claimed before editing, `docs/16-EXTENSION_FRAMEWORK.md`, `docs/22-EXTENSION_COMPLIANCE_AUDIT.md`, final reconciliation, and complete verification. |
+| root-extension-hardening | Active goal. Manifest/dependency/hook hardening is pushed at `97a37a8`; release history is pushed at `a0cea37`. Owns `PROJECT_LOG.md`, `api/src/core/extension-installation/reconciler.ts`, `api/src/core/extension-installation/reconciler.test.mts`, `api/src/core/extension-installation/reconciler-postgresql.test.mts`, `api/src/core/languages/registry.ts`, `api/src/core/languages/registry.test.mts`, `api/src/core/languages/catalog-service.ts`, `api/src/core/public-runtime.ts`, `docs/16-EXTENSION_FRAMEWORK.md`, `docs/22-EXTENSION_COMPLIANCE_AUDIT.md`, final reconciliation, and complete verification. |

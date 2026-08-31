@@ -8,6 +8,8 @@ test('operator shutdown drains the current bounded batch without aborting its ha
   assert.match(source, /drainRequested = true;\s*drainController\.abort\(\)/u);
   assert.match(source, /while \(!controller\.signal\.aborted && !drainRequested\)/u);
   assert.match(source, /taskWorker\.runBatch\(controller\.signal\)/u);
+  assert.match(source, /extensions\.reconcile_languages/u);
+  assert.match(source, /EXTENSION_RECONCILIATION_INTERVAL_MS = 60_000/u);
   assert.match(source, /AbortSignal\.any\(\[controller\.signal, drainController\.signal\]\)/u);
   assert.doesNotMatch(source, /if \(shutdownRequested\(environment\)\) stop\(\)/u);
 });

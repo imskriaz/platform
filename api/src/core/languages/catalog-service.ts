@@ -1,16 +1,16 @@
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { ActiveLanguagesService } from './service.ts';
-import type { CompiledLanguageRegistry, LanguageMessageCatalog } from './registry.ts';
+import type { LanguageMessageCatalog, LanguageRegistry } from './registry.ts';
 
 export class LanguageCatalogNotFoundError extends Error {}
 
 export class LanguageCatalogService {
   private readonly languages: Pick<ActiveLanguagesService, 'list'>;
-  private readonly registry: Pick<CompiledLanguageRegistry, 'catalog'>;
+  private readonly registry: Pick<LanguageRegistry, 'catalog'>;
 
   constructor(
     languages: Pick<ActiveLanguagesService, 'list'>,
-    registry: Pick<CompiledLanguageRegistry, 'catalog'>,
+    registry: Pick<LanguageRegistry, 'catalog'>,
   ) {
     this.languages = languages;
     this.registry = registry;
