@@ -4,13 +4,21 @@ import { Hooks } from './hooks.ts';
 
 type TestActions = {
   saved: [identifier: string, revision: number];
+  published: [identifier: string];
   'forms.saved': readonly [];
 };
 
 type TestFilters = {
   label: { value: string; args: [suffix: string] };
+  title: { value: string; args: readonly [] };
   'forms.label': { value: string; args: readonly [] };
 };
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 test('runs actions by priority and then registration order with their arguments', async () => {
   const hooks = new Hooks<TestActions, TestFilters>();
@@ -108,15 +116,97 @@ test('validates registry limits, hook names, and priorities', () => {
 });
 
 test('bounds asynchronous callback execution', async () => {
-  const hooks = new Hooks<TestActions, TestFilters>({ callbackTimeoutMs: 5 });
+  const hooks = new Hooks<TestActions, TestFilters>({ callbackTimeoutMs: 10 });
+  const release = deferred();
+  const completed = deferred();
+  const observations: string[] = [];
   hooks.addAction('saved', async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    observations.push(`started:${hooks.current_action() ?? 'none'}`);
+    await release.promise;
+    observations.push(`completed:${hooks.current_action() ?? 'none'}`);
+    completed.resolve();
   });
   hooks.freeze();
   await assert.rejects(
     hooks.doAction('saved', 'post-1', 1),
     /exceeded its execution time limit/u,
   );
+  assert.equal(hooks.current_action(), undefined);
+  release.resolve();
+  await completed.promise;
+  assert.deepEqual(observations, ['started:saved', 'completed:saved']);
+  assert.equal(hooks.current_action(), undefined);
+});
+
+test('isolates current action across concurrent invocations', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>();
+  const savedEntered = deferred();
+  const publishedEntered = deferred();
+  const release = deferred();
+  const observations: string[] = [];
+  hooks.addAction('saved', async () => {
+    observations.push(`saved:before:${hooks.current_action() ?? 'none'}`);
+    savedEntered.resolve();
+    await release.promise;
+    observations.push(`saved:after:${hooks.current_action() ?? 'none'}`);
+  });
+  hooks.addAction('published', async () => {
+    observations.push(`published:before:${hooks.current_action() ?? 'none'}`);
+    publishedEntered.resolve();
+    await release.promise;
+    observations.push(`published:after:${hooks.current_action() ?? 'none'}`);
+  });
+  hooks.freeze();
+
+  const saved = hooks.doAction('saved', 'post-1', 1);
+  const published = hooks.doAction('published', 'post-2');
+  await Promise.all([savedEntered.promise, publishedEntered.promise]);
+  assert.equal(hooks.current_action(), undefined);
+  release.resolve();
+  await Promise.all([saved, published]);
+
+  assert.deepEqual(observations, [
+    'saved:before:saved',
+    'published:before:published',
+    'saved:after:saved',
+    'published:after:published',
+  ]);
+});
+
+test('isolates current filter across concurrent invocations', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>();
+  const labelEntered = deferred();
+  const titleEntered = deferred();
+  const release = deferred();
+  const observations: string[] = [];
+  hooks.addFilter('label', async (value) => {
+    observations.push(`label:before:${hooks.current_filter() ?? 'none'}`);
+    labelEntered.resolve();
+    await release.promise;
+    observations.push(`label:after:${hooks.current_filter() ?? 'none'}`);
+    return value;
+  });
+  hooks.addFilter('title', async (value) => {
+    observations.push(`title:before:${hooks.current_filter() ?? 'none'}`);
+    titleEntered.resolve();
+    await release.promise;
+    observations.push(`title:after:${hooks.current_filter() ?? 'none'}`);
+    return value;
+  });
+  hooks.freeze();
+
+  const label = hooks.applyFilters('label', 'label', '!');
+  const title = hooks.applyFilters('title', 'title');
+  await Promise.all([labelEntered.promise, titleEntered.promise]);
+  assert.equal(hooks.current_filter(), undefined);
+  release.resolve();
+  assert.deepEqual(await Promise.all([label, title]), ['label', 'title']);
+  assert.deepEqual(observations, [
+    'label:before:label',
+    'title:before:title',
+    'label:after:label',
+    'title:after:title',
+  ]);
 });
 
 test('supports familiar hook names and accepted argument limits', async () => {

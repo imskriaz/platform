@@ -62,6 +62,53 @@ test('Theme and Language releases with the same key install into separate physic
   }
 });
 
+test('installation accepts a structurally equal manifest with different object key order', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
+  try {
+    const archiveManifest = themeManifest();
+    const content = zip([
+      ['sample/manifest.json', JSON.stringify(archiveManifest)],
+      ['sample/style.css', ':root {}'],
+      ['sample/theme.json', '{}'],
+      ['sample/templates/index.html', '<!-- platform:paragraph -->'],
+    ]);
+    const store = new FileThemeArtifactStore(root);
+    const artifact = await store.put(content);
+    const reorderedManifest: ThemeManifest = {
+      translation: {
+        sourceRoots: [...archiveManifest.translation!.sourceRoots],
+        textDomain: archiveManifest.translation!.textDomain,
+      },
+      templatesDirectory: archiveManifest.templatesDirectory,
+      themeConfigEntry: archiveManifest.themeConfigEntry,
+      styleEntry: archiveManifest.styleEntry,
+      slotApiVersion: archiveManifest.slotApiVersion,
+      dependencies: [...archiveManifest.dependencies],
+      allowedScopes: [...archiveManifest.allowedScopes],
+      hostApi: archiveManifest.hostApi,
+      version: archiveManifest.version,
+      author: archiveManifest.author,
+      summary: archiveManifest.summary,
+      name: archiveManifest.name,
+      key: archiveManifest.key,
+    };
+
+    const release = await store.prepareInstallation({
+      release_id: '1',
+      theme_id: '1',
+      theme_key: 'sample',
+      version: '1.0.0',
+      artifact_object_key: artifact.object_key,
+      artifact_sha256: artifact.sha256,
+      manifest: reorderedManifest,
+    });
+
+    assert.match(release.release_path, /installed[\\/]themes[\\/]sample/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('missing stored artifacts fail with the typed Marketplace error', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
@@ -96,6 +143,7 @@ function themeManifest(): ThemeManifest {
     themeConfigEntry: 'theme.json',
     templatesDirectory: 'templates',
     slotApiVersion: 1,
+    translation: { textDomain: 'sample', sourceRoots: ['src', 'templates'] },
   };
 }
 

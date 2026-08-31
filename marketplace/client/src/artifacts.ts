@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import yauzl from 'yauzl';
 import { parseLanguageManifest as parseCoreLanguageManifest, parsePluginManifest as parseCorePluginManifest, parseThemeManifest as parseCoreThemeManifest } from '@platform/extensions';
 import { InvalidMarketplaceInputError, MarketplaceArtifactError } from './errors.ts';
@@ -51,7 +52,7 @@ class FileArtifactStore {
     }
     if (createHash('sha256').update(content).digest('hex') !== candidate.artifact_sha256) throw new MarketplaceArtifactError('Marketplace artifact checksum validation failed.');
     const manifest = keyName === 'plugin_key' ? await inspectPluginArchive(content) : keyName === 'theme_key' ? await inspectThemeArchive(content) : await inspectLanguageArchive(content);
-    if (JSON.stringify(manifest) !== JSON.stringify(candidate.manifest)) throw new MarketplaceArtifactError('Marketplace artifact manifest validation failed.');
+    if (!isDeepStrictEqual(manifest, candidate.manifest)) throw new MarketplaceArtifactError('Marketplace artifact manifest validation failed.');
     const releaseKey = 'plugin_key' in candidate
       ? candidate.plugin_key
       : 'theme_key' in candidate

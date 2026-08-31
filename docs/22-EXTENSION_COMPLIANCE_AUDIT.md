@@ -1,6 +1,6 @@
 # Extension compliance audit
 
-Audit date: 2026-08-28. Scope: Core extension contracts, compiled Plugins, Themes, Languages, frontend contribution APIs, HTTP/OpenAPI surfaces, release tooling, and repository rules. Evidence was taken from the files named below; an item is marked open when the repository does not currently enforce it.
+Audit date: 2026-08-31. Scope: Core extension contracts, compiled Plugins, Themes, Languages, frontend contribution APIs, HTTP/OpenAPI surfaces, release tooling, and repository rules. Evidence was taken from the files named below; an item is marked open when the repository does not currently enforce it.
 
 ## Inventory
 
@@ -21,7 +21,7 @@ Core exposes typed filters and actions through `api/src/core/extensions/core-hoo
 | Forms | `forms.submission.beforeValidate` | `forms.submission.created` |
 | Profile | `profile.fields.platform.get`, `profile.fields.network.get` | `profile.fields.platform.updated`, `profile.fields.network.updated` |
 
-Core action/filter callbacks are priority ordered, duplicate checked, owner scoped, bounded by a timeout, and limited by callback count. Public aliases (`add_action`, `do_action`, `add_filter`, `apply_filters`, `accepted_args`, `*_ref_array`, `has_*`, `did_action`, `doing_*`, `current_*`, and remove-all methods) are covered by tests. There is no server-side shortcode hook; shortcodes are a frontend contribution.
+Core action/filter callbacks are priority ordered, duplicate checked, owner scoped, limited by callback count, and isolated per asynchronous invocation. The current timeout bounds caller waiting but cannot cancel callback side effects because the stable callback signature has no cancellation channel. Public aliases (`add_action`, `do_action`, `add_filter`, `apply_filters`, `accepted_args`, `*_ref_array`, `has_*`, `did_action`, `doing_*`, `current_*`, and remove-all methods) are covered by tests. There is no server-side shortcode hook; shortcodes are a frontend contribution.
 
 ## Frontend contribution inventory
 
@@ -59,12 +59,20 @@ Use the committed Playwright CLI for affected UI routes and the migration/readin
 1. **Manifest asset confinement (high).** `core/extensions/scripts/check-manifest.mjs` previously used `stat` plus a lexical prefix check. A symlink could point a required asset outside the extension root. The checker now resolves the real root and target, rejects outside paths and symlinks, and reports a safe validation error.
 2. **Self-closing shortcode parity (medium).** `has_shortcode` did not recognize `[owner.tag/]`, and `strip_shortcodes` only removed paired forms. Both now handle self-closing tags while retaining unknown or unpaired content.
 3. **Plugin source check was impossible (medium).** The Plugin manifest checker required generated `server.mjs` in the source package, but the deterministic builder emits that file directly into the release ZIP. Source validation now parses the manifest; the artifact builder remains the authority that proves and packages `server.mjs`, the manifest, license, and third-party notices.
+4. **Manifest integrity depended on JSON object order (high).** Installation compared serialized manifests even though Marketplace persistence uses PostgreSQL `JSONB`, which does not preserve object-key order. Installation now compares parsed manifest structures and has reordered nested-object regression coverage.
+5. **Hook invocation context was process-global (high).** Awaited concurrent action and filter callbacks shared mutable stacks. Hook context now uses asynchronous invocation-local storage, including nested and late-completing callbacks, with deterministic concurrency tests.
+6. **Release approval accepted unresolved dependency graphs (high).** Approval now resolves the complete same-family exact-version dependency graph and rejects unavailable releases, cycles, incompatible exact versions, more than 64 levels, more than 512 extension keys, or more than 4,096 edges before mutation.
 
 ### Open compliance gaps
 
-The previously identified implementation gaps are closed: catalog coverage is now an executable gate, Theme/Language archives have deterministic packagers, and hook execution exposes bounded per-owner metrics without arguments or secrets.
+Catalog coverage is an executable gate, Theme/Language archives have deterministic packagers, and hook execution exposes bounded per-owner metrics without arguments or secrets. The following runtime gaps remain open:
 
-1. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts are staged for an isolated boundary and are not dynamically evaluated by the API. A feature requiring in-process dynamic loading needs an explicit security and operations decision, not an ad-hoc import.
+1. **Marketplace installations stop at staged (critical).** Downloaded Plugin, Theme, and Language artifacts are verified and extracted, but no startup/deployment reconciler promotes them to `installed`, supplies them to runtime registries, quarantines a failed load, or retains a last-known-good release for rollback.
+2. **External Plugin loading remains intentionally constrained (design boundary).** Compiled Core registrations are trusted code; downloaded artifacts must cross a separately designed isolated worker/deployment boundary and must never be dynamically evaluated inside the API process.
+3. **Hook timeout is not cancellation (high).** A timed-out callback continues executing. A future versioned callback contract must provide cooperative cancellation for trusted callbacks, while isolated extension workers require enforced process termination, restart bounds, and quarantine.
+4. **Declared Theme assets are not yet the rendering authority (high).** Marketplace archives declare `style.css`, `theme.json`, and templates, while browser rendering still selects compiled React Theme definitions. Runtime-loadable declarative Themes need one validated asset snapshot shared by API, editor, preview, and public rendering.
+5. **HTTP Language catalogs flatten Gettext semantics (medium).** The MO parser understands context and plural forms, but the current HTTP catalog projection exposes only singular, context-free messages.
+6. **Frontend shortcodes are not connected to public content lifecycle (medium).** The shortcode registry exists, but public post rendering does not invoke it and does not filter static registrations by effective Plugin activation.
 
 ### Follow-up hardening completed
 

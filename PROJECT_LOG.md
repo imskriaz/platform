@@ -9,3 +9,4 @@ Preserve these claims and unrelated worktree edits. Root owns final reconciliati
 
 | Session | Ownership / status |
 |---|---|
+| root-extension-hardening | Active goal. Manifest integrity, bounded Marketplace dependency approval, and hook-context isolation are complete and verified. Next owns `PROJECT_LOG.md`, `api/src/core/extension-installation/runtime.ts`, `api/src/core/extension-installation/runtime.test.mts`, installation migrations added for this goal, `docs/16-EXTENSION_FRAMEWORK.md`, `docs/22-EXTENSION_COMPLIANCE_AUDIT.md`, final reconciliation, and complete verification. |

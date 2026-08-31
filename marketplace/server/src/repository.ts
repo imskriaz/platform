@@ -4,6 +4,19 @@ import type { LanguageInstallCandidate, LanguageManifest, PluginInstallCandidate
 import type { LanguageMarketplaceEntry, LanguageMarketplacePage, LanguageMarketplaceQuery, LanguageMarketplaceRelease, LanguageMarketplaceRepository, MarketplaceActor, MarketplaceDatabaseClient, MarketplaceStatus, MarketplaceTransactionContext, MarketplaceTransactionRunner, PluginMarketplaceEntry, PluginMarketplacePage, PluginMarketplaceQuery, PluginMarketplaceRelease, PluginMarketplaceRepository, ThemeMarketplaceEntry, ThemeMarketplacePage, ThemeMarketplaceQuery, ThemeMarketplaceRelease, ThemeMarketplaceRepository } from './types.ts';
 
 type Kind = 'plugin' | 'theme' | 'language';
+type DependencyGraphRow = {
+  extension_key: string;
+  version: string;
+  dependency_key: string;
+  version_requirement: string;
+  dependency_release_id: string | null;
+  depth: number;
+  cycle: boolean;
+  continues: boolean;
+};
+const MAX_DEPENDENCY_GRAPH_DEPTH = 64;
+const MAX_DEPENDENCY_GRAPH_NODES = 512;
+const MAX_DEPENDENCY_GRAPH_EDGES = 4_096;
 const entryTable = (kind: Kind) => `${kind}_marketplace_entries`;
 const keyColumn = (kind: Kind) => `${kind}_key`;
 const releaseTable = (kind: Kind) => `${kind}_marketplace_releases`;
@@ -56,6 +69,122 @@ async function getEntry<T>(client: MarketplaceDatabaseClient, kind: Kind, slug: 
 async function getRelease<T>(client: MarketplaceDatabaseClient, kind: Kind, slug: string, releaseId?: string): Promise<T | undefined> { const result = await client.query<T>(`SELECT release.id::TEXT AS release_id, release.${entryIdColumn(kind)}::TEXT AS ${kind}_id, entry.${keyColumn(kind)}, release.version, release.artifact_object_key, release.artifact_sha256, release.manifest FROM ${entryTable(kind)} entry JOIN LATERAL (SELECT candidate.* FROM ${releaseTable(kind)} candidate WHERE candidate.${entryIdColumn(kind)} = entry.id AND candidate.status = 'approved' AND ($2::BIGINT IS NULL OR candidate.id = $2::BIGINT) ORDER BY candidate.reviewed_at DESC, candidate.id DESC LIMIT 1) release ON TRUE WHERE entry.slug = $1 AND entry.status = 'published'`, [slug, releaseId ?? null]); return result.rows[0]; }
 async function createEntry<T>(client: MarketplaceDatabaseClient, kind: Kind, actor: MarketplaceActor, input: Record<string, string>): Promise<T> { const languageColumns = kind === 'language' ? ', locale, flag_emoji' : ''; const languageValues = kind === 'language' ? ', $7, $8' : ''; const languageSelect = kind === 'language' ? ', locale, flag_emoji' : ''; const values = kind === 'language' ? [input[keyColumn(kind)], input.slug, actor.user_id, input.name, input.summary, input.description, input.locale, input.flag_emoji] : [input[keyColumn(kind)], input.slug, actor.user_id, input.name, input.summary, input.description]; const result = await client.query<T>(`INSERT INTO ${entryTable(kind)} (${keyColumn(kind)}, slug, owner_user_id, name, summary, description${languageColumns}) VALUES ($1, $2, $3::BIGINT, $4, $5, $6${languageValues}) RETURNING id::TEXT, ${keyColumn(kind)}, slug, owner_user_id::TEXT, (SELECT display_name FROM users WHERE id = owner_user_id) AS owner_name, name, summary, description${languageSelect}, status, updated_at::TEXT`, values); if (!result.rows[0]) throw new Error('Marketplace entry creation returned no row.'); return result.rows[0]; }
 async function createRelease<T>(client: MarketplaceDatabaseClient, kind: Kind, actor: MarketplaceActor, slug: string, manifest: PluginManifest | ThemeManifest | LanguageManifest, artifact: StoredMarketplaceArtifact): Promise<T> { const entry = await client.query<{ id: string; key: string; owner_user_id: string }>(`SELECT id::TEXT, ${keyColumn(kind)} AS key, owner_user_id::TEXT FROM ${entryTable(kind)} WHERE slug = $1 FOR UPDATE`, [slug]); const item = entry.rows[0]; if (!item || item.owner_user_id !== actor.user_id) throw new MarketplaceNotFoundError(); if (item.key !== manifest.key) throw new MarketplaceConflictError('The release manifest does not match this Marketplace entry.'); const result = await client.query<T & { id: string }>(`INSERT INTO ${releaseTable(kind)} (${entryIdColumn(kind)}, version, source_provider, artifact_object_key, artifact_sha256, artifact_size, manifest, host_api, submitted_by_user_id) VALUES ($1::BIGINT, $2, 'upload', $3, $4, $5, $6::JSONB, $7, $8::BIGINT) RETURNING id::TEXT, ${entryIdColumn(kind)}::TEXT AS ${kind}_id, version, source_provider, artifact_sha256, artifact_size, manifest, status, review_note, submitted_at::TEXT, reviewed_at::TEXT`, [item.id, manifest.version, artifact.object_key, artifact.sha256, artifact.size, JSON.stringify(manifest), manifest.hostApi, actor.user_id]); const release = result.rows[0]; if (!release) throw new Error('Marketplace release creation returned no row.'); for (const dependency of manifest.dependencies) { await client.query(`INSERT INTO ${releaseDependencyTable(kind)} (${kind}_marketplace_release_id, dependency_${kind}_key, version_requirement) VALUES ($1::BIGINT, $2, $3)`, [release.id, dependency.key, dependency.version]); } await client.query(`UPDATE ${entryTable(kind)} SET status = CASE WHEN status = 'published' THEN status ELSE 'pending_review' END WHERE id = $1::BIGINT`, [item.id]); return release; }
-async function reviewRelease<T>(client: MarketplaceDatabaseClient, kind: Kind, actor: MarketplaceActor, releaseId: string, decision: 'approved' | 'rejected', note: string): Promise<T> { const candidate = await client.query<{ entry_id: string; version: string }>(`SELECT ${entryIdColumn(kind)}::TEXT AS entry_id, version FROM ${releaseTable(kind)} WHERE id = $1::BIGINT AND status = 'submitted' FOR UPDATE`, [releaseId]); const pending = candidate.rows[0]; if (!pending) throw new MarketplaceConflictError('The release is no longer awaiting review.'); if (decision === 'approved') { const approved = await client.query<{ version: string }>(`SELECT version FROM ${releaseTable(kind)} WHERE ${entryIdColumn(kind)} = $1::BIGINT AND status = 'approved'`, [pending.entry_id]); if (approved.rows.some(({ version }) => extensionVersionChannel(version) === extensionVersionChannel(pending.version) && compareExtensionVersions(version, pending.version) >= 0)) throw new MarketplaceConflictError('The release version must be newer than the approved release in its channel.'); } const result = await client.query<T & Record<string, string>>(`UPDATE ${releaseTable(kind)} SET status = $2, reviewed_by_user_id = $3::BIGINT, review_note = NULLIF($4, ''), reviewed_at = NOW() WHERE id = $1::BIGINT AND status = 'submitted' RETURNING id::TEXT, ${entryIdColumn(kind)}::TEXT AS ${kind}_id, version, source_provider, artifact_sha256, artifact_size, manifest, status, review_note, submitted_at::TEXT, reviewed_at::TEXT`, [releaseId, decision, actor.user_id, note]); const release = result.rows[0]; if (!release) throw new MarketplaceConflictError('The release is no longer awaiting review.'); const entryId = release[`${kind}_id`]; await client.query(`UPDATE ${entryTable(kind)} AS entry SET status = CASE WHEN $2 = 'approved' THEN 'published' WHEN EXISTS (SELECT 1 FROM ${releaseTable(kind)} AS approved WHERE approved.${entryIdColumn(kind)} = entry.id AND approved.status = 'approved') THEN 'published' ELSE 'rejected' END WHERE entry.id = $1::BIGINT`, [entryId, decision]); return release; }
+async function reviewRelease<T>(client: MarketplaceDatabaseClient, kind: Kind, actor: MarketplaceActor, releaseId: string, decision: 'approved' | 'rejected', note: string): Promise<T> {
+  const candidate = await client.query<{ entry_id: string; extension_key: string; version: string }>(`SELECT release.${entryIdColumn(kind)}::TEXT AS entry_id, entry.${keyColumn(kind)} AS extension_key, release.version FROM ${releaseTable(kind)} AS release JOIN ${entryTable(kind)} AS entry ON entry.id = release.${entryIdColumn(kind)} WHERE release.id = $1::BIGINT AND release.status = 'submitted' FOR UPDATE OF release`, [releaseId]);
+  const pending = candidate.rows[0];
+  if (!pending) throw new MarketplaceConflictError('The release is no longer awaiting review.');
+  if (decision === 'approved') {
+    const approved = await client.query<{ version: string }>(`SELECT version FROM ${releaseTable(kind)} WHERE ${entryIdColumn(kind)} = $1::BIGINT AND status = 'approved'`, [pending.entry_id]);
+    if (approved.rows.some(({ version }) => extensionVersionChannel(version) === extensionVersionChannel(pending.version) && compareExtensionVersions(version, pending.version) >= 0)) throw new MarketplaceConflictError('The release version must be newer than the approved release in its channel.');
+    await validateReleaseDependencies(client, kind, releaseId, pending.extension_key, pending.version);
+  }
+  const result = await client.query<T & Record<string, string>>(`UPDATE ${releaseTable(kind)} SET status = $2, reviewed_by_user_id = $3::BIGINT, review_note = NULLIF($4, ''), reviewed_at = NOW() WHERE id = $1::BIGINT AND status = 'submitted' RETURNING id::TEXT, ${entryIdColumn(kind)}::TEXT AS ${kind}_id, version, source_provider, artifact_sha256, artifact_size, manifest, status, review_note, submitted_at::TEXT, reviewed_at::TEXT`, [releaseId, decision, actor.user_id, note]);
+  const release = result.rows[0];
+  if (!release) throw new MarketplaceConflictError('The release is no longer awaiting review.');
+  const entryId = release[`${kind}_id`];
+  await client.query(`UPDATE ${entryTable(kind)} AS entry SET status = CASE WHEN $2 = 'approved' THEN 'published' WHEN EXISTS (SELECT 1 FROM ${releaseTable(kind)} AS approved WHERE approved.${entryIdColumn(kind)} = entry.id AND approved.status = 'approved') THEN 'published' ELSE 'rejected' END WHERE entry.id = $1::BIGINT`, [entryId, decision]);
+  return release;
+}
+
+async function validateReleaseDependencies(client: MarketplaceDatabaseClient, kind: Kind, releaseId: string, rootKey: string, rootVersion: string): Promise<void> {
+  const releaseIdColumn = `${kind}_marketplace_release_id`;
+  const dependencyKeyColumn = `dependency_${kind}_key`;
+  const graph = await client.query<DependencyGraphRow>(`
+    WITH RECURSIVE dependency_graph AS (
+      SELECT entry.${keyColumn(kind)} AS extension_key,
+             release.version,
+             dependency.${dependencyKeyColumn} AS dependency_key,
+             dependency.version_requirement,
+             dependency_release.id AS dependency_release_id,
+             ARRAY[entry.${keyColumn(kind)}]::TEXT[] AS path,
+             1 AS depth,
+             dependency.${dependencyKeyColumn} = entry.${keyColumn(kind)} AS cycle
+      FROM ${releaseTable(kind)} AS release
+      JOIN ${entryTable(kind)} AS entry ON entry.id = release.${entryIdColumn(kind)}
+      JOIN ${releaseDependencyTable(kind)} AS dependency ON dependency.${releaseIdColumn} = release.id
+      LEFT JOIN ${entryTable(kind)} AS dependency_entry
+        ON dependency_entry.${keyColumn(kind)} = dependency.${dependencyKeyColumn}
+       AND dependency_entry.status = 'published'
+      LEFT JOIN ${releaseTable(kind)} AS dependency_release
+        ON dependency_release.${entryIdColumn(kind)} = dependency_entry.id
+       AND dependency_release.version = dependency.version_requirement
+       AND dependency_release.status = 'approved'
+      WHERE release.id = $1::BIGINT AND release.status = 'submitted'
+      UNION ALL
+      SELECT parent.dependency_key,
+             parent.version_requirement,
+             dependency.${dependencyKeyColumn},
+             dependency.version_requirement,
+             dependency_release.id,
+             parent.path || parent.dependency_key,
+             parent.depth + 1,
+             dependency.${dependencyKeyColumn} = ANY(parent.path || parent.dependency_key)
+      FROM dependency_graph AS parent
+      JOIN ${releaseDependencyTable(kind)} AS dependency ON dependency.${releaseIdColumn} = parent.dependency_release_id
+      LEFT JOIN ${entryTable(kind)} AS dependency_entry
+        ON dependency_entry.${keyColumn(kind)} = dependency.${dependencyKeyColumn}
+       AND dependency_entry.status = 'published'
+      LEFT JOIN ${releaseTable(kind)} AS dependency_release
+        ON dependency_release.${entryIdColumn(kind)} = dependency_entry.id
+       AND dependency_release.version = dependency.version_requirement
+       AND dependency_release.status = 'approved'
+      WHERE NOT parent.cycle AND parent.depth < $3
+    )
+    SELECT graph.extension_key,
+           graph.version,
+           graph.dependency_key,
+           graph.version_requirement,
+           graph.dependency_release_id::TEXT,
+           graph.depth,
+           graph.cycle,
+           graph.dependency_release_id IS NOT NULL
+             AND EXISTS (
+               SELECT 1
+               FROM ${releaseDependencyTable(kind)} AS nested_dependency
+               WHERE nested_dependency.${releaseIdColumn} = graph.dependency_release_id
+             ) AS continues
+    FROM dependency_graph AS graph
+    LIMIT $2
+  `, [releaseId, MAX_DEPENDENCY_GRAPH_EDGES + 1, MAX_DEPENDENCY_GRAPH_DEPTH]);
+  validateDependencyGraph(rootKey, rootVersion, graph.rows);
+}
+
+function validateDependencyGraph(rootKey: string, rootVersion: string, rows: readonly DependencyGraphRow[]): void {
+  if (rows.length > MAX_DEPENDENCY_GRAPH_EDGES) throw new MarketplaceConflictError('The release dependency graph exceeds the supported edge limit.');
+  const versions = new Map<string, string>([[rootKey, rootVersion]]);
+  const dependencies = new Map<string, Set<string>>();
+  let unavailable: Pick<DependencyGraphRow, 'dependency_key' | 'version_requirement'> | undefined;
+
+  for (const row of rows) {
+    requireOneVersion(versions, row.extension_key, row.version);
+    requireOneVersion(versions, row.dependency_key, row.version_requirement);
+    if (versions.size > MAX_DEPENDENCY_GRAPH_NODES) throw new MarketplaceConflictError('The release dependency graph exceeds the supported extension limit.');
+    if (row.depth >= MAX_DEPENDENCY_GRAPH_DEPTH && row.continues && !row.cycle) throw new MarketplaceConflictError('The release dependency graph exceeds the supported depth limit.');
+    const targets = dependencies.get(row.extension_key) ?? new Set<string>();
+    targets.add(row.dependency_key);
+    dependencies.set(row.extension_key, targets);
+    if (!row.dependency_release_id && !unavailable) unavailable = row;
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (key: string): void => {
+    if (visiting.has(key)) throw new MarketplaceConflictError(`The release dependency graph contains a cycle involving ${key}.`);
+    if (visited.has(key)) return;
+    visiting.add(key);
+    for (const dependency of dependencies.get(key) ?? []) visit(dependency);
+    visiting.delete(key);
+    visited.add(key);
+  };
+  visit(rootKey);
+
+  if (unavailable) throw new MarketplaceConflictError(`The release requires unavailable dependency ${unavailable.dependency_key}@${unavailable.version_requirement}.`);
+}
+
+function requireOneVersion(versions: Map<string, string>, key: string, version: string): void {
+  const selected = versions.get(key);
+  if (selected && selected !== version) throw new MarketplaceConflictError(`The release dependency graph requires incompatible versions of ${key}.`);
+  versions.set(key, version);
+}
 function escapeLike(value: string): string { return value.replace(/[\\%_]/gu, character => `\\${character}`); }
 function releaseDependencyTable(kind: Kind): string { return `${kind}_marketplace_release_dependencies`; }

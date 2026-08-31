@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 export type ActionDefinitions = Record<string, readonly unknown[]>;
 
 export type FilterDefinition = {
@@ -48,6 +50,11 @@ type Registration = {
   acceptedArgs?: number;
 };
 
+type HookInvocationContext = Readonly<{
+  actionStack: readonly string[];
+  filterStack: readonly string[];
+}>;
+
 const DEFAULT_PRIORITY = 10;
 const DEFAULT_MAX_CALLBACKS = 1_000;
 const DEFAULT_CALLBACK_TIMEOUT_MS = 5_000;
@@ -62,8 +69,7 @@ export class Hooks<
   readonly #maxCallbacks: number;
   readonly #callbackTimeoutMs: number;
   readonly #actionCounts = new Map<string, number>();
-  readonly #actionStack: string[] = [];
-  readonly #filterStack: string[] = [];
+  readonly #invocationContext = new AsyncLocalStorage<HookInvocationContext>();
   readonly #metrics = new Map<HookOwner, { callbackCount: number; actionCount: number; filterCount: number; failureCount: number; totalDurationMs: number }>();
   #callbackCount = 0;
   #nextOrder = 0;
@@ -157,8 +163,12 @@ export class Hooks<
     this.#requireFrozen();
     const callbacks = this.#ordered(this.#actions.get(name));
     this.#actionCounts.set(name, (this.#actionCounts.get(name) ?? 0) + 1);
-    this.#actionStack.push(name);
-    try {
+    const parent = this.#invocationContext.getStore();
+    const context: HookInvocationContext = {
+      actionStack: [...(parent?.actionStack ?? []), name],
+      filterStack: parent?.filterStack ?? [],
+    };
+    await this.#invocationContext.run(context, async () => {
       for (const registration of callbacks) {
         const callback = registration.callback as ActionCallback<Actions[Name]>;
         const started = performance.now();
@@ -174,9 +184,7 @@ export class Hooks<
           this.#recordMetric(registration, 'action', performance.now() - started, failed);
         }
       }
-    } finally {
-      this.#actionStack.pop();
-    }
+    });
   }
 
   async applyFilters<Name extends keyof Filters & string>(
@@ -187,8 +195,12 @@ export class Hooks<
     this.#requireFrozen();
     let filteredValue = value;
     const callbacks = this.#ordered(this.#filters.get(name));
-    this.#filterStack.push(name);
-    try {
+    const parent = this.#invocationContext.getStore();
+    const context: HookInvocationContext = {
+      actionStack: parent?.actionStack ?? [],
+      filterStack: [...(parent?.filterStack ?? []), name],
+    };
+    await this.#invocationContext.run(context, async () => {
       for (const registration of callbacks) {
         const callback = registration.callback as FilterCallback<Filters[Name]>;
         const started = performance.now();
@@ -206,9 +218,7 @@ export class Hooks<
           this.#recordMetric(registration, 'filter', performance.now() - started, failed);
         }
       }
-    } finally {
-      this.#filterStack.pop();
-    }
+    });
     return filteredValue;
   }
 
@@ -292,21 +302,21 @@ export class Hooks<
   }
 
   doingAction(name?: string): boolean | string {
-    const current = this.#actionStack.at(-1);
+    const current = this.#invocationContext.getStore()?.actionStack.at(-1);
     return name === undefined ? current !== undefined : current === name;
   }
 
   doingFilter(name?: string): boolean | string {
-    const current = this.#filterStack.at(-1);
+    const current = this.#invocationContext.getStore()?.filterStack.at(-1);
     return name === undefined ? current !== undefined : current === name;
   }
 
   currentAction(): string | undefined {
-    return this.#actionStack.at(-1);
+    return this.#invocationContext.getStore()?.actionStack.at(-1);
   }
 
   currentFilter(): string | undefined {
-    return this.#filterStack.at(-1);
+    return this.#invocationContext.getStore()?.filterStack.at(-1);
   }
 
   removeAllActions<Name extends keyof Actions & string>(name?: Name): void {
@@ -467,6 +477,8 @@ export class Hooks<
     try {
       return await Promise.race([operation, expiry]);
     } finally {
+      // Existing callback signatures have no cancellation channel. The timeout
+      // bounds the caller's wait; invocation-local state contains late completion.
       if (timeout !== undefined) clearTimeout(timeout);
     }
   }
