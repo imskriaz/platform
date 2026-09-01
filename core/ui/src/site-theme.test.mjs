@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  composeSiteTheme,
   createSiteThemeRegistry,
   SITE_THEME_SLOT_API_VERSION,
 } from './site-theme.ts';
@@ -43,6 +44,25 @@ test('resolves a compiled theme and falls back to its single default', () => {
   assert.equal(registry.resolve('missing').fallbackReason, 'unknown');
   assert.equal(registry.resolve(undefined).fallbackReason, 'missing');
   assert.deepEqual(registry.keys(), ['default', 'alternate']);
+});
+
+test('composes a child Theme deterministically over its parent', () => {
+  const parent = theme('parent');
+  const ChildHome = () => null;
+  const composed = composeSiteTheme(parent, {
+    key: 'child',
+    Home: ChildHome,
+    menuLocations: [{ id: 'primary', label: 'Child primary' }, { id: 'secondary', label: 'Secondary' }],
+  });
+  assert.equal(composed.key, 'child');
+  assert.equal(composed.Home, ChildHome);
+  assert.equal(composed.Header, parent.Header);
+  assert.deepEqual(composed.menuLocations, [
+    { id: 'primary', label: 'Child primary' },
+    { id: 'secondary', label: 'Secondary' },
+  ]);
+  assert.ok(Object.isFrozen(composed));
+  assert.throws(() => composeSiteTheme(parent, { key: 'child', slotApiVersion: 99 }), /unsupported/u);
 });
 
 test('uses the compiled Twenty Twenty-Five key when no default is supplied', () => {

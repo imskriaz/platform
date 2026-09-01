@@ -6,6 +6,7 @@ test('Admin Theme web adapter delegates resolution to the canonical Core contrac
   const source = await readFile(new URL('./admin-theme.tsx', import.meta.url), 'utf8');
   assert.match(source, /createAdminThemeRegistry/u);
   assert.match(source, /createWebAdminThemeRegistry/u);
+  assert.match(source, /createInstalledAdminThemeRegistry/u);
   assert.match(source, /resolveAdminTheme/u);
   assert.match(source, /AdminThemeProvider/u);
   assert.match(source, /useAdminTheme/u);

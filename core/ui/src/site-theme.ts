@@ -152,6 +152,69 @@ export type SiteThemeDefinition = Readonly<{
   Auth: ComponentType<{ siteName: string; siteIconUrl?: string; children: ReactNode }>;
 }>;
 
+/**
+ * A child Theme may override only the slots it owns.  Core keeps the parent
+ * definition as the single fallback for omitted slots and merges declarative
+ * location metadata by identity (child entries win, while parent order is
+ * retained).  This makes Theme composition deterministic without introducing
+ * a second template or content authority.
+ */
+export type SiteThemeOverrides = Readonly<{
+  key: string;
+  slotApiVersion?: number;
+  blockTheme?: SiteThemeDefinition['blockTheme'];
+  formAdapter?: SiteThemeDefinition['formAdapter'];
+  menuLocations?: readonly ThemeLocationDefinition[];
+  widgetAreas?: readonly ThemeLocationDefinition[];
+  Root?: SiteThemeDefinition['Root'];
+  Header?: SiteThemeDefinition['Header'];
+  Footer?: SiteThemeDefinition['Footer'];
+  Home?: SiteThemeDefinition['Home'];
+  Page?: SiteThemeDefinition['Page'];
+  Collection?: SiteThemeDefinition['Collection'];
+  Card?: SiteThemeDefinition['Card'];
+  Pagination?: SiteThemeDefinition['Pagination'];
+  Auth?: SiteThemeDefinition['Auth'];
+}>;
+
+export function composeSiteTheme(
+  parent: SiteThemeDefinition,
+  child: SiteThemeOverrides,
+): SiteThemeDefinition {
+  if (!parent || typeof parent !== 'object') throw new TypeError('The parent Site Theme is invalid.');
+  if (!child || typeof child !== 'object' || typeof child.key !== 'string' || !child.key) {
+    throw new TypeError('The child Site Theme is invalid.');
+  }
+  const slotApiVersion = child.slotApiVersion ?? parent.slotApiVersion;
+  if (slotApiVersion !== parent.slotApiVersion) throw new Error('The child Site Theme slot API is unsupported.');
+  const mergeLocations = (
+    inherited: readonly ThemeLocationDefinition[],
+    overrides: readonly ThemeLocationDefinition[] | undefined,
+  ): readonly ThemeLocationDefinition[] => {
+    const merged = new Map(inherited.map((location) => [location.id, location]));
+    for (const location of overrides ?? []) merged.set(location.id, location);
+    return Object.freeze([...merged.values()].map((location) => Object.freeze({ ...location })));
+  };
+  return Object.freeze({
+    ...parent,
+    key: child.key,
+    slotApiVersion,
+    ...(child.blockTheme ? { blockTheme: child.blockTheme } : {}),
+    ...(child.formAdapter ? { formAdapter: child.formAdapter } : {}),
+    menuLocations: mergeLocations(parent.menuLocations, child.menuLocations),
+    widgetAreas: mergeLocations(parent.widgetAreas, child.widgetAreas),
+    ...(child.Root ? { Root: child.Root } : {}),
+    ...(child.Header ? { Header: child.Header } : {}),
+    ...(child.Footer ? { Footer: child.Footer } : {}),
+    ...(child.Home ? { Home: child.Home } : {}),
+    ...(child.Page ? { Page: child.Page } : {}),
+    ...(child.Collection ? { Collection: child.Collection } : {}),
+    ...(child.Card ? { Card: child.Card } : {}),
+    ...(child.Pagination ? { Pagination: child.Pagination } : {}),
+    ...(child.Auth ? { Auth: child.Auth } : {}),
+  });
+}
+
 export type SiteThemeManifest = Readonly<{
   key: string;
   slotApiVersion: number;

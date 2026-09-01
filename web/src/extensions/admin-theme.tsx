@@ -81,6 +81,18 @@ export function createWebAdminThemeRegistry(
 }
 
 /**
+ * Compile the Core fallback together with the Admin Theme definitions shipped
+ * by installed, trusted extensions. Marketplace metadata alone never becomes
+ * executable UI; callers pass only compiled definitions after extension
+ * lifecycle reconciliation has selected the installed snapshot.
+ */
+export function createInstalledAdminThemeRegistry(
+  themes: readonly AdminThemeDefinition[] = [],
+): AdminThemeRegistry {
+  return createWebAdminThemeRegistry([coreAdminTheme, ...themes], coreAdminTheme.key);
+}
+
+/**
  * Neutral Core shell used when no installed Admin Theme Plugin is selected.
  * It provides structural landmarks and deliberately leaves visual treatment
  * to the semantic Admin Theme token resolver and shared admin primitives.

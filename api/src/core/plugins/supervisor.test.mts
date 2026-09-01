@@ -45,6 +45,49 @@ test('loads and probes a bounded Plugin registration in a permission-restricted 
   }
 });
 
+test('publishes and invokes versioned owner-prefixed contracts through bounded RPC', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  await writeFile(join(directory, 'server.mjs'), `
+    export const registration = Object.freeze({
+      registerContracts(scope) {
+        scope.register({ id: 'sample.lookup', version: 3, handle(input, context) { return { input, consumer: context.pluginKey }; } });
+      }
+    });
+  `);
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
+  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  try {
+    assert.deepEqual(plugin.registration.contractDescriptors, [{ id: 'sample.lookup', version: 3 }]);
+    assert.deepEqual(plugin.registration.notificationDrivers, []);
+    assert.deepEqual(plugin.registration.managedConnections, []);
+    assert.deepEqual(await plugin.invoke({
+      target: 'pluginContract', key: 'sample.lookup', method: 'invoke',
+      args: [{ id: '42' }, { pluginKey: 'consumer' }], deadlineAt: Date.now() + 1_000,
+    }), { input: { id: '42' }, consumer: 'consumer' });
+  } finally {
+    await plugin.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('rejects contract descriptors outside the Marketplace Plugin namespace', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  await writeFile(join(directory, 'server.mjs'), `
+    export const registration = Object.freeze({
+      registerContracts(scope) { scope.register({ id: 'other.lookup', version: 1, handle() {} }); }
+    });
+  `);
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
+  try {
+    await assert.rejects(
+      supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' }),
+      (error: unknown) => error instanceof IsolatedPluginError && error.diagnosticCode === 'registration.contract_invalid',
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('rejects Plugin code that attempts undeclared filesystem access during startup', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
   await writeFile(join(directory, 'server.mjs'), `
@@ -97,6 +140,44 @@ test('mediates Plugin transaction calls through the host runner and bounds the c
       deadlineAt: Date.now() + 1_000,
     }), { providerMessageId: 'hello' });
     assert.deepEqual(contexts, [{ networkId: '42', notificationDelivery: true }]);
+  } finally {
+    await plugin.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('keeps Marketplace SQL on the published notification relation capability', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  await writeFile(join(directory, 'server.mjs'), `
+    export const registration = Object.freeze({
+      registerNotificationDrivers(scope) {
+        scope.register({
+          key: 'sample.delivery', supportedTypes: ['sample'], configurationMode: 'manual',
+          ready() { return true; }, async send(channel, message) {
+            let code = 'not-blocked';
+            await scope.runTransaction({}, async (client) => {
+              await client.query('SELECT id FROM channels WHERE id = $1::BIGINT', [channel.id]);
+              try { await client.query('SELECT value FROM "sample_private_state"'); }
+              catch (error) { code = error.code; }
+            });
+            return { providerMessageId: code || message.idempotencyKey };
+          }
+        });
+      }
+    });
+  `);
+  const supervisor = new IsolatedPluginSupervisor({
+    startupTimeoutMs: 2_000,
+    runTransaction: async (_context, operation) => operation({
+      query: async <Row = Record<string, unknown>,>() => ({ rows: [{ id: '1' } as Row], rowCount: 1 }),
+    }),
+  });
+  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  try {
+    assert.deepEqual(await plugin.invoke({
+      target: 'notificationDriver', key: 'sample.delivery', method: 'send',
+      args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + 1_000,
+    }), { providerMessageId: 'transaction.query_invalid' });
   } finally {
     await plugin.stop();
     await rm(directory, { recursive: true, force: true });

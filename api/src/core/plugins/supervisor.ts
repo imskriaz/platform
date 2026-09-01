@@ -7,6 +7,7 @@ import { validExtensionKey, validExtensionVersion } from '@platform/extensions';
 import type {
   NotificationTransactionContext,
   NotificationTransactionRunner,
+  PluginContractDescriptor,
   PluginCredentialBinding,
   PluginCredentialVault,
 } from '@platform/notification-contracts';
@@ -28,9 +29,15 @@ const MAX_SQL_BYTES = 16 * 1024;
 const MAX_SQL_PARAMETERS = 64;
 const MAX_SQL_ROWS = 10_000;
 const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|do|call)\b/iu;
+const CONTRACT_ID = /^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9.-]{0,63}$/u;
+const ALLOWED_PLUGIN_RELATIONS = Object.freeze([
+  // WhatsApp and other notification drivers persist only through these
+  // published channel capabilities; notification payload tables stay private.
+  'channels', 'channel_meta', 'network_ancestor_chain',
+]);
 
 export type IsolatedPluginRegistration = Readonly<{
-  protocolVersion: 1;
+  protocolVersion: 2;
   key: string;
   version: string;
   notificationDrivers: readonly Readonly<{
@@ -47,15 +54,16 @@ export type IsolatedPluginRegistration = Readonly<{
     community: boolean;
     adminNotice?: string;
   }>[];
+  contractDescriptors: readonly PluginContractDescriptor[];
 }>;
 
 export type IsolatedPluginProcess = Readonly<{
   registration: IsolatedPluginRegistration;
   ping(): Promise<void>;
   invoke(input: Readonly<{
-    target: 'notificationDriver' | 'managedConnection';
+    target: 'notificationDriver' | 'managedConnection' | 'pluginContract';
     key: string;
-    method: 'send' | 'status' | 'start' | 'disconnect';
+    method: 'send' | 'status' | 'start' | 'disconnect' | 'invoke';
     args: readonly unknown[];
     deadlineAt: number;
     signal?: AbortSignal;
@@ -128,7 +136,7 @@ export class IsolatedPluginSupervisor {
     });
     let registration: IsolatedPluginRegistration;
     const transactions = new Map<string, TransactionSession>();
-    const invocationContexts = new Map<string, NotificationTransactionContext>();
+    const invocationContexts = new Map<string, InvocationContext>();
     let activeCredentialRequests = 0;
     try {
       registration = await waitForReady(child, input.key, input.version, this.#startupTimeoutMs);
@@ -224,6 +232,10 @@ export class IsolatedPluginSupervisor {
 }
 
 type TransactionCommand = Readonly<Record<string, unknown>>;
+type InvocationContext = Readonly<{
+  context: NotificationTransactionContext;
+  allowedRelations: readonly string[];
+}>;
 type TransactionSession = Readonly<{
   start(): Promise<void>;
   receive(message: TransactionCommand): void;
@@ -233,7 +245,7 @@ function createTransactionSession(
   child: ChildProcess,
   id: string,
   beginRequestId: unknown,
-  context: unknown,
+  invocation: InvocationContext,
   runTransaction: NotificationTransactionRunner,
   onDone: () => void,
 ): TransactionSession {
@@ -253,7 +265,7 @@ function createTransactionSession(
       wake?.();
     },
     async start() {
-      const safeContext = transactionContext(context);
+      const safeContext = transactionContext(invocation.context);
       if (!safeContext) {
         sendTransactionError(child, undefined, 'transaction.context_invalid');
         finished = true;
@@ -270,7 +282,8 @@ function createTransactionSession(
                 || !Array.isArray(command.values) || command.sql.length === 0
                 || Buffer.byteLength(command.sql, 'utf8') > MAX_SQL_BYTES
                 || FORBIDDEN_SQL.test(command.sql) || command.sql.includes(';')
-                || command.values.length > MAX_SQL_PARAMETERS || jsonBytes(command.values) > MAX_INVOCATION_BYTES) {
+                || command.values.length > MAX_SQL_PARAMETERS || jsonBytes(command.values) > MAX_INVOCATION_BYTES
+                || !relationsAllowed(command.sql, invocation.allowedRelations)) {
                 sendTransactionError(child, command.requestId, 'transaction.query_invalid');
                 continue;
               }
@@ -319,6 +332,33 @@ function transactionContext(value: unknown): NotificationTransactionContext | un
   return Object.freeze(context);
 }
 
+/** Check SQL relation references before passing a worker query to the host.
+ *
+ * PostgreSQL RLS remains authoritative, but this capability boundary prevents
+ * a Marketplace worker from probing another extension's private tables even
+ * when a permissive policy is accidentally introduced. CTE names and table
+ * functions are not relations and are excluded from the check.
+ */
+function relationsAllowed(sql: string, allowed: readonly string[]): boolean {
+  const text = sql
+    .replace(/--[^\r\n]*/gu, ' ')
+    .replace(/\/\*[\s\S]*?\*\//gu, ' ')
+    .replace(/'(?:''|[^'])*'/gu, "''");
+  const ctes = new Set<string>();
+  for (const match of text.matchAll(/\b(?:with|,)\s*([a-z_][a-z0-9_]*)\s+as\s*\(/giu)) {
+    ctes.add(match[1]!.toLowerCase());
+  }
+  const permitted = new Set(allowed.map((relation) => relation.toLowerCase()));
+  for (const match of text.matchAll(/\b(?:from|join|update|into|using|table)\s+(?:(?:only)\s+)?((?:[a-z_][a-z0-9_]*|"[^"]+")(?:\s*\.\s*(?:[a-z_][a-z0-9_]*|"[^"]+"))?)/giu)) {
+    const raw = match[1].replaceAll('"', '').replace(/\s+/gu, '');
+    const relation = raw.includes('.') ? raw.slice(raw.lastIndexOf('.') + 1) : raw;
+    const after = text.slice((match.index ?? 0) + match[0].length);
+    if (/^\s*\(/u.test(after) || ctes.has(relation.toLowerCase())) continue;
+    if (!permitted.has(relation.toLowerCase())) return false;
+  }
+  return true;
+}
+
 function sendTransactionResult(child: ChildProcess, requestId: unknown, ok: boolean, value: unknown): void {
   if (typeof requestId !== 'string' && requestId !== undefined) return;
   child.send({ requestId: requestId ?? '', ok, value }, () => undefined);
@@ -336,10 +376,10 @@ function validRequestId(value: unknown): value is string {
 function invoke(
   child: ChildProcess,
   input: Parameters<IsolatedPluginProcess['invoke']>[0],
-  invocationContexts: Map<string, NotificationTransactionContext>,
+  invocationContexts: Map<string, InvocationContext>,
 ): Promise<unknown> {
-  if (!['notificationDriver', 'managedConnection'].includes(input.target)
-    || !['send', 'status', 'start', 'disconnect'].includes(input.method)
+  if (!['notificationDriver', 'managedConnection', 'pluginContract'].includes(input.target)
+    || !['send', 'status', 'start', 'disconnect', 'invoke'].includes(input.method)
     || !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$/u.test(input.key)
     || !Array.isArray(input.args) || jsonBytes(input.args) > MAX_INVOCATION_BYTES
     || !Number.isSafeInteger(input.deadlineAt) || input.deadlineAt <= Date.now()
@@ -347,7 +387,10 @@ function invoke(
     return Promise.reject(new IsolatedPluginError('invocation.invalid'));
   }
   const id = randomUUID();
-  invocationContexts.set(id, invocationTransactionContext(input));
+  invocationContexts.set(id, Object.freeze({
+    context: invocationTransactionContext(input),
+    allowedRelations: ALLOWED_PLUGIN_RELATIONS,
+  }));
   return new Promise((resolvePromise, reject) => {
     let cancelTimer: ReturnType<typeof setTimeout> | undefined;
     let finished = false;
@@ -402,6 +445,14 @@ function invocationTransactionContext(
       return Object.freeze({ ...(networkId === undefined ? {} : { networkId }), notificationDelivery: true });
     }
     return Object.freeze({ notificationDelivery: true });
+  }
+  if (input.target === 'pluginContract') {
+    const value = input.args[1];
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return Object.freeze({});
+    const context = value as Record<string, unknown>;
+    return Object.freeze({
+      ...(typeof context.networkId === 'string' ? { networkId: context.networkId } : {}),
+    });
   }
   const scope = input.args[0];
   if (!scope || typeof scope !== 'object') return Object.freeze({});
@@ -486,18 +537,28 @@ async function stop(child: ChildProcess, timeoutMs: number): Promise<void> {
 function parseRegistration(message: unknown, key: string, version: string): IsolatedPluginRegistration | undefined {
   if (!message || typeof message !== 'object' || (message as { type?: unknown }).type !== 'ready') return undefined;
   const value = message as Record<string, unknown>;
-  if (value.protocolVersion !== 1 || value.key !== key || value.version !== version
+  if (value.protocolVersion !== 2 || value.key !== key || value.version !== version
     || !Array.isArray(value.notificationDrivers) || !Array.isArray(value.managedConnections)
-    || value.notificationDrivers.length + value.managedConnections.length < 1
-    || value.notificationDrivers.length > 32 || value.managedConnections.length > 32) {
+    || !Array.isArray(value.contractDescriptors)
+    || value.notificationDrivers.length + value.managedConnections.length + value.contractDescriptors.length < 1
+    || value.notificationDrivers.length > 32 || value.managedConnections.length > 32
+      || value.contractDescriptors.length > 32) {
     throw new IsolatedPluginError('worker.protocol_invalid');
   }
+  if (value.contractDescriptors.some((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return true;
+    const descriptor = entry as Record<string, unknown>;
+    return typeof descriptor.id !== 'string' || !CONTRACT_ID.test(descriptor.id)
+      || !descriptor.id.startsWith(`${key}.`) || !Number.isSafeInteger(descriptor.version)
+      || (descriptor.version as number) < 1 || (descriptor.version as number) > 2_147_483_647;
+  })) throw new IsolatedPluginError('worker.protocol_invalid');
   return Object.freeze({
-    protocolVersion: 1,
+    protocolVersion: 2,
     key,
     version,
     notificationDrivers: Object.freeze(value.notificationDrivers.map((entry) => Object.freeze({ ...(entry as object) }))) as IsolatedPluginRegistration['notificationDrivers'],
     managedConnections: Object.freeze(value.managedConnections.map((entry) => Object.freeze({ ...(entry as object) }))) as IsolatedPluginRegistration['managedConnections'],
+    contractDescriptors: Object.freeze(value.contractDescriptors.map((entry) => Object.freeze({ ...(entry as object) }))) as IsolatedPluginRegistration['contractDescriptors'],
   });
 }
 

@@ -52,6 +52,17 @@ export type NotificationDriverRegistrationScope = {
   register(driver: NotificationChannelDriver): void;
 };
 
+/** Metadata for a Marketplace Plugin contract published across the host boundary.
+ *
+ * Isolated workers currently publish descriptors only; invocation remains a
+ * host-owned capability so a worker cannot obtain another Plugin's private
+ * repository or mutable state by importing it.
+ */
+export type PluginContractDescriptor = Readonly<{
+  id: string;
+  version: number;
+}>;
+
 export type NotificationTransactionContext = {
   networkId?: string;
   siteId?: string;

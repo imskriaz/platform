@@ -81,16 +81,17 @@ export async function reconciledThemeRegistry(options: Readonly<{
   const reconciled = await reconcileExtensionReleases({
     family: 'theme',
     baseManifests: builtInThemeManifests,
-    load: (release) => loadInstalledThemeRelease(release, artifacts),
+    load: (release) => loadInstalledThemeRelease(release, artifacts, { requireComplete: false }),
     validateSnapshot: (loaded) => {
+      const composed = composeThemeAssets(loaded);
       new ThemeRegistry(
-        [...builtInThemeManifests, ...loaded.map(({ manifest }) => manifest)],
-        new Map(loaded.map((asset) => [asset.manifest.key, asset])),
+        [...builtInThemeManifests, ...composed.map(({ manifest }) => manifest)],
+        new Map(composed.map((asset) => [asset.manifest.key, asset])),
       );
     },
     ...(options.runTransaction ? { runTransaction: options.runTransaction } : {}),
   });
-  const external = reconciled.map(({ loaded }) => loaded);
+  const external = composeThemeAssets(reconciled.map(({ loaded }) => loaded));
   return new ThemeRegistry(
     [...builtInThemeManifests, ...external.map(({ manifest }) => manifest)],
     new Map(external.map((asset) => [asset.manifest.key, asset])),
@@ -100,6 +101,7 @@ export async function reconciledThemeRegistry(options: Readonly<{
 export async function loadInstalledThemeRelease(
   release: InstalledExtensionRelease<ThemeManifest>,
   artifacts: ThemeArtifactStore,
+  options: Readonly<{ requireComplete?: boolean }> = {},
 ): Promise<LoadedThemeRelease> {
   try {
     const installed = await artifacts.prepareInstallation({
@@ -122,8 +124,10 @@ export async function loadInstalledThemeRelease(
       if (!match) throw new Error('The installed Theme template directory contains an invalid entry.');
       templates[match[1]!] = await readFile(join(templatesPath, entry.name), 'utf8');
     }
-    for (const name of REQUIRED_THEME_TEMPLATES) {
-      if (!Object.hasOwn(templates, name)) throw new Error(`The installed Theme is missing template ${name}.`);
+    if (options.requireComplete !== false) {
+      for (const name of REQUIRED_THEME_TEMPLATES) {
+        if (!Object.hasOwn(templates, name)) throw new Error(`The installed Theme is missing template ${name}.`);
+      }
     }
     return validateDeclarativeThemeAssets({
       manifest: release.manifest,
@@ -136,4 +140,54 @@ export async function loadInstalledThemeRelease(
     if (error instanceof ExtensionReleaseLoadError) throw error;
     throw new ExtensionReleaseLoadError('theme.assets_invalid', 'The installed Theme assets are invalid.', { cause: error });
   }
+}
+
+/**
+ * Merge Theme dependencies from the nearest parent to the child.  Dependencies
+ * are already validated as an acyclic, exact-version graph by reconciliation;
+ * sorting by key keeps output stable for equivalent installation snapshots.
+ */
+export function composeThemeAssets(assets: readonly LoadedThemeRelease[]): readonly LoadedThemeRelease[] {
+  const byKey = new Map(assets.map((asset) => [asset.manifest.key, asset]));
+  const composed = new Map<string, LoadedThemeRelease>();
+  const visiting = new Set<string>();
+  const visit = (key: string): LoadedThemeRelease => {
+    const cached = composed.get(key);
+    if (cached) return cached;
+    if (visiting.has(key)) throw new Error(`Theme dependency cycle includes ${key}.`);
+    const asset = byKey.get(key);
+    if (!asset) throw new Error(`Theme dependency ${key} is unavailable.`);
+    visiting.add(key);
+    // Core/built-in Themes do not have Marketplace asset snapshots. A child
+    // that depends on one must therefore ship a complete declarative template
+    // set; external parents are composed here.
+    const parents = asset.manifest.dependencies.flatMap(({ key: dependencyKey }) => {
+      const parent = byKey.get(dependencyKey);
+      return parent ? [visit(dependencyKey)] : [];
+    });
+    const templates: Record<string, string> = Object.create(null) as Record<string, string>;
+    const customProperties: Record<string, string> = Object.create(null) as Record<string, string>;
+    const configuration: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+    for (const parent of parents) {
+      Object.assign(configuration, parent.config);
+      Object.assign(customProperties, parent.customProperties);
+      Object.assign(templates, parent.templates);
+    }
+    Object.assign(configuration, asset.config);
+    Object.assign(customProperties, asset.customProperties);
+    Object.assign(templates, asset.templates);
+    for (const name of REQUIRED_THEME_TEMPLATES) {
+      if (!Object.hasOwn(templates, name)) throw new Error(`Theme ${asset.manifest.key} is missing template ${name} after inheritance.`);
+    }
+    const result = Object.freeze({
+      ...asset,
+      config: Object.freeze(configuration),
+      customProperties: Object.freeze(customProperties),
+      templates: Object.freeze(templates),
+    });
+    visiting.delete(key);
+    composed.set(key, result);
+    return result;
+  };
+  return Object.freeze([...byKey.keys()].sort().map(visit));
 }

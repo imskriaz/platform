@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 
-const PROTOCOL_VERSION = 1;
+const PROTOCOL_VERSION = 2;
 const MAX_CONTRIBUTIONS = 32;
 const MAX_ACTIVE_INVOCATIONS = 16;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
@@ -13,6 +13,7 @@ const PLUGIN_KEY = /^[a-z][a-z0-9-]{0,63}$/u;
 const CONTRIBUTION_KEY = /^[a-z][a-z0-9-]{0,63}(?:\.[a-z][a-z0-9-]{0,63})+$/u;
 const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
 const TRANSPORT = /^[a-z][a-z0-9_]{0,31}(?:\.[a-z][a-z0-9_]{0,31})?$/u;
+const CONTRACT_ID = /^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9.-]{0,63}$/u;
 
 const [entryPath, expectedKey, expectedVersion] = process.argv.slice(2);
 if (!entryPath || !PLUGIN_KEY.test(expectedKey ?? '') || !VERSION.test(expectedVersion ?? '')) {
@@ -28,13 +29,15 @@ try {
   if (!registration || typeof registration !== 'object' || Array.isArray(registration)) {
     fail('registration.invalid');
   }
-  const allowed = new Set(['registerNotificationDrivers', 'registerManagedChannelConnections']);
+  const allowed = new Set(['registerNotificationDrivers', 'registerManagedChannelConnections', 'registerContracts']);
   const names = Object.keys(registration);
   if (names.length === 0 || names.some((name) => !allowed.has(name) || typeof registration[name] !== 'function')) {
     fail('registration.surface_invalid');
   }
   const notificationDrivers = [];
   const managedConnections = [];
+  const contractDescriptors = [];
+  const contractInstances = new Map();
   const notificationDriverInstances = new Map();
   const managedConnectionInstances = new Map();
   const invocationContext = new (await import('node:async_hooks')).AsyncLocalStorage();
@@ -81,7 +84,19 @@ try {
       },
     }));
   }
-  if (notificationDrivers.length + managedConnections.length === 0) fail('registration.empty');
+  if (typeof registration.registerContracts === 'function') {
+    registration.registerContracts(Object.freeze({
+      register(contract) {
+        if (contractDescriptors.length >= MAX_CONTRIBUTIONS) fail('registration.limit_exceeded');
+        const descriptor = contractDescriptor(contract, expectedKey);
+        if (contractDescriptors.some((entry) => entry.id === descriptor.id)) fail('registration.duplicate');
+        if (typeof contract.handle !== 'function') fail('registration.contract_invalid');
+        contractDescriptors.push(descriptor);
+        contractInstances.set(descriptor.id, contract);
+      },
+    }));
+  }
+  if (notificationDrivers.length + managedConnections.length + contractDescriptors.length === 0) fail('registration.empty');
   send({
     type: 'ready',
     protocolVersion: PROTOCOL_VERSION,
@@ -89,6 +104,7 @@ try {
     version: expectedVersion,
       notificationDrivers,
       managedConnections,
+      contractDescriptors,
   });
   const invocations = new Map();
   process.on('message', (message) => {
@@ -101,7 +117,7 @@ try {
     } else if (message.type === 'cancel' && typeof message.id === 'string') {
       invocations.get(message.id)?.abort(new Error('Plugin invocation was cancelled.'));
     } else if (message.type === 'invoke') {
-      void invoke(message, notificationDriverInstances, managedConnectionInstances, invocations, invocationContext, runTransaction);
+      void invoke(message, notificationDriverInstances, managedConnectionInstances, contractInstances, invocations, invocationContext, runTransaction);
     }
   });
 } catch (error) {
@@ -110,7 +126,7 @@ try {
     : 'registration.load_failed');
 }
 
-async function invoke(message, notificationDrivers, managedConnections, invocations, invocationContext, runTransaction) {
+async function invoke(message, notificationDrivers, managedConnections, contracts, invocations, invocationContext, runTransaction) {
   const id = typeof message.id === 'string' && /^[A-Za-z0-9-]{1,64}$/u.test(message.id) ? message.id : '';
   if (!id || invocations.has(id) || invocations.size >= MAX_ACTIVE_INVOCATIONS
     || !Array.isArray(message.args) || jsonBytes(message.args) > MAX_MESSAGE_BYTES
@@ -134,6 +150,13 @@ async function invoke(message, notificationDrivers, managedConnections, invocati
       const provider = managedConnections.get(message.key);
       if (!provider || typeof provider[message.method] !== 'function') throw coded('invocation.unavailable');
       operation = () => provider[message.method](...message.args);
+    } else if (message.target === 'pluginContract' && message.method === 'invoke') {
+      const contract = contracts.get(message.key);
+      if (!contract || message.args.length !== 2) throw coded('invocation.unavailable');
+      operation = () => contract.handle(message.args[0], Object.freeze({
+        ...(message.args[1] && typeof message.args[1] === 'object' ? message.args[1] : {}),
+        signal: controller.signal,
+      }));
     } else {
       throw coded('invocation.unavailable');
     }
@@ -274,6 +297,15 @@ function connectionDescriptor(value) {
       ? { adminNotice: value.adminNotice }
       : {}),
   });
+}
+
+function contractDescriptor(value, owner) {
+  if (!value || typeof value !== 'object' || !CONTRACT_ID.test(value.id ?? '')
+    || !value.id.startsWith(`${owner}.`) || !Number.isSafeInteger(value.version)
+    || value.version < 1 || value.version > 2_147_483_647) {
+    fail('registration.contract_invalid');
+  }
+  return Object.freeze({ id: value.id, version: value.version });
 }
 
 function transports(value) {

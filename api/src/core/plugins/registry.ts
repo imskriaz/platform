@@ -25,6 +25,7 @@ import {
   type PluginContractRegistration,
   type PluginContractRegistrationScope,
 } from './contracts.ts';
+import { PluginLifecycleRegistry, type PluginLifecycleRegistration } from './lifecycle.ts';
 
 const MAX_RUNTIME_PLUGINS = 100;
 
@@ -46,6 +47,7 @@ export type CompiledPluginRegistration = Readonly<{
   registerNotificationDrivers?: RegisterNotificationDrivers;
   registerManagedChannelConnections?: RegisterManagedChannelConnections;
   registerContracts?: RegisterPluginContracts;
+  lifecycle?: PluginLifecycleRegistration;
 }>;
 
 export type MarketplacePluginRegistration = Readonly<{
@@ -59,6 +61,7 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
   readonly #blocks: BlockCatalog;
   readonly #marketplace: readonly MarketplacePluginRegistration[];
   readonly #contracts: PluginContractRegistry;
+  readonly #lifecycle: PluginLifecycleRegistry;
 
   constructor(
     registrations: readonly CompiledPluginRegistration[],
@@ -80,7 +83,30 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
       this.#registrations.flatMap(({ manifest, registerContracts }) => registerContracts ? [{
         owner: manifest.key,
         register: registerContracts,
-      }] : []),
+      }] : []).concat(this.#marketplace.flatMap(({ manifest, process }) => (process.registration.contractDescriptors?.length ?? 0) > 0 ? [{
+        owner: manifest.key,
+        register: (scope: PluginContractRegistrationScope) => {
+          for (const descriptor of process.registration.contractDescriptors ?? []) {
+            scope.register({
+              ...descriptor,
+              handle: (input, context) => process.invoke({
+                target: 'pluginContract', key: descriptor.id, method: 'invoke',
+                args: [input, {
+                  pluginKey: context.pluginKey,
+                  ...(context.networkId === undefined ? {} : { networkId: context.networkId }),
+                  ...(context.siteId === undefined ? {} : { siteId: context.siteId }),
+                }],
+                deadlineAt: Date.now() + 5_000,
+                signal: context.signal,
+              }),
+            });
+          }
+        },
+      }] : [])),
+    );
+    this.#lifecycle = new PluginLifecycleRegistry(
+      [...this.#registrations, ...this.#marketplace].map(({ manifest }) => manifest),
+      this.#registrations.flatMap(({ manifest, lifecycle }) => lifecycle ? [{ owner: manifest.key, registration: lifecycle }] : []),
     );
     this.#postTypes = compilePostTypes(registerCorePostTypes, this.#registrations.flatMap((registration) => (
       registration.registerPostTypes
@@ -132,6 +158,9 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
 
   /** Versioned provider/consumer contracts exposed by compiled Plugins. */
   contracts(): PluginContractRegistry { return this.#contracts; }
+
+  /** Bounded install/upgrade/activation callbacks and migrations for compiled Plugins. */
+  lifecycle(): PluginLifecycleRegistry { return this.#lifecycle; }
 }
 
 export const builtInPluginRegistrations = Object.freeze([
@@ -274,6 +303,7 @@ function validateMarketplaceRegistration(registration: MarketplacePluginRegistra
   const descriptors = [
     ...registration.process.registration.notificationDrivers.map(({ key: descriptorKey }) => descriptorKey),
     ...registration.process.registration.managedConnections.map(({ providerKey }) => providerKey),
+    ...(registration.process.registration.contractDescriptors ?? []).map(({ id }) => id),
   ];
   if (descriptors.length === 0 || new Set(descriptors).size !== descriptors.length
     || descriptors.some((descriptorKey) => !descriptorKey.startsWith(`${key}.`))) {

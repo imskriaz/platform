@@ -28,6 +28,15 @@ export {
   type PluginContractRegistration,
   type PluginContractRegistrationScope,
 } from './core/plugins/contracts.ts';
+export {
+  PluginLifecycleRegistry,
+  PluginLifecycleError,
+  type PluginLifecyclePhase,
+  type PluginLifecycleContext,
+  type PluginLifecycleCallback,
+  type PluginLifecycleRegistration,
+  type PluginMigration,
+} from './core/plugins/lifecycle.ts';
 export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
 export { routeApiRequest } from './http/router.ts';
 export { apiRequestMetrics, ApiRequestMetrics, type ApiRequestMetric } from './core/observability/metrics.ts';

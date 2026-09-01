@@ -7,11 +7,12 @@ test('composes isolated Marketplace driver descriptors into the Core registry', 
   const calls: unknown[] = [];
   const process = {
     registration: {
-      protocolVersion: 1 as const,
+      protocolVersion: 2 as const,
       key: 'sample',
       version: '1.0.0',
       notificationDrivers: [{ key: 'sample.delivery', supportedTypes: ['sample.delivery'], configurationMode: 'manual' as const }],
       managedConnections: [],
+      contractDescriptors: [],
     },
     ping: async () => undefined,
     invoke: async (input: unknown) => { calls.push(input); return { providerMessageId: 'accepted' }; },
@@ -46,4 +47,19 @@ test('bounds the complete active Plugin registry to the public contribution cont
     },
   }));
   assert.throws(() => new CompiledPluginRegistry(registrations), /at most 100/u);
+});
+
+test('exposes Marketplace Plugin contracts only to exact manifest dependants', async () => {
+  const calls: unknown[] = [];
+  const process = {
+    registration: { protocolVersion: 2 as const, key: 'provider', version: '1.0.0', notificationDrivers: [], managedConnections: [], contractDescriptors: [{ id: 'provider.lookup', version: 1 }] },
+    ping: async () => undefined,
+    invoke: async (input: unknown) => { calls.push(input); return { ok: true }; },
+    stop: async () => undefined,
+  };
+  const provider = { key: 'provider', name: 'Provider', summary: 'Provider', author: 'Publisher', version: '1.0.0', hostApi: 1, allowedScopes: ['platform'] as const, dependencies: [] };
+  const consumer = { key: 'consumer', name: 'Consumer', summary: 'Consumer', author: 'Publisher', version: '1.0.0', hostApi: 1, allowedScopes: ['platform'] as const, dependencies: [{ key: 'provider', version: '1.0.0' }] };
+  const registry = new CompiledPluginRegistry([{ manifest: consumer }], [{ manifest: provider, process }]);
+  assert.deepEqual(await registry.contracts().invoke('consumer', 'provider.lookup', 1, { id: '42' }), { ok: true });
+  assert.equal(calls.length, 1);
 });

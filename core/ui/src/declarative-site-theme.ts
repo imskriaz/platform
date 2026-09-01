@@ -1,6 +1,6 @@
 import { parseDeclarativeThemeRuntimeSnapshot } from '@platform/extensions/declarative-theme';
 import { createElement, type CSSProperties } from 'react';
-import type { SiteThemeDefinition } from './site-theme.ts';
+import { composeSiteTheme, type SiteThemeDefinition } from './site-theme.ts';
 import { createTemplateRegistry } from './theme-template.ts';
 
 const REQUIRED_THEME_TEMPLATES = Object.freeze([
@@ -39,8 +39,7 @@ export function createDeclarativeSiteTheme(
   const Page: SiteThemeDefinition['Page'] = ({ template = 'page', ...props }) => templates.render(template, {
     slots: { content: createElement(base.Page, props) },
   });
-  return Object.freeze({
-    ...base,
+  return composeSiteTheme(base, {
     key: snapshot.key,
     slotApiVersion: snapshot.slotApiVersion,
     Root,

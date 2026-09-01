@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { ThemeManifest } from '@platform/extensions';
 import type { ThemeArtifactStore } from '@platform/marketplace-client';
 import type { InstalledExtensionRelease } from '../extension-installation/reconciler.ts';
-import { loadInstalledThemeRelease, ThemeRegistry } from './registry.ts';
+import { composeThemeAssets, loadInstalledThemeRelease, ThemeRegistry } from './registry.ts';
 
 const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): ThemeManifest => ({
   key,
@@ -67,4 +67,28 @@ test('loads and validates installed declarative Theme assets before activation',
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('composes child Theme assets in dependency order with child overrides', () => {
+  const parentManifest = theme('parent');
+  const childManifest = theme('child', [{ key: 'parent', version: parentManifest.version }]);
+  const parent = {
+    manifest: parentManifest,
+    config: { layout: 'parent', inherited: true }, stylesheet: '',
+    customProperties: { '--site-primary': '#111111', '--site-secondary': '#222222' },
+    templates: { index: 'parent-index', single: 'parent-single', page: 'parent-page', archive: 'parent-archive', category: 'parent-category', tag: 'parent-tag', author: 'parent-author', search: 'parent-search', singular: 'parent-singular', 'not-found': 'parent-not-found' },
+  };
+  const child = {
+    manifest: childManifest,
+    config: { layout: 'child' }, stylesheet: '',
+    customProperties: { '--site-primary': '#333333' },
+    templates: { index: 'child-index', page: 'child-page' },
+  };
+  const result = composeThemeAssets([child, parent]);
+  const effective = result.find(({ manifest }) => manifest.key === 'child')!;
+  assert.equal(effective.templates.index, 'child-index');
+  assert.equal(effective.templates.page, 'child-page');
+  assert.equal(effective.customProperties['--site-secondary'], '#222222');
+  assert.equal(effective.config.layout, 'child');
+  assert.deepEqual(result.map(({ manifest }) => manifest.key), ['child', 'parent']);
 });
