@@ -15,7 +15,7 @@ import type {
   SiteBehaviorSettings,
   UpdateSiteBehaviorSettings,
 } from './types.ts';
-import { behaviorRevision, InvalidSettingsError, normalizePermalinkSettings, permalinkRevision, presentationRevision, samePermalinks } from './validation.ts';
+import { behaviorRevision, InvalidSettingsError, normalizePermalinkSettings, permalinkRevision, presentationRevision, samePermalinks, siteArchiveBases } from './validation.ts';
 import { NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from './errors.ts';
 import { DESIGN_SYSTEM_KEYS, designValueKind, normalizeDesignSystem, parseDesignValue, sourceMap, type SiteDesignSystem, type SiteDesignSystemInput } from './design-system.ts';
 
@@ -331,7 +331,7 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
   const result = await client.query<{
     homepage_mode: 'latest_posts' | 'page'; homepage_post_id: string | null;
     cover_asset_id: string | null; cover_url: string | null; posts_post_id: string | null;
-    privacy_policy_post_id: string | null; posts_per_page: number;
+    privacy_policy_post_id: string | null; posts_per_page: number; category_base: string; tag_base: string;
     homepage_id: string | null; homepage_title: string | null; homepage_slug: string | null; homepage_body_markdown: string | null;
     posts_id: string | null; posts_title: string | null; posts_slug: string | null; posts_body_markdown: string | null;
     privacy_id: string | null; privacy_title: string | null; privacy_slug: string | null; privacy_body_markdown: string | null;
@@ -343,6 +343,8 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
            presentation.posts_post_id::TEXT,
            presentation.privacy_policy_post_id::TEXT,
            COALESCE(behavior.posts_per_page, 10)::INTEGER AS posts_per_page,
+           COALESCE(category_base.value_text, '') AS category_base,
+           COALESCE(tag_base.value_text, '') AS tag_base,
            homepage.id::TEXT AS homepage_id, homepage.title AS homepage_title,
            homepage.slug AS homepage_slug, homepage.body_markdown AS homepage_body_markdown,
            posts_page.id::TEXT AS posts_id, posts_page.title AS posts_title,
@@ -354,6 +356,12 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
       ON presentation.network_id = site.network_id AND presentation.site_id = site.id
     LEFT JOIN site_behavior_settings AS behavior
       ON behavior.network_id = site.network_id AND behavior.site_id = site.id
+    LEFT JOIN setting AS category_base
+      ON category_base.network_id = site.network_id AND category_base.site_id = site.id
+     AND category_base.setting_key = 'category_base' AND category_base.value_kind = 'text'
+    LEFT JOIN setting AS tag_base
+      ON tag_base.network_id = site.network_id AND tag_base.site_id = site.id
+     AND tag_base.setting_key = 'tag_base' AND tag_base.value_kind = 'text'
     LEFT JOIN assets AS cover
       ON cover.id = presentation.cover_asset_id AND cover.network_id = presentation.network_id
      AND cover.site_id = presentation.site_id AND cover.status = 'active' AND cover.mime_type LIKE 'image/%'
@@ -399,6 +407,7 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
     privacy_policy_post_id: row.privacy_policy_post_id,
     privacy_policy_post: sitePage(row.privacy_id, row.privacy_title, row.privacy_slug, row.privacy_body_markdown),
     posts_per_page: row.posts_per_page,
+    archive_bases: siteArchiveBases(row),
     navigation_items: navigation.rows,
     widgets: widgetRows,
   };

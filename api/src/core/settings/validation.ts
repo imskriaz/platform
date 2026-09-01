@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { SiteBehaviorSettings, SitePermalinkSettings, SitePresentation, UpdateNetworkSettingsInput, UpdateSiteBehaviorSettings, UpdateSitePermalinkSettingsInput, UpdateSitePresentation, UpdateSiteSettingsInput } from '@platform/api-client';
+import type { SiteArchiveBases, SiteBehaviorSettings, SitePermalinkSettings, SitePresentation, UpdateNetworkSettingsInput, UpdateSiteBehaviorSettings, UpdateSitePermalinkSettingsInput, UpdateSitePresentation, UpdateSiteSettingsInput } from '@platform/api-client';
 import { normalizeDesignSystem } from './design-system.ts';
 
 const LOCALE_PATTERN = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
@@ -18,6 +18,7 @@ const TOKENS = new Set(['%year%', '%monthnum%', '%day%', '%hour%', '%minute%', '
 const PRESENTATION_KEY_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u;
 const LOCATION_ID_PATTERN = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/u;
 const POST_FORMATS = new Set(['standard', 'aside', 'gallery', 'link', 'image', 'quote', 'status', 'video', 'audio', 'chat']);
+const RESERVED_ARCHIVE_BASES = new Set(['author', 'search']);
 
 export class InvalidSettingsError extends Error {}
 
@@ -122,13 +123,14 @@ function normalizePlacements<T extends { position: number; visible: boolean }>(i
   }).sort((left, right) => left.position - right.position || String((left as T & Record<typeof keyField, unknown>)[keyField]).localeCompare(String((right as T & Record<typeof keyField, unknown>)[keyField])));
 }
 
-export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'cover_asset_id' | 'posts_post_id' | 'privacy_policy_post_id' | 'navigation_items' | 'widgets'>): string {
+export function presentationRevision(value: Pick<SitePresentation, 'homepage_mode' | 'homepage_post_id' | 'cover_asset_id' | 'posts_post_id' | 'privacy_policy_post_id' | 'archive_bases' | 'navigation_items' | 'widgets'>): string {
   return createHash('sha256').update(JSON.stringify({
     homepage_mode: value.homepage_mode,
     homepage_post_id: value.homepage_post_id,
     cover_asset_id: value.cover_asset_id,
     posts_post_id: value.posts_post_id,
     privacy_policy_post_id: value.privacy_policy_post_id,
+    archive_bases: value.archive_bases,
     navigation_items: value.navigation_items,
     widgets: value.widgets,
   })).digest('base64url');
@@ -174,8 +176,25 @@ export function normalizePermalinkSettings(input: UpdateSitePermalinkSettingsInp
   const structure = normalizeStructure(input.structure);
   const categoryBase = normalizeBase(input.category_base);
   const tagBase = normalizeBase(input.tag_base);
+  siteArchiveBases({ category_base: categoryBase, tag_base: tagBase });
   if (typeof input.revision !== 'string' || !REVISION_PATTERN.test(input.revision)) throw new InvalidSettingsError('The settings revision is invalid.');
   return { structure, category_base: categoryBase, tag_base: tagBase, revision: input.revision };
+}
+
+export function siteArchiveBases(
+  value: Pick<SitePermalinkSettings, 'category_base' | 'tag_base'>,
+): SiteArchiveBases {
+  for (const base of [value.category_base, value.tag_base]) {
+    if (typeof base !== 'string' || base.length > 80 || (base.length > 0 && !BASE_PATTERN.test(base))) {
+      throw new InvalidSettingsError('A stored archive base is invalid.');
+    }
+  }
+  const category = value.category_base || 'category';
+  const tag = value.tag_base || 'tag';
+  if (category === tag || RESERVED_ARCHIVE_BASES.has(category) || RESERVED_ARCHIVE_BASES.has(tag)) {
+    throw new InvalidSettingsError('Archive bases must be distinct and cannot use reserved Core routes.');
+  }
+  return Object.freeze({ category, tag, author: 'author', search: 'search' });
 }
 
 export function permalinkRevision(value: Pick<SitePermalinkSettings, 'structure' | 'category_base' | 'tag_base'>): string {

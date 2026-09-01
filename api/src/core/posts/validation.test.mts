@@ -17,15 +17,19 @@ test('accepts the bounded public post pagination contract', () => {
     { limit: 10, offset: 0, locale: 'bn-BD' },
   );
   assert.deepEqual(
-    readPublicPostListQuery(request('limit=50&offset=0')),
-    { limit: 50, offset: 0 },
+    readPublicPostListQuery(request('limit=100&offset=0')),
+    { limit: 100, offset: 0 },
   );
+  assert.deepEqual(readPublicPostListQuery(request('search=%20news%20')), { limit: 50, offset: 0, search: 'news' });
+  assert.deepEqual(readPublicPostListQuery(request('category=platform-news')), { limit: 50, offset: 0, category: 'platform-news' });
+  assert.deepEqual(readPublicPostListQuery(request('tag=featured')), { limit: 50, offset: 0, tag: 'featured' });
+  assert.deepEqual(readPublicPostListQuery(request('author=amina')), { limit: 50, offset: 0, author: 'amina' });
 });
 
 test('rejects malformed, repeated, out-of-range, and unknown query parameters', () => {
   for (const query of [
     'limit=0',
-    'limit=51',
+    'limit=101',
     'limit=1.5',
     'limit=01',
     'limit=1&limit=2',
@@ -33,7 +37,12 @@ test('rejects malformed, repeated, out-of-range, and unknown query parameters', 
     'offset=10001',
     'offset=9007199254740992',
     'offset=',
-    'search=post',
+    'search=',
+    'search=%20%20',
+    `search=${'x'.repeat(121)}`,
+    'category=Platform-News',
+    'tag=featured&author=amina',
+    'search=news&category=updates',
     'locale=bn_BD',
   ]) {
     assert.throws(

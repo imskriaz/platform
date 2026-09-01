@@ -3597,6 +3597,12 @@ export interface components {
         PublishedPostPage: {
             items: components["schemas"]["PublishedPost"][];
             page: components["schemas"]["PageInfo"];
+            archive_context?: components["schemas"]["PublishedPostArchiveContext"];
+        };
+        PublishedPostArchiveContext: {
+            /** @enum {string} */
+            template: "category" | "tag" | "author" | "search";
+            label: string;
         };
         Notification: {
             id: string;
@@ -4587,9 +4593,18 @@ export interface components {
             privacy_policy_post_id: string | null;
             privacy_policy_post: components["schemas"]["SiteHomepagePost"] | null;
             posts_per_page: number;
+            archive_bases: components["schemas"]["SiteArchiveBases"];
             navigation_items: components["schemas"]["SiteNavigationPlacement"][];
             widgets: components["schemas"]["SiteWidgetPlacement"][];
             revision: string;
+        };
+        SiteArchiveBases: {
+            category: string;
+            tag: string;
+            /** @constant */
+            author: "author";
+            /** @constant */
+            search: "search";
         };
         UpdateSitePresentation: {
             /** @enum {string} */
@@ -5399,6 +5414,14 @@ export interface operations {
                 offset?: components["parameters"]["Offset"];
                 /** @description Preferred content locale; falls back to the Site default when unavailable. */
                 locale?: string;
+                /** @description Full-text search term. Mutually exclusive with category, tag, and author. */
+                search?: string;
+                /** @description Category slug. Mutually exclusive with search, tag, and author. */
+                category?: string;
+                /** @description Tag slug. Mutually exclusive with search, category, and author. */
+                tag?: string;
+                /** @description Network member slug. Mutually exclusive with search, category, and tag. */
+                author?: string;
             };
             header?: never;
             path?: never;

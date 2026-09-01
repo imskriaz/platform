@@ -1,12 +1,14 @@
 'use client';
 
-import { usePosts } from '@platform/api-client';
+import { usePosts, type PublishedPostArchiveContext } from '@platform/api-client';
 import { ErrorState, LoadingState, RemoteDataContainer } from '@platform/ui';
 import { notFound, useParams } from 'next/navigation';
 import { SitePageChrome, useSitePresentation } from '@/components/SiteChrome';
 import { formatMediumDate } from '@/lib/dateFormat';
 import { PublicPostDiscussion } from '@/components/public/PublicPostDiscussion';
 import { PublicPostBlocks } from '@/components/public/PublicPostBlocks';
+import { publicArchiveRoute } from '@/lib/publicArchive';
+import type { MessageTranslator } from '@/lib/messageTranslator';
 
 export default function SelectedSitePage() {
   const parameters = useParams<{ sitePath?: string[] }>();
@@ -16,8 +18,17 @@ export default function SelectedSitePage() {
   const privacyPage = presentation.data?.privacy_policy_post;
   const showsPosts = Boolean(postsPage && path === postsPage.slug);
   const postsPerPage = presentation.data?.posts_per_page ?? 10;
+  const archive = presentation.data
+    ? publicArchiveRoute(path, presentation.data.archive_bases)
+    : undefined;
   const posts = usePosts(
-    { limit: showsPosts ? postsPerPage : 100, offset: 0, locale },
+    {
+      limit: showsPosts || archive ? postsPerPage : 100,
+      offset: 0,
+      locale,
+      ...archive?.query,
+    },
+    { enabled: Boolean(presentation.data) },
   );
 
   if (info.isLoading || presentation.isLoading) return <SitePageChrome><LoadingState message={__('Loading Page…')} /></SitePageChrome>;
@@ -25,6 +36,28 @@ export default function SelectedSitePage() {
 
   if (privacyPage && path === privacyPage.slug) {
     return <SitePageChrome><theme.Page title={privacyPage.title}><PublicPostBlocks post={privacyPage} path={`/${path}`} /></theme.Page></SitePageChrome>;
+  }
+  if (archive) {
+    const context = posts.data?.archive_context;
+    if (posts.data && (!context || context.template !== archive.template)) notFound();
+    const routeLabel = Object.values(archive.query)[0] ?? '';
+    return (
+      <SitePageChrome>
+        <theme.Page title={context ? archiveTitle(context, __) : routeLabel} template={archive.template}>
+          <RemoteDataContainer
+            data={posts.data}
+            emptyTitle={__('No posts found')}
+            emptyDescription={__('No published content matches this archive.')}
+            error={posts.error}
+            isLoading={posts.isLoading}
+            isEmpty={(data) => data.items.length === 0}
+            onRetry={() => posts.refetch()}
+          >
+            {(data) => <theme.Collection>{data.items.map((item) => <theme.Card key={item.id} eyebrow={item.post_type} title={item.title} description={item.excerpt || item.body_markdown} metadata={item.published_at ? formatMediumDate(item.published_at, '') : item.status} />)}</theme.Collection>}
+          </RemoteDataContainer>
+        </theme.Page>
+      </SitePageChrome>
+    );
   }
   const post = posts.data?.items.find((candidate) => {
     const permalink = candidate.permalink_path.replace(/^\/+|\/+$/gu, '');
@@ -65,4 +98,11 @@ export default function SelectedSitePage() {
       </theme.Page>
     </SitePageChrome>
   );
+}
+
+function archiveTitle(context: PublishedPostArchiveContext, translate: MessageTranslator): string {
+  if (context.template === 'category') return translate('Category: {name}', { name: context.label });
+  if (context.template === 'tag') return translate('Tag: {name}', { name: context.label });
+  if (context.template === 'author') return translate('Posts by {name}', { name: context.label });
+  return translate('Search results for {query}', { query: context.label });
 }

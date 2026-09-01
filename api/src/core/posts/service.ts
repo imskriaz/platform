@@ -65,6 +65,7 @@ export class PublicPostService implements PublicPostServiceContract {
         offset: records.offset,
         total: records.total,
       },
+      ...(records.archiveContext ? { archive_context: records.archiveContext } : {}),
     };
     return this.hooks.applyFilters('core.posts.public.list', page, tenant, input);
   }

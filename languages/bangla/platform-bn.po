@@ -3425,3 +3425,21 @@ msgstr "উত্তর"
 
 msgid "Save comment"
 msgstr "মন্তব্য সংরক্ষণ করুন"
+
+msgid "Category: {name}"
+msgstr "বিভাগ: {name}"
+
+msgid "Tag: {name}"
+msgstr "ট্যাগ: {name}"
+
+msgid "Posts by {name}"
+msgstr "{name}-এর পোস্টসমূহ"
+
+msgid "Search results for {query}"
+msgstr "{query}-এর অনুসন্ধান ফলাফল"
+
+msgid "No posts found"
+msgstr "কোনো পোস্ট পাওয়া যায়নি"
+
+msgid "No published content matches this archive."
+msgstr "এই আর্কাইভের সঙ্গে মেলে এমন কোনো প্রকাশিত কনটেন্ট নেই।"

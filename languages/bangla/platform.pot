@@ -398,6 +398,9 @@ msgstr ""
 msgid "Category example:"
 msgstr ""
 
+msgid "Category: {name}"
+msgstr ""
+
 msgid "Change"
 msgstr ""
 
@@ -1745,6 +1748,12 @@ msgstr ""
 msgid "No other Sites are available."
 msgstr ""
 
+msgid "No posts found"
+msgstr ""
+
+msgid "No published content matches this archive."
+msgstr ""
+
 msgid "No renewal scheduled"
 msgstr ""
 
@@ -2048,6 +2057,9 @@ msgid "Posts"
 msgstr ""
 
 msgid "Posts Page"
+msgstr ""
+
+msgid "Posts by {name}"
 msgstr ""
 
 msgid "Posts per page"
@@ -2398,6 +2410,9 @@ msgstr ""
 msgid "Search loaded rows…"
 msgstr ""
 
+msgid "Search results for {query}"
+msgstr ""
+
 msgid "Searching Marketplace…"
 msgstr ""
 
@@ -2699,6 +2714,9 @@ msgid "Tag base"
 msgstr ""
 
 msgid "Tag example:"
+msgstr ""
+
+msgid "Tag: {name}"
 msgstr ""
 
 msgid "Tagline"

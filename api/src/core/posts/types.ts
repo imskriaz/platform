@@ -6,7 +6,13 @@ import type { ActiveLanguagesService } from '../languages/service.ts';
 import type { NormalizedPageInput } from '../pagination.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
-export type PublicPostListInput = NormalizedPageInput & { locale?: string };
+export type PublicPostListInput = NormalizedPageInput & {
+  locale?: string;
+  search?: string;
+  category?: string;
+  tag?: string;
+  author?: string;
+};
 
 export type PublishedPost = PublishedPostPage['items'][number];
 
@@ -36,6 +42,7 @@ export type PublishedPostRecords = {
   offset: number;
   total: number;
   permalinkStructure: string;
+  archiveContext?: NonNullable<PublishedPostPage['archive_context']>;
 };
 
 export interface PostTypeCatalog {

@@ -37,7 +37,7 @@ function services(authenticated = true): PublicRouteServices {
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
     languageCatalogs: { get: async (_tenant, locale) => ({ locale, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} }) },
-    settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, navigation_items: [], widgets: [], revision: 'A'.repeat(43) }) },
+    settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], revision: 'A'.repeat(43) }) },
     notifications: {
       list: async () => ({
         items: [],
@@ -141,6 +141,31 @@ test('routes public resources through generated shapes and strict queries', asyn
     services(),
   );
   assert.equal(invalid.status, 400);
+});
+
+test('routes one bounded public archive selector to the post authority', async () => {
+  const runtime = services();
+  let received: unknown;
+  runtime.posts = {
+    listPublished: async (_tenant, input) => {
+      received = input;
+      return {
+        items: [],
+        page: { limit: 12, offset: 0, total: 0 },
+        archive_context: { template: 'category', label: 'Platform news' },
+      };
+    },
+  };
+
+  const response = await routePublicOperation(
+    'listPosts',
+    new Request('http://site.localhost/posts?category=platform-news&locale=bn&limit=12'),
+    tenant,
+    runtime,
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(received, { category: 'platform-news', locale: 'bn', limit: 12, offset: 0 });
+  assert.deepEqual((await response.json() as { archive_context?: unknown }).archive_context, { template: 'category', label: 'Platform news' });
 });
 
 test('uses canonical revisions for public conditional presentation and block reads', async () => {

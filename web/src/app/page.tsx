@@ -10,7 +10,10 @@ import { PublicPostBlocks } from "@/components/public/PublicPostBlocks";
 export default function HomePage() {
   const { info, presentation, session, site, surface, navigation, theme, layoutAreas, locale, __ } =
     useSitePresentation();
-  const posts = usePosts({ limit: presentation.data?.posts_per_page ?? 10, offset: 0, locale });
+  const posts = usePosts(
+    { limit: presentation.data?.posts_per_page ?? 10, offset: 0, locale },
+    { enabled: Boolean(presentation.data) },
+  );
 
   if (info.isLoading || presentation.isLoading) {
     return (

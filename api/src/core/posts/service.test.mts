@@ -66,6 +66,14 @@ test('includes a non-empty optional excerpt', async () => {
   assert.equal(result.items[0]?.excerpt, 'Summary');
 });
 
+test('preserves authoritative archive context without moving routing into Themes', async () => {
+  const repository = new FakeRepository([], { template: 'category', label: 'Platform news' });
+  const service = new PublicPostService(repository, catalog([postType()]), languages([]));
+  const result = await service.listPublished(tenant, { limit: 20, offset: 0, category: 'platform-news' });
+
+  assert.deepEqual(result.archive_context, { template: 'category', label: 'Platform news' });
+});
+
 test('rejects duplicate post type authorities and non-public repository output', async () => {
   const duplicateService = new PublicPostService(
     new FakeRepository([]),
@@ -91,9 +99,11 @@ test('rejects duplicate post type authorities and non-public repository output',
 class FakeRepository implements PublishedPostRepositoryContract {
   public publicPostTypes: readonly string[] = [];
   private readonly items: PublishedPostRecord[];
+  private readonly archiveContext?: { template: 'category' | 'tag' | 'author' | 'search'; label: string };
 
-  constructor(items: PublishedPostRecord[]) {
+  constructor(items: PublishedPostRecord[], archiveContext?: { template: 'category' | 'tag' | 'author' | 'search'; label: string }) {
     this.items = items;
+    this.archiveContext = archiveContext;
   }
 
   async listPublished(
@@ -108,6 +118,7 @@ class FakeRepository implements PublishedPostRepositoryContract {
       offset: input.offset,
       total: this.items.length,
       permalinkStructure: '/%year%/%postname%/',
+      ...(this.archiveContext ? { archiveContext: this.archiveContext } : {}),
     };
   }
 }

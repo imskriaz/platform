@@ -190,12 +190,14 @@ export type SiteDesignSystem = Schemas['SiteDesignSystem'];
 export type SiteDesignSystemInput = Schemas['SiteDesignSystemInput'];
 export type SiteDesignSystemSources = Schemas['SiteDesignSystemSources'];
 export type SitePresentation = Schemas['SitePresentation'];
+export type SiteArchiveBases = Schemas['SiteArchiveBases'];
 export type UpdateSitePresentation = Schemas['UpdateSitePresentation'];
 export type SiteNavigationPlacement = Schemas['SiteNavigationPlacement'];
 export type SiteWidgetPlacement = Schemas['SiteWidgetPlacement'];
 export type SitePermalinkSettings = Schemas['SitePermalinkSettings'];
 export type UpdateSitePermalinkSettingsInput = Schemas['UpdateSitePermalinkSettings'];
 export type PageInfo = Schemas['PageInfo'];
+export type PublishedPostArchiveContext = Schemas['PublishedPostArchiveContext'];
 export type PlatformNetwork = Schemas['PlatformNetwork'];
 export type PlatformSite = Schemas['PlatformSite'];
 export type PlatformNetworkPage = Schemas['PlatformNetworkPage'];
@@ -655,14 +657,24 @@ export function useAccessibleNetworks({ enabled = true }: { enabled?: boolean } 
 }
 
 export function usePosts(
-  page: { limit: number; offset: number; locale?: string } = { limit: 30, offset: 0 },
+  query: ListPostsQuery = {},
+  options?: Omit<UseQueryOptions<PublishedPostPage, ApiError>, 'queryKey' | 'queryFn'>,
 ) {
+  const parameters = new URLSearchParams();
+  parameters.set('limit', String(query.limit ?? 30));
+  parameters.set('offset', String(query.offset ?? 0));
+  for (const name of ['locale', 'search', 'category', 'tag', 'author'] as const) {
+    const value = query[name];
+    if (value) parameters.set(name, value);
+  }
+  const queryString = parameters.toString();
   return useQuery({
-    queryKey: [...queryKeys.posts, page.limit, page.offset, page.locale ?? ''],
+    queryKey: [...queryKeys.posts, queryString],
     queryFn: () =>
       browserApi.request<PublishedPostPage>(
-        `/api/v1/posts?limit=${page.limit}&offset=${page.offset}${page.locale ? `&locale=${encodeURIComponent(page.locale)}` : ''}`,
+        `/api/v1/posts?${queryString}`,
       ),
+    ...options,
   });
 }
 
@@ -1936,6 +1948,7 @@ export function useUpdateSitePermalinkSettings(
     ...options,
     onSuccess: (data, ...arguments_) => {
       queryClient.setQueryData(queryKeys.sitePermalinkSettings, data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.sitePresentation });
       queryClient.invalidateQueries({ queryKey: queryKeys.posts });
       options?.onSuccess?.(data, ...arguments_);
     },

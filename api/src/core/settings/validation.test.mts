@@ -51,6 +51,8 @@ test('normalizes retry-safe permalink settings and computes a stable revision', 
   });
   assert.match(permalinkRevision(input), /^[A-Za-z0-9_-]{43}$/u);
   assert.deepEqual(normalizePermalinkSettings({ structure: '', category_base: '', tag_base: '', revision: 'A'.repeat(43) }).structure, '');
+  assert.throws(() => normalizePermalinkSettings({ structure: '', category_base: 'search', tag_base: '', revision: 'A'.repeat(43) }));
+  assert.throws(() => normalizePermalinkSettings({ structure: '', category_base: 'topics', tag_base: 'topics', revision: 'A'.repeat(43) }));
 });
 
 test('normalizes bounded presentation placements and requires a Page for static home', () => {
@@ -61,7 +63,7 @@ test('normalizes bounded presentation placements and requires a Page for static 
     widgets: [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: false }],
   });
   assert.equal(input.homepage_post_id, '12');
-  assert.match(presentationRevision(input), /^[A-Za-z0-9_-]{43}$/u);
+  assert.match(presentationRevision({ ...input, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' } }), /^[A-Za-z0-9_-]{43}$/u);
   assert.throws(() => normalizePresentation({ ...input, homepage_post_id: null }));
   assert.throws(() => normalizePresentation({ ...input, navigation_items: [...input.navigation_items, input.navigation_items[0]] }));
   assert.throws(() => normalizePresentation({ ...input, posts_post_id: '12' }));

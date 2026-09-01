@@ -68,6 +68,8 @@ const PUBLISHED_POST_COLUMNS = `
 type PublishedPostRow = {
   total: string;
   permalink_structure: string;
+  archive_template: 'category' | 'tag' | 'author' | 'search' | null;
+  archive_label: string | null;
   id: string | null;
   author_user_id: string;
   author_slug: string;
@@ -134,6 +136,49 @@ export class PublishedPostRepository {
               ON source_site.network_id=post.network_id AND source_site.id=post.site_id
             CROSS JOIN site_configuration
             WHERE post.post_type = ANY($3::VARCHAR[])
+              AND post.status = 'published'
+              AND post.visibility = 'public'
+              AND (
+                $7 = '' OR to_tsvector(
+                  'simple'::regconfig,
+                  COALESCE(post.title, '') || ' ' || COALESCE(post.excerpt, '') || ' ' || COALESCE(post.body_markdown, '')
+                ) @@ websearch_to_tsquery('simple'::regconfig, $7)
+              )
+              AND ($8 = '' OR EXISTS (
+                SELECT 1
+                FROM term_relationship AS relationship
+                JOIN term
+                  ON term.id = relationship.term_id
+                 AND term.network_id = relationship.network_id
+                WHERE relationship.network_id = post.network_id
+                  AND relationship.post_id = post.id
+                  AND term.taxonomy = 'category'
+                  AND term.locale = post.locale
+                  AND term.slug = $8
+                  AND term.status = 'active'
+              ))
+              AND ($9 = '' OR EXISTS (
+                SELECT 1
+                FROM term_relationship AS relationship
+                JOIN term
+                  ON term.id = relationship.term_id
+                 AND term.network_id = relationship.network_id
+                WHERE relationship.network_id = post.network_id
+                  AND relationship.post_id = post.id
+                  AND term.taxonomy = 'tag'
+                  AND term.locale = post.locale
+                  AND term.slug = $9
+                  AND term.status = 'active'
+              ))
+              AND ($10 = '' OR EXISTS (
+                SELECT 1
+                FROM user_data AS membership
+                WHERE membership.network_id = post.network_id
+                  AND membership.membership_user_id = post.author_user_id
+                  AND membership.record_type = 'membership'
+                  AND membership.member_slug = $10
+                  AND membership.status = 'active'
+              ))
             ORDER BY post.translation_group_id,
               (post.locale = COALESCE(NULLIF($6, ''), site_configuration.default_locale)) DESC,
               (post.locale = site_configuration.default_locale) DESC,
@@ -147,12 +192,72 @@ export class PublishedPostRepository {
             SELECT * FROM locale_posts
             ORDER BY COALESCE(published_at, created_at) DESC,id DESC
             LIMIT $4 OFFSET $5
+          ),
+          archive_context AS (
+            SELECT CASE
+              WHEN $7 <> '' THEN 'search'
+              WHEN $8 <> '' THEN 'category'
+              WHEN $9 <> '' THEN 'tag'
+              WHEN $10 <> '' THEN 'author'
+              ELSE NULL
+            END AS archive_template,
+            CASE
+              WHEN $7 <> '' THEN $7
+              WHEN $8 <> '' THEN (
+                SELECT term.name
+                FROM term
+                WHERE term.network_id = $1::BIGINT
+                  AND term.taxonomy = 'category'
+                  AND term.slug = $8
+                  AND term.status = 'active'
+                ORDER BY (term.locale = COALESCE(NULLIF($6, ''), site_configuration.default_locale)) DESC,
+                  (term.locale = site_configuration.default_locale) DESC, term.id
+                LIMIT 1
+              )
+              WHEN $9 <> '' THEN (
+                SELECT term.name
+                FROM term
+                WHERE term.network_id = $1::BIGINT
+                  AND term.taxonomy = 'tag'
+                  AND term.slug = $9
+                  AND term.status = 'active'
+                ORDER BY (term.locale = COALESCE(NULLIF($6, ''), site_configuration.default_locale)) DESC,
+                  (term.locale = site_configuration.default_locale) DESC, term.id
+                LIMIT 1
+              )
+              WHEN $10 <> '' THEN (
+                SELECT account.display_name
+                FROM user_data AS membership
+                JOIN users AS account ON account.id = membership.membership_user_id
+                WHERE membership.network_id = $1::BIGINT
+                  AND membership.record_type = 'membership'
+                  AND membership.member_slug = $10
+                  AND membership.status = 'active'
+                  AND account.status = 'active'
+                LIMIT 1
+              )
+              ELSE NULL
+            END AS archive_label
+            FROM site_configuration
           )
-          SELECT visible_count.total,site_configuration.permalink_structure,visible_posts.*
+          SELECT visible_count.total,site_configuration.permalink_structure,
+            archive_context.archive_template,archive_context.archive_label,visible_posts.*
           FROM site_configuration
           CROSS JOIN visible_count
+          CROSS JOIN archive_context
           LEFT JOIN visible_posts ON TRUE
-        `, [tenant.network_id, tenant.site_id, publicPostTypes, input.limit, input.offset, input.locale ?? '']);
+        `, [
+          tenant.network_id,
+          tenant.site_id,
+          publicPostTypes,
+          input.limit,
+          input.offset,
+          input.locale ?? '',
+          input.search ?? '',
+          input.category ?? '',
+          input.tag ?? '',
+          input.author ?? '',
+        ]);
         const first = result.rows[0];
         if (!first) throw new Error('The resolved Site is not active.');
         const total = parseDatabaseCount(first.total, {
@@ -160,12 +265,16 @@ export class PublishedPostRepository {
           overflow: 'Post count exceeds the supported range.',
         });
 
+        const archiveContext = first.archive_template && first.archive_label
+          ? { template: first.archive_template, label: first.archive_label }
+          : undefined;
         return {
           items: result.rows.filter(hasPost).map(postRecordFromRow),
           limit: input.limit,
           offset: input.offset,
           total,
           permalinkStructure: first.permalink_structure,
+          ...(archiveContext ? { archiveContext } : {}),
         };
       },
     );

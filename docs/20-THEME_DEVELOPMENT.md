@@ -5,7 +5,7 @@ A Theme owns presentation only. Core remains authoritative for routing, authoriz
 ## Package and manifest
 
 `manifest.json` is the authority and must contain the shared identity fields (`key`, `name`, `summary`, public `author`, and semver `version`) plus `slotApiVersion`, `styleEntry: "style.css"`, `themeConfigEntry: "theme.json"`, and `templatesDirectory: "templates"`. `author` and `version` provide WordPress `Author`/`Version` header parity. Runtime activation requires `style.css`, `theme.json`, and the complete standard template set: index, single, page, archive, category, tag, author, search, singular, and not-found. Optional `parts/`, `patterns/`, and `styles/` remain data assets.
-Marketplace updates use the same stable/beta channel and monotonic semver rules as Plugins. A Theme update is staged and requires the normal managed restart boundary; no update replaces active presentation data in place.
+Marketplace updates use the same stable/beta channel and monotonic semver rules as Plugins. A Theme update is staged, validated, and activated by the durable reconciliation task; no candidate replaces active presentation data in place, and long-lived API runtimes swap only to the complete committed registry snapshot.
 
 Use lowercase kebab-case keys and semver. Dependencies are exact and validated before activation. Themes are Site presentation: activation is Site-scoped even when a manifest advertises the shared scope shape. The safe fallback is Core's compiled `twentytwentyfive` Theme; unknown or incompatible keys must resolve to it without losing the user's content or permissions.
 
@@ -14,6 +14,8 @@ Use lowercase kebab-case keys and semver. Dependencies are exact and validated b
 Implement `SiteThemeDefinition` and its `Root`, `Header`, `Footer`, `Home`, `Page`, `Collection`, `Card`, `Pagination`, and `Auth` components. Preserve the prop contracts, semantic landmarks, focus order, and loading/empty/error states. `slotApiVersion` must equal the supported `SITE_THEME_SLOT_API_VERSION`.
 
 Use the shared `FormThemeAdapter` and `BlockThemeDefinition`; register block renderers with a stable `core.<type>` key. Unknown blocks must remain safely renderable or visibly recoverable. A Theme may style or compose a block, but may not bypass field validation, capability checks, or post persistence.
+
+Core selects the standard templates. `index`, `page`, `single`, `singular`, `archive`, and `not-found` cover ordinary content; category, tag, author, and search archive routes select their matching templates from the effective Site archive bases and the typed public-post response. A Theme receives only the selected template and rendered slot. It must not interpret path segments, construct a search query, resolve a term/member, or choose a different content authority.
 
 Declare `menuLocations` and `widgetAreas` as stable IDs. Core composes navigation from Core and Plugin contributions; preserve `href`, `aria-current`, parent/child relationships, and Site URL resolution. Do not hardcode Plugin routes or hide a destination based on tenant/user identity.
 

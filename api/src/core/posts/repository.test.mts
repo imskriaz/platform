@@ -14,7 +14,7 @@ test('runs the public list under resolved tenant RLS context with bounded determ
   const calls: Array<{ text: string; values?: readonly unknown[] }> = [];
   const responses = [
     { rows: [{
-      total: '1', permalink_structure: '/%postname%/', id: '42', author_user_id: '7', author_slug: 'editor', post_type: 'post',
+      total: '1', permalink_structure: '/%postname%/', archive_template: 'category', archive_label: 'Platform news', id: '42', author_user_id: '7', author_slug: 'editor', post_type: 'post',
       source_site_id: '22', locale: 'en', primary_locale: 'en', title: 'Title', slug: 'title',
       excerpt: '', body_markdown: 'Body', category_term_ids: ['3'], tag_term_ids: ['4'],
       primary_category_slug: 'news', published_at: new Date('2026-08-14T10:00:00Z'),
@@ -34,7 +34,7 @@ test('runs the public list under resolved tenant RLS context with bounded determ
 
   const result = await new PublishedPostRepository(transaction).listPublished(
     tenant,
-    { limit: 25, offset: 10, locale: 'bn' },
+    { limit: 25, offset: 10, locale: 'bn', category: 'platform-news' },
     ['post', 'events.item'],
   );
 
@@ -42,10 +42,13 @@ test('runs the public list under resolved tenant RLS context with bounded determ
   assert.match(calls[0]?.text ?? '', /effective_published_site_posts/u);
   assert.match(calls[0]?.text ?? '', /ORDER BY COALESCE\(published_at, created_at\) DESC,id DESC/u);
   assert.match(calls[0]?.text ?? '', /DISTINCT ON \(post\.translation_group_id\)/u);
-  assert.deepEqual(calls[0]?.values, ['2', '21', ['post', 'events.item'], 25, 10, 'bn']);
+  assert.match(calls[0]?.text ?? '', /to_tsvector/u);
+  assert.match(calls[0]?.text ?? '', /term\.taxonomy = 'category'/u);
+  assert.deepEqual(calls[0]?.values, ['2', '21', ['post', 'events.item'], 25, 10, 'bn', '', 'platform-news', '', '']);
   assert.equal(result.total, 1);
   assert.equal(result.items[0]?.sourceSiteId, '22');
   assert.equal(result.permalinkStructure, '/%postname%/');
+  assert.deepEqual(result.archiveContext, { template: 'category', label: 'Platform news' });
 });
 
 test('rejects an unsafe PostgreSQL count instead of losing precision', async () => {

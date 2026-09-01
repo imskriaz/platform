@@ -215,6 +215,22 @@ paths:
           in: query
           description: Preferred content locale; falls back to the Site default when unavailable.
           schema: {type: string, pattern: '^[a-z]{2,3}(?:-[A-Z]{2})?$'}
+        - name: search
+          in: query
+          description: Full-text search term. Mutually exclusive with category, tag, and author.
+          schema: {type: string, minLength: 1, maxLength: 120}
+        - name: category
+          in: query
+          description: Category slug. Mutually exclusive with search, tag, and author.
+          schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+        - name: tag
+          in: query
+          description: Tag slug. Mutually exclusive with search, category, and author.
+          schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+        - name: author
+          in: query
+          description: Network member slug. Mutually exclusive with search, category, and tag.
+          schema: {type: string, minLength: 1, maxLength: 120, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
       responses:
         '200':
           description: Posts visible on the resolved site.
@@ -4854,10 +4870,19 @@ components:
         updated_at: {type: string, format: date-time}
     PublishedPostPage:
       type: object
+      additionalProperties: false
       required: [items, page]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PublishedPost'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+        archive_context: {$ref: '#/components/schemas/PublishedPostArchiveContext'}
+    PublishedPostArchiveContext:
+      type: object
+      additionalProperties: false
+      required: [template, label]
+      properties:
+        template: {type: string, enum: [category, tag, author, search]}
+        label: {type: string, minLength: 1, maxLength: 160}
     Notification:
       type: object
       additionalProperties: false
@@ -6226,7 +6251,7 @@ components:
     SitePresentation:
       type: object
       additionalProperties: false
-      required: [homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, navigation_items, widgets, revision]
+      required: [homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, archive_bases, navigation_items, widgets, revision]
       properties:
         homepage_mode: {type: string, enum: [latest_posts, page]}
         homepage_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
@@ -6238,9 +6263,19 @@ components:
         privacy_policy_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
         privacy_policy_post: {oneOf: [{$ref: '#/components/schemas/SiteHomepagePost'}, {type: 'null'}]}
         posts_per_page: {type: integer, minimum: 1, maximum: 100}
+        archive_bases: {$ref: '#/components/schemas/SiteArchiveBases'}
         navigation_items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SiteNavigationPlacement'}}
         widgets: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteWidgetPlacement'}}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    SiteArchiveBases:
+      type: object
+      additionalProperties: false
+      required: [category, tag, author, search]
+      properties:
+        category: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+        tag: {type: string, minLength: 1, maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+        author: {type: string, const: author}
+        search: {type: string, const: search}
     UpdateSitePresentation:
       type: object
       additionalProperties: false
