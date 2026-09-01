@@ -3,15 +3,16 @@ import test from 'node:test';
 import { DatabaseWhatsAppBaileysAuthStore } from './auth-store.ts';
 import { WhatsAppBaileysAuthVault } from './auth-vault.ts';
 import type { WhatsAppBaileysAdapter, WhatsAppBaileysStateRepositoryContract } from './types.ts';
+import type { PluginCredentialVault } from '@platform/notification-contracts';
 
 const channel = {
   id: '8', networkId: '3', channelKey: 'core.whatsapp', type: 'whatsapp' as const,
   driverKey: 'whatsapp-baileys.web',
 };
-const environment = {
-  NOTIFICATION_CREDENTIAL_KEYS: JSON.stringify({ current: Buffer.alloc(32, 7).toString('base64url') }),
-  NOTIFICATION_CREDENTIAL_CURRENT_KEY: 'current',
-};
+const credentialVault = {
+  seal: async (_binding: unknown, value: string) => value,
+  open: async (_binding: unknown, value: string) => value,
+} as PluginCredentialVault;
 
 test('Signal store clear never removes credentials, connection state, or lease metadata', async () => {
   let clearSignals = 0;
@@ -34,7 +35,7 @@ test('Signal store clear never removes credentials, connection state, or lease m
     hydrateSignalKey: (_type: string, value: unknown) => value,
   } as unknown as WhatsAppBaileysAdapter;
   const store = await DatabaseWhatsAppBaileysAuthStore.create(
-    channel, repository, new WhatsAppBaileysAuthVault(environment), adapter, 'a'.repeat(32),
+    channel, repository, new WhatsAppBaileysAuthVault(credentialVault), adapter, 'a'.repeat(32),
   );
   await store.state.keys.clear?.();
   assert.equal(clearSignals, 1);
@@ -53,8 +54,8 @@ test('never persists the short-lived phone pairing code from credential updates'
     clearSignalKeys: async () => undefined,
   } as unknown as WhatsAppBaileysStateRepositoryContract;
   const passthroughVault = {
-    seal: (_channel: unknown, _key: string, value: string) => value,
-    open: (_channel: unknown, _key: string, value: string) => value,
+    seal: async (_channel: unknown, _key: string, value: string) => value,
+    open: async (_channel: unknown, _key: string, value: string) => value,
   } as unknown as WhatsAppBaileysAuthVault;
   const adapter = {
     initialCredentials: async () => ({ registered: false, pairingCode: undefined }),
@@ -85,8 +86,8 @@ test('a late credential write from an expired lease cannot overwrite a newer gen
     clearSignalKeys: async () => undefined,
   } as unknown as WhatsAppBaileysStateRepositoryContract;
   const passthroughVault = {
-    seal: (_channel: unknown, _key: string, value: string) => value,
-    open: (_channel: unknown, _key: string, value: string) => value,
+    seal: async (_channel: unknown, _key: string, value: string) => value,
+    open: async (_channel: unknown, _key: string, value: string) => value,
   } as unknown as WhatsAppBaileysAuthVault;
   const adapter = {
     initialCredentials: async () => ({ registered: false }),

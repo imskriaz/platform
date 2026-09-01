@@ -16,7 +16,7 @@ Keys use lowercase kebab case. Dependencies are exact key/version pairs; depende
 
 ## Runtime boundary and lifecycle
 
-Core loads compiled, trusted registrations. Downloaded Marketplace archives are verified, staged, and isolated; they must not be evaluated in the API process. A Plugin must not read another extension's private state, session/challenge secrets, or database tables directly. Use a published Core service, repository, capability, or hook instead.
+Core loads compiled, trusted registrations. Downloaded Marketplace archives are verified, staged, and isolated; they must not be evaluated in the API process. A Plugin must not read another extension's private state, session/challenge secrets, environment, or database tables directly. Use a published Core service, repository, capability, or hook instead. The child process receives only non-secret Plugin identity variables.
 
 Declare the narrowest `allowedScopes` (`platform`, `network`, `site`) that the feature needs. Lifecycle state is inherited from the parent scope and writes are revision-safe, authorized, transactional, and forced-RLS protected. A Plugin must tolerate disabled, unavailable, dependency-blocked, and partially failed states.
 
@@ -32,6 +32,8 @@ Use the typed registrars exposed by Core:
 - frontend contributions: `createSitePlugin` for regions, admin menus, widgets, navigation, connections, and shortcodes.
 
 Registration is definition-driven and frozen before request execution. Return immutable values, keep callbacks bounded, and make repeated registration idempotent. Do not mutate Core registries after freeze.
+
+Notification and managed-connection scopes expose two host capabilities. `runTransaction` executes bounded SQL through a host-owned transaction; Core ignores Plugin-supplied privilege flags and derives RLS context from the active invocation. `credentialVault.seal/open` protects opaque Plugin state without disclosing the encryption key. Bind each value to its stable resource ID, optional Network ID, resource type, and canonical metadata key. Vault methods are asynchronous, limited to 44 KiB plaintext and 64 KiB ciphertext, available only during an active invocation, and fail closed. Never cache plaintext, pass key material through configuration, or implement a Plugin-local encryption-key environment.
 
 ## Core hook contract
 

@@ -6,6 +6,8 @@ const MAX_ACTIVE_INVOCATIONS = 16;
 const MAX_MESSAGE_BYTES = 1024 * 1024;
 const MAX_SQL_BYTES = 16 * 1024;
 const MAX_SQL_PARAMETERS = 64;
+const MAX_CREDENTIAL_BYTES = 44 * 1024;
+const MAX_CIPHERTEXT_BYTES = 64 * 1024;
 const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|do|call)\b/iu;
 const PLUGIN_KEY = /^[a-z][a-z0-9-]{0,63}$/u;
 const CONTRIBUTION_KEY = /^[a-z][a-z0-9-]{0,63}(?:\.[a-z][a-z0-9-]{0,63})+$/u;
@@ -36,16 +38,27 @@ try {
   const notificationDriverInstances = new Map();
   const managedConnectionInstances = new Map();
   const invocationContext = new (await import('node:async_hooks')).AsyncLocalStorage();
-  const environment = Object.freeze({});
   const runTransaction = (context, operation) => {
     const invocation = invocationContext.getStore();
     if (!invocation || !context || typeof operation !== 'function') throw coded('transaction.unavailable');
-    return transactionRpc(invocation.id, invocation.transactionContext, operation);
+    return transactionRpc(invocation.id, operation);
   };
+  const credentialVault = Object.freeze({
+    seal: (binding, plaintext) => {
+      const invocation = invocationContext.getStore();
+      if (!invocation) throw coded('credential.unavailable');
+      return credentialRpc('credential-seal', invocation.id, binding, plaintext);
+    },
+    open: (binding, ciphertext) => {
+      const invocation = invocationContext.getStore();
+      if (!invocation) throw coded('credential.unavailable');
+      return credentialRpc('credential-open', invocation.id, binding, ciphertext);
+    },
+  });
   if (typeof registration.registerNotificationDrivers === 'function') {
     registration.registerNotificationDrivers(Object.freeze({
-      environment,
       runTransaction,
+      credentialVault,
       register(driver) {
         if (notificationDrivers.length >= MAX_CONTRIBUTIONS) fail('registration.limit_exceeded');
         const descriptor = notificationDescriptor(driver);
@@ -57,8 +70,8 @@ try {
   }
   if (typeof registration.registerManagedChannelConnections === 'function') {
     registration.registerManagedChannelConnections(Object.freeze({
-      environment,
       runTransaction,
+      credentialVault,
       register(provider) {
         if (managedConnections.length >= MAX_CONTRIBUTIONS) fail('registration.limit_exceeded');
         const descriptor = connectionDescriptor(provider);
@@ -124,7 +137,7 @@ async function invoke(message, notificationDrivers, managedConnections, invocati
     } else {
       throw coded('invocation.unavailable');
     }
-    const value = await invocationContext.run({ id, transactionContext: message.transactionContext }, async () => Promise.race([
+    const value = await invocationContext.run({ id }, async () => Promise.race([
       Promise.resolve().then(() => operation()),
       new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })),
     ]));
@@ -138,10 +151,10 @@ async function invoke(message, notificationDrivers, managedConnections, invocati
   }
 }
 
-async function transactionRpc(invocationId, context, operation) {
+async function transactionRpc(invocationId, operation) {
   const id = `${invocationId}-tx-${Math.random().toString(36).slice(2, 12)}`;
   if (!/^[A-Za-z0-9-]{1,64}-tx-[a-z0-9]{1,16}$/u.test(id)) throw coded('transaction.invalid');
-  await request({ type: 'transaction-begin', id, invocationId, context });
+  await request({ type: 'transaction-begin', id, invocationId });
   const client = Object.freeze({
     query: async (sql, values = []) => {
       if (typeof sql !== 'string' || sql.length === 0 || Buffer.byteLength(sql, 'utf8') > MAX_SQL_BYTES
@@ -166,9 +179,32 @@ async function transactionRpc(invocationId, context, operation) {
   }
 }
 
+async function credentialRpc(type, invocationId, binding, value) {
+  const maximum = type === 'credential-seal' ? MAX_CREDENTIAL_BYTES : MAX_CIPHERTEXT_BYTES;
+  if (!validCredentialBinding(binding) || typeof value !== 'string'
+    || Buffer.byteLength(value, 'utf8') < 1 || Buffer.byteLength(value, 'utf8') > maximum) {
+    throw coded('credential.invalid');
+  }
+  const result = await request({ type, invocationId, binding, value });
+  if (typeof result !== 'string' || Buffer.byteLength(result, 'utf8') < 1
+    || Buffer.byteLength(result, 'utf8') > MAX_CIPHERTEXT_BYTES) {
+    throw coded('credential.result_invalid');
+  }
+  return result;
+}
+
+function validCredentialBinding(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value)
+    && typeof value.resourceId === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(value.resourceId)
+    && (value.networkId === undefined || (typeof value.networkId === 'string' && /^[1-9][0-9]{0,18}$/u.test(value.networkId)))
+    && typeof value.resourceType === 'string' && /^[a-z][a-z0-9_-]{0,63}$/u.test(value.resourceType)
+    && typeof value.key === 'string' && /^[a-z][a-z0-9._-]{0,159}$/u.test(value.key));
+}
+
 const requests = new Map();
 let requestCounter = 0;
 function request(message) {
+  if (requests.size >= MAX_ACTIVE_INVOCATIONS * 4) return Promise.reject(coded('host.overloaded'));
   const requestId = `${process.pid}-${++requestCounter}`;
   return new Promise((resolvePromise, reject) => {
     requests.set(requestId, { resolve: resolvePromise, reject });

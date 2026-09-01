@@ -11,13 +11,21 @@ import type {
   WhatsAppBaileysSocket,
   WhatsAppBaileysStateRepositoryContract,
 } from './types.ts';
+import type { PluginCredentialBinding, PluginCredentialVault } from '@platform/notification-contracts';
 
 const scope = { networkId: '3', platformAdmin: false, networkAdmin: true };
-const environment = {
-  NOTIFICATION_CREDENTIAL_KEYS: JSON.stringify({
-    current: Buffer.alloc(32, 7).toString('base64url'),
-  }),
-  NOTIFICATION_CREDENTIAL_CURRENT_KEY: 'current',
+const credentialVault: PluginCredentialVault = {
+  async seal(binding: PluginCredentialBinding, plaintext: string) {
+    return Buffer.from(JSON.stringify({ binding, plaintext }), 'utf8').toString('base64url');
+  },
+  async open(binding: PluginCredentialBinding, ciphertext: string) {
+    const decoded = JSON.parse(Buffer.from(ciphertext, 'base64url').toString('utf8')) as {
+      binding: PluginCredentialBinding;
+      plaintext: string;
+    };
+    assert.deepEqual(decoded.binding, binding);
+    return decoded.plaintext;
+  },
 };
 const channel = {
   id: '8', networkId: '3', channelKey: 'core.whatsapp', type: 'whatsapp' as const,
@@ -111,7 +119,7 @@ function fixture(scenario: FakeSocket['scenario']) {
       repository,
       adapter,
       new WhatsAppBaileysSocketCoordinator(1, 20),
-      environment,
+      credentialVault,
       async () => auth,
       { lifetimeMs, artifactWaitMs },
     ),
@@ -199,7 +207,7 @@ test('status is read-only when durable credentials cannot be opened', async () =
     repository,
     {} as WhatsAppBaileysAdapter,
     new WhatsAppBaileysSocketCoordinator(),
-    {},
+    credentialVault,
     async () => { throw new WhatsAppBaileysStateUnavailableError(); },
   );
 
@@ -220,7 +228,7 @@ test('status fails closed without deleting a pairing attempt that cannot be decr
     repository,
     {} as WhatsAppBaileysAdapter,
     new WhatsAppBaileysSocketCoordinator(),
-    environment,
+    credentialVault,
   );
 
   await assert.rejects(service.status(scope), WhatsAppBaileysStateUnavailableError);
@@ -251,7 +259,7 @@ test('a timed-out queued request never prepares or mutates channel configuration
     repository,
     {} as WhatsAppBaileysAdapter,
     coordinator,
-    {},
+    credentialVault,
     async () => { throw new Error('auth must not load'); },
     { lifetimeMs: 100, artifactWaitMs: 10 },
   );
@@ -289,7 +297,7 @@ test('a persisted connected session takes the cross-process lease and logs out r
     repository,
     { connect: async () => socket } as unknown as WhatsAppBaileysAdapter,
     new WhatsAppBaileysSocketCoordinator(),
-    {},
+    credentialVault,
     async () => auth,
   );
   const result = await service.disconnect(scope, { revision: '2' });
@@ -320,7 +328,7 @@ test('failed remote logout is reported while local credentials are still removed
     repository,
     { connect: async () => socket } as unknown as WhatsAppBaileysAdapter,
     new WhatsAppBaileysSocketCoordinator(),
-    {},
+    credentialVault,
     async () => auth,
   );
   const result = await service.disconnect(scope, { revision: '2' });

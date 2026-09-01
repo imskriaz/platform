@@ -47,8 +47,8 @@ export interface NotificationChannelDriver {
 }
 
 export type NotificationDriverRegistrationScope = {
-  readonly environment: Readonly<Record<string, string | undefined>>;
   readonly runTransaction: NotificationTransactionRunner;
+  readonly credentialVault: PluginCredentialVault;
   register(driver: NotificationChannelDriver): void;
 };
 
@@ -73,6 +73,18 @@ export type NotificationTransactionRunner = <T>(
   context: NotificationTransactionContext,
   operation: (client: NotificationDatabaseClient) => Promise<T>,
 ) => Promise<T>;
+
+export type PluginCredentialBinding = Readonly<{
+  resourceId: string;
+  networkId?: string;
+  resourceType: string;
+  key: string;
+}>;
+
+export interface PluginCredentialVault {
+  seal(binding: PluginCredentialBinding, plaintext: string): Promise<string>;
+  open(binding: PluginCredentialBinding, ciphertext: string): Promise<string>;
+}
 
 export type ManagedChannelConnectionScope = {
   channelId: string;
@@ -134,8 +146,8 @@ export type ManagedChannelConnectionProviderDescriptor = Pick<
 >;
 
 export type ManagedChannelConnectionRegistrationScope = {
-  readonly environment: Readonly<Record<string, string | undefined>>;
   readonly runTransaction: NotificationTransactionRunner;
+  readonly credentialVault: PluginCredentialVault;
   register(provider: ManagedChannelConnectionProvider): void;
 };
 

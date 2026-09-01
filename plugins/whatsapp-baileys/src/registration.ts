@@ -12,8 +12,7 @@ export const registration = Object.freeze({
   },
   registerManagedChannelConnections(scope: ManagedChannelConnectionRegistrationScope): void {
     const runtime = whatsappBaileysRuntime(
-      { runTransaction: scope.runTransaction },
-      scope.environment as NodeJS.ProcessEnv,
+      { runTransaction: scope.runTransaction, credentialVault: scope.credentialVault },
     );
     scope.register(new WhatsAppBaileysConnectionProvider(runtime.admin));
   },

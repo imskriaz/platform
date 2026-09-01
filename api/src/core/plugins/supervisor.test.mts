@@ -3,7 +3,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import type { NotificationTransactionContext } from '@platform/notification-contracts';
+import type {
+  NotificationTransactionContext,
+  PluginCredentialBinding,
+  PluginCredentialVault,
+} from '@platform/notification-contracts';
 import { IsolatedPluginError, IsolatedPluginSupervisor } from './supervisor.ts';
 
 test('loads and probes a bounded Plugin registration in a permission-restricted process', async () => {
@@ -93,6 +97,54 @@ test('mediates Plugin transaction calls through the host runner and bounds the c
       deadlineAt: Date.now() + 1_000,
     }), { providerMessageId: 'hello' });
     assert.deepEqual(contexts, [{ networkId: '42', notificationDelivery: true }]);
+  } finally {
+    await plugin.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('mediates credential operations through the invocation-bound host vault without child secrets', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  await writeFile(join(directory, 'server.mjs'), `
+    export const registration = Object.freeze({
+      registerNotificationDrivers(scope) {
+        if ('environment' in scope || process.env.NOTIFICATION_CREDENTIAL_KEYS) throw new Error('secret exposed');
+        scope.register({
+          key: 'sample.delivery', supportedTypes: ['sample'], configurationMode: 'manual',
+          ready() { return true; }, async send(channel, message) {
+            const binding = { resourceId: channel.id, networkId: channel.networkId, resourceType: channel.type, key: 'state.token' };
+            const sealed = await scope.credentialVault.seal(binding, message.body);
+            return { providerMessageId: await scope.credentialVault.open(binding, sealed) };
+          }
+        });
+      }
+    });
+  `);
+  const calls: Array<{ owner: string; operation: string; binding: PluginCredentialBinding }> = [];
+  const supervisor = new IsolatedPluginSupervisor({
+    startupTimeoutMs: 2_000,
+    credentialVaultFactory: (owner) => ({
+      async seal(binding, plaintext) {
+        calls.push({ owner, operation: 'seal', binding });
+        return `sealed:${plaintext}`;
+      },
+      async open(binding, ciphertext) {
+        calls.push({ owner, operation: 'open', binding });
+        return ciphertext.replace(/^sealed:/u, '');
+      },
+    } satisfies PluginCredentialVault),
+  });
+  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  try {
+    assert.deepEqual(await plugin.invoke({
+      target: 'notificationDriver', key: 'sample.delivery', method: 'send',
+      args: [{ id: '9', networkId: '42', type: 'sample' }, { body: 'opaque-value' }],
+      deadlineAt: Date.now() + 1_000,
+    }), { providerMessageId: 'opaque-value' });
+    assert.deepEqual(calls, [
+      { owner: 'sample', operation: 'seal', binding: { resourceId: '9', networkId: '42', resourceType: 'sample', key: 'state.token' } },
+      { owner: 'sample', operation: 'open', binding: { resourceId: '9', networkId: '42', resourceType: 'sample', key: 'state.token' } },
+    ]);
   } finally {
     await plugin.stop();
     await rm(directory, { recursive: true, force: true });

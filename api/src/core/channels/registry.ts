@@ -6,6 +6,7 @@ import type {
   NotificationTransport,
 } from '@platform/notification-contracts';
 import { validNotificationTransport } from './validation.ts';
+import { HostPluginCredentialVault } from '../extensions/plugin-credential-vault.ts';
 
 export class NotificationChannelDriverRegistry {
   private readonly drivers = new Map<string, NotificationChannelDriver>();
@@ -34,8 +35,8 @@ export class NotificationChannelDriverRegistry {
       throw new Error('Notification driver owners must be stable Plugin keys.');
     }
     return Object.freeze({
-      environment,
       runTransaction,
+      credentialVault: new HostPluginCredentialVault(owner, environment),
       register: (driver: NotificationChannelDriver) => this.registerOwned(owner, allowedScopes, driver),
     });
   }

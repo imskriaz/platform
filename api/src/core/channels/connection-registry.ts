@@ -7,6 +7,7 @@ import type {
 } from '@platform/notification-contracts';
 import { NotificationDriverUnavailableError } from './errors.ts';
 import { withTransaction } from '../../database/pool.ts';
+import { HostPluginCredentialVault } from '../extensions/plugin-credential-vault.ts';
 
 type RegisteredProvider = {
   provider: ManagedChannelConnectionProvider;
@@ -33,8 +34,8 @@ export class ManagedChannelConnectionRegistry {
       throw new Error('Managed channel connection registration scope is invalid.');
     }
     return Object.freeze({
-      environment,
       runTransaction,
+      credentialVault: new HostPluginCredentialVault(owner, environment),
       register: (provider: ManagedChannelConnectionProvider) => this.#register(
         owner,
         allowedScopes,

@@ -16,6 +16,9 @@ import type {
   WhatsAppBaileysStateRepositoryContract,
 } from './types.ts';
 import { WhatsAppBaileysStateUnavailableError } from './errors.ts';
+import type { PluginCredentialVault } from '@platform/notification-contracts';
+
+const credentialVault = {} as PluginCredentialVault;
 
 const channel = {
   id: '8', networkId: '3', channelKey: 'core.whatsapp', type: 'whatsapp' as const,
@@ -44,7 +47,7 @@ test('maps E.164 recipients to JIDs and reuses a deterministic provider message 
     flush: async () => undefined,
   } as unknown as WhatsAppBaileysAuthStore;
   const driver = new WhatsAppBaileysNotificationDriver(
-    repository, adapter, new WhatsAppBaileysSocketCoordinator(), {}, async () => auth,
+    repository, adapter, new WhatsAppBaileysSocketCoordinator(), credentialVault, async () => auth,
   );
   const result = await driver.send(channel, {
     idempotencyKey: 'a'.repeat(64), type: 'whatsapp', to: '+8801700000000', body: 'Hello',
@@ -69,7 +72,7 @@ test('fails terminally and disables the channel when durable auth state is absen
     flush: async () => undefined,
   } as unknown as WhatsAppBaileysAuthStore;
   const driver = new WhatsAppBaileysNotificationDriver(
-    repository, {} as WhatsAppBaileysAdapter, new WhatsAppBaileysSocketCoordinator(), {}, async () => auth,
+    repository, {} as WhatsAppBaileysAdapter, new WhatsAppBaileysSocketCoordinator(), credentialVault, async () => auth,
   );
   await assert.rejects(
     driver.send(channel, {
@@ -92,7 +95,7 @@ test('retries without clearing credentials when encrypted state is temporarily u
     repository,
     {} as WhatsAppBaileysAdapter,
     new WhatsAppBaileysSocketCoordinator(),
-    {},
+    credentialVault,
     async () => { throw new WhatsAppBaileysStateUnavailableError(); },
   );
 
@@ -131,7 +134,7 @@ test('closes the socket when the host delivery deadline is aborted', async () =>
     repository,
     { connect: async () => socket } as unknown as WhatsAppBaileysAdapter,
     new WhatsAppBaileysSocketCoordinator(),
-    {},
+    credentialVault,
     async () => auth,
   );
   const sending = driver.send(channel, {

@@ -3,44 +3,39 @@ import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
 import { WhatsAppBaileysNotificationDriver } from './driver.ts';
 import { PostgreSQLWhatsAppBaileysStateRepository } from './repository.ts';
 import { WhatsAppBaileysAdminService } from './service.ts';
-import type { NotificationTransactionRunner } from '@platform/notification-contracts';
+import type { NotificationTransactionRunner, PluginCredentialVault } from '@platform/notification-contracts';
 
 export type WhatsAppBaileysRuntime = ReturnType<typeof createWhatsAppBaileysRuntime>;
 
+const runtimes = new WeakMap<PluginCredentialVault, WhatsAppBaileysRuntime>();
+
 export type WhatsAppBaileysHost = {
   runTransaction: NotificationTransactionRunner;
+  credentialVault: PluginCredentialVault;
 };
 
 export function createWhatsAppBaileysRuntime(
   host: WhatsAppBaileysHost,
-  environment: NodeJS.ProcessEnv = process.env,
 ) {
   const repository = new PostgreSQLWhatsAppBaileysStateRepository(host.runTransaction);
   const adapter = new LazyWhiskeySocketsBaileysAdapter();
   const coordinator = new WhatsAppBaileysSocketCoordinator();
   return Object.freeze({
     driver: new WhatsAppBaileysNotificationDriver(
-      repository, adapter, coordinator, environment,
+      repository, adapter, coordinator, host.credentialVault,
     ),
     admin: new WhatsAppBaileysAdminService(
-      repository, adapter, coordinator, environment,
+      repository, adapter, coordinator, host.credentialVault,
     ),
   });
 }
 
-type RuntimeState = typeof globalThis & {
-  platformWhatsAppBaileysRuntime?: WhatsAppBaileysRuntime;
-};
-
 export function whatsappBaileysRuntime(
   host: WhatsAppBaileysHost,
-  environment: NodeJS.ProcessEnv = process.env,
 ): WhatsAppBaileysRuntime {
-  // Plugin validation supplies an isolated environment and host. Return a
-  // disposable composition for those callers so they cannot initialize the
-  // process-wide runtime before the live API or worker is composed.
-  if (environment !== process.env) return createWhatsAppBaileysRuntime(host, environment);
-  const state = globalThis as RuntimeState;
-  state.platformWhatsAppBaileysRuntime ??= createWhatsAppBaileysRuntime(host, environment);
-  return state.platformWhatsAppBaileysRuntime;
+  const existing = runtimes.get(host.credentialVault);
+  if (existing) return existing;
+  const runtime = createWhatsAppBaileysRuntime(host);
+  runtimes.set(host.credentialVault, runtime);
+  return runtime;
 }

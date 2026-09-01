@@ -6,6 +6,7 @@ import {
   type DriverResult,
   type DriverSendContext,
   type NotificationChannelDriver,
+  type PluginCredentialVault,
 } from '@platform/notification-contracts';
 import { LazyWhiskeySocketsBaileysAdapter, permanentBaileysDisconnect } from './lazy-adapter.ts';
 import { DatabaseWhatsAppBaileysAuthStore } from './auth-store.ts';
@@ -51,13 +52,13 @@ export class WhatsAppBaileysNotificationDriver implements NotificationChannelDri
     repository: WhatsAppBaileysStateRepositoryContract,
     adapter: WhatsAppBaileysAdapter = new LazyWhiskeySocketsBaileysAdapter(),
     coordinator: WhatsAppBaileysSocketCoordinator = new WhatsAppBaileysSocketCoordinator(),
-    environment: NodeJS.ProcessEnv = process.env,
+    credentialVault: PluginCredentialVault,
     authStore?: AuthStoreFactory,
   ) {
     this.#repository = repository;
     this.#adapter = adapter;
     this.#coordinator = coordinator;
-    const vault = new WhatsAppBaileysAuthVault(environment);
+    const vault = new WhatsAppBaileysAuthVault(credentialVault);
     this.#authStore = authStore ?? ((channel, leaseOwner) => DatabaseWhatsAppBaileysAuthStore.create(
       channel, repository, vault, adapter, leaseOwner,
     ));

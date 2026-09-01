@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { LazyWhiskeySocketsBaileysAdapter, permanentBaileysDisconnect } from './lazy-adapter.ts';
 import { DatabaseWhatsAppBaileysAuthStore } from './auth-store.ts';
 import { WhatsAppBaileysAuthVault } from './auth-vault.ts';
+import type { PluginCredentialVault } from '@platform/notification-contracts';
 import { WhatsAppBaileysSocketCoordinator } from './coordinator.ts';
 import { withTimeout } from './timeout.ts';
 import {
@@ -72,14 +73,14 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     repository: WhatsAppBaileysStateRepositoryContract,
     adapter: WhatsAppBaileysAdapter = new LazyWhiskeySocketsBaileysAdapter(),
     coordinator: WhatsAppBaileysSocketCoordinator = new WhatsAppBaileysSocketCoordinator(),
-    environment: NodeJS.ProcessEnv = process.env,
+    credentialVault: PluginCredentialVault,
     authStore?: AuthStoreFactory,
     timings: PairingTimings = { lifetimeMs: PAIRING_LIFETIME_MS, artifactWaitMs: ARTIFACT_WAIT_MS },
   ) {
     this.#repository = repository;
     this.#adapter = adapter;
     this.#coordinator = coordinator;
-    const vault = new WhatsAppBaileysAuthVault(environment);
+    const vault = new WhatsAppBaileysAuthVault(credentialVault);
     this.#vault = vault;
     this.#authStore = authStore ?? ((channel, leaseOwner) => DatabaseWhatsAppBaileysAuthStore.create(
       channel, repository, vault, adapter, leaseOwner,
@@ -97,7 +98,7 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     if (active) return { ...active.status };
     const stored = await this.#repository.status(scope);
     if (stored.channel && stored.pairingAttemptCiphertext) {
-      return pairingStatusFromCiphertext(this.#vault, stored.channel, stored);
+      return await pairingStatusFromCiphertext(this.#vault, stored.channel, stored);
     }
     let connected = stored.connected;
     if (connected && stored.channel) {
@@ -354,6 +355,9 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     active.completionStarted = true;
     try {
       await active.persistTail;
+      if (active.status.state === 'awaiting_scan' || active.status.state === 'awaiting_pairing') {
+        active.artifact.resolve({ ...active.status });
+      }
       await active.store.flush();
       if (!active.store.state.creds.registered) throw new WhatsAppBaileysUnavailableError();
       const revision = await this.#repository.markConnected(active.scope, active.channel, active.leaseOwner);
@@ -376,12 +380,12 @@ export class WhatsAppBaileysAdminService implements WhatsAppBaileysAdminContract
     active.complete.reject(pairingError(error));
   }
 
-  #publishPairingStatus(
+  async #publishPairingStatus(
     active: ActivePairing,
     status: WhatsAppBaileysStatus,
   ): Promise<void> {
     active.status = status;
-    const ciphertext = this.#vault.seal(
+    const ciphertext = await this.#vault.seal(
       active.channel,
       BAILEYS_PAIRING_ATTEMPT_META_KEY,
       JSON.stringify(pairingAttemptPayload(status)),
@@ -420,14 +424,14 @@ function pairingAttemptPayload(status: WhatsAppBaileysStatus): PairingAttemptPay
   };
 }
 
-function pairingStatusFromCiphertext(
+async function pairingStatusFromCiphertext(
   vault: WhatsAppBaileysAuthVault,
   channel: WhatsAppBaileysChannel,
   stored: WhatsAppBaileysStoredStatus,
-): WhatsAppBaileysStatus {
+): Promise<WhatsAppBaileysStatus> {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(vault.open(
+    parsed = JSON.parse(await vault.open(
       channel,
       BAILEYS_PAIRING_ATTEMPT_META_KEY,
       stored.pairingAttemptCiphertext!,

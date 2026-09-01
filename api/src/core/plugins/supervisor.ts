@@ -4,8 +4,18 @@ import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { validExtensionKey, validExtensionVersion } from '@platform/extensions';
-import type { NotificationTransactionContext, NotificationTransactionRunner } from '@platform/notification-contracts';
+import type {
+  NotificationTransactionContext,
+  NotificationTransactionRunner,
+  PluginCredentialBinding,
+  PluginCredentialVault,
+} from '@platform/notification-contracts';
 import { withTransaction } from '../../database/pool.ts';
+import {
+  HostPluginCredentialVault,
+  MAXIMUM_PLUGIN_CIPHERTEXT_BYTES,
+  MAXIMUM_PLUGIN_CREDENTIAL_BYTES,
+} from '../extensions/plugin-credential-vault.ts';
 
 const WORKER_PATH = fileURLToPath(new URL('./isolated-plugin-worker.mjs', import.meta.url));
 const DEFAULT_STARTUP_TIMEOUT_MS = 5_000;
@@ -58,6 +68,7 @@ export class IsolatedPluginSupervisor {
   readonly #heartbeatTimeoutMs: number;
   readonly #shutdownTimeoutMs: number;
   readonly #runTransaction: NotificationTransactionRunner;
+  readonly #credentialVaultFactory: (pluginKey: string) => PluginCredentialVault;
   readonly #processes = new Map<string, IsolatedPluginProcess>();
 
   constructor(options: Readonly<{
@@ -65,11 +76,13 @@ export class IsolatedPluginSupervisor {
     heartbeatTimeoutMs?: number;
     shutdownTimeoutMs?: number;
     runTransaction?: NotificationTransactionRunner;
+    credentialVaultFactory?: (pluginKey: string) => PluginCredentialVault;
   }> = {}) {
     this.#startupTimeoutMs = timeout(options.startupTimeoutMs, DEFAULT_STARTUP_TIMEOUT_MS, 'startupTimeoutMs');
     this.#heartbeatTimeoutMs = timeout(options.heartbeatTimeoutMs, DEFAULT_HEARTBEAT_TIMEOUT_MS, 'heartbeatTimeoutMs');
     this.#shutdownTimeoutMs = timeout(options.shutdownTimeoutMs, DEFAULT_SHUTDOWN_TIMEOUT_MS, 'shutdownTimeoutMs');
     this.#runTransaction = options.runTransaction ?? ((context, operation) => withTransaction(context, (client) => operation(client)));
+    this.#credentialVaultFactory = options.credentialVaultFactory ?? ((pluginKey) => new HostPluginCredentialVault(pluginKey));
   }
 
   async start(input: Readonly<{ key: string; version: string; releasePath: string; serverEntry: 'server.mjs' }>): Promise<IsolatedPluginProcess> {
@@ -96,6 +109,7 @@ export class IsolatedPluginSupervisor {
         this.#processes.delete(key);
       }
     }
+    const credentialVault = this.#credentialVaultFactory(input.key);
     const child = fork(WORKER_PATH, [entryPath, input.key, input.version], {
       env: isolatedEnvironment(input.key, input.version),
       execArgv: [
@@ -113,6 +127,8 @@ export class IsolatedPluginSupervisor {
     });
     let registration: IsolatedPluginRegistration;
     const transactions = new Map<string, TransactionSession>();
+    const invocationContexts = new Map<string, NotificationTransactionContext>();
+    let activeCredentialRequests = 0;
     try {
       registration = await waitForReady(child, input.key, input.version, this.#startupTimeoutMs);
     } catch (error) {
@@ -124,7 +140,14 @@ export class IsolatedPluginSupervisor {
     let stopped = false;
     let activeInvocations = 0;
     const runTransaction = this.#runTransaction;
-    child.on('message', onTransaction);
+    child.on('message', onHostRequest);
+    child.once('exit', () => {
+      for (const session of transactions.values()) {
+        session.receive({ type: 'transaction-rollback', requestId: '' });
+      }
+      transactions.clear();
+      invocationContexts.clear();
+    });
     const process: IsolatedPluginProcess = Object.freeze({
       registration,
       ping: async () => {
@@ -141,7 +164,7 @@ export class IsolatedPluginSupervisor {
         if (activeInvocations >= MAX_ACTIVE_INVOCATIONS) throw new IsolatedPluginError('worker.overloaded');
         activeInvocations += 1;
         try {
-          return await invoke(child, input);
+          return await invoke(child, input, invocationContexts);
         } finally {
           activeInvocations -= 1;
         }
@@ -156,18 +179,41 @@ export class IsolatedPluginSupervisor {
     this.#processes.set(processKey, process);
     return process;
 
-    function onTransaction(message: unknown): void {
+    function onHostRequest(message: unknown): void {
       if (!message || typeof message !== 'object' || typeof (message as { type?: unknown }).type !== 'string') return;
       const value = message as Record<string, unknown>;
       const type = value.type;
       if (type === 'transaction-begin') {
-        if (typeof value.id !== 'string' || typeof value.invocationId !== 'string'
-          || !value.context || typeof value.context !== 'object' || Array.isArray(value.context)) return;
+        if (!validRequestId(value.id) || typeof value.invocationId !== 'string'
+          || !validRequestId(value.requestId)) return;
+        const context = invocationContexts.get(value.invocationId);
+        if (!context) return sendTransactionError(child, value.requestId, 'transaction.invocation_invalid');
         const id = value.id;
         if (transactions.has(id) || transactions.size >= 8) return sendTransactionError(child, value.requestId, 'transaction.limit');
-        const session = createTransactionSession(child, id, value.requestId, value.context, runTransaction, () => transactions.delete(id));
+        const session = createTransactionSession(child, id, value.requestId, context, runTransaction, () => transactions.delete(id));
         transactions.set(id, session);
         session.start().catch(() => undefined);
+      } else if (type === 'credential-seal' || type === 'credential-open') {
+        if (!validRequestId(value.requestId) || typeof value.invocationId !== 'string'
+          || !invocationContexts.has(value.invocationId)) {
+          return sendTransactionError(child, value.requestId, 'credential.invocation_invalid');
+        }
+        if (activeCredentialRequests >= MAX_ACTIVE_INVOCATIONS * 2) {
+          return sendTransactionError(child, value.requestId, 'credential.limit');
+        }
+        const maximum = type === 'credential-seal'
+          ? MAXIMUM_PLUGIN_CREDENTIAL_BYTES
+          : MAXIMUM_PLUGIN_CIPHERTEXT_BYTES;
+        if (typeof value.value !== 'string' || Buffer.byteLength(value.value, 'utf8') < 1
+          || Buffer.byteLength(value.value, 'utf8') > maximum) {
+          return sendTransactionError(child, value.requestId, 'credential.value_invalid');
+        }
+        const operation = type === 'credential-seal' ? credentialVault.seal.bind(credentialVault) : credentialVault.open.bind(credentialVault);
+        activeCredentialRequests += 1;
+        void operation(value.binding as PluginCredentialBinding, value.value).then(
+          (result) => sendTransactionResult(child, value.requestId, true, result),
+          () => sendTransactionError(child, value.requestId, 'credential.failed'),
+        ).finally(() => { activeCredentialRequests -= 1; });
       } else {
         const session = typeof value.id === 'string' ? transactions.get(value.id) : undefined;
         if (session) session.receive(value);
@@ -282,9 +328,14 @@ function sendTransactionError(child: ChildProcess, requestId: unknown, code: str
   child.send({ requestId: requestId ?? '', ok: false, error: { code } }, () => undefined);
 }
 
+function validRequestId(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{1,96}$/u.test(value);
+}
+
 function invoke(
   child: ChildProcess,
   input: Parameters<IsolatedPluginProcess['invoke']>[0],
+  invocationContexts: Map<string, NotificationTransactionContext>,
 ): Promise<unknown> {
   if (!['notificationDriver', 'managedConnection'].includes(input.target)
     || !['send', 'status', 'start', 'disconnect'].includes(input.method)
@@ -295,8 +346,10 @@ function invoke(
     return Promise.reject(new IsolatedPluginError('invocation.invalid'));
   }
   const id = randomUUID();
+  invocationContexts.set(id, invocationTransactionContext(input));
   return new Promise((resolvePromise, reject) => {
     let cancelTimer: ReturnType<typeof setTimeout> | undefined;
+    let finished = false;
     const deadline = setTimeout(() => cancel(new IsolatedPluginError('invocation.timeout')), Math.max(1, input.deadlineAt - Date.now()));
     const onExit = () => finish(new IsolatedPluginError('worker.exited'));
     const onAbort = () => cancel(new IsolatedPluginError('invocation.cancelled'));
@@ -308,15 +361,19 @@ function invoke(
       else finish(remoteError(result.error));
     };
     const cancel = (error: Error) => {
+      if (finished) return;
       child.send({ type: 'cancel', id }, () => undefined);
       cancelTimer = setTimeout(() => { child.kill(); finish(error); }, 250);
     };
     const finish = (error?: Error, value?: unknown) => {
+      if (finished) return;
+      finished = true;
       clearTimeout(deadline);
       if (cancelTimer !== undefined) clearTimeout(cancelTimer);
       child.off('exit', onExit);
       child.off('message', onMessage);
       input.signal?.removeEventListener('abort', onAbort);
+      invocationContexts.delete(id);
       if (error) reject(error); else resolvePromise(value);
     };
     child.once('exit', onExit);
@@ -325,7 +382,6 @@ function invoke(
     child.send({
       type: 'invoke', id, target: input.target, key: input.key, method: input.method,
       args: input.args, deadlineAt: input.deadlineAt,
-      transactionContext: invocationTransactionContext(input),
     }, (error) => {
       if (error) finish(new IsolatedPluginError('worker.send_failed', { cause: error }));
     });

@@ -60,7 +60,7 @@ export class DatabaseWhatsAppBaileysAuthStore implements WhatsAppBaileysAuthStor
     if (sealed === undefined) {
       credentials = await adapter.initialCredentials();
     } else {
-      const serialized = vault.open(channel, BAILEYS_CREDENTIALS_META_KEY, sealed);
+      const serialized = await vault.open(channel, BAILEYS_CREDENTIALS_META_KEY, sealed);
       const decoded = await adapter.deserialize(serialized);
       if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
         throw new WhatsAppBaileysStateUnavailableError();
@@ -80,7 +80,7 @@ export class DatabaseWhatsAppBaileysAuthStore implements WhatsAppBaileysAuthStor
         ...this.state.creds,
         pairingCode: undefined,
       });
-      const sealed = this.#vault.seal(this.#channel, BAILEYS_CREDENTIALS_META_KEY, serialized);
+      const sealed = await this.#vault.seal(this.#channel, BAILEYS_CREDENTIALS_META_KEY, serialized);
       await this.#repository.saveCredentials(this.#channel, this.#requireLeaseOwner(), sealed);
     });
   }
@@ -99,7 +99,7 @@ export class DatabaseWhatsAppBaileysAuthStore implements WhatsAppBaileysAuthStor
       const sealed = rows.get(id);
       if (sealed === undefined) continue;
       const metaKey = baileysSignalMetaKey(type, id);
-      const serialized = this.#vault.open(this.#channel, metaKey, sealed);
+      const serialized = await this.#vault.open(this.#channel, metaKey, sealed);
       const decoded = await this.#adapter.deserialize(serialized);
       values[id] = await this.#adapter.hydrateSignalKey(type, decoded) as SignalDataTypeMap[T];
     }
@@ -122,7 +122,7 @@ export class DatabaseWhatsAppBaileysAuthStore implements WhatsAppBaileysAuthStor
         }
         const metaKey = baileysSignalMetaKey(type, id);
         const serialized = await this.#adapter.serialize(value);
-        changes.push({ type, id, ciphertext: this.#vault.seal(this.#channel, metaKey, serialized) });
+        changes.push({ type, id, ciphertext: await this.#vault.seal(this.#channel, metaKey, serialized) });
       }
     }
     await this.#repository.writeSignalKeys(
