@@ -9,6 +9,12 @@ export type GettextCatalog = Readonly<{
   messages: ReadonlyMap<string, readonly string[]>;
   nplurals: number;
   pluralIndex: (count: number) => number;
+  pluralForms: string;
+}>;
+
+export type GettextPluralForms = Readonly<{
+  nplurals: number;
+  select: (count: number) => number;
 }>;
 
 export function parseMO(
@@ -46,18 +52,25 @@ export function parseMO(
   const headers = parseHeaders(headerText);
   const contentType = headers.get('content-type') ?? '';
   if (contentType && !/charset\s*=\s*utf-?8(?:\s*;|$)/iu.test(contentType)) invalid('The MO file must use UTF-8.');
-  const plural = parsePluralForms(headers.get('plural-forms'));
+  const pluralForms = headers.get('plural-forms') ?? 'nplurals=2; plural=(n != 1);';
+  const plural = compileGettextPluralForms(pluralForms);
+  for (const [original, translations] of rawMessages) {
+    const message = original.includes('\u0004') ? original.slice(original.indexOf('\u0004') + 1) : original;
+    const expected = message.includes('\0') ? plural.nplurals : 1;
+    if (translations.length !== expected) invalid('The MO translation form count is invalid.');
+  }
   return Object.freeze({
     headers,
     messages: rawMessages,
     nplurals: plural.nplurals,
     pluralIndex: plural.select,
+    pluralForms,
   });
 }
 
 export function gettext(catalog: GettextCatalog, message: string, context?: string): string {
   const key = context ? `${context}\u0004${message}` : message;
-  return catalog.messages.get(key)?.[0] ?? message;
+  return catalog.messages.get(key)?.[0] || message;
 }
 
 export function ngettext(
@@ -70,7 +83,7 @@ export function ngettext(
   const original = `${singular}\0${plural}`;
   const key = context ? `${context}\u0004${original}` : original;
   const translations = catalog.messages.get(key);
-  return translations?.[catalog.pluralIndex(count)] ?? (count === 1 ? singular : plural);
+  return translations?.[catalog.pluralIndex(count)] || (count === 1 ? singular : plural);
 }
 
 function readString(content: Uint8Array, view: DataView, tableOffset: number, littleEndian: boolean, decoder: TextDecoder): string {
@@ -103,22 +116,22 @@ function parseHeaders(value: string): ReadonlyMap<string, string> {
   return headers;
 }
 
-function parsePluralForms(value: string | undefined): { nplurals: number; select: (count: number) => number } {
-  if (!value) return { nplurals: 2, select: (count) => count === 1 ? 0 : 1 };
+export function compileGettextPluralForms(value: string): GettextPluralForms {
+  if (typeof value !== 'string' || value.length < 1 || value.length > 300) invalid('The MO plural forms are invalid.');
   const pluralCount = /(?:^|;)\s*nplurals\s*=\s*([1-9][0-9]?)\s*(?:;|$)/iu.exec(value);
   const expression = /(?:^|;)\s*plural\s*=\s*([^;]+)\s*(?:;|$)/iu.exec(value);
   if (!pluralCount || !expression) invalid('The MO plural forms are invalid.');
   const nplurals = Number(pluralCount[1]);
   if (nplurals > 20 || expression[1]!.length > 200) invalid('The MO plural forms are invalid.');
   const evaluate = compilePluralExpression(expression[1]!);
-  return {
+  return Object.freeze({
     nplurals,
     select: (count) => {
       if (!Number.isSafeInteger(count)) return 0;
       const selected = evaluate(count);
       return Number.isSafeInteger(selected) && selected >= 0 && selected < nplurals ? selected : 0;
     },
-  };
+  });
 }
 
 type Token = { type: 'number'; value: number } | { type: 'n' } | { type: 'operator'; value: string } | { type: 'end' };

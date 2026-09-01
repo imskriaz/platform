@@ -74,6 +74,9 @@ msgstr ""
 msgid "Active Theme"
 msgstr ""
 
+msgid "Active Theme preview"
+msgstr ""
+
 msgid "Active users"
 msgstr ""
 
@@ -110,6 +113,9 @@ msgstr ""
 msgid "Add URL alias"
 msgstr ""
 
+msgid "Add a block"
+msgstr ""
+
 msgid "Add a condition to limit who can take this membership."
 msgstr ""
 
@@ -117,6 +123,9 @@ msgid "Add another condition"
 msgstr ""
 
 msgid "Add any alternate addresses for this Site, including the full address and path prefix."
+msgstr ""
+
+msgid "Add blocks"
 msgstr ""
 
 msgid "Add condition"
@@ -209,6 +218,9 @@ msgstr ""
 msgid "Anchor text"
 msgstr ""
 
+msgid "Another author saved blocks first."
+msgstr ""
+
 msgid "Appearance"
 msgstr ""
 
@@ -284,6 +296,27 @@ msgstr ""
 msgid "Beta"
 msgstr ""
 
+msgid "Block changes saved."
+msgstr ""
+
+msgid "Block editor"
+msgstr ""
+
+msgid "Block editor panels"
+msgstr ""
+
+msgid "Block editor unavailable"
+msgstr ""
+
+msgid "Block inserter"
+msgstr ""
+
+msgid "Block inspector"
+msgstr ""
+
+msgid "Block settings"
+msgstr ""
+
 msgid "Block type"
 msgstr ""
 
@@ -330,6 +363,9 @@ msgid "Cannot delete root Site"
 msgstr ""
 
 msgid "Canonical Site URL"
+msgstr ""
+
+msgid "Canvas"
 msgstr ""
 
 msgid "Capabilities"
@@ -426,6 +462,9 @@ msgid "Choose a cover image"
 msgstr ""
 
 msgid "Choose a parent to nest this item beneath it."
+msgstr ""
+
+msgid "Choose a registered block from the inserter or import the existing Markdown body."
 msgstr ""
 
 msgid "Choose a supported file up to 10 MB, or an MP4/WebM video up to 32 MB."
@@ -533,6 +572,12 @@ msgstr ""
 msgid "Compact view"
 msgstr ""
 
+msgid "Compare latest"
+msgstr ""
+
+msgid "Compare the latest revision before replacing your local draft. Nothing has been overwritten."
+msgstr ""
+
 msgid "Comparison"
 msgstr ""
 
@@ -572,6 +617,9 @@ msgstr ""
 msgid "Content types unavailable."
 msgstr ""
 
+msgid "Content unavailable"
+msgstr ""
+
 msgid "Control the public Posts list and search-engine indexing."
 msgstr ""
 
@@ -590,6 +638,9 @@ msgstr ""
 msgid "Create and manage posts."
 msgstr ""
 
+msgid "Create draft and start"
+msgstr ""
+
 msgid "Create form"
 msgstr ""
 
@@ -603,6 +654,9 @@ msgid "Create structured forms and collect immutable submissions."
 msgstr ""
 
 msgid "Create your first form"
+msgstr ""
+
+msgid "Creating draft…"
 msgstr ""
 
 msgid "Creating…"
@@ -698,6 +752,9 @@ msgstr ""
 msgid "Delete Site…"
 msgstr ""
 
+msgid "Delete block"
+msgstr ""
+
 msgid "Delete permanently"
 msgstr ""
 
@@ -749,6 +806,9 @@ msgstr ""
 msgid "Discard changes"
 msgstr ""
 
+msgid "Discard local draft"
+msgstr ""
+
 msgid "Discard unpublished Site appearance changes?"
 msgstr ""
 
@@ -795,6 +855,9 @@ msgid "Drop a panel here"
 msgstr ""
 
 msgid "Drop files here or"
+msgstr ""
+
+msgid "Duplicate block"
 msgstr ""
 
 msgid "Duplicate row {number}"
@@ -1049,6 +1112,9 @@ msgstr ""
 msgid "Implementation and dependency information for administrators."
 msgstr ""
 
+msgid "Import Markdown"
+msgstr ""
+
 msgid "Important"
 msgstr ""
 
@@ -1083,6 +1149,9 @@ msgid "Insert Code Block"
 msgstr ""
 
 msgid "Insert Table"
+msgstr ""
+
+msgid "Insert inside"
 msgstr ""
 
 msgid "Insert into content"
@@ -1181,6 +1250,12 @@ msgstr ""
 msgid "Last modified"
 msgstr ""
 
+msgid "Latest block version loaded."
+msgstr ""
+
+msgid "Latest blocks"
+msgstr ""
+
 msgid "Latest posts"
 msgstr ""
 
@@ -1253,10 +1328,16 @@ msgstr ""
 msgid "Loading Themes…"
 msgstr ""
 
+msgid "Loading block editor…"
+msgstr ""
+
 msgid "Loading categories…"
 msgstr ""
 
 msgid "Loading content types…"
+msgstr ""
+
+msgid "Loading content…"
 msgstr ""
 
 msgid "Loading dashboard…"
@@ -1308,6 +1389,9 @@ msgid "Loading {table}…"
 msgstr ""
 
 msgid "Loading…"
+msgstr ""
+
+msgid "Local blocks"
 msgstr ""
 
 msgid "Locale"
@@ -1461,6 +1545,12 @@ msgid "Most Used"
 msgstr ""
 
 msgid "Move"
+msgstr ""
+
+msgid "Move block down"
+msgstr ""
+
+msgid "Move block up"
 msgstr ""
 
 msgid "Move media down"
@@ -1727,6 +1817,11 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
+msgid "One reply"
+msgid_plural "{count} replies"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Only Platform administrators can inspect operational database diagnostics."
 msgstr ""
 
@@ -1791,6 +1886,15 @@ msgid "PDF export preview"
 msgstr ""
 
 msgid "Page"
+msgstr ""
+
+msgid "Page block canvas"
+msgstr ""
+
+msgid "Page blocks"
+msgstr ""
+
+msgid "Page not found"
 msgstr ""
 
 msgid "Page unavailable"
@@ -1860,6 +1964,9 @@ msgid "Permalinks"
 msgstr ""
 
 msgid "Phone"
+msgstr ""
+
+msgid "Placement"
 msgstr ""
 
 msgid "Plain"
@@ -2078,6 +2185,9 @@ msgstr ""
 msgid "Reconnect, then try loading this workspace again."
 msgstr ""
 
+msgid "Redo"
+msgstr ""
+
 msgid "Redo {shortcut}"
 msgstr ""
 
@@ -2094,6 +2204,9 @@ msgid "Refresh {table}"
 msgstr ""
 
 msgid "Release channel"
+msgstr ""
+
+msgid "Reload latest"
 msgstr ""
 
 msgid "Remove"
@@ -2151,6 +2264,9 @@ msgid "Retry"
 msgstr ""
 
 msgid "Retry continues a failed task. Replay creates a new task from the original input."
+msgstr ""
+
+msgid "Return to website"
 msgstr ""
 
 msgid "Review and publish"
@@ -2216,7 +2332,16 @@ msgstr ""
 msgid "Save Subscription"
 msgstr ""
 
+msgid "Save a Site-local draft first so every block has a revision-safe content owner."
+msgstr ""
+
+msgid "Save blocks"
+msgstr ""
+
 msgid "Save changes"
+msgstr ""
+
+msgid "Save comment"
 msgstr ""
 
 msgid "Save featured media"
@@ -2295,6 +2420,9 @@ msgid "Select a value"
 msgstr ""
 
 msgid "Select all items on this page"
+msgstr ""
+
+msgid "Select an available block to edit its settings."
 msgstr ""
 
 msgid "Select an element"
@@ -2504,6 +2632,9 @@ msgstr ""
 msgid "Standard signed-in access."
 msgstr ""
 
+msgid "Start the block canvas"
+msgstr ""
+
 msgid "Start with"
 msgstr ""
 
@@ -2642,6 +2773,9 @@ msgstr ""
 msgid "The active Theme controls the public Site presentation. Preview its details before activation."
 msgstr ""
 
+msgid "The block change is invalid."
+msgstr ""
+
 msgid "The comment changed or the action could not be completed. Refresh the list and try again."
 msgstr ""
 
@@ -2655,6 +2789,9 @@ msgid "The form will accept responses wherever it is embedded."
 msgstr ""
 
 msgid "The name is how it appears on your Site."
+msgstr ""
+
+msgid "The page you are looking for does not exist or may have moved."
 msgstr ""
 
 msgid "The primary language uses addresses without a language prefix."
@@ -2723,6 +2860,9 @@ msgstr ""
 msgid "This page cannot be edited here."
 msgstr ""
 
+msgid "This page has no blocks yet."
+msgstr ""
+
 msgid "This permanently removes the Site and its configuration. This cannot be undone."
 msgstr ""
 
@@ -2751,6 +2891,9 @@ msgid "Timezone"
 msgstr ""
 
 msgid "Title"
+msgstr ""
+
+msgid "Top level"
 msgstr ""
 
 msgid "Translate"
@@ -2799,6 +2942,9 @@ msgid "Unavailable"
 msgstr ""
 
 msgid "Underline"
+msgstr ""
+
+msgid "Undo"
 msgstr ""
 
 msgid "Undo {shortcut}"
@@ -3053,6 +3199,9 @@ msgstr ""
 msgid "and its stored bytes will be removed. This cannot be undone."
 msgstr ""
 
+msgid "ascending"
+msgstr ""
+
 msgid "before activating this Plugin."
 msgstr ""
 
@@ -3075,6 +3224,9 @@ msgid "constraints"
 msgstr ""
 
 msgid "content"
+msgstr ""
+
+msgid "descending"
 msgstr ""
 
 msgid "editor"
@@ -3135,6 +3287,12 @@ msgid "poll"
 msgstr ""
 
 msgid "primary language fallback"
+msgstr ""
+
+msgid "replies"
+msgstr ""
+
+msgid "reply"
 msgstr ""
 
 msgid "role"
@@ -3210,9 +3368,6 @@ msgid "{count} of {maximum} alternate addresses used."
 msgstr ""
 
 msgid "{count} per page"
-msgstr ""
-
-msgid "{count} replies"
 msgstr ""
 
 msgid "{count} roles"

@@ -10,7 +10,9 @@ test('loads the compiled Bangla catalog from its installed Language package', as
   const catalog = await builtInLanguageRegistry().catalog('bn');
 
   assert.equal(catalog?.locale, 'bn');
-  assert.equal(catalog?.messages.Dashboard, 'ড্যাশবোর্ড');
+  assert.equal(catalog?.plural_forms, 'nplurals=2; plural=(n != 1);');
+  assert.deepEqual(catalog?.messages.Dashboard, ['ড্যাশবোর্ড']);
+  assert.deepEqual(catalog?.messages['One reply\0{count} replies'], ['একটি উত্তর', '{count}টি উত্তর']);
 });
 
 test('validates an installed Marketplace Language catalog before activation', async () => {
@@ -21,7 +23,8 @@ test('validates an installed Marketplace Language catalog before activation', as
 
   assert.equal(loaded.manifest.key, 'bangla');
   assert.equal(loaded.catalog.locale, 'bn');
-  assert.equal(loaded.catalog.messages.Dashboard, 'ড্যাশবোর্ড');
+  assert.deepEqual(loaded.catalog.messages.Dashboard, ['ড্যাশবোর্ড']);
+  assert.deepEqual(loaded.catalog.messages['One reply\0{count} replies'], ['একটি উত্তর', '{count}টি উত্তর']);
 });
 
 test('rejects an installed catalog whose Gettext locale differs from the manifest', async () => {

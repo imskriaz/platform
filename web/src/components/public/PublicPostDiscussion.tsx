@@ -125,7 +125,7 @@ function CommentCard({ comment }: { comment: Comment }) {
           </time>
         </div>
         <p className="whitespace-pre-wrap text-sm leading-6 text-[var(--text-primary,#1d2327)]">{comment.body_markdown}</p>
-        {comment.reply_count > 0 && <p className="text-xs text-[var(--text-secondary,#646970)]">{__('{count} replies', { count: comment.reply_count })}</p>}
+        {comment.reply_count > 0 && <p className="text-xs text-[var(--text-secondary,#646970)]">{__('One reply', undefined, { count: comment.reply_count, plural: '{count} replies' })}</p>}
       </CardContent>
     </Card>
   );

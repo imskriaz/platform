@@ -8,6 +8,7 @@ test('parses UTF-8 GNU MO messages, context, and plural forms without evaluating
     ['Hello', 'হ্যালো'],
     ['button\u0004Save', 'সংরক্ষণ'],
     ['item\u0000items', 'আইটেম\u0000আইটেমসমূহ'],
+    ['inventory\u0004entry\u0000entries', 'এন্ট্রি\u0000এন্ট্রিসমূহ'],
   ]));
 
   assert.equal(gettext(catalog, 'Hello'), 'হ্যালো');
@@ -15,6 +16,8 @@ test('parses UTF-8 GNU MO messages, context, and plural forms without evaluating
   assert.equal(gettext(catalog, 'Missing'), 'Missing');
   assert.equal(ngettext(catalog, 'item', 'items', 1), 'আইটেম');
   assert.equal(ngettext(catalog, 'item', 'items', 3), 'আইটেমসমূহ');
+  assert.equal(ngettext(catalog, 'entry', 'entries', 3, 'inventory'), 'এন্ট্রিসমূহ');
+  assert.equal(catalog.pluralForms, 'nplurals=2; plural=(n != 1);');
 });
 
 test('rejects malformed tables, invalid UTF-8, and executable plural expressions', () => {
@@ -24,6 +27,10 @@ test('rejects malformed tables, invalid UTF-8, and executable plural expressions
   assert.throws(() => parseMO(malformed), InvalidMOError);
   assert.throws(() => parseMO(buildMO([
     ['', 'Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=process.exit(1);\n'],
+  ])), InvalidMOError);
+  assert.throws(() => parseMO(buildMO([
+    ['', 'Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=(n != 1);\n'],
+    ['item\u0000items', 'only-one-form'],
   ])), InvalidMOError);
 });
 

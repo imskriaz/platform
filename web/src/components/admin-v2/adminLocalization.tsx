@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { FieldDefinition, FieldGroupDefinition, FieldSchemaDefinition } from '@platform/field';
+import type { LanguageMessageCatalog } from '@platform/api-client';
 import { messageTranslator, type MessageTranslator } from '@/lib/messageTranslator';
 
 type AdminTranslator = MessageTranslator;
@@ -13,15 +14,15 @@ const AdminLocalizationContext = createContext<AdminLocalization>({ locale: 'en'
 export function AdminLocalizationProvider({
   children,
   locale,
-  messages,
+  catalog,
 }: {
   children: ReactNode;
   locale: string;
-  messages?: Readonly<Record<string, string>>;
+  catalog?: LanguageMessageCatalog;
 }) {
   const value = useMemo<AdminLocalization>(
-    () => ({ locale, translate: adminTranslator(locale, messages) }),
-    [locale, messages],
+    () => ({ locale, translate: adminTranslator(locale, catalog) }),
+    [locale, catalog],
   );
   return <AdminLocalizationContext.Provider value={value}>{children}</AdminLocalizationContext.Provider>;
 }
@@ -36,9 +37,9 @@ export function useAdminLocale(): string {
 
 export function adminTranslator(
   _locale: string,
-  messages: Readonly<Record<string, string>> = {},
+  catalog?: LanguageMessageCatalog,
 ): AdminTranslator {
-  return messageTranslator(messages);
+  return messageTranslator(catalog);
 }
 
 export function localizeAdminField(
@@ -84,4 +85,3 @@ export function localizeAdminSchema(
   });
   return { ...schema, groups: schema.groups.map(localizeGroup) };
 }
-

@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import ts from 'typescript';
 
 const args = parseArgs(process.argv.slice(2));
 const catalogPath = requiredPath(args, 'catalog');
@@ -10,7 +11,7 @@ const catalog = await readCatalog(catalogPath);
 const sources = new Set();
 for (const root of roots) for (const file of await sourceFiles(path.resolve(root))) {
   if (/\.test\.[cm]?[jt]sx?$/u.test(file) || /(?:^|[\\/])__tests__(?:[\\/]|$)/u.test(file)) continue;
-  extractMessages(await fs.readFile(file, 'utf8')).forEach((message) => sources.add(message));
+  extractMessages(file, await fs.readFile(file, 'utf8')).forEach((message) => sources.add(message));
 }
 const missing = [...sources].filter((message) => !catalog.has(message)).sort((left, right) => left.localeCompare(right));
 if (missing.length) throw new Error(`Catalog is missing ${missing.length} source message(s): ${missing.slice(0, 20).join(' | ')}${missing.length > 20 ? ' | …' : ''}`);
@@ -44,20 +45,56 @@ async function sourceFiles(root) {
   return files;
 }
 
-function extractMessages(source) {
-  const messages = [];
-  const call = /(?:__|translate|gettext|ngettext)\s*\(\s*(["'`])((?:\\.|(?!\1)[\s\S])*?)\1/gu;
-  let match;
-  while ((match = call.exec(source)) !== null) {
-    const value = decodeLiteral(match[1], match[2]);
-    if (value !== undefined && value.length > 0 && !value.includes('${')) messages.push(value);
-  }
-  return messages;
+function extractMessages(file, source) {
+  const messages = new Set();
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, scriptKind(file));
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const name = node.expression.text;
+      if (name === '__' || name === 'translate') {
+        collectStrings(node.arguments[0], messages);
+        collectObjectPropertyStrings(node.arguments[2], 'plural', messages);
+      }
+      if (name === 'gettext') collectStrings(node.arguments[node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) ? 0 : 1], messages);
+      if (name === 'ngettext') {
+        const offset = node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) ? 0 : 1;
+        collectStrings(node.arguments[offset], messages);
+        collectStrings(node.arguments[offset + 1], messages);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  return [...messages];
 }
-function decodeLiteral(quote, value) {
-  if (quote === '"') { try { return JSON.parse(`"${value}"`); } catch { return undefined; } }
-  if (quote === "'") return value.replaceAll("\\'", "'").replaceAll('\\\\', '\\');
-  return value.replaceAll('\\`', '`').replaceAll('\\\\', '\\');
+function collectStrings(node, messages) {
+  if (!node) return;
+  if (ts.isStringLiteralLike(node)) {
+    if (node.text && !node.text.includes('${')) messages.add(node.text);
+    return;
+  }
+  if (ts.isParenthesizedExpression(node)) {
+    collectStrings(node.expression, messages);
+    return;
+  }
+  if (ts.isConditionalExpression(node)) {
+    collectStrings(node.whenTrue, messages);
+    collectStrings(node.whenFalse, messages);
+  }
+}
+function collectObjectPropertyStrings(node, property, messages) {
+  if (!node || !ts.isObjectLiteralExpression(node)) return;
+  for (const member of node.properties) {
+    if (!ts.isPropertyAssignment(member)) continue;
+    const name = ts.isIdentifier(member.name) || ts.isStringLiteral(member.name) ? member.name.text : undefined;
+    if (name === property) collectStrings(member.initializer, messages);
+  }
+}
+function scriptKind(file) {
+  if (/\.tsx$/iu.test(file)) return ts.ScriptKind.TSX;
+  if (/\.jsx$/iu.test(file)) return ts.ScriptKind.JSX;
+  if (/\.[cm]?ts$/iu.test(file)) return ts.ScriptKind.TS;
+  return ts.ScriptKind.JS;
 }
 async function readCatalog(file) {
   const result = new Set();
@@ -69,6 +106,12 @@ async function readCatalog(file) {
       if (current) result.add(current);
       current = JSON.parse(line.slice('msgid '.length));
       reading = true;
+      continue;
+    }
+    if (line.startsWith('msgid_plural ')) {
+      const plural = JSON.parse(line.slice('msgid_plural '.length));
+      if (plural) result.add(plural);
+      reading = false;
       continue;
     }
     if (reading && line.startsWith('"')) {

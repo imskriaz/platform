@@ -19,7 +19,7 @@ test('loads a parsed Gettext catalog and retains safe interpolation', async () =
   assert.match(catalog, /msgid "General Settings"\nmsgstr "সাধারণ সেটিংস"/);
   assert.match(catalog, /msgid "Language addresses"\nmsgstr "ভাষার ঠিকানা"/);
   assert.match(catalog, /msgid "Upload files"\nmsgstr "ফাইল আপলোড করুন"/);
-  assert.match(source, /messageTranslator\(messages\)/);
+  assert.match(source, /messageTranslator\(catalog\)/);
   assert.match(translatorSource, /function interpolate/);
 });
 
@@ -28,7 +28,7 @@ test('sets the selected admin locale on the shared shell and provider', async ()
 
   assert.match(source, /const adminLocale = activeLanguage\?\.locale \?\?/);
   assert.match(source, /useLanguageCatalog\(adminLocale/);
-  assert.match(source, /<AdminLocalizationProvider locale=\{adminLocale\} messages=\{catalogMessages\}>/);
+  assert.match(source, /<AdminLocalizationProvider locale=\{adminLocale\} catalog=\{catalog\}>/);
   assert.match(source, /document\.documentElement\.lang = adminLocale/);
   assert.match(source, /<div lang=\{adminLocale\}/);
   assert.match(source, /__\(activeLanguage\?\.name \?\? 'Languages'\)/);

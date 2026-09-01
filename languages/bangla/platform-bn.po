@@ -3196,8 +3196,10 @@ msgstr "পটভূমির কাজ"
 msgid "Tasks"
 msgstr "কাজসমূহ"
 
-msgid "{count} replies"
-msgstr "{count}টি উত্তর"
+msgid "One reply"
+msgid_plural "{count} replies"
+msgstr[0] "একটি উত্তর"
+msgstr[1] "{count}টি উত্তর"
 
 msgid "Back to posts"
 msgstr "পোস্টসমূহে ফিরে যান"
@@ -3270,3 +3272,156 @@ msgstr "বন্ধ"
 
 msgid "unconfigured"
 msgstr "কনফিগার করা নেই"
+
+msgid "Active Theme preview"
+msgstr "সক্রিয় থিমের প্রিভিউ"
+
+msgid "Add a block"
+msgstr "একটি ব্লক যোগ করুন"
+
+msgid "Add blocks"
+msgstr "ব্লক যোগ করুন"
+
+msgid "Another author saved blocks first."
+msgstr "অন্য একজন লেখক আগে ব্লকগুলো সংরক্ষণ করেছেন।"
+
+msgid "Block changes saved."
+msgstr "ব্লকের পরিবর্তনগুলো সংরক্ষিত হয়েছে।"
+
+msgid "Block editor"
+msgstr "ব্লক সম্পাদক"
+
+msgid "Block editor panels"
+msgstr "ব্লক সম্পাদক প্যানেলসমূহ"
+
+msgid "Block editor unavailable"
+msgstr "ব্লক সম্পাদক পাওয়া যাচ্ছে না"
+
+msgid "Block inserter"
+msgstr "ব্লক সংযোজক"
+
+msgid "Block inspector"
+msgstr "ব্লক পরিদর্শক"
+
+msgid "Block settings"
+msgstr "ব্লক সেটিংস"
+
+msgid "Canvas"
+msgstr "ক্যানভাস"
+
+msgid "Choose a registered block from the inserter or import the existing Markdown body."
+msgstr "সংযোজক থেকে একটি নিবন্ধিত ব্লক বেছে নিন অথবা বিদ্যমান Markdown লেখা আমদানি করুন।"
+
+msgid "Compare latest"
+msgstr "সর্বশেষটির সঙ্গে তুলনা করুন"
+
+msgid "Compare the latest revision before replacing your local draft. Nothing has been overwritten."
+msgstr "আপনার স্থানীয় খসড়া প্রতিস্থাপনের আগে সর্বশেষ সংশোধনটি তুলনা করুন। কিছুই ওভাররাইট করা হয়নি।"
+
+msgid "Content unavailable"
+msgstr "কনটেন্ট পাওয়া যাচ্ছে না"
+
+msgid "Create draft and start"
+msgstr "খসড়া তৈরি করে শুরু করুন"
+
+msgid "Creating draft…"
+msgstr "খসড়া তৈরি হচ্ছে…"
+
+msgid "Delete block"
+msgstr "ব্লক মুছুন"
+
+msgid "Discard local draft"
+msgstr "স্থানীয় খসড়া বাতিল করুন"
+
+msgid "Duplicate block"
+msgstr "ব্লকের অনুলিপি তৈরি করুন"
+
+msgid "Import Markdown"
+msgstr "Markdown আমদানি করুন"
+
+msgid "Insert inside"
+msgstr "ভেতরে যোগ করুন"
+
+msgid "Latest block version loaded."
+msgstr "ব্লকের সর্বশেষ সংস্করণ লোড হয়েছে।"
+
+msgid "Latest blocks"
+msgstr "সর্বশেষ ব্লকসমূহ"
+
+msgid "Loading block editor…"
+msgstr "ব্লক সম্পাদক লোড হচ্ছে…"
+
+msgid "Loading content…"
+msgstr "কনটেন্ট লোড হচ্ছে…"
+
+msgid "Local blocks"
+msgstr "স্থানীয় ব্লকসমূহ"
+
+msgid "Move block down"
+msgstr "ব্লক নিচে সরান"
+
+msgid "Move block up"
+msgstr "ব্লক উপরে সরান"
+
+msgid "Page block canvas"
+msgstr "পৃষ্ঠার ব্লক ক্যানভাস"
+
+msgid "Page blocks"
+msgstr "পৃষ্ঠার ব্লকসমূহ"
+
+msgid "Page not found"
+msgstr "পৃষ্ঠা পাওয়া যায়নি"
+
+msgid "Placement"
+msgstr "অবস্থান"
+
+msgid "Redo"
+msgstr "পুনরায় করুন"
+
+msgid "Reload latest"
+msgstr "সর্বশেষটি পুনরায় লোড করুন"
+
+msgid "Return to website"
+msgstr "ওয়েবসাইটে ফিরে যান"
+
+msgid "Save blocks"
+msgstr "ব্লক সংরক্ষণ করুন"
+
+msgid "Save a Site-local draft first so every block has a revision-safe content owner."
+msgstr "প্রথমে সাইটে একটি স্থানীয় খসড়া সংরক্ষণ করুন, যাতে প্রতিটি ব্লকের সংশোধন-নিরাপদ কনটেন্ট মালিক থাকে।"
+
+msgid "Select an available block to edit its settings."
+msgstr "সেটিংস সম্পাদনা করতে একটি উপলভ্য ব্লক নির্বাচন করুন।"
+
+msgid "Start the block canvas"
+msgstr "ব্লক ক্যানভাস শুরু করুন"
+
+msgid "The block change is invalid."
+msgstr "ব্লকের পরিবর্তনটি বৈধ নয়।"
+
+msgid "The page you are looking for does not exist or may have moved."
+msgstr "আপনি যে পৃষ্ঠাটি খুঁজছেন সেটি নেই অথবা সরানো হয়েছে।"
+
+msgid "This page has no blocks yet."
+msgstr "এই পৃষ্ঠায় এখনও কোনো ব্লক নেই।"
+
+msgid "Top level"
+msgstr "শীর্ষ স্তর"
+
+msgid "Undo"
+msgstr "পূর্বাবস্থায় ফেরান"
+
+msgid "ascending"
+msgstr "ঊর্ধ্বক্রম"
+
+msgid "descending"
+msgstr "নিম্নক্রম"
+
+msgid "replies"
+msgstr "উত্তরসমূহ"
+
+msgid "reply"
+msgstr "উত্তর"
+
+msgid "Save comment"
+msgstr "মন্তব্য সংরক্ষণ করুন"

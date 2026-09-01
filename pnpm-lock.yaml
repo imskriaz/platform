@@ -348,6 +348,9 @@ importers:
       '@platform/field':
         specifier: workspace:*
         version: link:../core/field
+      '@platform/i18n':
+        specifier: workspace:*
+        version: link:../core/i18n
       '@platform/theme-community':
         specifier: workspace:*
         version: link:../themes/community

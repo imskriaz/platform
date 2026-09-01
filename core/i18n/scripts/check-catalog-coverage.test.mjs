@@ -13,11 +13,11 @@ test('fails on an undeclared literal and passes after catalog coverage is added'
   try {
     const source = path.join(directory, 'source.ts');
     const catalog = path.join(directory, 'platform.pot');
-    await writeFile(source, "export const value = __('Hello world');\n", 'utf8');
+    await writeFile(source, "export const value = __('Hello world');\nexport const state = __(active ? 'Enabled' : 'Disabled');\nexport const count = __('One item', undefined, { count: 2, plural: '{count} items' });\n", 'utf8');
     await writeFile(catalog, 'msgid ""\nmsgstr ""\n\nmsgid "Other"\nmsgstr ""\n', 'utf8');
     const script = path.resolve(import.meta.dirname, 'check-catalog-coverage.mjs');
-    await assert.rejects(run(process.execPath, [script, '--catalog', catalog, '--root', directory]), /missing 1 source message/u);
-    await writeFile(catalog, 'msgid ""\nmsgstr ""\n\nmsgid "Hello world"\nmsgstr ""\n', 'utf8');
+    await assert.rejects(run(process.execPath, [script, '--catalog', catalog, '--root', directory]), /missing 5 source message/u);
+    await writeFile(catalog, 'msgid ""\nmsgstr ""\n\nmsgid "Disabled"\nmsgstr ""\n\nmsgid "Enabled"\nmsgstr ""\n\nmsgid "Hello world"\nmsgstr ""\n\nmsgid "One item"\nmsgid_plural "{count} items"\nmsgstr[0] ""\nmsgstr[1] ""\n', 'utf8');
     await run(process.execPath, [script, '--catalog', catalog, '--root', directory]);
   } finally {
     await rm(directory, { recursive: true, force: true });

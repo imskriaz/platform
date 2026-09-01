@@ -78,10 +78,10 @@ test('delegates the authentication frame to the Site theme and keeps a focused O
   assert.match(source, /<theme\.Auth siteName=\{siteName\} siteIconUrl=/);
   assert.match(source, /if \(!code\) event\.preventDefault\(\)/);
   assert.match(theme, /aria-label=\{`Sign in to \$\{siteName\}`\}/);
-  assert.match(theme, /lg:grid-cols-\[minmax\(0,0\.9fr\)_minmax\(30rem,1\.1fr\)\]/);
+  assert.match(theme, /lg:grid-cols-\[minmax\(var\(--site-navigation-width\),0\.9fr\)_minmax\(0,1\.1fr\)\]/);
   assert.match(theme, /hidden place-items-center p-\[var\(--site-section-gap\)\] text-\[var\(--site-on-primary\)\] lg:grid/);
   assert.match(theme, /lg:items-center/);
-  assert.match(theme, /max-w-\[450px\]/);
+  assert.match(theme, /max-w-\[var\(--site-form-width\)\]/);
   assert.match(theme, /\{initials\(siteName\)\}/);
   assert.match(theme, /siteIconUrl \? <img/);
   assert.match(theme, /<p className="mt-0\.5 truncate text-base font-semibold">\s*\{siteName\}\s*<\/p>/u);

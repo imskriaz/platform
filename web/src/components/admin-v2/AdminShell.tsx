@@ -195,8 +195,8 @@ export function AdminShell({
   });
   const adminLocale = activeLanguage?.locale ?? siteSettings.data?.primary_locale ?? 'en';
   const languageCatalog = useLanguageCatalog(adminLocale, { enabled: adminLocale !== 'en' });
-  const catalogMessages = languageCatalog.data?.messages;
-  const __ = useMemo(() => adminTranslator(adminLocale, catalogMessages), [adminLocale, catalogMessages]);
+  const catalog = languageCatalog.data;
+  const __ = useMemo(() => adminTranslator(adminLocale, catalog), [adminLocale, catalog]);
   const adminTheme = resolveAdminTheme(adminThemeRegistry, adminThemeKey).theme;
   const adminThemeContext = {
     area,
@@ -498,7 +498,7 @@ export function AdminShell({
   );
 
   return (
-    <AdminLocalizationProvider locale={adminLocale} messages={catalogMessages}>
+    <AdminLocalizationProvider locale={adminLocale} catalog={catalog}>
     <AdminThemeProvider registry={adminThemeRegistry} themeKey={adminThemeKey}>
     <adminTheme.shell.Root context={adminThemeContext}>
     <div lang={adminLocale}

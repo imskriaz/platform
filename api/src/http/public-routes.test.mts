@@ -36,7 +36,7 @@ function services(authenticated = true): PublicRouteServices {
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
-    languageCatalogs: { get: async (_tenant, locale) => ({ locale, messages: {} }) },
+    languageCatalogs: { get: async (_tenant, locale) => ({ locale, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} }) },
     settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, navigation_items: [], widgets: [], revision: 'A'.repeat(43) }) },
     notifications: {
       list: async () => ({

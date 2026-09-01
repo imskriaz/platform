@@ -27,8 +27,8 @@ export function PublicLocalizationProvider({ children }: { children: React.React
     : info.data?.primary_locale ?? activeLanguages.data?.[0]?.locale ?? 'en';
   const catalog = useLanguageCatalog(locale, { enabled: locale !== 'en' && languagesEnabled });
   const value = useMemo(
-    () => ({ locale, translate: messageTranslator(catalog.data?.messages) }),
-    [catalog.data?.messages, locale],
+    () => ({ locale, translate: messageTranslator(catalog.data) }),
+    [catalog.data, locale],
   );
 
   useEffect(() => {

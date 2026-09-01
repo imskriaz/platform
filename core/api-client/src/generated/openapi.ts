@@ -3935,8 +3935,9 @@ export interface components {
         };
         LanguageMessageCatalog: {
             locale: string;
+            plural_forms: string;
             messages: {
-                [key: string]: string;
+                [key: string]: string[];
             };
         };
         PostDistributionSiteOption: {

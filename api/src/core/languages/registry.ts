@@ -21,7 +21,11 @@ const banglaLanguagePackageJSON = findPackageJSON('@platform/language-bangla', i
 if (!banglaLanguagePackageJSON) throw new Error('The compiled Bangla Language package is unavailable.');
 const banglaLanguageCatalogURL = pathToFileURL(join(dirname(banglaLanguagePackageJSON), 'platform-bn.mo'));
 
-export type LanguageMessageCatalog = Readonly<{ locale: string; messages: Readonly<Record<string, string>> }>;
+export type LanguageMessageCatalog = Readonly<{
+  locale: string;
+  plural_forms: string;
+  messages: Readonly<Record<string, readonly string[]>>;
+}>;
 export type LoadedLanguageRelease = Readonly<{ manifest: LanguageManifest; catalog: LanguageMessageCatalog }>;
 
 export class LanguageRegistry {
@@ -51,7 +55,11 @@ export class LanguageRegistry {
 
   async catalog(locale: string): Promise<LanguageMessageCatalog | undefined> {
     const manifest = this.#manifests.find((candidate) => candidate.locale === locale);
-    if (!manifest || !hasLanguageCatalog(manifest)) return locale === 'en' ? Object.freeze({ locale, messages: Object.freeze({}) }) : undefined;
+    if (!manifest || !hasLanguageCatalog(manifest)) return locale === 'en' ? Object.freeze({
+      locale,
+      plural_forms: 'nplurals=2; plural=(n != 1);',
+      messages: Object.freeze({}),
+    }) : undefined;
     const url = this.#catalogURLs.get(manifest.key);
     if (!url) return undefined;
     let pending = this.#catalogs.get(manifest.key);
@@ -130,10 +138,13 @@ export async function loadInstalledLanguageRelease(
 export async function loadLanguageCatalog(manifest: LanguageManifest, url: URL): Promise<LanguageMessageCatalog> {
   const parsed = parseMO(await readFile(url));
   if (parsed.headers.get('language') !== manifest.locale) throw new Error(`Language ${manifest.key} catalog locale does not match its manifest.`);
-  const messages: Record<string, string> = Object.create(null) as Record<string, string>;
+  const messages: Record<string, readonly string[]> = Object.create(null) as Record<string, readonly string[]>;
   for (const [id, translations] of parsed.messages) {
-    if (id.includes('\0') || id.includes('\u0004') || !translations[0]) continue;
-    messages[id] = translations[0];
+    messages[id] = Object.freeze([...translations]);
   }
-  return Object.freeze({ locale: manifest.locale, messages: Object.freeze(messages) });
+  return Object.freeze({
+    locale: manifest.locale,
+    plural_forms: parsed.pluralForms,
+    messages: Object.freeze(messages),
+  });
 }
