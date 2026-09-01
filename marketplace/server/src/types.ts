@@ -31,6 +31,7 @@ export interface PluginMarketplaceRepository {
   public_list(query: PluginMarketplaceQuery): Promise<PluginMarketplacePage>;
   public_get(slug: string): Promise<PluginMarketplaceEntry | undefined>;
   public_release(slug: string, releaseId?: string): Promise<PluginInstallCandidate | undefined>;
+  public_dependency(key: string, version: string): Promise<(PluginInstallCandidate & { marketplace_slug: string }) | undefined>;
   admin_list(query: PluginMarketplaceQuery, context: MarketplaceTransactionContext): Promise<PluginMarketplacePage>;
   create(actor: MarketplaceActor, input: Pick<PluginMarketplaceEntry, 'plugin_key' | 'slug' | 'name' | 'summary' | 'description'>, context: MarketplaceTransactionContext): Promise<PluginMarketplaceEntry>;
   create_release(actor: MarketplaceActor, slug: string, manifest: PluginManifest, artifact: StoredMarketplaceArtifact, attestation: MarketplaceReleaseAttestation, context: MarketplaceTransactionContext): Promise<PluginMarketplaceRelease>;
@@ -40,6 +41,7 @@ export interface ThemeMarketplaceRepository {
   public_list(query: ThemeMarketplaceQuery): Promise<ThemeMarketplacePage>;
   public_get(slug: string): Promise<ThemeMarketplaceEntry | undefined>;
   public_release(slug: string, releaseId?: string): Promise<ThemeInstallCandidate | undefined>;
+  public_dependency(key: string, version: string): Promise<(ThemeInstallCandidate & { marketplace_slug: string }) | undefined>;
   admin_list(query: ThemeMarketplaceQuery, context: MarketplaceTransactionContext): Promise<ThemeMarketplacePage>;
   create(actor: MarketplaceActor, input: Pick<ThemeMarketplaceEntry, 'theme_key' | 'slug' | 'name' | 'summary' | 'description'>, context: MarketplaceTransactionContext): Promise<ThemeMarketplaceEntry>;
   create_release(actor: MarketplaceActor, slug: string, manifest: ThemeManifest, artifact: StoredMarketplaceArtifact, attestation: MarketplaceReleaseAttestation, context: MarketplaceTransactionContext): Promise<ThemeMarketplaceRelease>;
@@ -49,6 +51,7 @@ export interface LanguageMarketplaceRepository {
   public_list(query: LanguageMarketplaceQuery): Promise<LanguageMarketplacePage>;
   public_get(slug: string): Promise<LanguageMarketplaceEntry | undefined>;
   public_release(slug: string, releaseId?: string): Promise<LanguageInstallCandidate | undefined>;
+  public_dependency(key: string, version: string): Promise<(LanguageInstallCandidate & { marketplace_slug: string }) | undefined>;
   admin_list(query: LanguageMarketplaceQuery, context: MarketplaceTransactionContext): Promise<LanguageMarketplacePage>;
   create(actor: MarketplaceActor, input: Pick<LanguageMarketplaceEntry, 'language_key' | 'slug' | 'name' | 'summary' | 'description' | 'locale' | 'flag_emoji'>, context: MarketplaceTransactionContext): Promise<LanguageMarketplaceEntry>;
   create_release(actor: MarketplaceActor, slug: string, manifest: LanguageManifest, artifact: StoredMarketplaceArtifact, attestation: MarketplaceReleaseAttestation, context: MarketplaceTransactionContext): Promise<LanguageMarketplaceRelease>;

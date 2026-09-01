@@ -117,6 +117,43 @@ test('stages an upgrade as a separate release without overwriting the active rel
   assert.equal(statements.some((sql) => sql.includes("state = 'active'") && sql.startsWith('UPDATE plugin_installation_releases')), false);
 });
 
+test('resolves and stages exact dependencies before the requested Plugin release', async () => {
+  const content = Buffer.from('PK\u0003\u0004');
+  const checksum = createHash('sha256').update(content).digest('hex');
+  const requests: string[] = [];
+  const release = (key: string, version: string, releaseId: string, dependencies: readonly { key: string; version: string }[] = [], slug?: string) => ({
+    release_id: releaseId, plugin_id: releaseId, plugin_key: key, version, artifact_sha256: checksum,
+    artifact_size: content.length, attestation_key_id: 'test', attestation_signature: 'a'.repeat(86),
+    ...(slug ? { marketplace_slug: slug } : {}),
+    manifest: { key, name: key, summary: `${key} Plugin`, author: 'Publisher', version, hostApi: 1, allowedScopes: ['platform'], dependencies, serverEntry: 'server.mjs' },
+  });
+  const fetchImplementation: typeof fetch = async (input) => {
+    const url = String(input); requests.push(url);
+    if (url.includes('/download')) return new Response(content, { status: 200, headers: { 'content-length': String(content.length) } });
+    if (url.includes('/by-key/dependency/versions/1.0.0')) return Response.json(release('dependency', '1.0.0', '2', [], 'dependency-slug'));
+    return Response.json(release('sample', '2.0.0', '4', [{ key: 'dependency', version: '1.0.0' }]));
+  };
+  const staged: string[] = [];
+  const runTransaction = async <T,>(_context: unknown, operation: (client: { query: (sql: string, values?: readonly unknown[]) => Promise<{ rows: unknown[]; rowCount: number }> }) => Promise<T>): Promise<T> => operation({
+    async query(sql, values = []) {
+      const normalized = sql.replace(/\s+/gu, ' ').trim();
+      if (normalized.includes('pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
+      if (normalized.includes('FROM plugin_installations')) return { rows: [], rowCount: 0 };
+      if (normalized.startsWith('INSERT INTO plugin_installations')) return { rows: [], rowCount: 1 };
+      if (normalized.startsWith("UPDATE plugin_installation_releases SET state = 'retired'")) return { rows: [], rowCount: 0 };
+      if (normalized.startsWith('INSERT INTO plugin_installation_releases')) { staged.push(String(values[0])); return { rows: [], rowCount: 1 }; }
+      throw new Error(`Unexpected query: ${normalized}`);
+    },
+  });
+  const artifacts: PluginArtifactStore = {
+    async put() { return { object_key: `bb/${'b'.repeat(62)}`, sha256: checksum, size: content.length, created: true }; },
+    async read() { throw new Error('not used'); }, async remove() {}, async prepareInstallation(candidate) { return { release_path: `releases/${candidate.plugin_key}/${candidate.version}` }; },
+  };
+  await new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never, trustedRelease).install('1', 'sample', '4');
+  assert.deepEqual(staged, ['dependency', 'sample']);
+  assert.ok(requests.findIndex((url) => url.includes('/dependency-slug/releases/2/download')) < requests.findIndex((url) => url.includes('/sample/releases/4/download')));
+});
+
 function unusedArtifacts(): PluginArtifactStore {
   return {
     async put() { throw new Error('not used'); }, async read() { throw new Error('not used'); }, async remove() {},

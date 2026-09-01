@@ -99,6 +99,12 @@ async function api(request: IncomingMessage, response: ServerResponse, url: URL)
     if (request.method === 'GET' && url.pathname === '/api/v1/marketplace/plugins') return sendJSON(response, 200, await pluginService.public_list(listQuery(url, false)));
     if (request.method === 'GET' && url.pathname === '/api/v1/marketplace/themes') return sendJSON(response, 200, await themeService.public_list(listQuery(url, false)));
     if (request.method === 'GET' && url.pathname === '/api/v1/marketplace/languages') return sendJSON(response, 200, await languageService.public_list(listQuery(url, false)));
+    const pluginDependency = /^\/api\/v1\/marketplace\/plugins\/by-key\/([a-z][a-z0-9-]*)\/versions\/([0-9A-Za-z.-]+)$/u.exec(url.pathname);
+    if (request.method === 'GET' && pluginDependency) return sendJSON(response, 200, await pluginService.publicDependency(pluginDependency[1] ?? '', pluginDependency[2] ?? ''));
+    const themeDependency = /^\/api\/v1\/marketplace\/themes\/by-key\/([a-z][a-z0-9-]*)\/versions\/([0-9A-Za-z.-]+)$/u.exec(url.pathname);
+    if (request.method === 'GET' && themeDependency) return sendJSON(response, 200, await themeService.publicDependency(themeDependency[1] ?? '', themeDependency[2] ?? ''));
+    const languageDependency = /^\/api\/v1\/marketplace\/languages\/by-key\/([a-z][a-z0-9-]*)\/versions\/([0-9A-Za-z.-]+)$/u.exec(url.pathname);
+    if (request.method === 'GET' && languageDependency) return sendJSON(response, 200, await languageService.publicDependency(languageDependency[1] ?? '', languageDependency[2] ?? ''));
     const pluginDetail = /^\/api\/v1\/marketplace\/plugins\/([a-z][a-z0-9-]*)$/u.exec(url.pathname);
     if (request.method === 'GET' && pluginDetail) return sendJSON(response, 200, await pluginService.public_get(pluginDetail[1] ?? ''));
     const themeDetail = /^\/api\/v1\/marketplace\/themes\/([a-z][a-z0-9-]*)$/u.exec(url.pathname);

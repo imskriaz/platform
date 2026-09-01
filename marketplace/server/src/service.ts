@@ -1,5 +1,6 @@
 import { inspectLanguageArchive, inspectPluginArchive, inspectThemeArchive, type LanguageArtifactStore, type LanguageManifest, type MarketplaceReleaseAuthority, type MarketplaceReleaseSigner, type PluginArtifactStore, type PluginManifest, type StoredMarketplaceArtifact, type ThemeArtifactStore, type ThemeManifest } from '@platform/marketplace-client';
 import { InvalidMarketplaceInputError, MarketplaceForbiddenError, MarketplaceNotFoundError } from './errors.ts';
+import { validExtensionVersion } from '@platform/extensions';
 import type {
   LanguageMarketplaceEntry,
   LanguageMarketplaceQuery,
@@ -23,6 +24,7 @@ export class PluginMarketplaceService {
   async submissionAccess(actor: MarketplaceActor) { return { eligible: await this.authorizer.can_submit(actor) }; }
   async public_get(slug: string) { const item = await this.repository.public_get(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return item; }
   async publicRelease(slug: string, releaseId: string) { const item = await this.repository.public_release(key(slug), id(releaseId)); if (!item) throw new MarketplaceNotFoundError(); return item; }
+  async publicDependency(pluginKey: string, releaseVersion: string) { const item = await this.repository.public_dependency(key(pluginKey), version(releaseVersion)); if (!item) throw new MarketplaceNotFoundError(); return item; }
   async publicDownload(slug: string) { const item = await this.repository.public_release(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return { filename: `${item.plugin_key}-${item.version}.zip`, object_key: item.artifact_object_key }; }
   async publicReleaseDownload(slug: string, releaseId: string) { const item = await this.repository.public_release(key(slug), id(releaseId)); if (!item) throw new MarketplaceNotFoundError(); return { filename: `${item.plugin_key}-${item.version}.zip`, object_key: item.artifact_object_key }; }
   async submissions(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.admin_list({ ...query(raw, true), owner_user_id: actor.user_id }, context(actor)); }
@@ -38,6 +40,7 @@ export class ThemeMarketplaceService {
   async submissionAccess(actor: MarketplaceActor) { return { eligible: await this.authorizer.can_submit(actor) }; }
   async public_get(slug: string) { const item = await this.repository.public_get(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return item; }
   async publicRelease(slug: string, releaseId: string) { const item = await this.repository.public_release(key(slug), id(releaseId)); if (!item) throw new MarketplaceNotFoundError(); return item; }
+  async publicDependency(themeKey: string, releaseVersion: string) { const item = await this.repository.public_dependency(key(themeKey), version(releaseVersion)); if (!item) throw new MarketplaceNotFoundError(); return item; }
   async publicDownload(slug: string) { const item = await this.repository.public_release(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return { filename: `${item.theme_key}-${item.version}.zip`, object_key: item.artifact_object_key }; }
   async publicReleaseDownload(slug: string, releaseId: string) { const item = await this.repository.public_release(key(slug), id(releaseId)); if (!item) throw new MarketplaceNotFoundError(); return { filename: `${item.theme_key}-${item.version}.zip`, object_key: item.artifact_object_key }; }
   async submissions(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.admin_list({ ...query(raw, true), owner_user_id: actor.user_id }, context(actor)); }
@@ -53,6 +56,7 @@ export class LanguageMarketplaceService {
   async submissionAccess(actor: MarketplaceActor) { return { eligible: await this.authorizer.can_submit(actor) }; }
   async public_get(slug: string) { const item = await this.repository.public_get(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return item; }
   async publicRelease(slug: string, releaseId: string) { const item = await this.repository.public_release(key(slug), id(releaseId)); if (!item) throw new MarketplaceNotFoundError(); return item; }
+  async publicDependency(languageKey: string, releaseVersion: string) { const item = await this.repository.public_dependency(key(languageKey), version(releaseVersion)); if (!item) throw new MarketplaceNotFoundError(); return item; }
   async publicDownload(slug: string) { const item = await this.repository.public_release(key(slug)); if (!item) throw new MarketplaceNotFoundError(); return { filename: `${item.language_key}-${item.version}.zip`, object_key: item.artifact_object_key }; }
   async publicReleaseDownload(slug: string, releaseId: string) { const item = await this.repository.public_release(key(slug), id(releaseId)); if (!item) throw new MarketplaceNotFoundError(); return { filename: `${item.language_key}-${item.version}.zip`, object_key: item.artifact_object_key }; }
   async submissions(actor: MarketplaceActor, raw: unknown) { await this.requireSubmit(actor); return this.repository.admin_list({ ...query(raw, true), owner_user_id: actor.user_id }, context(actor)); }
@@ -76,6 +80,11 @@ function attestationInput(
     artifact_size: artifact.size,
     manifest,
   } as const;
+}
+
+function version(value: unknown): string {
+  if (!validExtensionVersion(value)) invalid();
+  return value;
 }
 
 function query(value: unknown, allowStatus: boolean): PluginMarketplaceQuery & ThemeMarketplaceQuery & LanguageMarketplaceQuery {

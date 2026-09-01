@@ -75,6 +75,18 @@ test('latest release reads keep the reviewed-channel access path without an unus
   assert.deepEqual(query!.values, ['sample']);
 });
 
+test('dependency release lookup uses canonical key and exact approved version', async () => {
+  let query: { sql: string; values: readonly unknown[] } | undefined;
+  const repository = new PostgreSQLPluginMarketplaceRepository(async (_context, operation) => operation({
+    async query(sql: string, values: readonly unknown[] = []) { query = { sql, values }; return { rows: [] }; },
+  } as unknown as MarketplaceDatabaseClient));
+  await repository.public_dependency('provider', '2.0.0');
+  assert.match(query!.sql, /entry\.plugin_key = \$1 AND release\.version = \$2/u);
+  assert.match(query!.sql, /entry\.slug AS marketplace_slug/u);
+  assert.match(query!.sql, /release\.status = 'approved'/u);
+  assert.deepEqual(query!.values, ['provider', '2.0.0']);
+});
+
 test('Marketplace service normalizes search once before repository access', async () => {
   const source = await readFile(new URL('./service.ts', import.meta.url), 'utf8');
   assert.match(source, /search\?\.trim\(\) \? \{ search: search\.trim\(\) \} : \{\}/u);
