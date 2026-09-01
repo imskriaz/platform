@@ -89,7 +89,7 @@ function query(value: unknown, allowStatus: boolean): PluginMarketplaceQuery & T
   if (search !== undefined && (typeof search !== 'string' || search.length > 200)) invalid();
   const limit = bounded(raw.limit, 1, 100, 20);
   const offset = bounded(raw.offset, 0, 1_000_000, 0);
-  return { ...(search ? { search } : {}), ...(status ? { status: status as never } : {}), limit, offset };
+  return { ...(search?.trim() ? { search: search.trim() } : {}), ...(status ? { status: status as never } : {}), limit, offset };
 }
 function pluginInput(value: unknown): Pick<PluginMarketplaceEntry, 'plugin_key' | 'slug' | 'name' | 'summary' | 'description'> {
   return { plugin_key: extensionInput(value, 'plugin_key').key, ...commonInput(value, 'plugin_key') };

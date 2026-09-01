@@ -23,3 +23,15 @@ test('signed-release cutover quarantines unsigned releases across every authorit
   assert.match(migration, /irreversible trust cutover/u);
   assert.doesNotMatch(migration, /unsigned fallback/iu);
 });
+
+test('Marketplace directory indexes match full-text, ordering, and channel reads', async () => {
+  const migration = await readFile(new URL('../db/migrations/00011_marketplace_directory_indexes.sql', import.meta.url), 'utf8');
+  assert.match(migration, /ARRAY\['plugin', 'theme', 'language'\]/u);
+  assert.match(migration, /DROP INDEX %I/u);
+  assert.match(migration, /status, updated_at DESC, id DESC/u);
+  assert.match(migration, /entries_updated_idx/u);
+  assert.match(migration, /USING GIN \(to_tsvector\(''simple'', name \|\| '' '' \|\| summary\)\)/u);
+  assert.match(migration, /POSITION\(''-'' IN version\) > 0/u);
+  assert.match(migration, /WHERE status = ''approved''/u);
+  assert.match(migration, /irreversible current-state performance cutover/u);
+});
