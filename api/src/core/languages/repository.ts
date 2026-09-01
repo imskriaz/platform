@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
 import type { TenantContext } from '../tenancy/resolver.ts';
 
+type LanguageTenant = Pick<TenantContext, 'network_id' | 'site_id'>;
+
 const MAXIMUM_LIFECYCLE_ROWS = 3_000;
 
 export type LanguageLifecycleRow = {
@@ -22,7 +24,7 @@ type DatabaseLifecycleRow = {
 export class ActiveLanguagesRepository {
   async listLifecycle(
     client: PoolClient,
-    tenant: TenantContext,
+    tenant: LanguageTenant,
     languageKeys: readonly string[],
   ): Promise<LanguageLifecycleRow[]> {
     if (languageKeys.length === 0) return [];
@@ -63,7 +65,7 @@ export class ActiveLanguagesRepository {
 
   async listPathSegments(
     client: PoolClient,
-    tenant: TenantContext,
+    tenant: LanguageTenant,
   ): Promise<ReadonlyMap<string, string>> {
     const result = await client.query<{ locale: string; path_segment: string }>(`
       SELECT SUBSTRING(setting_key FROM 15) AS locale, value_text AS path_segment

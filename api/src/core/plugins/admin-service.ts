@@ -2,15 +2,16 @@ import type { AdminPlugin, AdminPluginListQuery, AdminPluginPage, AdminScope, Up
 import type { AdminRequestContext, AdminScope as InternalAdminScope } from '../admin-control/types.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
 import { ScopedLifecycleAdmin, type AdminLifecycleItem } from '../scoped-lifecycle/admin.ts';
-import { PostgreSQLPluginRepository } from './repository.ts';
-import type { PluginRegistry } from './types.ts';
+import { PluginLifecycleStateCoordinator } from './lifecycle.ts';
+import { LifecycleCoordinatedPluginRepository, PostgreSQLPluginRepository } from './repository.ts';
+import type { PluginRegistry, PluginRepository } from './types.ts';
 
 export class AdminPluginService {
   readonly #lifecycle: ScopedLifecycleAdmin;
   readonly #hooks?: CoreHooks;
-  constructor(registry: PluginRegistry, repository = new PostgreSQLPluginRepository(), hooks?: CoreHooks) {
+  constructor(registry: PluginRegistry, repository?: PluginRepository, hooks?: CoreHooks) {
     this.#hooks = hooks;
-    this.#lifecycle = new ScopedLifecycleAdmin(registry.manifests(), repository, 'Plugin');
+    this.#lifecycle = new ScopedLifecycleAdmin(registry.manifests(), coordinatedRepository(registry, repository), 'Plugin');
   }
   async list(context: AdminRequestContext, scope: InternalAdminScope, query: AdminPluginListQuery): Promise<AdminPluginPage> {
     const page = await this.#lifecycle.list(context, scope, query);
@@ -27,6 +28,15 @@ export class AdminPluginService {
     await this.#hooks?.doAction('core.plugins.state.updated', context, scope, key, result);
     return this.#hooks ? this.#hooks.applyFilters('core.plugins.get', result, context, scope, key) : result;
   }
+}
+
+function coordinatedRepository(registry: PluginRegistry, repository?: PluginRepository): PluginRepository {
+  const lifecycle = registry.lifecycle?.();
+  if (!lifecycle) return repository ?? new PostgreSQLPluginRepository();
+  const coordinator = new PluginLifecycleStateCoordinator(registry.manifests(), lifecycle);
+  return repository
+    ? new LifecycleCoordinatedPluginRepository(repository, coordinator)
+    : new PostgreSQLPluginRepository(undefined, coordinator);
 }
 
 function toAdminPlugin(item: AdminLifecycleItem): AdminPlugin {

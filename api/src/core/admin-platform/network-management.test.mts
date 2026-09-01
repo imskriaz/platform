@@ -267,3 +267,36 @@ test('fails closed for unauthorized and protected Site changes', async () => {
   await assert.rejects(service.createNetworkSite(tenant, { userId: '7' }, site), NetworkManagementForbiddenError);
   await assert.rejects(service.deletePlatformSite(tenant, { userId: '7', platformAdmin: true }, '20'), NetworkManagementInputError);
 });
+
+test('Site management rejects an inactive primary language under lifecycle locks', async () => {
+  const statements: string[] = [];
+  const service = new NetworkManagementService(async (_context, operation) => operation({
+    query: async (sql: string) => {
+      const normalized = sql.replace(/\s+/gu, ' ').trim();
+      statements.push(normalized);
+      if (normalized.startsWith('SELECT pg_advisory_xact_lock_shared')) return { rowCount: 1, rows: [] };
+      if (normalized.includes('FROM network_ancestor_chain')) return { rowCount: 1, rows: [{ network_id: '10' }] };
+      if (normalized.includes('SELECT is_primary, url')) {
+        return { rowCount: 1, rows: [{ is_primary: false, url: 'http://community.localhost:3000', network_id: '10' }] };
+      }
+      if (normalized.includes('FROM languages AS language')) return { rowCount: 0, rows: [] };
+      throw new Error(`Unexpected query: ${normalized}`);
+    },
+  } as never), '', [{
+    key: 'english', name: 'English', summary: 'English.', author: 'Test', version: '1.0.0', hostApi: 1,
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en-US', flagEmoji: '🇬🇧', pathSegment: 'en',
+  }]);
+
+  await assert.rejects(service.updateNetworkSite(
+    tenant,
+    { userId: '7', networkId: '10', networkAdmin: true },
+    '20',
+    site,
+  ), (error: unknown) => error instanceof NetworkManagementInputError
+    && error.message === 'The primary Site language must be installed and active.');
+  assert.equal(statements.some((sql) => sql.startsWith('UPDATE sites')), false);
+  assert.deepEqual(
+    statements.filter((sql) => sql.startsWith('SELECT pg_advisory_xact_lock_shared')).length,
+    3,
+  );
+});

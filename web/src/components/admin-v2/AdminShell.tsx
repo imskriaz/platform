@@ -65,9 +65,11 @@ import { NotificationCenter } from '@/components/notifications/NotificationCente
 import { siteExtensionRegistry } from '@/extensions/registry';
 import {
   AdminThemeProvider,
-  coreAdminThemeRegistry,
+  adminThemePersistenceScope,
   adminThemeStyle,
+  installedAdminThemeRegistry,
   resolveAdminTheme,
+  useAdminThemeSelection,
 } from '@/extensions/admin-theme';
 import { useAdminLanguageSelection } from './adminLanguageContext';
 import { AdminLocalizationProvider, adminTranslator } from './adminLocalization';
@@ -106,7 +108,7 @@ export function AdminShell({
   postType,
   profileEnabled,
   membershipsEnabled,
-  adminThemeRegistry = coreAdminThemeRegistry,
+  adminThemeRegistry = installedAdminThemeRegistry,
   adminThemeKey,
 }: {
   children: React.ReactNode;
@@ -201,7 +203,17 @@ export function AdminShell({
   const languageCatalog = useLanguageCatalog(adminLocale, { enabled: adminLocale !== 'en' });
   const catalog = languageCatalog.data;
   const __ = useMemo(() => adminTranslator(adminLocale, catalog), [adminLocale, catalog]);
-  const adminTheme = resolveAdminTheme(adminThemeRegistry, adminThemeKey).theme;
+  const adminThemeScope = adminThemePersistenceScope({
+    area,
+    networkID: environment.network_id,
+    siteID: environment.site_id,
+  });
+  const { themeKey: selectedAdminThemeKey, selectTheme: selectAdminTheme } = useAdminThemeSelection({
+    registry: adminThemeRegistry,
+    persistenceScope: adminThemeScope,
+    requestedKey: adminThemeKey,
+  });
+  const adminTheme = resolveAdminTheme(adminThemeRegistry, selectedAdminThemeKey).theme;
   const adminThemeContext = {
     area,
     path: pathname,
@@ -503,7 +515,7 @@ export function AdminShell({
 
   return (
     <AdminLocalizationProvider locale={adminLocale} catalog={catalog}>
-    <AdminThemeProvider registry={adminThemeRegistry} themeKey={adminThemeKey}>
+    <AdminThemeProvider registry={adminThemeRegistry} themeKey={selectedAdminThemeKey} onSelectTheme={selectAdminTheme}>
     <adminTheme.shell.Root context={adminThemeContext}>
     <div lang={adminLocale}
       className="admin-shell flex h-full min-h-0 flex-col bg-[var(--surface-2)]"

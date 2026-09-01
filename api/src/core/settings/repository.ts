@@ -19,6 +19,8 @@ import type {
 import { behaviorRevision, InvalidSettingsError, normalizePermalinkSettings, permalinkRevision, presentationRevision, samePermalinks, siteArchiveBases } from './validation.ts';
 import { NetworkSettingsRevisionConflictError, SiteBehaviorRevisionConflictError, SitePresentationRevisionConflictError } from './errors.ts';
 import { DESIGN_SYSTEM_KEYS, designValueKind, normalizeDesignSystem, parseDesignValue, sourceMap, type SiteDesignSystem, type SiteDesignSystemInput } from './design-system.ts';
+import type { LanguageManifest } from '../languages/service.ts';
+import { lockPrimaryLocaleAvailability, lockPrimaryLocaleSite, primaryLocaleIsActive } from '../languages/primary-locale.ts';
 
 export type TransactionRunner = <T>(
   context: TransactionContext,
@@ -27,9 +29,11 @@ export type TransactionRunner = <T>(
 
 export class SettingsRepository implements SettingsStore {
   private readonly runTransaction: TransactionRunner;
+  private readonly languageManifests: readonly LanguageManifest[];
 
-  constructor(runTransaction: TransactionRunner = withTransaction) {
+  constructor(runTransaction: TransactionRunner = withTransaction, languageManifests: readonly LanguageManifest[] = []) {
     this.runTransaction = runTransaction;
+    this.languageManifests = languageManifests;
   }
 
   getNetwork(tenant: SettingsTenant): Promise<NetworkSettings> {
@@ -82,6 +86,19 @@ export class SettingsRepository implements SettingsStore {
     return this.runTransaction(
       transactionContext(tenant),
       async (client) => {
+        if (this.languageManifests.length) {
+          await lockPrimaryLocaleAvailability(client, tenant.network_id);
+          await lockPrimaryLocaleSite(client, tenant);
+          const site = await client.query(`
+            SELECT id FROM sites
+            WHERE id = $1::BIGINT AND network_id = $2::BIGINT
+            FOR UPDATE
+          `, [tenant.site_id, tenant.network_id]);
+          if (site.rowCount !== 1) throw new Error('Site settings were not found.');
+          if (!await primaryLocaleIsActive(client, tenant, input.primary_locale, this.languageManifests)) {
+            throw new InvalidSettingsError('The primary Site language must be installed and active.');
+          }
+        }
         if (input.icon_asset_id !== null) {
           const asset = await client.query<{ valid: boolean }>(`
             SELECT EXISTS (

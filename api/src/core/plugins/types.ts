@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import type { TransactionContext } from '../../database/pool.ts';
 import type { LifecycleRow } from '../scoped-lifecycle/resolve.ts';
 import type { LifecycleRepository } from '../scoped-lifecycle/admin.ts';
+import type { PluginLifecycleRegistry } from './lifecycle.ts';
 
 /** The compiled Plugin identity is the same canonical identity used by the
  * shared extension manifest authority. Artifact-only `serverEntry` metadata
@@ -16,6 +17,7 @@ export type PluginRepository = LifecycleRepository;
 
 export type PluginRegistry = {
   manifests(): readonly PluginManifest[];
+  lifecycle?(): PluginLifecycleRegistry;
 };
 
 export type PluginTransactionRunner = <T>(

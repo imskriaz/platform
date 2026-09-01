@@ -13,6 +13,7 @@ import { resolveEffectiveLifecycle } from '../scoped-lifecycle/resolve.ts';
 const MAXIMUM_LANGUAGES = 1_000;
 
 export type LanguageScope = 'platform' | 'network' | 'site';
+export type LanguageTenant = Pick<TenantContext, 'network_id' | 'site_id'>;
 
 export type { LanguageManifest } from '@platform/extensions';
 
@@ -41,7 +42,17 @@ export class ActiveLanguagesService {
   }
 
   async list(tenant: TenantContext): Promise<ActiveLanguage[]> {
-    const configuration = await this.runTransaction({
+    const configuration = await this.#configuration(tenant);
+    const result = activeLanguages(this.manifests, configuration.lifecycle, tenant, configuration.pathSegments);
+    await this.hooks?.doAction('core.languages.listed', tenant, result);
+    return this.hooks ? this.hooks.applyFilters('core.languages.list', result, tenant) : result;
+  }
+
+  #configuration(tenant: LanguageTenant): Promise<Readonly<{
+    lifecycle: readonly LanguageLifecycleRow[];
+    pathSegments: ReadonlyMap<string, string>;
+  }>> {
+    return this.runTransaction({
       networkId: tenant.network_id,
       siteId: tenant.site_id,
     }, async (client) => ({
@@ -52,22 +63,20 @@ export class ActiveLanguagesService {
       ),
       pathSegments: await this.repository.listPathSegments(client, tenant),
     }));
-    const result = activeLanguages(this.manifests, configuration.lifecycle, tenant, configuration.pathSegments);
-    await this.hooks?.doAction('core.languages.listed', tenant, result);
-    return this.hooks ? this.hooks.applyFilters('core.languages.list', result, tenant) : result;
   }
 }
 
 export function activeLanguages(
   manifests: readonly LanguageManifest[],
   lifecycle: readonly LanguageLifecycleRow[],
-  tenant: Pick<TenantContext, 'network_id' | 'site_id'>,
+  tenant: LanguageTenant,
   pathSegments: ReadonlyMap<string, string> = new Map(),
 ): ActiveLanguage[] {
   indexLifecycle(lifecycle);
   const manifestMap = new Map(manifests.map((manifest) => [manifest.key, manifest]));
   const scope = { scopeType: 'site' as const, networkId: tenant.network_id, siteId: tenant.site_id };
   return manifests.flatMap((manifest) => {
+    if (!platformAvailable(manifest, lifecycle, manifestMap)) return [];
     if (resolveEffectiveLifecycle(scope, lifecycle, manifest, manifestMap).state !== 'enabled') return [];
     return [{
       language_key: manifest.key,
@@ -76,6 +85,22 @@ export function activeLanguages(
       flag_emoji: manifest.flagEmoji,
       path_segment: pathSegments.get(manifest.locale) ?? manifest.pathSegment,
     }];
+  });
+}
+
+function platformAvailable(
+  manifest: LanguageManifest,
+  lifecycle: readonly LanguageLifecycleRow[],
+  manifests: ReadonlyMap<string, LanguageManifest>,
+  resolving: ReadonlySet<string> = new Set(),
+): boolean {
+  if (resolving.has(manifest.key)) return false;
+  if (manifest.allowedScopes.includes('platform') && !lifecycle.some((row) => row.key === manifest.key
+    && row.networkId === null && row.siteId === null && row.status === 'enabled')) return false;
+  const next = new Set(resolving).add(manifest.key);
+  return manifest.dependencies.every((dependency) => {
+    const target = manifests.get(dependency.key);
+    return Boolean(target && target.version === dependency.version && platformAvailable(target, lifecycle, manifests, next));
   });
 }
 

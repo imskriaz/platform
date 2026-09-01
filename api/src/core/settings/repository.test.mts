@@ -3,6 +3,7 @@ import test from 'node:test';
 import { SettingsRepository } from './repository.ts';
 import { NetworkSettingsRevisionConflictError } from './errors.ts';
 import { testSiteDesignSystem } from '../../testing/site-design-system.mts';
+import { InvalidSettingsError } from './validation.ts';
 
 test('settings repository establishes resolved tenant and authority RLS context', async () => {
   let context: Record<string, unknown> | undefined;
@@ -122,4 +123,32 @@ test('site settings read returns only explicitly configured language directories
   assert.deepEqual(result.presentation.archive_bases, { category: 'topics', tag: 'tag', author: 'author', search: 'search' });
   assert.equal(result.behavior.posts_per_page, 10);
   assert.deepEqual(result.presentation.widgets, [{ widget_key: 'core.important', sidebar_id: 'member.right', position: 0, visible: true }]);
+});
+
+test('site settings atomically require the selected primary locale to be active', async () => {
+  const queries: string[] = [];
+  const repository = new SettingsRepository(async (_context, operation) => operation({
+    query: async (sql: string) => {
+      const normalized = sql.replace(/\s+/gu, ' ').trim();
+      queries.push(normalized);
+      if (normalized.startsWith('SELECT pg_advisory_xact_lock_shared')) return { rows: [], rowCount: 1 };
+      if (normalized.includes('FROM network_ancestor_chain')) return { rows: [{ network_id: '3' }], rowCount: 1 };
+      if (normalized.startsWith('SELECT id FROM sites')) return { rows: [{ id: '4' }], rowCount: 1 };
+      if (normalized.includes('FROM languages AS language')) return { rows: [], rowCount: 0 };
+      throw new Error(`unexpected query: ${normalized}`);
+    },
+  } as never), [{
+    key: 'english', name: 'English', summary: 'English.', author: 'Test', version: '1.0.0', hostApi: 1,
+    allowedScopes: ['platform', 'network', 'site'], dependencies: [], locale: 'en', flagEmoji: '🇬🇧', pathSegment: 'en',
+  }]);
+
+  await assert.rejects(() => repository.updateSite(
+    { network_id: '3', site_id: '4', site_admin: true },
+    {
+      site_title: 'Site', tagline: '', administration_email: 'admin@example.com', phone: '', status: 'public',
+      primary_locale: 'en', language_paths: [], timezone: 'UTC', date_format: 'F j, Y', icon_asset_id: null,
+      browser_locale_fallback: false,
+    },
+  ), InvalidSettingsError);
+  assert.equal(queries.some((sql) => sql.startsWith('UPDATE sites')), false);
 });

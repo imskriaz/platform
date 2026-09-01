@@ -49,6 +49,7 @@ test('registers an immutable Admin Theme with shell, menus, screens, tables, edi
   assert.throws(() => (theme.menus as unknown as Array<unknown>).push({}));
 
   const registry = createAdminThemeRegistry([theme], 'classic-admin');
+  assert.equal(registry.defaultKey, 'classic-admin');
   assert.deepEqual(registry.keys(), ['classic-admin']);
   assert.equal(registry.resolve('classic-admin').fallbackReason, null);
   assert.equal(registry.resolve('missing').fallbackReason, 'unknown');

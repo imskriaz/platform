@@ -81,7 +81,7 @@ The current coverage checker confirms literal message presence in configured Typ
 
 Core loads bounded UTF-8 MO data and never imports Language code. Exact locale matching is attempted before language-family fallback and then the Site source/default language. Keep related regional choices unambiguous in a deployment; family fallback currently has no user-visible disambiguation policy.
 
-Lifecycle can be scoped at Platform, Network, and Site. Site settings still require operator discipline: current settings validation checks locale shape but does not prove that the selected primary locale is installed and active, and language-state changes do not yet prevent disabling a primary locale. Treat activation and primary-language changes as one reviewed operational change.
+Lifecycle is scoped at Platform, Network, and Site, with Platform rows acting as availability gates. New Site creation activates the selected compiled Language and any inactive dependencies at that Site's narrow scope in the creation transaction; it never widens Network or Platform state. Later Site settings writes take the shared lifecycle hierarchy locks and accept `primary_locale` only when its compiled Language graph is effectively active in that same transaction. Language state mutation takes the matching exclusive locks and rejects a change that would make any affected Site's primary locale unavailable. Removing a Site override remains valid when an enabled inherited state still applies. To disable a primary Language or one of its dependencies, select another active primary language first.
 
 ## Editable resource translations
 

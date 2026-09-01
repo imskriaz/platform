@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { coreNotificationDrivers } from '../channels/service.ts';
-import { CompiledPluginRegistry } from './registry.ts';
+import { CompiledPluginRegistry, reconciledPluginRegistry } from './registry.ts';
 
 test('composes isolated Marketplace driver descriptors into the Core registry', async () => {
   const calls: unknown[] = [];
@@ -62,4 +62,23 @@ test('exposes Marketplace Plugin contracts only to exact manifest dependants', a
   const registry = new CompiledPluginRegistry([{ manifest: consumer }], [{ manifest: provider, process }]);
   assert.deepEqual(await registry.contracts().invoke('consumer', 'provider.lookup', 1, { id: '42' }), { ok: true });
   assert.equal(calls.length, 1);
+});
+
+test('reconciliation coordinates the compiled Plugin release ledger before publishing the registry', async () => {
+  const reconciliations: string[][] = [];
+  const registry = await reconciledPluginRegistry({
+    runTransaction: async (_context, operation) => operation({
+      query: async () => ({ rows: [], rowCount: 0 }),
+    } as never),
+    supervisor: {
+      retain: async () => undefined,
+    } as never,
+    lifecycleLedger: {
+      reconcile: async (manifests) => { reconciliations.push(manifests.map(({ key }) => key)); },
+      uninstall: async () => undefined,
+    },
+  });
+
+  assert.deepEqual(reconciliations, [registry.compiledManifests().map(({ key }) => key)]);
+  assert.ok(reconciliations[0]!.length > 0);
 });

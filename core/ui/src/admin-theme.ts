@@ -249,6 +249,8 @@ export type AdminThemeRegistrar = Readonly<{
 }>;
 
 export type AdminThemeRegistry = Readonly<{
+  /** Canonical safe fallback used when a persisted selection is absent or no longer registered. */
+  defaultKey: string;
   resolve(key: string | null | undefined): Readonly<{
     theme: AdminThemeDefinition;
     fallbackReason: 'missing' | 'unknown' | null;
@@ -334,6 +336,7 @@ export function createAdminThemeRegistry(
   if (!defaultTheme) throw new Error(`The Admin Theme registry does not contain default theme ${defaultKey}.`);
   const resolveTheme = (key: string | null | undefined) => themes.get(key ?? '') ?? defaultTheme;
   return Object.freeze({
+    defaultKey,
     resolve(key) {
       const theme = themes.get(key ?? '');
       return Object.freeze({ theme: theme ?? defaultTheme, fallbackReason: theme ? null : key ? 'unknown' : 'missing' });

@@ -3,6 +3,8 @@ import { withTransaction, type TransactionContext } from '../../database/pool.ts
 import { normalizeSiteURL } from '../tenancy/site-url.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
 import type { PoolClient } from 'pg';
+import type { LanguageManifest } from '@platform/extensions';
+import { ensurePrimaryLocaleActiveForNewSite, lockPrimaryLocaleAvailability, lockPrimaryLocaleSite, primaryLocaleIsActive } from '../languages/primary-locale.ts';
 
 type Actor = { userId: string; networkId?: string; platformAdmin?: boolean; networkAdmin?: boolean };
 type Resource = { id: string };
@@ -17,10 +19,16 @@ export class NetworkReparentBlockedError extends NetworkManagementInputError {}
 export class NetworkManagementService {
   private readonly runTransaction: Runner;
   private readonly platformURL: string;
+  private readonly languageManifests: readonly LanguageManifest[];
 
-  constructor(runTransaction: Runner = withTransaction, platformURL = process.env.PLATFORM_URL ?? '') {
+  constructor(
+    runTransaction: Runner = withTransaction,
+    platformURL = process.env.PLATFORM_URL ?? '',
+    languageManifests: readonly LanguageManifest[] = [],
+  ) {
     this.runTransaction = runTransaction;
     this.platformURL = platformURL;
+    this.languageManifests = languageManifests;
   }
 
   async createNetwork(tenant: TenantContext, actor: Actor, input: CreateNetworkInput): Promise<Resource> {
@@ -37,7 +45,7 @@ export class NetworkManagementService {
       `, [network.name, network.phone, network.default_locale, network.default_timezone, network.parent_network_id]);
       const id = created.rows[0]?.id;
       if (!id) throw new Error('Network creation failed.');
-      await createSite(client, id, root, root.status, true);
+      await createSite(client, id, root, root.status, true, this.languageManifests);
       return { id };
     });
   }
@@ -94,7 +102,7 @@ export class NetworkManagementService {
     requireId(input.network_id);
     const config = normalizeSite(input, false);
     return this.runTransaction(context(tenant, actor), (client) =>
-      createSite(client, input.network_id, config, input.status, false),
+      createSite(client, input.network_id, config, input.status, false, this.languageManifests),
     );
   }
 
@@ -112,7 +120,7 @@ export class NetworkManagementService {
     requireNetwork(actor, tenant);
     const config = normalizeSite(input, false);
     return this.runTransaction(context(tenant, actor), (client) =>
-      createSite(client, tenant.network_id, config, input.status, false),
+      createSite(client, tenant.network_id, config, input.status, false, this.languageManifests),
     );
   }
 
@@ -136,6 +144,20 @@ export class NetworkManagementService {
     requireSiteStatus(input.status);
     const config = normalizeSite(input, false);
     return this.runTransaction(context(tenant, actor), async (client) => {
+      let resolvedNetworkId = networkId;
+      if (this.languageManifests.length) {
+        if (!resolvedNetworkId) {
+          const identity = await client.query<{ network_id: string }>(`
+            SELECT network_id::TEXT AS network_id
+            FROM sites
+            WHERE id = $1::BIGINT
+          `, [siteId]);
+          resolvedNetworkId = identity.rows[0]?.network_id ?? '';
+          if (!resolvedNetworkId) throw new Error('Site was not found.');
+        }
+        await lockPrimaryLocaleAvailability(client, resolvedNetworkId);
+        await lockPrimaryLocaleSite(client, { network_id: resolvedNetworkId, site_id: siteId });
+      }
       const row = await client.query<{ is_primary: boolean; url: string; network_id: string }>(`
         SELECT is_primary, url, network_id::TEXT AS network_id
         FROM sites
@@ -147,6 +169,14 @@ export class NetworkManagementService {
       if (!current) throw new Error('Site was not found.');
       if (current.is_primary && !siteIsAvailable(input.status)) throw new NetworkManagementInputError('The root Site must remain available.');
       if (this.platformURL && current.url === this.platformURL && (config.url !== current.url || !siteIsAvailable(input.status))) throw new NetworkManagementInputError('The configured Platform Site must remain available.');
+      if (this.languageManifests.length && !await primaryLocaleIsActive(
+        client,
+        { network_id: current.network_id, site_id: siteId },
+        config.locale,
+        this.languageManifests,
+      )) {
+        throw new NetworkManagementInputError('The primary Site language must be installed and active.');
+      }
       await updateSite(client, siteId, current.network_id, config, input.status, networkId);
       return { id: siteId };
     });
@@ -364,6 +394,7 @@ async function createSite(
   config: ReturnType<typeof normalizeSite>,
   status: string,
   primary: boolean,
+  languageManifests: readonly LanguageManifest[],
 ): Promise<Resource> {
   requireSiteStatus(status);
   if (primary && !siteIsAvailable(status)) {
@@ -379,6 +410,14 @@ async function createSite(
   `, [networkId, config.name, config.url, primary, status, config.locale]);
   const id = result.rows[0]?.id;
   if (!id) throw new Error('Site creation failed.');
+  if (languageManifests.length && !await ensurePrimaryLocaleActiveForNewSite(
+    client,
+    { network_id: networkId, site_id: id },
+    config.locale,
+    languageManifests,
+  )) {
+    throw new NetworkManagementInputError('The primary Site language must be installed and active.');
+  }
   await replaceConfiguration(client, networkId, id, config);
   return { id };
 }

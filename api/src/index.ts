@@ -37,6 +37,14 @@ export {
   type PluginLifecycleRegistration,
   type PluginMigration,
 } from './core/plugins/lifecycle.ts';
+export {
+  PostgreSQLPluginLifecycleLedger,
+  type PluginLifecycleLedger,
+} from './core/plugins/lifecycle-ledger.ts';
+export {
+  compiledPluginRegistry,
+  type CompiledPluginRegistration,
+} from './core/plugins/registry.ts';
 export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
 export { routeApiRequest } from './http/router.ts';
 export { apiRequestMetrics, ApiRequestMetrics, type ApiRequestMetric } from './core/observability/metrics.ts';

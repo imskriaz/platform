@@ -220,7 +220,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     authorization,
     pluginContracts: plugins.contracts(),
     pluginLifecycle: plugins.lifecycle(),
-    settings: new SettingsService(new SettingsRepository(), pluginActivation, hooks),
+    settings: new SettingsService(new SettingsRepository(undefined, languageRegistry.manifests()), pluginActivation, hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),
       authorization,
@@ -248,7 +248,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     dashboard: new PlatformDashboardService(),
     databaseReport: new PlatformDatabaseReportService(),
     platformUsers: new PlatformUserDirectoryService(undefined, adminRoles),
-    networkManagement: new NetworkManagementService(),
+    networkManagement: new NetworkManagementService(undefined, undefined, languageRegistry.manifests()),
     assets: new AdminAssetMutationService(),
     networkSites: new AdminNetworkSiteReadService(),
     adminRoles,

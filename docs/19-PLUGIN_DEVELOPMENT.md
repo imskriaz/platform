@@ -11,7 +11,7 @@ Plugins extend Core through registered, bounded contracts. They do not fork Core
 | Notification drivers and managed connections | Yes | Yes |
 | Publish a versioned Plugin contract | Yes | Yes |
 | Consume a Plugin contract | Runtime-owned integration only | No worker client yet |
-| Lifecycle callback declarations | Yes, registry contract | No arbitrary code |
+| Lifecycle callbacks and ordered migrations | Yes | No arbitrary code |
 | Browser code | Compiled with `web` | Never |
 | Distribution | Source/workspace build | Signed isolated `server.mjs` ZIP |
 
@@ -81,7 +81,16 @@ Compiled packages may use the typed registries already exported by Core:
 
 Registration is completed and frozen at boot. Every key is owner-prefixed, all returned definitions are immutable, and callbacks must be deterministic, idempotent, bounded, tenant-aware, and responsive to `AbortSignal`.
 
-The lifecycle and contract registries are lower-level runtime contracts, not a complete public SDK: lifecycle callbacks are not yet automatically coordinated with admin enable/disable or an applied-migration ledger, and ordinary compiled Plugins do not yet receive a general contract client. Do not build release correctness around those missing coordinators.
+The compiled lifecycle registry is coordinated with both release reconciliation and scoped administration. At boot, Core serializes reconciliation with a PostgreSQL advisory lock and records the installed version plus the exact ordered migration prefix in forced-RLS ledger tables. First install runs every declared migration in order and records each successful callback before `install`. An upgrade runs only migration IDs appended after that prefix, then `upgrade`; a reordered/removed migration, downgrade, or compiled removal fails closed. Run `PostgreSQLPluginLifecycleLedger.uninstall` with `compiledPluginRegistry()` while the old callback and matching manifest version are still compiled, then remove the registration in the next release. Dependencies reconcile first.
+
+```ts
+const registry = compiledPluginRegistry();
+const manifest = registry.compiledManifests().find(({ key }) => key === 'acme-delivery');
+if (!manifest) throw new Error('Compiled Plugin not found.');
+await new PostgreSQLPluginLifecycleLedger().uninstall(manifest, registry.lifecycle());
+```
+
+Admin enable/disable transitions invoke `activate`/`deactivate` after lifecycle row and revision locks but before the state write. Multi-Plugin activation remains dependency-first, and callback or write failure triggers bounded reverse compensation before the transaction aborts. Make every callback idempotent and safe to repeat after process failure; compensation is a recovery callback, not a substitute for transactional Plugin data. Ordinary compiled Plugins still do not receive a general contract client.
 
 ## Hooks, HTTP, data, and UI
 
@@ -89,7 +98,7 @@ Use only names declared by `CoreFilterDefinitions` and `CoreActionDefinitions`; 
 
 New HTTP behavior belongs in `api/openapi/openapi.yaml`, generated `@platform/api-client` types, separate route/validation/service/repository modules, and tests in one change. Derive identity and scope server-side. Use forced RLS, transactions, bounded queries and bodies, optimistic revisions, and idempotency for repeated writes.
 
-Compiled browser contributions use `@platform/ui/site-theme`. Keep links Site-local, declare admin capabilities, render extension regions through error boundaries, and never use visibility as authorization. Admin Theme registration is currently an internal compiled shell/token contract; persisted selection and general Plugin contribution wiring are not implemented.
+Compiled browser contributions use `@platform/ui/site-theme`. Keep links Site-local, declare admin capabilities, render extension regions through error boundaries, and never use visibility as authorization. Admin Theme registration remains a trusted compiled shell/token contract. The production shell now consumes its compiled registry and a validated scope-specific browser preference; downloaded Marketplace Plugins still cannot contribute React/Admin Theme code.
 
 ## Developer tools
 

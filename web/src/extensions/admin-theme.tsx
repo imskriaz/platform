@@ -11,10 +11,29 @@ import {
 } from '@platform/ui/admin-theme';
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useState,
   type ReactNode,
 } from 'react';
+import {
+  ADMIN_THEME_CHANGED_EVENT,
+  readRememberedAdminTheme,
+  rememberAdminTheme,
+  selectedAdminThemeKey,
+} from './admin-theme-selection.ts';
+
+export {
+  ADMIN_THEME_CHANGED_EVENT,
+  adminThemePersistenceScope,
+  adminThemeStorageKey,
+  readRememberedAdminTheme,
+  rememberAdminTheme,
+  selectedAdminThemeKey,
+} from './admin-theme-selection.ts';
+export type { AdminThemePersistenceScope } from './admin-theme-selection.ts';
 
 export type AdminThemeStyle = Record<`--${string}`, string>;
 
@@ -70,6 +89,8 @@ export type AdminThemeContextValue = Readonly<{
   requestedKey: string | null | undefined;
   theme: AdminThemeResolution['theme'];
   fallbackReason: AdminThemeResolution['fallbackReason'];
+  availableThemeKeys: readonly string[];
+  selectTheme(themeKey: string): boolean;
 }>;
 
 /** Build a browser registry through the canonical Core Admin Theme contract. */
@@ -127,6 +148,9 @@ export const coreAdminThemeRegistry: AdminThemeRegistry = createWebAdminThemeReg
   coreAdminTheme.key,
 );
 
+/** Production registry entry point for compiled Admin Theme Plugin definitions. */
+export const installedAdminThemeRegistry: AdminThemeRegistry = createInstalledAdminThemeRegistry();
+
 const reportedUnknownThemes = new Set<string>();
 
 /**
@@ -152,18 +176,22 @@ const AdminThemeContext = createContext<AdminThemeContextValue | null>(null);
 export type AdminThemeProviderProps = Readonly<{
   registry: AdminThemeRegistry;
   themeKey?: string | null;
+  onSelectTheme?: (themeKey: string) => boolean;
   children: ReactNode;
 }>;
 
 /** Provide one resolved Admin Theme to the shell and all admin screens. */
-export function AdminThemeProvider({ registry, themeKey, children }: AdminThemeProviderProps) {
+export function AdminThemeProvider({ registry, themeKey, onSelectTheme, children }: AdminThemeProviderProps) {
   const resolution = resolveAdminTheme(registry, themeKey);
+  const selectTheme = useCallback((key: string) => onSelectTheme?.(key) ?? false, [onSelectTheme]);
   const value = useMemo<AdminThemeContextValue>(() => ({
     registry,
     requestedKey: themeKey,
     theme: resolution.theme,
     fallbackReason: resolution.fallbackReason,
-  }), [registry, resolution, themeKey]);
+    availableThemeKeys: registry.keys(),
+    selectTheme,
+  }), [registry, resolution, selectTheme, themeKey]);
 
   return <AdminThemeContext.Provider value={value}>{children}</AdminThemeContext.Provider>;
 }
@@ -173,6 +201,59 @@ export function useAdminTheme(): AdminThemeContextValue {
   const value = useContext(AdminThemeContext);
   if (!value) throw new Error('useAdminTheme must be used within AdminThemeProvider.');
   return value;
+}
+
+/**
+ * Resolve and update the scoped browser preference consumed by AdminShell.
+ * An explicit key remains controlled by the caller; otherwise an unavailable
+ * or removed compiled Theme is repaired to the registry's Core default.
+ */
+export function useAdminThemeSelection({
+  registry,
+  persistenceScope,
+  requestedKey,
+}: Readonly<{
+  registry: AdminThemeRegistry;
+  persistenceScope: string;
+  requestedKey?: string | null;
+}>) {
+  const [remembered, setRemembered] = useState<Readonly<{ scope: string; key: string | null }> | null>(null);
+  const rememberedKey = remembered?.scope === persistenceScope ? remembered.key : null;
+  const storageReady = remembered?.scope === persistenceScope;
+
+  useEffect(() => {
+    const read = () => setRemembered({
+      scope: persistenceScope,
+      key: readRememberedAdminTheme(window.localStorage, persistenceScope),
+    });
+    const changed = (event: Event) => {
+      const detail = (event as CustomEvent<{ scope?: string }>).detail;
+      if (!detail?.scope || detail.scope === persistenceScope) read();
+    };
+    read();
+    window.addEventListener('storage', read);
+    window.addEventListener(ADMIN_THEME_CHANGED_EVENT, changed);
+    return () => {
+      window.removeEventListener('storage', read);
+      window.removeEventListener(ADMIN_THEME_CHANGED_EVENT, changed);
+    };
+  }, [persistenceScope]);
+
+  const themeKey = selectedAdminThemeKey(registry, rememberedKey, requestedKey);
+  const selectTheme = useCallback((key: string): boolean => {
+    if (requestedKey !== undefined) return false;
+    if (!rememberAdminTheme(window.localStorage, persistenceScope, registry, key)) return false;
+    setRemembered({ scope: persistenceScope, key });
+    window.dispatchEvent(new CustomEvent(ADMIN_THEME_CHANGED_EVENT, { detail: { scope: persistenceScope, themeKey: key } }));
+    return true;
+  }, [persistenceScope, registry, requestedKey]);
+
+  useEffect(() => {
+    if (!storageReady || requestedKey !== undefined || themeKey === rememberedKey || themeKey === null) return;
+    selectTheme(themeKey);
+  }, [rememberedKey, requestedKey, selectTheme, storageReady, themeKey]);
+
+  return { themeKey, selectTheme } as const;
 }
 
 export { AdminThemeContext };

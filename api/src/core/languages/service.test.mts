@@ -43,11 +43,20 @@ test('uses the nearest ancestor Network language override', () => {
 
 test('uses the Site language path without changing the language locale', () => {
   const catalog = validateLanguageCatalog([manifests[0]!]);
-  assert.deepEqual(activeLanguages(catalog, [{
+  assert.deepEqual(activeLanguages(catalog, [
+    { networkId: null, siteId: null, key: 'language-two', status: 'enabled' }, {
     networkId: '2', siteId: '20', key: 'language-two', status: 'enabled',
   }], tenant, new Map([['bb', 'bd']])), [{
     language_key: 'language-two', name: 'Language Two', locale: 'bb', flag_emoji: '🇧🇩', path_segment: 'bd',
   }]);
+});
+
+test('treats Platform lifecycle as an availability gate for Site activation', () => {
+  const catalog = validateLanguageCatalog([manifests[0]!]);
+  assert.deepEqual(activeLanguages(catalog, [
+    { networkId: null, siteId: null, key: 'language-two', status: 'disabled' },
+    { networkId: '2', siteId: '20', key: 'language-two', status: 'enabled' },
+  ], tenant), []);
 });
 
 test('rejects duplicate lifecycle authority rows', () => {

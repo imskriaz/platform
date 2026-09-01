@@ -8,7 +8,7 @@ A Theme owns presentation. Core owns routes, data loading, authorization, tenanc
 |---|---|---|
 | Compiled Site Theme | Trusted web build | Full typed `SiteThemeDefinition` slots |
 | Declarative Site Theme | Marketplace ZIP | Semantic variables and selected template wrappers over the Core base Theme |
-| Admin Theme Plugin | Trusted compiled preview | Admin shell and semantic tokens only today |
+| Admin Theme Plugin | Trusted web build | Admin shell and semantic tokens |
 
 A declarative ZIP is not equivalent to the compiled React Theme in the same source package: Marketplace archives exclude `src/`, and external CSS may only declare semantic `--site-*` variables. Header, footer, cards, forms, and other typed components remain supplied by the compiled base Theme.
 
@@ -92,7 +92,9 @@ The Visual Theme Builder may emit only validated declarative assets, typed respo
 
 ## Admin Theme Plugins
 
-Admin presentation is not a public Site Theme. `@platform/ui/admin-theme` validates a compiled shell (`Root`, `Topbar`, `Navigation`, `Content`, `Footer`) and semantic tokens. The application currently uses the Core fallback registry; persisted selection and production consumption of registered menus, screens, tables, panels, settings, and assets are not wired. Treat these APIs as internal preview contracts until that lifecycle is implemented.
+Admin presentation is not a public Site Theme. `@platform/ui/admin-theme` validates a compiled shell (`Root`, `Topbar`, `Navigation`, `Content`, `Footer`), semantic tokens, and bounded registered menus/screens/tables/panels/settings/assets. The production `AdminShell` consumes the immutable compiled registry. It persists only registered keys in browser storage, independently scoped to Platform, Network, or Site administration; missing, removed, or invalid keys resolve to the Core fallback, storage failure does not block administration, and cross-tab changes refresh the active selection.
+
+The current product build compiles only the Core Admin Theme. A trusted Admin Theme Plugin must pass its definition to `createInstalledAdminThemeRegistry` during the web build before users can select it. This preference is per browser, not a server-synchronized user setting. Marketplace archives cannot contain or dynamically import Admin Theme code.
 
 ## Localization boundary
 

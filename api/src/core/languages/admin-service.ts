@@ -1,7 +1,7 @@
 import type { AdminLanguage, AdminLanguageListQuery, AdminLanguagePage, AdminScope, UpdateAdminLanguageStateInput } from '@platform/api-client';
 import type { AdminRequestContext, AdminScope as InternalAdminScope } from '../admin-control/types.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
-import { ScopedLifecycleAdmin, type AdminLifecycleItem } from '../scoped-lifecycle/admin.ts';
+import { ScopedLifecycleAdmin, type AdminLifecycleItem, type LifecycleRepository } from '../scoped-lifecycle/admin.ts';
 import { PostgreSQLLanguageRepository } from './admin-repository.ts';
 import type { LanguageManifest } from './service.ts';
 
@@ -9,10 +9,10 @@ export class AdminLanguageService {
   readonly #lifecycle: ScopedLifecycleAdmin;
   readonly #manifests: ReadonlyMap<string, LanguageManifest>;
   readonly #hooks?: CoreHooks;
-  constructor(manifests: readonly LanguageManifest[], repository = new PostgreSQLLanguageRepository(), hooks?: CoreHooks) {
+  constructor(manifests: readonly LanguageManifest[], repository?: LifecycleRepository, hooks?: CoreHooks) {
     this.#hooks = hooks;
     this.#manifests = new Map(manifests.map((manifest) => [manifest.key, manifest]));
-    this.#lifecycle = new ScopedLifecycleAdmin(manifests, repository, 'Language');
+    this.#lifecycle = new ScopedLifecycleAdmin(manifests, repository ?? new PostgreSQLLanguageRepository(manifests), 'Language');
   }
   async list(context: AdminRequestContext, scope: InternalAdminScope, query: AdminLanguageListQuery): Promise<AdminLanguagePage> {
     const page = await this.#lifecycle.list(context, scope, query);

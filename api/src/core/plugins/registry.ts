@@ -26,6 +26,7 @@ import {
   type PluginContractRegistrationScope,
 } from './contracts.ts';
 import { PluginLifecycleRegistry, type PluginLifecycleRegistration } from './lifecycle.ts';
+import { PostgreSQLPluginLifecycleLedger, type PluginLifecycleLedger } from './lifecycle-ledger.ts';
 
 const MAX_RUNTIME_PLUGINS = 100;
 
@@ -126,6 +127,9 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
     ...this.#registrations.map(({ manifest }) => manifest),
     ...this.#marketplace.map(({ manifest }) => manifest),
   ]); }
+  compiledManifests(): readonly PluginManifest[] {
+    return Object.freeze(this.#registrations.map(({ manifest }) => manifest));
+  }
   roleContributions(): readonly RoleCapabilityContribution[] {
     return Object.freeze(this.#registrations.flatMap(({ roleContribution }) => roleContribution ? [roleContribution] : []));
   }
@@ -184,8 +188,9 @@ export function reconciledPluginRegistry(options: Readonly<{
   artifacts?: PluginArtifactStore;
   runTransaction?: ExtensionReconciliationTransactionRunner;
   supervisor?: IsolatedPluginSupervisor;
+  lifecycleLedger?: PluginLifecycleLedger;
 }> = {}): Promise<CompiledPluginRegistry> {
-  if (options.artifacts || options.runTransaction || options.supervisor) {
+  if (options.artifacts || options.runTransaction || options.supervisor || options.lifecycleLedger) {
     return reconcilePlugins(options);
   }
   marketplaceRegistryInFlight ??= reconcilePlugins(options).finally(() => {
@@ -198,6 +203,7 @@ async function reconcilePlugins(options: Readonly<{
   artifacts?: PluginArtifactStore;
   runTransaction?: ExtensionReconciliationTransactionRunner;
   supervisor?: IsolatedPluginSupervisor;
+  lifecycleLedger?: PluginLifecycleLedger;
 }>): Promise<CompiledPluginRegistry> {
   const artifacts = options.artifacts ?? new FilePluginArtifactStore();
   const supervisor = options.supervisor ?? (marketplaceSupervisor ??= new IsolatedPluginSupervisor());
@@ -224,10 +230,14 @@ async function reconcilePlugins(options: Readonly<{
     process: reconcileProcessHandle(handles, registration.manifest.key, registration.process),
   }));
   await supervisor.retain(active.map(({ process }) => process));
-  return new CompiledPluginRegistry(
+  const registry = new CompiledPluginRegistry(
     builtInPluginRegistrations,
     stable,
   );
+  const lifecycleLedger = options.lifecycleLedger
+    ?? new PostgreSQLPluginLifecycleLedger(options.runTransaction);
+  await lifecycleLedger.reconcile(registry.compiledManifests(), registry.lifecycle());
+  return registry;
 }
 
 class ReconciledPluginProcess implements IsolatedPluginProcess {
