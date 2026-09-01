@@ -115,15 +115,16 @@ test('validates registry limits, hook names, and priorities', () => {
   assert.throws(() => hooks.addAction('saved', () => undefined, 1.5), /safe integer/u);
 });
 
-test('bounds asynchronous callback execution', async () => {
+test('aborts asynchronous callback execution when its deadline expires', async () => {
   const hooks = new Hooks<TestActions, TestFilters>({ callbackTimeoutMs: 10 });
-  const release = deferred();
   const completed = deferred();
   const observations: string[] = [];
-  hooks.addAction('saved', async () => {
+  hooks.addAction('saved', async (_identifier, _revision, context) => {
     observations.push(`started:${hooks.current_action() ?? 'none'}`);
-    await release.promise;
-    observations.push(`completed:${hooks.current_action() ?? 'none'}`);
+    await new Promise<void>((resolve) => context.signal.addEventListener('abort', () => {
+      observations.push(`aborted:${hooks.current_action() ?? 'none'}`);
+      resolve();
+    }, { once: true }));
     completed.resolve();
   });
   hooks.freeze();
@@ -132,10 +133,25 @@ test('bounds asynchronous callback execution', async () => {
     /exceeded its execution time limit/u,
   );
   assert.equal(hooks.current_action(), undefined);
-  release.resolve();
   await completed.promise;
-  assert.deepEqual(observations, ['started:saved', 'completed:saved']);
+  assert.deepEqual(observations, ['started:saved', 'aborted:saved']);
   assert.equal(hooks.current_action(), undefined);
+});
+
+test('drain aborts active callbacks and permanently rejects new work', async () => {
+  const hooks = new Hooks<TestActions, TestFilters>({ callbackTimeoutMs: 1_000 });
+  const entered = deferred();
+  hooks.addAction('saved', async (_identifier, _revision, context) => {
+    entered.resolve();
+    await new Promise<void>((resolve) => context.signal.addEventListener('abort', () => resolve(), { once: true }));
+  });
+  hooks.freeze();
+
+  const active = hooks.doAction('saved', 'post-1', 1);
+  await entered.promise;
+  await hooks.drain(100);
+  await active;
+  await assert.rejects(hooks.doAction('saved', 'post-2', 2), /is draining/u);
 });
 
 test('isolates current action across concurrent invocations', async () => {

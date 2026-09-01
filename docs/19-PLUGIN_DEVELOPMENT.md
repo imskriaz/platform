@@ -35,7 +35,7 @@ Registration is definition-driven and frozen before request execution. Return im
 
 ## Core hook contract
 
-Core hooks are typed and namespaced. Filters return the same contract type; actions are notifications and must not be used to smuggle a replacement result. Priorities are stable integers (lower runs first), `accepted_args` is explicit when fewer arguments are consumed, callbacks are bounded by the registry timeout, and exceptions fail the operation. Hook callbacks must be quick, deterministic, tenant-aware, and safe to run more than once.
+Core hooks are typed and namespaced. Filters return the same contract type; actions are notifications and must not be used to smuggle a replacement result. Priorities are stable integers (lower runs first), `accepted_args` is explicit when fewer arguments are consumed, and every callback receives a final `HookCallbackContext` with an `AbortSignal`. Callbacks must observe the signal around I/O and stop promptly when it is aborted by a deadline or runtime drain; callbacks that ignore cancellation are bounded by the caller timeout and the runtime may terminate their isolated worker. Hook callbacks must be quick, deterministic, tenant-aware, and safe to run more than once.
 
 The registry exposes argument-free `metrics()` snapshots with per-owner callback/action/filter counts, failure counts, and total duration. Use these for bounded diagnostics or SLO instrumentation; never log callback arguments, request bodies, credentials, or personal data.
 

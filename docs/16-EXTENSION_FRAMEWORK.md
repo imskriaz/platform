@@ -4,7 +4,7 @@ Platform has three independent extension authorities. A developer chooses exactl
 
 ## Plugins
 
-Plugins extend Core behavior. Their `manifest.json` declares a stable key, display name, summary, public author/publisher, semantic version, supported scopes, exact dependencies, and one `server.mjs` entry. Trusted, compiled Plugins are loaded only through Core’s activation boundary and receive typed registration contexts for actions/filters, post types, blocks, capabilities, settings, notifications, and other published Core seams. Marketplace Plugin archives are downloaded, verified, and staged for an isolated worker/deployment boundary; they are never evaluated inside the API process. A Plugin does not access the database, session secrets, or another extension’s private state directly.
+Plugins extend Core behavior. Their `manifest.json` declares a stable key, display name, summary, public author/publisher, semantic version, supported scopes, exact dependencies, and one `server.mjs` entry. Trusted, compiled Plugins are loaded only through Core’s activation boundary and receive typed registration contexts for actions/filters, post types, blocks, capabilities, settings, notifications, and other published Core seams. Marketplace Plugin archives are downloaded, verified, and activated only through the isolated Plugin supervisor: the bundle runs in a separate Node process with a secret-free environment, permission-limited read access, bounded startup/heartbeat/invocation/shutdown, and a versioned descriptor/RPC protocol. Core mediates every transaction through invocation-derived RLS context; the worker never receives a pool, credentials, or a database connection. A Plugin does not access another extension’s private state directly.
 
 ## Themes
 
@@ -47,7 +47,7 @@ Plugins, Themes, and Languages are intentionally separate authorities: a manifes
 
 | Producer | Consumes | Required boundary |
 |---|---|---|
-| Plugin | Core hooks, fields, post types, blocks, notifications, and frontend contribution APIs | Typed registration scope, owner-prefixed keys, declared capabilities, bounded callbacks, and no direct access to another extension's private state |
+| Plugin | Core hooks, fields, post types, blocks, notifications, and frontend contribution APIs | Typed registration scope, owner-prefixed keys, declared capabilities, bounded callbacks, isolated Marketplace supervisor, host-mediated transactions, and no direct access to another extension's private state |
 | Theme | Core theme slots plus enabled Plugin regions/widgets/navigation/shortcodes | Slot and block API compatibility, safe internal paths, deterministic contribution order, isolated render failures, and presentation-only responsibility |
 | Language | Core, Plugin, and Theme catalog identifiers plus resource-owned translation records | Data-only catalogs, complete release assets, explicit fallback/override/reset state, and no executable language entry point |
 | Core runtime | All three family registries | Separate lifecycle rows and storage roots, exact dependency graphs per family, shared host API validation, and fail-closed activation |

@@ -6,7 +6,7 @@ import {
   NotificationDeliveryRepository,
   NotificationDeliveryService,
 } from '../core/channels/index.ts';
-import { compiledPluginRegistry } from '../core/plugins/registry.ts';
+import { reconciledPluginRegistry } from '../core/plugins/registry.ts';
 import { databasePool } from '../database/pool.ts';
 import {
   removeOwnedNotificationWorkerHeartbeat,
@@ -47,7 +47,7 @@ export async function runNotificationDeliveryWorkerProcess(
   let pool: ReturnType<typeof databasePool> | undefined;
 
   try {
-    const catalog = compiledPluginRegistry();
+    const catalog = await reconciledPluginRegistry();
     const drivers = coreNotificationDrivers(
       catalog.notificationDriverRegistrations(),
       environment,
@@ -89,6 +89,7 @@ export async function runNotificationDeliveryWorkerProcess(
     registry.register({
       taskType: 'extensions.reconcile',
       handle: async () => {
+        await reconciledPluginRegistry();
         await reconciledThemeRegistry();
         await reconciledLanguageRegistry();
       },

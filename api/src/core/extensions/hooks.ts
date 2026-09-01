@@ -9,13 +9,17 @@ export type FilterDefinition = {
 
 export type FilterDefinitions = Record<string, FilterDefinition>;
 
+export type HookCallbackContext = Readonly<{
+  signal: AbortSignal;
+}>;
+
 export type ActionCallback<Arguments extends readonly unknown[]> = (
-  ...args: Arguments
+  ...args: [...Arguments, context: HookCallbackContext]
 ) => void | Promise<void>;
 
 export type FilterCallback<Definition extends FilterDefinition> = (
   value: Definition['value'],
-  ...args: Definition['args']
+  ...args: [...Definition['args'], context: HookCallbackContext]
 ) => Definition['value'] | Promise<Definition['value']>;
 
 export type HooksOptions = {
@@ -71,9 +75,12 @@ export class Hooks<
   readonly #actionCounts = new Map<string, number>();
   readonly #invocationContext = new AsyncLocalStorage<HookInvocationContext>();
   readonly #metrics = new Map<HookOwner, { callbackCount: number; actionCount: number; filterCount: number; failureCount: number; totalDurationMs: number }>();
+  readonly #activeCallbacks = new Set<Promise<unknown>>();
+  readonly #activeControllers = new Set<AbortController>();
   #callbackCount = 0;
   #nextOrder = 0;
   #frozen = false;
+  #draining = false;
 
   constructor(options: HooksOptions = {}) {
     const maxCallbacks = options.maxCallbacks ?? DEFAULT_MAX_CALLBACKS;
@@ -156,6 +163,28 @@ export class Hooks<
     this.#frozen = true;
   }
 
+  async drain(timeoutMs = this.#callbackTimeoutMs): Promise<void> {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
+      throw new RangeError('Hook drain timeout must be a safe integer between 1 and 60000');
+    }
+    this.#draining = true;
+    const reason = new Error('Hook registry is draining');
+    for (const controller of this.#activeControllers) controller.abort(reason);
+    const active = [...this.#activeCallbacks];
+    if (active.length === 0) return;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.allSettled(active),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Hook callbacks did not stop before the drain deadline')), timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout);
+    }
+  }
+
   async doAction<Name extends keyof Actions & string>(
     name: Name,
     ...args: Actions[Name]
@@ -174,9 +203,13 @@ export class Hooks<
         const started = performance.now();
         let failed = false;
         try {
-          await this.#withTimeout(Promise.resolve(callback(...(registration.acceptedArgs === undefined
+          const callbackArguments = registration.acceptedArgs === undefined
             ? args
-            : args.slice(0, registration.acceptedArgs) as unknown as Actions[Name]))));
+            : args.slice(0, registration.acceptedArgs) as unknown as Actions[Name];
+          await this.#invokeCallback((context) => callback(...[
+            ...callbackArguments,
+            context,
+          ] as [...Actions[Name], HookCallbackContext]));
         } catch (error) {
           failed = true;
           throw error;
@@ -206,11 +239,13 @@ export class Hooks<
         const started = performance.now();
         let failed = false;
         try {
-          filteredValue = await this.#withTimeout(Promise.resolve(callback(filteredValue, ...(
-            registration.acceptedArgs === undefined
-              ? args
-              : args.slice(0, Math.max(0, registration.acceptedArgs - 1)) as unknown as Filters[Name]['args']
-          ))));
+          const callbackArguments = registration.acceptedArgs === undefined
+            ? args
+            : args.slice(0, Math.max(0, registration.acceptedArgs - 1)) as unknown as Filters[Name]['args'];
+          filteredValue = await this.#invokeCallback((context) => callback(filteredValue, ...[
+            ...callbackArguments,
+            context,
+          ] as [...Filters[Name]['args'], HookCallbackContext]));
         } catch (error) {
           failed = true;
           throw error;
@@ -441,6 +476,7 @@ export class Hooks<
 
   #requireFrozen(): void {
     if (!this.#frozen) throw new Error('Hook registry must be frozen before execution');
+    if (this.#draining) throw new Error('Hook registry is draining');
   }
 
   #validateName(name: string): void {
@@ -469,16 +505,33 @@ export class Hooks<
     this.#metrics.set(registration.owner, current);
   }
 
-  async #withTimeout<T>(operation: Promise<T>): Promise<T> {
+  async #invokeCallback<T>(operation: (context: HookCallbackContext) => T | Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const context = Object.freeze({ signal: controller.signal });
+    this.#activeControllers.add(controller);
+    let tracked: Promise<T>;
+    try {
+      tracked = Promise.resolve(operation(context));
+    } catch (error) {
+      this.#activeControllers.delete(controller);
+      throw error;
+    }
+    const settled = tracked.finally(() => {
+      this.#activeControllers.delete(controller);
+      this.#activeCallbacks.delete(settled);
+    });
+    this.#activeCallbacks.add(settled);
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const expiry = new Promise<never>((_, reject) => {
-      timeout = setTimeout(() => reject(new Error('Hook callback exceeded its execution time limit')), this.#callbackTimeoutMs);
+      timeout = setTimeout(() => {
+        const error = new Error('Hook callback exceeded its execution time limit');
+        controller.abort(error);
+        reject(error);
+      }, this.#callbackTimeoutMs);
     });
     try {
-      return await Promise.race([operation, expiry]);
+      return await Promise.race([settled, expiry]);
     } finally {
-      // Existing callback signatures have no cancellation channel. The timeout
-      // bounds the caller's wait; invocation-local state contains late completion.
       if (timeout !== undefined) clearTimeout(timeout);
     }
   }
@@ -561,6 +614,10 @@ export class HookScope<
 
   metrics(): readonly HookOwnerMetrics[] {
     return this.registry.metrics();
+  }
+
+  drain(timeoutMs?: number): Promise<void> {
+    return this.registry.drain(timeoutMs);
   }
 
   addAction<Name extends keyof Actions & string>(

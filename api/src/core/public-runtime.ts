@@ -4,7 +4,7 @@ import { AdminLanguageService } from './languages/admin-service.ts';
 import { reconciledLanguageRegistry } from './languages/registry.ts';
 import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
-import { compiledPluginRegistry } from './plugins/registry.ts';
+import { reconciledPluginRegistry } from './plugins/registry.ts';
 import { AdminPluginService } from './plugins/admin-service.ts';
 import { reconciledThemeRegistry } from './themes/registry.ts';
 import { AdminThemeService } from './themes/admin-service.ts';
@@ -58,7 +58,7 @@ export function publicRuntime(): Promise<PublicRuntime> {
 }
 
 async function createPublicRuntime() {
-  const plugins = compiledPluginRegistry();
+  const plugins = await reconciledPluginRegistry();
   const themes = await reconciledThemeRegistry();
   const languageRegistry = await reconciledLanguageRegistry();
   const hooks = createCoreHooks(plugins.coreHookRegistrations());
