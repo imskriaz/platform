@@ -1,5 +1,5 @@
 import { MarketplaceConflictError, MarketplaceNotFoundError } from './errors.ts';
-import { compareExtensionVersions, extensionVersionChannel } from '@platform/extensions';
+import { compareExtensionVersions, extensionVersionChannel, MAX_EXTENSION_RUNTIME_RELEASES } from '@platform/extensions';
 import type { LanguageInstallCandidate, LanguageManifest, MarketplaceReleaseAttestation, PluginInstallCandidate, PluginManifest, StoredMarketplaceArtifact, ThemeInstallCandidate, ThemeManifest } from '@platform/marketplace-client';
 import type { LanguageMarketplaceEntry, LanguageMarketplacePage, LanguageMarketplaceQuery, LanguageMarketplaceRelease, LanguageMarketplaceRepository, MarketplaceActor, MarketplaceDatabaseClient, MarketplaceStatus, MarketplaceTransactionContext, MarketplaceTransactionRunner, PluginMarketplaceEntry, PluginMarketplacePage, PluginMarketplaceQuery, PluginMarketplaceRelease, PluginMarketplaceRepository, ThemeMarketplaceEntry, ThemeMarketplacePage, ThemeMarketplaceQuery, ThemeMarketplaceRelease, ThemeMarketplaceRepository } from './types.ts';
 
@@ -15,7 +15,7 @@ type DependencyGraphRow = {
   continues: boolean;
 };
 const MAX_DEPENDENCY_GRAPH_DEPTH = 64;
-const MAX_DEPENDENCY_GRAPH_NODES = 512;
+const MAX_DEPENDENCY_GRAPH_NODES = MAX_EXTENSION_RUNTIME_RELEASES;
 const MAX_DEPENDENCY_GRAPH_EDGES = 4_096;
 const entryTable = (kind: Kind) => `${kind}_marketplace_entries`;
 const keyColumn = (kind: Kind) => `${kind}_key`;

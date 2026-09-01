@@ -93,6 +93,19 @@ Compiled browser contributions use `@platform/ui/site-theme`. Keep links Site-lo
 
 ## Developer tools
 
+The shared CLI can scaffold and verify a Plugin with the same release checks
+used by CI (generated code requires an explicit MIT license):
+
+```text
+corepack pnpm extension create --family plugin --root plugins/acme-delivery --key acme-delivery --name "Acme Delivery" --author "Acme" --license MIT
+corepack pnpm extension check --family plugin --root plugins/acme-delivery
+corepack pnpm extension pack --family plugin --root plugins/acme-delivery
+corepack pnpm extension inspect --family plugin --archive plugins/acme-delivery/dist/acme-delivery-1.0.0.zip
+```
+
+`inspect` re-parses the ZIP and prints its SHA-256 before publishing. Generated
+Marketplace Plugins still expose only the isolated worker descriptor surface.
+
 From the repository root, use the actual package name:
 
 ```text

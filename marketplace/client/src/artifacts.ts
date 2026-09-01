@@ -3,7 +3,9 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import yauzl from 'yauzl';
-import { parseLanguageManifest as parseCoreLanguageManifest, parsePluginManifest as parseCorePluginManifest, parseThemeManifest as parseCoreThemeManifest } from '@platform/extensions';
+import { hasLanguageCatalog, parseLanguageManifest as parseCoreLanguageManifest, parsePluginManifest as parseCorePluginManifest, parseThemeManifest as parseCoreThemeManifest } from '@platform/extensions';
+import { validateDeclarativeThemeAssets } from '@platform/extensions/declarative-theme';
+import { validateGettextCatalogSet } from '@platform/i18n';
 import { InvalidMarketplaceInputError, MarketplaceArtifactError } from './errors.ts';
 import type {
   LanguageArtifactInstallCandidate, LanguageArtifactStore, LanguageManifest,
@@ -15,6 +17,10 @@ export const MAX_MARKETPLACE_ARTIFACT_BYTES = 50 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 const MAX_FILES = 500;
 const MAX_MANIFEST_BYTES = 100_000;
+const REQUIRED_THEME_TEMPLATES = Object.freeze([
+  'index', 'single', 'page', 'archive', 'category', 'tag', 'author', 'search', 'singular', 'not-found',
+]);
+const THEME_TEMPLATE_ENTRY = /^([a-z][a-z0-9.-]{0,63})\.html$/u;
 
 class FileArtifactStore {
   readonly #root: string | undefined;
@@ -107,14 +113,86 @@ export async function inspectThemeArchive(content: Buffer): Promise<ThemeManifes
   const inspected = await inspectArchive(content, parseThemeManifest);
   assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.styleEntry, 'Theme');
   assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.themeConfigEntry, 'Theme');
-  if (![...inspected.fileEntries].some((entry) => entry.startsWith(`${inspected.root}${inspected.manifest.templatesDirectory}/`))) invalid('A Theme archive must contain templates.');
+  const templatePrefix = `${inspected.root}${inspected.manifest.templatesDirectory}/`;
+  const templateEntries = [...inspected.fileEntries].filter((entry) => entry.startsWith(templatePrefix));
+  if (templateEntries.length === 0) invalid('A Theme archive must contain templates.');
+  const allowedPrefixes = ['parts/', 'patterns/', 'styles/', inspected.manifest.templatesDirectory].map((directory) => `${inspected.root}${directory}/`);
+  const fixedEntries = new Set([
+    `${inspected.root}manifest.json`,
+    `${inspected.root}${inspected.manifest.styleEntry}`,
+    `${inspected.root}${inspected.manifest.themeConfigEntry}`,
+  ]);
+  if ([...inspected.fileEntries].some((entry) => !fixedEntries.has(entry) && !allowedPrefixes.some((prefix) => entry.startsWith(prefix)))) {
+    invalid('A Theme archive contains an unsupported file.');
+  }
+  const names = new Set([
+    `${inspected.root}${inspected.manifest.styleEntry}`,
+    `${inspected.root}${inspected.manifest.themeConfigEntry}`,
+    ...templateEntries,
+  ]);
+  const assets = await readArchiveEntries(content, names);
+  const templates: Record<string, string> = Object.create(null) as Record<string, string>;
+  for (const entry of templateEntries) {
+    const relative = entry.slice(templatePrefix.length);
+    const match = THEME_TEMPLATE_ENTRY.exec(relative);
+    if (!match) invalid('A Theme archive contains an invalid template entry.');
+    templates[match[1]!] = assets.get(entry)!.toString('utf8');
+  }
+  if (inspected.manifest.dependencies.length === 0) {
+    for (const name of REQUIRED_THEME_TEMPLATES) {
+      if (!Object.hasOwn(templates, name)) invalid(`A root Theme archive is missing ${name}.html.`);
+    }
+  }
+  try {
+    validateDeclarativeThemeAssets({
+      manifest: inspected.manifest,
+      themeConfig: assets.get(`${inspected.root}${inspected.manifest.themeConfigEntry}`)!.toString('utf8'),
+      stylesheet: assets.get(`${inspected.root}${inspected.manifest.styleEntry}`)!.toString('utf8'),
+      templates,
+      slots: ['content'],
+    });
+  } catch (error) {
+    throw new InvalidMarketplaceInputError('The Theme archive assets are invalid.', { cause: error });
+  }
   return inspected.manifest;
 }
 export async function inspectLanguageArchive(content: Buffer): Promise<LanguageManifest> {
   const inspected = await inspectArchive(content, parseLanguageManifest);
+  if (!hasLanguageCatalog(inspected.manifest)) {
+    if (inspected.fileEntries.size !== 1 || !inspected.fileEntries.has(`${inspected.root}manifest.json`)) {
+      invalid('A catalog-free Language archive contains unexpected files.');
+    }
+    return inspected.manifest;
+  }
   assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.templateEntry!, 'Language');
   assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.sourceEntry!, 'Language');
   assertArchiveEntry(inspected.fileEntries, inspected.root, inspected.manifest.translationEntry!, 'Language');
+  const expected = new Set([
+    `${inspected.root}manifest.json`,
+    `${inspected.root}${inspected.manifest.templateEntry}`,
+    `${inspected.root}${inspected.manifest.sourceEntry}`,
+    `${inspected.root}${inspected.manifest.translationEntry}`,
+  ]);
+  if (inspected.fileEntries.size !== expected.size || [...inspected.fileEntries].some((entry) => !expected.has(entry))) {
+    invalid('A Language archive contains unexpected files.');
+  }
+  const assets = await readArchiveEntries(content, expected);
+  try {
+    validateGettextCatalogSet({
+      manifest: {
+        locale: inspected.manifest.locale,
+        textDomain: inspected.manifest.textDomain,
+        templateEntry: inspected.manifest.templateEntry!,
+        sourceEntry: inspected.manifest.sourceEntry!,
+        translationEntry: inspected.manifest.translationEntry!,
+      },
+      pot: assets.get(`${inspected.root}${inspected.manifest.templateEntry!}`)!.toString('utf8'),
+      po: assets.get(`${inspected.root}${inspected.manifest.sourceEntry!}`)!.toString('utf8'),
+      mo: assets.get(`${inspected.root}${inspected.manifest.translationEntry!}`)!,
+    });
+  } catch (error) {
+    throw new InvalidMarketplaceInputError('The Language archive catalogs are invalid.', { cause: error });
+  }
   return inspected.manifest;
 }
 
@@ -159,7 +237,7 @@ async function inspectArchive<T>(content: Buffer, parse: (value: unknown) => T):
     zip.on('end', () => {
       if (settled) return;
       if (manifest === undefined) return fail(new InvalidMarketplaceInputError('The archive must contain manifest.json.'));
-      if ([...files].some((name) => root ? !name.startsWith(root) : name.includes('/'))) return fail(new InvalidMarketplaceInputError('Archive paths must share one root.'));
+      if (root && [...files].some((name) => !name.startsWith(root))) return fail(new InvalidMarketplaceInputError('Archive paths must share one root.'));
       settled = true;
       zip.close();
       resolve({ manifest, files, fileEntries, root });
@@ -177,6 +255,41 @@ function parseThemeManifest(value: unknown): ThemeManifest { try { return parseC
 function parseLanguageManifest(value: unknown): LanguageManifest { try { return parseCoreLanguageManifest(value); } catch { invalid('The archive manifest is invalid.'); } }
 
 async function archiveNames(content: Buffer): Promise<Set<string>> { const zip = await openZip(content); return new Promise((resolve, reject) => { const names = new Set<string>(); zip.on('error', reject); zip.on('entry', (entry) => { names.add(entry.fileName); zip.readEntry(); }); zip.on('end', () => { zip.close(); resolve(names); }); zip.readEntry(); }); }
+async function readArchiveEntries(content: Buffer, requested: ReadonlySet<string>): Promise<ReadonlyMap<string, Buffer>> {
+  const zip = await openZip(content);
+  return new Promise((resolve, reject) => {
+    const entries = new Map<string, Buffer>();
+    let settled = false;
+    const fail = (error: unknown) => {
+      if (settled) return;
+      settled = true;
+      zip.close();
+      reject(error);
+    };
+    zip.on('error', fail);
+    zip.on('entry', (entry) => {
+      if (!requested.has(entry.fileName)) return zip.readEntry();
+      zip.openReadStream(entry, (error, stream) => {
+        if (error || !stream) return fail(error ?? new Error('Archive entry stream unavailable.'));
+        const chunks: Buffer[] = [];
+        stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+        stream.on('error', fail);
+        stream.on('end', () => {
+          entries.set(entry.fileName, Buffer.concat(chunks));
+          zip.readEntry();
+        });
+      });
+    });
+    zip.on('end', () => {
+      if (settled) return;
+      if ([...requested].some((name) => !entries.has(name))) return fail(new InvalidMarketplaceInputError('The archive is missing a required entry.'));
+      settled = true;
+      zip.close();
+      resolve(entries);
+    });
+    zip.readEntry();
+  });
+}
 function archiveRoot(names: Set<string>): string { const manifest = [...names].find((name) => name.endsWith('manifest.json')); return manifest?.includes('/') ? `${manifest.split('/')[0]}/` : ''; }
 async function extractArchive(content: Buffer, targetRoot: string): Promise<void> { const prefix = archiveRoot(await archiveNames(content)); const zip = await openZip(content); await new Promise<void>((resolve, reject) => { let done = false; const fail = (error: unknown) => { if (done) return; done = true; zip.close(); reject(error); }; zip.on('error', fail); zip.on('entry', (entry) => { try { validateEntry(entry.fileName, entry.externalFileAttributes); if (prefix && !entry.fileName.startsWith(prefix)) return fail(new InvalidMarketplaceInputError('Archive paths are invalid.')); const relative = prefix ? entry.fileName.slice(prefix.length) : entry.fileName; if (!relative) return zip.readEntry(); const target = path.resolve(targetRoot, relative); if (!target.startsWith(`${path.resolve(targetRoot)}${path.sep}`)) return fail(new InvalidMarketplaceInputError('Archive paths are invalid.')); if (entry.fileName.endsWith('/')) return void fs.mkdir(target, { recursive: true }).then(() => zip.readEntry(), fail); void fs.mkdir(path.dirname(target), { recursive: true }).then(() => zip.openReadStream(entry, (error, stream) => { if (error || !stream) return fail(error ?? new Error('Archive entry unavailable.')); void fs.open(target, 'wx', 0o640).then((file) => { const output = file.createWriteStream(); stream.on('error', fail); output.on('error', fail); output.on('close', () => zip.readEntry()); stream.pipe(output); }, fail); }), fail); } catch (error) { fail(error); } }); zip.on('end', () => { if (!done) { done = true; resolve(); } }); zip.readEntry(); }); }
 async function assertInstalledEntries(root: string, manifest: PluginManifest | ThemeManifest | LanguageManifest): Promise<void> { const entries = 'serverEntry' in manifest ? [manifest.serverEntry] : 'styleEntry' in manifest ? [manifest.styleEntry, manifest.themeConfigEntry] : [manifest.templateEntry!, manifest.sourceEntry!, manifest.translationEntry!]; for (const entry of entries) { const target = path.resolve(root, entry); if (!target.startsWith(`${path.resolve(root)}${path.sep}`)) throw new MarketplaceArtifactError('Installed entry is unavailable.'); try { if (!(await fs.stat(target)).isFile()) throw new MarketplaceArtifactError('Installed entry is unavailable.'); } catch (error) { if (error instanceof MarketplaceArtifactError) throw error; throw new MarketplaceArtifactError('Installed entry is unavailable.', { cause: error }); } } }

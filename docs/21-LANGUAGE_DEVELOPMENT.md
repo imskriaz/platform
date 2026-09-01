@@ -57,6 +57,20 @@ corepack pnpm --filter @platform/language-english check:release
 
 Do not add a Marketplace build command to a source-only Language.
 
+The shared CLI creates a synchronized catalog Language by default. Pass
+`--source-only true` only for a source-language manifest that is not a
+Marketplace artifact:
+
+```text
+corepack pnpm extension create --family language --root languages/acme-bn --key acme-bn --name "Acme বাংলা" --author "Acme" --locale bn --flag "🇧🇩"
+corepack pnpm extension check --family language --root languages/acme-bn
+corepack pnpm extension pack --family language --root languages/acme-bn
+corepack pnpm extension inspect --family language --archive languages/acme-bn/dist/acme-bn-1.0.0.zip
+```
+
+`inspect` parses POT, PO, and MO and cross-checks message identities, plural
+forms, locale metadata, and translations before installation.
+
 ## Message design and coverage
 
 Use stable source messages and `msgctxt` where identical English text has different meaning. Preserve placeholders exactly. Provide every plural form required by the catalog `Plural-Forms` header. Translate user-facing labels, descriptions, navigation, notices, validation/recovery text, and accessibility names; do not translate keys, capabilities, URLs, diagnostic codes, or opaque configuration.

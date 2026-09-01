@@ -20,6 +20,13 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      '@platform/extensions':
+        specifier: workspace:*
+        version: link:core/extensions
+      '@platform/marketplace-client':
+        specifier: workspace:*
+        version: link:marketplace/client
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -226,6 +233,9 @@ importers:
       '@platform/extensions':
         specifier: workspace:*
         version: link:../../core/extensions
+      '@platform/i18n':
+        specifier: workspace:*
+        version: link:../../core/i18n
       yauzl:
         specifier: 3.4.0
         version: 3.4.0

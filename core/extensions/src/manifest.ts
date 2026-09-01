@@ -1,4 +1,7 @@
 export type ExtensionScope = 'platform' | 'network' | 'site';
+export const MAX_EXTENSION_KEY_LENGTH = 64;
+export const MAX_EXTENSION_DEPENDENCIES = 50;
+export const MAX_EXTENSION_RUNTIME_RELEASES = 100;
 export type ExtensionDependency = Readonly<{ key: string; version: string }>;
 export type ExtensionIdentity = Readonly<{
   key: string;
@@ -116,7 +119,7 @@ export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(ma
   manifests.forEach(visit);
 }
 
-export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && value.length <= 64 && KEY.test(value); }
+export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && value.length <= MAX_EXTENSION_KEY_LENGTH && KEY.test(value); }
 export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && value.length <= 50 && VERSION.test(value); }
 export type ExtensionUpdateChannel = 'stable' | 'beta';
 export function extensionVersionChannel(version: string): ExtensionUpdateChannel {
@@ -174,7 +177,7 @@ function validateIdentityValue(value: unknown, family: string): Record<string, u
     || !safeText(input?.name, 160) || !safeText(input?.summary, 500) || !safeText(input?.author, 160)
     || !validExtensionVersion(input?.version)
     || input?.hostApi !== 1 || !Array.isArray(allowedScopes) || !validScopes(allowedScopes)
-    || !Array.isArray(dependencies) || dependencies.length > 50
+    || !Array.isArray(dependencies) || dependencies.length > MAX_EXTENSION_DEPENDENCIES
     || dependencies.some((dependency) => !dependency || typeof dependency !== 'object' || Array.isArray(dependency)
       || !validExtensionKey((dependency as Record<string, unknown>).key)
       || !validExtensionVersion((dependency as Record<string, unknown>).version))) {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { compareExtensionVersions, newestExtensionRelease, validExtensionVersion, type ExtensionUpdateChannel } from '@platform/extensions';
+import { compareExtensionVersions, MAX_EXTENSION_RUNTIME_RELEASES, newestExtensionRelease, validExtensionVersion, type ExtensionUpdateChannel } from '@platform/extensions';
 import {
   MAX_MARKETPLACE_ARTIFACT_BYTES,
   createMarketplaceReleaseVerifier,
@@ -37,7 +37,7 @@ const RELEASE_ID = /^[1-9][0-9]{0,38}$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
 const MAX_JSON_BYTES = 1024 * 1024;
 const MAX_CONCURRENT_INSTALLATIONS = 2;
-const MAX_DEPENDENCY_PLAN_RELEASES = 100;
+const MAX_DEPENDENCY_PLAN_RELEASES = MAX_EXTENSION_RUNTIME_RELEASES;
 const AUTOMATIC_UPDATE_CHECK_BATCH_SIZE = 10;
 const AUTOMATIC_UPDATE_AUTHORITIES = ['plugin', 'theme', 'language'] as const;
 let automaticUpdateAuthorityOffset = 0;

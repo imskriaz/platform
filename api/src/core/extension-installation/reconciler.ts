@@ -2,13 +2,14 @@ import {
   parseLanguageManifest,
   parsePluginManifest,
   parseThemeManifest,
+  MAX_EXTENSION_RUNTIME_RELEASES,
   validateExtensionDependencyGraph,
   type ExtensionIdentity,
 } from '@platform/extensions';
 import type { PoolClient } from 'pg';
 import { withTransaction, type TransactionContext } from '../../database/pool.ts';
 
-const MAX_RELEASES_PER_FAMILY = 512;
+const MAX_RELEASES_PER_FAMILY = MAX_EXTENSION_RUNTIME_RELEASES;
 const MAX_ROLLBACK_CANDIDATES = 8;
 const DIAGNOSTIC_CODE = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u;
 

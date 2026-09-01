@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { FileLanguageArtifactStore, FileThemeArtifactStore, inspectThemeArchive, marketplaceArtifactPath } from './artifacts.ts';
+import { FileLanguageArtifactStore, FileThemeArtifactStore, inspectLanguageArchive, inspectThemeArchive, marketplaceArtifactPath } from './artifacts.ts';
 import { MarketplaceArtifactError } from './errors.ts';
 import type { LanguageManifest, ThemeManifest } from './types.ts';
 
@@ -15,9 +15,7 @@ test('artifact paths are content-addressed and confined to storage', () => {
 test('archive inspection validates entries that follow the manifest', async () => {
   const archive = zip([
     ['sample/manifest.json', JSON.stringify(themeManifest())],
-    ['sample/style.css', ':root {}'],
-    ['sample/theme.json', '{}'],
-    ['sample/templates/index.html', '<!-- platform:template-part {"slug":"header"} /-->'],
+    ...themeArchiveEntries(),
     ['../outside.txt', 'unsafe'],
   ]);
   await assert.rejects(() => inspectThemeArchive(archive), /archive could not be inspected/u);
@@ -35,19 +33,35 @@ test('archive inspection requires the declared Theme entry', async () => {
 test('archive inspection does not treat directory entries as Theme files', async () => {
   const archive = zip([
     ['sample/manifest.json', JSON.stringify(themeManifest())],
+    ...themeArchiveEntries().filter(([name]) => name !== 'sample/style.css'),
     ['sample/style.css/', ''],
-    ['sample/theme.json', '{}'],
-    ['sample/templates/index.html', '<!-- platform:paragraph -->'],
   ]);
   await assert.rejects(() => inspectThemeArchive(archive), /missing its declared entry/u);
+});
+
+test('archive inspection rejects semantically unsafe Theme assets before installation', async () => {
+  const archive = zip([
+    ['sample/manifest.json', JSON.stringify(themeManifest())],
+    ...themeArchiveEntries().map(([name, value]) => [
+      name,
+      name === 'sample/style.css' ? 'body { color: red; }' : value,
+    ] as const),
+  ]);
+  await assert.rejects(() => inspectThemeArchive(archive), /Theme archive assets are invalid/u);
 });
 
 test('Theme and Language releases with the same key install into separate physical authorities', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
-    const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ['sample/style.css', ':root {}'], ['sample/theme.json', '{}'], ['sample/templates/index.html', '<!-- platform:paragraph -->']]);
+    const themeContent = zip([['sample/manifest.json', JSON.stringify(themeManifest())], ...themeArchiveEntries()]);
     const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bd', textDomain: 'platform', templateEntry: 'platform.pot', sourceEntry: 'platform-bn.po', translationEntry: 'platform-bn.mo' };
-    const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/platform.pot', 'msgid ""'], ['sample/platform-bn.po', 'msgid ""'], ['sample/platform-bn.mo', 'MO']]);
+    const languageRoot = new URL('../../../languages/bangla/', import.meta.url);
+    const [pot, po, mo] = await Promise.all([
+      readFile(new URL('platform.pot', languageRoot), 'utf8'),
+      readFile(new URL('platform-bn.po', languageRoot), 'utf8'),
+      readFile(new URL('platform-bn.mo', languageRoot)),
+    ]);
+    const languageContent = zip([['sample/manifest.json', JSON.stringify(languageManifest)], ['sample/platform.pot', pot], ['sample/platform-bn.po', po], ['sample/platform-bn.mo', mo]]);
     const themes = new FileThemeArtifactStore(root);
     const languages = new FileLanguageArtifactStore(root);
     const themeArtifact = await themes.put(themeContent);
@@ -62,15 +76,29 @@ test('Theme and Language releases with the same key install into separate physic
   }
 });
 
+test('Language archive inspection rejects catalogs whose PO and MO diverge', async () => {
+  const languageManifest: LanguageManifest = { ...baseManifest(), locale: 'bn', flagEmoji: '🇧🇩', pathSegment: 'bd', textDomain: 'platform', templateEntry: 'platform.pot', sourceEntry: 'platform-bn.po', translationEntry: 'platform-bn.mo' };
+  const languageRoot = new URL('../../../languages/bangla/', import.meta.url);
+  const [pot, po, mo] = await Promise.all([
+    readFile(new URL('platform.pot', languageRoot), 'utf8'),
+    readFile(new URL('platform-bn.po', languageRoot), 'utf8'),
+    readFile(new URL('platform-bn.mo', languageRoot)),
+  ]);
+  const changed = po.replace('msgstr "ড্যাশবোর্ড"', 'msgstr "ভিন্ন"');
+  const archive = zip([
+    ['manifest.json', JSON.stringify(languageManifest)],
+    ['platform.pot', pot], ['platform-bn.po', changed], ['platform-bn.mo', mo],
+  ]);
+  await assert.rejects(() => inspectLanguageArchive(archive), /catalogs are invalid/u);
+});
+
 test('installation accepts a structurally equal manifest with different object key order', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'platform-marketplace-'));
   try {
     const archiveManifest = themeManifest();
     const content = zip([
       ['sample/manifest.json', JSON.stringify(archiveManifest)],
-      ['sample/style.css', ':root {}'],
-      ['sample/theme.json', '{}'],
-      ['sample/templates/index.html', '<!-- platform:paragraph -->'],
+      ...themeArchiveEntries(),
     ]);
     const store = new FileThemeArtifactStore(root);
     const artifact = await store.put(content);
@@ -147,13 +175,22 @@ function themeManifest(): ThemeManifest {
   };
 }
 
-function zip(entries: readonly (readonly [string, string])[]): Buffer {
+function themeArchiveEntries(root = 'sample/'): readonly (readonly [string, string])[] {
+  const templates = ['index', 'single', 'page', 'archive', 'category', 'tag', 'author', 'search', 'singular', 'not-found'];
+  return [
+    [`${root}style.css`, ':root { --site-primary: #123456; }'],
+    [`${root}theme.json`, '{"version":3}'],
+    ...templates.map((name) => [`${root}templates/${name}.html`, `<div>@slot('content')</div>`] as const),
+  ];
+}
+
+function zip(entries: readonly (readonly [string, string | Buffer])[]): Buffer {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;
   for (const [name, value] of entries) {
     const nameBytes = Buffer.from(name);
-    const content = Buffer.from(value);
+    const content = Buffer.isBuffer(value) ? value : Buffer.from(value);
     const checksum = crc32(content);
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);

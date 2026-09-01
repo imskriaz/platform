@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node tools/platform.mjs start",
     "platform": "node tools/platform.mjs",
+    "extension": "node tools/extension.mjs",
     "dev": "node tools/platform.mjs dev",
     "marketplace:start": "pnpm --filter @platform/marketplace start",
     "marketplace:dev": "pnpm --filter @platform/marketplace dev",
@@ -21,6 +22,10 @@
     "db:reset": "corepack pnpm --filter @platform/api db:reset",
     "generate:theme-tokens": "corepack pnpm --filter @platform/theme-community generate:tokens",
     "check:theme-tokens": "corepack pnpm --filter @platform/theme-community check:tokens"
+  },
+  "dependencies": {
+    "@platform/extensions": "workspace:*",
+    "@platform/marketplace-client": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

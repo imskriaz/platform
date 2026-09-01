@@ -100,6 +100,21 @@ All user-facing Theme text must ultimately use the shared catalog identity, but 
 
 ## Developer tools
 
+The shared CLI creates a complete declarative Theme scaffold and runs the same
+manifest, template, semantic CSS, archive, and ZIP inspection checks used by
+CI:
+
+```text
+corepack pnpm extension create --family theme --root themes/acme-site --key acme-site --name "Acme Site" --author "Acme"
+corepack pnpm extension check --family theme --root themes/acme-site
+corepack pnpm extension pack --family theme --root themes/acme-site
+corepack pnpm extension inspect --family theme --archive themes/acme-site/dist/acme-site-1.0.0.zip
+```
+
+Child Themes may omit inherited templates only when the exact parent is an
+installed Marketplace release. The archive inspector rejects executable or
+unknown files and validates the effective declarative asset contract.
+
 ```text
 corepack pnpm --filter @platform/theme-community generate:tokens
 corepack pnpm --filter @platform/theme-community check:tokens

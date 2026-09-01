@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { gettextCatalogKey, parseGettextPO } from '../src/index.ts';
 
 const args = new Map();
 for (let index = 2; index < process.argv.length; index += 1) {
@@ -18,7 +19,7 @@ const locale = requiredValue('locale');
 const project = args.get('project') ?? 'Platform 1.0.0';
 if (!/^[a-z]{2,3}(?:-[A-Z]{2})?$/u.test(locale)) throw new Error('--locale must be a canonical locale.');
 if (!project || project.length > 160 || /[\r\n\0]/u.test(project)) throw new Error('--project is invalid.');
-const catalog = parsePO(await fs.readFile(poPath, 'utf8'));
+const catalog = parseGettextPO(await fs.readFile(poPath, 'utf8'));
 const outputs = new Map([
   [potPath, poDocument(catalog.messages, false, locale, project)],
   [moPath, moDocument(catalog.messages, locale, project, catalog.pluralForms)],
@@ -36,58 +37,6 @@ if (process.argv.includes('--check')) {
 
 function requiredValue(name) { const value = args.get(name); if (!value) throw new Error(`--${name} is required.`); return value; }
 function requiredPath(name) { return path.resolve(requiredValue(name)); }
-function parsePO(source) {
-  const result = [];
-  let pluralForms;
-  for (const block of source.replaceAll('\r\n', '\n').split(/\n{2,}/u)) {
-    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean).filter((line) => !line.startsWith('#'));
-    if (!lines.length) continue;
-    const fields = new Map();
-    let current;
-    for (const line of lines) {
-      const field = /^(msgctxt|msgid_plural|msgid|msgstr(?:\[([0-9]+)\])?)\s+(.+)$/u.exec(line);
-      if (field) {
-        current = field[1];
-        if (fields.has(current)) throw new Error('PO entries contain duplicate fields.');
-        if (!/^"(?:[^"\\]|\\.)*"$/u.test(field[3])) throw new Error('PO entries must use valid quoted strings.');
-        fields.set(current, JSON.parse(field[3]));
-        continue;
-      }
-      if (!current || !/^"(?:[^"\\]|\\.)*"$/u.test(line)) throw new Error('PO entries contain an invalid field.');
-      fields.set(current, `${fields.get(current) ?? ''}${JSON.parse(line)}`);
-    }
-    const id = fields.get('msgid');
-    if (id === '') {
-      const metadata = fields.get('msgstr');
-      if (typeof metadata !== 'string') throw new Error('PO metadata is invalid.');
-      pluralForms = metadata.split('\n').find((line) => /^Plural-Forms:/iu.test(line))?.slice('Plural-Forms:'.length).trim();
-      continue;
-    }
-    if (typeof id !== 'string' || !id) throw new Error('PO entries must contain a msgid.');
-    const context = fields.get('msgctxt');
-    if (context !== undefined && (typeof context !== 'string' || !context)) throw new Error('PO contexts must be non-empty strings.');
-    const plural = fields.get('msgid_plural');
-    if (plural !== undefined && (typeof plural !== 'string' || !plural)) throw new Error('PO plural entries must contain msgid_plural.');
-    const indexedTranslations = [...fields.entries()].filter(([key]) => /^msgstr\[[0-9]+\]$/u.test(key));
-    if (plural === undefined && (indexedTranslations.length || !fields.has('msgstr'))) throw new Error('Singular PO entries must use msgstr.');
-    if (plural !== undefined && (fields.has('msgstr') || !indexedTranslations.length)) throw new Error('Plural PO entries must use indexed msgstr fields.');
-    indexedTranslations.sort(([left], [right]) => Number(left.match(/[0-9]+/)?.[0]) - Number(right.match(/[0-9]+/)?.[0]));
-    if (plural !== undefined && indexedTranslations.some(([key], index) => key !== `msgstr[${index}]`)) throw new Error('Plural PO translations must use contiguous indexes.');
-    const translations = plural === undefined ? [fields.get('msgstr')] : indexedTranslations.map(([, value]) => value);
-    if (!translations.length || translations.some((value) => typeof value !== 'string')) throw new Error('PO entries must contain valid translations.');
-    result.push({ context, id, plural, translations });
-  }
-  result.sort((left, right) => Buffer.compare(Buffer.from(messageKey(left)), Buffer.from(messageKey(right))));
-  if (new Set(result.map(messageKey)).size !== result.length) throw new Error('PO entries contain duplicate msgids.');
-  const pluralCounts = new Set(result.filter((message) => message.plural !== undefined).map((message) => message.translations.length));
-  if (pluralCounts.size > 1) throw new Error('PO plural entries must use one catalog-wide translation count.');
-  const pluralCount = pluralCounts.values().next().value;
-  if (pluralCount !== undefined) {
-    const declaredCount = /(?:^|;)\s*nplurals\s*=\s*([1-9][0-9]?)\s*(?:;|$)/iu.exec(pluralForms ?? '')?.[1];
-    if (!declaredCount || Number(declaredCount) !== pluralCount || !/(?:^|;)\s*plural\s*=\s*[^;]+\s*;/iu.test(pluralForms ?? '')) throw new Error('PO Plural-Forms metadata does not match its translations.');
-  }
-  return { messages: result, pluralForms: pluralForms ?? 'nplurals=2; plural=(n != 1);' };
-}
 function poDocument(messages, translated, locale, project) {
   const headers = translated
     ? `Project-Id-Version: ${project}\nLanguage: ${locale}\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\n`
@@ -114,4 +63,4 @@ function moDocument(messages, locale, project, pluralForms) {
   translations.forEach((value, index) => { result.writeUInt32LE(value.length, translationsTable + index * 8); result.writeUInt32LE(translationOffsets[index], translationsTable + index * 8 + 4); value.copy(result, translationOffsets[index]); });
   return result;
 }
-function messageKey(message) { return message.context ? `${message.context}\u0004${message.id}${message.plural === undefined ? '' : `\u0000${message.plural}`}` : `${message.id}${message.plural === undefined ? '' : `\u0000${message.plural}`}`; }
+function messageKey(message) { return gettextCatalogKey(message.id, message.plural, message.context); }
