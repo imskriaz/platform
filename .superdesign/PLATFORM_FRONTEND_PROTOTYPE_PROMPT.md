@@ -1,14 +1,10 @@
-# Platform frontend prototype master prompt
-
-Copy the complete prompt below into Superdesign, Figma AI, Framer AI, or another product-design tool. Do not shorten the route matrix or remove the state and responsive requirements.
-
----
+# Platform frontend prototype — standalone design prompt
 
 ## Prompt
 
 Design a complete, high-fidelity, clickable frontend prototype for **Platform**, a multi-Network, multi-Site publishing and community-management product. The prototype must cover the public Site, authenticated member experience, and three role-aware administration scopes: **Site**, **Network**, and **Platform**.
 
-This is an existing production-oriented product, not a speculative landing page. Preserve its information architecture, terminology, capability boundaries, and reusable UI contracts. Improve visual hierarchy, consistency, clarity, accessibility, density, and responsive behavior without inventing a second product model.
+Treat this specification as the complete source of truth. Use exactly the information architecture, terminology, capability boundaries, visual rules, routes, states, and workflows defined below. Design a production-oriented application rather than a speculative landing page. Improve hierarchy, consistency, clarity, accessibility, density, and responsive behavior without inventing another product model.
 
 ### Product model
 
@@ -18,7 +14,7 @@ Platform hosts many Networks; each Network contains multiple Sites.
 - A **Network** owns its Sites, Network users and roles, member types, profile fields, membership plans, memberships, enabled extensions, and Network operations/settings.
 - The **Platform** scope manages all Networks and Sites, global users and roles, available extensions, member/profile foundations, Network subscriptions, task processing, database inspection, and Platform settings.
 - **Plugins**, **Themes**, and **Languages** are separate extension families with separate install, enable, activate, update, settings, and lifecycle states.
-- Public and member presentation comes from the active Site Theme. Administration uses a shared WordPress-inspired shell. The default Community Theme should feel LinkedIn-inspired: calm, credible, content-led, professional, and community oriented.
+- Public and member presentation comes from the active Site Theme. Administration uses a shared compact publishing-management shell. The default Community Theme is calm, credible, content-led, professional, and community oriented.
 - Every user-facing value can be localized. Missing translations appear as explicit, read-only primary-language fallbacks until the user saves the translation. Never imply that fallback text is silently copied or detached.
 
 ### Users and permissions
@@ -39,15 +35,15 @@ Create one coherent visual system with two related modes:
 
 #### Public and member Theme surfaces
 
-- Professional community product with the restraint and information hierarchy of LinkedIn, but not a clone.
-- Use the existing Community Theme baseline: DM Sans for body text and DM Mono only for technical values.
+- Professional community product with restrained visual styling and strong content hierarchy.
+- Use DM Sans for body text and DM Mono only for technical values.
 - Baseline palette: page `#f8fafc`, surface `#ffffff`, secondary surface `#f1f5f9`, primary text `#0f172a`, secondary text `#475569`, muted text `#94a3b8`, border `#e2e8f0`, strong border `#cbd5e1`, teal accent `#0d9488`, strong/hover accent `#0f766e`, subtle accent `#f0fdfa`, danger `#ef4444`, warning `#f59e0b`, success `#22c55e`.
 - These values are the default Theme only. Treat them as semantic roles, never as page-specific hardcoded styling.
 - Favor clear typography, modest borders, subtle depth, quiet backgrounds, content-rich cards, strong focus rings, and restrained motion.
 
 #### Administration surfaces
 
-- WordPress-inspired information architecture and working density, modernized for accessibility and responsive use.
+- Use familiar publishing-management information architecture and efficient working density, optimized for accessibility and responsive use.
 - Use a dark neutral top toolbar, dark left navigation, light working canvas, compact table/list rows, direct text links, clear status pills, and teal semantic accents inherited from the active Site design system.
 - Administration should feel efficient and familiar, not decorative, oversized, glassy, neon, gradient-heavy, or consumer-marketing styled.
 - Use the full available content canvas with responsive gutters. Do not center dashboards, lists, tables, editors, or workspaces inside arbitrary narrow max-width cards.
@@ -195,7 +191,7 @@ All `/admin/**` routes use one role-aware shell:
 11. **Customiser** — `/admin/customiser`
     - Desktop split view: compact settings panel on the left and always-visible live Site preview on the right.
     - Mobile/tablet: one scrollable panel at a time with an explicit preview transition; never create nested trapped scroll areas.
-    - WordPress-style one-open-at-a-time collapsible stack.
+    - Use a one-open-at-a-time collapsible settings stack with a clear row, chevron, and current-state indicator for every section.
     - Root sections: Site identity, Theme, Appearance, Site style, Navigation, Widgets, Site pages.
     - Site identity subsections: details, logo, icon, cover.
     - Site style subsections: Colors, Text, Spacing, Layout, Corners & borders, Buttons & fields, Cards & navigation, Animation.
@@ -288,7 +284,7 @@ Do not use toast messages as the only record of important failures, conflicts, o
 - The visual Theme Builder/Customiser may output only typed responsive settings, validated Theme layout/template choices, or registered block trees.
 - Content edits hand off to the canonical Post/Page/block editor.
 - Preview never silently publishes.
-- Plugin/Theme/Language contributions integrate through existing shared shells, registries, lists, settings, and lifecycle controls.
+- Plugin/Theme/Language contributions integrate through the shared shells, registries, lists, settings, and lifecycle controls defined in this brief.
 - Public content is published-only; preview is clearly marked and isolated.
 - Do not add legacy/compatibility screens or duplicate old/new flows.
 
@@ -307,36 +303,8 @@ Produce:
 
 ### Quality bar
 
-The result should feel like one mature product, not a collage of dashboard templates. It must be calm, compact, role-aware, accessible, responsive, localized, and implementation-feasible in React 19, Next.js 16, Tailwind CSS 4, and the existing shared Core UI primitives. Favor semantic HTML compositions and reusable layouts over ornamental effects.
+The result should feel like one mature product, not a collage of dashboard templates. It must be calm, compact, role-aware, accessible, responsive, localized, and feasible to implement with component-based web technology. Favor semantic compositions and reusable layouts over ornamental effects.
 
 Before finishing, audit every representative screen at all four target sizes for hierarchy, navigation-to-content balance, density, touch targets, keyboard focus, clipping, horizontal/nested overflow, long translations, and complete loading/empty/permission/conflict/error/success behavior. Correct inconsistencies at the shared component or semantic design-system level.
 
 Do not generate application code in this phase. Deliver the design prototype for review and approval first.
-
----
-
-## Repository grounding for reviewers
-
-This prompt was derived from the current repository authorities and frontend implementation, especially:
-
-- `AGENTS.md`
-- `README.md`
-- `docs/15-UI_EXPERIENCE_RULESET.md`
-- `docs/16-SITE_SETTINGS_PARITY.md`
-- `docs/17-BLOCK_EDITOR_PROJECT.md`
-- `docs/18-UI_AUDIT.md`
-- `docs/09-ROADMAP.md`
-- `web/src/app/**`
-- `web/src/components/admin-v2/adminNavigation.ts`
-- `web/src/components/admin-v2/AdminShell.tsx`
-- `web/src/components/admin-v2/AdminList.tsx`
-- `web/src/components/admin-v2/ContentWorkspace.tsx`
-- `web/src/components/admin-v2/BlockEditorPanel.tsx`
-- `web/src/components/admin-v2/CustomiserWorkspace.tsx`
-- `web/src/components/auth/LoginExperience.tsx`
-- `web/src/components/notifications/**`
-- `web/src/features/forms/**`
-- `web/src/features/profile/**`
-- `web/src/features/memberships/**`
-- `core/ui/src/**`
-- `themes/community/tokens.json`
