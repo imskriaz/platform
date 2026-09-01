@@ -20,10 +20,16 @@ import { FilePluginArtifactStore, type PluginArtifactStore } from '@platform/mar
 import { ExtensionReleaseLoadError, reconcileExtensionReleases, type ExtensionReconciliationTransactionRunner, type InstalledExtensionRelease } from '../extension-installation/reconciler.ts';
 import { IsolatedPluginSupervisor, type IsolatedPluginProcess, type IsolatedPluginRegistration } from './supervisor.ts';
 import { validNotificationTransport } from '../channels/validation.ts';
+import {
+  PluginContractRegistry,
+  type PluginContractRegistration,
+  type PluginContractRegistrationScope,
+} from './contracts.ts';
 
 const MAX_RUNTIME_PLUGINS = 100;
 
 export type RegisterManagedChannelConnections = (scope: ManagedChannelConnectionRegistrationScope) => void;
+export type RegisterPluginContracts = (scope: PluginContractRegistrationScope) => void;
 
 export type PluginManagedChannelConnectionRegistration = Readonly<{
   owner: string;
@@ -39,6 +45,7 @@ export type CompiledPluginRegistration = Readonly<{
   registerCoreHooks?: RegisterCoreHooks;
   registerNotificationDrivers?: RegisterNotificationDrivers;
   registerManagedChannelConnections?: RegisterManagedChannelConnections;
+  registerContracts?: RegisterPluginContracts;
 }>;
 
 export type MarketplacePluginRegistration = Readonly<{
@@ -51,6 +58,7 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
   readonly #postTypes: readonly PostTypeDefinition[];
   readonly #blocks: BlockCatalog;
   readonly #marketplace: readonly MarketplacePluginRegistration[];
+  readonly #contracts: PluginContractRegistry;
 
   constructor(
     registrations: readonly CompiledPluginRegistration[],
@@ -67,6 +75,13 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
     ], 'Plugin');
     this.#registrations = Object.freeze(registrations.map(freezeRegistration));
     this.#marketplace = Object.freeze(marketplace.map(freezeMarketplaceRegistration));
+    this.#contracts = new PluginContractRegistry(
+      [...this.#registrations, ...this.#marketplace].map(({ manifest }) => manifest),
+      this.#registrations.flatMap(({ manifest, registerContracts }) => registerContracts ? [{
+        owner: manifest.key,
+        register: registerContracts,
+      }] : []),
+    );
     this.#postTypes = compilePostTypes(registerCorePostTypes, this.#registrations.flatMap((registration) => (
       registration.registerPostTypes
         ? [{ owner: registration.manifest.key, registrar: registration.registerPostTypes }]
@@ -114,6 +129,9 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
       ...this.#marketplace.flatMap((registration) => marketplaceConnectionRegistrations(registration)),
     ]);
   }
+
+  /** Versioned provider/consumer contracts exposed by compiled Plugins. */
+  contracts(): PluginContractRegistry { return this.#contracts; }
 }
 
 export const builtInPluginRegistrations = Object.freeze([
@@ -391,5 +409,10 @@ function validateRegistration(registration: CompiledPluginRegistration): void {
   validateExtensionIdentity(manifest, 'Plugin');
   if (registration.roleContribution && registration.roleContribution.owner !== manifest.key) {
     throw new Error(`Plugin ${JSON.stringify(manifest.key)} must own its role contribution.`);
+  }
+  for (const callback of [registration.registerContracts]) {
+    if (callback !== undefined && typeof callback !== 'function') {
+      throw new TypeError(`Plugin ${JSON.stringify(manifest.key)} contract registration is invalid.`);
+    }
   }
 }

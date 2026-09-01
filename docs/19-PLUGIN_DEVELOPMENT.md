@@ -33,6 +33,12 @@ Use the typed registrars exposed by Core:
 
 Registration is definition-driven and frozen before request execution. Return immutable values, keep callbacks bounded, and make repeated registration idempotent. Do not mutate Core registries after freeze.
 
+### Plugin-to-Plugin contracts
+
+Compiled Plugins may publish a versioned contract through `registerContracts`. Contract IDs are owner-prefixed (`provider.operation`) and handlers receive only bounded input plus a Core-owned `AbortSignal` and tenant identifiers. A consumer calls a provider contract through the runtime `pluginContracts` registry only when its manifest declares the provider as an exact dependency; missing providers, mismatched contract versions, undeclared consumers, duplicate IDs, and owner-namespace escapes fail closed. Contract handlers are time-bounded and must not expose private repositories or mutable registry state. This is the supported Plugin-to-Plugin seam; direct imports and direct access to another Plugin's state remain prohibited.
+
+Marketplace worker protocol version 1 currently exposes notification-driver and managed-connection descriptors only. Marketplace Plugin-to-Plugin contracts are not implicitly available until a versioned worker contract surface is added.
+
 Notification and managed-connection scopes expose two host capabilities. `runTransaction` executes bounded SQL through a host-owned transaction; Core ignores Plugin-supplied privilege flags and derives RLS context from the active invocation. `credentialVault.seal/open` protects opaque Plugin state without disclosing the encryption key. Bind each value to its stable resource ID, optional Network ID, resource type, and canonical metadata key. Vault methods are asynchronous, limited to 44 KiB plaintext and 64 KiB ciphertext, available only during an active invocation, and fail closed. Never cache plaintext, pass key material through configuration, or implement a Plugin-local encryption-key environment.
 
 ## Core hook contract

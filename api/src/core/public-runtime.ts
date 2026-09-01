@@ -218,6 +218,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     themeMarketplace,
     languageMarketplace,
     authorization,
+    pluginContracts: plugins.contracts(),
     settings: new SettingsService(new SettingsRepository(), pluginActivation, hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),

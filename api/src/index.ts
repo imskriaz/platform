@@ -19,6 +19,15 @@ export {
   selectTenant,
 } from './core/tenancy/routing.ts';
 export { apiError, jsonResponse } from './http/response.ts';
+export {
+  PluginContractRegistry,
+  type PluginContractCallContext,
+  type PluginContractContext,
+  type PluginContractDefinition,
+  type PluginContractHandler,
+  type PluginContractRegistration,
+  type PluginContractRegistrationScope,
+} from './core/plugins/contracts.ts';
 export { applicationReady, configuredPlatformURL, InvalidPlatformConfigurationError } from './core/platform/readiness.ts';
 export { routeApiRequest } from './http/router.ts';
 export { apiRequestMetrics, ApiRequestMetrics, type ApiRequestMetric } from './core/observability/metrics.ts';
