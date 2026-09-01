@@ -22,6 +22,7 @@ import {
 import { Copy, CornerDownRight, GripVertical, Plus, Redo2, Save, Trash2, Undo2 } from 'lucide-react';
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -62,6 +63,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   const catalog = useBlockTypes({ retry: false });
   const remote = useAdminPostBlocks(postId ?? '', { enabled: Boolean(postId), retry: false });
   const replace = useReplaceAdminPostBlocks();
+  const replaceBlocks = replace.mutateAsync;
   const info = useApiInfo({ retry: false });
   const activeTheme = useSiteTheme();
   const [history, setHistory] = useState<EditorHistory>();
@@ -75,7 +77,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
   const [previewViewport, setPreviewViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const dirty = Boolean(history?.past.length);
   const tree = history?.present;
-  const definitions = catalog.data?.items ?? [];
+  const definitions = useMemo(() => catalog.data?.items ?? [], [catalog.data?.items]);
   const selected = tree?.blocks.find((block) => block.client_id === selectedId);
   const selectedDefinition = definitions.find((definition) => definition.key === selected?.block_type);
   const orderedBlocks = tree ? flattenBlocks(tree) : [];
@@ -159,7 +161,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
     setNotice('');
   }
 
-  async function saveBlocks(): Promise<boolean> {
+  const saveBlocks = useCallback(async (): Promise<boolean> => {
     if (!history || !dirty) return true;
     const error = validateTree(history.present, definitions);
     if (error) {
@@ -167,7 +169,7 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
       return false;
     }
     try {
-      const saved = await replace.mutateAsync({
+      const saved = await replaceBlocks({
         postId: history.present.post_id,
         input: { revision: history.present.revision, blocks: history.present.blocks },
       });
@@ -179,9 +181,9 @@ export const BlockEditorPanel = forwardRef<BlockEditorHandle, BlockEditorPanelPr
     } catch {
       return false;
     }
-  }
+  }, [__, definitions, dirty, history, replaceBlocks]);
 
-  useImperativeHandle(ref, () => ({ save: saveBlocks }), [dirty, history, definitions, replace]);
+  useImperativeHandle(ref, () => ({ save: saveBlocks }), [saveBlocks]);
 
   async function compareLatest() {
     const result = await remote.refetch();
