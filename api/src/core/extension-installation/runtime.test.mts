@@ -86,7 +86,7 @@ test('stages an upgrade as a separate release without overwriting the active rel
   const result = await new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never)
     .install('1', 'sample', '4');
 
-  assert.deepEqual(result, { plugin_key: 'sample', version: '2.0.0', status: 'staged', restart_required: true });
+  assert.deepEqual(result, { plugin_key: 'sample', version: '2.0.0', status: 'staged', activation_pending: true });
   assert.equal(statements.some((sql) => /UPDATE plugin_installations SET[^;]*marketplace_release_id/u.test(sql)), false);
   assert.equal(statements.some((sql) => sql.startsWith('INSERT INTO plugin_installation_releases')), true);
   assert.equal(statements.some((sql) => sql.includes("WHERE plugin_key = $1 AND state = 'staged'")), true);

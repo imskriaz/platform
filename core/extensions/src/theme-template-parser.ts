@@ -29,6 +29,25 @@ export type CompiledTemplate = Readonly<{
   sections: Readonly<Record<string, readonly TemplateNode[]>>;
 }>;
 
+export function compileTemplateRegistrySources(configuration: Readonly<{
+  templates: Readonly<Record<string, string>>;
+  helpers?: readonly string[];
+  slots?: readonly string[];
+}>): ReadonlyMap<string, CompiledTemplate> {
+  const templates = new Map<string, CompiledTemplate>();
+  for (const [name, source] of Object.entries(configuration.templates)) {
+    assertRegistryName(name, 'Template');
+    if (templates.has(name)) throw new TypeError(`Template ${name} is registered more than once.`);
+    templates.set(name, compileTemplateSource(source));
+  }
+  const helpers = new Set(configuration.helpers ?? []);
+  const slots = new Set(configuration.slots ?? []);
+  for (const name of helpers) assertRegistryName(name, 'Template helper');
+  for (const name of slots) assertRegistryName(name, 'Template slot');
+  validateRegistryReferences(templates, helpers, slots);
+  return templates;
+}
+
 type RawElement = {
   tag: string;
   attributes: Record<string, string | true>;
@@ -70,6 +89,68 @@ export function compileTemplateSource(source: string): CompiledTemplate {
   if (/@(?:section|endsection|extends)\b/u.test(source))
     throw new TypeError('Template layout directives are malformed or misplaced.');
   return Object.freeze({ nodes: compileFragment(source), sections: Object.freeze({}) });
+}
+
+function validateRegistryReferences(
+  templates: ReadonlyMap<string, CompiledTemplate>,
+  helpers: ReadonlySet<string>,
+  slotModes: ReadonlySet<string>,
+): void {
+  const graph = new Map<string, Set<string>>();
+  const yields = new Map<string, Set<string>>();
+  for (const [name, template] of templates) {
+    const references = new Set<string>();
+    const slots = new Set<string>();
+    const templateYields = new Set<string>();
+    if (template.extends) references.add(template.extends);
+    collectRegistryReferences(template.nodes, references, helpers, slots, templateYields);
+    for (const nodes of Object.values(template.sections)) collectRegistryReferences(nodes, references, helpers, slots, templateYields);
+    for (const slot of slots) if (!slotModes.has(slot)) throw new TypeError(`Template ${name} references undeclared slot ${slot}.`);
+    for (const reference of references) if (!templates.has(reference)) throw new TypeError(`Template ${name} references unregistered template ${reference}.`);
+    graph.set(name, references);
+    yields.set(name, templateYields);
+  }
+  for (const [name, template] of templates) {
+    if (!template.extends) continue;
+    const parentYields = yields.get(template.extends) ?? new Set<string>();
+    for (const section of Object.keys(template.sections)) {
+      if (!parentYields.has(section)) throw new TypeError(`Template ${name} declares section ${section} but layout ${template.extends} does not yield it.`);
+    }
+  }
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (name: string) => {
+    if (visiting.has(name)) throw new TypeError(`Template ${name} creates a layout or partial cycle.`);
+    if (visited.has(name)) return;
+    visiting.add(name);
+    for (const reference of graph.get(name) ?? []) visit(reference);
+    visiting.delete(name);
+    visited.add(name);
+  };
+  for (const name of graph.keys()) visit(name);
+}
+
+function collectRegistryReferences(
+  nodes: readonly TemplateNode[],
+  references: Set<string>,
+  helpers: ReadonlySet<string>,
+  slots: Set<string>,
+  yields: Set<string>,
+): void {
+  for (const node of nodes) {
+    if (node.kind === 'include') references.add(node.name);
+    if (node.kind === 'slot') slots.add(node.name);
+    if (node.kind === 'yield') yields.add(node.name);
+    if ((node.kind === 'expression' || node.kind === 'condition')
+      && node.expression.kind === 'helper' && !helpers.has(node.expression.name)) {
+      throw new TypeError(`Template helper ${node.expression.name} is not registered.`);
+    }
+    if ('children' in node) collectRegistryReferences(node.children, references, helpers, slots, yields);
+  }
+}
+
+function assertRegistryName(name: string, label: string): void {
+  if (!namePattern.test(name)) throw new TypeError(`${label} name ${name} is invalid.`);
 }
 
 function compileFragment(source: string): readonly TemplateNode[] {

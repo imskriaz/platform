@@ -19,6 +19,12 @@ export const getApiInfoOperation = Object.freeze({
   path: '/info',
 } satisfies OperationContract);
 
+export const getActiveThemeAssetsOperation = Object.freeze({
+  operationId: 'getActiveThemeAssets',
+  method: 'GET',
+  path: '/theme-assets',
+} satisfies OperationContract);
+
 export const requestOtpOperation = Object.freeze({
   operationId: 'requestOtp',
   method: 'POST',
@@ -312,6 +318,7 @@ export const deleteNetworkSiteOperation = Object.freeze({ operationId: 'deleteNe
 
 export const implementedOperationContracts = Object.freeze([
   getApiInfoOperation,
+  getActiveThemeAssetsOperation,
   getAuthMethodsOperation,
   requestOtpOperation,
   startBrowserAuthOperation,

@@ -1,12 +1,12 @@
 import { Fragment, createElement, type ReactNode } from 'react';
 import {
-  compileTemplateSource,
+  compileTemplateRegistrySources,
   type CompiledTemplate,
   type TemplateArgument,
   type TemplateExpression,
   type TemplateNode,
   type TemplatePrimitive,
-} from './theme-template-parser.ts';
+} from '@platform/extensions/theme-template-parser';
 
 const MAX_TEMPLATES = 128;
 const MAX_HELPERS = 64;
@@ -51,12 +51,6 @@ export function createTemplateRegistry(configuration: Readonly<{
   if (helperEntries.length > MAX_HELPERS)
     throw new TypeError(`A template registry supports at most ${MAX_HELPERS} helpers.`);
 
-  const templates = new Map<string, CompiledTemplate>();
-  for (const [name, source] of entries) {
-    assertName(name, 'Template');
-    if (templates.has(name)) throw new TypeError(`Template ${name} is registered more than once.`);
-    templates.set(name, compileTemplateSource(source));
-  }
   const helpers = new Map<string, TemplateHelper>();
   for (const [name, helper] of helperEntries) {
     assertName(name, 'Template helper');
@@ -69,8 +63,11 @@ export function createTemplateRegistry(configuration: Readonly<{
     if (mode !== 'required' && mode !== 'optional') throw new TypeError(`Template slot ${name} has an invalid mode.`);
     slotModes.set(name, mode);
   }
-
-  validateReferences(templates, helpers, slotModes);
+  const templates = compileTemplateRegistrySources({
+    templates: configuration.templates,
+    helpers: [...helpers.keys()],
+    slots: [...slotModes.keys()],
+  });
   const names = Object.freeze([...templates.keys()]);
   return Object.freeze({
     names: () => names,
@@ -255,54 +252,6 @@ function addText(state: RenderState, value: string): void {
 function enter(state: RenderState, label: string): void {
   state.depth += 1;
   if (state.depth > MAX_RENDER_DEPTH) throw new TypeError(`${label} exceeds the template render depth limit.`);
-}
-
-function validateReferences(templates: ReadonlyMap<string, CompiledTemplate>, helpers: ReadonlyMap<string, TemplateHelper>, slotModes: ReadonlyMap<string, TemplateSlotMode>): void {
-  const graph = new Map<string, Set<string>>();
-  const yields = new Map<string, Set<string>>();
-  for (const [name, template] of templates) {
-    const references = new Set<string>();
-    const slots = new Set<string>();
-    const templateYields = new Set<string>();
-    if (template.extends) references.add(template.extends);
-    collectReferences(template.nodes, references, helpers, slots, templateYields);
-    for (const nodes of Object.values(template.sections)) collectReferences(nodes, references, helpers, slots, templateYields);
-    for (const slot of slots) if (!slotModes.has(slot)) throw new TypeError(`Template ${name} references undeclared slot ${slot}.`);
-    for (const reference of references) if (!templates.has(reference)) throw new TypeError(`Template ${name} references unregistered template ${reference}.`);
-    graph.set(name, references);
-    yields.set(name, templateYields);
-  }
-  for (const [name, template] of templates) {
-    if (!template.extends) continue;
-    const parentYields = yields.get(template.extends) ?? new Set<string>();
-    for (const section of Object.keys(template.sections)) {
-      if (!parentYields.has(section)) throw new TypeError(`Template ${name} declares section ${section} but layout ${template.extends} does not yield it.`);
-    }
-  }
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-  const visit = (name: string) => {
-    if (visiting.has(name)) throw new TypeError(`Template ${name} creates a layout or partial cycle.`);
-    if (visited.has(name)) return;
-    visiting.add(name);
-    for (const reference of graph.get(name) ?? []) visit(reference);
-    visiting.delete(name);
-    visited.add(name);
-  };
-  for (const name of graph.keys()) visit(name);
-}
-
-function collectReferences(nodes: readonly TemplateNode[], references: Set<string>, helpers: ReadonlyMap<string, TemplateHelper>, slots: Set<string>, yields: Set<string>): void {
-  for (const node of nodes) {
-    if (node.kind === 'include') references.add(node.name);
-    if (node.kind === 'slot') slots.add(node.name);
-    if (node.kind === 'yield') yields.add(node.name);
-    if (node.kind === 'expression' || node.kind === 'condition') {
-      if (node.expression.kind === 'helper' && !helpers.has(node.expression.name))
-        throw new TypeError(`Template helper ${node.expression.name} is not registered.`);
-    }
-    if ('children' in node) collectReferences(node.children, references, helpers, slots, yields);
-  }
 }
 
 function assertName(name: string, label: string): void {

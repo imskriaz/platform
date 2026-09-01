@@ -1,12 +1,7 @@
-/*
-Theme Name: Community
-Theme URI: https://platform.org/themes/community
-Author: Platform
-Description: A community-focused Platform presentation.
-Version: 1.0.0
-Requires Platform API: 1
-License: GPL-2.0-or-later
-Text Domain: platform
-*/
-
-/* Runtime tokens are generated from tokens.json and applied by Core. */
+/* Declarative Theme values are scoped to the active Theme root by Core. */
+:root {
+  --site-font-body: system-ui, sans-serif;
+  --site-font-heading: system-ui, sans-serif;
+  --site-heading-weight: 700;
+  --site-focus-width: 2px;
+}

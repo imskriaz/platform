@@ -34,7 +34,7 @@ export default function SelectedSitePage() {
   if (post) {
     return (
       <SitePageChrome>
-        <theme.Page title={post.title}>
+        <theme.Page title={post.title} template="single">
           <article className="space-y-4">
             <p className="text-sm text-[var(--text-secondary,#646970)]">
               {post.published_at ? formatMediumDate(post.published_at, '') : post.status}
@@ -50,7 +50,7 @@ export default function SelectedSitePage() {
 
   return (
     <SitePageChrome>
-      <theme.Page title={postsPage.title || __('Posts')}>
+      <theme.Page title={postsPage.title || __('Posts')} template="archive">
         <RemoteDataContainer
           data={posts.data}
           emptyTitle={__('Nothing published yet')}

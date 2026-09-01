@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { databasePool } from '../../database/pool.ts';
-import { compiledThemeRegistry } from '../themes/registry.ts';
+import { builtInThemeRegistry } from '../themes/registry.ts';
 import type { SiteDesignSystem } from '@platform/api-client';
 import {
   hasNonURLASCII,
@@ -172,7 +172,7 @@ function tenantFromRow(row: ResolutionRow, requestOrigin: string): TenantContext
     url: row.canonical_url,
     scope: 'site',
     status: row.status as TenantContext['status'],
-    theme_key: row.theme_key || compiledThemeRegistry().defaultTheme().key,
+    theme_key: row.theme_key || builtInThemeRegistry().defaultTheme().key,
     primary_locale: row.primary_locale,
     browser_locale_fallback: row.browser_locale_fallback,
     search_engine_visibility: row.search_engine_visibility,

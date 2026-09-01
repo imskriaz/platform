@@ -170,6 +170,9 @@ importers:
       '@platform/api-client':
         specifier: workspace:*
         version: link:../api-client
+      '@platform/extensions':
+        specifier: workspace:*
+        version: link:../extensions
       '@platform/field':
         specifier: workspace:*
         version: link:../field

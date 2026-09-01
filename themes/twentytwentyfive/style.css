@@ -1,32 +1,7 @@
-/*
-Theme Name: Twenty Twenty-Five
-Author: Platform
-Description: A calm, adaptable editorial Theme for public and member Sites.
-Version: 1.0.0
-Requires Platform API: 1
-License: GPL-2.0-or-later
-Text Domain: platform
-*/
-
-.site-theme-twentytwentyfive {
-  box-sizing: border-box;
-  font-family: var(--site-font-body, system-ui, sans-serif);
-  font-size: var(--site-font-size, 16px);
-  line-height: var(--site-line-height, 1.6);
-}
-
-.site-theme-twentytwentyfive *,
-.site-theme-twentytwentyfive *::before,
-.site-theme-twentytwentyfive *::after {
-  box-sizing: inherit;
-}
-
-.site-theme-twentytwentyfive :is(h1, h2, h3, h4, h5, h6) {
-  font-family: var(--site-font-heading, Georgia, serif);
-  font-weight: var(--site-heading-weight, 600);
-}
-
-.site-theme-twentytwentyfive :focus-visible {
-  outline: var(--site-focus-width, 2px) solid var(--site-focus, currentColor);
-  outline-offset: var(--site-focus-width, 2px);
+/* Declarative Theme values are scoped to the active Theme root by Core. */
+:root {
+  --site-font-body: system-ui, sans-serif;
+  --site-font-heading: Georgia, serif;
+  --site-heading-weight: 600;
+  --site-focus-width: 2px;
 }

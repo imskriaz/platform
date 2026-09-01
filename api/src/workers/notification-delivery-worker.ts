@@ -17,6 +17,7 @@ import {
 } from './notification-delivery.ts';
 import { runAutomaticExtensionUpdates } from '../core/extension-installation/runtime.ts';
 import { reconciledLanguageRegistry } from '../core/languages/registry.ts';
+import { reconciledThemeRegistry } from '../core/themes/registry.ts';
 import { runTaskLoop, TaskRegistry, TaskScheduler, TaskWorker } from '../core/tasks/index.ts';
 import { withTransaction } from '../database/pool.ts';
 
@@ -86,8 +87,11 @@ export async function runNotificationDeliveryWorkerProcess(
       },
     });
     registry.register({
-      taskType: 'extensions.reconcile_languages',
-      handle: async () => { await reconciledLanguageRegistry(); },
+      taskType: 'extensions.reconcile',
+      handle: async () => {
+        await reconciledThemeRegistry();
+        await reconciledLanguageRegistry();
+      },
     });
     if (updateUserId) {
       registry.register({
@@ -99,7 +103,7 @@ export async function runNotificationDeliveryWorkerProcess(
     const schedules = [
       { key: 'notifications.delivery', taskType: 'notifications.deliver', queueKey: TASK_QUEUE_KEY, intervalMs: configuration.pollMs, maxAttempts: 5 },
       { key: 'memberships.expiry', taskType: 'memberships.expire', queueKey: TASK_QUEUE_KEY, intervalMs: MEMBERSHIP_MAINTENANCE_INTERVAL_MS, maxAttempts: 5 },
-      { key: 'extensions.reconcile_languages', taskType: 'extensions.reconcile_languages', queueKey: TASK_QUEUE_KEY, intervalMs: EXTENSION_RECONCILIATION_INTERVAL_MS, maxAttempts: 5 },
+      { key: 'extensions.reconcile', taskType: 'extensions.reconcile', queueKey: TASK_QUEUE_KEY, intervalMs: EXTENSION_RECONCILIATION_INTERVAL_MS, maxAttempts: 5 },
       ...(updateUserId ? [{ key: 'extensions.update_scan', taskType: 'extensions.update_scan', queueKey: TASK_QUEUE_KEY, intervalMs: 15 * 60_000, maxAttempts: 2 }] : []),
     ] as const;
     const scheduler = new TaskScheduler(schedules);

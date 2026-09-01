@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@platform/api-client": "workspace:*",
+    "@platform/extensions": "workspace:*",
     "@platform/field": "workspace:*",
     "@radix-ui/react-dialog": "1.1.23",
     "@radix-ui/react-popover": "1.1.23",

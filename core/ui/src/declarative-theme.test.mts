@@ -4,7 +4,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { loadDeclarativeThemeAssets } from './declarative-theme.ts';
 import type { DeclarativeThemeManifest } from './declarative-theme.ts';
 
-const manifest: DeclarativeThemeManifest = { key: 'sample', version: '1.0.0' };
+const manifest: DeclarativeThemeManifest = {
+  key: 'sample', name: 'Sample', summary: 'Sample Theme', author: 'Test', version: '1.0.0',
+  hostApi: 1, allowedScopes: ['site'], dependencies: [], slotApiVersion: 4,
+  styleEntry: 'style.css', themeConfigEntry: 'theme.json', templatesDirectory: 'templates',
+  translation: { textDomain: 'sample', sourceRoots: ['templates'] },
+};
 
 test('loads bounded Theme data, semantic stylesheet, and shared templates', () => {
   const assets = loadDeclarativeThemeAssets({
@@ -24,7 +29,8 @@ test('rejects executable or non-semantic Theme CSS', () => {
 });
 
 test('rejects malformed or oversized declarative Theme data', () => {
-  assert.throws(() => loadDeclarativeThemeAssets({ manifest, themeConfig: '{"__proto__":{}}', stylesheet: '', templates: { index: '<p>ok</p>' } }), /invalid property/u);
-  assert.throws(() => loadDeclarativeThemeAssets({ manifest, themeConfig: '{}', stylesheet: '', templates: { index: 'x'.repeat(128 * 1024 + 1) } }), /exceeds its size limit/u);
-  assert.throws(() => loadDeclarativeThemeAssets({ manifest, themeConfig: JSON.stringify({ title: 'ব'.repeat(50_001) }), stylesheet: '', templates: { index: '<p>ok</p>' } }), /size limit/u);
+  const stylesheet = ':root { --site-primary: #123456; }';
+  assert.throws(() => loadDeclarativeThemeAssets({ manifest, themeConfig: '{"__proto__":{}}', stylesheet, templates: { index: '<p>ok</p>' } }), /invalid property/u);
+  assert.throws(() => loadDeclarativeThemeAssets({ manifest, themeConfig: '{}', stylesheet, templates: { index: 'x'.repeat(64 * 1024 + 1) } }), /templates are invalid/u);
+  assert.throws(() => loadDeclarativeThemeAssets({ manifest, themeConfig: JSON.stringify({ title: 'ব'.repeat(50_001) }), stylesheet, templates: { index: '<p>ok</p>' } }), /size limit/u);
 });

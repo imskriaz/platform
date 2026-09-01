@@ -5,6 +5,8 @@ import {
   type TenantContext,
 } from '../core/tenancy/resolver.ts';
 import { tenantInformation } from '../core/tenancy/info.ts';
+import { ThemeAssetService } from '../core/themes/assets-service.ts';
+import { builtInThemeRegistry } from '../core/themes/registry.ts';
 import { matchImplementedOperation } from './operation-contracts.ts';
 import { apiError, jsonResponse } from './response.ts';
 import { routeAuthenticationOperation } from './auth-routes.ts';
@@ -24,6 +26,7 @@ type RouteDependencies = {
   resolveTenant?: ResolveTenant;
   authentication?: AuthenticationServiceContract;
   public?: PublicRouteServices;
+  themeAssets?: Pick<ThemeAssetService, 'get'>;
 };
 
 export async function routeApiRequest(
@@ -68,6 +71,19 @@ async function routeRequest(
     return apiError(403, 'request_origin_invalid', 'The request could not be verified.');
   }
   if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
+  if (operation.contract.operationId === 'getActiveThemeAssets') {
+    const themeKey = resolved.tenant.theme_key ?? builtInThemeRegistry().defaultTheme().key;
+    const active = await (resolvedDependencies.themeAssets ?? new ThemeAssetService()).get(themeKey);
+    if (!active) return apiError(404, 'theme_assets_unavailable', 'The active Theme does not provide declarative assets.');
+    const headers = new Headers({
+      'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+      ETag: active.etag,
+    });
+    if (request.headers.get('if-none-match') === active.etag) return new Response(null, { status: 304, headers });
+    const response = jsonResponse(active.snapshot, 200, headers);
+    response.headers.set('Cache-Control', headers.get('Cache-Control')!);
+    return response;
+  }
   if (isMarketplaceOperation(operation.contract.operationId)) {
     const defaultRuntime = await publicRuntime();
     const authentication = resolvedDependencies.authentication ?? defaultRuntime.authentication;

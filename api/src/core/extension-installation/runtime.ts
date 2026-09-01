@@ -164,7 +164,7 @@ export class PluginMarketplaceClientService {
     const candidate: PluginInstallCandidate = { ...release, artifact_object_key: stored.object_key };
     await this.#artifacts.prepareInstallation(candidate);
     const state = await this.#stage(userId, candidate, expected, slug);
-    return { plugin_key: candidate.plugin_key, version: candidate.version, status: state, restart_required: state === 'staged' };
+    return { plugin_key: candidate.plugin_key, version: candidate.version, status: state, activation_pending: state === 'staged' };
   }
 
   #runExclusive<T>(key: string, releaseId: string, operation: () => Promise<T>): Promise<T> {
@@ -217,7 +217,7 @@ export class ThemeMarketplaceClientService {
     const release = approvedThemeRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.theme_key);
     const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
     const stored = await this.#artifacts.put(content); const candidate: ThemeInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate);
-    const state = await this.#stage(userId, candidate, expected, slug); return { theme_key: candidate.theme_key, version: candidate.version, status: state, restart_required: state === 'staged' };
+    const state = await this.#stage(userId, candidate, expected, slug); return { theme_key: candidate.theme_key, version: candidate.version, status: state, activation_pending: state === 'staged' };
   }
   #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${themeInstallationSelect} WHERE installation.theme_key = $1`, [key])).rows[0]); }
   #stage(userId: string, candidate: ThemeInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {
@@ -239,7 +239,7 @@ export class LanguageMarketplaceClientService {
     if (!EXTENSION_KEY.test(slug) || !validDatabaseId(releaseId)) throw new MarketplaceClientInputError(); const existing = this.#inFlight.get(slug); if (existing) { if (existing.releaseId === releaseId) return existing.promise; throw new MarketplaceInstallBusyError(); } if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError(); this.#activeInstallations += 1; const promise = this.#install(userId, slug, releaseId); this.#inFlight.set(slug, { releaseId, promise }); try { return await promise; } finally { this.#inFlight.delete(slug); this.#activeInstallations -= 1; }
   }
   async #install(userId: string, slug: string, releaseId: string): Promise<LanguageInstallation> {
-    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.language_key); const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); const state = await this.#stage(userId, candidate, expected, slug); return { language_key: candidate.language_key, version: candidate.version, status: state, restart_required: state === 'staged' };
+    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.language_key); const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); const state = await this.#stage(userId, candidate, expected, slug); return { language_key: candidate.language_key, version: candidate.version, status: state, activation_pending: state === 'staged' };
   }
   #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1`, [key])).rows[0]); }
   #stage(userId: string, candidate: LanguageInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {

@@ -54,6 +54,36 @@ test('serves the OpenAPI info operation from the resolved Site', async () => {
   });
 });
 
+test('serves only the resolved active Marketplace Theme snapshot with cache validation', async () => {
+  const activeTenant = { ...tenant, theme_key: 'market-theme' };
+  const snapshot = {
+    theme_key: 'market-theme', version: '1.0.0', slot_api_version: 4,
+    configuration: { version: 3 },
+    custom_properties: { '--site-primary': '#123456' },
+    templates: { index: '<div>@slot(\'content\')</div>' },
+  };
+  const dependency = {
+    resolveTenant: async () => activeTenant,
+    themeAssets: { get: async (key: string) => key === 'market-theme' ? { etag: '"abc"', snapshot } : undefined },
+  };
+  const response = await routeApiRequest(
+    new Request('http://127.0.0.1/api/v1/theme-assets', { headers: { host: 'platform.localhost:3000' } }),
+    ['theme-assets'],
+    dependency,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('etag'), '"abc"');
+  assert.match(response.headers.get('cache-control') ?? '', /max-age=60/u);
+  assert.deepEqual(await response.json(), snapshot);
+
+  const unchanged = await routeApiRequest(
+    new Request('http://127.0.0.1/api/v1/theme-assets', { headers: { host: 'platform.localhost:3000', 'if-none-match': '"abc"' } }),
+    ['theme-assets'],
+    dependency,
+  );
+  assert.equal(unchanged.status, 304);
+});
+
 test('returns the structured contract error for an unsupported method', async () => {
   const response = await routeApiRequest(
     new Request('http://127.0.0.1/api/v1/users', { method: 'POST' }),

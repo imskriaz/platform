@@ -16,6 +16,21 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ApiInfo'}
+  /theme-assets:
+    get:
+      operationId: getActiveThemeAssets
+      description: Returns the validated declarative asset snapshot for the resolved Site's active Marketplace Theme.
+      responses:
+        '200':
+          description: Active declarative Theme assets.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ThemeAssetSnapshot'}
+        '304': {description: The active Theme assets have not changed.}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /auth/methods:
     get:
       operationId: getAuthMethods
@@ -3417,12 +3432,12 @@ components:
     PluginMarketplaceInstallation:
       type: object
       additionalProperties: false
-      required: [plugin_key, version, status, restart_required]
+      required: [plugin_key, version, status, activation_pending]
       properties:
         plugin_key: {$ref: '#/components/schemas/PluginKey'}
         version: {type: string}
         status: {type: string, enum: [staged, installed]}
-        restart_required: {type: boolean}
+        activation_pending: {type: boolean}
     MarketplaceTheme:
       type: object
       additionalProperties: false
@@ -3466,12 +3481,12 @@ components:
     ThemeMarketplaceInstallation:
       type: object
       additionalProperties: false
-      required: [theme_key, version, status, restart_required]
+      required: [theme_key, version, status, activation_pending]
       properties:
         theme_key: {$ref: '#/components/schemas/ThemeKey'}
         version: {type: string}
         status: {type: string, enum: [staged, installed]}
-        restart_required: {type: boolean}
+        activation_pending: {type: boolean}
     MarketplaceLanguage:
       type: object
       additionalProperties: false
@@ -3517,12 +3532,12 @@ components:
     LanguageInstallation:
       type: object
       additionalProperties: false
-      required: [language_key, version, status, restart_required]
+      required: [language_key, version, status, activation_pending]
       properties:
         language_key: {$ref: '#/components/schemas/LanguageKey'}
         version: {type: string}
         status: {type: string, enum: [staged, installed]}
-        restart_required: {type: boolean}
+        activation_pending: {type: boolean}
     MembershipEntitlement:
       type: object
       additionalProperties: false
@@ -3829,6 +3844,30 @@ components:
         browser_locale_fallback: {type: boolean}
         search_engine_visibility: {type: boolean, description: Whether public pages may be indexed by search engines.}
         design_system: {$ref: '#/components/schemas/SiteDesignSystem'}
+    ThemeAssetSnapshot:
+      type: object
+      additionalProperties: false
+      required: [theme_key, version, slot_api_version, configuration, custom_properties, templates]
+      properties:
+        theme_key: {$ref: '#/components/schemas/ThemeKey'}
+        version: {type: string, pattern: '^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$', maxLength: 50}
+        slot_api_version: {type: integer, minimum: 1, maximum: 100}
+        configuration:
+          type: object
+          maxProperties: 256
+          additionalProperties: true
+        custom_properties:
+          type: object
+          minProperties: 1
+          maxProperties: 256
+          propertyNames: {pattern: '^--site-[a-z][a-z0-9-]{0,63}$'}
+          additionalProperties: {type: string, minLength: 1, maxLength: 2048}
+        templates:
+          type: object
+          minProperties: 1
+          maxProperties: 128
+          propertyNames: {pattern: '^[a-z][a-z0-9.-]{0,63}$'}
+          additionalProperties: {type: string, maxLength: 65536}
     AuthMethods:
       type: object
       additionalProperties: false

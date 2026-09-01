@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/theme-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns the validated declarative asset snapshot for the resolved Site's active Marketplace Theme. */
+        get: operations["getActiveThemeAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/methods": {
         parameters: {
             query?: never;
@@ -2483,7 +2500,7 @@ export interface components {
             version: string;
             /** @enum {string} */
             status: "staged" | "installed";
-            restart_required: boolean;
+            activation_pending: boolean;
         };
         MarketplaceTheme: {
             id: string;
@@ -2524,7 +2541,7 @@ export interface components {
             version: string;
             /** @enum {string} */
             status: "staged" | "installed";
-            restart_required: boolean;
+            activation_pending: boolean;
         };
         MarketplaceLanguage: {
             id: string;
@@ -2567,7 +2584,7 @@ export interface components {
             version: string;
             /** @enum {string} */
             status: "staged" | "installed";
-            restart_required: boolean;
+            activation_pending: boolean;
         };
         MembershipEntitlement: {
             entitlement_key: string;
@@ -2838,6 +2855,20 @@ export interface components {
             /** @description Whether public pages may be indexed by search engines. */
             search_engine_visibility: boolean;
             design_system: components["schemas"]["SiteDesignSystem"];
+        };
+        ThemeAssetSnapshot: {
+            theme_key: components["schemas"]["ThemeKey"];
+            version: string;
+            slot_api_version: number;
+            configuration: {
+                [key: string]: unknown;
+            };
+            custom_properties: {
+                [key: string]: string;
+            };
+            templates: {
+                [key: string]: string;
+            };
         };
         AuthMethods: {
             /** @constant */
@@ -5034,6 +5065,36 @@ export interface operations {
                     "application/json": components["schemas"]["ApiInfo"];
                 };
             };
+        };
+    };
+    getActiveThemeAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active declarative Theme assets. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeAssetSnapshot"];
+                };
+            };
+            /** @description The active Theme assets have not changed. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAuthMethods: {

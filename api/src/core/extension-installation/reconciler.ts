@@ -126,7 +126,7 @@ export async function reconcileExtensionReleases<Manifest extends ExtensionIdent
     progressed = false;
     for (const [key, release] of pending) {
       if (!dependenciesSatisfied(release.manifest, baseByKey, active)) continue;
-      const activated = await activateRelease(runTransaction, options.family, release, ['staged']);
+      const activated = await activateRelease(runTransaction, options.family, release, ['staged'], baseByKey);
       pending.delete(key);
       progressed = true;
       if (!activated) continue;
@@ -193,7 +193,7 @@ async function restoreRetiredReleases<Manifest extends ExtensionIdentity, Loaded
             ...[...options.active.values()].filter((entry) => entry.release.key !== release.key).map((entry) => entry.loaded),
             loaded,
           ]);
-          if (!await activateRelease(options.runTransaction, options.family, release, ['retired'])) continue;
+          if (!await activateRelease(options.runTransaction, options.family, release, ['retired'], options.baseByKey)) continue;
           options.active.set(key, Object.freeze({ release: Object.freeze({ ...release, state: 'active' }), loaded }));
           options.invalidActiveKeys.delete(key);
           progressed = true;
@@ -290,15 +290,18 @@ async function activateRelease(
   family: ExtensionFamily,
   release: InstalledExtensionRelease,
   sourceStates: readonly ('staged' | 'retired')[],
+  baseByKey: ReadonlyMap<string, ExtensionIdentity>,
 ): Promise<boolean> {
   const configuration = familyConfiguration(family);
   return runTransaction({ platformAdmin: true }, async (client) => {
+    await reconciliationLock(client, family);
     await extensionLock(client, family, release.key);
     const current = await client.query<{ state: ReleaseState }>(`
       SELECT state FROM ${configuration.releaseTable}
       WHERE ${configuration.keyColumn} = $1 AND id = $2::BIGINT
       FOR UPDATE`, [release.key, release.id]);
     const state = current.rows[0]?.state;
+    if (!await exactDependenciesAreActive(client, configuration, release.manifest, baseByKey)) return false;
     if (state === 'active') return true;
     if (!state || !sourceStates.includes(state as 'staged' | 'retired')) return false;
     await client.query(`
@@ -325,6 +328,7 @@ async function quarantineRelease(
 ): Promise<boolean> {
   const configuration = familyConfiguration(family);
   return runTransaction({ platformAdmin: true }, async (client) => {
+    await reconciliationLock(client, family);
     await extensionLock(client, family, key);
     const quarantined = await client.query(`
       UPDATE ${configuration.releaseTable}
@@ -344,6 +348,30 @@ async function touchInstallation(client: PoolClient, configuration: FamilyConfig
 
 function extensionLock(client: PoolClient, family: ExtensionFamily, key: string): Promise<unknown> {
   return client.query('SELECT pg_advisory_xact_lock(hashtextextended($1 || $2, 0))', [`${family}-installation:`, key]);
+}
+
+function reconciliationLock(client: PoolClient, family: ExtensionFamily): Promise<unknown> {
+  return client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${family}-reconciliation`]);
+}
+
+async function exactDependenciesAreActive(
+  client: PoolClient,
+  configuration: FamilyConfiguration,
+  manifest: ExtensionIdentity,
+  baseByKey: ReadonlyMap<string, ExtensionIdentity>,
+): Promise<boolean> {
+  const external = manifest.dependencies.filter((dependency) => !baseByKey.has(dependency.key));
+  if (manifest.dependencies.some((dependency) => (
+    baseByKey.has(dependency.key) && baseByKey.get(dependency.key)?.version !== dependency.version
+  ))) return false;
+  if (external.length === 0) return true;
+  const result = await client.query<{ key: string; version: string }>(`
+    SELECT ${configuration.keyColumn} AS key, version
+    FROM ${configuration.releaseTable}
+    WHERE ${configuration.keyColumn} = ANY($1::TEXT[]) AND state = 'active'
+    FOR SHARE`, [external.map(({ key }) => key)]);
+  const active = new Map(result.rows.map(({ key, version }) => [key, version]));
+  return external.every((dependency) => active.get(dependency.key) === dependency.version);
 }
 
 function parseRelease<Manifest extends ExtensionIdentity>(family: ExtensionFamily, row: ReleaseRow): InstalledExtensionRelease<Manifest> {

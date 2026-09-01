@@ -13,6 +13,7 @@ type Schemas = components['schemas'];
 
 export type ApiOperationId = keyof operations;
 export type ApiInfo = Schemas['ApiInfo'];
+export type ThemeAssetSnapshot = Schemas['ThemeAssetSnapshot'];
 export type AuthMethods = Schemas['AuthMethods'];
 export type AuthUser = Schemas['AuthUser'];
 export type AuthSession = Schemas['AuthSession'];
@@ -291,6 +292,7 @@ export function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
 
 export const queryKeys = {
   info: ['api', 'info'] as const,
+  activeThemeAssets: ['api', 'theme-assets'] as const,
   session: ['api', 'auth', 'session'] as const,
   authMethods: ['api', 'auth', 'methods'] as const,
   users: ['api', 'users'] as const,
@@ -431,6 +433,17 @@ export function useApiInfo(options?: Omit<UseQueryOptions<ApiInfo, ApiError>, 'q
   return useQuery({
     queryKey: queryKeys.info,
     queryFn: () => browserApi.request<ApiInfo>('/api/v1/info'),
+    ...options,
+  });
+}
+
+export function useActiveThemeAssets(
+  options?: Omit<UseQueryOptions<ThemeAssetSnapshot, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({
+    queryKey: queryKeys.activeThemeAssets,
+    queryFn: () => browserApi.request<ThemeAssetSnapshot>('/api/v1/theme-assets'),
+    retry: false,
     ...options,
   });
 }

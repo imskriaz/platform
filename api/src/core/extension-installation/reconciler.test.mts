@@ -85,6 +85,21 @@ test('leaves a valid staged release pending while its exact dependency is unavai
   assert.deepEqual(result, []);
 });
 
+test('rechecks exact active dependencies inside the serialized activation transaction', async () => {
+  const alpha = languageManifest('alpha', '1.0.0');
+  const beta = languageManifest('beta', '1.0.0', [{ key: 'alpha', version: '1.0.0' }]);
+  const database = new MemoryReleaseDatabase([release('1', alpha, 'active'), release('2', beta, 'staged')]);
+  database.hideActiveDependencies = true;
+  const result = await reconcileExtensionReleases({
+    family: 'language',
+    baseManifests: [],
+    load: async (item) => item.key,
+    runTransaction: database.runTransaction,
+  });
+  assert.deepEqual(result.map(({ release: item }) => item.key), ['alpha']);
+  assert.equal(database.rows.find(({ key }) => key === 'beta')?.state, 'staged');
+});
+
 test('quarantines a staged release that conflicts with the complete runtime snapshot', async () => {
   const first = languageManifest('alpha', '1.0.0');
   const second = { ...languageManifest('beta', '1.0.0'), locale: first.locale, pathSegment: 'be' } as LanguageManifest;
@@ -125,6 +140,7 @@ class MemoryReleaseDatabase {
   readonly rows: MutableReleaseRow[];
   readonly activations: string[] = [];
   readonly runTransaction: ExtensionReconciliationTransactionRunner;
+  hideActiveDependencies = false;
 
   constructor(rows: MutableReleaseRow[]) {
     this.rows = rows;
@@ -145,6 +161,12 @@ class MemoryReleaseDatabase {
       return { rows, rowCount: rows.length };
     }
     if (normalized.startsWith('SELECT pg_advisory_xact_lock')) return { rows: [], rowCount: 1 };
+    if (normalized.startsWith('SELECT language_key AS key, version FROM language_installation_releases')) {
+      if (this.hideActiveDependencies) return { rows: [], rowCount: 0 };
+      const keys = values[0] as readonly string[];
+      const rows = this.rows.filter(({ key, state }) => keys.includes(key) && state === 'active').map(({ key, version }) => ({ key, version }));
+      return { rows, rowCount: rows.length };
+    }
     if (normalized.startsWith('SELECT state FROM language_installation_releases')) {
       const row = this.rows.find(({ key, id }) => key === values[0] && id === values[1]);
       return { rows: row ? [{ state: row.state }] : [], rowCount: row ? 1 : 0 };

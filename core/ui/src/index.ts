@@ -18,4 +18,5 @@ export * from './block-inspector';
 export * from './site-extension-renderer';
 export * from './theme-template';
 export * from './declarative-theme';
+export * from './declarative-site-theme';
 export * from './admin-theme';

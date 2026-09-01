@@ -6,7 +6,7 @@ import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
 import { compiledPluginRegistry } from './plugins/registry.ts';
 import { AdminPluginService } from './plugins/admin-service.ts';
-import { compiledThemeRegistry } from './themes/registry.ts';
+import { reconciledThemeRegistry } from './themes/registry.ts';
 import { AdminThemeService } from './themes/admin-service.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
@@ -59,7 +59,7 @@ export function publicRuntime(): Promise<PublicRuntime> {
 
 async function createPublicRuntime() {
   const plugins = compiledPluginRegistry();
-  const themes = compiledThemeRegistry();
+  const themes = await reconciledThemeRegistry();
   const languageRegistry = await reconciledLanguageRegistry();
   const hooks = createCoreHooks(plugins.coreHookRegistrations());
   const field = new FieldRuntime(hooks);

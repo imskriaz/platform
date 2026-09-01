@@ -135,6 +135,7 @@ export type SiteThemeDefinition = Readonly<{
     description?: string;
     action?: ReactNode;
     children: ReactNode;
+    template?: DeclarativeThemeTemplateName;
   }>;
   Collection: ComponentType<{ children: ReactNode }>;
   Card: ComponentType<{
@@ -162,6 +163,17 @@ export type RegisteredSiteTheme<
   manifest: Manifest;
   theme: SiteThemeDefinition;
 }>;
+
+export type DeclarativeThemeTemplateName =
+  | 'page'
+  | 'single'
+  | 'archive'
+  | 'category'
+  | 'tag'
+  | 'author'
+  | 'search'
+  | 'singular'
+  | 'not-found';
 
 export type SiteThemeRegistry = Readonly<{
   resolve(key: string | null | undefined): Readonly<{
