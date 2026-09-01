@@ -17,7 +17,7 @@ import {
 } from './notification-delivery.ts';
 import { runAutomaticExtensionUpdates } from '../core/extension-installation/runtime.ts';
 import { reconciledLanguageRegistry } from '../core/languages/registry.ts';
-import { TaskRegistry, TaskScheduler, TaskWorker } from '../core/tasks/index.ts';
+import { runTaskLoop, TaskRegistry, TaskScheduler, TaskWorker } from '../core/tasks/index.ts';
 import { withTransaction } from '../database/pool.ts';
 
 const MEMBERSHIP_MAINTENANCE_INTERVAL_MS = 30_000;
@@ -107,25 +107,16 @@ export async function runNotificationDeliveryWorkerProcess(
     console.log(
       `Notification delivery worker is ready (batch ${configuration.batchSize}, poll ${configuration.pollMs}ms).`,
     );
-    let consecutiveFailures = 0;
-    while (!controller.signal.aborted && !drainRequested) {
-      try {
-        await scheduler.scheduleDue(Date.now());
-        const result = await taskWorker.runBatch(controller.signal);
-        reportHealthy();
-        consecutiveFailures = 0;
-        await abortableWait(
-          result.claimed === configuration.batchSize ? 0 : configuration.pollMs,
-          AbortSignal.any([controller.signal, drainController.signal]),
-        );
-      } catch (error) {
-        if (controller.signal.aborted) break;
-        consecutiveFailures += 1;
-        console.error('Background task worker batch failed.', error);
-        const delay = Math.min(30_000, 1_000 * (2 ** Math.min(5, consecutiveFailures - 1)));
-        await abortableWait(delay, AbortSignal.any([controller.signal, drainController.signal]));
-      }
-    }
+    await runTaskLoop({
+      scheduler,
+      worker: taskWorker,
+      signal: AbortSignal.any([controller.signal, drainController.signal]),
+      workerSignal: controller.signal,
+      batchSize: configuration.batchSize,
+      idleWaitMs: configuration.pollMs,
+      maxErrorBackoffMs: 30_000,
+      onError: (error) => console.error('Background task worker batch failed.', error),
+    });
     if (heartbeatFailure) throw heartbeatFailure;
   } finally {
     clearInterval(shutdownWatcher);
@@ -137,15 +128,6 @@ export async function runNotificationDeliveryWorkerProcess(
     if (pool) await pool.end();
     console.log('Notification delivery worker stopped.');
   }
-}
-
-async function abortableWait(milliseconds: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted || milliseconds <= 0) return;
-  await new Promise<void>((resolve) => {
-    const finish = () => { clearTimeout(timeout); signal.removeEventListener('abort', finish); resolve(); };
-    const timeout = setTimeout(finish, milliseconds);
-    signal.addEventListener('abort', finish, { once: true });
-  });
 }
 
 function shutdownRequested(environment: NodeJS.ProcessEnv): boolean {

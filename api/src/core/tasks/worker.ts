@@ -57,6 +57,55 @@ export class TaskWorker {
   }
 }
 
+export type TaskLoopOptions = Readonly<{
+  scheduler: Pick<TaskScheduler, 'scheduleDue'>;
+  worker: Pick<TaskWorker, 'runBatch'>;
+  signal: AbortSignal;
+  workerSignal?: AbortSignal;
+  batchSize?: number;
+  idleWaitMs?: number;
+  maxErrorBackoffMs?: number;
+  sleep?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
+  onError?: (error: unknown, consecutiveFailures: number) => void;
+}>;
+
+/** Runs the durable scheduler/worker pair until cancellation, recovering from transient failures. */
+export async function runTaskLoop(options: TaskLoopOptions): Promise<void> {
+  const batchSize = Math.min(64, Math.max(1, Math.trunc(options.batchSize ?? 16)));
+  const idleWaitMs = Math.max(0, Math.trunc(options.idleWaitMs ?? 1_000));
+  const maxErrorBackoffMs = Math.min(15 * 60_000, Math.max(250, Math.trunc(options.maxErrorBackoffMs ?? 30_000)));
+  const sleep = options.sleep ?? defaultTaskLoopSleep;
+  let consecutiveFailures = 0;
+  while (!options.signal.aborted) {
+    try {
+      await options.scheduler.scheduleDue();
+      const result = await options.worker.runBatch(options.workerSignal ?? options.signal);
+      consecutiveFailures = 0;
+      await sleep(result.claimed === batchSize ? 0 : idleWaitMs, options.signal);
+    } catch (error) {
+      if (options.signal.aborted) break;
+      consecutiveFailures += 1;
+      options.onError?.(error, consecutiveFailures);
+      const delay = Math.min(maxErrorBackoffMs, 1_000 * (2 ** Math.min(14, consecutiveFailures - 1)));
+      await sleep(delay, options.signal);
+    }
+  }
+}
+
+async function defaultTaskLoopSleep(milliseconds: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted || milliseconds <= 0) return;
+  await new Promise<void>((resolve) => {
+    let timeout: NodeJS.Timeout | undefined;
+    const finish = () => {
+      if (timeout) clearTimeout(timeout);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    timeout = setTimeout(finish, milliseconds);
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
+
 function errorCode(error: unknown): string {
   if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') return error.code;
   return 'handler_failed';

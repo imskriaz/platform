@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TaskRegistry } from './registry.ts';
-import { TaskScheduler, TaskWorker } from './worker.ts';
+import { runTaskLoop, TaskScheduler, TaskWorker } from './worker.ts';
 import { validateTaskInput } from './validation.ts';
 import type { BackgroundTask, EnqueueTaskInput } from './types.ts';
 import { TaskRepository } from './repository.ts';
@@ -43,10 +43,47 @@ test('seals handler registration and runs handlers with completion accounting', 
   });
 
 test('enqueues each interval schedule once per time bucket', async () => {
-    const repository = new FakeRepository();
-    const scheduler = new TaskScheduler([{ key: 'membership.expiry', taskType: 'memberships.expire', intervalMs: 30_000 }], repository);
-    assert.equal(await scheduler.scheduleDue(30_000), 1);
-    assert.equal(await scheduler.scheduleDue(30_001), 0);
-    assert.equal(await scheduler.scheduleDue(60_000), 1);
-    assert.deepEqual(repository.queued.map((entry) => entry.deduplicationKey), ['schedule:membership.expiry:1', 'schedule:membership.expiry:2']);
+  const repository = new FakeRepository();
+  const scheduler = new TaskScheduler([{ key: 'membership.expiry', taskType: 'memberships.expire', intervalMs: 30_000 }], repository);
+  assert.equal(await scheduler.scheduleDue(30_000), 1);
+  assert.equal(await scheduler.scheduleDue(30_001), 0);
+  assert.equal(await scheduler.scheduleDue(60_000), 1);
+  assert.deepEqual(repository.queued.map((entry) => entry.deduplicationKey), ['schedule:membership.expiry:1', 'schedule:membership.expiry:2']);
+});
+
+test('resumes after a transient scheduler failure and stops on cancellation', async () => {
+  const controller = new AbortController();
+  let scheduleCalls = 0;
+  let workerCalls = 0;
+  const failures: number[] = [];
+  const delays: number[] = [];
+  const scheduler = {
+    scheduleDue: async () => {
+      scheduleCalls += 1;
+      if (scheduleCalls === 1) throw new Error('database unavailable');
+      return 1;
+    },
+  };
+  const worker = {
+    runBatch: async () => {
+      workerCalls += 1;
+      return { claimed: 0, completed: 0, retried: 0, failed: 0 };
+    },
+  };
+  await runTaskLoop({
+    scheduler,
+    worker,
+    signal: controller.signal,
+    batchSize: 1,
+    idleWaitMs: 25,
+    sleep: async (milliseconds) => {
+      delays.push(milliseconds);
+      if (delays.length === 2) controller.abort();
+    },
+    onError: (_error, count) => failures.push(count),
   });
+  assert.equal(scheduleCalls, 2);
+  assert.equal(workerCalls, 1);
+  assert.deepEqual(failures, [1]);
+  assert.deepEqual(delays, [1_000, 25]);
+});

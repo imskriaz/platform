@@ -14,6 +14,6 @@ export {
   TASK_WORKER_MAX_HEARTBEAT_STALE_MS,
   type TaskWorkerConfiguration,
 } from './configuration.ts';
-export { TaskScheduler, TaskWorker, taskPayload, type TaskSchedule, type TaskWorkerOptions } from './worker.ts';
+export { TaskScheduler, TaskWorker, runTaskLoop, taskPayload, type TaskLoopOptions, type TaskSchedule, type TaskWorkerOptions } from './worker.ts';
 export { validateTaskInput, MAX_TASK_ATTEMPTS, MAX_TASK_PAYLOAD_BYTES } from './validation.ts';
 export type { BackgroundTask, EnqueueTaskInput, TaskAttemptLog, TaskHandler, TaskHandlerDefinition, TaskQueueSnapshot, TaskScope, TaskStatus } from './types.ts';
