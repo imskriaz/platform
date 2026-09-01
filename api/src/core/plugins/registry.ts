@@ -126,6 +126,7 @@ export function compiledPluginRegistry(): CompiledPluginRegistry {
 
 let marketplaceSupervisor: IsolatedPluginSupervisor | undefined;
 let marketplaceRegistryInFlight: Promise<CompiledPluginRegistry> | undefined;
+const marketplaceProcessHandles = new Map<string, ReconciledPluginProcess>();
 
 export function reconciledPluginRegistry(options: Readonly<{
   artifacts?: PluginArtifactStore;
@@ -148,6 +149,9 @@ async function reconcilePlugins(options: Readonly<{
 }>): Promise<CompiledPluginRegistry> {
   const artifacts = options.artifacts ?? new FilePluginArtifactStore();
   const supervisor = options.supervisor ?? (marketplaceSupervisor ??= new IsolatedPluginSupervisor());
+  const handles = options.artifacts || options.runTransaction || options.supervisor
+    ? new Map<string, ReconciledPluginProcess>()
+    : marketplaceProcessHandles;
   const reconciled = await reconcileExtensionReleases({
     family: 'plugin',
     baseManifests: builtInPluginRegistrations.map(({ manifest }) => manifest),
@@ -162,10 +166,45 @@ async function reconcilePlugins(options: Readonly<{
     ),
     ...(options.runTransaction ? { runTransaction: options.runTransaction } : {}),
   });
+  const active = reconciled.map(({ loaded }) => loaded);
+  const stable = active.map((registration) => Object.freeze({
+    manifest: registration.manifest,
+    process: reconcileProcessHandle(handles, registration.manifest.key, registration.process),
+  }));
+  await supervisor.retain(active.map(({ process }) => process));
   return new CompiledPluginRegistry(
     builtInPluginRegistrations,
-    reconciled.map(({ loaded }) => loaded),
+    stable,
   );
+}
+
+class ReconciledPluginProcess implements IsolatedPluginProcess {
+  #current: IsolatedPluginProcess;
+
+  constructor(process: IsolatedPluginProcess) {
+    this.#current = process;
+  }
+
+  get registration(): IsolatedPluginRegistration { return this.#current.registration; }
+  replace(process: IsolatedPluginProcess): void { this.#current = process; }
+  ping(): Promise<void> { return this.#current.ping(); }
+  invoke(input: Parameters<IsolatedPluginProcess['invoke']>[0]): Promise<unknown> { return this.#current.invoke(input); }
+  stop(): Promise<void> { return this.#current.stop(); }
+}
+
+function reconcileProcessHandle(
+  handles: Map<string, ReconciledPluginProcess>,
+  key: string,
+  process: IsolatedPluginProcess,
+): ReconciledPluginProcess {
+  const existing = handles.get(key);
+  if (existing) {
+    existing.replace(process);
+    return existing;
+  }
+  const handle = new ReconciledPluginProcess(process);
+  handles.set(key, handle);
+  return handle;
 }
 
 async function loadMarketplacePluginRelease(

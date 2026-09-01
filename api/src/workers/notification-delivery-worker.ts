@@ -48,13 +48,13 @@ export async function runNotificationDeliveryWorkerProcess(
 
   try {
     const catalog = await reconciledPluginRegistry();
-    const drivers = coreNotificationDrivers(
+    let drivers = coreNotificationDrivers(
       catalog.notificationDriverRegistrations(),
       environment,
     );
     const delivery = new NotificationDeliveryService(
       new NotificationDeliveryRepository(),
-      drivers,
+      () => drivers,
       environment,
     );
     const configuration = notificationWorkerConfiguration(environment);
@@ -89,7 +89,11 @@ export async function runNotificationDeliveryWorkerProcess(
     registry.register({
       taskType: 'extensions.reconcile',
       handle: async () => {
-        await reconciledPluginRegistry();
+        const reconciled = await reconciledPluginRegistry();
+        drivers = coreNotificationDrivers(
+          reconciled.notificationDriverRegistrations(),
+          environment,
+        );
         await reconciledThemeRegistry();
         await reconciledLanguageRegistry();
       },

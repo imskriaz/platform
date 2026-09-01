@@ -35,7 +35,7 @@ type DeliveryClock = { now(): number; random(): number };
 
 export class NotificationDeliveryService implements NotificationDeliveryContract {
   private readonly repository: NotificationDeliveryRepositoryContract;
-  private readonly drivers: NotificationChannelDriverRegistry;
+  private readonly drivers: () => NotificationChannelDriverRegistry;
   private readonly requestHashKey?: Uint8Array;
   private readonly payloadVault: DeliveryPayloadVault;
   private readonly clock: DeliveryClock;
@@ -46,14 +46,14 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
 
   constructor(
     repository: NotificationDeliveryRepositoryContract = new NotificationDeliveryRepository(),
-    drivers: NotificationChannelDriverRegistry = coreNotificationDrivers(),
+    drivers: NotificationChannelDriverRegistry | (() => NotificationChannelDriverRegistry) = coreNotificationDrivers(),
     environment: NodeJS.ProcessEnv = process.env,
     clock: DeliveryClock = { now: Date.now, random: Math.random },
     hooks: CoreHooks = createCoreHooks(),
     driverAttemptTimeoutMs = MAXIMUM_DRIVER_ATTEMPT_MS,
   ) {
     this.repository = repository;
-    this.drivers = drivers;
+    this.drivers = typeof drivers === 'function' ? drivers : () => drivers;
     this.payloadVault = new DeliveryPayloadVault(environment);
     this.clock = clock;
     this.hooks = hooks;
@@ -72,7 +72,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
     try {
       const channel = await this.repository.resolveChannel(tenant.network_id, type);
       if (!channel) return false;
-      return this.drivers.resolve(channel.driverKey, channel.type).ready(channel);
+      return this.drivers().resolve(channel.driverKey, channel.type).ready(channel);
     } catch {
       return false;
     }
@@ -227,7 +227,7 @@ export class NotificationDeliveryService implements NotificationDeliveryContract
 
   private async deliver(claim: DeliveryClaim): Promise<string | undefined> {
     const payload = this.payloadVault.open(claim, claim.encryptedPayload);
-    const driver = this.drivers.resolve(payload.channel.driverKey, payload.channel.type);
+    const driver = this.drivers().resolve(payload.channel.driverKey, payload.channel.type);
     if (!driver.ready(payload.channel)) {
       throw new NotificationSendFailedError('The saved notification provider is unavailable.', false);
     }
@@ -335,25 +335,19 @@ export function platform_push(tenant: TenantContext, input: PushInput) {
 
 type NotificationDeliveryState = typeof globalThis & {
   platformNotificationDelivery?: NotificationDeliveryService;
-  platformNotificationDeliveryInstalled?: boolean;
 };
 
 export function notificationDelivery(): NotificationDeliveryService {
   const state = globalThis as NotificationDeliveryState;
   if (!state.platformNotificationDelivery) {
     state.platformNotificationDelivery = new NotificationDeliveryService();
-    state.platformNotificationDeliveryInstalled = false;
   }
   return state.platformNotificationDelivery;
 }
 
 export function installNotificationDelivery(service: NotificationDeliveryService): void {
   const state = globalThis as NotificationDeliveryState;
-  if (state.platformNotificationDeliveryInstalled && state.platformNotificationDelivery !== service) {
-    throw new Error('Notification delivery was already composed for this runtime.');
-  }
   state.platformNotificationDelivery = service;
-  state.platformNotificationDeliveryInstalled = true;
 }
 
 function storedResult(record: Awaited<ReturnType<NotificationDeliveryRepositoryContract['reserve']>>): SendNotificationResult {

@@ -1,12 +1,12 @@
 import { FieldGroupsService, FieldRuntime } from './field/index.ts';
 import { ActiveLanguagesService } from './languages/service.ts';
 import { AdminLanguageService } from './languages/admin-service.ts';
-import { reconciledLanguageRegistry } from './languages/registry.ts';
+import { reconciledLanguageRegistry, type LanguageRegistry } from './languages/registry.ts';
 import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
-import { reconciledPluginRegistry } from './plugins/registry.ts';
+import { reconciledPluginRegistry, type CompiledPluginRegistry } from './plugins/registry.ts';
 import { AdminPluginService } from './plugins/admin-service.ts';
-import { reconciledThemeRegistry } from './themes/registry.ts';
+import { reconciledThemeRegistry, type ThemeRegistry } from './themes/registry.ts';
 import { AdminThemeService } from './themes/admin-service.ts';
 import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
@@ -47,20 +47,100 @@ import { PostFieldValuesService, SitePostTypeService } from './post-type/index.t
 
 export type PublicRuntime = Awaited<ReturnType<typeof createPublicRuntime>>;
 
+const EXTENSION_RUNTIME_REFRESH_INTERVAL_MS = 60_000;
+const EXTENSION_RUNTIME_REFRESH_RETRY_MS = 5_000;
+
+type ExtensionRuntimeSnapshot = Readonly<{
+  plugins: CompiledPluginRegistry;
+  themes: ThemeRegistry;
+  languages: LanguageRegistry;
+  fingerprint: string;
+}>;
+
+type InstalledPublicRuntime = Readonly<{
+  runtime: PublicRuntime;
+  fingerprint: string;
+}>;
+
 type PublicRuntimeState = typeof globalThis & {
-  platformPublicRuntime?: Promise<PublicRuntime>;
+  platformPublicRuntime?: Promise<InstalledPublicRuntime>;
+  platformPublicRuntimeRefresh?: Promise<void>;
+  platformPublicRuntimeRefreshAt?: number;
 };
 
-export function publicRuntime(): Promise<PublicRuntime> {
+export async function publicRuntime(): Promise<PublicRuntime> {
   const state = globalThis as PublicRuntimeState;
-  state.platformPublicRuntime ??= createPublicRuntime();
-  return state.platformPublicRuntime;
+  if (!state.platformPublicRuntime) {
+    const pending = initializePublicRuntime();
+    state.platformPublicRuntime = pending;
+    pending.catch(() => {
+      if (state.platformPublicRuntime === pending) state.platformPublicRuntime = undefined;
+    });
+  }
+  const installed = await state.platformPublicRuntime;
+  schedulePublicRuntimeRefresh(state);
+  return installed.runtime;
 }
 
-async function createPublicRuntime() {
+async function initializePublicRuntime(): Promise<InstalledPublicRuntime> {
+  const snapshot = await loadExtensionRuntimeSnapshot();
+  const runtime = await createPublicRuntime(snapshot);
+  installNotificationDelivery(runtime.notificationDelivery);
+  const state = globalThis as PublicRuntimeState;
+  state.platformPublicRuntimeRefreshAt = Date.now() + EXTENSION_RUNTIME_REFRESH_INTERVAL_MS;
+  return Object.freeze({ runtime, fingerprint: snapshot.fingerprint });
+}
+
+function schedulePublicRuntimeRefresh(state: PublicRuntimeState): void {
+  if (state.platformPublicRuntimeRefresh || Date.now() < (state.platformPublicRuntimeRefreshAt ?? 0)) return;
+  state.platformPublicRuntimeRefreshAt = Date.now() + EXTENSION_RUNTIME_REFRESH_INTERVAL_MS;
+  const refresh = refreshPublicRuntime(state).catch(() => {
+    state.platformPublicRuntimeRefreshAt = Date.now() + EXTENSION_RUNTIME_REFRESH_RETRY_MS;
+    console.error('Extension runtime refresh failed; the last-known-good snapshot remains active.');
+  }).finally(() => {
+    if (state.platformPublicRuntimeRefresh === refresh) state.platformPublicRuntimeRefresh = undefined;
+  });
+  state.platformPublicRuntimeRefresh = refresh;
+}
+
+async function refreshPublicRuntime(state: PublicRuntimeState): Promise<void> {
+  const snapshot = await loadExtensionRuntimeSnapshot();
+  const current = await state.platformPublicRuntime!;
+  if (snapshot.fingerprint === current.fingerprint) return;
+  const runtime = await createPublicRuntime(snapshot);
+  const installed = Object.freeze({ runtime, fingerprint: snapshot.fingerprint });
+  state.platformPublicRuntime = Promise.resolve(installed);
+  installNotificationDelivery(runtime.notificationDelivery);
+}
+
+async function loadExtensionRuntimeSnapshot(): Promise<ExtensionRuntimeSnapshot> {
   const plugins = await reconciledPluginRegistry();
   const themes = await reconciledThemeRegistry();
-  const languageRegistry = await reconciledLanguageRegistry();
+  const languages = await reconciledLanguageRegistry();
+  return Object.freeze({
+    plugins,
+    themes,
+    languages,
+    fingerprint: extensionRuntimeFingerprint(
+      plugins.manifests(),
+      themes.manifests(),
+      languages.manifests(),
+    ),
+  });
+}
+
+export function extensionRuntimeFingerprint(
+  plugins: ReadonlyArray<Readonly<{ key: string; version: string }>>,
+  themes: ReadonlyArray<Readonly<{ key: string; version: string }>>,
+  languages: ReadonlyArray<Readonly<{ key: string; version: string }>>,
+): string {
+  return JSON.stringify([plugins, themes, languages].map((manifests) => (
+    manifests.map(({ key, version }) => [key, version]).sort(([left], [right]) => left!.localeCompare(right!))
+  )));
+}
+
+async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
+  const { plugins, themes, languages: languageRegistry } = snapshot;
   const hooks = createCoreHooks(plugins.coreHookRegistrations());
   const field = new FieldRuntime(hooks);
   const languages = new ActiveLanguagesService(languageRegistry.manifests(), undefined, undefined, hooks);
@@ -85,7 +165,6 @@ async function createPublicRuntime() {
     undefined,
     hooks,
   );
-  installNotificationDelivery(notificationDelivery);
   const authentication = new AuthenticationService(
     undefined,
     process.env,

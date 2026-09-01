@@ -331,6 +331,21 @@ test('fails availability closed without the durable payload key ring', async () 
   assert.equal(await service.available(tenant, 'mail'), false);
 });
 
+test('resolves drivers from the latest atomically replaced registry snapshot', async () => {
+  const repository = stubRepository({
+    resolveChannel: async () => channel,
+  });
+  let drivers = registry({
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => false, send: async () => ({}),
+  });
+  const service = new NotificationDeliveryService(repository, () => drivers, environment);
+  assert.equal(await service.available(tenant, 'mail'), false);
+  drivers = registry({
+    key: 'test.mail', supportedTypes: ['mail'], ready: () => true, send: async () => ({}),
+  });
+  assert.equal(await service.available(tenant, 'mail'), true);
+});
+
 test('dispatches a bounded Plugin-defined custom transport through its compiled driver', async () => {
   const customChannel = {
     id: '12', networkId: '3', effectiveNetworkId: '3', channelKey: 'acme.chat', type: 'acme.chat' as const,

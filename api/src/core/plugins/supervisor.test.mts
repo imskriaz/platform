@@ -164,3 +164,34 @@ test('terminates Plugin startup after the configured deadline', async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('retains the active process while validating another release and stops it only after snapshot commit', async () => {
+  const firstDirectory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  const secondDirectory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  const source = `
+    export const registration = Object.freeze({
+      registerNotificationDrivers(scope) {
+        scope.register({
+          key: 'sample.delivery', supportedTypes: ['sample'], configurationMode: 'manual',
+          ready() { return true; }, async send() { return {}; }
+        });
+      }
+    });
+  `;
+  await writeFile(join(firstDirectory, 'server.mjs'), source);
+  await writeFile(join(secondDirectory, 'server.mjs'), source);
+  const supervisor = new IsolatedPluginSupervisor({ startupTimeoutMs: 2_000 });
+  const first = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: firstDirectory, serverEntry: 'server.mjs' });
+  const candidate = await supervisor.start({ key: 'sample', version: '2.0.0', releasePath: secondDirectory, serverEntry: 'server.mjs' });
+  try {
+    await first.ping();
+    await candidate.ping();
+    await supervisor.retain([candidate]);
+    await assert.rejects(first.ping(), (error: unknown) => error instanceof IsolatedPluginError);
+    await candidate.ping();
+  } finally {
+    await candidate.stop();
+    await rm(firstDirectory, { recursive: true, force: true });
+    await rm(secondDirectory, { recursive: true, force: true });
+  }
+});

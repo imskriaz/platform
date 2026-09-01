@@ -16,7 +16,7 @@ Keys use lowercase kebab case. Dependencies are exact key/version pairs; depende
 
 ## Runtime boundary and lifecycle
 
-Core loads compiled, trusted registrations. Downloaded Marketplace archives are verified, staged, and isolated; they must not be evaluated in the API process. A Plugin must not read another extension's private state, session/challenge secrets, environment, or database tables directly. Use a published Core service, repository, capability, or hook instead. The child process receives only non-secret Plugin identity variables.
+Core loads compiled, trusted registrations. Downloaded Marketplace archives are verified, staged, and isolated; they must not be evaluated in the API process. A Plugin must not read another extension's private state, session/challenge secrets, environment, or database tables directly. Use a published Core service, repository, capability, or hook instead. The child process receives only non-secret Plugin identity variables. Candidate processes remain separate from the active process during validation; only the final database-committed snapshot retargets runtime handles, and processes outside that snapshot are stopped.
 
 Declare the narrowest `allowedScopes` (`platform`, `network`, `site`) that the feature needs. Lifecycle state is inherited from the parent scope and writes are revision-safe, authorized, transactional, and forced-RLS protected. A Plugin must tolerate disabled, unavailable, dependency-blocked, and partially failed states.
 

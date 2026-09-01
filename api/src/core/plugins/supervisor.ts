@@ -85,6 +85,13 @@ export class IsolatedPluginSupervisor {
     this.#credentialVaultFactory = options.credentialVaultFactory ?? ((pluginKey) => new HostPluginCredentialVault(pluginKey));
   }
 
+  async retain(processes: readonly IsolatedPluginProcess[]): Promise<void> {
+    const retained = new Set(processes);
+    for (const process of [...this.#processes.values()]) {
+      if (!retained.has(process)) await process.stop().catch(() => undefined);
+    }
+  }
+
   async start(input: Readonly<{ key: string; version: string; releasePath: string; serverEntry: 'server.mjs' }>): Promise<IsolatedPluginProcess> {
     if (!validExtensionKey(input.key) || !validExtensionVersion(input.version)) {
       throw new IsolatedPluginError('worker.input_invalid');
@@ -101,12 +108,6 @@ export class IsolatedPluginSupervisor {
       } catch {
         await existing.stop().catch(() => undefined);
         this.#processes.delete(processKey);
-      }
-    }
-    for (const [key, process] of this.#processes) {
-      if (key.startsWith(`${input.key}\u0000`) && key !== processKey) {
-        await process.stop().catch(() => undefined);
-        this.#processes.delete(key);
       }
     }
     const credentialVault = this.#credentialVaultFactory(input.key);
