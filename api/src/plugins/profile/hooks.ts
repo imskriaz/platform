@@ -1,9 +1,10 @@
-import type { MemberPage, NetworkProfileFieldSchema, ProfileFieldSchema } from '@platform/api-client';
+import type { MemberPage, MemberProfile, NetworkProfileFieldSchema, ProfileFieldSchema } from '@platform/api-client';
 import { Hooks, type HookScope } from '../../core/extensions/hooks.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import type { MemberDirectoryActor } from './directory-service.ts';
 import type { MemberDirectoryInput } from './directory-repository.ts';
 import type { ProfileFieldActor } from './fields-service.ts';
+import type { MemberProfileActor } from './detail-service.ts';
 
 export type ProfileFilterDefinitions = {
   'profile.fields.platform.get': {
@@ -17,6 +18,10 @@ export type ProfileFilterDefinitions = {
   'profile.members.list': {
     value: MemberPage;
     args: readonly [tenant: TenantContext, actor: MemberDirectoryActor, input: MemberDirectoryInput];
+  };
+  'profile.member.get': {
+    value: MemberProfile;
+    args: readonly [tenant: TenantContext, actor: MemberProfileActor, memberId: string];
   };
 };
 
@@ -35,6 +40,11 @@ export type ProfileActionDefinitions = {
     tenant: TenantContext,
     actor: MemberDirectoryActor,
     result: MemberPage,
+  ];
+  'profile.member.viewed': readonly [
+    tenant: TenantContext,
+    actor: MemberProfileActor,
+    result: MemberProfile,
   ];
 };
 
@@ -55,6 +65,8 @@ export function createProfileHooks(
       'profile.fields.network.updated',
       'profile.members.list',
       'profile.members.listed',
+      'profile.member.get',
+      'profile.member.viewed',
     ],
   });
   for (const register of registrations) register(hooks);

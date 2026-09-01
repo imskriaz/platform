@@ -5,6 +5,7 @@ import type { profileManifest, profileRoleContribution } from './manifest.ts';
 import type { ProfileActivation } from './activation.ts';
 import type { ProfileEligibilityReader } from './eligibility.ts';
 import type { MemberDirectoryService } from './directory-service.ts';
+import type { MemberProfileService } from './detail-service.ts';
 
 export type ProfileRegistration = {
   manifest: typeof profileManifest;
@@ -13,13 +14,14 @@ export type ProfileRegistration = {
   activation: ProfileActivation;
   profileFields: ProfileFieldsService;
   directory: MemberDirectoryService;
+  memberProfile: MemberProfileService;
   memberTypes: MemberTypeService;
   eligibility: ProfileEligibilityReader;
 };
 
 export type ProfileServices = Pick<
   ProfileRegistration,
-  'activation' | 'profileFields' | 'directory' | 'memberTypes' | 'eligibility'
+  'activation' | 'profileFields' | 'directory' | 'memberProfile' | 'memberTypes' | 'eligibility'
 >;
 
 export type ProfileServiceFactory = (hooks: ProfileHooks) => ProfileServices;

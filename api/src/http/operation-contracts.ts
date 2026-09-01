@@ -85,6 +85,12 @@ export const listMembersOperation = Object.freeze({
   path: '/members',
 } satisfies OperationContract);
 
+export const getMemberProfileOperation = Object.freeze({
+  operationId: 'getMemberProfile',
+  method: 'GET',
+  path: '/members/{memberId}',
+} satisfies OperationContract);
+
 export const listAccessibleNetworksOperation = Object.freeze({
   operationId: 'listAccessibleNetworks',
   method: 'GET',
@@ -329,6 +335,7 @@ export const implementedOperationContracts = Object.freeze([
   getAuthSessionOperation,
   logoutOperation,
   listMembersOperation,
+  getMemberProfileOperation,
   listAccessibleNetworksOperation,
   listFieldGroupsOperation,
   listPostsOperation,

@@ -92,6 +92,58 @@ await new PostgreSQLPluginLifecycleLedger().uninstall(manifest, registry.lifecyc
 
 Admin enable/disable transitions invoke `activate`/`deactivate` after lifecycle row and revision locks but before the state write. Multi-Plugin activation remains dependency-first, and callback or write failure triggers bounded reverse compensation before the transaction aborts. Make every callback idempotent and safe to repeat after process failure; compensation is a recovery callback, not a substitute for transactional Plugin data. Ordinary compiled Plugins still do not receive a general contract client.
 
+### WordPress-shaped Plugin surface
+
+The target is a familiar WordPress-style surface expressed as typed Core
+registries instead of global mutable runtime state. Every contribution belongs
+to the Plugin key, is frozen with the runtime snapshot, and becomes unavailable
+when its owner is inactive or uninstalled.
+
+| WordPress concept | Platform seam | Ownership and removal |
+| --- | --- | --- |
+| Actions and filters | Core action/filter registry | Owner-prefixed hooks; rebuilding the active registry removes the contribution |
+| Post types, taxonomies, blocks, shortcodes, and widgets | Post-type, block, and frontend-contribution registries | Runtime definitions leave atomically; persisted records follow the Plugin retention policy |
+| Options and settings | Typed settings registry (planned) | Schema/defaults are Plugin-owned; uninstall removes only namespaced values |
+| REST routes and admin pages/menus | OpenAPI route and admin-contribution registries (generic registrar planned) | Capability/scope declarations are mandatory; inactive owners are not routable |
+| Cron and background work | Core task registry and durable task ledger | Namespaced task types; deactivation stops new work and uninstall drains or cancels owned tasks |
+| Cache and transients | Bounded namespaced cache seam (planned) | Keys include owner and resource scope; uninstall invalidates the namespace |
+| Uploads, media, and files | Core asset/object-store seam | Metadata changes are transactional; object deletion is claimed and retried before final row removal |
+| Roles and capabilities | Role/capability contribution registry | Definitions leave the effective registry; historical grants are retired only through an explicit migration |
+| Notifications and integrations | Notification-driver and managed-connection registries | Vault credentials bind to Plugin/resource identity and are revoked during uninstall |
+| Internationalization | Language/catalog contract | Catalog data leaves with the release; user content translations remain under their resource authority |
+| Install, update, enable, disable, uninstall | `pluginLifecycle` and migration ledger | Dependency-ordered, timeout-bounded callbacks, append-only migrations, and explicit owner cleanup |
+
+Adding behavior means declaring a typed contribution or migration in the
+Plugin package. Removing it means deactivating the owner, retiring its release,
+and running the explicit cleanup contract. Core does not discover arbitrary
+functions or execute Marketplace archive code to emulate a hook.
+
+### Plugin-owned data and cleanup
+
+This is the WordPress-style developer seam with a stricter host boundary. A
+trusted compiled Plugin declares the exact resources it owns in its ordered
+`migrations` and lifecycle callbacks; Core supplies dependency ordering,
+advisory-lock serialization, forced-RLS transaction context, cancellation, and
+the callback timeout. A migration may add or transform only that Plugin's
+versioned schema/data. Migrations are append-only: there is no implicit
+rollback or destructive `down` migration. A later migration performs an
+intentional removal after the code no longer needs the resource.
+
+`uninstall` is the explicit owner-defined removal hook. It must be idempotent,
+bounded, and safe to retry. Small, transactional rows can be removed there;
+large datasets must enqueue an owner-scoped cleanup task and return a durable
+progress marker. Foreign keys may cascade only through Plugin-owned tables.
+Shared Core rows, user identity, legal/audit records, and lifecycle evidence
+are never deleted by a Plugin. Diagnostics retain a safe code and correlation
+metadata, not secrets or payloads.
+
+Marketplace archives cannot register arbitrary migrations, hooks, routes, or
+filesystem access. Their signed release is staged and activated by the
+reconciler, and the isolated worker receives only published host capabilities.
+Artifact bytes are content-addressed; active and rollback candidates remain
+referenced, while a future bounded garbage-collection task may remove only
+unreferenced staged/quarantined/retired files after the retention window.
+
 ## Hooks, HTTP, data, and UI
 
 Use only names declared by `CoreFilterDefinitions` and `CoreActionDefinitions`; those types are the signature authority. Filters return the same typed value, actions return no replacement value, and lower priority executes first. Plugin-owned hooks stay under the Plugin namespace.

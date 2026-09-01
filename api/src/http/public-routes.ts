@@ -64,6 +64,8 @@ import {
 import { conditionalResponse } from '../core/http/cache.ts';
 import {
   InvalidMemberDirectoryInputError,
+  MemberProfileNotFoundError,
+  type MemberProfileService,
   ProfileInactiveError,
   type MemberDirectoryService,
   type ProfileActivation,
@@ -91,6 +93,7 @@ export type PublicRouteServices = {
   authorization: ProfileAuthorizer;
   profileActivation: Pick<ProfileActivation, 'assertActive'>;
   profileDirectory: Pick<MemberDirectoryService, 'list'>;
+  profileMember: Pick<MemberProfileService, 'get'>;
   networks: Pick<AccessibleNetworksService, 'list'>;
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
@@ -124,6 +127,8 @@ export async function routePublicOperation(
     switch (operationId) {
       case 'listMembers':
         return await listMembers(request, tenant, services, sitePrincipal);
+      case 'getMemberProfile':
+        return await getMemberProfile(request, tenant, services, sitePrincipal, pathParameters.memberId ?? '');
       case 'listAccessibleNetworks':
         return await listAccessibleNetworks(request, tenant, services, sitePrincipal);
       case 'listFieldGroups':
@@ -301,6 +306,9 @@ export async function routePublicOperation(
     if (error instanceof ProfileInactiveError) {
       return apiError(404, 'profile_not_found', 'Member profiles are not available for this Network.');
     }
+    if (error instanceof MemberProfileNotFoundError) {
+      return apiError(404, 'member_not_found', 'This member profile is not available.');
+    }
     if (error instanceof CommentNotFoundError) {
       return apiError(404, 'comment_not_found', 'This conversation is not available.');
     }
@@ -420,6 +428,27 @@ async function listMembers(
   }));
 }
 
+async function getMemberProfile(
+  request: Request,
+  tenant: TenantContext,
+  services: PublicRouteServices,
+  sitePrincipal: AuthUser | undefined,
+  memberId: string,
+): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileDirectoryAllowed(principal, tenant, services.authorization)) {
+    return apiError(403, 'capability_required', 'You do not have access to this feature.');
+  }
+  return jsonResponse(await services.profileMember.get(tenant, {
+    userId: principal.id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'network_admin',
+    siteAdmin: false,
+  }, memberId));
+}
+
 async function listAccessibleNetworks(
   request: Request,
   tenant: TenantContext,
@@ -454,6 +483,8 @@ function unavailable(operationId: string): Response {
   switch (operationId) {
     case 'listMembers':
       return apiError(503, 'members_unavailable', 'Members are temporarily unavailable.');
+    case 'getMemberProfile':
+      return apiError(503, 'member_profile_unavailable', 'Member profiles are temporarily unavailable.');
     case 'listAccessibleNetworks':
       return apiError(503, 'networks_unavailable', 'Networks are temporarily unavailable.');
     case 'listFieldGroups':

@@ -3494,3 +3494,27 @@ msgstr "০ সদস্য"
 
 msgid "{first}-{last} of {total}"
 msgstr "মোট {total} জনের মধ্যে {first}-{last}"
+
+msgid "Back to members"
+msgstr "সদস্যদের তালিকায় ফিরুন"
+
+msgid "Loading member profile..."
+msgstr "সদস্য প্রোফাইল লোড করা হচ্ছে..."
+
+msgid "Member profile"
+msgstr "সদস্য প্রোফাইল"
+
+msgid "Member profile unavailable"
+msgstr "সদস্য প্রোফাইল অনুপলব্ধ"
+
+msgid "No profile details shared"
+msgstr "কোনো প্রোফাইল তথ্য শেয়ার করা হয়নি"
+
+msgid "This member has not shared any additional details with this Network."
+msgstr "এই সদস্য এই নেটওয়ার্কে কোনো অতিরিক্ত তথ্য শেয়ার করেননি।"
+
+msgid "This member is no longer active in this Network."
+msgstr "এই সদস্য আর এই নেটওয়ার্কে সক্রিয় নন।"
+
+msgid "Your account cannot view this profile."
+msgstr "আপনার অ্যাকাউন্ট এই প্রোফাইল দেখতে পারে না।"

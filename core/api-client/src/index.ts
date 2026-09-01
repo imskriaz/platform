@@ -62,6 +62,7 @@ export type PostTermAssignment = Schemas['PostTermAssignment'];
 export type ReplacePostTermAssignmentInput = Schemas['ReplacePostTermAssignment'];
 export type Member = Schemas['Member'];
 export type MemberPage = Schemas['MemberPage'];
+export type MemberProfile = Schemas['MemberProfile'];
 export type ListMembersQuery = NonNullable<operations['listMembers']['parameters']['query']>;
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type ListAccessibleNetworksQuery = NonNullable<operations['listAccessibleNetworks']['parameters']['query']>;
@@ -607,6 +608,14 @@ export function useMembers(
       browserApi.request<MemberPage>(
         `/api/v1/members?${parameters}`,
       ),
+  });
+}
+
+export function useMemberProfile(memberId: string, options?: Omit<UseQueryOptions<MemberProfile, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery({
+    queryKey: [...queryKeys.members, 'profile', memberId],
+    queryFn: () => browserApi.request<MemberProfile>(`/api/v1/members/${encodeURIComponent(memberId)}`),
+    ...options,
   });
 }
 

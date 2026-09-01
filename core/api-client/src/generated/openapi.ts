@@ -198,6 +198,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMemberProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/networks": {
         parameters: {
             query?: never;
@@ -2969,6 +2985,19 @@ export interface components {
             items: components["schemas"]["Member"][];
             page: components["schemas"]["PageInfo"];
         };
+        MemberProfileField: {
+            field_key: components["schemas"]["ProfileFieldKey"];
+            label: string;
+            occurrence_path: string[];
+            value: components["schemas"]["ProfileFieldValue"];
+        };
+        MemberProfile: {
+            id: string;
+            network_id: string;
+            display_name: string;
+            member_slug: string;
+            fields: components["schemas"]["MemberProfileField"][];
+        };
         NetworkAccess: {
             id: string;
             name: string;
@@ -5354,6 +5383,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMemberProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Privacy-safe Profile for one active Network member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfile"];
                 };
             };
             401: components["responses"]["Error"];

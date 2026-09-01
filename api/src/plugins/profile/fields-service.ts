@@ -162,6 +162,23 @@ export class ProfileFieldsService {
     return this.hooks ? this.hooks.applyFilters('profile.fields.network.get', result, tenant, actor) : result;
   }
 
+  /** Read the effective Network Profile schema for a public, server-side projection. */
+  async getEffective(
+    tenant: TenantContext,
+    actor: ProfileFieldActor,
+    client?: PoolClient,
+  ): Promise<ProfileFieldSchema> {
+    const operation = async (transactionClient: PoolClient): Promise<ProfileFieldSchema> => {
+      const platform = versioned(await this.repository.readPlatform(transactionClient));
+      const layers = await this.repository.readNetworkLayers(transactionClient, tenant.network_id);
+      return storedNetworkHierarchy(platform, layers).effective;
+    };
+    const result = client
+      ? await operation(client)
+      : await this.runTransaction(transactionContext(tenant, actor), operation);
+    return result;
+  }
+
   async updateNetwork(
     tenant: TenantContext,
     actor: ProfileFieldActor,

@@ -12,6 +12,8 @@ import { registerProfile } from './register.ts';
 import { profileManifest } from './manifest.ts';
 import { PostgreSQLProfileEligibilityReader } from './eligibility.ts';
 import { MemberDirectoryService } from './directory-service.ts';
+import { MemberProfileService } from './detail-service.ts';
+import { FieldAudienceResolver } from '../../core/field/audience.ts';
 
 export function createProfileRegistration(
   authorization: RoleAuthorizationService,
@@ -52,16 +54,27 @@ export function createProfileRegistration(
         },
       );
   }
-  return registerProfile((hooks) => ({
-    activation,
-    eligibility: new PostgreSQLProfileEligibilityReader((client, networkId) =>
-      plugins.enabled({ scopeType: 'network', networkId }, profileManifest, client)),
-    profileFields: new ProfileFieldsService(undefined, undefined, hooks, fieldRuntime),
-    directory: new MemberDirectoryService(undefined, undefined, hooks),
-    memberTypes: new MemberTypeService(new PostgreSQLMemberTypeRepository(), {
+  return registerProfile((hooks) => {
+    const profileFields = new ProfileFieldsService(undefined, undefined, hooks, fieldRuntime);
+    return {
+      activation,
+      eligibility: new PostgreSQLProfileEligibilityReader((client, networkId) =>
+        plugins.enabled({ scopeType: 'network', networkId }, profileManifest, client)),
+      profileFields,
+      directory: new MemberDirectoryService(undefined, undefined, hooks),
+      memberProfile: new MemberProfileService(
+        profileFields,
+        new FieldAudienceResolver(authorization),
+        fieldRuntime,
+        undefined,
+        undefined,
+        hooks,
+      ),
+      memberTypes: new MemberTypeService(new PostgreSQLMemberTypeRepository(), {
       can_view: (actor, scope) => typeAllowed(actor, scope, 'view'),
       can_manage: (actor, scope) => typeAllowed(actor, scope, 'manage'),
       can_assign: (actor, scope) => typeAllowed(actor, scope, 'assign'),
-    }),
-  }), hookRegistrations);
+      }),
+    };
+  }, hookRegistrations);
 }

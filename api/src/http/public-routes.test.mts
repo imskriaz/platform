@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicPresentationRevision, routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { revisionEtag } from '../core/http/cache.ts';
-import { ProfileInactiveError } from '../plugins/profile/index.ts';
+import { MemberProfileProjectionError, ProfileInactiveError } from '../plugins/profile/index.ts';
 
 const tenant = {
   network_id: '1',
@@ -34,6 +34,7 @@ function services(authenticated = true): PublicRouteServices {
     authorization: { allowed: async () => true },
     profileActivation: { assertActive: async () => undefined },
     profileDirectory: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
+    profileMember: { get: async () => ({ id: '1', network_id: '1', display_name: 'Member', member_slug: 'member', fields: [] }) },
     networks: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
@@ -324,6 +325,62 @@ test('requires authentication and capability only for the directory', async () =
     denied,
   );
   assert.equal(forbidden.status, 403);
+});
+
+test('routes an authenticated member profile through the Profile Plugin projection', async () => {
+  const routed = services();
+  routed.profileMember = { get: async (_tenant, actor, memberId) => ({
+    id: memberId,
+    network_id: '1',
+    display_name: actor.userId === '7' ? 'Member' : 'Other',
+    member_slug: 'member',
+    fields: [{ field_key: 'bio', label: 'Biography', occurrence_path: [], value: 'Hello' }],
+  }) };
+  const response = await routePublicOperation(
+    'getMemberProfile',
+    new Request('http://site.localhost/members/9'),
+    tenant,
+    routed,
+    { memberId: '9' },
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    id: '9', network_id: '1', display_name: 'Member', member_slug: 'member',
+    fields: [{ field_key: 'bio', label: 'Biography', occurrence_path: [], value: 'Hello' }],
+  });
+
+  const unexpectedQuery = await routePublicOperation(
+    'getMemberProfile',
+    new Request('http://site.localhost/members/9?include=private'),
+    tenant,
+    routed,
+    { memberId: '9' },
+  );
+  assert.equal(unexpectedQuery.status, 400);
+});
+
+test('keeps member projection failures on the retryable server boundary', async () => {
+  const failing = services();
+  failing.profileMember = { get: async () => {
+    throw new MemberProfileProjectionError();
+  } };
+  const originalError = console.error;
+  console.error = () => undefined;
+  try {
+    const response = await routePublicOperation(
+      'getMemberProfile',
+      new Request('http://site.localhost/members/9'),
+      tenant,
+      failing,
+      { memberId: '9' },
+    );
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      error: { code: 'member_profile_unavailable', message: 'Member profiles are temporarily unavailable.' },
+    });
+  } finally {
+    console.error = originalError;
+  }
 });
 
 test('fails the member directory closed when the Profile Plugin is inactive', async () => {

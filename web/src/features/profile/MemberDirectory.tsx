@@ -5,6 +5,7 @@ import { Button, EmptyState, ErrorState, Input, LoadingState, PermissionState } 
 import { Search, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { LoginRedirect } from '@/components/LoginRedirect';
+import { SiteLink as Link } from '@/components/SitePathProvider';
 import { SitePageChrome } from '@/components/SiteChrome';
 import { usePublicLocalization } from '@/components/PublicLocalization';
 import { useSiteTheme } from '@/themes/useSiteTheme';
@@ -100,7 +101,7 @@ export function MemberDirectory() {
                     {memberInitials(member.display_name)}
                   </span>
                   <span className="min-w-0">
-                    <strong className="block truncate text-sm text-[var(--site-text)]">{member.display_name}</strong>
+                    <Link href={`/members/${member.id}`} className="block truncate text-sm font-semibold text-[var(--site-text)] underline-offset-2 hover:underline focus-visible:underline">{member.display_name}</Link>
                     <span className="block truncate text-xs text-[var(--site-muted-text)]">@{member.member_slug}</span>
                   </span>
                 </li>

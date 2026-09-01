@@ -180,6 +180,24 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /members/{memberId}:
+    get:
+      operationId: getMemberProfile
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      responses:
+        '200':
+          description: Privacy-safe Profile for one active Network member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberProfile'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /networks:
     get:
       operationId: listAccessibleNetworks
@@ -4006,6 +4024,31 @@ components:
       properties:
         items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Member'}}
         page: {$ref: '#/components/schemas/PageInfo'}
+    MemberProfileField:
+      type: object
+      additionalProperties: false
+      required: [field_key, label, occurrence_path, value]
+      properties:
+        field_key: {$ref: '#/components/schemas/ProfileFieldKey'}
+        label: {type: string, minLength: 1, maxLength: 160}
+        occurrence_path:
+          type: array
+          maxItems: 4
+          items: {type: string, format: uuid}
+        value: {$ref: '#/components/schemas/ProfileFieldValue'}
+    MemberProfile:
+      type: object
+      additionalProperties: false
+      required: [id, network_id, display_name, member_slug, fields]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        display_name: {type: string, minLength: 1, maxLength: 200}
+        member_slug: {type: string, minLength: 1, maxLength: 191}
+        fields:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/MemberProfileField'}
     NetworkAccess:
       type: object
       required: [id, name, can_administer, sites]
