@@ -1,20 +1,24 @@
 'use client';
 
 import { usePublicPostBlocks } from '@platform/api-client';
-import { ErrorState, LoadingState, createBlockThemeRegistry, type BlockViewport } from '@platform/ui';
+import { ErrorState, LoadingState, createBlockThemeRegistry, renderShortcodes, type BlockViewport } from '@platform/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useSitePresentation } from '@/components/SiteChrome';
 
 export function PublicPostBlocks({ post, path }: { post: { id: string; body_markdown: string }; path: string }) {
   const blocks = usePublicPostBlocks(post.id, { retry: false });
-  const { info, site, theme, __ } = useSitePresentation();
+  const { info, presentation, site, theme, extensionRegistry, siteHref, surface, __ } = useSitePresentation();
   const viewport = useBlockViewport();
   const registry = useMemo(() => createBlockThemeRegistry(theme.blockTheme), [theme]);
 
-  if (blocks.isLoading || info.isLoading) return <LoadingState message={__('Loading content…')} />;
-  if (blocks.error || info.error || !site) return <ErrorState title={__('Content unavailable')} onRetry={() => Promise.all([blocks.refetch(), info.refetch()])} />;
+  if (blocks.isLoading || info.isLoading || presentation.isLoading) return <LoadingState message={__('Loading content…')} />;
+  if (blocks.error || info.error || presentation.error || !site) return <ErrorState title={__('Content unavailable')} onRetry={() => Promise.all([blocks.refetch(), info.refetch(), presentation.refetch()])} />;
   if (!blocks.data || blocks.data.blocks.length === 0) {
-    return <div className="whitespace-pre-wrap leading-7">{post.body_markdown}</div>;
+    return (
+      <div className="whitespace-pre-wrap leading-7">
+        {renderShortcodes(post.body_markdown, extensionRegistry, { path, siteHref, site, surface })}
+      </div>
+    );
   }
   return (
     <div data-public-block-tree={blocks.data.revision}>

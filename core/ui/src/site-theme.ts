@@ -540,6 +540,33 @@ export function createSiteExtensionRegistry(
   });
 }
 
+/** Restricts static frontend registrations to Core plus the effective Plugin
+ * lifecycle snapshot supplied by the server for the current Site. */
+export function effectiveSiteExtensionRegistry(
+  registry: SiteExtensionRegistry,
+  activePluginKeys: readonly string[],
+): SiteExtensionRegistry {
+  if (activePluginKeys.length > MAX_EXTENSION_PACKAGES)
+    throw new Error('Too many effective frontend Plugins were supplied.');
+  const active = new Set<string>(['core']);
+  for (const key of activePluginKeys) {
+    assertPluginKey(key);
+    active.add(key);
+  }
+  const allowed = (reference: string) => active.has(reference.split('.', 1)[0] ?? '');
+  const freeze = <T,>(items: readonly T[]) => Object.freeze([...items]);
+
+  return Object.freeze({
+    regions: (region) => freeze(registry.regions(region).filter(({ key }) => allowed(key))),
+    adminMenus: (area) => freeze(registry.adminMenus(area).filter(({ key }) => allowed(key))),
+    widgets: (sidebarId) => freeze(registry.widgets(sidebarId).filter(({ key }) => allowed(key))),
+    shortcode: (tag) => allowed(tag) ? registry.shortcode(tag) : undefined,
+    shortcodeTags: () => freeze(registry.shortcodeTags().filter(allowed)),
+    navigation: (surface) => freeze(registry.navigation(surface).filter(({ key }) => allowed(key))),
+    connections: () => freeze(registry.connections().filter(({ key }) => allowed(key))),
+  });
+}
+
 export type SiteExtensionRegistrar = Readonly<{
   add_region(contribution: ThemeRegionContribution): string;
   add_menu_page(

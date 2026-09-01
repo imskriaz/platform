@@ -18,7 +18,7 @@ import {
   useUpdateAdminThemeState,
   useUpdateSiteSettings,
 } from '@platform/api-client';
-import { AdminFormControl, Button, cn, composeSiteNavigation, ErrorState, LoadingState, type ThemeNavigationItem } from '@platform/ui';
+import { AdminFormControl, Button, cn, composeSiteNavigation, effectiveSiteExtensionRegistry, ErrorState, LoadingState, type ThemeNavigationItem } from '@platform/ui';
 import {
   ArrowDown,
   ArrowUp,
@@ -103,16 +103,20 @@ export function CustomiserWorkspace() {
     [draft, settings.data],
   );
   const dirty = Boolean(draft && savedInput && JSON.stringify(draft) !== JSON.stringify(savedInput));
+  const extensionRegistry = useMemo(
+    () => effectiveSiteExtensionRegistry(siteExtensionRegistry, settings.data?.presentation.active_plugin_keys ?? []),
+    [settings.data?.presentation.active_plugin_keys],
+  );
   const customStyleCount = draft ? Object.values(draft.design_system).filter((value) => value !== null).length : 0;
   const navigationItems = useMemo(() => {
     const postsPage = pages.data?.items.find((page) => page.id === draft?.presentation.posts_post_id);
     const postsNavigation: ThemeNavigationItem | undefined = postsPage ? { key: 'core.posts', href: `/${postsPage.slug}`, label: postsPage.title || 'Posts', slot: 'primary', surfaces: ['public', 'member'] } : undefined;
     const coreItems: readonly ThemeNavigationItem[] = postsNavigation ? [...coreSiteNavigation, postsNavigation] : coreSiteNavigation;
     return uniqueNavigationItems([
-      ...flattenNavigation(composeSiteNavigation(coreItems, siteExtensionRegistry.navigation('public'), 'public')),
-      ...flattenNavigation(composeSiteNavigation(coreItems, siteExtensionRegistry.navigation('member'), 'member')),
+      ...flattenNavigation(composeSiteNavigation(coreItems, extensionRegistry.navigation('public'), 'public')),
+      ...flattenNavigation(composeSiteNavigation(coreItems, extensionRegistry.navigation('member'), 'member')),
     ]);
-  }, [draft?.presentation.posts_post_id, pages.data?.items]);
+  }, [draft?.presentation.posts_post_id, extensionRegistry, pages.data?.items]);
   const visibleWidgetCount = draft?.presentation?.widgets.filter((widget) => widget.visible).length ?? 0;
 
   useUnsavedChanges(dirty && !updateSettings.isPending, __('Discard unpublished Site appearance changes?'));

@@ -12,12 +12,14 @@ import {
   ThemeRegion,
   ThemeWidgetArea,
   composeSiteNavigation,
+  effectiveSiteExtensionRegistry,
   type ThemeNavigationItem,
   type ThemeSite,
   type ThemeSiteOption,
   type ThemeSurface,
   type ThemeAreaNodes,
 } from "@platform/ui";
+import { useMemo } from 'react';
 import { SiteLink as Link, useSiteHref } from "@/components/SitePathProvider";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { siteExtensionRegistry } from "@/extensions/registry";
@@ -80,13 +82,17 @@ export function useSitePresentation() {
         ]
       : []);
   const postsNavigation = postsPageNavigation(presentation.data);
+  const extensionRegistry = useMemo(
+    () => effectiveSiteExtensionRegistry(siteExtensionRegistry, presentation.data?.active_plugin_keys ?? []),
+    [presentation.data?.active_plugin_keys],
+  );
   const compiledNavigation: readonly ThemeNavigationItem[] = composeSiteNavigation(
     postsNavigation ? [...coreSiteNavigation, postsNavigation] : coreSiteNavigation,
-    siteExtensionRegistry.navigation(surface),
+    extensionRegistry.navigation(surface),
     surface,
   );
   const navigation = configuredNavigation(compiledNavigation, presentation.data?.navigation_items ?? [], theme.menuLocations.map((location) => location.id));
-  const widgetRegistry = configuredWidgetRegistry(siteExtensionRegistry, presentation.data?.widgets ?? []);
+  const widgetRegistry = configuredWidgetRegistry(extensionRegistry, presentation.data?.widgets ?? []);
   const layoutAreas: ThemeAreaNodes = site
     ? Object.freeze(Object.fromEntries(theme.widgetAreas.map((area) => [
         area.id,
@@ -100,7 +106,7 @@ export function useSitePresentation() {
       ])))
     : Object.freeze({});
 
-  return { info, presentation, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, widgetRegistry, layoutAreas, locale, __ };
+  return { info, presentation, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, extensionRegistry, widgetRegistry, layoutAreas, locale, siteHref, __ };
 }
 
 export function SiteHeader({
@@ -149,7 +155,7 @@ export function SitePageChrome({
   const logout = useLogout();
   const pathname = usePathname() ?? "/";
   const siteHref = useSiteHref();
-  const { info, presentation, session, site, sites, surface, navigation, theme, layoutAreas, __ } =
+  const { info, presentation, session, site, sites, surface, navigation, theme, extensionRegistry, layoutAreas, __ } =
     useSitePresentation();
   const user = session.data?.authenticated ? session.data.user : undefined;
   const context = site
@@ -175,7 +181,7 @@ export function SitePageChrome({
         {context && (
           <ThemeRegion
             context={context}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="platform_body_open"
           />
         )}
@@ -184,7 +190,7 @@ export function SitePageChrome({
             {context && (
               <ThemeRegion
                 context={context}
-                registry={siteExtensionRegistry}
+                registry={extensionRegistry}
                 region="header.before"
               />
             )}
@@ -201,7 +207,7 @@ export function SitePageChrome({
             {context && (
               <ThemeRegion
                 context={context}
-                registry={siteExtensionRegistry}
+                registry={extensionRegistry}
                 region="header.after"
               />
             )}
@@ -210,7 +216,7 @@ export function SitePageChrome({
         {context && (
           <ThemeRegion
             context={context}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="content.before"
           />
         )}
@@ -218,7 +224,7 @@ export function SitePageChrome({
         {context && (
           <ThemeRegion
             context={context}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="content.after"
           />
         )}
@@ -233,7 +239,7 @@ export function SitePageChrome({
         {context && (
           <ThemeRegion
             context={context}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="footer.before"
           />
         )}
@@ -249,14 +255,14 @@ export function SitePageChrome({
         {context && (
           <ThemeRegion
             context={context}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="footer.after"
           />
         )}
         {context && (
           <ThemeRegion
             context={context}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="platform_footer"
           />
         )}

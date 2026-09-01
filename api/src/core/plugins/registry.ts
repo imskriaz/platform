@@ -21,6 +21,8 @@ import { ExtensionReleaseLoadError, reconcileExtensionReleases, type ExtensionRe
 import { IsolatedPluginSupervisor, type IsolatedPluginProcess, type IsolatedPluginRegistration } from './supervisor.ts';
 import { validNotificationTransport } from '../channels/validation.ts';
 
+const MAX_RUNTIME_PLUGINS = 100;
+
 export type RegisterManagedChannelConnections = (scope: ManagedChannelConnectionRegistrationScope) => void;
 
 export type PluginManagedChannelConnectionRegistration = Readonly<{
@@ -54,6 +56,9 @@ export class CompiledPluginRegistry implements PostTypeCatalog {
     registrations: readonly CompiledPluginRegistration[],
     marketplace: readonly MarketplacePluginRegistration[] = [],
   ) {
+    if (registrations.length + marketplace.length > MAX_RUNTIME_PLUGINS) {
+      throw new Error(`The Plugin runtime supports at most ${MAX_RUNTIME_PLUGINS} active registrations.`);
+    }
     registrations.forEach(validateRegistration);
     marketplace.forEach(validateMarketplaceRegistration);
     validateExtensionDependencyGraph([

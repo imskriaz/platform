@@ -605,6 +605,9 @@ msgstr ""
 msgid "Connections"
 msgstr ""
 
+msgid "Connections unavailable"
+msgstr ""
+
 msgid "Content"
 msgstr ""
 
@@ -1335,6 +1338,9 @@ msgid "Loading block editor…"
 msgstr ""
 
 msgid "Loading categories…"
+msgstr ""
+
+msgid "Loading connections…"
 msgstr ""
 
 msgid "Loading content types…"

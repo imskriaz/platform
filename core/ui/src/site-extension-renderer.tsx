@@ -103,13 +103,14 @@ export function renderShortcodes(
     } else {
       const Render = shortcode.render;
       parts.push(
-        <Render
-          key={`${match.index}:${match[1]}`}
-          attributes={parseShortcodeAttributes(match[2])}
-          context={context}
-        >
-          {match[3] ?? null}
-        </Render>,
+        <ContributionBoundary key={`${match.index}:${match[1]}`} contributionKey={match[1]}>
+          <Render
+            attributes={parseShortcodeAttributes(match[2])}
+            context={context}
+          >
+            {match[3] ?? null}
+          </Render>
+        </ContributionBoundary>,
       );
     }
     cursor = pattern.lastIndex;

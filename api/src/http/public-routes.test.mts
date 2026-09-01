@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { routePublicOperation, type PublicRouteServices } from './public-routes.ts';
+import { publicPresentationRevision, routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { revisionEtag } from '../core/http/cache.ts';
 
 const tenant = {
@@ -37,7 +37,7 @@ function services(authenticated = true): PublicRouteServices {
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
     languages: { list: async () => [] },
     languageCatalogs: { get: async (_tenant, locale) => ({ locale, plural_forms: 'nplurals=2; plural=(n != 1);', messages: {} }) },
-    settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], revision: 'A'.repeat(43) }) },
+    settings: { getPresentation: async () => ({ homepage_mode: 'latest_posts', homepage_post_id: null, homepage_post: null, cover_asset_id: null, cover_url: null, posts_post_id: null, posts_post: null, privacy_policy_post_id: null, privacy_policy_post: null, posts_per_page: 10, archive_bases: { category: 'category', tag: 'tag', author: 'author', search: 'search' }, navigation_items: [], widgets: [], active_plugin_keys: [], revision: 'A'.repeat(43) }) },
     notifications: {
       list: async () => ({
         items: [],
@@ -174,18 +174,33 @@ test('uses canonical revisions for public conditional presentation and block rea
     ['getPublicPostBlocks', '/posts/12/blocks', { postId: '12' }],
   ] as const) {
     const revision = 'A'.repeat(43);
+    const responseRevision = operation === 'getSitePresentation'
+      ? publicPresentationRevision({ revision, active_plugin_keys: [] })
+      : revision;
     const response = await routePublicOperation(
       operation,
-      new Request(`http://site.localhost${path}`, { headers: { 'If-None-Match': revisionEtag(revision) } }),
+      new Request(`http://site.localhost${path}`, { headers: { 'If-None-Match': revisionEtag(responseRevision) } }),
       tenant,
       services(),
       pathParameters,
     );
     assert.equal(response.status, 304, operation);
-    assert.equal(response.headers.get('etag'), revisionEtag(revision));
+    assert.equal(response.headers.get('etag'), revisionEtag(responseRevision));
     assert.equal(response.headers.get('cache-control'), 'public, max-age=60, must-revalidate, stale-while-revalidate=300');
     assert.equal(response.headers.get('vary'), 'Accept-Encoding');
   }
+});
+
+test('public presentation validators change with effective Plugin activation', () => {
+  const revision = 'A'.repeat(43);
+  assert.notEqual(
+    publicPresentationRevision({ revision, active_plugin_keys: ['forms'] }),
+    publicPresentationRevision({ revision, active_plugin_keys: [] }),
+  );
+  assert.equal(
+    publicPresentationRevision({ revision, active_plugin_keys: ['profile', 'forms'] }),
+    publicPresentationRevision({ revision, active_plugin_keys: ['forms', 'profile'] }),
+  );
 });
 
 test('keeps revision validation private and immediately stale on private Sites', async () => {

@@ -97,6 +97,26 @@ test('an enabled Plugin fails closed when its dependency is disabled', async () 
   ), false);
 });
 
+test('resolves every effective Site Plugin and its dependencies in one bounded query', async () => {
+  const forms = manifest('forms');
+  const profile = manifest('profile');
+  const memberships = { ...manifest('memberships'), dependencies: [{ key: profile.key, version: profile.version }] };
+  const queries: { sql: string; values: readonly unknown[] }[] = [];
+  const client = lifecycleClient([
+    lifecycleRow(forms, '7', '9', 0, 'enabled'),
+    lifecycleRow(profile, '7', null, 0, 'disabled'),
+    lifecycleRow(memberships, '7', '9', 0, 'enabled'),
+  ], queries);
+  const repository = new PostgreSQLPluginActivationRepository(
+    [forms, profile, memberships],
+    async (_context, operation) => operation(client),
+  );
+
+  assert.deepEqual(await repository.enabledKeys(siteScope), ['forms']);
+  assert.equal(queries.length, 1);
+  assert.deepEqual(queries[0]?.values, ['7', '9', ['forms', 'profile', 'memberships']]);
+});
+
 const siteScope = { scopeType: 'site', networkId: '7', siteId: '9' } as const;
 
 function fakeClient(

@@ -6251,7 +6251,7 @@ components:
     SitePresentation:
       type: object
       additionalProperties: false
-      required: [homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, archive_bases, navigation_items, widgets, revision]
+      required: [homepage_mode, homepage_post_id, homepage_post, cover_asset_id, cover_url, posts_post_id, posts_post, privacy_policy_post_id, privacy_policy_post, posts_per_page, archive_bases, navigation_items, widgets, active_plugin_keys, revision]
       properties:
         homepage_mode: {type: string, enum: [latest_posts, page]}
         homepage_post_id: {type: [string, 'null'], pattern: '^[1-9][0-9]*$'}
@@ -6266,6 +6266,11 @@ components:
         archive_bases: {$ref: '#/components/schemas/SiteArchiveBases'}
         navigation_items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/SiteNavigationPlacement'}}
         widgets: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/SiteWidgetPlacement'}}
+        active_plugin_keys:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     SiteArchiveBases:
       type: object

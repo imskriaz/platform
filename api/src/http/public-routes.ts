@@ -1,4 +1,5 @@
 import type { AuthUser } from '@platform/api-client';
+import { createHash } from 'node:crypto';
 import {
   authenticatedPrincipal,
   AuthenticationRequiredError,
@@ -223,7 +224,7 @@ export async function routePublicOperation(
       case 'getSitePresentation': {
         assertNoQuery(request);
         const presentation = await services.settings.getPresentation({ network_id: tenant.network_id, site_id: tenant.site_id });
-        return revisionResponse(request, presentation, presentation.revision, tenant);
+        return revisionResponse(request, presentation, publicPresentationRevision(presentation), tenant);
       }
       case 'listNotifications': {
         const principal = await authenticatedPrincipal(request, tenant, services.authentication);
@@ -324,6 +325,14 @@ export async function routePublicOperation(
     console.error(`Public API operation ${operationId} failed.`, error);
     return unavailable(operationId);
   }
+}
+
+export function publicPresentationRevision(
+  presentation: Readonly<{ revision: string; active_plugin_keys: readonly string[] }>,
+): string {
+  return createHash('sha256')
+    .update(JSON.stringify([presentation.revision, [...presentation.active_plugin_keys].sort()]))
+    .digest('base64url');
 }
 
 function revisionResponse(request: Request, value: unknown, revision: string, tenant: TenantContext): Response {

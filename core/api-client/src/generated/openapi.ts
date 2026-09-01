@@ -4596,6 +4596,7 @@ export interface components {
             archive_bases: components["schemas"]["SiteArchiveBases"];
             navigation_items: components["schemas"]["SiteNavigationPlacement"][];
             widgets: components["schemas"]["SiteWidgetPlacement"][];
+            active_plugin_keys: string[];
             revision: string;
         };
         SiteArchiveBases: {

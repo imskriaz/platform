@@ -38,7 +38,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ThemeRegion, type AdminThemeMenuItem, type AdminThemeRegistry } from '@platform/ui';
+import { ThemeRegion, effectiveSiteExtensionRegistry, type AdminThemeMenuItem, type AdminThemeRegistry } from '@platform/ui';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -145,6 +145,10 @@ export function AdminShell({
   const enabledPlugins = useAllAdminPlugins(
     { scope_type: area, state: 'enabled' },
     { retry: false },
+  );
+  const extensionRegistry = useMemo(
+    () => effectiveSiteExtensionRegistry(siteExtensionRegistry, enabledPlugins.data?.items.map(({ plugin_key }) => plugin_key) ?? []),
+    [enabledPlugins.data?.items],
   );
   const logout = useLogout({
     onSuccess: () => window.location.assign(siteHref('/')),
@@ -514,7 +518,7 @@ export function AdminShell({
           site: { networkName: environment.network_name, siteName: environment.site_name },
           surface: 'admin',
         }}
-        registry={siteExtensionRegistry}
+        registry={extensionRegistry}
         region="admin.before"
       />
       <a
@@ -892,7 +896,7 @@ export function AdminShell({
             site: { networkName: environment.network_name, siteName: environment.site_name },
             surface: 'admin',
           }}
-          registry={siteExtensionRegistry}
+          registry={extensionRegistry}
           region="admin.navigation.before"
         />
         <aside
@@ -910,7 +914,7 @@ export function AdminShell({
             site: { networkName: environment.network_name, siteName: environment.site_name },
             surface: 'admin',
           }}
-          registry={siteExtensionRegistry}
+          registry={extensionRegistry}
           region="admin.navigation.after"
         />
 
@@ -954,7 +958,7 @@ export function AdminShell({
               site: { networkName: environment.network_name, siteName: environment.site_name },
               surface: 'admin',
             }}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="admin.content.before"
           />
           {enabledPlugins.error && (
@@ -971,7 +975,7 @@ export function AdminShell({
               site: { networkName: environment.network_name, siteName: environment.site_name },
               surface: 'admin',
             }}
-            registry={siteExtensionRegistry}
+            registry={extensionRegistry}
             region="admin.content.after"
           />
           <adminTheme.shell.Footer context={adminThemeContext}>
@@ -988,7 +992,7 @@ export function AdminShell({
                 site: { networkName: environment.network_name, siteName: environment.site_name },
                 surface: 'admin',
               }}
-              registry={siteExtensionRegistry}
+              registry={extensionRegistry}
               region="admin.footer"
             />
           </footer>

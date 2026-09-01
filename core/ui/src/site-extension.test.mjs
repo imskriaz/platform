@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   createSitePlugin,
   createSiteExtensionRegistry,
+  effectiveSiteExtensionRegistry,
   composeSiteNavigation,
   SITE_EXTENSION_API_VERSION,
 } from './site-theme.ts';
@@ -14,6 +15,7 @@ test('keeps contribution error boundaries on the React client boundary', () => {
   const source = readFileSync(new URL('./site-extension-renderer.tsx', import.meta.url), 'utf8');
   assert.match(source, /^"use client";/u);
   assert.match(source, /class ContributionBoundary extends React\.Component/u);
+  assert.match(source, /<ContributionBoundary key=\{`\$\{match\.index\}:\$\{match\[1\]\}`\} contributionKey=\{match\[1\]\}>/u);
 });
 
 test('orders namespaced regions and admin menus by their declared priority', () => {
@@ -139,4 +141,20 @@ test('shortcode helpers cover self-closing tags', () => {
   const source = readFileSync(new URL('./site-extension-renderer.tsx', import.meta.url), 'utf8');
   assert.equal(source.includes(String.raw`(?:\\s[^\\]]*)?\\/?\\]`), true);
   assert.equal(source.includes(String.raw`(?:\/\]|\][\s\S]*?\[\/\1\])`), true);
+});
+
+test('effective frontend registries expose Core and active Plugin contributions only', () => {
+  const registry = createSiteExtensionRegistry([
+    { key: 'core', apiVersion: SITE_EXTENSION_API_VERSION, widgets: [{ key: 'core.status', sidebarId: 'public.footer', render: Component }] },
+    { key: 'forms', apiVersion: SITE_EXTENSION_API_VERSION, shortcodes: [{ tag: 'forms.registration', render: Component }] },
+    { key: 'profile', apiVersion: SITE_EXTENSION_API_VERSION, shortcodes: [{ tag: 'profile.card', render: Component }] },
+  ]);
+  const effective = effectiveSiteExtensionRegistry(registry, ['forms']);
+
+  assert.deepEqual(effective.widgets('public.footer').map(({ key }) => key), ['core.status']);
+  assert.deepEqual(effective.shortcodeTags(), ['forms.registration']);
+  assert.equal(effective.shortcode('forms.registration')?.tag, 'forms.registration');
+  assert.equal(effective.shortcode('profile.card'), undefined);
+  assert.equal(Object.isFrozen(effective.shortcodeTags()), true);
+  assert.throws(() => effectiveSiteExtensionRegistry(registry, ['Invalid']), /extension key/u);
 });

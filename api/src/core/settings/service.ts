@@ -1,13 +1,16 @@
 import type { SettingsStore, NetworkSettings, SiteSettings, SitePermalinkSettings, SitePresentation, SettingsTenant, UpdateNetworkSettingsInput, UpdateSitePermalinkSettingsInput, UpdateSiteSettingsInput } from './types.ts';
 import { normalizeNetworkSettings, normalizeSiteSettings } from './validation.ts';
 import type { CoreHooks } from '../extensions/core-hooks.ts';
+import type { PluginActivationRepository } from '../plugins/activation.ts';
 
 export class SettingsService {
   private readonly store: SettingsStore;
+  private readonly pluginActivation: PluginActivationRepository;
   private readonly hooks?: CoreHooks;
 
-  constructor(store: SettingsStore, hooks?: CoreHooks) {
+  constructor(store: SettingsStore, pluginActivation: PluginActivationRepository, hooks?: CoreHooks) {
     this.store = store;
+    this.pluginActivation = pluginActivation;
     this.hooks = hooks;
   }
 
@@ -24,19 +27,29 @@ export class SettingsService {
   }
 
   async getSite(tenant: SettingsTenant): Promise<SiteSettings> {
-    const result = await this.store.getSite(tenant);
+    const [stored, activePluginKeys] = await Promise.all([this.store.getSite(tenant), this.activePluginKeys(tenant)]);
+    const result = { ...stored, presentation: { ...stored.presentation, active_plugin_keys: [...activePluginKeys] } };
     return this.hooks ? this.hooks.applyFilters('core.settings.site.get', result, tenant) : result;
   }
 
   async updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
     const normalized = normalizeSiteSettings(input);
-    const result = await this.store.updateSite(tenant, normalized);
+    const stored = await this.store.updateSite(tenant, normalized);
+    const result = { ...stored, presentation: { ...stored.presentation, active_plugin_keys: [...await this.activePluginKeys(tenant)] } };
     await this.hooks?.doAction('core.settings.site.updated', tenant, normalized, result);
     return result;
   }
 
   async getPresentation(tenant: SettingsTenant): Promise<SitePresentation> {
-    return this.store.getPresentation(tenant);
+    const [presentation, activePluginKeys] = await Promise.all([
+      this.store.getPresentation(tenant),
+      this.activePluginKeys(tenant),
+    ]);
+    return { ...presentation, active_plugin_keys: [...activePluginKeys] };
+  }
+
+  private activePluginKeys(tenant: SettingsTenant): Promise<readonly string[]> {
+    return this.pluginActivation.enabledKeys({ scopeType: 'site', networkId: tenant.network_id, siteId: tenant.site_id });
   }
 
   async getPermalinks(tenant: SettingsTenant): Promise<SitePermalinkSettings> {

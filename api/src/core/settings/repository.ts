@@ -10,7 +10,8 @@ import type {
   UpdateSiteSettingsInput,
   SitePermalinkSettings,
   UpdateSitePermalinkSettingsInput,
-  SitePresentation,
+  StoredSitePresentation,
+  StoredSiteSettings,
   UpdateSitePresentation,
   SiteBehaviorSettings,
   UpdateSiteBehaviorSettings,
@@ -66,18 +67,18 @@ export class SettingsRepository implements SettingsStore {
     );
   }
 
-  getSite(tenant: SettingsTenant): Promise<SiteSettings> {
+  getSite(tenant: SettingsTenant): Promise<StoredSiteSettings> {
     return this.runTransaction(
       transactionContext(tenant),
       (client) => readSiteSettings(client, tenant),
     );
   }
 
-  getPresentation(tenant: SettingsTenant): Promise<SitePresentation> {
+  getPresentation(tenant: SettingsTenant): Promise<StoredSitePresentation> {
     return this.runTransaction(transactionContext(tenant), (client) => readPresentation(client, tenant));
   }
 
-  updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<SiteSettings> {
+  updateSite(tenant: SettingsTenant, input: UpdateSiteSettingsInput): Promise<StoredSiteSettings> {
     return this.runTransaction(
       transactionContext(tenant),
       async (client) => {
@@ -186,7 +187,7 @@ export class SettingsRepository implements SettingsStore {
 
 type NetworkSettingsRow = NetworkSettings;
 
-async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Promise<SiteSettings> {
+async function readSiteSettings(client: PoolClient, tenant: SettingsTenant): Promise<StoredSiteSettings> {
   const result = await client.query<SiteSettingsRow>(`
     SELECT site.name AS site_title,
            COALESCE(MAX(setting.value_text) FILTER (WHERE setting.setting_key = 'tagline'), '') AS tagline,
@@ -327,7 +328,7 @@ async function writeBehavior(client: PoolClient, tenant: SettingsTenant, input: 
     input.search_engine_visibility, input.comments_enabled, input.comment_thread_depth]);
 }
 
-async function readPresentation(client: PoolClient, tenant: SettingsTenant): Promise<SitePresentation> {
+async function readPresentation(client: PoolClient, tenant: SettingsTenant): Promise<StoredSitePresentation> {
   const result = await client.query<{
     homepage_mode: 'latest_posts' | 'page'; homepage_post_id: string | null;
     cover_asset_id: string | null; cover_url: string | null; posts_post_id: string | null;
@@ -378,14 +379,14 @@ async function readPresentation(client: PoolClient, tenant: SettingsTenant): Pro
   `, [tenant.network_id, tenant.site_id]);
   const row = result.rows[0];
   if (!row) throw new Error('Site presentation settings were not found.');
-  const navigation = await client.query<SitePresentation['navigation_items'][number]>(`
+  const navigation = await client.query<StoredSitePresentation['navigation_items'][number]>(`
     SELECT item_key, location_id, position, visible
     FROM site_navigation_placement
     WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT
     ORDER BY position, item_key
     LIMIT 201
   `, [tenant.network_id, tenant.site_id]);
-  const widgets = await client.query<SitePresentation['widgets'][number]>(`
+  const widgets = await client.query<StoredSitePresentation['widgets'][number]>(`
     SELECT widget_key, sidebar_id, position, visible
     FROM site_widget_placement
     WHERE network_id = $1::BIGINT AND site_id = $2::BIGINT

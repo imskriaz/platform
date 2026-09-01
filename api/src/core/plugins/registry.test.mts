@@ -31,3 +31,19 @@ test('composes isolated Marketplace driver descriptors into the Core registry', 
   ), { providerMessageId: 'accepted' });
   assert.equal(calls.length, 1);
 });
+
+test('bounds the complete active Plugin registry to the public contribution contract', () => {
+  const registrations = Array.from({ length: 101 }, (_, index) => ({
+    manifest: {
+      key: `plugin-${index}`,
+      name: `Plugin ${index}`,
+      summary: 'Plugin registration.',
+      author: 'Publisher',
+      version: '1.0.0',
+      hostApi: 1,
+      allowedScopes: ['platform'] as const,
+      dependencies: [],
+    },
+  }));
+  assert.throws(() => new CompiledPluginRegistry(registrations), /at most 100/u);
+});

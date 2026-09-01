@@ -5,6 +5,7 @@ import { reconciledLanguageRegistry, type LanguageRegistry } from './languages/r
 import { LanguageCatalogService } from './languages/catalog-service.ts';
 import { AccessibleNetworksService } from './networks/service.ts';
 import { reconciledPluginRegistry, type CompiledPluginRegistry } from './plugins/registry.ts';
+import { PostgreSQLPluginActivationRepository } from './plugins/activation.ts';
 import { AdminPluginService } from './plugins/admin-service.ts';
 import { reconciledThemeRegistry, type ThemeRegistry } from './themes/registry.ts';
 import { AdminThemeService } from './themes/admin-service.ts';
@@ -147,6 +148,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
   const roleRegistry = new RoleCapabilityRegistry(plugins.roleContributions());
   const authorization = new RoleAuthorizationService(roleRegistry, new PostgreSQLRolePolicyStore());
   const pluginManifests = plugins.manifests();
+  const pluginActivation = new PostgreSQLPluginActivationRepository(pluginManifests);
   const forms = createFormsRegistration(authorization, hooks, pluginManifests);
   const profile = createProfileRegistration(authorization, field, pluginManifests);
   const memberships = createMembershipsRegistration(authorization, pluginManifests, profile.eligibility);
@@ -216,7 +218,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     themeMarketplace,
     languageMarketplace,
     authorization,
-    settings: new SettingsService(new SettingsRepository(), hooks),
+    settings: new SettingsService(new SettingsRepository(), pluginActivation, hooks),
     adminPosts: new DefaultAdminPostService(
       new PostgresAdminPostRepository(),
       authorization,

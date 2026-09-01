@@ -2566,6 +2566,12 @@ msgstr "নীতি"
 msgid "Connections"
 msgstr "সংযোগ"
 
+msgid "Connections unavailable"
+msgstr "সংযোগ পাওয়া যাচ্ছে না"
+
+msgid "Loading connections…"
+msgstr "সংযোগ লোড হচ্ছে…"
+
 msgid "Tables and indexes"
 msgstr "টেবিল ও ইনডেক্স"
 

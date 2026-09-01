@@ -51,7 +51,8 @@ test("keeps member navigation compact, nested, and contribution driven", async (
   assert.match(core, /key: ["']core\.network\.notifications["']/u);
   assert.match(theme, /flattenNetworkItems/u);
   assert.match(chrome, /composeSiteNavigation/u);
-  assert.match(chrome, /siteExtensionRegistry\.navigation\(surface\)/u);
+  assert.match(chrome, /effectiveSiteExtensionRegistry\(siteExtensionRegistry, presentation\.data\?\.active_plugin_keys/u);
+  assert.match(chrome, /extensionRegistry\.navigation\(surface\)/u);
   assert.doesNotMatch(core, /core\.network\.(people|posts)|href: ["']\/(content|directory)["']/u);
   assert.doesNotMatch(chrome, /function ContextSearch|Search posts|Search people/u);
   assert.doesNotMatch(
