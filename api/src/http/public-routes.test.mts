@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { publicPresentationRevision, routePublicOperation, type PublicRouteServices } from './public-routes.ts';
 import { revisionEtag } from '../core/http/cache.ts';
+import { ProfileInactiveError } from '../plugins/profile/index.ts';
 
 const tenant = {
   network_id: '1',
@@ -31,7 +32,8 @@ function services(authenticated = true): PublicRouteServices {
         : { authenticated: false },
     },
     authorization: { allowed: async () => true },
-    users: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
+    profileActivation: { assertActive: async () => undefined },
+    profileDirectory: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     networks: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
@@ -115,7 +117,7 @@ function comment() {
 
 test('routes public resources through generated shapes and strict queries', async () => {
   const resourceCases = [
-    ['listUsers', '/users?limit=2', 200],
+    ['listMembers', '/members?limit=2', 200],
     ['listAccessibleNetworks', '/networks?offset=1', 200],
     ['listFieldGroups', '/fields?limit=2', 200],
     ['listPosts', '/posts?limit=2', 200],
@@ -301,22 +303,44 @@ test('routes strict notification state changes for the authenticated recipient',
 
 test('requires authentication and capability only for the directory', async () => {
   const unauthenticated = await routePublicOperation(
-    'listUsers',
-    new Request('http://site.localhost/users'),
+    'listMembers',
+    new Request('http://site.localhost/members'),
     tenant,
     services(false),
   );
   assert.equal(unauthenticated.status, 401);
 
   const denied = services();
-  denied.authorization = { allowed: async () => false };
+  denied.authorization = { allowed: async (_actor, scope, capability, action) => {
+    assert.deepEqual(scope, { scopeType: 'site', networkId: '1', siteId: '2' });
+    assert.equal(capability, 'profile.profiles');
+    assert.equal(action, 'view');
+    return false;
+  } };
   const forbidden = await routePublicOperation(
-    'listUsers',
-    new Request('http://site.localhost/users'),
+    'listMembers',
+    new Request('http://site.localhost/members'),
     tenant,
     denied,
   );
   assert.equal(forbidden.status, 403);
+});
+
+test('fails the member directory closed when the Profile Plugin is inactive', async () => {
+  const inactive = services();
+  inactive.profileActivation = { assertActive: async () => {
+    throw new ProfileInactiveError();
+  } };
+  const response = await routePublicOperation(
+    'listMembers',
+    new Request('http://site.localhost/members'),
+    tenant,
+    inactive,
+  );
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), {
+    error: { code: 'profile_not_found', message: 'Member profiles are not available for this Network.' },
+  });
 });
 
 test('requires authentication for every resource on a private Site', async () => {

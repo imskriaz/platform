@@ -232,7 +232,7 @@ export function isAdminOperation(operationId: string): boolean {
 }
 
 function isPublicOperation(operationId: string): operationId is
-  'listUsers'
+  'listMembers'
   | 'listAccessibleNetworks'
   | 'listFieldGroups'
   | 'listPosts'
@@ -253,7 +253,7 @@ function isPublicOperation(operationId: string): operationId is
   | 'updateNotificationState'
   | 'markAllNotificationsRead' {
   return [
-    'listUsers',
+    'listMembers',
     'listAccessibleNetworks',
     'listFieldGroups',
     'listPosts',

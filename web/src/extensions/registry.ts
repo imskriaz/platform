@@ -41,6 +41,16 @@ export const siteExtensionRegistry = createSiteExtensionRegistry([
     api.add_menu_page('Forms', 'Forms', 'forms.definitions', 'forms', undefined, 'forms', 30);
     api.add_shortcode({ tag: 'forms.registration', render: FormsShortcode });
   }),
+  createSitePlugin('profile', (api) => {
+    api.add_navigation_item({
+      key: 'profile.members',
+      href: '/members',
+      label: 'Members',
+      slot: 'primary',
+      surfaces: ['member'],
+      priority: 20,
+    });
+  }),
 ]);
 
 function ImportantLinksWidget({ context }: { context: { siteHref?: (path: string) => string } }) {

@@ -11,6 +11,7 @@ import type { MemberTypeActor, MemberTypeScope } from './member-type-types.ts';
 import { registerProfile } from './register.ts';
 import { profileManifest } from './manifest.ts';
 import { PostgreSQLProfileEligibilityReader } from './eligibility.ts';
+import { MemberDirectoryService } from './directory-service.ts';
 
 export function createProfileRegistration(
   authorization: RoleAuthorizationService,
@@ -56,6 +57,7 @@ export function createProfileRegistration(
     eligibility: new PostgreSQLProfileEligibilityReader((client, networkId) =>
       plugins.enabled({ scopeType: 'network', networkId }, profileManifest, client)),
     profileFields: new ProfileFieldsService(undefined, undefined, hooks, fieldRuntime),
+    directory: new MemberDirectoryService(undefined, undefined, hooks),
     memberTypes: new MemberTypeService(new PostgreSQLMemberTypeRepository(), {
       can_view: (actor, scope) => typeAllowed(actor, scope, 'view'),
       can_manage: (actor, scope) => typeAllowed(actor, scope, 'manage'),

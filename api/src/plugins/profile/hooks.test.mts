@@ -10,4 +10,8 @@ test('owns a frozen Profile hook namespace', () => {
     () => hooks.addAction('core.posts.created' as never, (() => undefined) as never),
     /outside the profile\./u,
   );
+  assert.throws(
+    () => hooks.addFilter('core.users.list' as never, ((value: unknown) => value) as never),
+    /outside the profile\./u,
+  );
 });

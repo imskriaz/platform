@@ -13,7 +13,6 @@ import { PublishedPostRepository } from './posts/repository.ts';
 import { PublicPostService } from './posts/service.ts';
 import { createCoreHooks } from './extensions/core-hooks.ts';
 import { NotificationRepository, NotificationService } from './notifications/index.ts';
-import { UserDirectoryService } from './users/service.ts';
 import { RoleCapabilityRegistry, RoleAuthorizationService, PostgreSQLRolePolicyStore } from './roles/index.ts';
 import { SettingsRepository, SettingsService } from './settings/index.ts';
 import {
@@ -174,7 +173,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     () => notificationDelivery,
   );
   return Object.freeze({
-    users: new UserDirectoryService(undefined, undefined, hooks),
+    profileDirectory: profile.directory,
     networks: new AccessibleNetworksService(undefined, undefined, hooks),
     fields: new FieldGroupsService(undefined, undefined, hooks),
     field,

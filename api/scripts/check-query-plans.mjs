@@ -40,6 +40,11 @@ const checks = [
     values: ['3'],
   },
   {
+    name: 'Profile member directory search',
+    sql: `WITH visible AS MATERIALIZED (SELECT account.id,account.display_name,membership.member_slug FROM effective_network_memberships($1::BIGINT) membership JOIN users account ON account.id=membership.user_id WHERE membership.membership_status='active' AND account.status='active' AND ($4::TEXT='' OR LOWER(account.display_name) LIKE $4 || '%' ESCAPE '\\' OR LOWER(membership.member_slug) LIKE $4 || '%' ESCAPE '\\')), total AS (SELECT COUNT(*) FROM visible), page AS (SELECT id,display_name,member_slug FROM visible ORDER BY display_name,id LIMIT $2 OFFSET $3) SELECT page.id,total.count FROM total LEFT JOIN page ON TRUE`,
+    values: ['3', 24, 0, ''],
+  },
+  {
     name: 'scoped role assignment',
     sql: `SELECT role_id FROM role_assignments WHERE user_id=$1::BIGINT AND network_id=$2::BIGINT AND (scope_type='network' OR site_id=$3::BIGINT) ORDER BY CASE scope_type WHEN 'site' THEN 0 ELSE 1 END LIMIT 1`,
     values: ['1', '3', '31'],

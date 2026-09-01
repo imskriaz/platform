@@ -79,10 +79,10 @@ export const logoutOperation = Object.freeze({
   path: '/auth/logout',
 } satisfies OperationContract);
 
-export const listUsersOperation = Object.freeze({
-  operationId: 'listUsers',
+export const listMembersOperation = Object.freeze({
+  operationId: 'listMembers',
   method: 'GET',
-  path: '/users',
+  path: '/members',
 } satisfies OperationContract);
 
 export const listAccessibleNetworksOperation = Object.freeze({
@@ -328,7 +328,7 @@ export const implementedOperationContracts = Object.freeze([
   verifyPasswordOperation,
   getAuthSessionOperation,
   logoutOperation,
-  listUsersOperation,
+  listMembersOperation,
   listAccessibleNetworksOperation,
   listFieldGroupsOperation,
   listPostsOperation,

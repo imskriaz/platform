@@ -182,14 +182,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users": {
+    "/members": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["listUsers"];
+        get: operations["listMembers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2959,17 +2959,14 @@ export interface components {
             /** Format: date-time */
             expires_at?: string;
         };
-        User: {
+        Member: {
             id: string;
             network_id: string;
             display_name: string;
             member_slug: string;
-            /** @enum {string} */
-            role: "user";
-            status: string;
         };
-        UserPage: {
-            items: components["schemas"]["User"][];
+        MemberPage: {
+            items: components["schemas"]["Member"][];
             page: components["schemas"]["PageInfo"];
         };
         NetworkAccess: {
@@ -5337,11 +5334,12 @@ export interface operations {
             };
         };
     };
-    listUsers: {
+    listMembers: {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
+                search?: components["parameters"]["Search"];
             };
             header?: never;
             path?: never;
@@ -5349,16 +5347,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Active users in the resolved network. */
+            /** @description Privacy-safe active members in the resolved Network. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserPage"];
+                    "application/json": components["schemas"]["MemberPage"];
                 };
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listAccessibleNetworks: {

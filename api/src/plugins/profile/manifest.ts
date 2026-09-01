@@ -6,7 +6,7 @@ export const profileManifest = Object.freeze({
   name: 'Profiles',
   summary: 'Manage member profiles, reusable profile fields, and member types.',
   author: 'Platform Core Team',
-  version: '1.0.0',
+  version: '1.1.0',
   hostApi: 1,
   allowedScopes: Object.freeze(['platform', 'network'] as const),
   dependencies: Object.freeze([]),

@@ -6,10 +6,12 @@ import type { ProfileEligibilityReader } from './eligibility.ts';
 import type { ProfileFieldsService } from './fields-service.ts';
 import { profileManifest, profileRoleContribution } from './manifest.ts';
 import type { MemberTypeService } from './member-type-service.ts';
+import type { MemberDirectoryService } from './directory-service.ts';
 import { registerProfile } from './register.ts';
 
 test('declares the Platform and Network Profile Plugin with namespaced capabilities', () => {
   assert.equal(profileManifest.key, 'profile');
+  assert.equal(profileManifest.version, '1.1.0');
   assert.deepEqual(profileManifest.allowedScopes, ['platform', 'network']);
 
   const registry = new RoleCapabilityRegistry([profileRoleContribution]);
@@ -25,6 +27,7 @@ test('exposes one immutable Profile registration entry point', () => {
     activation: {} as ProfileActivation,
     eligibility: {} as ProfileEligibilityReader,
     profileFields: {} as ProfileFieldsService,
+    directory: {} as MemberDirectoryService,
     memberTypes: {} as MemberTypeService,
   };
   const registration = registerProfile(() => services);
@@ -32,6 +35,7 @@ test('exposes one immutable Profile registration entry point', () => {
   assert.equal(registration.manifest, profileManifest);
   assert.equal(registration.roleContribution, profileRoleContribution);
   assert.equal(registration.profileFields, services.profileFields);
+  assert.equal(registration.directory, services.directory);
   assert.equal(registration.memberTypes, services.memberTypes);
   assert.equal(registration.eligibility, services.eligibility);
   assert.equal(registration.activation, services.activation);
@@ -44,6 +48,7 @@ test('registers Profile callbacks before exposing the frozen Plugin hook contrac
     activation: {} as ProfileActivation,
     eligibility: {} as ProfileEligibilityReader,
     profileFields: {} as ProfileFieldsService,
+    directory: {} as MemberDirectoryService,
     memberTypes: {} as MemberTypeService,
   }), [
     (hooks) => hooks.addFilter('profile.fields.platform.get', (schema) => {

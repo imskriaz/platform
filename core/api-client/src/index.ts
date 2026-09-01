@@ -60,9 +60,9 @@ export type CreateAdminTermInput = Schemas['CreateAdminTerm'];
 export type UpdateAdminTermInput = Schemas['UpdateAdminTerm'];
 export type PostTermAssignment = Schemas['PostTermAssignment'];
 export type ReplacePostTermAssignmentInput = Schemas['ReplacePostTermAssignment'];
-export type User = Schemas['User'];
-export type UserPage = Schemas['UserPage'];
-export type ListUsersQuery = NonNullable<operations['listUsers']['parameters']['query']>;
+export type Member = Schemas['Member'];
+export type MemberPage = Schemas['MemberPage'];
+export type ListMembersQuery = NonNullable<operations['listMembers']['parameters']['query']>;
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type ListAccessibleNetworksQuery = NonNullable<operations['listAccessibleNetworks']['parameters']['query']>;
 export type FieldGroup = Schemas['FieldGroup'];
@@ -297,7 +297,7 @@ export const queryKeys = {
   activeThemeAssets: ['api', 'theme-assets'] as const,
   session: ['api', 'auth', 'session'] as const,
   authMethods: ['api', 'auth', 'methods'] as const,
-  users: ['api', 'users'] as const,
+  members: ['api', 'members'] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
   notifications: ['api', 'notifications'] as const,
@@ -594,14 +594,18 @@ export function useLogout(options?: UseMutationOptions<void, ApiError, void>) {
   });
 }
 
-export function useUsers(
-  page: { limit: number; offset: number } = { limit: 30, offset: 0 },
+export function useMembers(
+  query: ListMembersQuery = { limit: 30, offset: 0 },
 ) {
+  const parameters = new URLSearchParams();
+  parameters.set('limit', String(query.limit ?? 30));
+  parameters.set('offset', String(query.offset ?? 0));
+  if (query.search) parameters.set('search', query.search);
   return useQuery({
-    queryKey: [...queryKeys.users, page.limit, page.offset],
+    queryKey: [...queryKeys.members, query.limit ?? 30, query.offset ?? 0, query.search ?? ''],
     queryFn: () =>
-      browserApi.request<UserPage>(
-        `/api/v1/users?limit=${page.limit}&offset=${page.offset}`,
+      browserApi.request<MemberPage>(
+        `/api/v1/members?${parameters}`,
       ),
   });
 }

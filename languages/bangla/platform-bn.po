@@ -3449,3 +3449,48 @@ msgstr "কোনো পোস্ট পাওয়া যায়নি"
 
 msgid "No published content matches this archive."
 msgstr "এই আর্কাইভের সঙ্গে মেলে এমন কোনো প্রকাশিত কনটেন্ট নেই।"
+
+msgid "Active Network members will appear here."
+msgstr "সক্রিয় নেটওয়ার্ক সদস্যরা এখানে দেখা যাবে।"
+
+msgid "Find people in this Network."
+msgstr "এই নেটওয়ার্কে মানুষ খুঁজুন।"
+
+msgid "Loading members..."
+msgstr "সদস্যদের লোড করা হচ্ছে..."
+
+msgid "Member directory unavailable"
+msgstr "সদস্য ডিরেক্টরি অনুপলব্ধ"
+
+msgid "Members"
+msgstr "সদস্যরা"
+
+msgid "Members unavailable"
+msgstr "সদস্যদের তথ্য অনুপলব্ধ"
+
+msgid "Network members"
+msgstr "নেটওয়ার্ক সদস্যরা"
+
+msgid "No members match this search"
+msgstr "এই অনুসন্ধানের সঙ্গে কোনো সদস্য মেলেনি"
+
+msgid "No members yet"
+msgstr "এখনও কোনো সদস্য নেই"
+
+msgid "Profiles are not active for this Network."
+msgstr "এই নেটওয়ার্কে প্রোফাইল সক্রিয় নয়।"
+
+msgid "Search members"
+msgstr "সদস্য অনুসন্ধান করুন"
+
+msgid "Try a different name or member ID."
+msgstr "অন্য নাম বা সদস্য আইডি দিয়ে চেষ্টা করুন।"
+
+msgid "Your account cannot view this directory."
+msgstr "আপনার অ্যাকাউন্ট এই ডিরেক্টরি দেখতে পারে না।"
+
+msgid "0 members"
+msgstr "০ সদস্য"
+
+msgid "{first}-{last} of {total}"
+msgstr "মোট {total} জনের মধ্যে {first}-{last}"

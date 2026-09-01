@@ -163,20 +163,23 @@ paths:
       security: [{sessionCookie: []}, {bearerAuth: []}]
       responses:
         '204': {description: Session revoked.}
-  /users:
+  /members:
     get:
-      operationId: listUsers
+      operationId: listMembers
       security: [{sessionCookie: []}, {bearerAuth: []}]
       parameters:
         - {$ref: '#/components/parameters/Limit'}
         - {$ref: '#/components/parameters/Offset'}
+        - {$ref: '#/components/parameters/Search'}
       responses:
         '200':
-          description: Active users in the resolved network.
+          description: Privacy-safe active members in the resolved Network.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/UserPage'}
+              schema: {$ref: '#/components/schemas/MemberPage'}
         '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
   /networks:
     get:
       operationId: listAccessibleNetworks
@@ -3987,21 +3990,21 @@ components:
         access_token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: Returned only to mobile clients.}
         user: {$ref: '#/components/schemas/AuthUser'}
         expires_at: {type: string, format: date-time}
-    User:
+    Member:
       type: object
-      required: [id, network_id, display_name, member_slug, role, status]
+      additionalProperties: false
+      required: [id, network_id, display_name, member_slug]
       properties:
-        id: {type: string}
-        network_id: {type: string}
-        display_name: {type: string}
-        member_slug: {type: string}
-        role: {type: string, enum: [user]}
-        status: {type: string}
-    UserPage:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        display_name: {type: string, minLength: 1, maxLength: 200}
+        member_slug: {type: string, minLength: 1, maxLength: 191}
+    MemberPage:
       type: object
+      additionalProperties: false
       required: [items, page]
       properties:
-        items: {type: array, items: {$ref: '#/components/schemas/User'}}
+        items: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/Member'}}
         page: {$ref: '#/components/schemas/PageInfo'}
     NetworkAccess:
       type: object

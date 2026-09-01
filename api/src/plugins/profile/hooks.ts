@@ -1,6 +1,8 @@
-import type { NetworkProfileFieldSchema, ProfileFieldSchema } from '@platform/api-client';
+import type { MemberPage, NetworkProfileFieldSchema, ProfileFieldSchema } from '@platform/api-client';
 import { Hooks, type HookScope } from '../../core/extensions/hooks.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
+import type { MemberDirectoryActor } from './directory-service.ts';
+import type { MemberDirectoryInput } from './directory-repository.ts';
 import type { ProfileFieldActor } from './fields-service.ts';
 
 export type ProfileFilterDefinitions = {
@@ -11,6 +13,10 @@ export type ProfileFilterDefinitions = {
   'profile.fields.network.get': {
     value: NetworkProfileFieldSchema;
     args: readonly [tenant: TenantContext, actor: ProfileFieldActor];
+  };
+  'profile.members.list': {
+    value: MemberPage;
+    args: readonly [tenant: TenantContext, actor: MemberDirectoryActor, input: MemberDirectoryInput];
   };
 };
 
@@ -24,6 +30,11 @@ export type ProfileActionDefinitions = {
     tenant: TenantContext,
     actor: ProfileFieldActor,
     result: NetworkProfileFieldSchema,
+  ];
+  'profile.members.listed': readonly [
+    tenant: TenantContext,
+    actor: MemberDirectoryActor,
+    result: MemberPage,
   ];
 };
 
@@ -42,6 +53,8 @@ export function createProfileHooks(
       'profile.fields.network.get',
       'profile.fields.platform.updated',
       'profile.fields.network.updated',
+      'profile.members.list',
+      'profile.members.listed',
     ],
   });
   for (const register of registrations) register(hooks);

@@ -1,7 +1,6 @@
 import type {
   ActiveLanguage,
   ListAccessibleNetworksQuery,
-  ListUsersQuery,
   AdminTerm,
   AdminTermPage,
   AuthUser,
@@ -16,7 +15,6 @@ import type {
   SitePermalinkSettings,
   SiteSettings,
   NetworkSettings,
-  UserPage,
   AdminPlugin,
   AdminPluginPage,
   AdminPluginListQuery,
@@ -52,7 +50,6 @@ import type { NotificationListInput } from '../notifications/types.ts';
 import type { SendNotificationInput } from '../channels/types.ts';
 import type { PublicPostListInput } from '../posts/types.ts';
 import type { TenantContext } from '../tenancy/resolver.ts';
-import type { UserDirectoryActor } from '../users/service.ts';
 import type { NetworkActor } from '../networks/repository.ts';
 import type { ListFieldGroupsQuery } from '@platform/api-client';
 import type { AdminPostListInput, AdminPostPage, AdminTermListInput, EditorOptionsInput } from '../admin-content/types.ts';
@@ -114,10 +111,6 @@ export type CoreFilterDefinitions = {
   'core.notifications.delivery.before_enqueue': {
     value: SendNotificationInput;
     args: readonly [tenant: TenantContext];
-  };
-  'core.users.list': {
-    value: UserPage;
-    args: readonly [tenant: TenantContext, actor: UserDirectoryActor, input: ListUsersQuery];
   };
   'core.networks.list': {
     value: NetworkAccessPage;
@@ -232,7 +225,6 @@ export type CoreActionDefinitions = {
     notificationId: string,
     status: Notification['status'],
   ];
-  'core.users.listed': readonly [tenant: TenantContext, actor: UserDirectoryActor, result: UserPage];
   'core.networks.listed': readonly [tenant: TenantContext, actor: NetworkActor, result: NetworkAccessPage];
   'core.field.listed': readonly [tenant: TenantContext, result: FieldGroupPage];
   'core.languages.listed': readonly [tenant: TenantContext, result: readonly ActiveLanguage[]];
@@ -282,7 +274,6 @@ const CORE_HOOK_NAMES = Object.freeze([
   'core.notifications.inbox.list',
   'core.notifications.delivery.before_enqueue',
   'core.notifications.inbox.state_changed',
-  'core.users.list',
   'core.networks.list',
   'core.field.list',
   'core.languages.list',
@@ -313,7 +304,6 @@ const CORE_HOOK_NAMES = Object.freeze([
   'core.settings.network.get',
   'core.settings.site.get',
   'core.settings.permalinks.get',
-  'core.users.listed',
   'core.networks.listed',
   'core.field.listed',
   'core.languages.listed',

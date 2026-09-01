@@ -1,4 +1,7 @@
 export * from './activation.ts';
+export * from './directory-errors.ts';
+export * from './directory-repository.ts';
+export * from './directory-service.ts';
 export * from './errors.ts';
 export * from './eligibility.ts';
 export * from './fields-repository.ts';

@@ -49,7 +49,15 @@ Remaining product work:
 
 - Verify schema/RLS/constraints/query plans, OpenAPI parity, clean install/restore,
   provider delivery, scaling, and pending authenticated browser flows.
-- Finish member Profile values in `user_data`, Site-scoped public discussion, push
-  delivery through existing channels, and the shared-contract mobile client.
+- Deliver the community Plugins in the dependency order defined by
+  `docs/23-COMMUNITY_PLATFORM.md`: Profile, Moderation, Community, Forums, then
+  Messaging. The Profile-owned member directory foundation is complete;
+  connections ship with Profile and Memberships remains independent.
+- Finish Profile member detail, typed values and privacy, global member/community search,
+  notification preferences, privacy export/erasure, push delivery through the
+  existing channels, and operator health surfaces.
+- Build the mobile application only after those browser/API slices are accepted.
+  Mobile consumes the same OpenAPI-generated client and does not own backend
+  behavior or a parallel API.
 
 Implemented behavior belongs in executable sources. New domains or authorities require approval.

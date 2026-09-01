@@ -41,7 +41,6 @@ import {
   subscriptionInput,
 } from '../core/comments/index.ts';
 import type { TenantContext } from '../core/tenancy/resolver.ts';
-import type { UserDirectoryService } from '../core/users/service.ts';
 import { InvalidFieldSubmissionError } from '@platform/field';
 import {
   FormNotFoundError,
@@ -57,15 +56,22 @@ import { InvalidRequestError, readStrictJSONObject } from './input.ts';
 import {
   assertNoQuery,
   InvalidQueryError,
+  MAXIMUM_OFFSET,
   readIntegerQuery,
   readKnownQuery,
   readPageQuery,
 } from './query.ts';
 import { conditionalResponse } from '../core/http/cache.ts';
+import {
+  InvalidMemberDirectoryInputError,
+  ProfileInactiveError,
+  type MemberDirectoryService,
+  type ProfileActivation,
+} from '../plugins/profile/index.ts';
 
 const MAXIMUM_PAGE_SIZE = 200;
 
-export type DirectoryAuthorizer = {
+export type ProfileAuthorizer = {
   allowed(
     actor: {
       userId: string;
@@ -74,7 +80,7 @@ export type DirectoryAuthorizer = {
       networkAdmin: boolean;
     },
     scope: { scopeType: 'site'; networkId: string; siteId: string },
-    capabilityKey: 'core.directory',
+    capabilityKey: 'profile.profiles',
     action: 'view',
     transactionContext: ReturnType<typeof principalTransactionContext>,
   ): Promise<boolean>;
@@ -82,8 +88,9 @@ export type DirectoryAuthorizer = {
 
 export type PublicRouteServices = {
   authentication: Pick<AuthenticationServiceContract, 'session'>;
-  authorization: DirectoryAuthorizer;
-  users: Pick<UserDirectoryService, 'list'>;
+  authorization: ProfileAuthorizer;
+  profileActivation: Pick<ProfileActivation, 'assertActive'>;
+  profileDirectory: Pick<MemberDirectoryService, 'list'>;
   networks: Pick<AccessibleNetworksService, 'list'>;
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
@@ -115,8 +122,8 @@ export async function routePublicOperation(
       ? await authenticatedPrincipal(request, tenant, services.authentication)
       : undefined;
     switch (operationId) {
-      case 'listUsers':
-        return await listUsers(request, tenant, services, sitePrincipal);
+      case 'listMembers':
+        return await listMembers(request, tenant, services, sitePrincipal);
       case 'listAccessibleNetworks':
         return await listAccessibleNetworks(request, tenant, services, sitePrincipal);
       case 'listFieldGroups':
@@ -282,6 +289,7 @@ export async function routePublicOperation(
     if (
       error instanceof InvalidQueryError
       || error instanceof InvalidRequestError
+      || error instanceof InvalidMemberDirectoryInputError
       || error instanceof InvalidNotificationInputError
       || error instanceof InvalidCommentInputError
     ) {
@@ -289,6 +297,9 @@ export async function routePublicOperation(
     }
     if (error instanceof AuthenticationRequiredError) {
       return apiError(401, 'authentication_required', 'Sign in to continue.');
+    }
+    if (error instanceof ProfileInactiveError) {
+      return apiError(404, 'profile_not_found', 'Member profiles are not available for this Network.');
     }
     if (error instanceof CommentNotFoundError) {
       return apiError(404, 'comment_not_found', 'This conversation is not available.');
@@ -387,20 +398,26 @@ function readNotificationListQuery(request: Request) {
   );
 }
 
-async function listUsers(
+async function listMembers(
   request: Request,
   tenant: TenantContext,
   services: PublicRouteServices,
   sitePrincipal?: AuthUser,
 ): Promise<Response> {
   const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
-  if (!await directoryAllowed(principal, tenant, services.authorization)) {
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileDirectoryAllowed(principal, tenant, services.authorization)) {
     return apiError(403, 'capability_required', 'You do not have access to this feature.');
   }
-  return jsonResponse(await services.users.list(tenant, {
+  const query = readKnownQuery(request, ['limit', 'offset', 'search']);
+  return jsonResponse(await services.profileDirectory.list(tenant, {
     userId: principal.id,
     platformAdmin: principal.platform_admin,
-  }, readPageQuery(request, MAXIMUM_PAGE_SIZE)));
+  }, {
+    limit: readIntegerQuery(query, 'limit', 100, 1, MAXIMUM_PAGE_SIZE),
+    offset: readIntegerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
+    ...(query.has('search') ? { search: query.get('search') ?? '' } : {}),
+  }));
 }
 
 async function listAccessibleNetworks(
@@ -416,10 +433,10 @@ async function listAccessibleNetworks(
   }, readPageQuery(request, MAXIMUM_PAGE_SIZE)));
 }
 
-function directoryAllowed(
+function profileDirectoryAllowed(
   principal: AuthUser,
   tenant: TenantContext,
-  authorization: DirectoryAuthorizer,
+  authorization: ProfileAuthorizer,
 ): Promise<boolean> {
   return authorization.allowed({
     userId: principal.id,
@@ -430,13 +447,13 @@ function directoryAllowed(
     scopeType: 'site',
     networkId: tenant.network_id,
     siteId: tenant.site_id,
-  }, 'core.directory', 'view', principalTransactionContext(tenant, principal));
+  }, 'profile.profiles', 'view', principalTransactionContext(tenant, principal));
 }
 
 function unavailable(operationId: string): Response {
   switch (operationId) {
-    case 'listUsers':
-      return apiError(503, 'users_unavailable', 'Users are temporarily unavailable.');
+    case 'listMembers':
+      return apiError(503, 'members_unavailable', 'Members are temporarily unavailable.');
     case 'listAccessibleNetworks':
       return apiError(503, 'networks_unavailable', 'Networks are temporarily unavailable.');
     case 'listFieldGroups':

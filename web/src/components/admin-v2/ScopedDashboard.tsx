@@ -4,7 +4,7 @@ import {
   useNetworkAdminUsers,
   useNetworkSites,
   usePosts,
-  useUsers,
+  useMembers,
 } from '@platform/api-client';
 import { SiteLink as Link } from '@/components/SitePathProvider';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -28,10 +28,10 @@ function NetworkDashboard() {
 
 function SiteDashboard() {
   const posts = usePosts({ limit: 1, offset: 0 });
-  const users = useUsers({ limit: 1, offset: 0 });
+  const members = useMembers({ limit: 1, offset: 0 });
   return <DashboardFrame area="site" metrics={[
     { label: 'Published posts and pages', value: posts.data?.page.total, error: posts.isError },
-    { label: 'Network users', value: users.data?.page.total, error: users.isError },
+    { label: 'Network members', value: members.data?.page.total, error: members.isError },
   ]} />;
 }
 

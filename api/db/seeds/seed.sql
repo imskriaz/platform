@@ -205,8 +205,8 @@ VALUES
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00',
  TIMESTAMPTZ '2026-08-20 09:00:00+00', TIMESTAMPTZ '2026-08-20 09:00:00+00',
  'seed.notification.501', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-20 09:00:00+00'),
-(502, 1, NULL, 401, 112, 'core.directory.ready', 'Find fellow members',
- 'The member directory is available when you want to reconnect.', '/directory',
+(502, 1, NULL, 401, 112, 'profile.members.ready', 'Find fellow members',
+ 'The member directory is available when you want to reconnect.', '/members',
  'read', TIMESTAMPTZ '2026-08-19 10:00:00+00', 'delivered', TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00',
  TIMESTAMPTZ '2026-08-19 10:00:00+00', TIMESTAMPTZ '2026-08-19 10:00:00+00',
  'seed.notification.502', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-19 10:00:00+00'),
@@ -215,8 +215,8 @@ VALUES
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00',
  TIMESTAMPTZ '2026-08-20 09:30:00+00', TIMESTAMPTZ '2026-08-20 09:30:00+00',
  'seed.notification.503', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-20 09:30:00+00'),
-(504, 2, NULL, 402, 122, 'core.directory.ready', 'Your member directory',
- 'Browse the directory to find people across your alumni network.', '/directory',
+(504, 2, NULL, 402, 122, 'profile.members.ready', 'Your member directory',
+ 'Browse the directory to find people across your alumni network.', '/members',
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
  TIMESTAMPTZ '2026-08-19 10:30:00+00', TIMESTAMPTZ '2026-08-19 10:30:00+00',
  'seed.notification.504', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-19 10:30:00+00'),
@@ -225,8 +225,8 @@ VALUES
  'unread', NULL, 'delivered', TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
  TIMESTAMPTZ '2026-08-21 08:00:00+00', TIMESTAMPTZ '2026-08-21 08:00:00+00',
  'seed.notification.505', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-21 08:00:00+00'),
-(506, 3, NULL, 403, 101, 'core.directory.ready', 'Your member space is ready',
- 'Browse member content or return here whenever there is something new.', '/content',
+(506, 3, NULL, 403, 101, 'profile.members.ready', 'Your member space is ready',
+ 'Browse member profiles or return here whenever there is something new.', '/members',
  'read', TIMESTAMPTZ '2026-08-20 08:00:00+00', 'delivered', TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00',
  TIMESTAMPTZ '2026-08-20 08:00:00+00', TIMESTAMPTZ '2026-08-20 08:00:00+00',
  'seed.notification.506', REPEAT('0', 64), 1, TIMESTAMPTZ '2026-08-20 08:00:00+00')
@@ -379,6 +379,20 @@ WHERE themes.status IS DISTINCT FROM EXCLUDED.status;
 
 INSERT INTO plugins (plugin_key, status)
 VALUES ('profile', 'enabled')
+ON CONFLICT (network_id, site_id, plugin_key) DO UPDATE SET
+    status = EXCLUDED.status,
+    updated_at = NOW()
+WHERE plugins.status IS DISTINCT FROM EXCLUDED.status;
+
+-- Profile is available at Platform scope and activated independently by each
+-- seeded Network so member fields, directories, and profile capabilities can
+-- be exercised through real lifecycle resolution.
+INSERT INTO plugins
+    (network_id, site_id, plugin_key, status)
+VALUES
+(1, NULL, 'profile', 'enabled'),
+(2, NULL, 'profile', 'enabled'),
+(3, NULL, 'profile', 'enabled')
 ON CONFLICT (network_id, site_id, plugin_key) DO UPDATE SET
     status = EXCLUDED.status,
     updated_at = NOW()

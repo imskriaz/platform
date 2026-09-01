@@ -86,8 +86,8 @@ test('serves only the resolved active Marketplace Theme snapshot with cache vali
 
 test('returns the structured contract error for an unsupported method', async () => {
   const response = await routeApiRequest(
-    new Request('http://127.0.0.1/api/v1/users', { method: 'POST' }),
-    ['users'],
+    new Request('http://127.0.0.1/api/v1/members', { method: 'POST' }),
+    ['members'],
   );
 
   assert.equal(response.status, 404);
@@ -104,7 +104,7 @@ test('routes every scoped administration list through the admin runtime', () => 
   assert.equal(isAdminOperation('listPlatformUsers'), true);
   assert.equal(isAdminOperation('listNetworkAdminUsers'), true);
   assert.equal(isAdminOperation('listSiteAdminUsers'), true);
-  assert.equal(isAdminOperation('listUsers'), false);
+  assert.equal(isAdminOperation('listMembers'), false);
 });
 
 test('does not trust a forwarded scheme on a browser-facing request URL', async () => {
