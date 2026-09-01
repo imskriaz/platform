@@ -6,9 +6,9 @@ import yauzl from 'yauzl';
 import { parseLanguageManifest as parseCoreLanguageManifest, parsePluginManifest as parseCorePluginManifest, parseThemeManifest as parseCoreThemeManifest } from '@platform/extensions';
 import { InvalidMarketplaceInputError, MarketplaceArtifactError } from './errors.ts';
 import type {
-  LanguageArtifactStore, LanguageInstallCandidate, LanguageManifest,
-  PluginArtifactStore, PluginInstallCandidate, PluginManifest,
-  StoredMarketplaceArtifact, ThemeArtifactStore, ThemeInstallCandidate, ThemeManifest,
+  LanguageArtifactInstallCandidate, LanguageArtifactStore, LanguageManifest,
+  PluginArtifactInstallCandidate, PluginArtifactStore, PluginManifest,
+  StoredMarketplaceArtifact, ThemeArtifactInstallCandidate, ThemeArtifactStore, ThemeManifest,
 } from './types.ts';
 
 export const MAX_MARKETPLACE_ARTIFACT_BYTES = 50 * 1024 * 1024;
@@ -41,7 +41,7 @@ class FileArtifactStore {
   }
   read(objectKey: string) { return fs.readFile(marketplaceArtifactPath(this.root(), objectKey)); }
   remove(objectKey: string) { return fs.rm(marketplaceArtifactPath(this.root(), objectKey), { force: true }); }
-  async prepare(candidate: PluginInstallCandidate | ThemeInstallCandidate | LanguageInstallCandidate, keyName: 'plugin_key' | 'theme_key' | 'language_key'): Promise<{ release_path: string }> {
+  async prepare(candidate: PluginArtifactInstallCandidate | ThemeArtifactInstallCandidate | LanguageArtifactInstallCandidate, keyName: 'plugin_key' | 'theme_key' | 'language_key'): Promise<{ release_path: string }> {
     const root = this.root();
     let content: Buffer;
     try {
@@ -88,13 +88,13 @@ class FileArtifactStore {
 }
 
 export class FilePluginArtifactStore extends FileArtifactStore implements PluginArtifactStore {
-  prepareInstallation(candidate: PluginInstallCandidate) { return this.prepare(candidate, 'plugin_key'); }
+  prepareInstallation(candidate: PluginArtifactInstallCandidate) { return this.prepare(candidate, 'plugin_key'); }
 }
 export class FileThemeArtifactStore extends FileArtifactStore implements ThemeArtifactStore {
-  prepareInstallation(candidate: ThemeInstallCandidate) { return this.prepare(candidate, 'theme_key'); }
+  prepareInstallation(candidate: ThemeArtifactInstallCandidate) { return this.prepare(candidate, 'theme_key'); }
 }
 export class FileLanguageArtifactStore extends FileArtifactStore implements LanguageArtifactStore {
-  prepareInstallation(candidate: LanguageInstallCandidate) { return this.prepare(candidate, 'language_key'); }
+  prepareInstallation(candidate: LanguageArtifactInstallCandidate) { return this.prepare(candidate, 'language_key'); }
 }
 
 export async function inspectPluginArchive(content: Buffer): Promise<PluginManifest> {

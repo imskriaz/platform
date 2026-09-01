@@ -5,7 +5,7 @@ Languages are data catalogs, never executable extensions. Core owns catalog pars
 ## Package and manifest
 
 Every Language package contains `manifest.json` and a workspace `package.json`. The manifest declares shared identity fields (`key`, `name`, `summary`, public `author`, and semver `version`), canonical BCP-47 `locale`, a two-code-point `flagEmoji`, a URL-safe `pathSegment`, and optional catalog fields. `author` and `version` retain WordPress-style public extension metadata parity. A catalog Language declares all four fields together:
-Language releases follow the same stable/beta channel and strictly increasing semver policy. Automatic Language updates are opt-in and remain data-only; the new catalog is checksum-verified before staging.
+Language releases follow the same stable/beta channel and strictly increasing semver policy. Automatic Language updates are opt-in and remain data-only; the new catalog requires a trusted central Marketplace attestation and exact artifact verification before staging.
 
 - `textDomain` (lowercase kebab case);
 - `templateEntry` (the POT template, currently `platform.pot`);

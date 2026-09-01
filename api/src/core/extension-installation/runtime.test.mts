@@ -4,15 +4,39 @@ import test from 'node:test';
 import type { PluginArtifactStore } from '@platform/marketplace-client';
 import {
   MarketplaceClientInputError,
+  MarketplaceClientIntegrityError,
   MarketplaceInstallationConflictError,
   PluginMarketplaceClientService,
 } from './runtime.ts';
 
 const environment = { MARKETPLACE_URL: 'https://marketplace.example' };
+const trustedRelease = { verify: () => true } as const;
 
 test('rejects PostgreSQL bigint overflow before contacting the Marketplace', async () => {
-  const service = new PluginMarketplaceClientService(environment, unusedArtifacts(), failFetch, failTransaction);
+  const service = new PluginMarketplaceClientService(environment, unusedArtifacts(), failFetch, failTransaction, trustedRelease);
   await assert.rejects(service.install('1', 'sample', '9223372036854775808'), MarketplaceClientInputError);
+});
+
+test('rejects an untrusted release attestation before downloading or reading installation state', async () => {
+  let requests = 0;
+  const manifest = { key: 'sample', name: 'Sample', summary: 'Sample Plugin', author: 'Publisher', version: '2.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [], serverEntry: 'server.mjs' } as const;
+  const fetchImplementation: typeof fetch = async () => {
+    requests += 1;
+    return Response.json({
+      release_id: '4', plugin_id: '1', plugin_key: 'sample', version: '2.0.0', artifact_sha256: 'a'.repeat(64),
+      artifact_size: 123, attestation_key_id: 'unknown', attestation_signature: 'a'.repeat(86), manifest,
+    });
+  };
+  const service = new PluginMarketplaceClientService(
+    environment,
+    unusedArtifacts(),
+    fetchImplementation,
+    failTransaction,
+    { verify: () => false },
+  );
+
+  await assert.rejects(service.install('1', 'sample', '4'), MarketplaceClientIntegrityError);
+  assert.equal(requests, 1);
 });
 
 test('rejects an approved release that would downgrade an installed Plugin', async () => {
@@ -28,7 +52,7 @@ test('rejects an approved release that would downgrade an installed Plugin', asy
     const url = String(input);
     if (url.includes('/download')) return new Response(content, { status: 200, headers: { 'content-length': String(content.length) } });
     return Response.json({
-      release_id: '2', plugin_id: '1', plugin_key: 'sample', version: '1.9.0', artifact_sha256: checksum,
+      release_id: '2', plugin_id: '1', plugin_key: 'sample', version: '1.9.0', artifact_sha256: checksum, artifact_size: content.length, attestation_key_id: 'test', attestation_signature: 'a'.repeat(86),
       manifest: { key: 'sample', name: 'Sample', summary: 'Sample Plugin', author: 'Publisher', version: '1.9.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [], serverEntry: 'server.mjs' },
     });
   };
@@ -44,7 +68,7 @@ test('rejects an approved release that would downgrade an installed Plugin', asy
       throw new Error(`Unexpected query: ${sql}`);
     },
   });
-  const service = new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never);
+  const service = new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never, trustedRelease);
   await assert.rejects(service.install('1', 'sample', '2'), MarketplaceInstallationConflictError);
 });
 
@@ -60,7 +84,7 @@ test('stages an upgrade as a separate release without overwriting the active rel
     const url = String(input);
     if (url.includes('/download')) return new Response(content, { status: 200, headers: { 'content-length': String(content.length) } });
     return Response.json({
-      release_id: '4', plugin_id: '1', plugin_key: 'sample', version: '2.0.0', artifact_sha256: checksum,
+      release_id: '4', plugin_id: '1', plugin_key: 'sample', version: '2.0.0', artifact_sha256: checksum, artifact_size: content.length, attestation_key_id: 'test', attestation_signature: 'a'.repeat(86),
       manifest: { key: 'sample', name: 'Sample', summary: 'Sample Plugin', author: 'Publisher', version: '2.0.0', hostApi: 1, allowedScopes: ['platform'], dependencies: [], serverEntry: 'server.mjs' },
     });
   };
@@ -83,7 +107,7 @@ test('stages an upgrade as a separate release without overwriting the active rel
     },
   });
 
-  const result = await new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never)
+  const result = await new PluginMarketplaceClientService(environment, artifacts, fetchImplementation, runTransaction as never, trustedRelease)
     .install('1', 'sample', '4');
 
   assert.deepEqual(result, { plugin_key: 'sample', version: '2.0.0', status: 'staged', activation_pending: true });

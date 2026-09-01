@@ -10,7 +10,31 @@ export type StoredMarketplaceArtifact = {
   created: boolean;
 };
 
-export type PluginInstallCandidate = {
+export type MarketplaceReleaseAuthority = 'plugin' | 'theme' | 'language';
+
+export type MarketplaceReleaseAttestation = {
+  attestation_key_id: string;
+  attestation_signature: string;
+};
+
+export type MarketplaceReleaseAttestationInput = {
+  authority: MarketplaceReleaseAuthority;
+  extension_key: string;
+  version: string;
+  artifact_sha256: string;
+  artifact_size: number;
+  manifest: PluginManifest | ThemeManifest | LanguageManifest;
+};
+
+export type MarketplaceReleaseSigner = {
+  sign(input: MarketplaceReleaseAttestationInput): MarketplaceReleaseAttestation;
+};
+
+export type MarketplaceReleaseVerifier = {
+  verify(input: MarketplaceReleaseAttestationInput, attestation: MarketplaceReleaseAttestation): boolean;
+};
+
+export type PluginArtifactInstallCandidate = {
   release_id: string;
   plugin_id: string;
   plugin_key: string;
@@ -20,7 +44,9 @@ export type PluginInstallCandidate = {
   manifest: PluginManifest;
 };
 
-export type ThemeInstallCandidate = {
+export type PluginInstallCandidate = PluginArtifactInstallCandidate & MarketplaceVerifiedRelease;
+
+export type ThemeArtifactInstallCandidate = {
   release_id: string;
   theme_id: string;
   theme_key: string;
@@ -30,7 +56,9 @@ export type ThemeInstallCandidate = {
   manifest: ThemeManifest;
 };
 
-export type LanguageInstallCandidate = {
+export type ThemeInstallCandidate = ThemeArtifactInstallCandidate & MarketplaceVerifiedRelease;
+
+export type LanguageArtifactInstallCandidate = {
   release_id: string;
   language_id: string;
   language_key: string;
@@ -40,23 +68,29 @@ export type LanguageInstallCandidate = {
   manifest: LanguageManifest;
 };
 
+export type LanguageInstallCandidate = LanguageArtifactInstallCandidate & MarketplaceVerifiedRelease;
+
+type MarketplaceVerifiedRelease = MarketplaceReleaseAttestation & {
+  artifact_size: number;
+};
+
 export interface PluginArtifactStore {
   put(content: Buffer): Promise<StoredMarketplaceArtifact>;
   read(objectKey: string): Promise<Buffer>;
   remove(objectKey: string): Promise<void>;
-  prepareInstallation(candidate: PluginInstallCandidate): Promise<{ release_path: string }>;
+  prepareInstallation(candidate: PluginArtifactInstallCandidate): Promise<{ release_path: string }>;
 }
 
 export interface ThemeArtifactStore {
   put(content: Buffer): Promise<StoredMarketplaceArtifact>;
   read(objectKey: string): Promise<Buffer>;
   remove(objectKey: string): Promise<void>;
-  prepareInstallation(candidate: ThemeInstallCandidate): Promise<{ release_path: string }>;
+  prepareInstallation(candidate: ThemeArtifactInstallCandidate): Promise<{ release_path: string }>;
 }
 
 export interface LanguageArtifactStore {
   put(content: Buffer): Promise<StoredMarketplaceArtifact>;
   read(objectKey: string): Promise<Buffer>;
   remove(objectKey: string): Promise<void>;
-  prepareInstallation(candidate: LanguageInstallCandidate): Promise<{ release_path: string }>;
+  prepareInstallation(candidate: LanguageArtifactInstallCandidate): Promise<{ release_path: string }>;
 }

@@ -4,6 +4,7 @@ import {
   FilePluginArtifactStore,
   FileThemeArtifactStore,
   FileLanguageArtifactStore,
+  createMarketplaceReleaseSigner,
   InvalidMarketplaceInputError,
   MarketplaceArtifactError,
   MarketplaceConflictError,
@@ -40,6 +41,7 @@ const port = integer(process.env.MARKETPLACE_PORT ?? '3010', 1, 65_535, 'MARKETP
 const marketplaceURL = configuredMarketplaceURL();
 const platformURL = configuredPlatformURL();
 const artifacts = new FilePluginArtifactStore();
+const releaseSigner = createMarketplaceReleaseSigner();
 const downloads = new FileMarketplaceDownloadStore();
 const eligibility = new PostgreSQLMarketplaceSubmitterEligibility(undefined, withMarketTransaction);
 const authorizer = {
@@ -50,9 +52,10 @@ const pluginService = new PluginMarketplaceService(
   new PostgreSQLPluginMarketplaceRepository(withMarketTransaction),
   artifacts,
   authorizer,
+  releaseSigner,
 );
-const themeService = new ThemeMarketplaceService(new PostgreSQLThemeMarketplaceRepository(withMarketTransaction), new FileThemeArtifactStore(), authorizer);
-const languageService = new LanguageMarketplaceService(new PostgreSQLLanguageMarketplaceRepository(withMarketTransaction), new FileLanguageArtifactStore(), authorizer);
+const themeService = new ThemeMarketplaceService(new PostgreSQLThemeMarketplaceRepository(withMarketTransaction), new FileThemeArtifactStore(), authorizer, releaseSigner);
+const languageService = new LanguageMarketplaceService(new PostgreSQLLanguageMarketplaceRepository(withMarketTransaction), new FileLanguageArtifactStore(), authorizer, releaseSigner);
 const uploadGate = new MarketplaceUploadGate(2);
 const downloadGate = new MarketplaceDownloadGate();
 

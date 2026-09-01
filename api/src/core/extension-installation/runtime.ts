@@ -2,12 +2,15 @@ import { createHash } from 'node:crypto';
 import { compareExtensionVersions, newestExtensionRelease, validExtensionVersion, type ExtensionUpdateChannel } from '@platform/extensions';
 import {
   MAX_MARKETPLACE_ARTIFACT_BYTES,
+  createMarketplaceReleaseVerifier,
   FileLanguageArtifactStore,
   FilePluginArtifactStore,
   FileThemeArtifactStore,
   type LanguageArtifactStore,
   type LanguageInstallCandidate,
   type LanguageManifest,
+  type MarketplaceReleaseAuthority,
+  type MarketplaceReleaseVerifier,
   type PluginArtifactStore,
   type PluginInstallCandidate,
   type PluginManifest,
@@ -123,6 +126,7 @@ export class PluginMarketplaceClientService {
   readonly #transport: MarketplaceTransport;
   readonly #artifacts: PluginArtifactStore;
   readonly #runTransaction: InstallationTransactionRunner;
+  readonly #verifier: MarketplaceReleaseVerifier;
   readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<PluginMarketplaceInstallation> }>();
   #activeInstallations = 0;
 
@@ -131,10 +135,12 @@ export class PluginMarketplaceClientService {
     artifacts: PluginArtifactStore = new FilePluginArtifactStore(),
     fetchImplementation: typeof fetch = fetch,
     runTransaction: InstallationTransactionRunner = withTransaction,
+    verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment),
   ) {
     this.#transport = new MarketplaceTransport(environment, fetchImplementation);
     this.#artifacts = artifacts;
     this.#runTransaction = runTransaction;
+    this.#verifier = verifier;
   }
 
   async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplacePluginPage> {
@@ -157,9 +163,10 @@ export class PluginMarketplaceClientService {
   async #install(userId: string, slug: string, releaseId: string): Promise<PluginMarketplaceInstallation> {
     const releasePath = `/api/v1/marketplace/plugins/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`;
     const release = approvedPluginRelease(await this.#transport.json<unknown>(releasePath), releaseId);
+    assertReleaseAttestation('plugin', release, this.#verifier);
     const expected = await this.#snapshot(userId, release.plugin_key);
     const content = await this.#transport.download(`${releasePath}/download`);
-    if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
+    if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
     const stored = await this.#artifacts.put(content);
     const candidate: PluginInstallCandidate = { ...release, artifact_object_key: stored.object_key };
     await this.#artifacts.prepareInstallation(candidate);
@@ -196,11 +203,12 @@ export class ThemeMarketplaceClientService {
   readonly #transport: MarketplaceTransport;
   readonly #artifacts: ThemeArtifactStore;
   readonly #runTransaction: InstallationTransactionRunner;
+  readonly #verifier: MarketplaceReleaseVerifier;
   readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<ThemeMarketplaceInstallation> }>();
   #activeInstallations = 0;
 
-  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: ThemeArtifactStore = new FileThemeArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction) {
-    this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction;
+  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: ThemeArtifactStore = new FileThemeArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction, verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment)) {
+    this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; this.#verifier = verifier;
   }
   async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplaceThemePage> { const page = await this.#transport.json<MarketplaceThemePage>('/api/v1/marketplace/themes', query); return enrichMarketplacePage(this.#runTransaction, userId, page, 'theme', 'theme_key'); }
   updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> { return saveUpdatePolicy(this.#runTransaction, userId, 'theme', key, input); }
@@ -214,8 +222,8 @@ export class ThemeMarketplaceClientService {
   }
   async #install(userId: string, slug: string, releaseId: string): Promise<ThemeMarketplaceInstallation> {
     const releasePath = `/api/v1/marketplace/themes/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`;
-    const release = approvedThemeRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.theme_key);
-    const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
+    const release = approvedThemeRelease(await this.#transport.json<unknown>(releasePath), releaseId); assertReleaseAttestation('theme', release, this.#verifier); const expected = await this.#snapshot(userId, release.theme_key);
+    const content = await this.#transport.download(`${releasePath}/download`); if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError();
     const stored = await this.#artifacts.put(content); const candidate: ThemeInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate);
     const state = await this.#stage(userId, candidate, expected, slug); return { theme_key: candidate.theme_key, version: candidate.version, status: state, activation_pending: state === 'staged' };
   }
@@ -229,9 +237,10 @@ export class LanguageMarketplaceClientService {
   readonly #transport: MarketplaceTransport;
   readonly #artifacts: LanguageArtifactStore;
   readonly #runTransaction: InstallationTransactionRunner;
+  readonly #verifier: MarketplaceReleaseVerifier;
   readonly #inFlight = new Map<string, { releaseId: string; promise: Promise<LanguageInstallation> }>();
   #activeInstallations = 0;
-  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: LanguageArtifactStore = new FileLanguageArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction) { this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; }
+  constructor(environment: NodeJS.ProcessEnv = process.env, artifacts: LanguageArtifactStore = new FileLanguageArtifactStore(), fetchImplementation: typeof fetch = fetch, runTransaction: InstallationTransactionRunner = withTransaction, verifier: MarketplaceReleaseVerifier = createMarketplaceReleaseVerifier(environment)) { this.#transport = new MarketplaceTransport(environment, fetchImplementation); this.#artifacts = artifacts; this.#runTransaction = runTransaction; this.#verifier = verifier; }
   async search(userId: string, query: MarketplaceListQuery = {}): Promise<MarketplaceLanguagePage> { const page = await this.#transport.json<MarketplaceLanguagePage>('/api/v1/marketplace/languages', query); return enrichMarketplacePage(this.#runTransaction, userId, page, 'language', 'language_key'); }
   updatePolicy(userId: string, key: string, input: ExtensionUpdatePolicyInput): Promise<ExtensionUpdatePolicy> { return saveUpdatePolicy(this.#runTransaction, userId, 'language', key, input); }
   async updateCandidate(userId: string, slug: string, channel: ExtensionUpdateChannel): Promise<{ releaseId: string; version: string } | undefined> { return selectMarketplaceRelease(await this.#transport.json<unknown>(`/api/v1/marketplace/languages/${encodeURIComponent(slug)}`), channel); }
@@ -239,7 +248,7 @@ export class LanguageMarketplaceClientService {
     if (!EXTENSION_KEY.test(slug) || !validDatabaseId(releaseId)) throw new MarketplaceClientInputError(); const existing = this.#inFlight.get(slug); if (existing) { if (existing.releaseId === releaseId) return existing.promise; throw new MarketplaceInstallBusyError(); } if (this.#activeInstallations >= MAX_CONCURRENT_INSTALLATIONS) throw new MarketplaceInstallBusyError(); this.#activeInstallations += 1; const promise = this.#install(userId, slug, releaseId); this.#inFlight.set(slug, { releaseId, promise }); try { return await promise; } finally { this.#inFlight.delete(slug); this.#activeInstallations -= 1; }
   }
   async #install(userId: string, slug: string, releaseId: string): Promise<LanguageInstallation> {
-    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); const expected = await this.#snapshot(userId, release.language_key); const content = await this.#transport.download(`${releasePath}/download`); if (createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); const state = await this.#stage(userId, candidate, expected, slug); return { language_key: candidate.language_key, version: candidate.version, status: state, activation_pending: state === 'staged' };
+    const releasePath = `/api/v1/marketplace/languages/${encodeURIComponent(slug)}/releases/${encodeURIComponent(releaseId)}`; const release = approvedLanguageRelease(await this.#transport.json<unknown>(releasePath), releaseId); assertReleaseAttestation('language', release, this.#verifier); const expected = await this.#snapshot(userId, release.language_key); const content = await this.#transport.download(`${releasePath}/download`); if (content.byteLength !== release.artifact_size || createHash('sha256').update(content).digest('hex') !== release.artifact_sha256) throw new MarketplaceClientIntegrityError(); const stored = await this.#artifacts.put(content); const candidate: LanguageInstallCandidate = { ...release, artifact_object_key: stored.object_key }; await this.#artifacts.prepareInstallation(candidate); const state = await this.#stage(userId, candidate, expected, slug); return { language_key: candidate.language_key, version: candidate.version, status: state, activation_pending: state === 'staged' };
   }
   #snapshot(userId: string, key: string): Promise<InstallationRow | undefined> { return this.#runTransaction({ userId, platformAdmin: true }, async (client) => (await client.query<InstallationRow>(`${languageInstallationSelect} WHERE installation.language_key = $1`, [key])).rows[0]); }
   #stage(userId: string, candidate: LanguageInstallCandidate, expected: InstallationRow | undefined, slug: string): Promise<InstallationState> {
@@ -463,8 +472,12 @@ function approvedLanguageRelease(value: unknown, expectedReleaseId: string): Lan
 }
 function releaseObject(value: unknown, expectedReleaseId: string, keyName: 'plugin_key' | 'theme_key' | 'language_key', idName: 'plugin_id' | 'theme_id' | 'language_id'): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new MarketplaceClientIntegrityError(); const raw = value as Record<string, unknown>;
-  if (raw.release_id !== expectedReleaseId || !validDatabaseId(raw[idName]) || typeof raw[keyName] !== 'string' || !EXTENSION_KEY.test(raw[keyName] as string) || !validExtensionVersion(raw.version) || typeof raw.artifact_sha256 !== 'string' || !SHA256.test(raw.artifact_sha256 as string) || !raw.manifest || typeof raw.manifest !== 'object' || Array.isArray(raw.manifest)) throw new MarketplaceClientIntegrityError();
+  if (raw.release_id !== expectedReleaseId || !validDatabaseId(raw[idName]) || typeof raw[keyName] !== 'string' || !EXTENSION_KEY.test(raw[keyName] as string) || !validExtensionVersion(raw.version) || typeof raw.artifact_sha256 !== 'string' || !SHA256.test(raw.artifact_sha256 as string) || !Number.isSafeInteger(raw.artifact_size) || Number(raw.artifact_size) < 1 || Number(raw.artifact_size) > MAX_MARKETPLACE_ARTIFACT_BYTES || typeof raw.attestation_key_id !== 'string' || typeof raw.attestation_signature !== 'string' || !raw.manifest || typeof raw.manifest !== 'object' || Array.isArray(raw.manifest)) throw new MarketplaceClientIntegrityError();
   return raw;
+}
+function assertReleaseAttestation(authority: MarketplaceReleaseAuthority, release: PluginInstallCandidate | ThemeInstallCandidate | LanguageInstallCandidate, verifier: MarketplaceReleaseVerifier): void {
+  const extensionKey = 'plugin_key' in release ? release.plugin_key : 'theme_key' in release ? release.theme_key : release.language_key;
+  if (!verifier.verify({ authority, extension_key: extensionKey, version: release.version, artifact_sha256: release.artifact_sha256, artifact_size: release.artifact_size, manifest: release.manifest }, { attestation_key_id: release.attestation_key_id, attestation_signature: release.attestation_signature })) throw new MarketplaceClientIntegrityError();
 }
 function sameRelease(row: InstallationRow, releaseId: string, version: string, objectKey: string, checksum: string): boolean { return row.marketplace_release_id === releaseId && row.version === version && row.artifact_object_key === objectKey && row.artifact_sha256 === checksum; }
 function rejectNonUpgrade(current: InstallationRow | undefined, candidateVersion: string): void {
