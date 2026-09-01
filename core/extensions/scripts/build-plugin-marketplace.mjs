@@ -12,11 +12,11 @@ const releaseEntries = Object.freeze(['manifest.json', 'server.mjs', 'LICENSE', 
 export async function buildPluginReleaseArtifact(options) {
   if (!options || typeof options.packageRoot !== 'string' || !options.packageRoot.trim()) throw new TypeError('A Plugin packageRoot is required.');
   const packageRoot = path.resolve(options.packageRoot);
-  const outputPath = path.resolve(options.outputPath ?? path.join(packageRoot, 'dist', 'marketplace-plugin.zip'));
   const entryPoint = options.entryPoint ?? 'src/registration.ts';
   const entryPath = path.resolve(packageRoot, entryPoint);
   if (!entryPath.startsWith(`${packageRoot}${path.sep}`)) throw new Error('The Plugin entry point must remain inside its package root.');
   const manifest = await canonicalManifest(packageRoot);
+  const outputPath = path.resolve(options.outputPath ?? path.join(packageRoot, 'dist', `${manifest.key}-${manifest.version}.zip`));
   const result = await build({ absWorkingDir: packageRoot, entryPoints: [entryPath], bundle: true, platform: 'node', format: 'esm', target: 'node24', write: false, metafile: true, sourcemap: false, legalComments: 'none', treeShaking: true, charset: 'utf8', logLevel: 'warning' });
   const server = result.outputFiles[0]?.contents;
   if (!server || result.outputFiles.length !== 1) throw new Error('The Plugin server bundle was not produced as one file.');

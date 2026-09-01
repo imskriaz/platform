@@ -10,7 +10,9 @@ export class AdminThemeService {
   readonly #hooks?: CoreHooks;
   constructor(manifests: readonly ThemeManifest[], repository = new PostgreSQLThemeRepository(), hooks?: CoreHooks) {
     this.#hooks = hooks;
-    this.#lifecycle = new ScopedLifecycleAdmin(manifests, repository, 'Theme', true, 'site-only');
+    // A child Theme requires its exact parent release to be available, but the
+    // parent is not independently active. Only one effective Theme is selected.
+    this.#lifecycle = new ScopedLifecycleAdmin(manifests, repository, 'Theme', true, 'site-only', 'available');
   }
   async list(context: AdminRequestContext, scope: InternalAdminScope, query: AdminThemeListQuery): Promise<AdminThemePage> {
     const page = await this.#lifecycle.list(context, scope, query);

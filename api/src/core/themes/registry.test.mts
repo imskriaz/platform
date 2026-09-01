@@ -17,7 +17,7 @@ const theme = (key: string, dependencies: ThemeManifest['dependencies'] = []): T
   hostApi: 1,
   allowedScopes: ['platform', 'network', 'site'],
   dependencies,
-  slotApiVersion: 1,
+  slotApiVersion: 4,
   styleEntry: 'style.css',
   themeConfigEntry: 'theme.json',
   templatesDirectory: 'templates',

@@ -142,7 +142,7 @@ function themeManifest(): ThemeManifest {
     styleEntry: 'style.css',
     themeConfigEntry: 'theme.json',
     templatesDirectory: 'templates',
-    slotApiVersion: 1,
+    slotApiVersion: 4,
     translation: { textDomain: 'sample', sourceRoots: ['src', 'templates'] },
   };
 }

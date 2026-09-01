@@ -1,81 +1,124 @@
-# Theme development standard
+# Theme developer guide
 
-A Theme owns presentation only. Core remains authoritative for routing, authorization, tenancy, persistence, validation, lifecycle, localization, and data contracts. A Theme replaces declared slots through typed components; it must never fork Core business logic.
+A Theme owns presentation. Core owns routes, data loading, authorization, tenancy, persistence, translation state, and mutations. Public Site Themes and Admin Theme Plugins are different extension surfaces.
+
+## Choose the Theme model
+
+| Model | Distribution | Supported surface |
+|---|---|---|
+| Compiled Site Theme | Trusted web build | Full typed `SiteThemeDefinition` slots |
+| Declarative Site Theme | Marketplace ZIP | Semantic variables and selected template wrappers over the Core base Theme |
+| Admin Theme Plugin | Trusted compiled preview | Admin shell and semantic tokens only today |
+
+A declarative ZIP is not equivalent to the compiled React Theme in the same source package: Marketplace archives exclude `src/`, and external CSS may only declare semantic `--site-*` variables. Header, footer, cards, forms, and other typed components remain supplied by the compiled base Theme.
 
 ## Package and manifest
 
-`manifest.json` is the authority and must contain the shared identity fields (`key`, `name`, `summary`, public `author`, and semver `version`) plus `slotApiVersion`, `styleEntry: "style.css"`, `themeConfigEntry: "theme.json"`, and `templatesDirectory: "templates"`. `author` and `version` provide WordPress `Author`/`Version` header parity. Runtime activation requires `style.css`, `theme.json`, and the complete standard template set: index, single, page, archive, category, tag, author, search, singular, and not-found. Optional `parts/`, `patterns/`, and `styles/` remain data assets.
-Marketplace updates use the same stable/beta channel, monotonic semver, signed central Marketplace attestation, and exact artifact verification rules as Plugins. A Theme update is staged, validated, and activated by the durable reconciliation task; no candidate replaces active presentation data in place, and long-lived API runtimes swap only to the complete committed registry snapshot.
+Use `themes/<key>/` with `manifest.json`, `package.json`, `style.css`, `theme.json`, and `templates/`. A root Theme supplies all ten standard templates. A child Theme declares exact parent dependencies and may supply only the templates it overrides.
 
-Use lowercase kebab-case keys and semver. Dependencies are exact and validated before activation. Themes are Site presentation: activation is Site-scoped even when a manifest advertises the shared scope shape. The safe fallback is Core's compiled `twentytwentyfive` Theme; unknown or incompatible keys must resolve to it without losing the user's content or permissions.
-
-## Typed slots
-
-Implement `SiteThemeDefinition` and its `Root`, `Header`, `Footer`, `Home`, `Page`, `Collection`, `Card`, `Pagination`, and `Auth` components. Preserve the prop contracts, semantic landmarks, focus order, and loading/empty/error states. `slotApiVersion` must equal the supported `SITE_THEME_SLOT_API_VERSION`.
-
-Use the shared `FormThemeAdapter` and `BlockThemeDefinition`; register block renderers with a stable `core.<type>` key. Unknown blocks must remain safely renderable or visibly recoverable. A Theme may style or compose a block, but may not bypass field validation, capability checks, or post persistence.
-
-Core selects the standard templates. `index`, `page`, `single`, `singular`, `archive`, and `not-found` cover ordinary content; category, tag, author, and search archive routes select their matching templates from the effective Site archive bases and the typed public-post response. A Theme receives only the selected template and rendered slot. It must not interpret path segments, construct a search query, resolve a term/member, or choose a different content authority.
-
-Declare `menuLocations` and `widgetAreas` as stable IDs. Core composes navigation from Core and Plugin contributions; preserve `href`, `aria-current`, parent/child relationships, and Site URL resolution. Do not hardcode Plugin routes or hide a destination based on tenant/user identity.
-
-## Extension regions
-
-The shared registry exposes these reusable regions: `platform_body_open`, `platform_footer`, `header.before`, `header.after`, `content.before`, `content.after`, `footer.before`, `footer.after`, `dynamic_sidebar_before`, `dynamic_sidebar_after`, `admin.before`, `admin.navigation.before`, `admin.navigation.after`, `admin.content.before`, `admin.content.after`, and `admin.footer`.
-
-Themes may also declare typed layout areas for the Customiser and live preview. The reference areas are `header.primary`, optional `header.secondary`, `sidebar.primary`, `member.right`, `public.footer`, and four responsive `footer.column.1`–`footer.column.4` slots. Core passes these areas as named React nodes; Themes decide their composition while keeping the area IDs stable. Fluid layout changes use bounded, typed responsive settings from the Site Design System. They never create a second content or markup authority.
-
-Render `ThemeRegion` and `ThemeWidgetArea` through the registry so Plugin contributions receive `ThemeExtensionContext` (`surface`, optional admin `area`, Site identity, path, and safe `siteHref`). Error boundaries isolate a broken contribution. Never call a Plugin's private component or repository directly.
-
-## Design system and accessibility
-
-All appearance comes from the typed Site Design System and semantic CSS variables. Do not introduce raw customer colors, fonts, spacing, radii, or shadows in feature components. Light, dark, and system modes use the same resolver. Reuse Core UI primitives and keep equivalent controls visually and behaviorally identical across routes and breakpoints.
-
-Theme geometry and behavior follow the same authority rule: a Theme must consume resolved typed settings and their standard defaults, never inventing structural widths, spacing, or tenant-specific fallbacks in JSX/CSS or data assets. Missing settings resolve once in Core before a Theme renders.
-
-Every interactive element needs an accessible name, keyboard operation, visible focus, correct heading/landmark structure, and a sufficiently large touch target. Preserve readable line length and balanced density at wide desktop, compact tablet, and mobile sizes. Keep customer-facing copy brief and outcome-focused; hide implementation detail behind progressive disclosure.
-
-## Visual Theme Builder
-
-An Elementor-like visual builder may sit above the Customiser, Core template engine, block editor, and typed Theme slots. It is not a separate Theme format or content store. Element selection, drag/resize, responsive editing, template/part composition, and live preview must resolve to one of these canonical outputs:
-
-- typed Site Design System values and named responsive overrides;
-- validated Blade-like layouts, partials, sections, and explicit slots;
-- registered Theme parts, patterns, or block-tree operations; or
-- typed slot/component configuration already published by Core.
-
-The builder must reject arbitrary executable markup, event attributes, scripts, unbounded inline CSS, unknown blocks, unsupported routes, and edits that bypass revisions or capabilities. User content remains owned by its Page/Post/block authority and is edited through that authority's normal localized, revision-safe workflow. Preview changes remain isolated drafts until validation and publication complete, and exported Theme artifacts must be deterministic, portable, reviewable, and usable without the visual editor.
-
-## Localization and content
-
-Theme labels, menu locations, widget/pattern text, notices, accessibility text, and editable presentation values are catalog-addressable. User-editable content uses the shared language switch → marked primary fallback → locale override → reset workflow. Missing translations are read-only fallbacks until saved; never silently copy values across locales.
-
-## HTTP/data boundary
-
-Themes consume typed data supplied by Core and generated `@platform/api-client` clients. They do not define parallel API routes, database tables, session state, or authorization logic. If a presentation feature needs data, propose a Core contract and update OpenAPI, migrations, generated clients, and tests together.
-
-## Verification
-
-Run:
-
-```text
-pnpm --filter <theme> check:theme-assets
-pnpm --filter <theme> check-types
-pnpm --filter <theme> test
-pnpm --filter <theme> build:marketplace
-pnpm lint && pnpm check-types && pnpm test
+```json
+{
+  "key": "acme-site",
+  "name": "Acme Site",
+  "summary": "A restrained public Site Theme.",
+  "author": "Acme",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": ["site"],
+  "dependencies": [],
+  "slotApiVersion": 4,
+  "styleEntry": "style.css",
+  "themeConfigEntry": "theme.json",
+  "templatesDirectory": "templates",
+  "translation": { "textDomain": "acme-site", "sourceRoots": ["src", "templates"] }
+}
 ```
 
-Then use the committed Playwright CLI with a fresh snapshot before and after interactions at 1920×1080, 1440×900, 1024×768, and 390×844. Verify keyboard navigation, screen-reader names/roles, nested and horizontal overflow, loading/empty/permission/error/success states, console errors, failed requests, and all supported Site hosts. Do not substitute another browser controller when Playwright cannot launch or authenticate; report the acceptance block.
+Keys are lowercase kebab case and at most 64 characters. Package and manifest versions must match. Dependencies use exact key/version pairs and form an acyclic graph. Theme selection is Site-only; Platform and Network rows are availability gates. Enabling a child selects only that child while requiring its parent release to be installed and valid.
+
+`slotApiVersion` must match the Core-owned `SUPPORTED_THEME_SLOT_API_VERSION`, re-exported to browser Theme code as `SITE_THEME_SLOT_API_VERSION`. Unsupported versions fail manifest validation before staging or activation.
+
+## Declarative Theme assets
+
+A root Theme must contain:
+
+```text
+templates/index.html       templates/single.html
+templates/page.html        templates/archive.html
+templates/category.html    templates/tag.html
+templates/author.html      templates/search.html
+templates/singular.html    templates/not-found.html
+style.css                  theme.json
+```
+
+Templates use the shared non-executable Blade-like parser. The public renderer currently exposes the named React slot `content`:
+
+```html
+<main class="contents" data-theme-template="page">@slot('content')</main>
+```
+
+Use escaped variables, bounded conditionals/iteration, validated layouts/partials, registered pure helpers, and named slots only when the runtime supplying the Theme declares them. JavaScript, event attributes, unregistered functions, routing, data loading, and mutations are forbidden.
+
+`style.css` may contain only `:root` blocks and unique semantic custom properties:
+
+```css
+:root {
+  --site-primary: #1f2937;
+  --site-surface: #ffffff;
+}
+```
+
+Imports, URLs, scripts, executable CSS, arbitrary selectors, and non-`--site-*` declarations fail validation. `theme.json` is bounded JSON and is delivered as configuration. Its fields are not yet a published behavior schema, so treat it as reserved rather than inventing private settings. `parts/`, `patterns/`, and `styles/` may be archived but are not currently loaded by the public runtime; do not depend on them.
+
+## Child Themes
+
+A child lists its parent as an exact dependency:
+
+```json
+"dependencies": [{ "key": "parent-theme", "version": "1.0.0" }]
+```
+
+Installed external parents compose dependency-first. Parent configuration, semantic properties, and templates are merged, then the child overrides matching values. The effective result must contain all ten templates. The active asset endpoint resolves and caches the complete dependency closure as one immutable snapshot.
+
+Built-in compiled Themes do not expose Marketplace asset snapshots. A Marketplace child of a built-in key must therefore ship a complete declarative template set. Prefer an external declarative parent when partial inheritance is required.
+
+## Compiled Site Themes
+
+Implement `SiteThemeDefinition` and preserve every prop and state contract for `Root`, `Header`, `Footer`, `Home`, `Page`, `Collection`, `Card`, `Pagination`, and `Auth`. Use `FormThemeAdapter`, `BlockThemeDefinition`, `ThemeRegion`, and `ThemeWidgetArea` rather than private Plugin imports. Core selects routes/templates and supplies typed content; the Theme must not parse paths, perform authorization, or fetch an alternate record authority.
+
+Use the semantic Site Design System and shared primitives. Menu locations, widget areas, and extension regions use stable IDs. Preserve landmarks, heading order, accessible names, focus, keyboard behavior, safe Site-local links, touch targets, and loading/empty/permission/error/success states.
+
+The Visual Theme Builder may emit only validated declarative assets, typed responsive settings, or registered block-tree operations. It may not persist arbitrary HTML/CSS/JavaScript or become another content, routing, or authorization authority.
+
+## Admin Theme Plugins
+
+Admin presentation is not a public Site Theme. `@platform/ui/admin-theme` validates a compiled shell (`Root`, `Topbar`, `Navigation`, `Content`, `Footer`) and semantic tokens. The application currently uses the Core fallback registry; persisted selection and production consumption of registered menus, screens, tables, panels, settings, and assets are not wired. Treat these APIs as internal preview contracts until that lifecycle is implemented.
+
+## Localization boundary
+
+All user-facing Theme text must ultimately use the shared catalog identity, but Theme-owned POT/PO/MO packaging and translator injection are not implemented for Marketplace Themes. Keep declarative templates free of new hardcoded interface copy. Compiled Theme changes that introduce text must update the application catalog and coverage roots in the same change. Editable Page/Post/block content remains owned by its resource translation workflow.
+
+## Developer tools
+
+```text
+corepack pnpm --filter @platform/theme-community generate:tokens
+corepack pnpm --filter @platform/theme-community check:tokens
+corepack pnpm --filter @platform/theme-community check:theme-assets
+corepack pnpm --filter @platform/theme-community check-types
+corepack pnpm --filter @platform/theme-community test
+corepack pnpm --filter @platform/theme-community build:marketplace
+corepack pnpm --filter @platform/theme-community check:release
+```
+
+`check:theme-assets` verifies manifest/package version parity, root-template completeness, file confinement, template syntax, bounded `theme.json`, and semantic CSS. `build:marketplace` repeats semantic validation and derives `dist/<key>-<version>.zip`. It includes `manifest.json`, `style.css`, `theme.json`, templates, and any present `parts/`, `patterns/`, or `styles/`; it excludes compiled source.
+
+For UI changes, run typechecks/tests/build and the committed Playwright matrix at 1920×1080, 1440×900, 1024×768, and 390×844. Cover public routes, keyboard/accessibility, overflow, appearance modes, loading/empty/permission/error states, console errors, and failed requests.
 
 ## Release checklist
 
-- manifest and dependency graph validate;
-- required assets and templates exist and stay inside the Theme root;
-- slot and block API versions are supported;
-- no route-, tenant-, role-, or customer-specific CSS exceptions;
-- navigation, widgets, regions, and forms use shared typed contracts;
-- all user-facing strings are in the shared catalog;
-- fallback Theme and failure states are safe;
-- typecheck, lint, tests, production build, and Playwright evidence pass;
-- package contains no secrets, caches, generated `node_modules`, or unrelated files.
+- Correct Theme model is declared; Marketplace claims do not describe compiled-only slots.
+- Manifest, package version, slot API, exact parent graph, assets, and effective template composition validate.
+- Presentation consumes Core data and semantic authorities without route, tenant, role, or customer exceptions.
+- Strings follow the currently supported application catalog boundary.
+- Focused tests, workspace gates, build, and required Playwright evidence pass.
+- Archive is deterministic, confined, and contains no executable browser/server source, secrets, caches, or workspace links.

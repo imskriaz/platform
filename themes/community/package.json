@@ -17,7 +17,8 @@
     "generate:tokens": "node ../../core/ui/scripts/generate-theme-tokens.mjs --input tokens.json --typescript tokens.ts --css tokens.css",
     "check:tokens": "node ../../core/ui/scripts/generate-theme-tokens.mjs --input tokens.json --typescript tokens.ts --css tokens.css --check",
     "check:theme-assets": "node ../../core/extensions/scripts/check-manifest.mjs --family theme --manifest manifest.json",
-    "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family theme --root . --output dist/community-1.0.0.zip",
+    "build:marketplace": "node ../../core/extensions/scripts/build-extension-marketplace.mjs --family theme --root .",
+    "check:release": "pnpm check:tokens && pnpm check:theme-assets && pnpm check-types && pnpm build:marketplace",
     "check-types": "tsc --noEmit",
     "test": "pnpm check:tokens && pnpm check:theme-assets && pnpm build:marketplace"
   },

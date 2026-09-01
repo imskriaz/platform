@@ -4,14 +4,19 @@ import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ZipFile } from 'yazl';
+import { validateDeclarativeThemeAssets } from '../src/declarative-theme.ts';
 import { hasLanguageCatalog, parseLanguageManifest, parseThemeManifest } from '../src/manifest.ts';
 
 const fixedTimestamp = new Date('1980-01-01T00:00:00.000Z');
+const REQUIRED_THEME_TEMPLATES = Object.freeze([
+  'index', 'single', 'page', 'archive', 'category', 'tag', 'author', 'search', 'singular', 'not-found',
+]);
 
 export async function buildThemeReleaseArtifact({ packageRoot, outputPath }) {
   const root = path.resolve(packageRoot);
   const manifest = parseThemeManifest(JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8')));
   const entries = await collectFiles(root, ['manifest.json', 'style.css', 'theme.json'], ['templates', 'parts', 'patterns', 'styles']);
+  validateThemeRelease(entries, manifest);
   return writeArtifact(root, outputPath ?? path.join(root, 'dist', `${manifest.key}-${manifest.version}.zip`), entries, manifest);
 }
 
@@ -28,6 +33,26 @@ async function writeArtifact(root, outputPath, entries, manifest) {
   await mkdir(path.dirname(path.resolve(outputPath)), { recursive: true });
   await writeFile(path.resolve(outputPath), content, { flag: 'w', mode: 0o640 });
   return Object.freeze({ outputPath: path.resolve(outputPath), bytes: content.byteLength, sha256: createHash('sha256').update(content).digest('hex'), manifest, entries: Object.freeze([...entries.keys()]) });
+}
+
+function validateThemeRelease(entries, manifest) {
+  const templates = Object.create(null);
+  for (const [name, content] of entries) {
+    if (!name.startsWith(`${manifest.templatesDirectory}/`) || !name.endsWith('.html')) continue;
+    templates[name.slice(manifest.templatesDirectory.length + 1, -5)] = content.toString('utf8');
+  }
+  if (manifest.dependencies.length === 0) {
+    for (const name of REQUIRED_THEME_TEMPLATES) {
+      if (!Object.hasOwn(templates, name)) throw new Error(`Root Theme is missing required template ${name}.html.`);
+    }
+  }
+  validateDeclarativeThemeAssets({
+    manifest,
+    themeConfig: entries.get(manifest.themeConfigEntry).toString('utf8'),
+    stylesheet: entries.get(manifest.styleEntry).toString('utf8'),
+    templates,
+    slots: ['content'],
+  });
 }
 
 async function collectFiles(root, required, directories) {

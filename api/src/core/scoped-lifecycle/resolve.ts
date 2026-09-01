@@ -22,7 +22,11 @@ export type ResolvedLifecycle = Readonly<{
 }>;
 
 export type LifecycleActivationMode = 'network-or-site' | 'site-only';
-export type LifecycleResolveOptions = Readonly<{ activationMode?: LifecycleActivationMode }>;
+export type LifecycleDependencyMode = 'active' | 'available';
+export type LifecycleResolveOptions = Readonly<{
+  activationMode?: LifecycleActivationMode;
+  dependencyMode?: LifecycleDependencyMode;
+}>;
 
 export function resolveEffectiveLifecycle(
   scope: AdminScope,
@@ -31,7 +35,15 @@ export function resolveEffectiveLifecycle(
   manifests: ReadonlyMap<string, LifecycleManifest>,
   options: LifecycleResolveOptions = {},
 ): ResolvedLifecycle {
-  return resolveWithDependencies(scope, rows, manifest, manifests, new Set(), options.activationMode ?? 'network-or-site');
+  return resolveWithDependencies(
+    scope,
+    rows,
+    manifest,
+    manifests,
+    new Set(),
+    options.activationMode ?? 'network-or-site',
+    options.dependencyMode ?? 'active',
+  );
 }
 
 export function resolveNearestLifecycle(
@@ -81,6 +93,7 @@ function resolveWithDependencies(
   manifests: ReadonlyMap<string, LifecycleManifest>,
   resolving: ReadonlySet<string>,
   activationMode: LifecycleActivationMode,
+  dependencyMode: LifecycleDependencyMode,
 ): ResolvedLifecycle {
   const lifecycle = resolveNearestLifecycle(scope, rows, manifest, { activationMode });
   if (lifecycle.state !== 'enabled') return lifecycle;
@@ -92,7 +105,8 @@ function resolveWithDependencies(
     if (!dependencyManifest || dependencyManifest.version !== dependency.version) {
       return { state: 'disabled', source: lifecycle.source };
     }
-    if (resolveWithDependencies(scope, rows, dependencyManifest, manifests, next, activationMode).state !== 'enabled') {
+    if (dependencyMode === 'active'
+      && resolveWithDependencies(scope, rows, dependencyManifest, manifests, next, activationMode, dependencyMode).state !== 'enabled') {
       return { state: 'disabled', source: lifecycle.source };
     }
   }

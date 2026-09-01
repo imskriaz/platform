@@ -1,3 +1,4 @@
+import { SUPPORTED_THEME_SLOT_API_VERSION } from '@platform/extensions';
 import type { ComponentType, ReactNode } from "react";
 import type { FormThemeAdapter } from "./form-theme";
 import {
@@ -5,7 +6,7 @@ import {
   type BlockThemeDefinition,
 } from "./block-theme.ts";
 
-export const SITE_THEME_SLOT_API_VERSION = 4;
+export const SITE_THEME_SLOT_API_VERSION = SUPPORTED_THEME_SLOT_API_VERSION;
 export const SITE_EXTENSION_API_VERSION = 4;
 
 const MAX_EXTENSION_PACKAGES = 100;

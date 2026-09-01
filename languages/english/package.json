@@ -3,5 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./manifest.json" }
+  "exports": { ".": "./manifest.json" },
+  "scripts": {
+    "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family language --manifest manifest.json",
+    "check:release": "pnpm check:manifest",
+    "test": "pnpm check:manifest"
+  }
 }

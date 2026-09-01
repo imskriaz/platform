@@ -16,6 +16,13 @@ test('lifecycle fails closed when a dependency is unavailable or inactive', () =
   const dependent = { ...manifest, key: 'dependent', dependencies: [{ key: manifest.key, version: manifest.version }] };
   const manifests = new Map([[manifest.key, manifest], [dependent.key, dependent]]);
   assert.equal(resolveEffectiveLifecycle(scope, [row(null, null, 'disabled'), { ...row(null, null, 'enabled'), key: dependent.key }], dependent, manifests).state, 'disabled');
+  assert.equal(resolveEffectiveLifecycle(
+    scope,
+    [{ ...row('2', '9', 'enabled'), key: dependent.key }],
+    dependent,
+    manifests,
+    { activationMode: 'site-only', dependencyMode: 'available' },
+  ).state, 'enabled');
 });
 
 test('Platform availability does not activate a Plugin or Language below Platform', () => {

@@ -8,7 +8,8 @@ const MAX_SQL_BYTES = 16 * 1024;
 const MAX_SQL_PARAMETERS = 64;
 const MAX_CREDENTIAL_BYTES = 44 * 1024;
 const MAX_CIPHERTEXT_BYTES = 64 * 1024;
-const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|do|call)\b/iu;
+const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|call)\b/iu;
+const ANONYMOUS_DO_SQL = /^(?:(?:\s+)|(?:--[^\r\n]*(?:\r?\n|$))|(?:\/\*[\s\S]*?\*\/))*do\b/iu;
 const PLUGIN_KEY = /^[a-z][a-z0-9-]{0,63}$/u;
 const CONTRIBUTION_KEY = /^[a-z][a-z0-9-]{0,63}(?:\.[a-z][a-z0-9-]{0,63})+$/u;
 const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/u;
@@ -181,7 +182,7 @@ async function transactionRpc(invocationId, operation) {
   const client = Object.freeze({
     query: async (sql, values = []) => {
       if (typeof sql !== 'string' || sql.length === 0 || Buffer.byteLength(sql, 'utf8') > MAX_SQL_BYTES
-        || FORBIDDEN_SQL.test(sql) || sql.includes(';') || !Array.isArray(values)
+        || FORBIDDEN_SQL.test(sql) || ANONYMOUS_DO_SQL.test(sql) || sql.includes(';') || !Array.isArray(values)
         || values.length > MAX_SQL_PARAMETERS || jsonBytes(values) > MAX_MESSAGE_BYTES) {
         throw coded('transaction.query_invalid');
       }

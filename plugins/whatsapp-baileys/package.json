@@ -10,8 +10,9 @@
     "./registration": "./src/registration.ts"
   },
   "scripts": {
-    "build:marketplace": "node ../../core/extensions/scripts/build-plugin-marketplace.mjs --root . --output dist/whatsapp-baileys-1.0.0.zip --entry src/registration.ts",
-    "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family plugin --manifest manifest.json",
+    "build:marketplace": "node ../../core/extensions/scripts/build-plugin-marketplace.mjs --root . --entry src/registration.ts",
+    "check:manifest": "node ../../core/extensions/scripts/check-manifest.mjs --family plugin --manifest manifest.json --entry src/registration.ts",
+    "check:release": "pnpm check:manifest && pnpm check-types && pnpm test && pnpm build:marketplace",
     "check-types": "tsc --noEmit",
     "test": "pnpm check:manifest && node --test src/*.test.mts"
   },

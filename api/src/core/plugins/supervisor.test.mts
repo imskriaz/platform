@@ -184,6 +184,50 @@ test('keeps Marketplace SQL on the published notification relation capability', 
   }
 });
 
+test('allows a bounded PostgreSQL upsert while continuing to reject anonymous DO blocks', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
+  await writeFile(join(directory, 'server.mjs'), `
+    export const registration = Object.freeze({
+      registerNotificationDrivers(scope) {
+        scope.register({
+          key: 'sample.delivery', supportedTypes: ['sample'], configurationMode: 'manual',
+          ready() { return true; }, async send(channel) {
+            let blocked = '';
+            await scope.runTransaction({}, async (client) => {
+              await client.query(
+                'INSERT INTO channel_meta (channel_id, meta_key, meta_value) VALUES ($1, $2, $3) ON CONFLICT (channel_id, meta_key) DO UPDATE SET meta_value = EXCLUDED.meta_value',
+                [channel.id, 'sample.state', '{}']
+              );
+              try { await client.query('DO $$ BEGIN NULL; END $$', []); }
+              catch (error) { blocked = error.code; }
+            });
+            return { providerMessageId: blocked };
+          }
+        });
+      }
+    });
+  `);
+  const queries: string[] = [];
+  const supervisor = new IsolatedPluginSupervisor({
+    startupTimeoutMs: 2_000,
+    runTransaction: async (_context, operation) => operation({
+      query: async <Row = Record<string, unknown>,>(sql: string) => { queries.push(sql); return { rows: [] as Row[], rowCount: 1 }; },
+    }),
+  });
+  const plugin = await supervisor.start({ key: 'sample', version: '1.0.0', releasePath: directory, serverEntry: 'server.mjs' });
+  try {
+    assert.deepEqual(await plugin.invoke({
+      target: 'notificationDriver', key: 'sample.delivery', method: 'send',
+      args: [{ id: '1', type: 'sample' }, { idempotencyKey: 'request-1' }], deadlineAt: Date.now() + 1_000,
+    }), { providerMessageId: 'transaction.query_invalid' });
+    assert.equal(queries.length, 1);
+    assert.match(queries[0]!, /ON CONFLICT.*DO UPDATE/u);
+  } finally {
+    await plugin.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('mediates credential operations through the invocation-bound host vault without child secrets', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'platform-plugin-'));
   await writeFile(join(directory, 'server.mjs'), `

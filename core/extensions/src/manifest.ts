@@ -48,6 +48,7 @@ const VERSION = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:
 const LOCALE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/u;
 const PATH_SEGMENT = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u;
 const TEXT_DOMAIN = /^[a-z][a-z0-9-]{0,63}$/u;
+export const SUPPORTED_THEME_SLOT_API_VERSION = 4;
 
 export function validateExtensionIdentity<T extends ExtensionIdentity>(identity: T, family: string): T {
   validateIdentityValue(identity, family);
@@ -65,7 +66,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
 export function parseThemeManifest(value: unknown): ThemeManifest {
   const input = validateIdentityValue(value, 'Theme');
   assertKeys(input, ['key', 'name', 'summary', 'author', 'version', 'hostApi', 'allowedScopes', 'dependencies', 'slotApiVersion', 'styleEntry', 'themeConfigEntry', 'templatesDirectory', 'translation'], 'Theme');
-  if (!Number.isSafeInteger(input.slotApiVersion) || (input.slotApiVersion as number) < 1
+  if (input.slotApiVersion !== SUPPORTED_THEME_SLOT_API_VERSION
     || input.styleEntry !== 'style.css'
     || input.themeConfigEntry !== 'theme.json'
     || input.templatesDirectory !== 'templates') invalid('Theme', input.key);
@@ -82,9 +83,9 @@ export function parseLanguageManifest(value: unknown): LanguageManifest {
     || typeof input.flagEmoji !== 'string' || !/^\p{Regional_Indicator}{2}$/u.test(input.flagEmoji)
     || typeof input.pathSegment !== 'string' || !PATH_SEGMENT.test(input.pathSegment)
     || (hasCatalog && (typeof input.textDomain !== 'string' || !TEXT_DOMAIN.test(input.textDomain)
-      || input.templateEntry !== 'platform.pot'
-      || typeof input.sourceEntry !== 'string' || !catalogName(input.sourceEntry, input.locale, 'po')
-      || typeof input.translationEntry !== 'string' || !catalogName(input.translationEntry, input.locale, 'mo')))) invalid('Language', input.key);
+      || input.templateEntry !== `${input.textDomain}.pot`
+      || typeof input.sourceEntry !== 'string' || !catalogName(input.sourceEntry, input.textDomain, input.locale, 'po')
+      || typeof input.translationEntry !== 'string' || !catalogName(input.translationEntry, input.textDomain, input.locale, 'mo')))) invalid('Language', input.key);
   return freezeManifest(input as unknown as LanguageManifest);
 }
 
@@ -115,7 +116,7 @@ export function validateExtensionDependencyGraph<T extends ExtensionIdentity>(ma
   manifests.forEach(visit);
 }
 
-export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && KEY.test(value); }
+export function validExtensionKey(value: unknown): value is string { return typeof value === 'string' && value.length <= 64 && KEY.test(value); }
 export function validExtensionVersion(value: unknown): value is string { return typeof value === 'string' && value.length <= 50 && VERSION.test(value); }
 export type ExtensionUpdateChannel = 'stable' | 'beta';
 export function extensionVersionChannel(version: string): ExtensionUpdateChannel {
@@ -169,14 +170,13 @@ function validateIdentityValue(value: unknown, family: string): Record<string, u
   const key = input?.key;
   const dependencies = input?.dependencies;
   const allowedScopes = input?.allowedScopes;
-  if (!KEY.test(typeof key === 'string' ? key : '') || (key as string).length > 160
+  if (!validExtensionKey(key)
     || !safeText(input?.name, 160) || !safeText(input?.summary, 500) || !safeText(input?.author, 160)
     || !validExtensionVersion(input?.version)
     || input?.hostApi !== 1 || !Array.isArray(allowedScopes) || !validScopes(allowedScopes)
     || !Array.isArray(dependencies) || dependencies.length > 50
     || dependencies.some((dependency) => !dependency || typeof dependency !== 'object' || Array.isArray(dependency)
-      || typeof (dependency as Record<string, unknown>).key !== 'string'
-      || !KEY.test((dependency as Record<string, unknown>).key as string)
+      || !validExtensionKey((dependency as Record<string, unknown>).key)
       || !validExtensionVersion((dependency as Record<string, unknown>).version))) {
     throw new Error(`${family} manifest ${JSON.stringify(key)} is invalid.`);
   }
@@ -191,24 +191,30 @@ function assertKeys(input: Record<string, unknown>, allowed: readonly string[], 
 }
 
 function validateTranslationDeclaration(value: unknown, family: string, key: unknown): void {
+  if (value === undefined) return;
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(family, key);
   const declaration = value as Record<string, unknown>;
   if (typeof declaration.textDomain !== 'string' || !TEXT_DOMAIN.test(declaration.textDomain)
-    || !Array.isArray(declaration.sourceRoots) || declaration.sourceRoots.length > 20
+    || !Array.isArray(declaration.sourceRoots) || declaration.sourceRoots.length < 1 || declaration.sourceRoots.length > 20
     || declaration.sourceRoots.some((root) => typeof root !== 'string' || !root.trim() || root.startsWith('/') || root.includes('..') || /[\u0000-\u001F\u007F]/u.test(root))) invalid(family, key);
+  if (Object.keys(declaration).some((property) => !['textDomain', 'sourceRoots'].includes(property))) invalid(family, key);
 }
 
 function freezeManifest<T extends ExtensionIdentity>(manifest: T): T {
   manifest.dependencies.forEach(Object.freeze);
   Object.freeze(manifest.dependencies);
   Object.freeze(manifest.allowedScopes);
+  const translation = (manifest as T & { translation?: TranslationDeclaration }).translation;
+  if (translation) {
+    Object.freeze(translation.sourceRoots);
+    Object.freeze(translation);
+  }
   return Object.freeze(manifest);
 }
 
-function catalogName(value: string, locale: string, extension: 'po' | 'mo'): boolean {
-  return new RegExp(`^[a-z][a-z0-9-]*-${escapeRegExp(locale)}\\.${extension}$`, 'u').test(value);
+function catalogName(value: string, textDomain: string, locale: string, extension: 'po' | 'mo'): boolean {
+  return value === `${textDomain}-${locale}.${extension}`;
 }
-function escapeRegExp(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'); }
 function invalid(family: string, key: unknown): never { throw new Error(`${family} manifest ${JSON.stringify(key)} is invalid.`); }
 function safeText(value: unknown, maximum: number): value is string {
   return typeof value === 'string' && value.length >= 1 && value.length <= maximum && value.trim() === value && !/[\u0000-\u001F\u007F]/u.test(value);

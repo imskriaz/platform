@@ -1,64 +1,89 @@
-# Language development standard
+# Language developer guide
 
-Languages are data catalogs, never executable extensions. Core owns catalog parsing, locale selection, plural evaluation, and lifecycle. Resource authorities own translations of editable content. Keep those authorities separate.
+Languages are bounded data catalogs, never executable extensions. Core owns catalog parsing, locale selection, fallback, plural evaluation, and lifecycle. Each editable resource owns its localized records separately.
 
-## Package and manifest
+## Package models
 
-Every Language package contains `manifest.json` and a workspace `package.json`. The manifest declares shared identity fields (`key`, `name`, `summary`, public `author`, and semver `version`), canonical BCP-47 `locale`, a two-code-point `flagEmoji`, a URL-safe `pathSegment`, and optional catalog fields. `author` and `version` retain WordPress-style public extension metadata parity. A catalog Language declares all four fields together:
-Language releases follow the same stable/beta channel and strictly increasing semver policy. Automatic Language updates are opt-in and remain data-only; the new catalog requires a trusted central Marketplace attestation and exact artifact verification before staging.
+- Source language: a manifest only. English uses Core source strings and is not a Marketplace archive.
+- Catalog language: a manifest plus synchronized POT, PO, and MO files. This is the distributable model.
 
-- `textDomain` (lowercase kebab case);
-- `templateEntry` (the POT template, currently `platform.pot`);
-- `sourceEntry` (locale-specific `.po`, for example `platform-bn.po`);
-- `translationEntry` (locale-specific compiled `.mo`, for example `platform-bn.mo`).
+Use `languages/<key>/` with `manifest.json` and `package.json`. A catalog manifest is:
 
-English may remain a data-only manifest because Core's source strings are the English fallback. A non-English catalog must ship all three Gettext assets. Paths are relative to the package root and are validated before loading.
-
-## Catalog workflow
-
-Use the shared generator; do not add gettext libraries, runtime shims, or a second catalog format:
-
-```text
-pnpm --filter <language> generate:gettext
-pnpm --filter <language> check:gettext
-pnpm --filter <language> check:manifest
-pnpm --filter <language> check:coverage
-pnpm --filter <language> build:marketplace
-pnpm --filter <language> test
+```json
+{
+  "key": "bangla",
+  "name": "বাংলা",
+  "summary": "বাংলা ভাষা প্যাক।",
+  "author": "Platform Community",
+  "version": "1.0.0",
+  "hostApi": 1,
+  "allowedScopes": ["platform", "network", "site"],
+  "dependencies": [],
+  "locale": "bn",
+  "flagEmoji": "🇧🇩",
+  "pathSegment": "bn",
+  "textDomain": "platform",
+  "templateEntry": "platform.pot",
+  "sourceEntry": "platform-bn.po",
+  "translationEntry": "platform-bn.mo"
+}
 ```
 
-The generator preserves contexts, plural entries, catalog-specific `Plural-Forms`, deterministic ordering, and deterministic MO bytes. PO entries must have valid quoted fields, unique context+msgid keys, contiguous plural indexes, and translations matching the declared plural count. Treat a stale POT or MO as a release failure.
+The four catalog fields are all-or-none. Filenames are bound to `textDomain` and `locale`: `<domain>.pot`, `<domain>-<locale>.po`, and `<domain>-<locale>.mo`. Package and manifest versions must match. Keys are lowercase kebab case with at most 64 characters; dependencies are exact and acyclic.
 
-## Runtime and security
+The current locale contract accepts a two- or three-letter lowercase language with an optional uppercase two-letter region, for example `bn` or `en-US`. `pathSegment` is lowercase and URL-safe. `flagEmoji` is exactly two regional-indicator characters. These are current platform constraints, not a claim of complete BCP-47 coverage.
 
-Core loads the declared `.mo` by package metadata and parses bounded UTF-8 data. Language files are never imported or evaluated. Do not put JavaScript/TypeScript entrypoints, hooks, route handlers, database access, secrets, or executable templates in a Language package. Keep release contents to the manifest, catalog assets, package metadata, and license files.
+## Gettext workflow
 
-## Translation coverage
+Use the shared generator; do not introduce another catalog format or runtime:
 
-Catalogs cover Core, Plugin, and Theme user-facing strings: labels, descriptions, navigation, blocks/patterns, settings, notices, validation messages, and accessibility text. Message IDs and contexts are stable API. Do not translate internal keys, capability identifiers, URLs, machine diagnostics, or opaque configuration.
+```text
+corepack pnpm --filter @platform/language-bangla generate:gettext
+corepack pnpm --filter @platform/language-bangla check:gettext
+corepack pnpm --filter @platform/language-bangla check:manifest
+corepack pnpm --filter @platform/language-bangla check:coverage
+corepack pnpm --filter @platform/language-bangla test
+corepack pnpm --filter @platform/language-bangla build:marketplace
+corepack pnpm --filter @platform/language-bangla check:release
+```
 
-Editable resource data has a different authority. Each post, term, setting, widget, or extension-owned record that exposes user-facing fields needs one stable translation identity and typed translatable fields. The UI must provide:
+The generator validates quoted PO syntax, unique context plus message IDs, plural headers/indexes, locale identity, deterministic ordering, and deterministic MO bytes. `check:gettext` fails when POT or MO output is stale. `check:manifest` validates package-version parity and confined declared assets. `build:marketplace` derives `dist/<key>-<version>.zip` containing only the manifest and three catalogs.
 
-1. language selection;
-2. a clearly marked, read-only primary-language fallback when no override exists;
-3. an explicit save that creates the locale override;
-4. a revision-safe reset that removes only the override.
+English is deliberately different:
 
-Never silently copy, overwrite, detach, or merge another locale's value. Preserve tenant, authorization, RLS, publish, and conflict rules for the resource owner.
+```text
+corepack pnpm --filter @platform/language-english check:release
+```
 
-## Locale behavior
+Do not add a Marketplace build command to a source-only Language.
 
-Use exact locale matching first, then language-family matching, then the Site default. Accept canonical hyphenated tags and normalize browser underscore forms before matching. A missing catalog or translation is an explicit fallback, not an error that changes the source value.
+## Message design and coverage
 
-## Verification and release
+Use stable source messages and `msgctxt` where identical English text has different meaning. Preserve placeholders exactly. Provide every plural form required by the catalog `Plural-Forms` header. Translate user-facing labels, descriptions, navigation, notices, validation/recovery text, and accessibility names; do not translate keys, capabilities, URLs, diagnostic codes, or opaque configuration.
 
-Run the language checks plus repository-wide lint, typecheck, tests, and production build. Confirm the generated catalog is byte-for-byte current, the MO header locale matches the manifest, plural selection works for representative counts, and no stale/undeclared messages remain. For any UI change covered by the catalog, run Playwright at 1920×1080, 1440×900, 1024×768, and 390×844, including keyboard/accessibility and console/network checks.
+The current coverage checker confirms literal message presence in configured TypeScript/JavaScript roots. It does not prove domain isolation, detect every stale/contextual entry, or scan arbitrary declarative assets automatically. Review the package `check:coverage` roots whenever Core, Plugin, or compiled Theme source moves, and rely on `check:gettext` for PO/MO semantic integrity. Plugin/Theme domain-specific runtime catalogs are not yet loaded independently; the active runtime catalog is locale-wide.
 
-Before publishing, verify:
+## Runtime and fallback
 
-- manifest identity, locale, scope, dependency, and asset names validate;
-- POT/PO/MO are generated and synchronized;
-- all shipped user-facing messages have catalog IDs and contexts;
-- fallback/override/reset behavior is tested for every editable resource;
-- no executable files, secrets, caches, or generated workspace links are included;
-- Marketplace validation accepts only the Language family and its confined assets.
+Core loads bounded UTF-8 MO data and never imports Language code. Exact locale matching is attempted before language-family fallback and then the Site source/default language. Keep related regional choices unambiguous in a deployment; family fallback currently has no user-visible disambiguation policy.
+
+Lifecycle can be scoped at Platform, Network, and Site. Site settings still require operator discipline: current settings validation checks locale shape but does not prove that the selected primary locale is installed and active, and language-state changes do not yet prevent disabling a primary locale. Treat activation and primary-language changes as one reviewed operational change.
+
+## Editable resource translations
+
+Catalogs translate application interface strings. They do not store translated Posts, Pages, terms, settings, widgets, or Plugin records. The owning resource needs one stable translation identity and must preserve its authorization, tenancy, RLS, revision, and publish rules.
+
+The supported editor flow is language selection, marked read-only primary fallback, explicit save to create an override, and revision-safe reset of only that override. Never silently copy or overwrite another locale. Current complete UI coverage exists for Posts/Pages/categories/tags; do not claim the same workflow for settings or arbitrary extension records until their owning contracts implement it.
+
+## Security and release verification
+
+Language archives may not contain JavaScript, TypeScript, hooks, templates, route handlers, database access, secrets, caches, symlinks, or workspace links. Marketplace inspection confines and hashes the archive; installed reconciliation parses the catalog and checks its locale before activation.
+
+Before release:
+
+- Manifest identity, locale, flag, path, domain-bound filenames, scopes, dependencies, and package version validate.
+- POT, PO, and MO are byte-current; representative singular/plural/context lookups pass.
+- Coverage roots include every currently supported code authority and new source strings are translated.
+- Fallback behavior and the affected resource override/reset flows are tested without silent writes.
+- Focused package checks and repository lint, typecheck, full tests, and build pass.
+- Any rendered-string change receives the standard Playwright breakpoint, accessibility, console, and failed-request checks.

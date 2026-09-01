@@ -59,3 +59,39 @@ test('availability-only scopes use exact state filters for site-only Themes', as
   const page = await service.list(adminContext, { scopeType: 'network', networkId: '2' }, { state: 'enabled' });
   assert.equal(page.items.length, 1);
 });
+
+test('exclusive child Theme activation requires an available parent without activating it separately', async () => {
+  const parent: LifecycleDefinition = { ...definition, key: 'parent-theme', name: 'Parent Theme', allowedScopes: ['site'] };
+  const child: LifecycleDefinition = {
+    ...definition,
+    key: 'child-theme',
+    name: 'Child Theme',
+    allowedScopes: ['site'],
+    dependencies: [{ key: parent.key, version: parent.version }],
+  };
+  let rows: LifecycleRow[] = [];
+  let written: readonly { key: string; desiredState: string }[] = [];
+  const mutableRepository: LifecycleRepository = {
+    list: async () => rows,
+    replaceStates: async (_scope, changes) => {
+      written = changes;
+      rows = changes.map((change) => ({
+        key: change.key,
+        networkId: change.scope.networkId ?? null,
+        siteId: change.scope.siteId ?? null,
+        status: change.desiredState === 'inherit' ? 'disabled' : change.desiredState,
+      }));
+    },
+  };
+  const service = new ScopedLifecycleAdmin([parent, child], mutableRepository, 'Theme', true, 'site-only', 'available');
+  const selectedScope = { scopeType: 'site' as const, networkId: '2', siteId: '9' };
+  const before = await service.get(context, selectedScope, child.key);
+  const result = await service.updateState(context, selectedScope, child.key, {
+    desired_state: 'enabled',
+    revision: before.revision,
+    scope: { scope_type: 'site' },
+  });
+  assert.deepEqual(written.map(({ key, desiredState }) => ({ key, desiredState })), [{ key: child.key, desiredState: 'enabled' }]);
+  assert.equal(result.effectiveState, 'enabled');
+  assert.equal(result.blockers.length, 0);
+});

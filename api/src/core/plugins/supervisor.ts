@@ -28,7 +28,8 @@ const MAX_INVOCATION_BYTES = 1024 * 1024;
 const MAX_SQL_BYTES = 16 * 1024;
 const MAX_SQL_PARAMETERS = 64;
 const MAX_SQL_ROWS = 10_000;
-const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|do|call)\b/iu;
+const FORBIDDEN_SQL = /\b(?:copy|set\s+role|create|alter|drop|grant|revoke|vacuum|truncate|call)\b/iu;
+const ANONYMOUS_DO_SQL = /^(?:(?:\s+)|(?:--[^\r\n]*(?:\r?\n|$))|(?:\/\*[\s\S]*?\*\/))*do\b/iu;
 const CONTRACT_ID = /^[a-z][a-z0-9-]{0,63}\.[a-z][a-z0-9.-]{0,63}$/u;
 const ALLOWED_PLUGIN_RELATIONS = Object.freeze([
   // WhatsApp and other notification drivers persist only through these
@@ -281,7 +282,7 @@ function createTransactionSession(
               if (typeof command.requestId !== 'string' || typeof command.sql !== 'string'
                 || !Array.isArray(command.values) || command.sql.length === 0
                 || Buffer.byteLength(command.sql, 'utf8') > MAX_SQL_BYTES
-                || FORBIDDEN_SQL.test(command.sql) || command.sql.includes(';')
+                || FORBIDDEN_SQL.test(command.sql) || ANONYMOUS_DO_SQL.test(command.sql) || command.sql.includes(';')
                 || command.values.length > MAX_SQL_PARAMETERS || jsonBytes(command.values) > MAX_INVOCATION_BYTES
                 || !relationsAllowed(command.sql, invocation.allowedRelations)) {
                 sendTransactionError(child, command.requestId, 'transaction.query_invalid');
@@ -343,7 +344,10 @@ function relationsAllowed(sql: string, allowed: readonly string[]): boolean {
   const text = sql
     .replace(/--[^\r\n]*/gu, ' ')
     .replace(/\/\*[\s\S]*?\*\//gu, ' ')
-    .replace(/'(?:''|[^'])*'/gu, "''");
+    .replace(/'(?:''|[^'])*'/gu, "''")
+    // PostgreSQL upsert syntax contains UPDATE without naming a second
+    // relation. Do not mistake `DO UPDATE SET` for `UPDATE <table>`.
+    .replace(/\bdo\s+update\s+set\b/giu, 'do conflict_update set');
   const ctes = new Set<string>();
   for (const match of text.matchAll(/\b(?:with|,)\s*([a-z_][a-z0-9_]*)\s+as\s*\(/giu)) {
     ctes.add(match[1]!.toLowerCase());

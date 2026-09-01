@@ -1615,6 +1615,10 @@ export function useUpdateAdminLanguageState(
     onSuccess: (data, variables, ...arguments_) => {
       queryClient.setQueryData(queryKeys.adminLanguage(variables.languageKey, scopeToQuery(data.selected_scope)), data);
       queryClient.invalidateQueries({ queryKey: queryKeys.adminLanguages });
+      // This shared prefix covers the active-language list and every
+      // locale-specific catalog, including catalogs configured as infinitely
+      // fresh between lifecycle changes.
+      queryClient.invalidateQueries({ queryKey: queryKeys.activeLanguages });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard });
       options?.onSuccess?.(data, variables, ...arguments_);
     },
