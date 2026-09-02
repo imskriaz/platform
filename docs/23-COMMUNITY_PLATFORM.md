@@ -70,8 +70,10 @@ through a Profile-owned security-definer projection, applies Core typed field
 audiences and redaction rules, and excludes password/hidden values. Self-value reads
 project the effective schema and audience-visible answers; revision-safe updates use
 the shared FieldRuntime and only replace addressed field identities. Seeded Networks
-activate Profile explicitly through the real lifecycle hierarchy. The next Profile
-slice is privacy export/erasure behavior, followed by the social graph.
+activate Profile explicitly through the real lifecycle hierarchy. Profile also
+exposes a capability-gated export and revision-bound erasure operation for its own
+field-value authority; Core identity, membership, legal, and audit records are not
+implicitly deleted. The next Profile slice is the social graph.
 
 ## Slice acceptance
 

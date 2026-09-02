@@ -65,6 +65,9 @@ export type MemberPage = Schemas['MemberPage'];
 export type MemberProfile = Schemas['MemberProfile'];
 export type ProfileFieldValues = Schemas['ProfileFieldValues'];
 export type UpdateProfileFieldValuesInput = Schemas['UpdateProfileFieldValuesInput'];
+export type ProfilePrivacyExport = Schemas['ProfilePrivacyExport'];
+export type EraseProfileDataInput = Schemas['EraseProfileDataInput'];
+export type ProfilePrivacyErasure = Schemas['ProfilePrivacyErasure'];
 export type ListMembersQuery = NonNullable<operations['listMembers']['parameters']['query']>;
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type ListAccessibleNetworksQuery = NonNullable<operations['listAccessibleNetworks']['parameters']['query']>;
@@ -640,6 +643,31 @@ export function useUpdateMyProfileFields(options?: UseMutationOptions<ProfileFie
     ...options,
     onSuccess: (...args) => {
       queryClient.setQueryData([...queryKeys.members, 'me', 'fields'], args[0]);
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+export function useMyProfileExport(options?: Omit<UseQueryOptions<ProfilePrivacyExport, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery({
+    queryKey: [...queryKeys.members, 'me', 'profile-data'],
+    queryFn: () => browserApi.request<ProfilePrivacyExport>('/api/v1/members/me/profile-data'),
+    ...options,
+  });
+}
+
+export function useEraseMyProfileData(options?: UseMutationOptions<ProfilePrivacyErasure, ApiError, EraseProfileDataInput>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<ProfilePrivacyErasure>('/api/v1/members/me/profile-data', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.members, 'me', 'fields'] });
+      queryClient.invalidateQueries({ queryKey: [...queryKeys.members, 'me', 'profile-data'] });
       options?.onSuccess?.(...args);
     },
   });

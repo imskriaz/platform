@@ -124,6 +124,27 @@ export class ProfileValuesService {
     return updated;
   }
 
+  async export(tenant: TenantContext, actor: ProfileValuesActor) {
+    return {
+      profile: await this.get(tenant, actor),
+      exported_at: new Date().toISOString(),
+    };
+  }
+
+  async erase(tenant: TenantContext, actor: ProfileValuesActor, revision: string) {
+    this.validateActor(actor);
+    if (!/^[A-Za-z0-9_-]{43}$/u.test(revision)) throw new ProfileValuesRevisionConflictError();
+    const erased = await this.runTransaction(profileValuesTransactionContext(tenant, actor), async (client) => {
+      const schema = await this.fields.getEffective(tenant, actor, client);
+      const current = await this.repository.read(client, actor.userId);
+      if (profileValuesRevision(schema.revision, current) !== revision) throw new ProfileValuesRevisionConflictError();
+      return { count: await this.repository.erase(client, actor.userId), schemaRevision: schema.revision };
+    });
+    const result = { erased_field_count: erased.count, revision: profileValuesRevision(erased.schemaRevision, []) };
+    await this.hooks?.doAction('profile.member.erased', tenant, actor, result);
+    return result;
+  }
+
   private validateActor(actor: ProfileValuesActor): void {
     if (!/^[1-9][0-9]*$/u.test(actor.userId)) throw new ProfileValuesForbiddenError();
   }

@@ -230,6 +230,37 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '422': {$ref: '#/components/responses/Error'}
+  /members/me/profile-data:
+    get:
+      operationId: exportMyProfileData
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: The authenticated member's Profile-owned export.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfilePrivacyExport'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: eraseMyProfileData
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EraseProfileDataInput'}
+      responses:
+        '200':
+          description: Profile-owned field values erased for the authenticated member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfilePrivacyErasure'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /networks:
     get:
       operationId: listAccessibleNetworks
@@ -4102,6 +4133,26 @@ components:
           type: array
           maxItems: 500
           items: {$ref: '#/components/schemas/FormAnswer'}
+    ProfilePrivacyExport:
+      type: object
+      additionalProperties: false
+      required: [profile, exported_at]
+      properties:
+        profile: {$ref: '#/components/schemas/ProfileFieldValues'}
+        exported_at: {type: string, format: date-time}
+    EraseProfileDataInput:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    ProfilePrivacyErasure:
+      type: object
+      additionalProperties: false
+      required: [erased_field_count, revision]
+      properties:
+        erased_field_count: {type: integer, minimum: 0, maximum: 500}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
     NetworkAccess:
       type: object
       required: [id, name, can_administer, sites]

@@ -111,6 +111,7 @@ when its owner is inactive or uninstalled.
 | Roles and capabilities | Role/capability contribution registry | Definitions leave the effective registry; historical grants are retired only through an explicit migration |
 | Notifications and integrations | Notification-driver and managed-connection registries | Vault credentials bind to Plugin/resource identity and are revoked during uninstall |
 | Internationalization | Language/catalog contract | Catalog data leaves with the release; user content translations remain under their resource authority |
+| Privacy export and erasure | Profile-owned typed exporter/eraser callbacks and explicit HTTP operations | Export is audience-filtered; erasure is revision-bound and removes only the owner's Profile rows, never shared identity, legal, or audit records |
 | Install, update, enable, disable, uninstall | `pluginLifecycle` and migration ledger | Dependency-ordered, timeout-bounded callbacks, append-only migrations, and explicit owner cleanup |
 
 Adding behavior means declaring a typed contribution or migration in the

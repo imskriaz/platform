@@ -54,7 +54,8 @@ Remaining product work:
   Messaging. The Profile-owned member directory foundation is complete;
   connections ship with Profile and Memberships remains independent.
 - Finish Profile self-owned typed-value editing and privacy export/erasure; member
-  detail, typed values and server-enforced audiences are now shipped. Continue with global member/community search,
+  detail, typed values, server-enforced audiences, export, and Profile-owned erasure
+  are now shipped. Continue with global member/community search,
   notification preferences, privacy export/erasure, push delivery through the
   existing channels, and operator health surfaces.
 - Build the mobile application only after those browser/API slices are accepted.

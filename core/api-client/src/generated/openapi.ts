@@ -230,6 +230,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/me/profile-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportMyProfileData"];
+        put?: never;
+        post?: never;
+        delete: operations["eraseMyProfileData"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/networks": {
         parameters: {
             query?: never;
@@ -3023,6 +3039,18 @@ export interface components {
             revision: string;
             answers: components["schemas"]["FormAnswer"][];
         };
+        ProfilePrivacyExport: {
+            profile: components["schemas"]["ProfileFieldValues"];
+            /** Format: date-time */
+            exported_at: string;
+        };
+        EraseProfileDataInput: {
+            revision: string;
+        };
+        ProfilePrivacyErasure: {
+            erased_field_count: number;
+            revision: string;
+        };
         NetworkAccess: {
             id: string;
             name: string;
@@ -5490,6 +5518,57 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+        };
+    };
+    exportMyProfileData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticated member's Profile-owned export. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePrivacyExport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    eraseMyProfileData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EraseProfileDataInput"];
+            };
+        };
+        responses: {
+            /** @description Profile-owned field values erased for the authenticated member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfilePrivacyErasure"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listAccessibleNetworks: {

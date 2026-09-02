@@ -51,6 +51,11 @@ export type ProfileActionDefinitions = {
     actor: MemberProfileActor,
     result: import('@platform/api-client').ProfileFieldValues,
   ];
+  'profile.member.erased': readonly [
+    tenant: TenantContext,
+    actor: MemberProfileActor,
+    result: import('@platform/api-client').ProfilePrivacyErasure,
+  ];
 };
 
 export type ProfileHooks = HookScope<ProfileActionDefinitions, ProfileFilterDefinitions>;
@@ -73,6 +78,7 @@ export function createProfileHooks(
       'profile.member.get',
       'profile.member.viewed',
       'profile.member.updated',
+      'profile.member.erased',
     ],
   });
   for (const register of registrations) register(hooks);

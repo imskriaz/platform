@@ -33,6 +33,11 @@ function service(definition: ProfileFieldSchema, rows: ProfileValueRow[]) {
   const calls: { fieldIds: readonly string[]; values: readonly unknown[] }[] = [];
   const repository = {
     read: async () => rows,
+    erase: async () => {
+      const count = rows.length;
+      rows.length = 0;
+      return count;
+    },
     replace: async (_client: never, _actor: string, fieldIds: readonly string[], values: readonly { field_id?: string; field_key: string; occurrence_path: string[]; value: FieldValue }[]) => {
       calls.push({ fieldIds, values });
       for (const id of fieldIds) {
@@ -77,4 +82,18 @@ test('self updates reject read-only fields and only replace addressed field iden
     () => result.replace(tenant, actor, { revision: profileValuesRevision(definition.revision, rows), answers: [{ field_key: 'locked', occurrence_path: [], value: 'Nope' }] }),
     ProfileValuesForbiddenError,
   );
+});
+
+test('Profile export is audience-safe and erasure is revision-bound to Profile-owned values', async () => {
+  const definition = schema([field('11', 'bio')]);
+  const rows = [row('11', 'bio', 'Hello')];
+  const { result } = service(definition, rows);
+  const exported = await result.export(tenant, actor);
+  assert.deepEqual(exported.profile.answers, [{ field_key: 'bio', occurrence_path: [], value: 'Hello' }]);
+  assert.match(exported.exported_at, /^2026-/u);
+  const revision = profileValuesRevision(definition.revision, rows);
+  const erased = await result.erase(tenant, actor, revision);
+  assert.equal(erased.erased_field_count, 1);
+  assert.deepEqual(rows, []);
+  await assert.rejects(() => result.erase(tenant, actor, revision));
 });

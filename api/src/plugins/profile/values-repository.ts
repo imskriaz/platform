@@ -66,6 +66,14 @@ export class PostgreSQLProfileValuesRepository {
       `, [actorUserId, answer.field_id, answer.occurrence_path, answer.value_kind, ...stored]);
     }
   }
+
+  async erase(client: PoolClient, actorUserId: string): Promise<number> {
+    const result = await client.query(`
+      DELETE FROM user_data
+      WHERE user_id = $1::BIGINT AND record_type = 'field'
+    `, [actorUserId]);
+    return result.rowCount ?? 0;
+  }
 }
 
 export function profileValuesRevision(schemaRevision: string, rows: readonly ProfileValueRow[]): string {

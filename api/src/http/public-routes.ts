@@ -97,7 +97,7 @@ export type PublicRouteServices = {
   profileActivation: Pick<ProfileActivation, 'assertActive'>;
   profileDirectory: Pick<MemberDirectoryService, 'list'>;
   profileMember: Pick<MemberProfileService, 'get'>;
-  profileValues: Pick<ProfileValuesService, 'get' | 'replace'>;
+  profileValues: Pick<ProfileValuesService, 'get' | 'replace' | 'export' | 'erase'>;
   networks: Pick<AccessibleNetworksService, 'list'>;
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
@@ -137,6 +137,10 @@ export async function routePublicOperation(
         return await getMyProfileFields(request, tenant, services, sitePrincipal);
       case 'updateMyProfileFields':
         return await updateMyProfileFields(request, tenant, services, sitePrincipal);
+      case 'exportMyProfileData':
+        return await exportMyProfileData(request, tenant, services, sitePrincipal);
+      case 'eraseMyProfileData':
+        return await eraseMyProfileData(request, tenant, services, sitePrincipal);
       case 'listAccessibleNetworks':
         return await listAccessibleNetworks(request, tenant, services, sitePrincipal);
       case 'listFieldGroups':
@@ -507,6 +511,33 @@ async function updateMyProfileFields(
   ));
 }
 
+async function exportMyProfileData(
+  request: Request,
+  tenant: TenantContext,
+  services: PublicRouteServices,
+  sitePrincipal?: AuthUser,
+): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'view')) throw new ProfileValuesForbiddenError();
+  return jsonResponse(await services.profileValues.export(tenant, profileValuesActor(principal)));
+}
+
+async function eraseMyProfileData(
+  request: Request,
+  tenant: TenantContext,
+  services: PublicRouteServices,
+  sitePrincipal?: AuthUser,
+): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'edit_own')) throw new ProfileValuesForbiddenError();
+  const body = await readStrictJSONObject(request, ['revision'], ['revision'], 4_000);
+  return jsonResponse(await services.profileValues.erase(tenant, profileValuesActor(principal), String(body.revision)));
+}
+
 async function listAccessibleNetworks(
   request: Request,
   tenant: TenantContext,
@@ -563,6 +594,8 @@ function unavailable(operationId: string): Response {
       return apiError(503, 'member_profile_unavailable', 'Member profiles are temporarily unavailable.');
     case 'getMyProfileFields':
     case 'updateMyProfileFields':
+    case 'exportMyProfileData':
+    case 'eraseMyProfileData':
       return apiError(503, 'profile_fields_unavailable', 'Profile fields are temporarily unavailable.');
     case 'listAccessibleNetworks':
       return apiError(503, 'networks_unavailable', 'Networks are temporarily unavailable.');

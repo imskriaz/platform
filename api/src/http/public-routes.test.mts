@@ -35,7 +35,12 @@ function services(authenticated = true): PublicRouteServices {
     profileActivation: { assertActive: async () => undefined },
     profileDirectory: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     profileMember: { get: async () => ({ id: '1', network_id: '1', display_name: 'Member', member_slug: 'member', fields: [] }) },
-    profileValues: { get: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }), replace: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }) },
+    profileValues: {
+      get: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }),
+      replace: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }),
+      export: async () => ({ profile: { schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }, exported_at: '2026-09-02T00:00:00.000Z' }),
+      erase: async () => ({ erased_field_count: 0, revision: 'A'.repeat(43) }),
+    },
     networks: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
@@ -121,6 +126,7 @@ test('routes public resources through generated shapes and strict queries', asyn
   const resourceCases = [
     ['listMembers', '/members?limit=2', 200],
     ['getMyProfileFields', '/members/me/fields', 200],
+    ['exportMyProfileData', '/members/me/profile-data', 200],
     ['listAccessibleNetworks', '/networks?offset=1', 200],
     ['listFieldGroups', '/fields?limit=2', 200],
     ['listPosts', '/posts?limit=2', 200],
@@ -157,6 +163,8 @@ test('routes self Profile field reads and revision-safe updates through the Plug
       received = input;
       return { schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'B'.repeat(43) };
     },
+    export: async () => ({ profile: { schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }, exported_at: '2026-09-02T00:00:00.000Z' }),
+    erase: async () => ({ erased_field_count: 0, revision: 'A'.repeat(43) }),
   };
   const response = await routePublicOperation(
     'updateMyProfileFields',
@@ -170,6 +178,14 @@ test('routes self Profile field reads and revision-safe updates through the Plug
   assert.equal(response.status, 200);
   assert.deepEqual(received, { revision: 'A'.repeat(43), answers: [] });
   assert.equal((await routePublicOperation('getMyProfileFields', new Request('http://site.localhost/members/me/fields'), tenant, services(false))).status, 401);
+  const erased = await routePublicOperation(
+    'eraseMyProfileData',
+    new Request('http://site.localhost/members/me/profile-data', {
+      method: 'DELETE', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ revision: 'A'.repeat(43) }),
+    }), tenant, runtime,
+  );
+  assert.equal(erased.status, 200);
 });
 
 test('requires the Profile capability action for self-value mutations', async () => {
