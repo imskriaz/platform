@@ -14,6 +14,7 @@ import { PostgreSQLProfileEligibilityReader } from './eligibility.ts';
 import { MemberDirectoryService } from './directory-service.ts';
 import { MemberProfileService } from './detail-service.ts';
 import { FieldAudienceResolver } from '../../core/field/audience.ts';
+import { ProfileValuesService } from './values-service.ts';
 
 export function createProfileRegistration(
   authorization: RoleAuthorizationService,
@@ -66,6 +67,14 @@ export function createProfileRegistration(
         profileFields,
         new FieldAudienceResolver(authorization),
         fieldRuntime,
+        undefined,
+        undefined,
+        hooks,
+      ),
+      profileValues: new ProfileValuesService(
+        profileFields,
+        fieldRuntime,
+        new FieldAudienceResolver(authorization),
         undefined,
         undefined,
         hooks,

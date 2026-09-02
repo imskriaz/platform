@@ -63,6 +63,8 @@ export type ReplacePostTermAssignmentInput = Schemas['ReplacePostTermAssignment'
 export type Member = Schemas['Member'];
 export type MemberPage = Schemas['MemberPage'];
 export type MemberProfile = Schemas['MemberProfile'];
+export type ProfileFieldValues = Schemas['ProfileFieldValues'];
+export type UpdateProfileFieldValuesInput = Schemas['UpdateProfileFieldValuesInput'];
 export type ListMembersQuery = NonNullable<operations['listMembers']['parameters']['query']>;
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type ListAccessibleNetworksQuery = NonNullable<operations['listAccessibleNetworks']['parameters']['query']>;
@@ -616,6 +618,30 @@ export function useMemberProfile(memberId: string, options?: Omit<UseQueryOption
     queryKey: [...queryKeys.members, 'profile', memberId],
     queryFn: () => browserApi.request<MemberProfile>(`/api/v1/members/${encodeURIComponent(memberId)}`),
     ...options,
+  });
+}
+
+export function useMyProfileFields(options?: Omit<UseQueryOptions<ProfileFieldValues, ApiError>, 'queryKey' | 'queryFn'>) {
+  return useQuery({
+    queryKey: [...queryKeys.members, 'me', 'fields'],
+    queryFn: () => browserApi.request<ProfileFieldValues>('/api/v1/members/me/fields'),
+    ...options,
+  });
+}
+
+export function useUpdateMyProfileFields(options?: UseMutationOptions<ProfileFieldValues, ApiError, UpdateProfileFieldValuesInput>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<ProfileFieldValues>('/api/v1/members/me/fields', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (...args) => {
+      queryClient.setQueryData([...queryKeys.members, 'me', 'fields'], args[0]);
+      options?.onSuccess?.(...args);
+    },
   });
 }
 

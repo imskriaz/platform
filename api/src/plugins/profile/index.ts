@@ -5,6 +5,8 @@ export * from './directory-service.ts';
 export * from './detail-errors.ts';
 export * from './detail-repository.ts';
 export * from './detail-service.ts';
+export * from './values-repository.ts';
+export * from './values-service.ts';
 export * from './errors.ts';
 export * from './eligibility.ts';
 export * from './fields-repository.ts';

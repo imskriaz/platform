@@ -46,6 +46,11 @@ export type ProfileActionDefinitions = {
     actor: MemberProfileActor,
     result: MemberProfile,
   ];
+  'profile.member.updated': readonly [
+    tenant: TenantContext,
+    actor: MemberProfileActor,
+    result: import('@platform/api-client').ProfileFieldValues,
+  ];
 };
 
 export type ProfileHooks = HookScope<ProfileActionDefinitions, ProfileFilterDefinitions>;
@@ -67,6 +72,7 @@ export function createProfileHooks(
       'profile.members.listed',
       'profile.member.get',
       'profile.member.viewed',
+      'profile.member.updated',
     ],
   });
   for (const register of registrations) register(hooks);

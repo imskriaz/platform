@@ -29,6 +29,7 @@ test('exposes one immutable Profile registration entry point', () => {
     profileFields: {} as ProfileFieldsService,
     directory: {} as MemberDirectoryService,
     memberProfile: {} as never,
+    profileValues: {} as never,
     memberTypes: {} as MemberTypeService,
   };
   const registration = registerProfile(() => services);
@@ -51,6 +52,7 @@ test('registers Profile callbacks before exposing the frozen Plugin hook contrac
     profileFields: {} as ProfileFieldsService,
     directory: {} as MemberDirectoryService,
     memberProfile: {} as never,
+    profileValues: {} as never,
     memberTypes: {} as MemberTypeService,
   }), [
     (hooks) => hooks.addFilter('profile.fields.platform.get', (schema) => {

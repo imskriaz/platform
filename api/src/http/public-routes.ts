@@ -1,4 +1,4 @@
-import type { AuthUser } from '@platform/api-client';
+import type { AuthUser, UpdateProfileFieldValuesInput } from '@platform/api-client';
 import { createHash } from 'node:crypto';
 import {
   authenticatedPrincipal,
@@ -66,6 +66,9 @@ import {
   InvalidMemberDirectoryInputError,
   MemberProfileNotFoundError,
   type MemberProfileService,
+  ProfileValuesForbiddenError,
+  ProfileValuesRevisionConflictError,
+  type ProfileValuesService,
   ProfileInactiveError,
   type MemberDirectoryService,
   type ProfileActivation,
@@ -83,7 +86,7 @@ export type ProfileAuthorizer = {
     },
     scope: { scopeType: 'site'; networkId: string; siteId: string },
     capabilityKey: 'profile.profiles',
-    action: 'view',
+    action: 'view' | 'edit_own' | 'edit_others',
     transactionContext: ReturnType<typeof principalTransactionContext>,
   ): Promise<boolean>;
 };
@@ -94,6 +97,7 @@ export type PublicRouteServices = {
   profileActivation: Pick<ProfileActivation, 'assertActive'>;
   profileDirectory: Pick<MemberDirectoryService, 'list'>;
   profileMember: Pick<MemberProfileService, 'get'>;
+  profileValues: Pick<ProfileValuesService, 'get' | 'replace'>;
   networks: Pick<AccessibleNetworksService, 'list'>;
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
@@ -129,6 +133,10 @@ export async function routePublicOperation(
         return await listMembers(request, tenant, services, sitePrincipal);
       case 'getMemberProfile':
         return await getMemberProfile(request, tenant, services, sitePrincipal, pathParameters.memberId ?? '');
+      case 'getMyProfileFields':
+        return await getMyProfileFields(request, tenant, services, sitePrincipal);
+      case 'updateMyProfileFields':
+        return await updateMyProfileFields(request, tenant, services, sitePrincipal);
       case 'listAccessibleNetworks':
         return await listAccessibleNetworks(request, tenant, services, sitePrincipal);
       case 'listFieldGroups':
@@ -309,6 +317,12 @@ export async function routePublicOperation(
     if (error instanceof MemberProfileNotFoundError) {
       return apiError(404, 'member_not_found', 'This member profile is not available.');
     }
+    if (error instanceof ProfileValuesRevisionConflictError) {
+      return apiError(409, 'profile_changed', 'Your Profile changed. Refresh and try again.');
+    }
+    if (error instanceof ProfileValuesForbiddenError) {
+      return apiError(403, 'profile_field_forbidden', 'You do not have access to edit these Profile fields.');
+    }
     if (error instanceof CommentNotFoundError) {
       return apiError(404, 'comment_not_found', 'This conversation is not available.');
     }
@@ -397,6 +411,15 @@ function formsActor(principal: AuthUser) {
   };
 }
 
+function profileValuesActor(principal: AuthUser) {
+  return {
+    userId: principal.id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'network_admin',
+    siteAdmin: false,
+  };
+}
+
 function readNotificationListQuery(request: Request) {
   const query = readKnownQuery(request, ['status', 'before_id', 'limit']);
   return notificationListInput(
@@ -449,6 +472,41 @@ async function getMemberProfile(
   }, memberId));
 }
 
+async function getMyProfileFields(
+  request: Request,
+  tenant: TenantContext,
+  services: PublicRouteServices,
+  sitePrincipal?: AuthUser,
+): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'view')) {
+    throw new ProfileValuesForbiddenError();
+  }
+  return jsonResponse(await services.profileValues.get(tenant, profileValuesActor(principal)));
+}
+
+async function updateMyProfileFields(
+  request: Request,
+  tenant: TenantContext,
+  services: PublicRouteServices,
+  sitePrincipal?: AuthUser,
+): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'edit_own')) {
+    throw new ProfileValuesForbiddenError();
+  }
+  const body = await readStrictJSONObject(request, ['revision', 'answers'], ['revision', 'answers'], 300_000);
+  return jsonResponse(await services.profileValues.replace(
+    tenant,
+    profileValuesActor(principal),
+    body as UpdateProfileFieldValuesInput,
+  ));
+}
+
 async function listAccessibleNetworks(
   request: Request,
   tenant: TenantContext,
@@ -479,12 +537,33 @@ function profileDirectoryAllowed(
   }, 'profile.profiles', 'view', principalTransactionContext(tenant, principal));
 }
 
+function profileValuesAllowed(
+  principal: AuthUser,
+  tenant: TenantContext,
+  authorization: ProfileAuthorizer,
+  action: 'view' | 'edit_own',
+): Promise<boolean> {
+  return authorization.allowed({
+    userId: principal.id,
+    networkId: tenant.network_id,
+    platformAdmin: principal.platform_admin,
+    networkAdmin: principal.network_role === 'network_admin',
+  }, {
+    scopeType: 'site',
+    networkId: tenant.network_id,
+    siteId: tenant.site_id,
+  }, 'profile.profiles', action, principalTransactionContext(tenant, principal));
+}
+
 function unavailable(operationId: string): Response {
   switch (operationId) {
     case 'listMembers':
       return apiError(503, 'members_unavailable', 'Members are temporarily unavailable.');
     case 'getMemberProfile':
       return apiError(503, 'member_profile_unavailable', 'Member profiles are temporarily unavailable.');
+    case 'getMyProfileFields':
+    case 'updateMyProfileFields':
+      return apiError(503, 'profile_fields_unavailable', 'Profile fields are temporarily unavailable.');
     case 'listAccessibleNetworks':
       return apiError(503, 'networks_unavailable', 'Networks are temporarily unavailable.');
     case 'listFieldGroups':

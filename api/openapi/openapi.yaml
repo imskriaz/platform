@@ -198,6 +198,38 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
+  /members/me/fields:
+    get:
+      operationId: getMyProfileFields
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      responses:
+        '200':
+          description: The authenticated member's typed Profile values and optimistic revision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileFieldValues'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateMyProfileFields
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateProfileFieldValuesInput'}
+      responses:
+        '200':
+          description: Replaced the authenticated member's editable typed Profile values.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileFieldValues'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
   /networks:
     get:
       operationId: listAccessibleNetworks
@@ -4049,6 +4081,27 @@ components:
           type: array
           maxItems: 500
           items: {$ref: '#/components/schemas/MemberProfileField'}
+    ProfileFieldValues:
+      type: object
+      additionalProperties: false
+      required: [schema, answers, revision]
+      properties:
+        schema: {$ref: '#/components/schemas/ProfileFieldSchema'}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    UpdateProfileFieldValuesInput:
+      type: object
+      additionalProperties: false
+      required: [revision, answers]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        answers:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/FormAnswer'}
     NetworkAccess:
       type: object
       required: [id, name, can_administer, sites]

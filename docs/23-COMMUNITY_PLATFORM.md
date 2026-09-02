@@ -60,15 +60,18 @@ compatibility.
 
 ## Current delivery status
 
-The Profile foundation directory and member-detail slice are complete. The old Core
+The Profile foundation directory, member-detail projection, and self-owned typed-value
+slice are complete. The old Core
 `/users` authority is removed; Profile owns the authenticated `/members` operation,
 privacy-safe member projection, activation and capability enforcement, bounded
 prefix search, deterministic pagination, generated client, navigation,
 translations, and complete browser states. Member detail reads only active members
 through a Profile-owned security-definer projection, applies Core typed field
-audiences and redaction rules, and excludes password/hidden values. Seeded Networks
+audiences and redaction rules, and excludes password/hidden values. Self-value reads
+project the effective schema and audience-visible answers; revision-safe updates use
+the shared FieldRuntime and only replace addressed field identities. Seeded Networks
 activate Profile explicitly through the real lifecycle hierarchy. The next Profile
-slice is self-owned typed-value editing plus privacy export/erasure behavior.
+slice is privacy export/erasure behavior, followed by the social graph.
 
 ## Slice acceptance
 

@@ -175,6 +175,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
   return Object.freeze({
     profileDirectory: profile.directory,
     profileMember: profile.memberProfile,
+    profileValues: profile.profileValues,
     networks: new AccessibleNetworksService(undefined, undefined, hooks),
     fields: new FieldGroupsService(undefined, undefined, hooks),
     field,

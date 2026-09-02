@@ -35,6 +35,7 @@ function services(authenticated = true): PublicRouteServices {
     profileActivation: { assertActive: async () => undefined },
     profileDirectory: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     profileMember: { get: async () => ({ id: '1', network_id: '1', display_name: 'Member', member_slug: 'member', fields: [] }) },
+    profileValues: { get: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }), replace: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }) },
     networks: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
@@ -119,6 +120,7 @@ function comment() {
 test('routes public resources through generated shapes and strict queries', async () => {
   const resourceCases = [
     ['listMembers', '/members?limit=2', 200],
+    ['getMyProfileFields', '/members/me/fields', 200],
     ['listAccessibleNetworks', '/networks?offset=1', 200],
     ['listFieldGroups', '/fields?limit=2', 200],
     ['listPosts', '/posts?limit=2', 200],
@@ -144,6 +146,45 @@ test('routes public resources through generated shapes and strict queries', asyn
     services(),
   );
   assert.equal(invalid.status, 400);
+});
+
+test('routes self Profile field reads and revision-safe updates through the Plugin service', async () => {
+  const runtime = services();
+  let received: unknown;
+  runtime.profileValues = {
+    get: async () => ({ schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }),
+    replace: async (_tenant, _actor, input) => {
+      received = input;
+      return { schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'B'.repeat(43) };
+    },
+  };
+  const response = await routePublicOperation(
+    'updateMyProfileFields',
+    new Request('http://site.localhost/members/me/fields', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ revision: 'A'.repeat(43), answers: [] }),
+    }),
+    tenant,
+    runtime,
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(received, { revision: 'A'.repeat(43), answers: [] });
+  assert.equal((await routePublicOperation('getMyProfileFields', new Request('http://site.localhost/members/me/fields'), tenant, services(false))).status, 401);
+});
+
+test('requires the Profile capability action for self-value mutations', async () => {
+  const runtime = services();
+  runtime.authorization = { allowed: async (_actor, _scope, _capability, action) => action !== 'edit_own' };
+  const response = await routePublicOperation(
+    'updateMyProfileFields',
+    new Request('http://site.localhost/members/me/fields', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ revision: 'A'.repeat(43), answers: [] }),
+    }),
+    tenant,
+    runtime,
+  );
+  assert.equal(response.status, 403);
 });
 
 test('routes one bounded public archive selector to the post authority', async () => {

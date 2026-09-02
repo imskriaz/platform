@@ -101,8 +101,8 @@ when its owner is inactive or uninstalled.
 
 | WordPress concept | Platform seam | Ownership and removal |
 | --- | --- | --- |
-| Actions and filters | Core action/filter registry | Owner-prefixed hooks; rebuilding the active registry removes the contribution |
-| Post types, taxonomies, blocks, shortcodes, and widgets | Post-type, block, and frontend-contribution registries | Runtime definitions leave atomically; persisted records follow the Plugin retention policy |
+| Actions and filters | Core action/filter registry (`add_action`, `add_filter`, scoped removal) | Owner-prefixed hooks; rebuilding the active registry removes the contribution |
+| Post types, taxonomies, blocks, shortcodes, and widgets | Post-type, block, and frontend-contribution registries (`register_post_type`, `add_shortcode`, sidebar widgets) | Runtime definitions leave atomically; persisted records follow the Plugin retention policy |
 | Options and settings | Typed settings registry (planned) | Schema/defaults are Plugin-owned; uninstall removes only namespaced values |
 | REST routes and admin pages/menus | OpenAPI route and admin-contribution registries (generic registrar planned) | Capability/scope declarations are mandatory; inactive owners are not routable |
 | Cron and background work | Core task registry and durable task ledger | Namespaced task types; deactivation stops new work and uninstall drains or cancels owned tasks |

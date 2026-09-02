@@ -234,6 +234,8 @@ export function isAdminOperation(operationId: string): boolean {
 function isPublicOperation(operationId: string): operationId is
   'listMembers'
   | 'getMemberProfile'
+  | 'getMyProfileFields'
+  | 'updateMyProfileFields'
   | 'listAccessibleNetworks'
   | 'listFieldGroups'
   | 'listPosts'
@@ -256,6 +258,8 @@ function isPublicOperation(operationId: string): operationId is
   return [
     'listMembers',
     'getMemberProfile',
+    'getMyProfileFields',
+    'updateMyProfileFields',
     'listAccessibleNetworks',
     'listFieldGroups',
     'listPosts',

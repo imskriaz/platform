@@ -214,6 +214,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/me/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMyProfileFields"];
+        put: operations["updateMyProfileFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/networks": {
         parameters: {
             query?: never;
@@ -2998,6 +3014,15 @@ export interface components {
             member_slug: string;
             fields: components["schemas"]["MemberProfileField"][];
         };
+        ProfileFieldValues: {
+            schema: components["schemas"]["ProfileFieldSchema"];
+            answers: components["schemas"]["FormAnswer"][];
+            revision: string;
+        };
+        UpdateProfileFieldValuesInput: {
+            revision: string;
+            answers: components["schemas"]["FormAnswer"][];
+        };
         NetworkAccess: {
             id: string;
             name: string;
@@ -5413,6 +5438,58 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getMyProfileFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticated member's typed Profile values and optimistic revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileFieldValues"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMyProfileFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileFieldValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Replaced the authenticated member's editable typed Profile values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileFieldValues"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
     listAccessibleNetworks: {
