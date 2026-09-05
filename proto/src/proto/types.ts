@@ -1,5 +1,9 @@
 /* Riverside Alumni Platform — domain types */
 
+import type { ConditionGroup, ConditionOp, ConditionRule } from "./conditions";
+
+export type { ConditionOp, ConditionRule } from "./conditions";
+
 export type Persona = "visitor" | "member" | "hr" | "site-admin" | "network-admin" | "platform-admin";
 export type Scope = "site" | "network" | "platform";
 export type Appearance = "system" | "light" | "dark";
@@ -183,6 +187,20 @@ export interface MemberType {
   permissions: Record<string, string[]>;
 }
 
+export interface MembershipPlan {
+  id: string;
+  name: string;
+  price: string;
+  description: string;
+  status: "active" | "draft" | "retired";
+  members: number;
+  duration: string;
+  eligibility: string;
+  grace: string;
+  audience: string;
+  conditions?: ConditionRule[];
+}
+
 export interface ProfileField {
   id: string;
   label: string;
@@ -190,7 +208,7 @@ export interface ProfileField {
   required: boolean;
   placeholder?: string;
   access: "Public" | "Members only" | "Admins only" | "Self only";
-  conditional?: { when: string; equals: string };
+  conditional?: ConditionGroup;
   section: string;
   core: boolean;
 }
@@ -242,13 +260,30 @@ export interface MediaItem {
 
 /* ---------------- Jobs & Business ---------------- */
 
+/** Legacy company kinds stay valid for every existing API and linked object. */
 export type CompanyKind = "company" | "institute" | "vendor";
+
+/**
+ * Pages broaden the company directory without renaming its underlying API.
+ * `company` remains the compatibility value used by existing jobs, finance,
+ * products and founder-mode data; new pages may use the wider kinds below.
+ */
+export type PageKind = CompanyKind | "business" | "community" | "brand" | "public-figure";
+
+export type PageRoleLevel = "admin" | "editor" | "moderator" | "analyst" | "advertiser";
+
+export interface PageRole {
+  memberId: string;
+  role: PageRoleLevel;
+  since: string;
+  active: boolean;
+}
 
 export interface Company {
   id: string;
   name: string;
   /** company = employer; institute = academic institute; vendor = transaction party / supplier */
-  kind: CompanyKind;
+  kind: PageKind;
   categories: string[];
   address: string;
   city: string;
@@ -284,6 +319,11 @@ export interface Company {
   /* LinkedIn-style page: followers + the page's own activity feed */
   followers?: string[];
   pagePosts?: CompanyPagePost[];
+  /** richer public-page presentation and people/permissions, added incrementally */
+  roles?: PageRole[];
+  photos?: string[];
+  tagline?: string;
+  cta?: "message" | "follow" | "contact";
 }
 
 /** a post published BY the company page (founder/admin speaks as the page) */
@@ -293,7 +333,17 @@ export interface CompanyPagePost {
   date: string;
   kind: "update" | "product" | "hiring" | "milestone";
   likes: string[];
+  comments?: number;
+  shares?: number;
+  photo?: string;
+  pinned?: boolean;
+  authorId?: string;
+  link?: { kind: "job" | "event" | "article" | "product"; id: string; label: string };
 }
+
+/** Page-facing aliases keep new UI terminology separate from legacy company contracts. */
+export type Page = Company;
+export type PagePost = CompanyPagePost;
 
 /** community-submitted banner template for special-event auto banners (doodle-like) */
 export interface BannerTemplate {
@@ -422,6 +472,17 @@ export interface Meeting {
   status: "upcoming" | "live" | "concluded" | "cancelled";
   attendees: { memberId: string; rsvp: "yes" | "no" | "pending" | "maybe"; presence: "present" | "absent" | "late" | "—"; remarks: string }[];
   quorum: number;
+}
+
+export interface EventQuestion {
+  id: string;
+  eventId: string;
+  memberId: string;
+  text: string;
+  at: string;
+  upvotes: number;
+  status: "queued" | "answered";
+  answer?: string;
 }
 
 export type ElectionPhase = "draft" | "nominations" | "campaign" | "voting" | "audit" | "gazetted" | "cancelled";
@@ -672,6 +733,21 @@ export interface EventDonation {
   message?: string;
 }
 
+export interface TicketTier {
+  type: string;
+  fee: number;
+  left: number;
+  conditions?: ConditionRule[];
+  description?: string;
+}
+
+export interface FundraisingTier {
+  label: string;
+  amount: number;
+  perks: string[];
+  conditions?: ConditionRule[];
+}
+
 export interface EventItem {
   id: string;
   title: string;
@@ -681,7 +757,7 @@ export interface EventItem {
   location: string;
   online: boolean;
   description: string;
-  tickets: { type: string; fee: number; left: number }[];
+  tickets: TicketTier[];
   paymentOptions: string[];
   globalPayment: boolean;
   attendance: number;
@@ -697,6 +773,7 @@ export interface EventItem {
     ends: string;
     recipient: string;
     allowAnonymous: boolean;
+    tiers?: FundraisingTier[];
     donations: EventDonation[];
   };
   lat?: number;
@@ -707,6 +784,8 @@ export interface EventItem {
   attendees?: string[];
   organizerId?: string;
   whatToBring?: string[];
+  /** live town-hall questions and answers; kept on the canonical event record */
+  questions?: EventQuestion[];
 }
 
 export interface MentorshipOffer {
@@ -991,13 +1070,8 @@ export type FieldType =
 
 export type FieldWidth = "full" | "half" | "third";
 
-export type ConditionOp = "equals" | "not-equals" | "contains" | "filled" | "empty";
-
 /** Advanced visibility: show this field only when rules pass. */
-export interface FieldCondition {
-  logic: "and" | "or";
-  rules: { field: string; op: ConditionOp; value: string }[];
-}
+export type FieldCondition = ConditionGroup;
 
 /** Datasources an autosuggest / object field can draw from. */
 export type FormDatasource = "members" | "companies" | "jobs" | "events" | "groups" | "cities";

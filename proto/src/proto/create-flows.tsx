@@ -20,11 +20,11 @@ import {
 import { useApp } from "./store";
 import { ImageAttachButton } from "./media";
 import { Banner, Btn, Checkbox, Field, Modal, Pill, Select, Textarea, TextInput, money } from "./ui";
-import type { Company, CompanyKind, Course, CourseLevel, DocumentItem, EventKind, Job, JobType } from "./types";
+import type { Company, Course, CourseLevel, DocumentItem, EventKind, Job, JobType, PageKind } from "./types";
 
 /* ---------------- tiny bus ---------------- */
 
-export type CreateKind = "event" | "job" | "group" | "company" | "document" | "course" | "mentorship" | "statement";
+export type CreateKind = "event" | "job" | "group" | "company" | "page" | "document" | "course" | "mentorship" | "statement";
 
 let current: CreateKind | null = null;
 let listeners: ((k: CreateKind | null) => void)[] = [];
@@ -297,11 +297,11 @@ function CreateGroupModal() {
 /* ================= company ================= */
 
 function CreateCompanyModal() {
-  const { addCompany, navigate, toast, signedIn, awardPoints } = useApp();
+  const { addCompany, navigate, toast, signedIn, awardPoints, currentMember } = useApp();
   const [f, setF] = useState({
-    name: "", kind: "company" as CompanyKind, categories: "Software", city: "Dhaka", address: "",
+    name: "", kind: "business" as PageKind, categories: "Software", city: "Dhaka", address: "",
     website: "", email: "", phone: "", contactPerson: "", contactPosition: "", contactType: "Alumnus",
-    description: "", size: "Startup" as NonNullable<Company["size"]>,
+    description: "", tagline: "", size: "Startup" as NonNullable<Company["size"]>,
   });
   const [err, setErr] = useState<string | null>(null);
   const submit = () => {
@@ -312,26 +312,32 @@ function CreateCompanyModal() {
       city: f.city, address: f.address.trim() || `${f.city}, Bangladesh`, phone: f.phone.trim(), email: f.email.trim(),
       website: f.website.trim(), contactPerson: f.contactPerson.trim() || "Directory desk",
       contactPosition: f.contactPosition.trim() || "HR", contactType: f.contactType,
-      description: f.description.trim() || "Member-run company in the directory.", size: f.size,
+      description: f.description.trim() || "A new page in the alumni network.", tagline: f.tagline.trim() || f.categories.split(",")[0]?.trim(), size: f.size,
+      roles: [{ memberId: currentMember?.id ?? "m-009", role: "admin", since: "Sep 2026", active: true }],
+      followers: [], pagePosts: [], photos: [], cta: "follow",
     });
-    if (signedIn) awardPoints("company.add", 10, "adding a company");
-    toast("success", `${f.name.trim()} added — verification is pending, jobs can be posted right away`);
+    if (signedIn) awardPoints("company.add", 10, "creating a page");
+    toast("success", `${f.name.trim()} created — verification is pending and you are its admin`);
     closeCreate();
-    navigate(`/companies/${id}`);
+    navigate(`/pages/${id}`);
   };
   return (
-    <Modal open onClose={closeCreate} title="Add a company" description="Employers, institutes and vendors — verified entries can post jobs and sponsor events." size="lg"
-      footer={<><Btn variant="quiet" onClick={closeCreate}>Cancel</Btn><Btn variant="primary" onClick={submit} icon={<Building2 size={14} aria-hidden />}>Add company</Btn></>}>
+    <Modal open onClose={closeCreate} title="Create a page" description="One public page for a business, institute, vendor, brand, community or public figure." size="lg"
+      footer={<><Btn variant="quiet" onClick={closeCreate}>Cancel</Btn><Btn variant="primary" onClick={submit} icon={<Building2 size={14} aria-hidden />}>Create page</Btn></>}>
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Company name" required htmlFor="cc-name" error={err?.includes("name") ? err : undefined}>
+          <Field label="Page name" required htmlFor="cc-name" error={err?.includes("name") ? err : undefined}>
             <TextInput id="cc-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Rivercloud Systems" autoFocus />
           </Field>
-          <Field label="Kind" htmlFor="cc-kind">
-            <Select id="cc-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as CompanyKind })}>
-              <option value="company">Company — employer</option>
+          <Field label="Page kind" htmlFor="cc-kind">
+            <Select id="cc-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as PageKind })}>
+              <option value="business">Business — employer or startup</option>
+              <option value="company">Company — legacy employer</option>
               <option value="institute">Institute — academic</option>
               <option value="vendor">Vendor — supplier</option>
+              <option value="brand">Brand — product or publication</option>
+              <option value="community">Community — club or nonprofit</option>
+              <option value="public-figure">Public figure — notable alumnus</option>
             </Select>
           </Field>
         </div>
@@ -359,8 +365,9 @@ function CreateCompanyModal() {
             </Select>
           </Field>
         </div>
-        <Field label="Description" htmlFor="cc-desc"><Textarea id="cc-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="What the company does, notable alumni there…" rows={3} /></Field>
-        <FlowHint icon={<Building2 size={13} aria-hidden />}>New entries are listed as “pending verification” — members still find them and jobs go live immediately.</FlowHint>
+        <Field label="Tagline" htmlFor="cc-tag"><TextInput id="cc-tag" value={f.tagline} onChange={(e) => setF({ ...f, tagline: e.target.value })} placeholder="What this page is, in one line" /></Field>
+        <Field label="Description" htmlFor="cc-desc"><Textarea id="cc-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="What this page represents and who it serves…" rows={3} /></Field>
+        <FlowHint icon={<Building2 size={13} aria-hidden />}>New pages start pending verification with you as admin. Existing company-linked jobs, finance and products continue to use the same record.</FlowHint>
       </div>
     </Modal>
   );
@@ -575,7 +582,7 @@ export function CreateFlows() {
       {kind === "event" && <CreateEventModal />}
       {kind === "job" && <CreateJobModal />}
       {kind === "group" && <CreateGroupModal />}
-      {kind === "company" && <CreateCompanyModal />}
+      {(kind === "company" || kind === "page") && <CreateCompanyModal />}
       {kind === "document" && <UploadDocumentModal />}
       {kind === "course" && <CreateCourseModal />}
       {kind === "mentorship" && <CreateMentorshipModal />}

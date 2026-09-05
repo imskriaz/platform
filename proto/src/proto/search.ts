@@ -26,14 +26,14 @@ export interface SearchHit {
 
 export const KIND_LABELS: Record<HitKind, string> = {
   member: "People",
-  company: "Companies & institutes",
+  company: "Pages",
   job: "Jobs",
   course: "Courses",
   group: "Groups",
   event: "Events",
   document: "Documents",
   post: "Posts",
-  game: "Games & Quizzes",
+  game: "Games",
 };
 
 const KIND_ORDER: HitKind[] = ["member", "company", "job", "course", "group", "event", "document", "post", "game"];
@@ -93,11 +93,16 @@ function companyHit(c: Company, q: string): SearchHit | null {
   const match = matchScore(q, c.name, `${c.categories.join(" ")} ${c.city} ${c.contactPerson} ${c.contactPosition} ${c.kind}`, c.description);
   if (q && match === 0) return null;
   const standing = companyStanding(c);
-  const label = c.kind === "institute" ? "Academic institute" : c.kind === "vendor" ? "Transaction party" : `${c.categories[0] ?? "Company"} · ${c.city}`;
+  const kindLabel = c.kind === "institute" ? "Academic institute"
+    : c.kind === "vendor" ? "Transaction party"
+    : c.kind === "public-figure" ? "Public figure"
+    : c.kind === "community" ? "Community"
+    : c.kind === "brand" ? "Brand"
+    : c.categories[0] ?? "Business";
   return {
-    kind: "company", id: c.id, title: c.name, sub: label,
+    kind: "company", id: c.id, title: c.name, sub: `${kindLabel} · ${c.city}`,
     score: match + standing, match, standing, penalty: 0, hue: c.hue,
-    to: `/companies/${c.id}`,
+    to: `/pages/${c.id}`,
   };
 }
 

@@ -24,6 +24,7 @@ import { HrDeskGate } from "./screens-hr";
 import { useAccess } from "./access";
 import { ResumeTab } from "./resume";
 import { ObjectSettingsGear } from "./object-settings";
+import { ConditionPills, conditionBlockCopy, evalConditions } from "./conditions";
 
 /* =================== JOBS BOARD =================== */
 
@@ -490,7 +491,7 @@ export function JobDetailScreen({ id }: { id: string }) {
 /* =================== EVENTS =================== */
 
 export function EventsScreen() {
-  const { navigate, eventList, setEventRsvp, signedIn, toast, query, buyTicket } = useApp();
+  const { navigate, eventList, setEventRsvp, signedIn, currentMember, toast, query, buyTicket } = useApp();
   const filter = query.when === "Past" ? "past" : "upcoming";
   const [rsvpModal, setRsvpModal] = useState<string | null>(null);
   const [ticketType, setTicketType] = useState("");
@@ -500,6 +501,10 @@ export function EventsScreen() {
   const list = eventList.filter((e) => filter === "upcoming" ? e.status === "upcoming" : e.status === "concluded");
   const pins = list.filter((e) => !e.online).map((e) => ({ id: e.id, x: e.map.x, y: e.map.y, lat: e.lat, lng: e.lng, label: e.title, sub: e.location, hue: 260, kind: "event" as const }));
   const ev = detail ? eventList.find((e) => e.id === detail) : null;
+  const memberCtx = { member: signedIn ? currentMember : null };
+  const rsvpEvent = eventList.find((e) => e.id === rsvpModal);
+  const selectedTicket = rsvpEvent?.tickets.find((t) => t.type === ticketType);
+  const selectedTicketResult = evalConditions(selectedTicket?.conditions, { ...memberCtx, seatsLeft: selectedTicket?.left, heldCount: Math.max(0, ticketQty - 1) });
 
   return (
     <SiteShell wide>
@@ -550,7 +555,7 @@ export function EventsScreen() {
               <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: "var(--st-border)" }}>
                 {e.rsvp === null ? (
                   <>
-                    <Btn variant="primary" size="sm" disabled={!signedIn} onClick={() => { setRsvpModal(e.id); setTicketType(e.tickets[0]?.type ?? ""); setTicketQty(1); }}>Get tickets</Btn>
+                    <Btn variant="primary" size="sm" disabled={!signedIn} onClick={() => { setRsvpModal(e.id); setTicketType(e.tickets.find((t) => evalConditions(t.conditions, { ...memberCtx, seatsLeft: t.left }).ok)?.type ?? e.tickets[0]?.type ?? ""); setTicketQty(1); }}>Get tickets</Btn>
                     {e.fundraising && <Btn variant="ghost-accent" size="sm" onClick={() => navigate(`/events/${e.id}?tab=fundraising`)}>Donate</Btn>}
                     <Btn variant="secondary" size="sm" onClick={() => { setEventRsvp(e.id, "maybe"); toast("info", "Marked as maybe"); }}>Maybe</Btn>
                   </>
@@ -575,7 +580,7 @@ export function EventsScreen() {
 
       {/* event detail modal */}
       <Modal open={!!ev} onClose={() => setDetail(null)} title={ev?.title ?? ""} description={`${ev?.date} · ${ev?.time}`} size="lg"
-        footer={<><Btn variant="quiet" onClick={() => setDetail(null)}>Close</Btn>{ev && ev.status === "upcoming" && <Btn variant="primary" onClick={() => { setDetail(null); setRsvpModal(ev.id); }}>Get tickets</Btn>}</>}>
+        footer={<><Btn variant="quiet" onClick={() => setDetail(null)}>Close</Btn>{ev && ev.status === "upcoming" && <Btn variant="primary" onClick={() => { setDetail(null); setRsvpModal(ev.id); setTicketType(ev.tickets.find((t) => evalConditions(t.conditions, { ...memberCtx, seatsLeft: t.left }).ok)?.type ?? ev.tickets[0]?.type ?? ""); }}>Get tickets</Btn>}</>}>
         {ev && (
           <div className="flex flex-col gap-4">
             <KeyValue columns={2} items={[
@@ -590,8 +595,9 @@ export function EventsScreen() {
                 <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Tickets</p>
                 <div className="mt-2 flex flex-col gap-2">
                   {ev.tickets.map((t) => (
-                    <div key={t.type} className="flex items-center justify-between gap-3 rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}>
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{t.type} <span className="font-normal text-[12px] text-[var(--st-text-2)]">· {t.left > 0 ? `${t.left} left` : "Sold out"}</span></span>
+                    <div key={t.type} className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}>
+                      <span className="min-w-0 flex-1 text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{t.type} <span className="font-normal text-[12px] text-[var(--st-text-2)]">· {t.left > 0 ? `${t.left} left` : "Sold out"}</span>{t.description && <span className="mt-0.5 block text-[11.5px] font-normal text-[var(--st-muted)]">{t.description}</span>}</span>
+                      <ConditionPills rules={t.conditions} ctx={{ ...memberCtx, seatsLeft: t.left }} compact />
                       <span className="font-mono-technical text-[14px] font-bold" style={{ color: "var(--st-accent-strong)" }}>{t.fee === 0 ? "Free" : money(t.fee)}</span>
                     </div>
                   ))}
@@ -608,9 +614,10 @@ export function EventsScreen() {
       <Modal open={!!rsvpModal} onClose={() => setRsvpModal(null)} title="Get tickets" description="Paid tickets join the shared cart with shop orders and course seats." size="sm"
         footer={<>
           <Btn variant="quiet" onClick={() => setRsvpModal(null)}>Cancel</Btn>
-          <Btn variant="primary" onClick={() => {
+          <Btn variant="primary" disabled={!selectedTicket || !selectedTicketResult.ok} onClick={() => {
             const id = rsvpModal!;
             const selected = eventList.find((x) => x.id === id)?.tickets.find((t) => t.type === ticketType);
+            if (!selected || !evalConditions(selected.conditions, { ...memberCtx, seatsLeft: selected.left, heldCount: Math.max(0, ticketQty - 1) }).ok) return;
             buyTicket(id, ticketType, selected && selected.fee === 0 ? 1 : ticketQty);
             setEventRsvp(id, "yes");
             setRsvpModal(null);
@@ -625,9 +632,14 @@ export function EventsScreen() {
               <p className="text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{e.title}</p>
               <Field label="Ticket type" htmlFor="tk-type">
                 <Select id="tk-type" value={ticketType} onChange={(ev2) => setTicketType(ev2.target.value)}>
-                  {e.tickets.map((t) => <option key={t.type} value={t.type}>{t.type} — {t.fee === 0 ? "Free" : money(t.fee)}</option>)}
+                  {e.tickets.map((t) => {
+                    const available = evalConditions(t.conditions, { ...memberCtx, seatsLeft: t.left }).ok;
+                    return <option key={t.type} value={t.type} disabled={!available}>{t.type} — {t.fee === 0 ? "Free" : money(t.fee)}{available ? "" : " (not eligible)"}</option>;
+                  })}
                 </Select>
               </Field>
+              {selected && <ConditionPills rules={selected.conditions} ctx={{ ...memberCtx, seatsLeft: selected.left, heldCount: Math.max(0, ticketQty - 1) }} />}
+              {!selectedTicketResult.ok && <Banner tone="warning" title="This ticket is unavailable">{conditionBlockCopy(selectedTicketResult.failed)}</Banner>}
               {fee > 0 && (
                 <Field label="How many seats" htmlFor="tk-qty">
                   <div className="flex items-center gap-2">
@@ -1580,6 +1592,7 @@ function MembershipTab() {
   const { currentMember, toast } = useApp();
   const [renewing, setRenewing] = useState(false);
   const m = currentMember!;
+  const conditionCtx = { member: m };
   return (
     <div className="flex flex-col gap-4">
       <Card>
@@ -1600,20 +1613,25 @@ function MembershipTab() {
       <Card>
         <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Plans</p>
         <div className="mt-3 flex flex-col gap-2.5">
-          {membershipPlans.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: p.name === m.plan ? "var(--st-accent)" : "var(--st-border)" }}>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[14px] font-bold" style={{ color: "var(--st-text)" }}>{p.name}</p>
-                  {p.name === m.plan && <Pill tone="accent">Your plan</Pill>}
-                  {p.status === "draft" && <Pill tone="muted">Draft</Pill>}
+          {membershipPlans.map((p) => {
+            const result = evalConditions(p.conditions, conditionCtx);
+            return (
+              <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: p.name === m.plan ? "var(--st-accent)" : "var(--st-border)", opacity: result.ok ? 1 : 0.78 }}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[14px] font-bold" style={{ color: "var(--st-text)" }}>{p.name}</p>
+                    {p.name === m.plan && <Pill tone="accent">Your plan</Pill>}
+                    {p.status === "draft" && <Pill tone="muted">Draft</Pill>}
+                    <ConditionPills rules={p.conditions} ctx={conditionCtx} compact />
+                  </div>
+                  <p className="mt-0.5 text-[12.5px] text-[var(--st-text-2)]">{p.description}</p>
+                  {!result.ok && p.name !== m.plan && <p className="mt-1 text-[11.5px]" style={{ color: "var(--st-warning)" }}>{conditionBlockCopy(result.failed)}</p>}
                 </div>
-                <p className="mt-0.5 text-[12.5px] text-[var(--st-text-2)]">{p.description}</p>
+                <span className="font-mono-technical text-[14px] font-bold" style={{ color: "var(--st-accent-strong)" }}>{p.price}</span>
+                {p.name !== m.plan && p.status === "active" && <Btn variant="secondary" size="sm" disabled={!result.ok} onClick={() => toast("info", `Switch to ${p.name} — prorated from today, confirmation lands in your inbox`)}>Switch</Btn>}
               </div>
-              <span className="font-mono-technical text-[14px] font-bold" style={{ color: "var(--st-accent-strong)" }}>{p.price}</span>
-              {p.name !== m.plan && p.status === "active" && <Btn variant="secondary" size="sm" onClick={() => toast("info", `Switch to ${p.name} — prorated from today, confirmation lands in your inbox`)}>Switch</Btn>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Card>
     </div>

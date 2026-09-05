@@ -417,7 +417,7 @@ export function ProfileFieldsScreen({ scope = "network" }: { scope?: "network" |
                       <span className="text-[12px] text-[var(--st-muted)]">equals</span>
                       <TextInput className="h-9 w-40" placeholder="value" aria-label="Condition value" />
                     </div>
-                    {field.conditional && <p className="mt-1.5 text-[12px] text-[var(--st-text-2)]">{field.conditional.when} = {field.conditional.equals}</p>}
+                    {field.conditional && <p className="mt-1.5 text-[12px] text-[var(--st-text-2)]">{field.conditional.rules.map((rule) => `${rule.field} ${rule.op} ${rule.value ?? ""}`.trim()).join(` ${field.conditional.logic.toUpperCase()} `)}</p>}
                   </div>
                 </div>
                 <Banner tone="info" className="mt-4">Changing a field's type on live data asks for a mapping; access changes apply to the directory and profile instantly after saving.</Banner>

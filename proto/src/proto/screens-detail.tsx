@@ -16,20 +16,24 @@ import { ConnectButton } from "./screens-hub";
 import { ShareWithMemberButton } from "./chat";
 import { committees } from "./data";
 import { ObjectSettingsGear } from "./object-settings";
+import { ConditionPills, conditionBlockCopy, evalConditions } from "./conditions";
 
 /* =================== EVENT DETAIL =================== */
 
-export function EventDetailScreen({ id }: { id: string }) {
-  const { eventList, memberList, navigate, signedIn, toast, setEventRsvp, openChatWith, myConnectionIds, buyTicket, donateToEvent, eventPaymentsFor, query, patchEvent, currentMember, persona } = useApp();
+export function EventDetailScreen({ id, forceFundraising = false }: { id: string; forceFundraising?: boolean }) {
+  const { eventList, memberList, navigate, signedIn, toast, setEventRsvp, openChatWith, myConnectionIds, buyTicket, donateToEvent, eventPaymentsFor, query, patchEvent, addEventQuestion, upvoteEventQuestion, answerEventQuestion, currentMember, persona } = useApp();
   /* deep links (from the fundraising page) open straight on the campaign tab */
   const [tab, setTab] = useState<"overview" | "agenda" | "attendees" | "fundraising" | "discussion">(
-    query.tab === "fundraising" ? "fundraising" : "overview",
+    forceFundraising || query.tab === "fundraising" ? "fundraising" : "overview",
   );
   const [comment, setComment] = useState("");
   const [donateOpen, setDonateOpen] = useState(false);
   const [donationAmount, setDonationAmount] = useState(5000);
   const [donationAnon, setDonationAnon] = useState(false);
   const [donationMsg, setDonationMsg] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answerFor, setAnswerFor] = useState<string | null>(null);
+  const [answer, setAnswer] = useState("");
   const [comments, setComments] = useState<{ author: string; hue: number; text: string; when: string }[]>([
     { author: "Amara Osei", hue: 168, text: "Attending with two juniors from the team — looking forward to the format vote.", when: "1 d ago" },
     { author: "Bilal Haque", hue: 150, text: "Is the Dhaka hall watch party carrying the same stream? Last time the audio lagged.", when: "22 h ago" },
@@ -49,6 +53,7 @@ export function EventDetailScreen({ id }: { id: string }) {
 
   const organizer = event.organizerId ? memberList.find((m) => m.id === event.organizerId) : undefined;
   const attendees = (event.attendees ?? []).map((mid) => memberList.find((m) => m.id === mid)).filter(Boolean);
+  const memberCtx = { member: signedIn ? currentMember : null };
 
   const rsvp = (v: "yes" | "no" | "maybe") => {
     if (!signedIn) { navigate("/login"); return; }
@@ -145,18 +150,23 @@ export function EventDetailScreen({ id }: { id: string }) {
                 <Card>
                   <SectionHead title="Tickets" hint={event.globalPayment ? "Global payment gateway enabled — card, bKash and bank transfer." : "No payment needed for this event."} />
                   <div className="flex flex-col gap-2.5">
-                    {event.tickets.map((t) => (
-                      <div key={t.type} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13.5px] font-bold" style={{ color: "var(--st-text)" }}>{t.type}</p>
-                          <p className="text-[11.5px] text-[var(--st-muted)]">{t.left} left</p>
+                    {event.tickets.map((t) => {
+                      const result = evalConditions(t.conditions, { ...memberCtx, seatsLeft: t.left });
+                      return (
+                        <div key={t.type} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)", opacity: result.ok ? 1 : 0.78 }}>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13.5px] font-bold" style={{ color: "var(--st-text)" }}>{t.type}</p>
+                            <p className="text-[11.5px] text-[var(--st-muted)]">{t.left} left{t.description ? ` · ${t.description}` : ""}</p>
+                            <div className="mt-1"><ConditionPills rules={t.conditions} ctx={{ ...memberCtx, seatsLeft: t.left }} compact /></div>
+                            {!result.ok && <p className="mt-1 text-[11.5px]" style={{ color: "var(--st-warning)" }}>{conditionBlockCopy(result.failed)}</p>}
+                          </div>
+                          <p className="font-mono-technical text-[14px] font-bold" style={{ color: "var(--st-accent)" }}>{t.fee === 0 ? "Free" : money(t.fee)}</p>
+                          <Btn variant="primary" size="sm" disabled={!result.ok} onClick={() => (signedIn ? buyTicket(event.id, t.type, 1) : navigate("/login"))}>
+                            {t.fee === 0 ? "Register" : "Add to cart"}
+                          </Btn>
                         </div>
-                        <p className="font-mono-technical text-[14px] font-bold" style={{ color: "var(--st-accent)" }}>{t.fee === 0 ? "Free" : money(t.fee)}</p>
-                        <Btn variant="primary" size="sm" onClick={() => (signedIn ? buyTicket(event.id, t.type, 1) : navigate("/login"))}>
-                          {t.fee === 0 ? "Register" : "Add to cart"}
-                        </Btn>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   {event.paymentOptions.filter((p) => p !== "—").length > 0 && (
                     <p className="mt-3 text-[11.5px] text-[var(--st-muted)]">Payment options: {event.paymentOptions.filter((p) => p !== "—").join(" · ")} — invoices appear in Payments & transactions.</p>
@@ -173,12 +183,36 @@ export function EventDetailScreen({ id }: { id: string }) {
                       <p className="text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{event.location}</p>
                       <p className="text-[11.5px] text-[var(--st-muted)]">Dhaka Chapter hall watch party runs the same stream</p>
                     </div>
-                    <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => toast("info", "The VC room opens 15 min before start")}>Open room</Btn>
+                    <Btn variant="secondary" size="sm" icon={<Video size={13} aria-hidden />} onClick={() => { patchEvent(event.id, { status: "live" }); toast("success", event.category === "Town hall" ? "Town hall room opened — the live session is ready" : "Online room opened"); }}>{event.status === "live" ? "Join room" : "Open room"}</Btn>
                   </div>
                 ) : (
                   <MapPanel pins={[{ id: event.id, x: event.map.x, y: event.map.y, lat: event.lat, lng: event.lng, label: event.title, sub: event.location, hue: 25, kind: "event" as const }]} title="Venue" defaultOpen height={220} ariaLabel="Event venue map" />
                 )}
               </Card>
+
+              {event.category === "Town hall" && (
+                <Card>
+                  <SectionHead title="Town hall questions" hint="Members can ask questions before and during the session." />
+                  {signedIn ? (
+                    <form className="flex flex-col gap-2.5" onSubmit={(e) => { e.preventDefault(); if (!question.trim()) return; addEventQuestion(event.id, question); setQuestion(""); toast("success", "Question added to the town hall queue"); }}>
+                      <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} placeholder="Ask the organising committee…" aria-label="Town hall question" />
+                      <div className="flex justify-end"><Btn type="submit" variant="primary" size="sm" disabled={!question.trim()}>Ask question</Btn></div>
+                    </form>
+                  ) : <Banner tone="info">Sign in to ask a question and follow the live discussion.</Banner>}
+                  <div className="mt-3 flex flex-col gap-2.5">
+                    {(event.questions ?? []).map((q) => {
+                      const author = memberList.find((m) => m.id === q.memberId);
+                      const canAnswer = currentMember?.id === event.organizerId || (persona !== "visitor" && persona !== "member" && persona !== "hr");
+                      return <div key={q.id} className="rounded-[var(--st-radius-ctl)] border p-3" style={{ borderColor: "var(--st-border)" }}>
+                        <div className="flex items-start gap-2.5"><Avatar name={author?.name ?? "Member"} hue={author?.hue ?? 140} size={28} /><div className="min-w-0 flex-1"><p className="text-[12.5px] font-semibold" style={{ color: "var(--st-text)" }}>{author?.name ?? "Member"}</p><p className="mt-1 text-[13px]" style={{ color: "var(--st-text)" }}>{q.text}</p><p className="mt-1 text-[11px] text-[var(--st-muted)]">{q.at} · {q.status === "answered" ? "Answered" : "Awaiting answer"}</p></div><Btn variant="quiet" size="sm" onClick={() => upvoteEventQuestion(event.id, q.id)} aria-label={`Upvote question: ${q.text}`}>▲ {q.upvotes}</Btn></div>
+                        {q.answer && <div className="mt-2 rounded-[var(--st-radius-ctl)] p-2.5" style={{ background: "var(--st-surface-2)" }}><p className="text-[11px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Organiser answer</p><p className="mt-1 text-[12.5px]" style={{ color: "var(--st-text)" }}>{q.answer}</p></div>}
+                        {canAnswer && q.status !== "answered" && (answerFor === q.id ? <div className="mt-2 flex flex-col gap-2"><Textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={2} placeholder="Write an answer…" aria-label={`Answer question: ${q.text}`} /><div className="flex justify-end gap-2"><Btn variant="quiet" size="sm" onClick={() => { setAnswerFor(null); setAnswer(""); }}>Cancel</Btn><Btn variant="secondary" size="sm" disabled={!answer.trim()} onClick={() => { answerEventQuestion(event.id, q.id, answer); setAnswerFor(null); setAnswer(""); toast("success", "Answer published"); }}>Publish answer</Btn></div></div> : <div className="mt-2 flex justify-end"><Btn variant="quiet" size="sm" onClick={() => setAnswerFor(q.id)}>Answer</Btn></div>)}
+                      </div>;
+                    })}
+                    {(event.questions ?? []).length === 0 && <EmptyState icon={<MessageSquare size={18} aria-hidden />} title="No questions yet" body="Be the first member to ask the organising committee." />}
+                  </div>
+                </Card>
+              )}
             </div>
           )}
 
@@ -255,6 +289,32 @@ export function EventDetailScreen({ id }: { id: string }) {
                   </div>
                   <p className="mt-1.5 text-[12px] text-[var(--st-text-2)]">{pct}% of the goal · every donation is logged in the association ledger and payment history. Anonymous giving is {fr.allowAnonymous ? "supported" : "not enabled for this campaign"}.</p>
                 </Card>
+
+                {fr.tiers && fr.tiers.length > 0 && (
+                  <Card>
+                    <SectionHead title="Giving tiers" hint="Perks and eligibility use the same conditions as tickets, plans and forms." />
+                    <div className="flex flex-col gap-2.5">
+                      {fr.tiers.map((tier) => {
+                        const heldCount = fr.donations.filter((donation) => donation.memberId === currentMember?.id).length;
+                        const result = evalConditions(tier.conditions, { ...memberCtx, heldCount });
+                        return (
+                          <div key={tier.label} className="flex flex-wrap items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3.5" style={{ borderColor: "var(--st-border)", opacity: result.ok ? 1 : 0.78 }}>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-[14px] font-bold" style={{ color: "var(--st-text)" }}>{tier.label}</p>
+                                <ConditionPills rules={tier.conditions} ctx={{ ...memberCtx, heldCount }} compact />
+                              </div>
+                              <p className="mt-0.5 text-[12.5px] text-[var(--st-text-2)]">{tier.perks.join(" · ")}</p>
+                              {!result.ok && <p className="mt-1 text-[11.5px]" style={{ color: "var(--st-warning)" }}>{conditionBlockCopy(result.failed)}</p>}
+                            </div>
+                            <span className="font-mono-technical text-[14px] font-bold" style={{ color: "var(--st-accent-strong)" }}>{money(tier.amount)}</span>
+                            <Btn variant="secondary" size="sm" disabled={!result.ok} onClick={() => { if (!signedIn) { navigate("/login"); return; } setDonationAmount(tier.amount); setDonateOpen(true); }}>Select</Btn>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                )}
 
                 <Card>
                   <SectionHead title="Donor wall" hint="Most recent first — anonymous donors show without a name." />

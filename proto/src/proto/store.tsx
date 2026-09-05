@@ -32,9 +32,10 @@ import type {
   PaymentMethod, PaymentTxn, PointLogEntry, WebmailMessage, RewardItem,
   Article, ArticleBlock, SupportTicket, FeedbackEntry, SavedItem, SharedRef, SharedKind, SiteVisibility, LeaderboardVote,
   ResultRecord, SyncRun, RegistrationCheck, ParsedResultRow,
-  Job, Company, CompanyProduct, CompanyPagePost, Product, Committee, DocumentItem, MentorshipOffer,
-  Course, CourseEnrollment, GameDef, GamePlayLog, GameLeaderEntry, AdCampaign, AdPlacement, AiChatTurn, AiUsageEntry, CartLine, EventDonation,
+  Job, Company, CompanyProduct, CompanyPagePost, PageRoleLevel, Product, Committee, DocumentItem, MentorshipOffer,
+  Course, CourseEnrollment, GameDef, GamePlayLog, GameLeaderEntry, AdCampaign, AdPlacement, AiChatTurn, AiUsageEntry, CartLine, EventDonation, Meeting, EventQuestion,
 } from "./types";
+import { conditionBlockCopy, evalConditions } from "./conditions";
 
 /* ---------------- hash router ---------------- */
 
@@ -244,12 +245,18 @@ interface AppContextValue {
   castVote: (electionId: string, candidateId: string) => void;
   meetingList: typeof seedMeetings;
   setRsvp: (meetingId: string, memberId: string, rsvp: "yes" | "no" | "maybe") => void;
+  createMeeting: (draft: { committeeId: string; title: string; date: string; time: string; location: string; agenda: string[]; quorum: number }) => string;
+  patchMeeting: (id: string, patch: Partial<Meeting>) => void;
+  patchMeetingAttendee: (meetingId: string, memberId: string, patch: Partial<Meeting["attendees"][number]>) => void;
   eventList: EventItem[];
   addEvent: (e: Omit<EventItem, "id" | "attendance" | "status" | "rsvp" | "map" | "tickets" | "paymentOptions" | "globalPayment">) => string;
   setEventRsvp: (eventId: string, rsvp: "yes" | "no" | "maybe" | null) => void;
   buyTicket: (eventId: string, ticketType: string, qty: number) => void;
   donateToEvent: (eventId: string, amount: number, anonymous: boolean, message?: string) => void;
   eventPaymentsFor: (eventId: string) => PaymentTxn[];
+  addEventQuestion: (eventId: string, text: string) => void;
+  upvoteEventQuestion: (eventId: string, questionId: string) => void;
+  answerEventQuestion: (eventId: string, questionId: string, answer: string) => void;
   /* courses */
   courseList: Course[];
   addCourse: (c: Omit<Course, "id" | "instructorId" | "modules" | "enrolled" | "rating" | "ratingCount" | "status" | "updated" | "hue" | "certificate">) => string;
@@ -319,13 +326,16 @@ interface AppContextValue {
   toggleCompanyFollow: (companyId: string) => void;
   addCompanyPagePost: (companyId: string, body: string, kind: CompanyPagePost["kind"]) => string;
   toggleCompanyPostLike: (companyId: string, postId: string) => void;
+  addCompanyPageRole: (companyId: string, memberId: string, role?: PageRoleLevel) => void;
+  patchCompanyPageRole: (companyId: string, memberId: string, role: PageRoleLevel) => void;
+  removeCompanyPageRole: (companyId: string, memberId: string) => void;
   /** acting-as-page: the founder switched context to their company page (Facebook-style) */
   actingPageId: string | null;
   setActingPage: (companyId: string | null) => void;
   documentList: DocumentItem[];
-  addDocument: (d: Omit<DocumentItem, "id" | "size" | "updated" | "masked" | "downloads" | "hue" | "ownerId" | "origin">) => void;
+  addDocument: (d: Omit<DocumentItem, "id" | "size" | "updated" | "masked" | "downloads" | "hue" | "ownerId" | "origin">) => string;
   mentorshipOfferList: MentorshipOffer[];
-  addMentorshipOffer: (o: Omit<MentorshipOffer, "id" | "mentorId" | "taken" | "status">) => void;
+  addMentorshipOffer: (o: Omit<MentorshipOffer, "id" | "mentorId" | "taken" | "status">) => string;
   productList: Product[];
   patchProduct: (id: string, patch: Partial<Product>) => void;
   committeeList: Committee[];
@@ -432,13 +442,13 @@ interface AppContextValue {
   shareObject: (memberId: string, shared: SharedRef, context?: { label: string; to?: string }) => void;
   pushSharedMessage: (convoId: string, shared: SharedRef) => void;
   /* feed */
-  addFeedPost: (text: string, image?: string) => void;
+  addFeedPost: (text: string, image?: string) => string;
   /* onboarding */
   setOnboardedStep: (step: "basics" | "education" | "skills" | "photo" | "interests" | "privacy") => void;
   finishOnboarding: () => void;
   /* articles */
   articleList: Article[];
-  publishArticle: (draft: Omit<Article, "id" | "authorId" | "likes" | "liked" | "comments" | "readMinutes" | "status" | "publishedAt">, opts?: { draft?: boolean }) => void;
+  publishArticle: (draft: Omit<Article, "id" | "authorId" | "likes" | "liked" | "comments" | "readMinutes" | "status" | "publishedAt">, opts?: { draft?: boolean }) => string;
   likeArticle: (id: string) => void;
   commentArticle: (id: string, text: string) => void;
   patchArticle: (id: string, patch: Partial<Article>) => void;
@@ -766,10 +776,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       map: { x: 16 + (list.length * 15) % 62, y: 20 + (list.length * 21) % 54 },
       status: "pending",
       social: [],
+      followers: [],
+      pagePosts: [],
+      roles: [{ memberId: personaMemberId[persona] ?? "m-009", role: "admin", since: "Sep 2026", active: true }],
+      cta: "follow",
       ...c,
     } as Company, ...list]);
     return id;
-  }, [companyList.length]);
+  }, [companyList.length, persona]);
 
   const addCompanyProduct = useCallback((companyId: string, p: Omit<CompanyProduct, "id">) => {
     const id = `prd-${Date.now()}`;
@@ -806,9 +820,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [persona]);
 
+  const addCompanyPageRole = useCallback((companyId: string, memberId: string, role: PageRoleLevel = "editor") => {
+    setCompanyList((list) => list.map((c) => {
+      if (c.id !== companyId || c.roles?.some((r) => r.memberId === memberId)) return c;
+      return { ...c, roles: [...(c.roles ?? []), { memberId, role, since: "Sep 2026", active: true }] };
+    }));
+  }, []);
+
+  const patchCompanyPageRole = useCallback((companyId: string, memberId: string, role: PageRoleLevel) => {
+    setCompanyList((list) => list.map((c) => c.id === companyId
+      ? { ...c, roles: (c.roles ?? []).map((r) => r.memberId === memberId ? { ...r, role } : r) }
+      : c));
+  }, []);
+
+  const removeCompanyPageRole = useCallback((companyId: string, memberId: string) => {
+    setCompanyList((list) => list.map((c) => c.id === companyId
+      ? { ...c, roles: (c.roles ?? []).filter((r) => r.memberId !== memberId) }
+      : c));
+  }, []);
+
   const addDocument = useCallback((d: Omit<DocumentItem, "id" | "size" | "updated" | "masked" | "downloads" | "hue" | "ownerId" | "origin">) => {
+    const id = `doc-${Date.now()}`;
     setDocumentList((list) => [{
-      id: `doc-${Date.now()}`,
+      id,
       size: `${(0.4 + Math.random() * 3.2).toFixed(1)} MB`,
       updated: "just now",
       masked: false,
@@ -818,16 +852,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       origin: "member",
       ...d,
     } as DocumentItem, ...list]);
+    return id;
   }, [persona]);
 
   const addMentorshipOffer = useCallback((o: Omit<MentorshipOffer, "id" | "mentorId" | "taken" | "status">) => {
+    const id = `mo-${Date.now()}`;
     setMentorshipOfferList((list) => [{
-      id: `mo-${Date.now()}`,
+      id,
       mentorId: personaMemberId[persona] ?? "m-009",
       taken: 0,
       status: "open",
       ...o,
     } as MentorshipOffer, ...list]);
+    return id;
   }, [persona]);
 
   const addCourse = useCallback((c: Omit<Course, "id" | "instructorId" | "modules" | "enrolled" | "rating" | "ratingCount" | "status" | "updated" | "hue" | "certificate">) => {
@@ -976,8 +1013,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const createMeeting = useCallback((draft: { committeeId: string; title: string; date: string; time: string; location: string; agenda: string[]; quorum: number }) => {
+    const id = `mt-${Date.now()}`;
+    const committee = committeeList.find((c) => c.id === draft.committeeId);
+    const attendees = (committee?.members ?? []).map((m) => ({ memberId: m.memberId, rsvp: "pending" as const, presence: "—" as const, remarks: "" }));
+    setMeetingList((list) => [{ ...draft, id, status: "upcoming", minutes: "Minutes will be recorded after the sitting and circulated to members.", attendees }, ...list]);
+    return id;
+  }, [committeeList]);
+
+  const patchMeeting = useCallback((id: string, patch: Partial<Meeting>) => {
+    setMeetingList((list) => list.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+  }, []);
+
+  const patchMeetingAttendee = useCallback((meetingId: string, memberId: string, patch: Partial<Meeting["attendees"][number]>) => {
+    setMeetingList((list) => list.map((m) => m.id !== meetingId ? m : {
+      ...m,
+      attendees: m.attendees.map((a) => a.memberId === memberId ? { ...a, ...patch } : a),
+    }));
+  }, []);
+
   const setEventRsvp = useCallback((eventId: string, rsvp: "yes" | "no" | "maybe" | null) => {
     setEventList((list) => list.map((e) => (e.id === eventId ? { ...e, rsvp } : e)));
+  }, []);
+
+  const addEventQuestion = useCallback((eventId: string, text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setEventList((list) => list.map((e) => e.id !== eventId ? e : {
+      ...e,
+      questions: [{ id: `eq-${Date.now()}`, eventId, memberId: meId ?? "m-009", text: clean, at: "Just now", upvotes: 0, status: "queued" }, ...(e.questions ?? [])],
+    }));
+  }, [meId]);
+
+  const upvoteEventQuestion = useCallback((eventId: string, questionId: string) => {
+    setEventList((list) => list.map((e) => e.id !== eventId ? e : { ...e, questions: (e.questions ?? []).map((q) => q.id === questionId ? { ...q, upvotes: q.upvotes + 1 } : q) }));
+  }, []);
+
+  const answerEventQuestion = useCallback((eventId: string, questionId: string, answer: string) => {
+    const clean = answer.trim();
+    if (!clean) return;
+    setEventList((list) => list.map((e) => e.id !== eventId ? e : { ...e, questions: (e.questions ?? []).map((q) => q.id === questionId ? { ...q, answer: clean, status: "answered" } : q) }));
   }, []);
 
   const addApplication = useCallback((jobId: string, applicantId: string, cv: string, coverLetter: string) => {
@@ -1036,6 +1111,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const ev = eventList.find((e) => e.id === eventId);
     if (!ev) return;
     const t = ev.tickets.find((tk) => tk.type === ticketType);
+    if (!t) return;
+    const heldInCart = cart.filter((line) => line.kind === "ticket" && line.refId === eventId && line.sub === ticketType).reduce((sum, line) => sum + line.qty, 0);
+    const eligibility = evalConditions(t.conditions, { member: currentMember, seatsLeft: t.left, heldCount: heldInCart + (ev.rsvp === "yes" ? 1 : 0) + Math.max(0, qty - 1) });
+    if (!eligibility.ok) {
+      toast("info", conditionBlockCopy(eligibility.failed));
+      return;
+    }
     const unit = t?.fee ?? 0;
     if (unit > 0) {
       addCartLine({ kind: "ticket", refId: eventId, label: ev.title, sub: ticketType, unit, qty, hue: 25, seller: ev.organizer });
@@ -1046,7 +1128,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         : e)));
       toast("success", `You're on the list — ${qty} free ${ticketType.toLowerCase()} reserved`);
     }
-  }, [eventList, addCartLine]);
+  }, [eventList, cart, currentMember, addCartLine, toast]);
 
   const eventPaymentsFor = useCallback((eventId: string) =>
     txnList.filter((t) => t.refId === eventId && (t.kind === "event-ticket" || t.kind === "fundraiser")),
@@ -2165,11 +2247,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   /* ---------- feed posts ---------- */
 
   const addFeedPost = useCallback((text: string, image?: string) => {
+    const id = `f-${Date.now()}`;
     setFeedItems((list) => [{
-      id: `f-${Date.now()}`, kind: "post", authorId: meId, date: "Just now", text,
+      id, kind: "post", authorId: meId, date: "Just now", text,
       image, likes: 0, comments: 0,
     }, ...list]);
     awardPoints("post.published", 10, "Published a post");
+    return id;
   }, [meId, awardPoints]);
 
   /* ---------- articles ---------- */
@@ -2195,6 +2279,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } else {
       toast("info", "Draft saved — publish when it's ready");
     }
+    return id;
   }, [meId, awardPoints, pushNotice]);
 
   const likeArticle = useCallback((id: string) => {
@@ -2445,7 +2530,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     noticeList, markNoticeRead, markAllNoticesRead,
     feedItems, toggleLike, votePoll,
     electionList, castVote,
-    meetingList, setRsvp,
+    meetingList, setRsvp, createMeeting, patchMeeting, patchMeetingAttendee,
     eventList, addEvent, setEventRsvp, buyTicket, donateToEvent, eventPaymentsFor,
     applicationList, addApplication, setApplicationStage,
     courseList, addCourse, patchCourse, courseEnrollmentList, myEnrollment, enrollCourse, toggleLessonDone, courseProgress,
@@ -2458,9 +2543,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refundTxn,
     cart, addToCart, addCartLine, removeCartLine, setCartQty, removeFromCart, clearCart, checkoutCart, cartCount,
     jobList, addJob, patchJob, companyList, addCompany, addCompanyProduct, syncCompany, patchCompany,
-    toggleCompanyFollow, addCompanyPagePost, toggleCompanyPostLike, actingPageId, setActingPage,
+    toggleCompanyFollow, addCompanyPagePost, toggleCompanyPostLike,
+    addCompanyPageRole, patchCompanyPageRole, removeCompanyPageRole, actingPageId, setActingPage,
     documentList, addDocument, mentorshipOfferList, addMentorshipOffer, productList, patchProduct,
-    committeeList, patchCommittee, patchEvent,
+    committeeList, patchCommittee, patchEvent, addEventQuestion, upvoteEventQuestion, answerEventQuestion,
     conversationList, unreadMessages, mentionUnread,
     chatOpen, chatTarget, setChatOpen, openChatWith,
     sendMessage, sendVoiceNote, markConvoRead, markConvoUnread,

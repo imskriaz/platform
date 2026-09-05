@@ -104,7 +104,7 @@ export function FundraisingScreen() {
                       <Pill tone="accent" dot>{c.category ?? "Fundraiser"}</Pill>
                     </div>
                     <p className="mt-1 text-[12.5px] text-[var(--st-text-2)]">
-                      <button type="button" className="font-semibold hover:underline" style={{ color: "var(--st-link)" }} onClick={() => navigate(`/events/${c.id}`)}>{c.title}</button>
+                      <button type="button" className="font-semibold hover:underline" style={{ color: "var(--st-link)" }} onClick={() => navigate(`/fundraising/${c.id}`)}>{c.title}</button>
                       <span className="text-[var(--st-muted)]"> · by {c.organizer}</span>
                     </p>
                   </div>
@@ -128,9 +128,9 @@ export function FundraisingScreen() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: "var(--st-border)" }}>
-                  <Btn variant="primary" size="sm" onClick={() => navigate(`/events/${c.id}?tab=fundraising`)}>Donate</Btn>
+                  <Btn variant="primary" size="sm" onClick={() => navigate(`/fundraising/${c.id}`)}>Donate</Btn>
                   <Btn variant="secondary" size="sm" onClick={() => setTab("donors")}>See donors</Btn>
-                  <Btn variant="ghost-accent" size="sm" className="ml-auto" onClick={() => navigate(`/events/${c.id}?tab=fundraising`)}>Campaign page →</Btn>
+                  <Btn variant="ghost-accent" size="sm" className="ml-auto" onClick={() => navigate(`/fundraising/${c.id}`)}>Campaign page →</Btn>
                 </div>
               </Card>
             );
@@ -175,7 +175,7 @@ export function FundraisingScreen() {
                 {campaigns.map((c) => {
                   const fr = c.fundraising!;
                   return (
-                    <button key={c.id} type="button" onClick={() => navigate(`/events/${c.id}?tab=fundraising`)} className="t-anim text-left">
+                    <button key={c.id} type="button" onClick={() => navigate(`/fundraising/${c.id}`)} className="t-anim text-left">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate text-[13px] font-semibold" style={{ color: "var(--st-text)" }}>{fr.recipient}</span>
                         <span className="font-mono-technical text-[12.5px] font-bold" style={{ color: "var(--st-accent)" }}>{money(fr.raised)}</span>

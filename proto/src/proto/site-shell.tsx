@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Award, Bell, BookOpen, BookUser, Bookmark, Briefcase, Calendar, ChevronDown, Download, Droplet, FileCheck2, FileText, FolderOpen, Gamepad2, Gift, GraduationCap,
-  HandCoins, Handshake, Hash, Home, Landmark, LayoutGrid, LifeBuoy, Lightbulb, Mail, MapPin, MessageSquare, Monitor, Moon, MoreHorizontal, Newspaper, PenSquare, Plus, Search, Settings, SlidersHorizontal, Sparkles,
-  Sun, Users, UserRound, Wallet, Building2, IdCard, Newspaper as NewsIcon,
+  Globe, HandCoins, Handshake, Hash, Home, Landmark, LayoutGrid, LifeBuoy, Lightbulb, Mail, MapPin, MessageSquare, Monitor, Moon, MoreHorizontal, Newspaper, PenSquare, Plus, Search, Settings, SlidersHorizontal, Sparkles,
+  Sun, Users, UserRound, Wallet, Building2, IdCard, Newspaper as NewsIcon, X,
 } from "lucide-react";
 import { useApp } from "./store";
 import { Avatar, Btn, Menu, MenuItem, Pill, Rating, Tooltip, cx, inputBase, useClickAway } from "./ui";
@@ -240,8 +241,8 @@ export function PersonaMenu({ dark }: { dark?: boolean }) {
                       {myPages.map((c) => (
                         <MenuItem key={c.id} icon={<span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-[7px] text-[10px] font-bold text-white" style={{ background: `hsl(${c.hue} 42% 44%)` }}>{c.logo}</span>}
                           onClick={() => {
-                            if (actingPageId === c.id) { setActingPage(null); navigate(`/companies/${c.id}`); }
-                            else { setActingPage(c.id); navigate(`/companies/${c.id}?tab=activity`); toast("success", `Acting as ${c.name} — posts publish as the page`); }
+                            if (actingPageId === c.id) { setActingPage(null); navigate(`/pages/${c.id}`); }
+                            else { setActingPage(c.id); navigate(`/pages/${c.id}?tab=activity`); toast("success", `Acting as ${c.name} — posts publish as the page`); }
                             close();
                           }}
                           badge={(c.pagePosts?.length ?? 0) > 0 ? String(c.pagePosts!.length) : undefined}>
@@ -261,7 +262,7 @@ export function PersonaMenu({ dark }: { dark?: boolean }) {
               <MenuItem icon={<Wallet size={14} />} onClick={() => { navigate("/me?tab=payments"); close(); }}>Payments & receipts</MenuItem>
               <MenuItem icon={<Settings size={14} />} onClick={() => { navigate("/settings"); close(); }}>Settings</MenuItem>
               <MenuItem icon={<Award size={14} />} onClick={() => { navigate("/rewards"); close(); }}>Points & awards</MenuItem>
-              <MenuItem icon={<Gamepad2 size={14} />} onClick={() => { navigate("/games"); close(); }}>Games & Quizzes</MenuItem>
+              <MenuItem icon={<Gamepad2 size={14} />} onClick={() => { navigate("/games"); close(); }}>Games</MenuItem>
               <MenuItem icon={<LifeBuoy size={14} />} onClick={() => { navigate("/support"); close(); }}>Help & support</MenuItem>
             </>
           )}
@@ -418,7 +419,7 @@ function GlobalSearch() {
   const sectionLabel = section === "network" ? "Network" : section === "association" ? "Association" : "Everywhere";
   const placeholder = section === "network" ? "Search people, jobs, groups, events…"
     : section === "association" ? "Search documents, shop, rewards…"
-      : "Search people, companies, jobs, groups…";
+      : "Search people, pages, jobs, groups…";
   const SECTION_KINDS: Record<"network" | "association", HitKind[]> = {
     network: ["member", "group", "job", "event", "course", "company", "post"],
     association: ["document", "game", "course", "post", "company"],
@@ -457,7 +458,7 @@ function GlobalSearch() {
   };
 
   return (
-    <div ref={boxRef} role="search" className="relative hidden max-w-md flex-1 md:block">
+    <div ref={boxRef} role="search" className="relative min-w-0 flex-1 md:block md:max-w-md">
       <Search size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2" style={{ color: "var(--st-muted)" }} />
       <input
         type="search" value={q}
@@ -472,7 +473,7 @@ function GlobalSearch() {
       />
       {open && (
         <div id="global-search-panel" role="listbox" aria-label="Search results"
-          className="anim-pop absolute left-0 top-12 z-50 w-full min-w-[420px] max-w-[min(560px,calc(100vw-3rem))] overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
+          className="anim-pop absolute left-0 top-12 z-50 w-[min(560px,calc(100vw-1rem))] min-w-0 overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
           style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
           {!trimmed ? (
             <div className="p-3">
@@ -481,7 +482,7 @@ function GlobalSearch() {
                 {([
                   ["People", Users, "/directory"], ["Jobs", Briefcase, "/jobs"],
                   ["Groups", FolderOpen, "/network/groups"], ["Events", Calendar, "/events"],
-                  ["Companies", Building2, "/companies"], ["Documents", FileText, "/documents"],
+                  ["Pages", Building2, "/pages"], ["Documents", FileText, "/documents"],
                   ["Governance", Landmark, "/governance"], ["Shop", Gift, "/shop"],
                 ] as const).map(([label, Icon, to]) => (
                   <button key={label} type="button" onClick={() => { setOpen(false); navigate(to); }}
@@ -522,6 +523,79 @@ function GlobalSearch() {
   );
 }
 
+type MobileMenuItem = { label: string; hint?: string; to?: string; icon: React.ElementType; action?: () => void; badge?: number };
+
+/** Full-screen mobile navigation: grouped tiles keep the menu discoverable without a flat wall of rows. */
+function MobileMenuPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { navigate, signedIn, signOut, noticeList, unreadMessages, currentMember, appearance, setAppearance, locale, setLocale, t } = useApp();
+  const [filter, setFilter] = useState("");
+  const closeMenu = React.useCallback(() => { setFilter(""); onClose(); }, [onClose]);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeMenu(); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
+  }, [open, closeMenu]);
+  if (!open || typeof document === "undefined") return null;
+
+  const go = (to: string) => { navigate(to); closeMenu(); };
+  const q = filter.trim().toLowerCase();
+  const groups: { label: string; items: MobileMenuItem[] }[] = [
+    { label: "Sections", items: [
+      { label: "Home", hint: "Your community feed", to: "/", icon: Home },
+      { label: "Network", hint: "People, jobs and events", to: "/directory", icon: Users },
+      { label: "Association", hint: "Governance and services", to: "/governance", icon: Landmark },
+    ] },
+    ...(signedIn ? [{ label: "Create", items: [
+      { label: "Page", hint: "Business, community or public profile", icon: Building2, action: () => { closeMenu(); openCreate("page"); } },
+      { label: "Event", hint: "Host a meetup or online session", icon: Calendar, action: () => { closeMenu(); openCreate("event"); } },
+      { label: "Group", hint: "Start a member community", icon: FolderOpen, action: () => { closeMenu(); openCreate("group"); } },
+      { label: "Job", hint: "Share an opportunity", icon: Briefcase, action: () => { closeMenu(); openCreate("job"); } },
+    ] }] : []),
+    { label: "Network", items: NETWORK_TABS.map((x) => ({ label: x.label, hint: x.hint, to: x.to, icon: x.icon })) },
+    { label: "Association", items: ASSOCIATION_TABS.map((x) => ({ label: x.label, hint: x.hint, to: x.to, icon: x.icon })) },
+    { label: "Your options", items: signedIn ? [
+      { label: "Messaging", hint: `${unreadMessages ? `${unreadMessages} unread · ` : ""}Chats and channels`, to: "/messaging", icon: MessageSquare, badge: unreadMessages },
+      { label: "Notifications", hint: "Updates from your network", to: "/notifications", icon: Bell, badge: noticeList.filter((n) => !n.read).length },
+      { label: "My account", hint: currentMember?.headline ?? "Profile, membership and activity", to: "/me", icon: UserRound },
+      { label: "Saved items", hint: "Posts, jobs and documents", to: "/me?tab=saved", icon: Bookmark },
+      { label: "Settings", hint: "Privacy, preferences and access", to: "/settings", icon: Settings },
+      { label: "Public website", hint: "About the association", to: "/www", icon: Monitor },
+      { label: "Help and support", hint: "Support centre and feedback", to: "/support", icon: LifeBuoy },
+      { label: "Sign out", hint: "End this session", icon: X, action: () => { signOut(); closeMenu(); } },
+    ] : [
+      { label: t("nav.signin").text, hint: "Use your member account", to: "/login", icon: UserRound },
+      { label: "Public website", hint: "About the association", to: "/www", icon: Monitor },
+    ] },
+    { label: "Preferences", items: [
+      { label: `Appearance: ${appearance === "system" ? "System" : appearance === "dark" ? "Dark" : "Light"}`, hint: "Tap to cycle light, dark and system", icon: appearance === "dark" ? Moon : appearance === "light" ? Sun : Monitor, action: () => setAppearance(appearance === "system" ? "light" : appearance === "light" ? "dark" : "system") },
+      { label: `Language: ${locale === "bn" ? "বাংলা" : "English"}`, hint: "Switch interface language", icon: Globe, action: () => setLocale(locale === "bn" ? "en" : "bn") },
+    ] },
+  ];
+  const filtered = groups.map((g) => ({ ...g, items: g.items.filter((x) => !q || `${x.label} ${x.hint ?? ""}`.toLowerCase().includes(q)) })).filter((g) => g.items.length);
+  const content = (
+    <div className="fixed inset-0 z-[120] flex flex-col bg-[var(--st-page)]" role="dialog" aria-modal="true" aria-label="Menu">
+      <div className="flex h-[var(--st-header-h)] shrink-0 items-center gap-2 border-b px-4" style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-white" style={{ background: "linear-gradient(135deg, var(--st-accent), var(--st-accent-strong))" }}><GraduationCap size={18} aria-hidden /></span>
+        <div className="min-w-0 flex-1"><p className="text-[14px] font-bold" style={{ color: "var(--st-text)" }}>Menu</p><p className="truncate text-[11px] text-[var(--st-muted)]">{currentMember?.name ?? "Riverside Alumni Platform"}</p></div>
+        <button type="button" onClick={closeMenu} aria-label="Close menu" title="Close menu" className="t-anim grid h-10 w-10 place-items-center rounded-full text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)]"><X size={20} aria-hidden /></button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3">
+        <div className="sticky top-0 z-10 pb-3" style={{ background: "var(--st-page)" }}><SearchInputInline value={filter} onChange={setFilter} placeholder="Search menu options…" /></div>
+        {filtered.map((g) => <section key={g.label} className="mb-5" aria-labelledby={`mobile-menu-${g.label}`}><h2 id={`mobile-menu-${g.label}`} className="mb-2 px-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">{g.label}</h2><div className="grid grid-cols-2 gap-2">{g.items.map((item) => { const Icon = item.icon; return <button key={`${g.label}-${item.label}`} type="button" onClick={() => item.action ? item.action() : item.to ? go(item.to) : undefined} className="t-anim relative flex min-h-[88px] flex-col items-start gap-2 rounded-[var(--st-radius-card)] border p-3 text-left hover:border-[var(--st-accent)] hover:bg-[var(--st-surface)] focus-visible:outline-none" style={{ borderColor: "var(--st-border)", background: "var(--st-surface-2)" }}><span className="grid h-8 w-8 place-items-center rounded-[9px]" style={{ background: "var(--st-accent-subtle)", color: "var(--st-accent-strong)" }}><Icon size={16} aria-hidden /></span><span className="min-w-0"><span className="block truncate text-[12.5px] font-bold" style={{ color: "var(--st-text)" }}>{item.label}</span>{item.hint && <span className="mt-0.5 line-clamp-2 block text-[10.5px] leading-snug text-[var(--st-text-2)]">{item.hint}</span>}</span>{item.badge ? <BadgeCount>{item.badge}</BadgeCount> : null}</button>; })}</div></section>)}
+        {filtered.length === 0 && <EmptyMenuState query={filter} />}
+      </div>
+    </div>
+  );
+  return createPortal(content, document.body);
+}
+
+function EmptyMenuState({ query }: { query: string }) {
+  return <div className="py-16 text-center"><p className="text-[14px] font-semibold" style={{ color: "var(--st-text)" }}>No menu options found</p><p className="mt-1 text-[12px] text-[var(--st-text-2)]">Try a different search{query ? ` for “${query}”` : ""}.</p></div>;
+}
+
 /* ---------------- section subheaders: dropdown pickers (LinkedIn grid style) ---------------- */
 
 interface PickerTab {
@@ -542,11 +616,11 @@ const NETWORK_TABS: PickerTab[] = [
   { key: "groups", label: "Groups", to: "/network/groups", match: ["/network/groups"], icon: FolderOpen, hint: "Departments, circles, squads", count: "7", group: "Connect" },
   { key: "jobs", label: "Jobs", to: "/jobs", match: ["/jobs"], icon: Briefcase, hint: "Roles from member companies", count: "6", group: "Grow" },
   { key: "courses", label: "Courses", to: "/courses", match: ["/courses"], icon: BookOpen, hint: "Alumni-taught short courses", count: "6", group: "Grow" },
-  { key: "games", label: "Games & Quizzes", to: "/games", match: ["/games"], icon: Gamepad2, hint: "Skill play — solo or duels", count: "10", group: "Grow" },
+  { key: "games", label: "Games", to: "/games", match: ["/games"], icon: Gamepad2, hint: "Skill play — solo or duels", count: "10", group: "Grow" },
   { key: "events", label: "Events", to: "/events", match: ["/events"], icon: Calendar, hint: "Reunions, mixers, webinars", count: "5", group: "Meet & give" },
   { key: "fundraising", label: "Fundraising", to: "/fundraising", match: ["/fundraising"], icon: HandCoins, hint: "Campaigns, targets & donor walls", count: "2", group: "Meet & give" },
   { key: "blood-bank", label: "Blood bank", to: "/network/blood-bank", match: ["/network/blood-bank"], icon: Droplet, hint: "Donor circle & requests", count: "8", group: "Meet & give" },
-  { key: "companies", label: "Companies", to: "/companies", match: ["/companies"], icon: Building2, hint: "Employers, institutes, vendors", count: "10", group: "Showcase" },
+  { key: "companies", label: "Pages", to: "/pages", match: ["/pages", "/companies"], icon: Building2, hint: "Businesses, institutes, communities and people", count: "10", group: "Showcase" },
   { key: "articles", label: "Articles", to: "/articles", match: ["/articles"], icon: Newspaper, hint: "Long reads by members", count: "5", group: "Showcase" },
   { key: "cv-bank", label: "CV bank", to: "/network/cv-bank", match: ["/network/cv-bank"], icon: FileText, hint: "Members open to work", group: "Showcase" },
 ];
@@ -569,7 +643,7 @@ export function sectionFor(path: string): "network" | "association" | null {
      and "/messaging" / "/member/…" never fall into a section bucket (exact-prefix matching) */
   if (base === "/me" || base.startsWith("/me/") || base === "/messaging" || base.startsWith("/member") || base.startsWith("/topics") || base.startsWith("/notifications") || base.startsWith("/saved") || base.startsWith("/search")) return null;
   /* blood-bank & cv-bank live under /network/* — Network section, matching their paths; fundraising is its own concern under Network */
-  if (base.startsWith("/network") || base.startsWith("/directory") || base.startsWith("/jobs") || base.startsWith("/courses") || base.startsWith("/events") || base.startsWith("/fundraising") || base.startsWith("/articles") || base.startsWith("/companies") || base.startsWith("/games")) return "network";
+  if (base.startsWith("/network") || base.startsWith("/directory") || base.startsWith("/jobs") || base.startsWith("/courses") || base.startsWith("/events") || base.startsWith("/fundraising") || base.startsWith("/articles") || base.startsWith("/pages") || base.startsWith("/companies") || base.startsWith("/games")) return "network";
   if (base.startsWith("/association") || base.startsWith("/governance") || base.startsWith("/documents") ||
     base.startsWith("/shop") || base.startsWith("/cart") || base.startsWith("/mentorship") ||
     base.startsWith("/rewards") || base.startsWith("/assistant") || base.startsWith("/webmail") || base.startsWith("/support")) return "association";
@@ -638,27 +712,14 @@ function pickNetworkKey(base: string): string {
   return best ?? "peoples";
 }
 
-/** tabs before this count render as groups; the tail folds into the "More" disclosure */
-const PICKER_PRIMARY_LIMIT = 8;
-
-/** Grouped tab grid with a "More" overflow disclosure — one renderer for the subheader
- *  picker and the nav mega menu (categories nested; overflow never overflows the menu). */
+/** Grouped tab grid shared by subheader and mega menus. Every item remains visible;
+ *  the containing menu owns the viewport-sensitive scroll boundary. */
 function PickerGrid({ tabs, activeKey, onPick }: { tabs: PickerTab[]; activeKey: string; onPick: (to: string) => void }) {
-  const inOverflow = tabs.slice(PICKER_PRIMARY_LIMIT).some((t) => t.key === activeKey);
-  const [moreOpen, setMoreOpen] = useState(inOverflow);
-  const shown = tabs.slice(0, PICKER_PRIMARY_LIMIT);
-  const hidden = tabs.slice(PICKER_PRIMARY_LIMIT);
-
   const groups = useMemo(() => {
     const map = new Map<string, PickerTab[]>();
-    shown.forEach((t) => map.set(t.group ?? "More", [...(map.get(t.group ?? "More") ?? []), t]));
+    tabs.forEach((t) => map.set(t.group ?? "More", [...(map.get(t.group ?? "More") ?? []), t]));
     return [...map.entries()];
-  }, [shown]);
-  const hiddenGroups = useMemo(() => {
-    const map = new Map<string, PickerTab[]>();
-    hidden.forEach((t) => map.set(t.group ?? "More", [...(map.get(t.group ?? "More") ?? []), t]));
-    return [...map.entries()];
-  }, [hidden]);
+  }, [tabs]);
 
   const renderTab = (t: PickerTab, isActive: boolean) => (
     <button key={t.key} type="button" role="menuitem" onClick={() => onPick(t.to)}
@@ -687,24 +748,6 @@ function PickerGrid({ tabs, activeKey, onPick }: { tabs: PickerTab[]; activeKey:
           <div className="grid grid-cols-2 gap-1">{gtabs.map((t) => renderTab(t, t.key === activeKey))}</div>
         </div>
       ))}
-      {hidden.length > 0 && (
-        <div style={{ borderTop: "1px solid var(--st-border)", marginTop: 4, paddingTop: 4 }}>
-          <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}
-            className="t-anim flex w-full items-center gap-2 rounded-[var(--st-radius-ctl)] px-2.5 py-2 text-left hover:bg-[var(--st-surface-2)]">
-            <span aria-hidden className="grid h-7 w-7 place-items-center rounded-[var(--st-radius-ctl)]" style={{ background: "var(--st-surface-2)", color: "var(--st-text-2)" }}>
-              <MoreHorizontal size={14} />
-            </span>
-            <span className="flex-1 text-[12.5px] font-bold" style={{ color: "var(--st-text-2)" }}>More in this section</span>
-            <ChevronDown size={13} aria-hidden className={cx("t-anim shrink-0", moreOpen && "rotate-180")} style={{ color: "var(--st-muted)" }} />
-          </button>
-          {moreOpen && hiddenGroups.map(([group, gtabs]) => (
-            <div key={group} className="mt-1">
-              <p className="px-2 pb-1 text-[10.5px] font-bold uppercase tracking-wider" style={{ color: "var(--st-muted)" }}>{group}</p>
-              <div className="grid grid-cols-2 gap-1">{gtabs.map((t) => renderTab(t, t.key === activeKey))}</div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -1088,7 +1131,7 @@ function MegaMenu({ tabs, activeKey, label, onPick, trigger }: {
         {trigger(open)}
       </div>
       {open && (
-        <div role="menu" aria-label={`${label} sections`} className="anim-pop z-[60] overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
+        <div role="menu" aria-label={`${label} sections`} className="anim-pop z-[60] max-h-[min(720px,calc(100dvh-104px))] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
           style={{ ...panelStyle, borderColor: "var(--st-border)", background: "var(--st-surface)" }}
           onMouseEnter={openNow} onMouseLeave={() => closeSoon()}>
           <div className="flex items-center justify-between border-b px-3.5 py-2.5" style={{ borderColor: "var(--st-border)" }}>
@@ -1209,31 +1252,23 @@ function PageModeBar() {
           You're acting as {company.name} — posts and replies publish as the page
         </p>
         <Btn variant="quiet" size="sm" onClick={() => setActingPage(null)}>Back to my profile</Btn>
-        <Btn variant="secondary" size="sm" onClick={() => navigate(`/companies/${company.id}?tab=activity`)}>Open page activity</Btn>
+        <Btn variant="secondary" size="sm" onClick={() => navigate(`/pages/${company.id}?tab=activity`)}>Open page activity</Btn>
       </div>
     </div>
   );
 }
 
 export function SiteHeader() {
-  const { path, navigate, signedIn, t, noticeList, currentMember, locale, unreadMessages, setChatOpen, site, invitationList, webmailList, actingPageId } = useApp();
+  const { path, navigate, signedIn, noticeList, currentMember, unreadMessages, setChatOpen, site, invitationList, webmailList, actingPageId } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [q, setQ] = useState("");
-  /* section groups expand inline on mobile — the active section starts expanded */
-  const [openGroup, setOpenGroup] = useState<"network" | "association" | null>(
-    () => (sectionFor(path) === "network" ? "network" : sectionFor(path) === "association" ? "association" : null),
-  );
 
   const [prevPath, setPrevPath] = useState(path);
   if (prevPath !== path) {
     setPrevPath(path);
     setMobileOpen(false);
-    setSearchOpen(false);
   }
 
   const unread = noticeList.filter((n) => !n.read).length;
-  const t9 = (k: string) => t(k).text;
   /* section badges — each nav item surfaces its OWN unseen activity, live from the store:
      Home = every unseen activity (notices + messages), Association = association-child news
      (governance/payments/rewards/membership notices + webmail), Network = network-child news
@@ -1309,7 +1344,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 md:ml-1">
-          {signedIn && <CreateMenu />}
+          {signedIn && <span className="hidden md:inline-flex"><CreateMenu /></span>}
           {signedIn && (
             <button type="button" aria-label="RUAA AI assistant" title="RUAA AI assistant (uses points)"
               className="t-anim hidden h-10 w-10 place-items-center rounded-full text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] lg:grid"
@@ -1317,16 +1352,7 @@ export function SiteHeader() {
               <Sparkles size={18} aria-hidden style={{ color: "var(--st-accent)" }} />
             </button>
           )}
-          <button type="button" aria-label="Open the public website" title="Public website"
-            className="t-anim hidden h-10 w-10 place-items-center rounded-full text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] lg:grid"
-            onClick={() => navigate("/www")}>
-            <Monitor size={18} aria-hidden />
-          </button>
-          <button type="button" aria-label="Search" className="t-anim grid h-10 w-10 place-items-center rounded-full text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] md:hidden" onClick={() => setSearchOpen((o) => !o)}>
-            <Search size={19} aria-hidden />
-          </button>
-          {!signedIn && <Btn variant="primary" size="sm" className="ml-1 hidden sm:inline-flex" onClick={() => navigate("/login")}>{t9("nav.signin")}</Btn>}
-          <PersonaMenu />
+          <div className="hidden md:block"><PersonaMenu /></div>
           <button type="button" aria-label="Menu" aria-expanded={mobileOpen} className="t-anim grid h-10 w-10 place-items-center rounded-[var(--st-radius-ctl)] text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] md:hidden" onClick={() => setMobileOpen((o) => !o)}>
             <LayoutGrid size={19} aria-hidden />
           </button>
@@ -1339,110 +1365,8 @@ export function SiteHeader() {
       {section === "network" && <div className="mx-auto px-[var(--st-gutter)] lg:px-6" style={{ maxWidth: "var(--st-wide-w)" }}><NetworkSubheader /></div>}
       {section === "association" && <div className="mx-auto px-[var(--st-gutter)] lg:px-6" style={{ maxWidth: "var(--st-wide-w)" }}><AssociationSubheader /></div>}
 
-      {searchOpen && (
-        <div className="border-t px-[var(--st-gutter)] py-2.5 md:hidden" style={{ borderColor: "var(--st-border)" }}>
-          <form role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) { navigate(`/search?q=${encodeURIComponent(q)}`); setQ(""); setSearchOpen(false); } }}>
-            <SearchInputInline value={q} onChange={setQ} placeholder={
-              section === "network" ? "Search people, jobs, groups, events…"
-                : section === "association" ? "Search documents, shop, rewards…"
-                  : "Search people, companies, jobs, groups…"} />
-          </form>
-        </div>
-      )}
-
-      {mobileOpen && (
-        <nav aria-label="Mobile" className="anim-pop border-t md:hidden" style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
-          <div className="flex max-h-[70dvh] flex-col overflow-y-auto px-2 py-2">
-            {/* Home + the two section groups (layered disclosures, not 18 flat rows) —
-                each row carries its own unseen count, same rule as the desktop nav */}
-            <button type="button" onClick={() => { navigate("/"); setMobileOpen(false); }}
-              className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold"
-              style={{ color: isActive("/") ? "var(--st-accent-strong)" : "var(--st-text-2)", background: isActive("/") ? "var(--st-accent-subtle)" : undefined }}>
-              <span className="relative"><Home size={18} aria-hidden />{homeUnseen > 0 && <BadgeCount>{homeUnseen}</BadgeCount>}</span> Home
-            </button>
-            <MobileGroupRow label="Network" icon={Users} open={openGroup === "network"} active={sectionFor(path) === "network"} badge={networkUnseen}
-              onToggle={() => setOpenGroup((g) => (g === "network" ? null : "network"))} />
-            {openGroup === "network" && <MobileTabList tabs={NETWORK_TABS} onPick={(to) => { navigate(to); setMobileOpen(false); }} />}
-            <MobileGroupRow label="Association" icon={Landmark} open={openGroup === "association"} active={sectionFor(path) === "association"} badge={associationUnseen}
-              onToggle={() => setOpenGroup((g) => (g === "association" ? null : "association"))} />
-            {openGroup === "association" && <MobileTabList tabs={ASSOCIATION_TABS} onPick={(to) => { navigate(to); setMobileOpen(false); }} />}
-            {signedIn ? (
-              <>
-                <div className="my-2 border-t" style={{ borderColor: "var(--st-border)" }} />
-                <button type="button" onClick={() => { navigate("/messaging"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <MessageSquare size={18} aria-hidden /> Messaging {unreadMessages > 0 && <Pill tone="danger">{unreadMessages}</Pill>}
-                </button>
-                <button type="button" onClick={() => { navigate("/notifications"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <Bell size={18} aria-hidden /> Notifications {unread > 0 && <Pill tone="danger">{unread}</Pill>}
-                </button>
-                <button type="button" onClick={() => { navigate("/me"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <UserRound size={18} aria-hidden /> {locale === "bn" ? "আমার অ্যাকাউন্ট" : "My account"}
-                </button>
-                <button type="button" onClick={() => { navigate("/settings"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <Settings size={18} aria-hidden /> Settings
-                </button>
-                <button type="button" onClick={() => { navigate("/me?tab=saved"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <Bookmark size={18} aria-hidden /> My items (saved)
-                </button>
-                <button type="button" onClick={() => { navigate("/support"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <LifeBuoy size={18} aria-hidden /> Help & support
-                </button>
-                <button type="button" onClick={() => { navigate("/www"); setMobileOpen(false); }} className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">
-                  <Monitor size={18} aria-hidden /> Public website
-                </button>
-              </>
-            ) : (
-              <div className="p-3">
-                <Btn variant="primary" block onClick={() => { navigate("/login"); setMobileOpen(false); }}>{t9("nav.signin")}</Btn>
-              </div>
-            )}
-          </div>
-        </nav>
-      )}
+      <MobileMenuPicker open={mobileOpen} onClose={() => setMobileOpen(false)} />
     </header>
-  );
-}
-
-/* Mobile disclosure group: a section row that expands its picker tabs inline (layered, not flat) */
-function MobileGroupRow({ label, icon: Icon, open, onToggle, active, badge }: { label: string; icon: React.ElementType; open: boolean; onToggle: () => void; active?: boolean; badge?: number }) {
-  return (
-    <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${label} section${open ? " — expanded" : ""}${badge ? ` — ${badge} new` : ""}`}
-      className="t-anim flex min-h-11 w-full items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold"
-      style={{ color: active ? "var(--st-accent-strong)" : "var(--st-text-2)", background: active && !open ? "var(--st-accent-subtle)" : undefined }}>
-      <span className="relative"><Icon size={18} aria-hidden />{(badge ?? 0) > 0 && <BadgeCount>{badge}</BadgeCount>}</span> {label}
-      <ChevronDown size={14} aria-hidden className={cx("ml-auto t-anim shrink-0", open && "rotate-180")} />
-    </button>
-  );
-}
-
-/** Mobile tab list inside a group: first rows visible, the tail folds behind a
- *  nested "More" disclosure — same nested-overflow rule as the desktop picker. */
-const MOBILE_ROW_LIMIT = 6;
-function MobileTabList({ tabs, onPick }: { tabs: PickerTab[]; onPick: (to: string) => void }) {
-  const [more, setMore] = useState(false);
-  const shown = tabs.slice(0, MOBILE_ROW_LIMIT);
-  const hidden = tabs.slice(MOBILE_ROW_LIMIT);
-  const row = (t: PickerTab) => (
-    <button key={t.key} type="button" onClick={() => onPick(t.to)}
-      className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 pl-6 text-[13.5px] font-semibold text-[var(--st-text-2)]">
-      <t.icon size={15} aria-hidden /> {t.label}
-      {t.group && <span className="ml-auto shrink-0 text-[10px] font-bold uppercase tracking-wide text-[var(--st-muted)]">{t.group}</span>}
-    </button>
-  );
-  return (
-    <div className="flex flex-col gap-0.5">
-      {shown.map(row)}
-      {hidden.length > 0 && (
-        <>
-          <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)}
-            className="t-anim flex min-h-11 items-center gap-3 rounded-[var(--st-radius-ctl)] px-3 pl-6 text-[13px] font-bold text-[var(--st-muted)]">
-            <MoreHorizontal size={15} aria-hidden /> {more ? "Less" : `More (${hidden.length})`}
-            <ChevronDown size={12} aria-hidden className={cx("t-anim", more && "rotate-180")} />
-          </button>
-          {more && hidden.map(row)}
-        </>
-      )}
-    </div>
   );
 }
 

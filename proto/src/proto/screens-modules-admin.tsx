@@ -130,7 +130,7 @@ export function GamesAdminScreen() {
 
   return (
     <AdminShell scope="site">
-      <AdminPage title="Games & Quizzes" description="Play-and-earn arcade: points per play, daily caps, member-submitted ideas."
+      <AdminPage title="Games" description="Play-and-earn arcade: points per play, daily caps, member-submitted ideas."
         actions={<Btn variant="primary" icon={<Plus size={14} aria-hidden />} onClick={() => setCreateOpen(true)}>Add game</Btn>}>
         <SegTabs ariaLabel="Games admin sections" value={tab} onChange={setTab} tabs={[
           { key: "games", label: "Games" },

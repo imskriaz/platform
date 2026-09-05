@@ -23,6 +23,7 @@ import { DataTable, type Column } from "./table";
 import { SiteShell } from "./site-shell";
 import { companies as allCompanies, jobs as allJobs } from "./data";
 import { NotFoundScreen } from "./screens-governance";
+import { conditionMatches, FORM_CONDITION_OPS } from "./conditions";
 import {
   newFormField, newFormPage,
   type ConditionOp, type FieldType, type FormDatasource, type FormDef, type FormFieldDef,
@@ -112,32 +113,6 @@ function useDatasource(kind?: FormDatasource): DsItem[] {
     }
   }, [kind, memberList, eventList, groupList]);
 }
-
-/* ---------------- conditional logic engine ---------------- */
-
-export function evalCondition(cond: FormFieldDef["conditional"], values: Record<string, string>): boolean {
-  if (!cond || cond.rules.length === 0) return true;
-  const results = cond.rules.map((r) => {
-    const v = (values[r.field] ?? "").trim();
-    switch (r.op) {
-      case "equals": return v === r.value;
-      case "not-equals": return v !== r.value;
-      case "contains": return v.split(",").map((s) => s.trim()).includes(r.value) || v.toLowerCase().includes(r.value.toLowerCase());
-      case "filled": return v !== "";
-      case "empty": return v === "";
-      default: return true;
-    }
-  });
-  return cond.logic === "and" ? results.every(Boolean) : results.some(Boolean);
-}
-
-const CONDITION_OPS: { key: ConditionOp; label: string; needsValue: boolean }[] = [
-  { key: "equals", label: "is equal to", needsValue: true },
-  { key: "not-equals", label: "is not equal to", needsValue: true },
-  { key: "contains", label: "includes", needsValue: true },
-  { key: "filled", label: "is filled in", needsValue: false },
-  { key: "empty", label: "is empty", needsValue: false },
-];
 
 /* ---------------- runtime: single field renderer ---------------- */
 
@@ -555,8 +530,11 @@ export function FormRuntime({ form, previewMode }: { form: FormDef; previewMode?
       initRows[f.id] = f.repeater?.min ?? 1;
       if (initRows[f.id] > 0) prefill[`${f.id}.__count`] = String(initRows[f.id]);
     });
-    setValues((prev) => ({ ...prefill, ...prev }));
-    setRows((prev) => ({ ...initRows, ...prev }));
+    const timer = window.setTimeout(() => {
+      setValues((prev) => ({ ...prefill, ...prev }));
+      setRows((prev) => ({ ...initRows, ...prev }));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [currentMember, form.id, form.pages]);
 
   const page = form.pages[Math.min(pageIdx, form.pages.length - 1)];
@@ -586,7 +564,7 @@ export function FormRuntime({ form, previewMode }: { form: FormDef; previewMode?
   const validatePage = (): boolean => {
     const errs: Record<string, string> = {};
     page.fields.forEach((f) => {
-      if (!evalCondition(f.conditional, values)) return;
+      if (!conditionMatches(f.conditional, { values })) return;
       if (f.type === "repeater") {
         const count = rows[f.id] ?? f.repeater?.min ?? 1;
         if (f.required && count < (f.repeater?.min ?? 1)) errs[f.id] = `Add at least ${f.repeater?.min ?? 1} ${f.repeater?.itemLabel.toLowerCase() ?? "entry"}(s).`;
@@ -673,7 +651,7 @@ export function FormRuntime({ form, previewMode }: { form: FormDef; previewMode?
         {page.description && <p className="mb-4 text-[13px] leading-relaxed text-[var(--st-text-2)]">{page.description}</p>}
         <div className="grid grid-cols-6 gap-x-3 gap-y-4">
           {page.fields
-            .filter((f) => !f.hidden && evalCondition(f.conditional, values))
+            .filter((f) => !f.hidden && conditionMatches(f.conditional, { values }))
             .map((f) => <FieldControl key={f.id} field={f} ctx={ctx} />)}
         </div>
       </div>
@@ -834,7 +812,7 @@ function ConditionalEditor({ field, allFields, onChange }: {
             </div>
           </div>
           {cond.rules.map((rule, i) => {
-            const meta = CONDITION_OPS.find((op) => op.key === rule.op);
+            const meta = FORM_CONDITION_OPS.find((op) => op.key === rule.op);
             return (
               <div key={i} className="flex flex-col gap-1.5 rounded-[var(--st-radius-ctl)] border p-2" style={{ borderColor: "var(--st-border)" }}>
                 <div className="flex items-center gap-1">
@@ -848,18 +826,18 @@ function ConditionalEditor({ field, allFields, onChange }: {
                 <div className="flex items-center gap-1">
                   <Select value={rule.op} aria-label={`Rule ${i + 1} operator`} className="h-8 flex-1 text-[12.5px]"
                     onChange={(e) => onChange({ ...cond, rules: cond.rules.map((r, j) => (j === i ? { ...r, op: e.target.value as ConditionOp } : r)) })}>
-                    {CONDITION_OPS.map((op) => <option key={op.key} value={op.key}>{op.label}</option>)}
+                    {FORM_CONDITION_OPS.map((op) => <option key={op.key} value={op.key}>{op.label}</option>)}
                   </Select>
                 </div>
                 {meta?.needsValue && (
                   optionsFor(rule.field).length > 0 ? (
-                    <Select value={rule.value} aria-label={`Rule ${i + 1} value`} className="h-8 text-[12.5px]"
+                    <Select value={String(rule.value ?? "")} aria-label={`Rule ${i + 1} value`} className="h-8 text-[12.5px]"
                       onChange={(e) => onChange({ ...cond, rules: cond.rules.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })}>
                       <option value="">Pick a value…</option>
                       {optionsFor(rule.field).map((o) => <option key={o} value={o}>{o}</option>)}
                     </Select>
                   ) : (
-                    <TextInput value={rule.value} aria-label={`Rule ${i + 1} value`} className="h-8 text-[12.5px]" placeholder="value…"
+                    <TextInput value={String(rule.value ?? "")} aria-label={`Rule ${i + 1} value`} className="h-8 text-[12.5px]" placeholder="value…"
                       onChange={(e) => onChange({ ...cond, rules: cond.rules.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)) })} />
                   )
                 )}
@@ -1837,4 +1815,3 @@ export function PublicFormScreen({ id }: { id: string }) {
     </SiteShell>
   );
 }
-

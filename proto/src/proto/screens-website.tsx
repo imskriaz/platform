@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowRight, Award, BadgeCheck, BookOpen, Briefcase, Building2, Calendar, CheckCircle2, ChevronDown, ChevronRight, Database, Download, Droplet, Flag,
-  Facebook, FileUp, Gamepad2, Globe, GraduationCap, HandCoins, Handshake, Landmark, LifeBuoy, Linkedin, Lock, Mail, MapPin, Menu as MenuIcon,
+  ExternalLink, Facebook, FileUp, Gamepad2, Globe, GraduationCap, HandCoins, Handshake, Landmark, LifeBuoy, Linkedin, Lock, Mail, MapPin, Menu as MenuIcon,
   Move3d, Newspaper, Phone, ScanText, Search, Send, Sparkles, Table2, ThumbsUp, Twitter, Users, Vote, X, Youtube, FileText, TrendingUp,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useApp } from "./store";
 import {
   Avatar, Btn, Card, Field, Menu, PageHead, Pill, Progress, SectionHead, SegTabs, StatTile, TextInput, Textarea, cx, money, useClickAway,
@@ -25,45 +27,79 @@ import { DirectoryBody } from "./screens-hub";
 
 /* =================== public site chrome =================== */
 
-interface MenuGroup { label: string; desc: string; items: { label: string; to: string; hint?: string }[] }
+interface MenuLink { label: string; to: string; hint?: string; icon: LucideIcon }
+interface MenuGroup {
+  label: string;
+  desc: string;
+  icon: LucideIcon;
+  cta: { label: string; to: string };
+  align?: "start" | "end";
+  items: MenuLink[];
+}
 
 const MENU: MenuGroup[] = [
   {
     label: "Association",
     desc: "About RUAA",
+    icon: Landmark,
+    cta: { label: "Read the constitution & byelaws", to: "/www/about" },
     items: [
-      { label: "About RUAA", to: "/www/about", hint: "The story & constitution" },
-      { label: "Governing bodies", to: "/www/governing", hint: "Executive & action committees" },
+      { label: "About RUAA", to: "/www/about", hint: "The story & constitution", icon: BookOpen },
+      { label: "Governing bodies", to: "/www/governing", hint: "Executive & action committees", icon: Landmark },
     ],
   },
   {
     label: "Engage",
     desc: "Be part of RUAA",
+    icon: Handshake,
+    cta: { label: "See open volunteer roles", to: "/www/engage" },
     items: [
-      { label: "Volunteer", to: "/www/engage", hint: "Merge your efforts together" },
-      { label: "Leaderboard & awards", to: "/www/leaderboard", hint: "Contribution & recognition" },
-      { label: "Member directory", to: "/www/directory", hint: "Find classmates" },
+      { label: "Volunteer", to: "/www/engage", hint: "Merge your efforts together", icon: Handshake },
+      { label: "Leaderboard & awards", to: "/www/leaderboard", hint: "Contribution & recognition", icon: Award },
+      { label: "Member directory", to: "/www/directory", hint: "Find classmates", icon: Users },
     ],
   },
   {
     label: "Media",
     desc: "News & updates",
+    icon: Newspaper,
+    cta: { label: "Read this month's alumni letter", to: "/www/news" },
+    align: "end",
     items: [
-      { label: "News & updates", to: "/www/news", hint: "Stories from the community" },
-      { label: "Notices & circulars", to: "/www/news?tab=notices", hint: "Association updates" },
+      { label: "News & updates", to: "/www/news", hint: "Stories from the community", icon: Newspaper },
+      { label: "Notices & circulars", to: "/www/news?tab=notices", hint: "Association updates", icon: FileText },
     ],
   },
   {
     label: "Resources",
     desc: "Benefits of RUAA",
+    icon: BadgeCheck,
+    cta: { label: "Compare membership plans", to: "/www/join" },
+    align: "end",
     items: [
-      { label: "Membership & benefits", to: "/www/join", hint: "Plans and what you get" },
-      { label: "Results & toppers", to: "/www/results", hint: "Batch results, roll search" },
-      { label: "Data & insights", to: "/www/insights", hint: "Growth, maps, live charts" },
-      { label: "Contact us", to: "/www/contact", hint: "Reach the secretariat" },
+      { label: "Membership & benefits", to: "/www/join", hint: "Plans and what you get", icon: BadgeCheck },
+      { label: "Results & toppers", to: "/www/results", hint: "Batch results, roll search", icon: GraduationCap },
+      { label: "Data & insights", to: "/www/insights", hint: "Growth, maps, live charts", icon: TrendingUp },
+      { label: "Contact us", to: "/www/contact", hint: "Reach the secretariat", icon: Mail },
     ],
   },
 ];
+
+const RELATED_SITES = [
+  { label: "Riverside University", url: "https://riverside.example", desc: "Official university website" },
+  { label: "Ex-Students Forum", url: "https://esf.example", desc: "The campus ESF chapter" },
+  { label: "Alumni Commons", url: "https://alumnicommons.example", desc: "The network we run on" },
+];
+
+function publicSectionFor(path: string): string {
+  const base = path.split("?")[0];
+  if (base === "/www" || base === "/www/") return "Home";
+  if (base.startsWith("/www/about") || base.startsWith("/www/governing")) return "Association";
+  if (base.startsWith("/www/engage") || base.startsWith("/www/leaderboard") || base.startsWith("/www/directory")) return "Engage";
+  if (base.startsWith("/www/news")) return "Media";
+  if (base.startsWith("/www/join") || base.startsWith("/www/results") || base.startsWith("/www/insights") || base.startsWith("/www/contact")) return "Resources";
+  return "";
+}
 
 function PublicTopbar() {
   const { locale, setLocale, toast } = useApp();
@@ -72,11 +108,7 @@ function PublicTopbar() {
       <div className="mx-auto flex h-8 max-w-6xl items-center gap-4 px-4 text-[11px] lg:px-6">
         <span className="hidden items-center gap-1.5 font-semibold text-[var(--st-muted)] sm:flex"><Globe size={11} aria-hidden /> RUAA network</span>
         <div className="hidden items-center gap-3 md:flex">
-          {[
-            { label: "Riverside University", url: "https://riverside.example", desc: "Official university website" },
-            { label: "Ex-Students Forum", url: "https://esf.example", desc: "The campus ESF chapter" },
-            { label: "Alumni Commons", url: "https://alumnicommons.example", desc: "The network we run on" },
-          ].map((l) => (
+          {RELATED_SITES.map((l) => (
             <button key={l.label} type="button" title={l.desc} onClick={() => toast("info", `Opens ${l.url} in a new tab`)}
               className="t-anim font-medium text-[var(--st-text-2)] hover:text-[var(--st-accent)]">{l.label}</button>
           ))}
@@ -92,7 +124,7 @@ function PublicTopbar() {
   );
 }
 
-function PublicMegaMenu({ group }: { group: MenuGroup }) {
+function PublicMegaMenu({ group, active }: { group: MenuGroup; active?: boolean }) {
   const [open, setOpen] = useState(false);
   const { navigate, path } = useApp();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,42 +140,114 @@ function PublicMegaMenu({ group }: { group: MenuGroup }) {
   /* close on route change */
   const [seenPath, setSeenPath] = useState(path);
   if (seenPath !== path) { setSeenPath(path); setOpen(false); }
+  const GroupIcon = group.icon;
+  const lit = open || active;
   return (
     <div ref={awayRef} className="relative flex" onMouseEnter={() => { if (timer.current) clearTimeout(timer.current); setOpen(true); }}
       onMouseLeave={() => { timer.current = setTimeout(() => setOpen(false), 160); }}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="t-anim group flex h-11 flex-col items-start justify-center gap-1 rounded-[var(--st-radius-ctl)] px-3 text-left hover:bg-[var(--st-surface-2)]">
-        <span className="flex items-center gap-1 text-[13px] font-bold leading-none" style={{ color: open ? "var(--st-accent-strong)" : "var(--st-text)" }}>
+      <button type="button" aria-expanded={open} aria-haspopup="menu" aria-current={active ? "page" : undefined} onClick={() => setOpen((o) => !o)}
+        className="t-anim group relative flex h-14 flex-col items-start justify-center gap-1 px-3 text-left">
+        <span className="flex items-center gap-1 text-[13px] font-bold leading-none" style={{ color: lit ? "var(--st-accent-strong)" : "var(--st-text)" }}>
           {group.label}
           <ChevronDown size={12} aria-hidden className={cx("t-anim", open && "rotate-180")} />
         </span>
-        <span className="hidden text-[10px] font-medium leading-none lg:block" style={{ color: open ? "var(--st-accent)" : "var(--st-text-2)" }}>{group.desc}</span>
+        <span className="hidden text-[10px] font-medium leading-none lg:block" style={{ color: lit ? "var(--st-accent)" : "var(--st-text-2)" }}>{group.desc}</span>
+        <span aria-hidden className={cx("t-anim absolute inset-x-3 bottom-0 h-[2.5px] origin-left rounded-t-[3px]", lit ? "scale-x-100" : "scale-x-0")} style={{ background: "var(--st-accent)" }} />
       </button>
       {open && (
-        <div className="anim-pop absolute left-0 top-[52px] z-50 w-[300px] overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]"
+        <div role="menu" aria-label={group.label} className={cx("anim-pop absolute top-[56px] z-50 w-[350px] overflow-hidden rounded-[var(--st-radius-card)] border shadow-[var(--st-shadow-md)]", group.align === "end" ? "right-0" : "left-0")}
           style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
-          <p className="border-b px-3.5 py-2 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]" style={{ borderColor: "var(--st-border)" }}>{group.label}</p>
-          {group.items.map((it) => (
-            <button key={it.label} type="button" onClick={() => { navigate(it.to); setOpen(false); }}
-              className="t-anim flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left hover:bg-[var(--st-surface-2)]">
-              <ChevronRight size={14} aria-hidden className="mt-0.5 shrink-0" style={{ color: "var(--st-accent)" }} />
-              <span className="min-w-0">
+          <div className="flex items-center gap-2.5 border-b px-3.5 py-2.5" style={{ borderColor: "var(--st-border)", background: "var(--st-surface-2)" }}>
+            <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] text-white" style={{ background: "linear-gradient(135deg, var(--st-accent), var(--st-accent-strong))" }}><GroupIcon size={13} /></span>
+            <span><span className="block text-[12.5px] font-bold leading-none">{group.label}</span><span className="mt-1 block text-[10.5px] leading-none text-[var(--st-text-2)]">{group.desc}</span></span>
+          </div>
+          <div className="p-1.5">
+          {group.items.map((it) => { const ItemIcon = it.icon; return (
+            <button key={it.label} type="button" role="menuitem" onClick={() => { navigate(it.to); setOpen(false); }}
+              className="group/item t-anim flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left hover:bg-[var(--st-surface-2)]">
+              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border" style={{ borderColor: "var(--st-border)", color: "var(--st-accent)" }}><ItemIcon size={15} /></span>
+              <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-semibold" style={{ color: "var(--st-text)" }}>{it.label}</span>
                 {it.hint && <span className="block text-[11px] text-[var(--st-text-2)]">{it.hint}</span>}
               </span>
+              <ChevronRight size={13} aria-hidden className="t-anim opacity-30 group-hover/item:translate-x-0.5 group-hover/item:opacity-70" />
             </button>
-          ))}
+          ); })}
+          </div>
+          <button type="button" role="menuitem" onClick={() => { navigate(group.cta.to); setOpen(false); }} className="t-anim flex w-full items-center justify-between gap-2 border-t px-3.5 py-2.5 text-left" style={{ borderColor: "var(--st-border)", background: "var(--st-accent-subtle)" }}>
+            <span className="text-[12px] font-bold" style={{ color: "var(--st-accent-strong)" }}>{group.cta.label}</span><ArrowRight size={13} aria-hidden style={{ color: "var(--st-accent)" }} />
+          </button>
         </div>
       )}
     </div>
   );
 }
 
+function PublicNavLink({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return <button type="button" onClick={onClick} aria-current={active ? "page" : undefined} className="t-anim relative flex h-14 flex-col items-start justify-center gap-1 px-3 text-left"><span className="text-[13px] font-bold leading-none" style={{ color: active ? "var(--st-accent-strong)" : "var(--st-text)" }}>Home</span><span className="hidden text-[10px] font-medium leading-none text-[var(--st-text-2)] lg:block">The public site</span><span aria-hidden className={cx("t-anim absolute inset-x-3 bottom-0 h-[2.5px] rounded-t-[3px]", active ? "scale-x-100" : "scale-x-0")} style={{ background: "var(--st-accent)" }} /></button>;
+}
+
+function MobilePublicMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { navigate, path, signedIn, site, currentMember, toast } = useApp();
+  if (!open || typeof document === "undefined") return null;
+  const section = publicSectionFor(path);
+  const short = site.name.split(" ")[0];
+  const go = (to: string) => { navigate(to); onClose(); };
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Public navigation" className="fixed inset-0 z-[100] flex flex-col lg:hidden" style={{ background: "var(--st-bg)" }}>
+      <div className="flex h-16 shrink-0 items-center gap-3 border-b px-4" style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
+        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white" style={{ background: "linear-gradient(135deg, var(--st-accent), var(--st-accent-strong))" }}><GraduationCap size={19} /></span>
+        <div className="min-w-0 flex-1"><p className="truncate text-[14px] font-bold">{site.name}</p><p className="text-[10.5px] font-medium text-[var(--st-muted)]">Public site navigation</p></div>
+        <button type="button" autoFocus aria-label="Close menu" onClick={onClose} className="t-anim grid h-11 w-11 place-items-center rounded-[var(--st-radius-ctl)] text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)]"><X size={20} aria-hidden /></button>
+      </div>
+      <nav aria-label="Mobile public menu" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[max(24px,env(safe-area-inset-bottom))] pt-3">
+        <button type="button" onClick={() => go("/www")} aria-current={section === "Home" ? "page" : undefined} className="t-anim mb-3 flex min-h-12 w-full items-center gap-3 rounded-[var(--st-radius-card)] border px-3 text-left" style={{ borderColor: section === "Home" ? "var(--st-accent)" : "var(--st-border)", background: section === "Home" ? "var(--st-accent-subtle)" : "var(--st-surface)" }}><span className="grid h-8 w-8 place-items-center rounded-[9px]" style={{ background: "var(--st-surface-2)", color: "var(--st-accent)" }}><GraduationCap size={15} aria-hidden /></span><span className="flex-1 text-[13.5px] font-bold">Home</span><ChevronRight size={13} aria-hidden className="opacity-40" /></button>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {MENU.map((group) => { const GroupIcon = group.icon; return (
+            <section key={group.label} aria-labelledby={`public-mobile-${group.label}`} className="rounded-[var(--st-radius-card)] border p-2" style={{ borderColor: section === group.label ? "var(--st-accent)" : "var(--st-border)", background: "var(--st-surface)" }}>
+              <h2 id={`public-mobile-${group.label}`} className="flex items-center gap-2 px-2 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-[var(--st-muted)]"><GroupIcon size={12} aria-hidden style={{ color: "var(--st-accent)" }} />{group.label}<span className="normal-case tracking-normal">· {group.desc}</span></h2>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-1">
+                {group.items.map((item) => { const ItemIcon = item.icon; const current = path.split("?")[0] === item.to.split("?")[0]; return (
+                  <button key={item.label} type="button" onClick={() => go(item.to)} aria-current={current ? "page" : undefined} className="t-anim flex min-h-[82px] min-w-0 flex-col items-start gap-2 rounded-[10px] p-2.5 text-left sm:min-h-11 sm:flex-row sm:items-center" style={current ? { background: "var(--st-accent-subtle)", color: "var(--st-accent-strong)" } : { background: "var(--st-surface-2)", color: "var(--st-text-2)" }}><ItemIcon size={15} aria-hidden className="shrink-0" style={{ color: "var(--st-accent)" }} /><span className="min-w-0"><span className="block text-[12.5px] font-semibold leading-tight">{item.label}</span><span className="mt-0.5 line-clamp-2 block text-[10.5px] leading-tight opacity-70">{item.hint}</span></span></button>
+                ); })}
+              </div>
+            </section>
+          ); })}
+        </div>
+        <section className="mt-3 rounded-[var(--st-radius-card)] border p-2" style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }} aria-labelledby="public-mobile-related"><h2 id="public-mobile-related" className="px-2 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-[var(--st-muted)]">Related sites</h2><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">{RELATED_SITES.map((related) => <button key={related.label} type="button" title={related.desc} onClick={() => toast("info", `Opens ${related.url} in a new tab`)} className="t-anim flex min-h-11 items-center gap-2 rounded-[10px] bg-[var(--st-surface-2)] px-2.5 text-left text-[11.5px] font-semibold text-[var(--st-text-2)]"><ExternalLink size={13} aria-hidden className="shrink-0 text-[var(--st-accent)]" /><span className="min-w-0 line-clamp-2">{related.label}</span></button>)}</div></section>
+        <div className="mt-3"><Btn block variant="primary" onClick={() => go(signedIn ? "/" : "/login")}>{signedIn ? `Open my${short} member app` : "Sign in / create account"}</Btn>{signedIn && currentMember && <p className="pt-2 text-center text-[11px] text-[var(--st-muted)]">Signed in as {currentMember.name}</p>}</div>
+      </nav>
+    </div>,
+    document.body,
+  );
+}
+
 function PublicHeader() {
-  const { navigate, signedIn, site, currentMember } = useApp();
+  const { navigate, signedIn, site, currentMember, path } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const section = publicSectionFor(path);
+  const short = site.name.split(" ")[0];
+  const [seenPath, setSeenPath] = useState(path);
+  if (seenPath !== path) { setSeenPath(path); setMobileOpen(false); }
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 6);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileOpen(false); };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKey); };
+  }, [mobileOpen]);
   return (
-    <header className="sticky top-0 z-40 border-b backdrop-blur-md" style={{ borderColor: "var(--st-border)", background: "color-mix(in srgb, var(--st-surface) 94%, transparent)" }}>
+    <header className="sticky top-0 z-40 border-b backdrop-blur-md transition-[box-shadow] duration-300" style={{ borderColor: "var(--st-border)", background: "color-mix(in srgb, var(--st-surface) 94%, transparent)", boxShadow: scrolled ? "var(--st-shadow-md)" : "none" }}>
       <div className="mx-auto flex h-[56px] max-w-6xl items-center gap-3 px-4 lg:px-6">
         {/* brand block IS the site picker — current site shows here */}
         <Menu width={318} align="start" trigger={
@@ -164,17 +268,14 @@ function PublicHeader() {
         }>
           {(close) => <SitePickerBody close={close} />}
         </Menu>
-        <nav aria-label="Public site" className="ml-1 hidden items-center gap-1 md:flex">
-          <button type="button" onClick={() => navigate("/www")} className="t-anim flex h-11 flex-col items-start justify-center gap-1 rounded-[var(--st-radius-ctl)] px-3 text-left hover:bg-[var(--st-surface-2)]">
-            <span className="text-[13px] font-bold leading-none" style={{ color: "var(--st-text)" }}>Home</span>
-            <span className="hidden text-[10px] font-medium leading-none text-[var(--st-text-2)] lg:block">The public site</span>
-          </button>
-          {MENU.map((g) => <PublicMegaMenu key={g.label} group={g} />)}
+        <nav aria-label="Public site" className="ml-1 hidden items-center gap-1 lg:flex">
+          <PublicNavLink active={section === "Home"} onClick={() => navigate("/www")} />
+          {MENU.map((g) => <PublicMegaMenu key={g.label} group={g} active={section === g.label} />)}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {signedIn && (
             <button type="button" onClick={() => navigate("/")} aria-label="Open the member app"
-              className="t-anim hidden h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold text-[var(--st-text-2)] hover:text-[var(--st-text)] sm:flex"
+              className="t-anim hidden h-9 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold text-[var(--st-text-2)] hover:text-[var(--st-text)] lg:flex"
               style={{ borderColor: "var(--st-border-strong)" }}>
               <span aria-hidden className="rounded-full" style={currentMember ? { boxShadow: "0 0 0 2px var(--st-accent)" } : undefined}>
                 <Avatar name={currentMember?.name ?? "Me"} hue={currentMember?.hue ?? 140} size={20} src={currentMember?.avatarUrl} />
@@ -183,37 +284,17 @@ function PublicHeader() {
             </button>
           )}
           <Btn variant="primary" size="sm" icon={<Sparkles size={13} aria-hidden />}
-            aria-label={`my${site.name.split(" ")[0]} — member app`}
+            aria-label={`my${short} — member app`}
             onClick={() => navigate(signedIn ? "/" : "/login")}>
-            <span className="hidden sm:inline">my{site.name.split(" ")[0]}</span>
+            <span className="hidden sm:inline">my{short}</span>
           </Btn>
           <button type="button" aria-label="Open menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen((o) => !o)}
-            className="t-anim grid h-10 w-10 place-items-center rounded-[var(--st-radius-ctl)] text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] md:hidden">
+            className="t-anim grid h-10 w-10 place-items-center rounded-[var(--st-radius-ctl)] text-[var(--st-text-2)] hover:bg-[var(--st-surface-2)] lg:hidden">
             {mobileOpen ? <X size={19} aria-hidden /> : <MenuIcon size={19} aria-hidden />}
           </button>
         </div>
       </div>
-      {mobileOpen && (
-        <nav aria-label="Mobile public menu" className="anim-pop border-t md:hidden" style={{ borderColor: "var(--st-border)", background: "var(--st-surface)" }}>
-          <div className="flex max-h-[70dvh] flex-col overflow-y-auto px-2 py-2">
-            <button type="button" onClick={() => { navigate("/www"); setMobileOpen(false); }} className="flex min-h-11 items-center rounded-[var(--st-radius-ctl)] px-3 text-[14px] font-semibold text-[var(--st-text-2)]">Home</button>
-            {MENU.map((g) => (
-              <div key={g.label}>
-                <p className="px-3 pb-1 pt-3 text-[10.5px] font-bold uppercase tracking-wider text-[var(--st-muted)]">{g.label}</p>
-                {g.items.map((it) => (
-                  <button key={it.label} type="button" onClick={() => { navigate(it.to); setMobileOpen(false); }}
-                    className="flex min-h-11 items-center rounded-[var(--st-radius-ctl)] px-3 pl-6 text-[13.5px] font-semibold text-[var(--st-text-2)]">{it.label}</button>
-                ))}
-              </div>
-            ))}
-            {signedIn && (
-              <button type="button" onClick={() => { navigate(`/member/${currentMember?.id}`); setMobileOpen(false); }} className="mt-2 flex min-h-11 items-center rounded-[var(--st-radius-ctl)] px-3 text-[13.5px] font-semibold" style={{ background: "var(--st-accent-subtle)", color: "var(--st-accent-strong)" }}>
-                my{site.name.split(" ")[0]} · signed in as {currentMember?.name.split(" ")[0]}
-              </button>
-            )}
-          </div>
-        </nav>
-      )}
+      <MobilePublicMenu open={mobileOpen} onClose={() => setMobileOpen(false)} />
     </header>
   );
 }
@@ -903,7 +984,7 @@ export function WebsiteHome() {
             { icon: Users, title: "Alumni directory", line: "Find batchmates by year, department and chapter.", more: ["Full profiles with verified class of 'xx", "Mutual connections", "Contact requests with consent"] },
             { icon: Briefcase, title: "Job board", line: "Roles posted by alumni-run companies and employers.", more: ["Easy apply with your profile resume", "Application pipeline tracking", "Job alerts by keyword"] },
             { icon: BookOpen, title: "Courses", line: "Short courses taught by alumni for alumni.", more: ["Enrol with points or cash", "Certificates on completion", "Company course catalogs"] },
-            { icon: Gamepad2, title: "Games & quizzes", line: "Skill play — chess, quizzes and duels that earn points.", more: ["Play solo or duel the computer", "Leaderboards by game", "Suggest new games"] },
+            { icon: Gamepad2, title: "Games", line: "Skill play — chess, quizzes and duels that earn points.", more: ["Play solo or duel the computer", "Leaderboards by game", "Suggest new games"] },
             { icon: Award, title: "Points & awards", line: "Every activity earns — points redeem for real perks.", more: ["Ledger of every point", "Levels from New to Platinum", "Redeem vouchers & tickets"] },
             { icon: HandCoins, title: "Fundraising", line: "Campaigns with live targets and donor walls.", more: ["Donate in a few taps", "Tax receipts", "Start your own cause"] },
             { icon: Building2, title: "Companies", line: "The alumni business directory — employers to vendors.", more: ["Founder product showcases", "Open roles per company", "Direct line to contacts"] },

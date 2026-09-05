@@ -198,7 +198,9 @@ function DirSortMenu({ qn }: { qn: DirNav }) {
 }
 
 export function DirectoryBody({ pathBase }: { pathBase: string }) {
-  const { navigate, memberList, signedIn, query, openChatWith, currentMember } = useApp();
+  const { navigate, memberList, signedIn, query, openChatWith, currentMember, toast } = useApp();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmails, setInviteEmails] = useState("");
   const view = (query.view as "grid" | "map" | "list") ?? "map";
   const q = query.q ?? "";
   const batches = listOf(query.batch);
@@ -276,6 +278,11 @@ export function DirectoryBody({ pathBase }: { pathBase: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageHead
+        title="Alumni directory"
+        description="Find classmates, mentors and collaborators across every chapter. Open a profile to connect, message or view shared history."
+        action={<Btn variant="primary" size="sm" icon={<UserPlus size={13} aria-hidden />} onClick={() => signedIn ? setInviteOpen(true) : navigate("/login")}>Invite alumni</Btn>}
+      />
       {/* immersive stat band — each tile is a live shortcut into the matching filter */}
       <div className="grid grid-cols-2 gap-3 rounded-[var(--st-radius-card)] border p-4 sm:grid-cols-4"
         style={{ borderColor: "var(--st-border)", background: "linear-gradient(135deg, color-mix(in srgb, var(--st-accent) 12%, var(--st-surface)), var(--st-surface))" }}>
@@ -363,8 +370,11 @@ export function DirectoryBody({ pathBase }: { pathBase: string }) {
       {view === "grid" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {sorted.map((m) => (
-            <Card key={m.id} hoverable onClick={() => navigate(`/member/${m.id}`)} padding="0" className="flex flex-col overflow-hidden">
-              <div aria-hidden className="h-[64px] w-full" style={{ background: `linear-gradient(135deg, hsl(${m.hue} 45% 88%), hsl(${(m.hue + 40) % 360} 40% 94%))` }} />
+            <Card key={m.id} hoverable onClick={() => navigate(`/member/${m.id}`)} padding="0" className="flex flex-col overflow-hidden border-[var(--st-border)] shadow-[var(--st-shadow-sm)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[var(--st-shadow-md)]">
+              <div aria-hidden className="relative h-[76px] w-full overflow-hidden" style={{ background: `linear-gradient(125deg, hsl(${m.hue} 48% 38%), hsl(${(m.hue + 48) % 360} 54% 62%))` }}>
+                <span className="absolute -right-5 -top-8 h-24 w-24 rounded-full border border-white/20 bg-white/10" />
+                <span className="absolute bottom-2 left-3 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-semibold text-white/90">{m.chapter} chapter</span>
+              </div>
               <div className="flex flex-1 flex-col items-center px-4 pb-4 text-center">
                 <span className="-mt-8 rounded-full" style={frameShadow(m.highlight)}>
                   <span className="block rounded-full" style={{ boxShadow: "0 0 0 3px var(--st-surface)" }}>
@@ -383,6 +393,9 @@ export function DirectoryBody({ pathBase }: { pathBase: string }) {
                   <span className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--st-text-2)]"><Sparkles size={12} aria-hidden style={{ color: "var(--st-accent)" }} /> {m.points} pts · {m.level}</span>
                   {m.rating ? <Rating value={m.rating} size={11} /> : null}
                 </div>
+                <button type="button" className="mt-2 flex w-full items-center justify-center gap-1 rounded-[var(--st-radius-ctl)] py-1.5 text-[11.5px] font-semibold text-[var(--st-accent-strong)] hover:bg-[var(--st-accent-subtle)]" onClick={(e) => { e.stopPropagation(); navigate(`/member/${m.id}`); }}>
+                  View profile <ChevronRight size={12} aria-hidden />
+                </button>
                 {signedIn && (
                   <div className="mt-3 flex w-full gap-2">
                     <ConnectButton memberId={m.id} block />
@@ -432,6 +445,20 @@ export function DirectoryBody({ pathBase }: { pathBase: string }) {
           {sorted.length === 0 && <div className="p-6"><EmptyState title="No alumni match" body="Try clearing the search or filters." /></div>}
         </Card>
       )}
+
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite alumni" description="Send a join link to classmates. Each invitation expires in 7 days." size="sm"
+        footer={<>
+          <Btn variant="quiet" onClick={() => setInviteOpen(false)}>Cancel</Btn>
+          <Btn variant="primary" disabled={!inviteEmails.trim()} onClick={() => {
+            const count = inviteEmails.split(",").map((e) => e.trim()).filter((e) => /.+@.+\..+/.test(e)).length;
+            setInviteOpen(false); setInviteEmails("");
+            toast("success", `${count} invitation${count === 1 ? "" : "s"} queued — join links expire in 7 days`);
+          }}>Send invitations</Btn>
+        </>}>
+        <Field label="Email addresses" required htmlFor="directory-invite-emails" hint="Separate multiple addresses with commas">
+          <Textarea id="directory-invite-emails" rows={4} value={inviteEmails} onChange={(e) => setInviteEmails(e.target.value)} placeholder="nadia@example.com, rafiq@example.com" />
+        </Field>
+      </Modal>
     </div>
   );
 }

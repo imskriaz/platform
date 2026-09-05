@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BookUser, Briefcase, Building2, Calendar, CheckCircle2, ChevronRight, Clock, Download, Droplet, Eye, Flag, Gift, GraduationCap, Handshake, Heart, IdCard, Info, LayoutGrid, List, Mail, MapPin, MessageSquare, MoreHorizontal, Pencil, Phone, Plus, Send, Share2, Sparkles, Star, ThumbsUp, FileText, Trash2, TrendingUp, UserPlus, Users, Video, Wallet, Bookmark } from "lucide-react";
+import { Bell, BookUser, Briefcase, Building2, Calendar, CheckCircle2, ChevronRight, Clock, Download, Droplet, Eye, Flag, Gift, GraduationCap, Handshake, Heart, IdCard, Info, LayoutGrid, List, Mail, MapPin, MessageSquare, MoreHorizontal, Pencil, Phone, Plus, Send, Share2, Sparkles, Star, ThumbsUp, FileText, Trash2, TrendingUp, UserPlus, Users, Video, Wallet, Bookmark, Newspaper, FolderPlus, PenSquare } from "lucide-react";
 import { useApp } from "./store";
 import { SiteShell, frameShadow } from "./site-shell";
 import { ConnectButton, DirectoryBody } from "./screens-hub";
@@ -20,12 +20,109 @@ import { companies, companyById, content, events, jobById, jobs, memberById, mem
 import { BirthdayPill, EventAutoBanner, InMemoriamBand, InfoAgePrompt, InfoFreshness, NearbyPeopleRail, ProfileThemeMenu, profileCoverStyle } from "./profile-specials";
 import Link from "next/link";
 
+type ComposerTab = "post" | "event" | "article" | "job" | "group" | "page" | "document" | "course" | "mentorship";
+
+const COMPOSER_TABS: { id: ComposerTab; label: string; icon: React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }> }[] = [
+  { id: "post", label: "Post", icon: PenSquare },
+  { id: "event", label: "Event", icon: Calendar },
+  { id: "article", label: "Article", icon: Newspaper },
+  { id: "job", label: "Job", icon: Briefcase },
+  { id: "group", label: "Group", icon: FolderPlus },
+  { id: "page", label: "Page", icon: Building2 },
+  { id: "document", label: "Document", icon: FileText },
+  { id: "course", label: "Course", icon: GraduationCap },
+  { id: "mentorship", label: "Mentorship", icon: Handshake },
+];
+
+/** LinkedIn-style creation surface. Each tab is an independent prototype form and deep-link target. */
+function FeedComposerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { navigate, addFeedPost, upsertContent, publishArticle, addEvent, addJob, addGroup, addCompany, addDocument, addCourse, addMentorshipOffer, companyList, toast, currentMember, site } = useApp();
+  const [tab, setTab] = useState<ComposerTab>("post");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [date, setDate] = useState("");
+  const [location, setLocation] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const reset = () => { setTitle(""); setBody(""); setDate(""); setLocation(""); setBusy(false); };
+  const close = () => { reset(); onClose(); };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    const cleanTitle = title.trim() || `${COMPOSER_TABS.find((x) => x.id === tab)?.label ?? "Community"} from ${currentMember?.name ?? "a member"}`;
+    const cleanBody = body.trim() || `A new ${tab} shared with the community.`;
+    if (tab === "post") {
+      const id = addFeedPost(cleanBody);
+      upsertContent({ id, type: "post", title: cleanTitle, slug: id, excerpt: cleanBody.slice(0, 180), status: "published", authorId: currentMember?.id ?? "m-009", date: "Just now", categories: ["Community"], tags: [], comments: 0, locale: "en", blocks: [{ id: `${id}-block`, type: "paragraph", text: cleanBody }], wordCount: cleanBody.split(/\s+/).length, views: 0 });
+      toast("success", "Post published to the community feed");
+      close();
+      navigate(`/post/${id}`);
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    let id: string;
+    if (tab === "event") {
+      id = addEvent({ title: cleanTitle, organizer: currentMember?.name ?? `${site.name} community`, organizerId: currentMember?.id, date: date || today, time: "18:00", location: location.trim() || "Online (VC)", online: !location.trim(), description: cleanBody, category: "Community", attendees: [] });
+    } else if (tab === "article") {
+      id = publishArticle({ title: cleanTitle, excerpt: cleanBody.slice(0, 180), body: [{ id: `ab-${Date.now()}`, kind: "p", text: cleanBody }], tags: [], topic: "Community", featured: false });
+    } else if (tab === "job") {
+      id = addJob({ subject: cleanTitle, companyId: companyList[0]?.id ?? "co-11", designation: cleanTitle, experienceLevel: "Mid", jobType: "Full-time", employmentNature: "Hybrid", industry: "Community", workDays: "Sun–Thu", workHours: "9:00–18:00", salaryMin: 0, salaryMax: 0, salaryCurrency: "BDT", negotiable: true, skills: [], location: location.trim() || "Dhaka", deadline: date || today, description: cleanBody });
+    } else if (tab === "group") {
+      id = addGroup({ name: cleanTitle, category: "Community", privacy: "Public", description: cleanBody });
+    } else if (tab === "page") {
+      id = addCompany({ name: cleanTitle, kind: "community", categories: ["Community"], city: "Dhaka", address: "Dhaka, Bangladesh", phone: "", email: "", website: "", contactPerson: currentMember?.name ?? "Directory desk", contactPosition: "Admin", contactType: "Alumnus", description: cleanBody, tagline: cleanBody.slice(0, 100), size: "Startup", roles: [], followers: [], pagePosts: [], photos: [], cta: "follow" });
+    } else if (tab === "document") {
+      id = addDocument({ name: cleanTitle, kind: "PDF", category: "Member guides", access: "Members only" });
+    } else if (tab === "course") {
+      id = addCourse({ title: cleanTitle, subtitle: cleanBody.slice(0, 120), category: "Community", level: "Beginner", description: cleanBody, outcomes: [], prerequisites: [], price: 0, pointsPrice: 0, durationMinutes: 60, tags: [] });
+    } else {
+      id = addMentorshipOffer({ subject: cleanTitle, requirement: cleanBody, areas: ["Community"], slots: 3, attachment: location.trim() || undefined });
+    }
+    toast("success", `${cleanTitle} created — opening its page`);
+    close();
+    const target = tab === "event" ? `/events/${id}`
+      : tab === "article" ? `/articles/${id}`
+      : tab === "job" ? `/jobs/${id}`
+      : tab === "group" ? `/network/groups/${id}`
+      : tab === "page" ? `/pages/${id}`
+      : tab === "document" ? `/documents/${id}`
+      : tab === "course" ? `/courses/${id}`
+      : `/mentorship/${id}`;
+    navigate(target);
+  };
+
+  const tabLabel = COMPOSER_TABS.find((x) => x.id === tab)?.label ?? "Create";
+  return (
+    <Modal open={open} onClose={close} title={`Create ${tabLabel.toLowerCase()}`} description="Choose a format, complete its focused form, and publish a dedicated object page." size="lg"
+      footer={<><Btn variant="quiet" type="button" onClick={close}>Cancel</Btn><Btn variant="primary" type="submit" form="feed-composer-form" loading={busy}>{tab === "post" ? "Post" : `Create ${tabLabel.toLowerCase()}`}</Btn></>}>
+      <div className="mb-5 -mx-1 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex min-w-max gap-1 rounded-[var(--st-radius-ctl)] bg-[var(--st-surface-2)] p-1" role="tablist" aria-label="Create something">
+          {COMPOSER_TABS.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); reset(); }} className={cx("flex items-center gap-1.5 rounded-[var(--st-radius-ctl)] px-3 py-2 text-[12px] font-semibold", tab === id ? "bg-[var(--st-surface)] text-[var(--st-accent)] shadow-sm" : "text-[var(--st-text-2)] hover:text-[var(--st-text)]")}><Icon size={14} aria-hidden />{label}</button>)}
+        </div>
+      </div>
+      <form id="feed-composer-form" onSubmit={submit} className="flex flex-col gap-4">
+        {tab === "post" ? <Field label="What do you want to share?" required htmlFor="composer-body"><Textarea id="composer-body" autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder="Share an update, a role, or a question with the community…" rows={6} /></Field> : <>
+          <Field label={`${tabLabel} title`} required htmlFor="composer-title"><TextInput id="composer-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={`Give your ${tabLabel.toLowerCase()} a clear title`} /></Field>
+          <Field label="Description" required htmlFor="composer-description"><Textarea id="composer-description" value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Describe this ${tabLabel.toLowerCase()} for the community…`} rows={5} /></Field>
+          {(tab === "event" || tab === "course" || tab === "mentorship") && <div className="grid gap-3 sm:grid-cols-2"><Field label={tab === "mentorship" ? "Availability" : "Date"} htmlFor="composer-date"><TextInput id="composer-date" type={tab === "mentorship" ? "text" : "date"} value={date} onChange={(e) => setDate(e.target.value)} placeholder={tab === "mentorship" ? "e.g. Fridays, 18:00" : undefined} /></Field><Field label={tab === "event" ? "Location" : "Format"} htmlFor="composer-location"><TextInput id="composer-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tab === "event" ? "Venue or video link" : "Online or in person"} /></Field></div>}
+          {tab === "job" && <div className="grid gap-3 sm:grid-cols-2"><Field label="Workplace" htmlFor="composer-location"><TextInput id="composer-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Dhaka · hybrid" /></Field><Field label="Employment" htmlFor="composer-date"><TextInput id="composer-date" value={date} onChange={(e) => setDate(e.target.value)} placeholder="Full-time" /></Field></div>}
+          {(tab === "group" || tab === "page") && <Field label="Category" htmlFor="composer-category"><Select id="composer-category" defaultValue="community"><option value="community">Community</option><option value="professional">Professional</option><option value="alumni">Alumni</option><option value="public">Public</option></Select></Field>}
+          {tab === "document" && <Field label="File or link" htmlFor="composer-location"><TextInput id="composer-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Paste a document URL" /></Field>}
+        </>}
+        <p className="text-[11.5px] text-[var(--st-muted)]">Publishing creates a unique URL for this {tabLabel.toLowerCase()} so members can react, discuss, and share it.</p>
+      </form>
+    </Modal>
+  );
+}
+
 /* =================== HOME FEED =================== */
 
 export function HomeScreen() {
   const { signedIn, currentMember, feedItems, toggleLike, votePoll, navigate, t, toast, addFeedPost, query, path } = useApp();
   const [postText, setPostText] = useState("");
   const [postImage, setPostImage] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const t9 = (k: string) => t(k).text;
 
@@ -125,6 +222,8 @@ export function HomeScreen() {
                     placeholder="Share an update, a role, or a question with the community…"
                     value={postText}
                     onChange={(e) => setPostText(e.target.value)}
+                    onClick={() => setComposerOpen(true)}
+                    onFocus={() => setComposerOpen(true)}
                     rows={2}
                     className="w-full resize-none rounded-[var(--st-radius-ctl)] border border-[var(--st-border-strong)] bg-[var(--st-surface-2)] p-3 text-[13.5px] placeholder:text-[var(--st-muted)] focus:border-[var(--st-accent)]"
                     style={{ color: "var(--st-text)" }}
@@ -160,6 +259,8 @@ export function HomeScreen() {
               </div>
             </Card>
           )}
+
+          <FeedComposerModal open={composerOpen} onClose={() => setComposerOpen(false)} />
 
           <AdSlot placement="feed-top" />
 
@@ -1073,7 +1174,10 @@ export function LoginScreen() {
   const { profileScore } = useApp();
 
   /* saved logins render after mount so SSR/private-mode never blocks the form */
-  React.useEffect(() => { setSaved(readSavedLogins()); setSavedReady(true); }, []);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => { setSaved(readSavedLogins()); setSavedReady(true); }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const valid = tab === "email" ? /.+@.+\..+/.test(email) : phone.replace(/\D/g, "").length >= 10;
 

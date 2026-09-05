@@ -18,7 +18,7 @@ import { CompaniesScreen, CompanyProfileScreen } from "./screens-companies";
 /* new member surfaces */
 import { ContactsScreen, CardShareScreen } from "./screens-connections";
 import { RewardsScreen } from "./screens-rewards";
-import { GamesScreen } from "./screens-games";
+import { GamesScreen, GameDetailScreen } from "./screens-games";
 import { FundraisingScreen } from "./screens-fundraising";
 import { SettingsScreen as MemberSettingsScreen } from "./screens-settings";
 import { WebmailScreen } from "./screens-webmail";
@@ -113,11 +113,15 @@ const routes: Route[] = [
   { pattern: /^\/association\/?$/, render: () => <Redirector to="/governance" />, allowVisitor: true },
   { pattern: /^\/companies\/([^/]+)$/, render: ({ id }) => <CompanyProfileScreen id={id} />, allowVisitor: true },
   { pattern: /^\/companies$/, render: () => <CompaniesScreen />, allowVisitor: true },
+  /* Pages are additive aliases over the company-backed entity store. */
+  { pattern: /^\/pages\/([^/]+)$/, render: ({ id }) => <CompanyProfileScreen id={id} />, allowVisitor: true },
+  { pattern: /^\/pages$/, render: () => <CompaniesScreen />, allowVisitor: true },
   { pattern: /^\/jobs$/, render: () => <JobsScreen />, allowVisitor: true },
   { pattern: /^\/jobs\/([^/]+)$/, render: ({ id }) => <JobDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/events\/([^/]+)$/, render: ({ id }) => <EventDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/events$/, render: () => <EventsScreen />, allowVisitor: true },
   /* fundraising is its own concern — campaigns, donors and targets live here, not on events */
+  { pattern: /^\/fundraising\/([^/]+)\/?$/, render: ({ id }) => <EventDetailScreen id={id} forceFundraising />, allowVisitor: true },
   { pattern: /^\/fundraising\/?$/, render: () => <FundraisingScreen />, allowVisitor: true },
   { pattern: /^\/mentorship$/, render: () => <MentorshipScreen />, allowVisitor: true },
   { pattern: /^\/mentorship\/([^/]+)$/, render: ({ id }) => <MentorshipOfferDetailScreen id={id} />, allowVisitor: true },
@@ -138,6 +142,7 @@ const routes: Route[] = [
   { pattern: /^\/support\/?$/, render: () => <SupportScreen /> },
   { pattern: /^\/assistant\/?$/, render: () => <AssistantScreen /> },
   /* games arcade is separate from points — one activity among many that earn */
+  { pattern: /^\/games\/([^/]+)\/?$/, render: ({ id }) => <GameDetailScreen id={id} />, allowVisitor: true },
   { pattern: /^\/games\/?$/, render: () => <GamesScreen />, allowVisitor: true },
   { pattern: /^\/courses$/, render: () => <CoursesScreen />, allowVisitor: true },
   { pattern: /^\/courses\/([^/]+)$/, render: ({ id }) => <CourseDetailScreen id={id} />, allowVisitor: true },
@@ -277,6 +282,7 @@ const TITLE_MAP: [RegExp, string][] = [
   [/^\/network\/cv-bank/, "CV bank"],
   [/^\/network/, "People"],
   [/^\/companies/, "Companies"],
+  [/^\/pages/, "Pages"],
   [/^\/jobs/, "Jobs"],
   [/^\/events/, "Events"],
   [/^\/fundraising/, "Fundraising"],
@@ -291,7 +297,7 @@ const TITLE_MAP: [RegExp, string][] = [
   [/^\/assistant/, "AI assistant"],
   [/^\/courses/, "Courses"],
   [/^\/rewards/, "Points & awards"],
-  [/^\/games/, "Games & Quizzes"],
+  [/^\/games/, "Games"],
   [/^\/notifications/, "Notifications"],
   [/^\/messaging/, "Messaging"],
   [/^\/topics/, "Topics directory"],

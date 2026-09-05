@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck, Banknote, BookOpen, Building2, Calendar, CheckCircle2, ChevronDown, ChevronRight, Globe, Landmark,
-  Mail, MapPin, MessageSquare, Package, Phone, Plus, RefreshCw, Rocket, Search, Star, SlidersHorizontal, Users, Briefcase, FileText, Video, ThumbsUp, PenSquare,
+  Mail, MapPin, MessageSquare, Package, Phone, Plus, RefreshCw, Rocket, Search, Settings2, Share2, Star, SlidersHorizontal, Users, Briefcase, FileText, Video, ThumbsUp, PenSquare, Copy, Link2,
 } from "lucide-react";
 import { useApp } from "./store";
 import { SiteShell, frameShadow } from "./site-shell";
@@ -12,18 +12,30 @@ import { MapPanel, type MapPinItem } from "./map";
 import { JobRow } from "./screens-public";
 import { AdSlot } from "./ads";
 import {
-  Avatar, Banner, Btn, Card, Checkbox, Crumbs, EmptyState, Field, KeyValue, Modal, PageHead, Pill, Rating, Select,
+  Avatar, Banner, Btn, Card, Checkbox, Crumbs, EmptyState, Field, KeyValue, Menu, MenuItem, Modal, PageHead, Pill, Rating, Select,
   SegTabs, StatusPill, Textarea, TextInput, cx, money, useClickAway,
 } from "./ui";
 import { companies, companyById, jobs, ledger, memberById } from "./data";
-import { ObjectSettingsGear } from "./object-settings";
+import type { Company, PageRoleLevel } from "./types";
 
 /* =================== COMPANIES DIRECTORY =================== */
 
 const KIND_BADGE: Record<string, { label: string; tone: "accent" | "success" | "muted" }> = {
   company: { label: "Company", tone: "accent" },
+  business: { label: "Business", tone: "accent" },
   institute: { label: "Academic institute", tone: "success" },
   vendor: { label: "Transaction party", tone: "muted" },
+  community: { label: "Community", tone: "success" },
+  brand: { label: "Brand", tone: "accent" },
+  "public-figure": { label: "Public figure", tone: "accent" },
+};
+
+const ROLE_META: Record<PageRoleLevel, { label: string; note: string }> = {
+  admin: { label: "Admin", note: "Settings, roles, posts and promotions" },
+  editor: { label: "Editor", note: "Posts, photos and events" },
+  moderator: { label: "Moderator", note: "Messages and replies" },
+  analyst: { label: "Analyst", note: "Insights and performance" },
+  advertiser: { label: "Advertiser", note: "Promotions and ad budget" },
 };
 
 export function CompanyLogo({ name, hue, size = 48 }: { name: string; hue: number; size?: number }) {
@@ -36,10 +48,10 @@ export function CompanyLogo({ name, hue, size = 48 }: { name: string; hue: numbe
 }
 
 export function CompaniesScreen() {
-  const { navigate, memberList, companyList, jobList, toast, currentMember, addCompanyProduct } = useApp();
+  const { navigate, memberList, companyList, jobList, toast, query } = useApp();
   const [view, setView] = useState<"grid" | "map" | "list">("map");
   const [selected, setSelected] = useState<string | null>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(query.q ?? query.category ?? "");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [kindFilter, setKindFilter] = useState<string[]>([]);
   const [cityFilter, setCityFilter] = useState<string[]>([]);
@@ -56,7 +68,6 @@ export function CompaniesScreen() {
     return () => document.removeEventListener("keydown", onKey);
   }, [filtersOpen]);
 
-  const allCategories = useMemo(() => Array.from(new Set(companyList.flatMap((c) => c.categories))).sort(), [companyList]);
   const allCities = useMemo(() => Array.from(new Set(companyList.map((c) => c.city))).sort(), [companyList]);
   const allSizes = useMemo(() => Array.from(new Set(companyList.map((c) => c.size).filter(Boolean))) as string[], [companyList]);
 
@@ -82,13 +93,17 @@ export function CompaniesScreen() {
   return (
     <SiteShell wide>
       <div className="flex flex-col gap-4">
+        <PageHead
+          title="Pages"
+          description="Explore alumni-founded businesses, institutes, communities and public profiles. Every page has its own home for updates, people, jobs and showcases."
+        />
         {/* stat band */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
-            { label: "Employers", value: companyList.filter((c) => c.kind === "company").length },
+            { label: "Businesses", value: companyList.filter((c) => c.kind === "company" || c.kind === "business").length },
             { label: "Institutes", value: companyList.filter((c) => c.kind === "institute").length },
             { label: "Vendors", value: companyList.filter((c) => c.kind === "vendor").length },
-            { label: "Founder-run", value: companyList.filter((c) => c.products?.length).length },
+            { label: "Other pages", value: companyList.filter((c) => ["brand", "community", "public-figure"].includes(c.kind)).length },
             { label: "Open roles", value: jobList.filter((j) => j.status !== "closed").length },
           ].map((s) => (
             <Card key={s.label} padding="12px">
@@ -110,8 +125,8 @@ export function CompaniesScreen() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Btn variant="secondary" size="sm" icon={<Package size={13} aria-hidden />} onClick={() => { setShowcaseOnly(true); toast("info", "Showing founder-run companies with a product showcase"); }}>Browse showcases</Btn>
-              <Btn variant="secondary" size="sm" icon={<RefreshCw size={13} aria-hidden />} onClick={() => toast("success", "10 company records checked — your details are fresh as of today")}>Refresh company details</Btn>
-              <Btn variant="primary" size="sm" icon={<Plus size={13} aria-hidden />} onClick={() => openCreate("company")}>List your company</Btn>
+              <Btn variant="secondary" size="sm" icon={<RefreshCw size={13} aria-hidden />} onClick={() => toast("success", `${companyList.length} company-backed page records checked — details are fresh as of today`)}>Refresh page details</Btn>
+              <Btn variant="primary" size="sm" icon={<Plus size={13} aria-hidden />} onClick={() => openCreate("page")}>Create a page</Btn>
             </div>
           </div>
         </Card>
@@ -120,7 +135,7 @@ export function CompaniesScreen() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:max-w-xs">
             <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--st-muted)]" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies, sectors, cities…" aria-label="Search companies"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages, sectors, cities…" aria-label="Search pages"
               className="h-9 w-full rounded-full border bg-[var(--st-surface)] pl-9 pr-3.5 text-[12.5px] outline-none" style={{ borderColor: "var(--st-border-strong)", color: "var(--st-text)" }} />
           </div>
           <div ref={filtersAway} className="relative">
@@ -165,25 +180,25 @@ export function CompaniesScreen() {
               </div>
             )}
           </div>
-          <SegTabs ariaLabel="Companies view" tabs={[{ key: "map", label: "Map" }, { key: "grid", label: "Grid" }, { key: "list", label: "List" }]}
+          <SegTabs ariaLabel="Pages view" tabs={[{ key: "map", label: "Map" }, { key: "grid", label: "Grid" }, { key: "list", label: "List" }]}
             value={view} onChange={(v) => setView(v)} />
           <p className="ml-auto text-[13px] text-[var(--st-text-2)]" role="status">
             <span className="font-semibold" style={{ color: "var(--st-text)" }}>{filtered.length}</span> of {companyList.length} entities
           </p>
-          <Btn variant="primary" size="sm" className="shrink-0" icon={<Plus size={13} aria-hidden />} onClick={() => openCreate("company")}>Add company</Btn>
+          <Btn variant="primary" size="sm" className="shrink-0" icon={<Plus size={13} aria-hidden />} onClick={() => openCreate("page")}>Create page</Btn>
         </div>
 
         <AdSlot placement="directory" />
 
         {view === "map" && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <MapPanel pins={pins} title="Company locations" defaultOpen height={460} selectedId={selected}
-              onSelect={(id) => setSelected(id)} ariaLabel="Companies by city" />
+            <MapPanel pins={pins} title="Page locations" defaultOpen height={460} selectedId={selected}
+              onSelect={(id) => setSelected(id)} ariaLabel="Pages by city" />
             <Card className="flex max-h-[520px] flex-col overflow-y-auto">
               <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Entities</p>
               <div className="mt-2 flex flex-col gap-1.5">
                 {filtered.map((c) => (
-                  <button key={c.id} type="button" onClick={() => { setSelected(c.id); navigate(`/companies/${c.id}`); }}
+                  <button key={c.id} type="button" onClick={() => { setSelected(c.id); navigate(`/pages/${c.id}`); }}
                     className="t-anim flex items-center gap-2.5 rounded-[var(--st-radius-ctl)] p-2 text-left hover:bg-[var(--st-surface-2)]"
                     style={selected === c.id ? { background: "var(--st-accent-subtle)" } : undefined}>
                     <CompanyLogo name={c.name} hue={c.hue} size={34} />
@@ -201,7 +216,8 @@ export function CompaniesScreen() {
         {view === "grid" && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((c) => (
-              <Card key={c.id} hoverable onClick={() => navigate(`/companies/${c.id}`)} className="flex flex-col gap-3">
+              <Card key={c.id} hoverable onClick={() => navigate(`/pages/${c.id}`)} className="group relative flex flex-col gap-3 overflow-hidden border-[var(--st-border)] shadow-[var(--st-shadow-sm)] transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[var(--st-shadow-md)]">
+                <div aria-hidden className="-mx-4 -mt-4 h-2" style={{ background: `linear-gradient(90deg, hsl(${c.hue} 48% 42%), hsl(${(c.hue + 48) % 360} 54% 62%))` }} />
                 <div className="flex items-start gap-3">
                   <CompanyLogo name={c.name} hue={c.hue} />
                   <div className="min-w-0 flex-1">
@@ -228,7 +244,7 @@ export function CompaniesScreen() {
                 <div className="mt-auto flex items-center gap-4 border-t pt-3 text-[12px] text-[var(--st-text-2)]" style={{ borderColor: "var(--st-border)" }}>
                   <span className="flex items-center gap-1"><Users size={12} aria-hidden /> {memberCountFor(c.name) || c.associatedMembers} alumni</span>
                   {openJobsFor(c.id) > 0 && <span className="flex items-center gap-1"><Briefcase size={12} aria-hidden /> {openJobsFor(c.id)} open roles</span>}
-                  <ChevronRight size={14} aria-hidden className="ml-auto text-[var(--st-muted)]" />
+                  <span className="ml-auto inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--st-accent-strong)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">Open page <ChevronRight size={14} aria-hidden /></span>
                 </div>
               </Card>
             ))}
@@ -239,7 +255,7 @@ export function CompaniesScreen() {
         {view === "list" && (
           <Card className="!p-0" padding="0">
             {filtered.map((c) => (
-              <button key={c.id} type="button" onClick={() => navigate(`/companies/${c.id}`)}
+              <button key={c.id} type="button" onClick={() => navigate(`/pages/${c.id}`)}
                 className="t-anim flex w-full flex-wrap items-center gap-3 border-b p-3.5 text-left last:border-0 hover:bg-[var(--st-surface-2)]" style={{ borderColor: "var(--st-border)" }}>
                 <CompanyLogo name={c.name} hue={c.hue} size={44} />
                 <span className="min-w-0 flex-1">
@@ -259,7 +275,7 @@ export function CompaniesScreen() {
         )}
 
         <Banner tone="info" title="How entities link together">
-          Companies link to member profiles, open jobs and ledger transactions. The institute links to every alumnus; vendors link to the entries that pay them. Open any entity to see its full graph.
+          Pages reuse the company graph: member profiles, open jobs, products and ledger transactions stay connected to the same record. Brands, communities and public figures can use the social page features without breaking those links.
         </Banner>
       </div>
     </SiteShell>
@@ -269,11 +285,13 @@ export function CompaniesScreen() {
 /* =================== COMPANY PROFILE (all linked objects) =================== */
 
 export function CompanyProfileScreen({ id }: { id: string }) {
-  const { navigate, memberList, toast, signedIn, openChatWith, startCall, companyList, jobList, currentMember, addCompanyProduct, syncCompany, awardPoints, courseList, patchCompany, persona, query, toggleCompanyFollow, addCompanyPagePost, toggleCompanyPostLike, actingPageId, setActingPage } = useApp();
+  const { navigate, memberList, toast, signedIn, openChatWith, startCall, companyList, jobList, currentMember, addCompanyProduct, syncCompany, awardPoints, courseList, persona, query, toggleCompanyFollow, addCompanyPagePost, toggleCompanyPostLike, actingPageId, setActingPage } = useApp();
   const company = companyList.find((c) => c.id === id) ?? companyById(id);
-  const [tab, setTab] = useState<"overview" | "activity" | "members" | "jobs" | "courses" | "showcase" | "reviews" | "transactions">(
+  const [tab, setTab] = useState<"overview" | "activity" | "people" | "members" | "jobs" | "courses" | "showcase" | "reviews" | "transactions">(
     query.tab === "activity" ? "activity" : "overview",
   );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewTitle, setReviewTitle] = useState("");
   const [reviewBody, setReviewBody] = useState("");
@@ -294,7 +312,7 @@ export function CompanyProfileScreen({ id }: { id: string }) {
   if (!company) {
     return (
       <SiteShell>
-        <EmptyState title="Entity not found" body="This company page doesn't exist or was removed." action={<Btn variant="primary" size="sm" onClick={() => navigate("/companies")}>Back to companies</Btn>} />
+        <EmptyState title="Page not found" body="This page doesn't exist or was removed." action={<Btn variant="primary" size="sm" onClick={() => navigate("/pages")}>Back to pages</Btn>} />
       </SiteShell>
     );
   }
@@ -306,7 +324,9 @@ export function CompanyProfileScreen({ id }: { id: string }) {
   const meId = currentMember?.id;
   const followerCount = company.followers?.length ?? 0;
   const isFollowing = !!(meId && company.followers?.includes(meId));
-  const isMyPage = !!(meId && company.founderId === meId);
+  const pageRoles = company.roles ?? (company.founderId ? [{ memberId: company.founderId, role: "admin" as const, since: "Sep 2026", active: true }] : []);
+  const myRole = pageRoles.find((r) => r.memberId === meId && r.active)?.role;
+  const isMyPage = !!(meId && (company.founderId === meId || myRole));
   /* cross-link: courses taught by alumni at this company (data lives on /courses — this is only a link) */
   const companyCourses = courseList.filter((c) => {
     const instructor = memberList.find((m) => m.id === c.instructorId);
@@ -315,11 +335,11 @@ export function CompanyProfileScreen({ id }: { id: string }) {
   const txns = ledger.filter((l) => l.payee === company.name || l.paidTo === company.name);
   const batchSpread = memberList.reduce<Record<string, number>>((acc, m) => { acc[m.batch] = (acc[m.batch] ?? 0) + 1; return acc; }, {});
   /* owners + admins manage this page from HERE — no admin detour */
-  const canManage = !!currentMember && (company.founderId === currentMember.id || contactMember?.id === currentMember.id || persona !== "visitor" && persona !== "member" && persona !== "hr");
+  const canManage = !!currentMember && (company.founderId === currentMember.id || contactMember?.id === currentMember.id || !!myRole || persona !== "visitor" && persona !== "member" && persona !== "hr");
 
   return (
     <SiteShell wide>
-      <Crumbs items={[{ label: "Companies", to: "/companies" }, { label: company.name }]} />
+      <Crumbs items={[{ label: "Pages", to: "/pages" }, { label: company.name }]} />
       <div className="flex flex-col gap-5">
         <Card className="!p-0" padding="0">
           <div className="h-28" style={{ background: `linear-gradient(120deg, hsl(${company.hue} 40% 32%), var(--st-accent-strong))` }} />
@@ -340,10 +360,11 @@ export function CompanyProfileScreen({ id }: { id: string }) {
                   </Btn>
                 )}
                 {(contactMember || founder) && (
-                  <Btn variant="secondary" size="sm" icon={<MessageSquare size={13} aria-hidden />} onClick={() => openChatWith((founder ?? contactMember)!.id, { label: `Message to ${company.name} page`, to: `/companies/${company.id}` })}>
+                  <Btn variant="secondary" size="sm" icon={<MessageSquare size={13} aria-hidden />} onClick={() => openChatWith((founder ?? contactMember)!.id, { label: `Message to ${company.name} page`, to: `/pages/${company.id}` })}>
                     Message the page
                   </Btn>
                 )}
+                <Btn variant="secondary" size="sm" icon={<Share2 size={13} aria-hidden />} onClick={() => setShareOpen(true)}>Share</Btn>
                 {isMyPage && (
                   <Btn variant={actingPageId === company.id ? "primary" : "secondary"} size="sm" icon={<Building2 size={13} aria-hidden />} onClick={() => {
                     if (actingPageId === company.id) { setActingPage(null); toast("info", "Back to your own profile context"); }
@@ -352,7 +373,7 @@ export function CompanyProfileScreen({ id }: { id: string }) {
                     {actingPageId === company.id ? "Back to my profile" : "Switch to my page"}
                   </Btn>
                 )}
-                <ObjectSettingsGear kind="company" entity={company} canManage={canManage} onPatch={(patch) => patchCompany(company.id, patch)} label={`${company.name} settings`} />
+                {canManage && <Btn variant="secondary" size="sm" icon={<Settings2 size={13} aria-hidden />} onClick={() => setSettingsOpen(true)}>Settings</Btn>}
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -361,7 +382,7 @@ export function CompanyProfileScreen({ id }: { id: string }) {
               {company.status === "pending" && <Pill tone="warning" dot>Pending verification</Pill>}
               <Pill tone={KIND_BADGE[company.kind].tone}>{KIND_BADGE[company.kind].label}</Pill>
             </div>
-            <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed" style={{ color: "var(--st-text-2)" }}>{company.description}</p>
+            <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed" style={{ color: "var(--st-text-2)" }}>{company.tagline ?? company.description}</p>
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[12.5px] text-[var(--st-text-2)]">
               <span className="flex items-center gap-1"><MapPin size={12} aria-hidden /> {company.address}, {company.city}</span>
               <span className="flex items-center gap-1"><Phone size={12} aria-hidden /> {company.phone}</span>
@@ -372,14 +393,15 @@ export function CompanyProfileScreen({ id }: { id: string }) {
         </Card>
 
         {/* zero-count tabs never render — a tab with nothing in it is noise */}
-        <SegTabs ariaLabel="Company sections" tabs={[
+        <SegTabs ariaLabel="Page sections" tabs={[
           { key: "overview", label: "Overview" },
           ...((company.pagePosts?.length ?? 0) > 0 || canManage ? [{ key: "activity" as const, label: `Activity (${company.pagePosts?.length ?? 0})` }] : []),
+          ...((pageRoles.length > 0 || canManage) ? [{ key: "people" as const, label: `People (${pageRoles.length})` }] : []),
           ...(linkedMembers.length > 0 ? [{ key: "members" as const, label: `Alumni (${linkedMembers.length})` }] : []),
           ...(openJobs.length > 0 ? [{ key: "jobs" as const, label: `Jobs (${openJobs.length})` }] : []),
           ...(companyCourses.length > 0 ? [{ key: "courses" as const, label: `Courses (${companyCourses.length})` }] : []),
           ...(company.products && company.products.length > 0 ? [{ key: "showcase" as const, label: `Showcase (${company.products.length})` }] : []),
-          ...((company.kind === "company" || company.reviews?.length) && (company.reviews?.length ?? 0) > 0 ? [{ key: "reviews" as const, label: `Reviews (${company.reviews!.length})` }] : []),
+          ...((company.kind === "company" || company.kind === "business" || company.reviews?.length) && (company.reviews?.length ?? 0) > 0 ? [{ key: "reviews" as const, label: `Reviews (${company.reviews!.length})` }] : []),
           ...(txns.length > 0 ? [{ key: "transactions" as const, label: `Ledger (${txns.length})` }] : []),
         ]} value={tab} onChange={setTab} />
 
@@ -436,9 +458,10 @@ export function CompanyProfileScreen({ id }: { id: string }) {
                     <Btn variant={liked ? "primary" : "secondary"} size="sm" icon={<ThumbsUp size={13} aria-hidden />} onClick={() => toggleCompanyPostLike(company.id, p.id)}>
                       {liked ? "Liked" : "Like"}{p.likes.length > 0 ? ` · ${p.likes.length}` : ""}
                     </Btn>
-                    <Btn variant="secondary" size="sm" icon={<MessageSquare size={13} aria-hidden />} onClick={() => openChatWith((founder ?? contactMember)?.id ?? "", { label: `About a post by ${company.name}`, to: `/companies/${company.id}?tab=activity` })}>
+                    <Btn variant="secondary" size="sm" icon={<MessageSquare size={13} aria-hidden />} onClick={() => openChatWith((founder ?? contactMember)?.id ?? "", { label: `About a post by ${company.name}`, to: `/pages/${company.id}?tab=activity` })}>
                       Reply
                     </Btn>
+                    <Btn variant="secondary" size="sm" icon={<Share2 size={13} aria-hidden />} onClick={() => setShareOpen(true)}>Share</Btn>
                     <span className="ml-auto text-[11.5px] text-[var(--st-muted)]">{followerCount} followers see this</span>
                   </div>
                 </Card>
@@ -449,6 +472,36 @@ export function CompanyProfileScreen({ id }: { id: string }) {
                 action={canManage ? <Btn variant="primary" size="sm" icon={<PenSquare size={13} aria-hidden />} onClick={() => setTab("activity")}>Write the first post</Btn> : undefined} />
             )}
           </div>
+        )}
+
+        {tab === "people" && (
+          <Card>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold" style={{ color: "var(--st-text)" }}>People who manage this page</p>
+                <p className="mt-0.5 text-[12.5px] text-[var(--st-text-2)]">Roles keep publishing, moderation, insights and promotion access explicit.</p>
+              </div>
+              {canManage && <Btn variant="secondary" size="sm" icon={<Settings2 size={13} aria-hidden />} onClick={() => setSettingsOpen(true)}>Manage roles</Btn>}
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {pageRoles.map((role) => {
+                const member = memberList.find((m) => m.id === role.memberId);
+                return (
+                  <button key={role.memberId} type="button" onClick={() => navigate(`/member/${role.memberId}`)}
+                    className="t-anim flex min-w-0 items-center gap-3 rounded-[var(--st-radius-ctl)] border p-3 text-left hover:bg-[var(--st-surface-2)]"
+                    style={{ borderColor: "var(--st-border)" }}>
+                    <Avatar name={member?.name ?? "Page manager"} hue={member?.hue ?? company.hue} size={42} src={member?.avatarUrl} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13.5px] font-bold" style={{ color: "var(--st-text)" }}>{member?.name ?? "Page manager"}</span>
+                      <span className="block truncate text-[11.5px] text-[var(--st-text-2)]">{ROLE_META[role.role].label} · {ROLE_META[role.role].note}</span>
+                    </span>
+                    <Pill tone={role.role === "admin" ? "accent" : role.role === "editor" ? "success" : "muted"}>{ROLE_META[role.role].label}</Pill>
+                  </button>
+                );
+              })}
+            </div>
+            {pageRoles.length === 0 && <div className="mt-3"><EmptyState title="No page managers listed" body="An admin can add editors, moderators, analysts and advertisers from page settings." /></div>}
+          </Card>
         )}
 
         {tab === "courses" && (
@@ -541,7 +594,7 @@ export function CompanyProfileScreen({ id }: { id: string }) {
                     <Btn variant="ghost-accent" size="sm" icon={<MessageSquare size={12} aria-hidden />} onClick={() => {
                       const target = founder ?? contactMember;
                       if (!target) { toast("info", "No contact to message yet — follow the company for updates"); return; }
-                      openChatWith(target.id, { label: `About ${p.name} · ${company.name}`, to: `/companies/${company.id}` });
+                      openChatWith(target.id, { label: `About ${p.name} · ${company.name}`, to: `/pages/${company.id}` });
                     }}>Enquire</Btn>
                   </div>
                 </Card>
@@ -655,7 +708,7 @@ export function CompanyProfileScreen({ id }: { id: string }) {
                 <p className="text-[13px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Categories</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {company.categories.map((cat) => (
-                    <button key={cat} type="button" onClick={() => navigate(`/companies?category=${encodeURIComponent(cat)}`)}>
+                    <button key={cat} type="button" onClick={() => navigate(`/pages?category=${encodeURIComponent(cat)}`)}>
                       <Pill tone="accent">{cat}</Pill>
                     </button>
                   ))}
@@ -874,6 +927,160 @@ export function CompanyProfileScreen({ id }: { id: string }) {
           </p>
         </div>
       </Modal>
+
+      <PageSettingsModal key={`settings-${company.id}-${settingsOpen}`} open={settingsOpen} onClose={() => setSettingsOpen(false)} page={company} />
+      <SharePageModal key={`share-${company.id}-${shareOpen}`} open={shareOpen} onClose={() => setShareOpen(false)} page={company} />
     </SiteShell>
+  );
+}
+
+function PageSettingsModal({ open, onClose, page }: { open: boolean; onClose: () => void; page: Company }) {
+  const { patchCompany, addCompanyPageRole, patchCompanyPageRole, removeCompanyPageRole, memberList, currentMember, toast, navigate } = useApp();
+  const [tab, setTab] = useState<"general" | "contact" | "roles">("general");
+  const [name, setName] = useState(page.name);
+  const [tagline, setTagline] = useState(page.tagline ?? "");
+  const [description, setDescription] = useState(page.description);
+  const [address, setAddress] = useState(page.address);
+  const [phone, setPhone] = useState(page.phone);
+  const [email, setEmail] = useState(page.email);
+  const [website, setWebsite] = useState(page.website);
+  const [addMemberId, setAddMemberId] = useState("");
+
+  const roles = page.roles ?? (page.founderId ? [{ memberId: page.founderId, role: "admin" as const, since: "Sep 2026", active: true }] : []);
+  const myRole = roles.find((r) => r.memberId === currentMember?.id && r.active)?.role;
+  const isAdmin = myRole === "admin" || page.founderId === currentMember?.id;
+  const candidates = memberList.filter((m) => !roles.some((r) => r.memberId === m.id));
+
+  return (
+    <Modal open={open} onClose={onClose} title={`${page.name} settings`} description="Update the public page and control who can act on its behalf." size="lg"
+      footer={<>
+        <Btn variant="quiet" onClick={onClose}>Close</Btn>
+        <Btn variant="primary" disabled={tab === "roles"} onClick={() => {
+          patchCompany(page.id, tab === "general"
+            ? { name: name.trim() || page.name, tagline: tagline.trim(), description: description.trim() || page.description }
+            : { address: address.trim(), phone: phone.trim(), email: email.trim(), website: website.trim() });
+          toast("success", "Page settings saved");
+          onClose();
+        }}>Save changes</Btn>
+      </>}>
+      <div className="flex flex-col gap-4">
+        <SegTabs ariaLabel="Page settings sections" tabs={[
+          { key: "general", label: "General" },
+          { key: "contact", label: "Contact" },
+          { key: "roles", label: `Roles (${roles.length})` },
+        ]} value={tab} onChange={setTab} />
+
+        {tab === "general" && (
+          <div className="flex flex-col gap-3.5">
+            <Field label="Page name" required htmlFor="pg-name"><TextInput id="pg-name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Tagline" htmlFor="pg-tag" hint="One line under the page name"><TextInput id="pg-tag" value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="What this page is, in one line" /></Field>
+            <Field label="Description" htmlFor="pg-description"><Textarea id="pg-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={4} /></Field>
+          </div>
+        )}
+
+        {tab === "contact" && (
+          <div className="flex flex-col gap-3.5">
+            <Field label="Address" htmlFor="pg-address"><TextInput id="pg-address" value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <Field label="Phone" htmlFor="pg-phone"><TextInput id="pg-phone" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+              <Field label="Email" htmlFor="pg-email"><TextInput id="pg-email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            </div>
+            <Field label="Website" htmlFor="pg-website"><TextInput id="pg-website" value={website} onChange={(e) => setWebsite(e.target.value)} /></Field>
+          </div>
+        )}
+
+        {tab === "roles" && (
+          <div className="flex flex-col gap-3">
+            <p className="text-[12.5px] text-[var(--st-text-2)]">Admins manage the page and roles. Editors publish, moderators handle replies, analysts view insights, and advertisers run promotions.</p>
+            {roles.map((role) => {
+              const member = memberList.find((m) => m.id === role.memberId);
+              return (
+                <div key={role.memberId} className="flex min-w-0 flex-wrap items-center gap-2.5 rounded-[var(--st-radius-ctl)] border p-2.5" style={{ borderColor: "var(--st-border)" }}>
+                  <button type="button" onClick={() => navigate(`/member/${role.memberId}`)} aria-label={`Open ${member?.name ?? "member"} profile`}>
+                    <Avatar name={member?.name ?? "Member"} hue={member?.hue ?? page.hue} size={36} src={member?.avatarUrl} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-bold" style={{ color: "var(--st-text)" }}>{member?.name ?? "Member"}</p>
+                    <p className="truncate text-[11px] text-[var(--st-text-2)]">{ROLE_META[role.role].note}</p>
+                  </div>
+                  <Menu trigger={<button type="button" disabled={!isAdmin} className="t-anim flex h-9 items-center gap-1 rounded-full border px-3 text-[11.5px] font-bold disabled:opacity-50" style={{ borderColor: "var(--st-border-strong)", color: "var(--st-text-2)" }}>{ROLE_META[role.role].label}<ChevronDown size={11} aria-hidden /></button>}>
+                    {(close) => <>
+                      {(Object.keys(ROLE_META) as PageRoleLevel[]).map((level) => <MenuItem key={level} icon={level === role.role ? <CheckCircle2 size={14} /> : <span className="w-[14px]" aria-hidden />} onClick={() => { patchCompanyPageRole(page.id, role.memberId, level); toast("success", `${member?.name ?? "Member"} is now ${ROLE_META[level].label}`); close(); }}>{ROLE_META[level].label}</MenuItem>)}
+                      {roles.length > 1 && <MenuItem danger onClick={() => { removeCompanyPageRole(page.id, role.memberId); toast("info", `${member?.name ?? "Member"} removed from page roles`); close(); }}>Remove role</MenuItem>}
+                    </>}
+                  </Menu>
+                </div>
+              );
+            })}
+            {isAdmin && candidates.length > 0 && (
+              <div className="flex flex-wrap items-end gap-2 rounded-[var(--st-radius-ctl)] border border-dashed p-2.5" style={{ borderColor: "var(--st-border-strong)" }}>
+                <Field label="Add a person" htmlFor="pg-add-person" className="min-w-0 flex-1">
+                  <Select id="pg-add-person" value={addMemberId} onChange={(e) => setAddMemberId(e.target.value)}>
+                    <option value="">Pick a member…</option>
+                    {candidates.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.dept} '{member.batch.slice(2)}</option>)}
+                  </Select>
+                </Field>
+                <Btn variant="secondary" size="sm" disabled={!addMemberId} onClick={() => {
+                  addCompanyPageRole(page.id, addMemberId, "editor");
+                  toast("success", `${memberList.find((m) => m.id === addMemberId)?.name} added as Editor`);
+                  setAddMemberId("");
+                }}>Add as editor</Btn>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function SharePageModal({ open, onClose, page }: { open: boolean; onClose: () => void; page: Company }) {
+  const { toast, memberList, openChatWith, signedIn, navigate } = useApp();
+  const [mode, setMode] = useState<"message" | "link">("message");
+  const [memberId, setMemberId] = useState("");
+  const link = `https://ruaa.example/#/pages/${page.id}`;
+
+  const copyLink = () => {
+    navigator.clipboard?.writeText(link).then(
+      () => toast("success", "Page link copied"),
+      () => toast("info", "Copy the page link from the field"),
+    );
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title={`Share ${page.name}`} description="Send the page to a member or copy its public link." size="sm" footer={<Btn variant="quiet" onClick={onClose}>Close</Btn>}>
+      <div className="flex flex-col gap-3.5">
+        <SegTabs ariaLabel="Share page options" tabs={[{ key: "message", label: "Message" }, { key: "link", label: "Copy link" }]} value={mode} onChange={setMode} />
+        <div className="flex min-w-0 items-center gap-2.5 rounded-[var(--st-radius-ctl)] border p-2.5" style={{ borderColor: "var(--st-border)", background: "var(--st-surface-2)" }}>
+          <CompanyLogo name={page.name} hue={page.hue} size={38} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-bold" style={{ color: "var(--st-text)" }}>{page.name}</p>
+            <p className="truncate text-[11.5px] text-[var(--st-text-2)]">{KIND_BADGE[page.kind].label} · {page.city} · {page.followers?.length ?? 0} followers</p>
+          </div>
+        </div>
+        {mode === "message" && (
+          <div className="flex flex-col gap-2.5">
+            <Select value={memberId} onChange={(e) => setMemberId(e.target.value)} aria-label="Pick a member to share with">
+              <option value="">Pick a member…</option>
+              {memberList.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.company}</option>)}
+            </Select>
+            <Btn variant="primary" block disabled={!memberId} onClick={() => {
+              if (!signedIn) { onClose(); navigate("/login"); return; }
+              openChatWith(memberId, { label: `Shared page · ${page.name}`, to: `/pages/${page.id}` });
+              toast("success", `Page sent to ${memberList.find((member) => member.id === memberId)?.name}`);
+              onClose();
+            }}>Send in message</Btn>
+          </div>
+        )}
+        {mode === "link" && (
+          <div className="flex flex-col gap-2.5">
+            <div className="flex min-w-0 items-center gap-2 rounded-[var(--st-radius-ctl)] border px-3 py-2 text-[12px]" style={{ borderColor: "var(--st-border-strong)", background: "var(--st-surface-2)", color: "var(--st-text-2)" }}>
+              <Link2 size={13} aria-hidden className="shrink-0" /><span className="truncate">{link}</span>
+            </div>
+            <Btn variant="primary" block icon={<Copy size={13} aria-hidden />} onClick={copyLink}>Copy page link</Btn>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }

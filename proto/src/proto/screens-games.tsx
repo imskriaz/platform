@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Brain, Crown, Gamepad2, Heart, Lightbulb, Medal, Play, RotateCcw, Shuffle, Sparkles, Timer, Trophy, Type, Users, Zap, MousePointerClick,
+  ArrowLeft, Brain, Crown, Gamepad2, Heart, Lightbulb, Medal, Play, RotateCcw, Shuffle, Sparkles, Timer, Trophy, Type, Users, Zap, MousePointerClick,
 } from "lucide-react";
 import { useApp } from "./store";
 import { SiteShell } from "./site-shell";
@@ -188,10 +188,6 @@ function WordGame({ onDone }: { onDone: (score: number) => void }) {
     return () => clearInterval(t);
   }, [idx, feedback]);
 
-  useEffect(() => {
-    if (timeLeft === 0 && feedback === "none") advance(false);
-  }, [timeLeft]);
-
   const scrambled = useMemo(() => shuffle(puzzles[idx].word.split("")).join(""), [idx]);
 
   const advance = (ok: boolean) => {
@@ -203,6 +199,12 @@ function WordGame({ onDone }: { onDone: (score: number) => void }) {
       else { setIdx(idx + 1); setGuess(""); setTimeLeft(20); setFeedback("none"); }
     }, 800);
   };
+
+  useEffect(() => {
+    if (timeLeft !== 0 || feedback !== "none") return;
+    const timer = window.setTimeout(() => advance(false), 0);
+    return () => window.clearTimeout(timer);
+  }, [timeLeft, feedback]);
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center">
@@ -239,17 +241,14 @@ function WordGame({ onDone }: { onDone: (score: number) => void }) {
 function ReactionGame({ onDone }: { onDone: (score: number) => void }) {
   const [round, setRound] = useState(0);
   const total = 8;
-  const [target, setTarget] = useState<{ label: string; lat: number; lng: number } | null>(null);
-  const [decoys, setDecoys] = useState<{ label: string; lat: number; lng: number }[]>([]);
+  const reactionBoard = useMemo(() => {
+    const pool = shuffle(gameReactionTargets);
+    return { target: pool[0] ?? null, decoys: pool.slice(1, 5) };
+  }, [round]);
+  const target = reactionBoard.target;
+  const decoys = reactionBoard.decoys;
   const [score, setScore] = useState(0);
   const [flash, setFlash] = useState<"none" | "hit" | "miss">("none");
-
-  useEffect(() => {
-    const pool = shuffle(gameReactionTargets);
-    const t = pool[0];
-    setTarget(t);
-    setDecoys(pool.slice(1, 5));
-  }, [round]);
 
   const hit = (label: string) => {
     const ok = label === target?.label;
@@ -538,7 +537,7 @@ export function GamesScreen() {
   const { signedIn, navigate } = useApp();
   return (
     <SiteShell wide>
-      <PageHead title="Games & Quizzes" description="Play, learn and earn — every game builds a skill: strategy, recall, speed or knowledge of the network." />
+      <PageHead title="Games" description="Play, learn and earn — every game builds a skill: strategy, recall, speed or knowledge of the network." />
       {!signedIn && (
         <Btn variant="primary" size="sm" className="mb-4" onClick={() => navigate("/login")}>Sign in to play & earn</Btn>
       )}
@@ -664,6 +663,91 @@ function IdeaModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Standalone game detail route. Every game has a stable deep link (`/games/:id`)
+ * and an isolated play surface so it can be shared, bookmarked and extended
+ * without coupling it to the arcade listing. */
+export function GameDetailScreen({ id }: { id: string }) {
+  const { gameList, signedIn, navigate, recordGamePlay, toast } = useApp();
+  const access = useAccess();
+  const game = gameList.find((g) => g.id === id);
+  const [pending, setPending] = useState(false);
+  const [duel, setDuel] = useState<DuelSetup | null>(null);
+  const [result, setResult] = useState<{ score: number; points: number; ok: boolean; pcScore?: number; wonDuel?: boolean } | null>(null);
+
+  if (!game) {
+    return (
+      <SiteShell wide>
+        <EmptyState icon={<Gamepad2 size={18} aria-hidden />} title="Game not found" body="This game may have been removed from the arcade."
+          action={<Btn variant="primary" onClick={() => navigate("/games")}>Back to Games</Btn>} />
+      </SiteShell>
+    );
+  }
+
+  const start = (setup: DuelSetup | null) => {
+    if (!signedIn) { navigate("/login"); return; }
+    if (game.status !== "live") { toast("info", `${game.title} is coming soon to the arcade`); return; }
+    // Chess always needs an opponent; solo chess uses the casual practice PC.
+    setDuel(setup ?? (game.kind === "chess" ? { pcLevel: "casual", pcName: "Practice computer" } : null));
+    setPending(false);
+    setResult(null);
+  };
+  const finish = (score: number) => {
+    const pcScore = duel && game.kind !== "chess" ? pcScoreFor(duel.pcLevel, game) : undefined;
+    const res = recordGamePlay(game.id, score);
+    setResult({ score, points: res.points, ok: res.ok, pcScore, wonDuel: pcScore !== undefined ? score >= pcScore : undefined });
+    setDuel(null);
+  };
+
+  return (
+    <SiteShell wide>
+      <div className="mb-3 flex items-center gap-2">
+        <Btn variant="quiet" size="sm" icon={<ArrowLeft size={14} aria-hidden />} onClick={() => navigate("/games")}>All games</Btn>
+      </div>
+      <div className="rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-5" style={{ borderColor: "var(--st-border)" }}>
+        <div className="flex flex-wrap items-start gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white" style={{ background: `hsl(${game.hue} 55% 40%)` }}>
+            {React.createElement(KIND_META[game.kind].icon, { size: 22, 'aria-hidden': true })}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2"><Pill tone="accent">{KIND_META[game.kind].label}</Pill><Pill tone={game.difficulty === "Easy" ? "success" : game.difficulty === "Medium" ? "warning" : "danger"}>{game.difficulty}</Pill>{game.status === "soon" && <Pill tone="muted">Coming soon</Pill>}</div>
+            <h1 className="mt-1.5 text-[22px] font-bold" style={{ color: "var(--st-text)" }}>{game.title}</h1>
+            <p className="mt-1 text-[13.5px] text-[var(--st-text-2)]">{game.description}</p>
+            <p className="mt-2 text-[11.5px] font-semibold text-[var(--st-muted)]">+{game.pointsPerPlay} points per play · daily cap {game.pointsCap} · {game.plays.toLocaleString()} plays</p>
+          </div>
+          {!result && <Btn variant="primary" disabled={game.status !== "live"} onClick={() => setPending(true)} icon={<Play size={14} aria-hidden />}>{game.status === "live" ? "Play now" : "Coming soon"}</Btn>}
+        </div>
+      </div>
+
+      {(duel || result) && (
+        <div className="mt-4 rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-5" style={{ borderColor: "var(--st-accent)" }}>
+          {result ? (
+            <div className="mx-auto flex max-w-lg flex-col items-center py-3 text-center">
+              <Trophy size={30} aria-hidden style={{ color: result.ok ? "var(--st-accent)" : "var(--st-muted)" }} />
+              <p className="mt-2 text-[17px] font-bold text-[var(--st-text)]">{result.ok ? `+${result.points} points earned!` : "Daily cap reached"}</p>
+              <p className="mt-1 text-[13px] text-[var(--st-text-2)]">Score {result.score.toLocaleString()} in {game.title}.</p>
+              {result.pcScore !== undefined && <Pill tone={result.wonDuel ? "success" : "danger"}>{result.wonDuel ? "You win the duel" : "Opponent wins"} · {result.score.toLocaleString()} vs {result.pcScore.toLocaleString()}</Pill>}
+              <div className="mt-4 flex gap-2"><Btn variant="primary" onClick={() => setPending(true)} icon={<RotateCcw size={14} aria-hidden />}>Play again</Btn><Btn variant="secondary" onClick={() => navigate("/games")}>Back to games</Btn></div>
+            </div>
+          ) : (
+            <div>
+              <div className="mb-3 flex items-center justify-between"><p className="text-[14.5px] font-bold text-[var(--st-text)]">{game.title}{duel && <span className="ml-2 text-[12px] font-semibold text-[var(--st-muted)]">Duel vs {duel.pcName}</span>}</p><button type="button" className="text-[12px] font-semibold text-[var(--st-muted)]" onClick={() => setDuel(null)}>Quit game</button></div>
+              {game.kind === "quiz" && <QuizGame game={game} onDone={finish} />}
+              {game.kind === "trivia" && <QuizGame game={game} onDone={finish} />}
+              {game.kind === "memory" && <MemoryGame game={game} onDone={finish} />}
+              {game.kind === "word" && <WordGame onDone={finish} />}
+              {game.kind === "reaction" && <ReactionGame onDone={finish} />}
+              {game.kind === "typing" && <TypingGame onDone={finish} />}
+              {game.kind === "chess" && duel && <ChessGame pcLevel={duel.pcLevel} pcName={duel.pcName} onDone={(score) => finish(score)} />}
+            </div>
+          )}
+        </div>
+      )}
+
+      {pending && <OpponentPicker game={game} canDuel={access.can("games.duel")} blocker={access.blockers("games.duel")[0] ?? null} onSolo={() => start(null)} onDuel={(level, name) => start({ pcLevel: level, pcName: name })} onClose={() => setPending(false)} />}
+    </SiteShell>
+  );
+}
+
 export function GamesBody() {
   const { gameList, signedIn, navigate, recordGamePlay, gameLeaderboard, memberList, currentMember, myGamePlaysToday, toast, query } = useApp();
   const access = useAccess();
@@ -711,7 +795,7 @@ export function GamesBody() {
 
   const beginPlay = (g: GameDef, setup: DuelSetup | null) => {
     setPending(null);
-    setDuel(setup);
+    setDuel(setup ?? (g.kind === "chess" ? { pcLevel: "casual", pcName: "Practice computer" } : null));
     setActive(g);
   };
 
@@ -729,7 +813,7 @@ export function GamesBody() {
           <Gamepad2 size={20} aria-hidden />
         </span>
         <p className="min-w-0 flex-1 text-[13px]" style={{ color: "var(--st-text-2)" }}>
-          <span className="font-bold" style={{ color: "var(--st-text)" }}>Games & Quizzes</span> — sharpen strategy, recall and knowledge. Play solo or duel the computer; every play earns points toward your level.
+          <span className="font-bold" style={{ color: "var(--st-text)" }}>Games</span> — sharpen strategy, recall and knowledge. Play solo or duel the computer; every play earns points toward your level.
         </p>
         {signedIn && (
           <div className="flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5" style={{ borderColor: "var(--st-border-strong)", background: "var(--st-surface)" }}>
@@ -810,7 +894,7 @@ export function GamesBody() {
                 const Meta = KIND_META[g.kind].icon;
                 const playsToday = signedIn ? myGamePlaysToday(g.id) : 0;
                 return (
-                  <button key={g.id} type="button" onClick={() => start(g)}
+                  <button key={g.id} type="button" onClick={() => navigate(`/games/${g.id}`)}
                     className="t-anim group flex flex-col rounded-[var(--st-radius-card)] border bg-[var(--st-surface)] p-4 text-left hover:shadow-[var(--st-shadow-md)]"
                     style={{ borderColor: g.status === "live" ? "var(--st-border)" : "var(--st-border)", opacity: g.status === "soon" ? 0.72 : 1 }}>
                     <div className="flex items-start gap-3">
@@ -876,4 +960,3 @@ export function GamesBody() {
     </div>
   );
 }
-

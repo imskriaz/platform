@@ -108,9 +108,10 @@ export function CommitteesAdminScreen() {
 /* =================== MEETINGS ADMIN =================== */
 
 export function MeetingsAdminScreen() {
-  const { meetingList, toast } = useApp();
+  const { meetingList, toast, createMeeting, patchMeeting, patchMeetingAttendee } = useApp();
   const [sel, setSel] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+  const [newMeeting, setNewMeeting] = useState({ committeeId: committees[0]?.id ?? "", title: "", date: "", time: "19:00–21:00", location: "Secretariat + VC", agenda: "", quorum: 7 });
   const mt = sel ? meetingList.find((m) => m.id === sel) : null;
   const columns: Column<Meeting>[] = [
     { key: "title", label: "Meeting", sortable: true, sortValue: (r) => r.title, render: (r) => (
@@ -140,18 +141,18 @@ export function MeetingsAdminScreen() {
               <div>
                 <div className="flex items-center justify-between">
                   <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Agenda (meta query order)</p>
-                  <Btn variant="quiet" size="sm" icon={<Plus size={12} aria-hidden />} onClick={() => toast("info", "Agenda item added — drag to set speaking order")}>Add item</Btn>
+                  <Btn variant="quiet" size="sm" icon={<Plus size={12} aria-hidden />} onClick={() => patchMeeting(mt.id, { agenda: [...mt.agenda, "New agenda item"] })}>Add item</Btn>
                 </div>
                 <div className="mt-2 flex flex-col gap-2">
                   {mt.agenda.map((a, i) => (
                     <div key={i} className="flex items-center gap-2.5 rounded-[var(--st-radius-ctl)] border p-2.5" style={{ borderColor: "var(--st-border)" }}>
                       <span className="font-mono-technical w-5 text-[12px] font-bold" style={{ color: "var(--st-accent)" }}>{i + 1}.</span>
-                      <TextInput defaultValue={a} className="h-8" aria-label={`Agenda item ${i + 1}`} />
+                      <TextInput value={a} className="h-8" aria-label={`Agenda item ${i + 1}`} onChange={(e) => patchMeeting(mt.id, { agenda: mt.agenda.map((item, j) => j === i ? e.target.value : item) })} />
                     </div>
                   ))}
                 </div>
               </div>
-              <Field label="Minutes" htmlFor="mt-min"><Textarea id="mt-min" defaultValue={mt.minutes} rows={4} placeholder="Numbered minutes; decisions and action list at the end." /></Field>
+              <Field label="Minutes" htmlFor="mt-min"><Textarea id="mt-min" value={mt.minutes} onChange={(e) => patchMeeting(mt.id, { minutes: e.target.value })} rows={4} placeholder="Numbered minutes; decisions and action list at the end." /></Field>
               <div>
                 <div className="flex items-center justify-between">
                   <p className="text-[11.5px] font-bold uppercase tracking-wide text-[var(--st-muted)]">Attendance — RSVP, presence & remarks</p>
@@ -168,9 +169,9 @@ export function MeetingsAdminScreen() {
                         return (
                           <tr key={a.memberId} className="border-b last:border-0" style={{ borderColor: "var(--st-border)" }}>
                             <td className="px-3 py-2"><span className="flex items-center gap-2"><Avatar name={mem?.name ?? "?"} hue={mem?.hue ?? 140} size={24} /><span className="text-[12.5px] font-semibold" style={{ color: "var(--st-text)" }}>{mem?.name}</span></span></td>
-                            <td className="px-3 py-2"><Select defaultValue={a.rsvp} aria-label="RSVP" className="h-7 text-[12px]"><option value="yes">yes</option><option value="no">no</option><option value="maybe">maybe</option><option value="pending">pending</option></Select></td>
-                            <td className="px-3 py-2"><Select defaultValue={a.presence} aria-label="Presence" className="h-7 text-[12px]"><option value="—">—</option><option value="present">present</option><option value="absent">absent</option><option value="late">late</option></Select></td>
-                            <td className="px-3 py-2"><TextInput defaultValue={a.remarks} className="h-7 text-[12px]" aria-label="Remarks" placeholder="—" /></td>
+                            <td className="px-3 py-2"><Select value={a.rsvp} aria-label={`RSVP for ${mem?.name ?? "member"}`} className="h-7 text-[12px]" onChange={(e) => patchMeetingAttendee(mt.id, a.memberId, { rsvp: e.target.value as Meeting["attendees"][number]["rsvp"] })}><option value="yes">yes</option><option value="no">no</option><option value="maybe">maybe</option><option value="pending">pending</option></Select></td>
+                            <td className="px-3 py-2"><Select value={a.presence} aria-label={`Presence for ${mem?.name ?? "member"}`} className="h-7 text-[12px]" onChange={(e) => patchMeetingAttendee(mt.id, a.memberId, { presence: e.target.value as Meeting["attendees"][number]["presence"] })}><option value="—">—</option><option value="present">present</option><option value="absent">absent</option><option value="late">late</option></Select></td>
+                            <td className="px-3 py-2"><TextInput value={a.remarks} className="h-7 text-[12px]" aria-label={`Remarks for ${mem?.name ?? "member"}`} placeholder="—" onChange={(e) => patchMeetingAttendee(mt.id, a.memberId, { remarks: e.target.value })} /></td>
                           </tr>
                         );
                       })}
@@ -183,14 +184,15 @@ export function MeetingsAdminScreen() {
         </Modal>
 
         <Modal open={newOpen} onClose={() => setNewOpen(false)} title="Schedule meeting" size="md"
-          footer={<><Btn variant="quiet" onClick={() => setNewOpen(false)}>Cancel</Btn><Btn variant="primary" onClick={() => { setNewOpen(false); toast("success", "Meeting scheduled — invitations sent"); }}>Schedule</Btn></>}>
+          footer={<><Btn variant="quiet" onClick={() => setNewOpen(false)}>Cancel</Btn><Btn variant="primary" disabled={!newMeeting.title.trim() || !newMeeting.date || !newMeeting.committeeId} onClick={() => { const id = createMeeting({ committeeId: newMeeting.committeeId, title: newMeeting.title.trim(), date: newMeeting.date, time: newMeeting.time.trim() || "TBC", location: newMeeting.location.trim() || "TBC", agenda: newMeeting.agenda.split("\n").map((x) => x.trim()).filter(Boolean), quorum: Math.max(1, Number(newMeeting.quorum) || 1) }); setNewOpen(false); setSel(id); setNewMeeting({ committeeId: committees[0]?.id ?? "", title: "", date: "", time: "19:00–21:00", location: "Secretariat + VC", agenda: "", quorum: 7 }); toast("success", "Meeting scheduled — committee members can now RSVP"); }}>Schedule</Btn></>}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Title" required className="sm:col-span-2" htmlFor="nm-title"><TextInput id="nm-title" placeholder="e.g. Monthly Executive Meeting — October" /></Field>
-            <Field label="Committee" required htmlFor="nm-committee"><Select id="nm-committee">{committees.map((c) => <option key={c.id}>{c.title}</option>)}</Select></Field>
-            <Field label="Date" required htmlFor="nm-date"><TextInput id="nm-date" type="date" /></Field>
-            <Field label="Time" htmlFor="nm-time"><TextInput id="nm-time" placeholder="19:00–21:00" /></Field>
-            <Field label="Location" htmlFor="nm-loc"><TextInput id="nm-loc" placeholder="Secretariat + VC" /></Field>
-            <Field label="Agenda item 1" className="sm:col-span-2" htmlFor="nm-a1"><TextInput id="nm-a1" placeholder="Add items after scheduling" /></Field>
+            <Field label="Title" required className="sm:col-span-2" htmlFor="nm-title"><TextInput id="nm-title" value={newMeeting.title} onChange={(e) => setNewMeeting((d) => ({ ...d, title: e.target.value }))} placeholder="e.g. Monthly Executive Meeting — October" /></Field>
+            <Field label="Committee" required htmlFor="nm-committee"><Select id="nm-committee" value={newMeeting.committeeId} onChange={(e) => setNewMeeting((d) => ({ ...d, committeeId: e.target.value }))}>{committees.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</Select></Field>
+            <Field label="Date" required htmlFor="nm-date"><TextInput id="nm-date" type="date" value={newMeeting.date} onChange={(e) => setNewMeeting((d) => ({ ...d, date: e.target.value }))} /></Field>
+            <Field label="Time" htmlFor="nm-time"><TextInput id="nm-time" value={newMeeting.time} onChange={(e) => setNewMeeting((d) => ({ ...d, time: e.target.value }))} placeholder="19:00–21:00" /></Field>
+            <Field label="Location" htmlFor="nm-loc"><TextInput id="nm-loc" value={newMeeting.location} onChange={(e) => setNewMeeting((d) => ({ ...d, location: e.target.value }))} placeholder="Secretariat + VC" /></Field>
+            <Field label="Quorum" htmlFor="nm-quorum"><TextInput id="nm-quorum" type="number" min={1} value={newMeeting.quorum} onChange={(e) => setNewMeeting((d) => ({ ...d, quorum: Number(e.target.value) }))} /></Field>
+            <Field label="Agenda" hint="One item per line" className="sm:col-span-2" htmlFor="nm-agenda"><Textarea id="nm-agenda" value={newMeeting.agenda} onChange={(e) => setNewMeeting((d) => ({ ...d, agenda: e.target.value }))} rows={4} placeholder="Treasurer's report\nMembership update\nAny other business" /></Field>
           </div>
         </Modal>
       </AdminPage>

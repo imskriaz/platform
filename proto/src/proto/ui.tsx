@@ -741,7 +741,7 @@ export function Menu({ trigger, children, align = "end", width = 220, panelClass
       <div aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="contents">{trigger}</div>
       {open && createPortal(
         <div ref={panelRef} role="menu"
-          className={cx("anim-pop fixed z-[300] overflow-hidden rounded-[var(--st-radius-ctl)] border bg-[var(--st-surface)] py-1.5 shadow-[var(--st-shadow-md)]", panelClassName)}
+          className={cx("anim-pop fixed z-[300] max-h-[min(720px,calc(100dvh-16px))] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[var(--st-radius-ctl)] border bg-[var(--st-surface)] py-1.5 shadow-[var(--st-shadow-md)]", panelClassName)}
           style={{ borderColor: "var(--st-border)", minWidth: width, top: 0, left: 0, visibility: "hidden" }}>
           {children(() => setOpen(false))}
         </div>, document.body)}
