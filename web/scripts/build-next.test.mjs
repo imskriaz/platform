@@ -38,3 +38,17 @@ test('production builds isolate generated type paths from canonical tsconfig', (
     /inside the web workspace/u,
   );
 });
+
+test('production delivery keeps hashed assets cacheable and optimizes icon imports', async () => {
+  const configuration = createNextConfig({});
+
+  assert.equal(configuration.compress, true);
+  assert.equal(configuration.poweredByHeader, false);
+  assert.deepEqual(configuration.experimental.optimizePackageImports, ['lucide-react']);
+  assert.deepEqual(await configuration.headers(), [
+    {
+      source: '/:sitePath*/login',
+      headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+    },
+  ]);
+});

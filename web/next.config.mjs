@@ -9,6 +9,18 @@ export function createNextConfig(environment = process.env) {
       ignoreBuildErrors: true,
     },
     cacheMaxMemorySize: 16 * 1024 * 1024,
+    // Keep production responses compressed. Next fingerprints and caches its
+    // static assets using its built-in production policy.
+    compress: true,
+    poweredByHeader: false,
+    async headers() {
+      return [
+        {
+          source: '/:sitePath*/login',
+          headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+        },
+      ];
+    },
     transpilePackages: [
       '@platform/api',
       '@platform/ui',
@@ -19,6 +31,9 @@ export function createNextConfig(environment = process.env) {
     experimental: {
       // Keep Next on the CLI path; the repository runs the authoritative check-types task first.
       useTypeScriptCli: true,
+      // lucide-react is imported by many client workspaces. Import only the
+      // icons referenced by each module instead of retaining the package barrel.
+      optimizePackageImports: ['lucide-react'],
     },
     // Dev-server origin protection for the canonical development Site domains.
     allowedDevOrigins: [
@@ -34,14 +49,6 @@ export function createNextConfig(environment = process.env) {
       'new.tecnaa.org',
       'new.platform.com',
     ],
-    async headers() {
-      return [
-        {
-          source: '/:sitePath*/login',
-          headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
-        },
-      ];
-    },
   };
 
   return nextConfig;

@@ -29,6 +29,21 @@ type RouteDependencies = {
   themeAssets?: Pick<ThemeAssetService, 'get'>;
 };
 
+type ThemeAssetServiceState = typeof globalThis & {
+  platformThemeAssetService?: ThemeAssetService;
+};
+
+/**
+ * Keep one process-scoped asset service so its bounded release cache is shared
+ * by requests. Constructing this service per request defeats that cache and
+ * re-reads the installed Theme artifacts on every hit.
+ */
+function defaultThemeAssetService(): ThemeAssetService {
+  const state = globalThis as ThemeAssetServiceState;
+  state.platformThemeAssetService ??= new ThemeAssetService();
+  return state.platformThemeAssetService;
+}
+
 export async function routeApiRequest(
   request: Request,
   route: readonly string[],
@@ -73,7 +88,7 @@ async function routeRequest(
   if (operation.contract.operationId === 'getApiInfo') return jsonResponse(tenantInformation(resolved.tenant));
   if (operation.contract.operationId === 'getActiveThemeAssets') {
     const themeKey = resolved.tenant.theme_key ?? builtInThemeRegistry().defaultTheme().key;
-    const active = await (resolvedDependencies.themeAssets ?? new ThemeAssetService()).get(themeKey);
+    const active = await (resolvedDependencies.themeAssets ?? defaultThemeAssetService()).get(themeKey);
     if (!active) return apiError(404, 'theme_assets_unavailable', 'The active Theme does not provide declarative assets.');
     const headers = new Headers({
       'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',

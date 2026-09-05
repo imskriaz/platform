@@ -10,6 +10,8 @@ import {
   UnknownSiteError,
 } from './routing.ts';
 
+const MAX_PENDING_RESOLUTIONS = 1_024;
+
 export type TenantContext = {
   network_id: string;
   network_name: string;
@@ -71,9 +73,15 @@ export class TenantResolver {
     const existing = this.pending.get(requestKey);
     if (existing) return existing;
 
-    const query = this.loadRoutes(origin, path).finally(() => this.pending.delete(requestKey));
-    this.pending.set(requestKey, query);
-    return query;
+    const query = this.loadRoutes(origin, path);
+    // Coalesce normal duplicate lookups, but do not let attacker-controlled
+    // unique paths turn the in-flight map into an unbounded memory queue.
+    if (this.pending.size >= MAX_PENDING_RESOLUTIONS) return query;
+    const tracked = query.finally(() => {
+      if (this.pending.get(requestKey) === tracked) this.pending.delete(requestKey);
+    });
+    this.pending.set(requestKey, tracked);
+    return tracked;
   }
 
   private async loadRoutes(origin: string, path: string): Promise<TenantContext[]> {

@@ -4,6 +4,8 @@ Coordination only. Claim exact ownership, preserve unrelated work, record exclus
 
 ## Active
 
+| root-performance-optimization | Complete. Added a process-scoped Theme asset service cache, bounded tenant-resolution coalescing to 1,024 pending entries, memoized Site Chrome composition, enabled compressed delivery and immutable caching for fingerprinted Next assets, disabled the powered-by header, and enabled lucide import optimization. Focused API routing/tenancy/theme tests passed 12/12; web build-config tests passed 3/3; web typecheck passed. API package typecheck is currently blocked by the pre-existing dirty Profile test syntax error in `api/src/plugins/profile/connection-service.test.mts:18` (TS7060), outside this optimization claim. |
+
 Preserve these claims and unrelated worktree edits. Root owns final reconciliation and explicitly claimed verification artifacts.
 
 

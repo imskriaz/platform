@@ -57,8 +57,8 @@ export function useSitePresentation() {
         siteName: info.data.site_name,
       }
     : undefined;
-  const sites: readonly ThemeSiteOption[] =
-    accessibleNetworks.data?.items.flatMap((network) =>
+  const sites = useMemo<readonly ThemeSiteOption[]>(
+    () => accessibleNetworks.data?.items.flatMap((network) =>
       network.sites.map((candidate) => ({
         id: candidate.id,
         name: candidate.name,
@@ -80,20 +80,35 @@ export function useSitePresentation() {
             active: true,
           },
         ]
-      : []);
-  const postsNavigation = postsPageNavigation(presentation.data);
+      : []),
+    [accessibleNetworks.data?.items, info.data?.network_name, info.data?.site_id, info.data?.site_name, info.data?.url],
+  );
+  const postsNavigation = useMemo(() => postsPageNavigation(presentation.data), [presentation.data]);
   const extensionRegistry = useMemo(
     () => effectiveSiteExtensionRegistry(siteExtensionRegistry, presentation.data?.active_plugin_keys ?? []),
     [presentation.data?.active_plugin_keys],
   );
-  const compiledNavigation: readonly ThemeNavigationItem[] = composeSiteNavigation(
-    postsNavigation ? [...coreSiteNavigation, postsNavigation] : coreSiteNavigation,
-    extensionRegistry.navigation(surface),
-    surface,
+  const compiledNavigation = useMemo<readonly ThemeNavigationItem[]>(
+    () => composeSiteNavigation(
+      postsNavigation ? [...coreSiteNavigation, postsNavigation] : coreSiteNavigation,
+      extensionRegistry.navigation(surface),
+      surface,
+    ),
+    [extensionRegistry, postsNavigation, surface],
   );
-  const navigation = configuredNavigation(compiledNavigation, presentation.data?.navigation_items ?? [], theme.menuLocations.map((location) => location.id));
-  const widgetRegistry = configuredWidgetRegistry(extensionRegistry, presentation.data?.widgets ?? []);
-  const layoutAreas: ThemeAreaNodes = site
+  const navigation = useMemo(
+    () => configuredNavigation(
+      compiledNavigation,
+      presentation.data?.navigation_items ?? [],
+      theme.menuLocations.map((location) => location.id),
+    ).map((item) => ({ ...item, label: __(item.label) })),
+    [__, compiledNavigation, presentation.data?.navigation_items, theme.menuLocations],
+  );
+  const widgetRegistry = useMemo(
+    () => configuredWidgetRegistry(extensionRegistry, presentation.data?.widgets ?? []),
+    [extensionRegistry, presentation.data?.widgets],
+  );
+  const layoutAreas = useMemo<ThemeAreaNodes>(() => site
     ? Object.freeze(Object.fromEntries(theme.widgetAreas.map((area) => [
         area.id,
         <div key={area.id} data-widget-area={area.id}>
@@ -104,9 +119,9 @@ export function useSitePresentation() {
           />
         </div>,
       ])))
-    : Object.freeze({});
+    : Object.freeze({}), [pathname, site, siteHref, surface, theme.widgetAreas, widgetRegistry]);
 
-  return { info, presentation, session, site, sites, surface, navigation: navigation.map((item) => ({ ...item, label: __(item.label) })), theme, extensionRegistry, widgetRegistry, layoutAreas, locale, siteHref, __ };
+  return { info, presentation, session, site, sites, surface, navigation, theme, extensionRegistry, widgetRegistry, layoutAreas, locale, siteHref, __ };
 }
 
 export function SiteHeader({
