@@ -15,6 +15,7 @@ import { MemberDirectoryService } from './directory-service.ts';
 import { MemberProfileService } from './detail-service.ts';
 import { FieldAudienceResolver } from '../../core/field/audience.ts';
 import { ProfileValuesService } from './values-service.ts';
+import { ProfileConnectionService } from './connection-service.ts';
 
 export function createProfileRegistration(
   authorization: RoleAuthorizationService,
@@ -79,6 +80,7 @@ export function createProfileRegistration(
         undefined,
         hooks,
       ),
+      connections: new ProfileConnectionService(undefined, undefined, undefined, hooks),
       memberTypes: new MemberTypeService(new PostgreSQLMemberTypeRepository(), {
       can_view: (actor, scope) => typeAllowed(actor, scope, 'view'),
       can_manage: (actor, scope) => typeAllowed(actor, scope, 'manage'),

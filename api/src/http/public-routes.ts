@@ -69,6 +69,11 @@ import {
   ProfileValuesForbiddenError,
   ProfileValuesRevisionConflictError,
   type ProfileValuesService,
+  ProfileConnectionConflictError,
+  ProfileConnectionForbiddenError,
+  ProfileConnectionInputError,
+  ProfileConnectionNotFoundError,
+  type ProfileConnectionService,
   ProfileInactiveError,
   type MemberDirectoryService,
   type ProfileActivation,
@@ -98,6 +103,7 @@ export type PublicRouteServices = {
   profileDirectory: Pick<MemberDirectoryService, 'list'>;
   profileMember: Pick<MemberProfileService, 'get'>;
   profileValues: Pick<ProfileValuesService, 'get' | 'replace' | 'export' | 'erase'>;
+  profileConnections: Pick<ProfileConnectionService, 'list' | 'request' | 'update' | 'remove'>;
   networks: Pick<AccessibleNetworksService, 'list'>;
   fields: Pick<FieldGroupsService, 'list'>;
   posts: PublicPostServiceContract;
@@ -141,6 +147,14 @@ export async function routePublicOperation(
         return await exportMyProfileData(request, tenant, services, sitePrincipal);
       case 'eraseMyProfileData':
         return await eraseMyProfileData(request, tenant, services, sitePrincipal);
+      case 'listMyConnections':
+        return await listMyConnections(request, tenant, services, sitePrincipal);
+      case 'requestMemberConnection':
+        return await requestMemberConnection(request, tenant, services, sitePrincipal, pathParameters.memberId ?? '');
+      case 'updateMemberConnection':
+        return await updateMemberConnection(request, tenant, services, sitePrincipal, pathParameters.memberId ?? '');
+      case 'removeMemberConnection':
+        return await removeMemberConnection(request, tenant, services, sitePrincipal, pathParameters.memberId ?? '');
       case 'listAccessibleNetworks':
         return await listAccessibleNetworks(request, tenant, services, sitePrincipal);
       case 'listFieldGroups':
@@ -327,6 +341,10 @@ export async function routePublicOperation(
     if (error instanceof ProfileValuesForbiddenError) {
       return apiError(403, 'profile_field_forbidden', 'You do not have access to edit these Profile fields.');
     }
+    if (error instanceof ProfileConnectionNotFoundError) return apiError(404, 'connection_not_found', 'This connection is not available.');
+    if (error instanceof ProfileConnectionForbiddenError) return apiError(403, 'connection_forbidden', 'You do not have access to this connection.');
+    if (error instanceof ProfileConnectionInputError) return apiError(400, 'invalid_request', 'Check the request and try again.');
+    if (error instanceof ProfileConnectionConflictError) return apiError(409, 'connection_changed', 'This connection changed. Refresh and try again.');
     if (error instanceof CommentNotFoundError) {
       return apiError(404, 'comment_not_found', 'This conversation is not available.');
     }
@@ -538,6 +556,47 @@ async function eraseMyProfileData(
   return jsonResponse(await services.profileValues.erase(tenant, profileValuesActor(principal), String(body.revision)));
 }
 
+async function listMyConnections(request: Request, tenant: TenantContext, services: PublicRouteServices, sitePrincipal?: AuthUser): Promise<Response> {
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'view')) throw new ProfileConnectionForbiddenError();
+  const query = readKnownQuery(request, ['status', 'limit', 'offset']);
+  const rawStatus = query.get('status');
+  if (rawStatus !== null && !['pending', 'accepted', 'declined', 'removed'].includes(rawStatus)) throw new InvalidQueryError('The request query is invalid.');
+  return jsonResponse(await services.profileConnections.list(tenant, profileValuesActor(principal), {
+    status: rawStatus as 'pending' | 'accepted' | 'declined' | 'removed' | undefined,
+    limit: readIntegerQuery(query, 'limit', 30, 1, 100),
+    offset: readIntegerQuery(query, 'offset', 0, 0, MAXIMUM_OFFSET),
+  }));
+}
+
+async function requestMemberConnection(request: Request, tenant: TenantContext, services: PublicRouteServices, sitePrincipal: AuthUser | undefined, memberId: string): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'edit_own')) throw new ProfileConnectionForbiddenError();
+  const body = await readStrictJSONObject(request, ['idempotency_key'], ['idempotency_key'], 4_000);
+  return jsonResponse(await services.profileConnections.request(tenant, profileValuesActor(principal), memberId, String(body.idempotency_key)));
+}
+
+async function updateMemberConnection(request: Request, tenant: TenantContext, services: PublicRouteServices, sitePrincipal: AuthUser | undefined, memberId: string): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'edit_own')) throw new ProfileConnectionForbiddenError();
+  const body = await readStrictJSONObject(request, ['revision', 'status'], ['revision', 'status'], 4_000);
+  return jsonResponse(await services.profileConnections.update(tenant, profileValuesActor(principal), memberId, body as { revision: string; status: 'accepted' | 'declined' }));
+}
+
+async function removeMemberConnection(request: Request, tenant: TenantContext, services: PublicRouteServices, sitePrincipal: AuthUser | undefined, memberId: string): Promise<Response> {
+  assertNoQuery(request);
+  const principal = sitePrincipal ?? await authenticatedPrincipal(request, tenant, services.authentication);
+  await services.profileActivation.assertActive({ scopeType: 'network', networkId: tenant.network_id });
+  if (!await profileValuesAllowed(principal, tenant, services.authorization, 'edit_own')) throw new ProfileConnectionForbiddenError();
+  const body = await readStrictJSONObject(request, ['revision'], ['revision'], 4_000);
+  return jsonResponse(await services.profileConnections.remove(tenant, profileValuesActor(principal), memberId, String(body.revision)));
+}
+
 async function listAccessibleNetworks(
   request: Request,
   tenant: TenantContext,
@@ -596,6 +655,10 @@ function unavailable(operationId: string): Response {
     case 'updateMyProfileFields':
     case 'exportMyProfileData':
     case 'eraseMyProfileData':
+    case 'listMyConnections':
+    case 'requestMemberConnection':
+    case 'updateMemberConnection':
+    case 'removeMemberConnection':
       return apiError(503, 'profile_fields_unavailable', 'Profile fields are temporarily unavailable.');
     case 'listAccessibleNetworks':
       return apiError(503, 'networks_unavailable', 'Networks are temporarily unavailable.');

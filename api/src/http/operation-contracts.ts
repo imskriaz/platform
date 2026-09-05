@@ -95,6 +95,10 @@ export const getMyProfileFieldsOperation = Object.freeze({ operationId: 'getMyPr
 export const updateMyProfileFieldsOperation = Object.freeze({ operationId: 'updateMyProfileFields', method: 'PUT', path: '/members/me/fields' } satisfies OperationContract);
 export const exportMyProfileDataOperation = Object.freeze({ operationId: 'exportMyProfileData', method: 'GET', path: '/members/me/profile-data' } satisfies OperationContract);
 export const eraseMyProfileDataOperation = Object.freeze({ operationId: 'eraseMyProfileData', method: 'DELETE', path: '/members/me/profile-data' } satisfies OperationContract);
+export const listMyConnectionsOperation = Object.freeze({ operationId: 'listMyConnections', method: 'GET', path: '/members/me/connections' } satisfies OperationContract);
+export const requestMemberConnectionOperation = Object.freeze({ operationId: 'requestMemberConnection', method: 'POST', path: '/members/{memberId}/connection' } satisfies OperationContract);
+export const updateMemberConnectionOperation = Object.freeze({ operationId: 'updateMemberConnection', method: 'PUT', path: '/members/{memberId}/connection' } satisfies OperationContract);
+export const removeMemberConnectionOperation = Object.freeze({ operationId: 'removeMemberConnection', method: 'DELETE', path: '/members/{memberId}/connection' } satisfies OperationContract);
 
 export const listAccessibleNetworksOperation = Object.freeze({
   operationId: 'listAccessibleNetworks',
@@ -345,6 +349,10 @@ export const implementedOperationContracts = Object.freeze([
   updateMyProfileFieldsOperation,
   exportMyProfileDataOperation,
   eraseMyProfileDataOperation,
+  listMyConnectionsOperation,
+  requestMemberConnectionOperation,
+  updateMemberConnectionOperation,
+  removeMemberConnectionOperation,
   listAccessibleNetworksOperation,
   listFieldGroupsOperation,
   listPostsOperation,

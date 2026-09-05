@@ -124,3 +124,4 @@ temp/
 *.seed
 *.pid.lock
 web/.next*
+output/

@@ -261,6 +261,97 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
+  /members/me/connections:
+    get:
+      operationId: listMyConnections
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/Offset'}
+        - in: query
+          name: status
+          schema: {type: string, enum: [pending, accepted, declined, removed]}
+      responses:
+        '200':
+          description: The authenticated member's Profile connections.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileConnectionPage'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /members/{memberId}/connection:
+    post:
+      operationId: requestMemberConnection
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConnectionRequestInput'}
+      responses:
+        '200':
+          description: The current connection relationship.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileConnection'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateMemberConnection
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConnectionUpdateInput'}
+      responses:
+        '200':
+          description: The updated connection relationship.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileConnection'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeMemberConnection
+      security: [{sessionCookie: []}, {bearerAuth: []}]
+      parameters:
+        - name: memberId
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[1-9][0-9]*$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConnectionRevisionInput'}
+      responses:
+        '200':
+          description: The removed connection relationship.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileConnection'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
   /networks:
     get:
       operationId: listAccessibleNetworks
@@ -4153,6 +4244,56 @@ components:
       properties:
         erased_field_count: {type: integer, minimum: 0, maximum: 500}
         revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    ProfileConnection:
+      type: object
+      additionalProperties: false
+      required: [id, network_id, requester_user_id, addressee_user_id, requester_display_name, addressee_display_name, status, revision, updated_at]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        network_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        requester_user_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        addressee_user_id: {type: string, pattern: '^[1-9][0-9]*$'}
+        requester_display_name: {type: string, minLength: 1, maxLength: 160}
+        addressee_display_name: {type: string, minLength: 1, maxLength: 160}
+        status: {type: string, enum: [pending, accepted, declined, removed]}
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        updated_at: {type: string, format: date-time}
+    ProfileConnectionPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/ProfileConnection'}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, offset, total]
+          properties:
+            limit: {type: integer, minimum: 1, maximum: 100}
+            offset: {type: integer, minimum: 0, maximum: 100000}
+            total: {type: integer, minimum: 0}
+    ConnectionRequestInput:
+      type: object
+      additionalProperties: false
+      required: [idempotency_key]
+      properties:
+        idempotency_key: {type: string, minLength: 16, maxLength: 128}
+    ConnectionRevisionInput:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+    ConnectionUpdateInput:
+      type: object
+      additionalProperties: false
+      required: [revision, status]
+      properties:
+        revision: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        status: {type: string, enum: [accepted, declined]}
     NetworkAccess:
       type: object
       required: [id, name, can_administer, sites]

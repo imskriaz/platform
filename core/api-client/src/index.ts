@@ -69,6 +69,12 @@ export type ProfilePrivacyExport = Schemas['ProfilePrivacyExport'];
 export type EraseProfileDataInput = Schemas['EraseProfileDataInput'];
 export type ProfilePrivacyErasure = Schemas['ProfilePrivacyErasure'];
 export type ListMembersQuery = NonNullable<operations['listMembers']['parameters']['query']>;
+export type ProfileConnection = Schemas['ProfileConnection'];
+export type ProfileConnectionPage = Schemas['ProfileConnectionPage'];
+export type ConnectionRequestInput = Schemas['ConnectionRequestInput'];
+export type ConnectionRevisionInput = Schemas['ConnectionRevisionInput'];
+export type ConnectionUpdateInput = Schemas['ConnectionUpdateInput'];
+export type ListMyConnectionsQuery = NonNullable<operations['listMyConnections']['parameters']['query']>;
 export type NetworkAccessPage = Schemas['NetworkAccessPage'];
 export type ListAccessibleNetworksQuery = NonNullable<operations['listAccessibleNetworks']['parameters']['query']>;
 export type FieldGroup = Schemas['FieldGroup'];
@@ -304,6 +310,10 @@ export const queryKeys = {
   session: ['api', 'auth', 'session'] as const,
   authMethods: ['api', 'auth', 'methods'] as const,
   members: ['api', 'members'] as const,
+  myConnections: ['api', 'members', 'me', 'connections'] as const,
+  myConnectionsList: (query: ListMyConnectionsQuery = {}) => [
+    'api', 'members', 'me', 'connections', query.status ?? '', query.limit ?? 30, query.offset ?? 0,
+  ] as const,
   accessibleNetworks: ['api', 'networks', 'accessible'] as const,
   posts: ['api', 'posts'] as const,
   notifications: ['api', 'notifications'] as const,
@@ -668,6 +678,72 @@ export function useEraseMyProfileData(options?: UseMutationOptions<ProfilePrivac
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: [...queryKeys.members, 'me', 'fields'] });
       queryClient.invalidateQueries({ queryKey: [...queryKeys.members, 'me', 'profile-data'] });
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+export function useMyConnections(
+  query: ListMyConnectionsQuery = { limit: 30, offset: 0 },
+  options?: Omit<UseQueryOptions<ProfileConnectionPage, ApiError>, 'queryKey' | 'queryFn'>,
+) {
+  const parameters = new URLSearchParams();
+  parameters.set('limit', String(query.limit ?? 30));
+  parameters.set('offset', String(query.offset ?? 0));
+  if (query.status) parameters.set('status', query.status);
+  return useQuery({
+    queryKey: queryKeys.myConnectionsList(query),
+    queryFn: () => browserApi.request<ProfileConnectionPage>(`/api/v1/members/me/connections?${parameters}`),
+    ...options,
+  });
+}
+
+export function useRequestMemberConnection(
+  memberId: string,
+  options?: UseMutationOptions<ProfileConnection, ApiError, ConnectionRequestInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<ProfileConnection>(`/api/v1/members/${encodeURIComponent(memberId)}/connection`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.myConnections });
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+export function useUpdateMemberConnection(
+  memberId: string,
+  options?: UseMutationOptions<ProfileConnection, ApiError, ConnectionUpdateInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<ProfileConnection>(`/api/v1/members/${encodeURIComponent(memberId)}/connection`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.myConnections });
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+export function useRemoveMemberConnection(
+  memberId: string,
+  options?: UseMutationOptions<ProfileConnection, ApiError, ConnectionRevisionInput>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input) => browserApi.request<ProfileConnection>(`/api/v1/members/${encodeURIComponent(memberId)}/connection`, {
+      method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
+    }),
+    ...options,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.myConnections });
       options?.onSuccess?.(...args);
     },
   });

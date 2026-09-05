@@ -238,6 +238,10 @@ function isPublicOperation(operationId: string): operationId is
   | 'updateMyProfileFields'
   | 'exportMyProfileData'
   | 'eraseMyProfileData'
+  | 'listMyConnections'
+  | 'requestMemberConnection'
+  | 'updateMemberConnection'
+  | 'removeMemberConnection'
   | 'listAccessibleNetworks'
   | 'listFieldGroups'
   | 'listPosts'
@@ -264,6 +268,10 @@ function isPublicOperation(operationId: string): operationId is
     'updateMyProfileFields',
     'exportMyProfileData',
     'eraseMyProfileData',
+    'listMyConnections',
+    'requestMemberConnection',
+    'updateMemberConnection',
+    'removeMemberConnection',
     'listAccessibleNetworks',
     'listFieldGroups',
     'listPosts',

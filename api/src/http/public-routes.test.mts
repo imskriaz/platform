@@ -41,6 +41,12 @@ function services(authenticated = true): PublicRouteServices {
       export: async () => ({ profile: { schema: { context_key: 'profile', schema_key: 'default', revision: 'A'.repeat(43), groups: [] }, answers: [], revision: 'A'.repeat(43) }, exported_at: '2026-09-02T00:00:00.000Z' }),
       erase: async () => ({ erased_field_count: 0, revision: 'A'.repeat(43) }),
     },
+    profileConnections: {
+      list: async () => ({ items: [], page: { limit: 30, offset: 0, total: 0 } }),
+      request: async () => connection(),
+      update: async () => connection(),
+      remove: async () => connection(),
+    },
     networks: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     fields: { list: async () => ({ items: [], page: { limit: 100, offset: 0, total: 0 } }) },
     posts: { listPublished: async () => ({ items: [], page: { limit: 50, offset: 0, total: 0 } }) },
@@ -122,11 +128,20 @@ function comment() {
   };
 }
 
+function connection() {
+  return {
+    id: '3', network_id: '1', requester_user_id: '7', addressee_user_id: '8',
+    requester_display_name: 'Member', addressee_display_name: 'Other', status: 'pending' as const,
+    revision: 'A'.repeat(43), updated_at: '2026-09-02T00:00:00.000Z',
+  };
+}
+
 test('routes public resources through generated shapes and strict queries', async () => {
   const resourceCases = [
     ['listMembers', '/members?limit=2', 200],
     ['getMyProfileFields', '/members/me/fields', 200],
     ['exportMyProfileData', '/members/me/profile-data', 200],
+    ['listMyConnections', '/members/me/connections?status=pending&limit=2&offset=0', 200],
     ['listAccessibleNetworks', '/networks?offset=1', 200],
     ['listFieldGroups', '/fields?limit=2', 200],
     ['listPosts', '/posts?limit=2', 200],
@@ -152,6 +167,45 @@ test('routes public resources through generated shapes and strict queries', asyn
     services(),
   );
   assert.equal(invalid.status, 400);
+});
+
+test('validates Profile connection queries, bodies, and authentication at the route boundary', async () => {
+  const runtime = services();
+  assert.equal((await routePublicOperation(
+    'listMyConnections',
+    new Request('http://site.localhost/members/me/connections?status=unknown'),
+    tenant,
+    runtime,
+  )).status, 400);
+  assert.equal((await routePublicOperation(
+    'listMyConnections',
+    new Request('http://site.localhost/members/me/connections?limit=01'),
+    tenant,
+    runtime,
+  )).status, 400);
+  assert.equal((await routePublicOperation(
+    'requestMemberConnection',
+    new Request('http://site.localhost/members/8/connection?unexpected=1', { method: 'POST' }),
+    tenant,
+    runtime,
+    { memberId: '8' },
+  )).status, 400);
+  assert.equal((await routePublicOperation(
+    'requestMemberConnection',
+    new Request('http://site.localhost/members/8/connection', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }),
+    tenant,
+    runtime,
+    { memberId: '8' },
+  )).status, 400);
+  assert.equal((await routePublicOperation(
+    'listMyConnections',
+    new Request('http://site.localhost/members/me/connections'),
+    tenant,
+    services(false),
+  )).status, 401);
 });
 
 test('routes self Profile field reads and revision-safe updates through the Plugin service', async () => {

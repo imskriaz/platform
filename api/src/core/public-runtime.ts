@@ -176,6 +176,7 @@ async function createPublicRuntime(snapshot: ExtensionRuntimeSnapshot) {
     profileDirectory: profile.directory,
     profileMember: profile.memberProfile,
     profileValues: profile.profileValues,
+    profileConnections: profile.connections,
     networks: new AccessibleNetworksService(undefined, undefined, hooks),
     fields: new FieldGroupsService(undefined, undefined, hooks),
     field,

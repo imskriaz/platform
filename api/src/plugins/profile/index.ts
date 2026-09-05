@@ -7,6 +7,8 @@ export * from './detail-repository.ts';
 export * from './detail-service.ts';
 export * from './values-repository.ts';
 export * from './values-service.ts';
+export * from './connection-repository.ts';
+export * from './connection-service.ts';
 export * from './errors.ts';
 export * from './eligibility.ts';
 export * from './fields-repository.ts';

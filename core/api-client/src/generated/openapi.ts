@@ -246,6 +246,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/me/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateMemberConnection"];
+        post: operations["requestMemberConnection"];
+        delete: operations["removeMemberConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/networks": {
         parameters: {
             query?: never;
@@ -3051,6 +3083,38 @@ export interface components {
             erased_field_count: number;
             revision: string;
         };
+        ProfileConnection: {
+            id: string;
+            network_id: string;
+            requester_user_id: string;
+            addressee_user_id: string;
+            requester_display_name: string;
+            addressee_display_name: string;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "declined" | "removed";
+            revision: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProfileConnectionPage: {
+            items: components["schemas"]["ProfileConnection"][];
+            page: {
+                limit: number;
+                offset: number;
+                total: number;
+            };
+        };
+        ConnectionRequestInput: {
+            idempotency_key: string;
+        };
+        ConnectionRevisionInput: {
+            revision: string;
+        };
+        ConnectionUpdateInput: {
+            revision: string;
+            /** @enum {string} */
+            status: "accepted" | "declined";
+        };
         NetworkAccess: {
             id: string;
             name: string;
@@ -5562,6 +5626,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfilePrivacyErasure"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMyConnections: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+                status?: "pending" | "accepted" | "declined" | "removed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authenticated member's Profile connections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConnectionPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateMemberConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The updated connection relationship. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConnection"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    requestMemberConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The current connection relationship. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConnection"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removeMemberConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionRevisionInput"];
+            };
+        };
+        responses: {
+            /** @description The removed connection relationship. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileConnection"];
                 };
             };
             400: components["responses"]["Error"];

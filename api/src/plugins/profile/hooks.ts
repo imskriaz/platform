@@ -1,4 +1,4 @@
-import type { MemberPage, MemberProfile, NetworkProfileFieldSchema, ProfileFieldSchema } from '@platform/api-client';
+import type { MemberPage, MemberProfile, NetworkProfileFieldSchema, ProfileConnection, ProfileFieldSchema } from '@platform/api-client';
 import { Hooks, type HookScope } from '../../core/extensions/hooks.ts';
 import type { TenantContext } from '../../core/tenancy/resolver.ts';
 import type { MemberDirectoryActor } from './directory-service.ts';
@@ -56,6 +56,9 @@ export type ProfileActionDefinitions = {
     actor: MemberProfileActor,
     result: import('@platform/api-client').ProfilePrivacyErasure,
   ];
+  'profile.connection.requested': readonly [tenant: TenantContext, actor: MemberProfileActor, result: ProfileConnection];
+  'profile.connection.updated': readonly [tenant: TenantContext, actor: MemberProfileActor, result: ProfileConnection];
+  'profile.connection.removed': readonly [tenant: TenantContext, actor: MemberProfileActor, result: ProfileConnection];
 };
 
 export type ProfileHooks = HookScope<ProfileActionDefinitions, ProfileFilterDefinitions>;
@@ -79,6 +82,9 @@ export function createProfileHooks(
       'profile.member.viewed',
       'profile.member.updated',
       'profile.member.erased',
+      'profile.connection.requested',
+      'profile.connection.updated',
+      'profile.connection.removed',
     ],
   });
   for (const register of registrations) register(hooks);
