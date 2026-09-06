@@ -1,5 +1,7 @@
 # Project Log
 
+| root-proto-npm-shortcut | Complete. Added the root `npm run proto` shortcut, which delegates to the prototype's existing Next.js dev script on port 3005. Verified the command reached `http://localhost:3005` and stopped it cleanly after readiness. |
+
 Coordination only. Claim exact ownership, preserve unrelated work, record exclusive operations, and keep completed history in Git.
 
 ## Active
